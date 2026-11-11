@@ -821,7 +821,7 @@
           if (this.f.fabricDialFails(this.id, x) >= 1 && this.f.fabricLinkState(this.id, x) !== LS_OPEN) dk++;
         }
       }
-      const v = n >= 2 || d >= 2 || this.noChan.size >= 2 || sil >= 2 || dk >= 2; if (v) this.l13MassLast = this.TICK;
+      const v = n >= 2 || d >= 2 || this.noChan.size >= 2 || sil >= 2 || dk >= 2 || this.l1344Chain() /* two gone cells on my own chain */; if (v) this.l13MassLast = this.TICK;
       this.l13MassV = v || this.TICK - this.l13MassLast <= 2 * K.LEASE_T; return this.l13MassV;
     },
 
