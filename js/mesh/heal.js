@@ -721,6 +721,27 @@
     // My anchor cell: my owner cell when I am a head, my head cell when I am a mate; the Coord or null.
     // C++: mesh_heal.inc:Seat::l13Anchor
     l13Anchor() { if (!this.hasCoord || this.coord.pc === 0) return null; if (this.coord.i === 0) return this.ownerCoord(); return cell(this.coord.pc, this.coord.r, 0); },
+    // Two gone cells on my own chain (my anchor and the cell above it) count as a mass leave for me.
+    // C++: mesh_heal.inc:Seat::l1344Chain
+    l1344Chain() {
+      if (!this.hasCoord || this.state !== 3) return false;
+      const H = this.l13Anchor(); if (!H) return false; const w = l13Witness(H); if (!w) return false;
+      const gone = (k) => { if (this.firstHandLive(k)) return false; const b = this.byeAt.get(k); if (b !== undefined && this.TICK - b <= K.LEASE_T) return true; return this.ownDeadCk === k && this.TICK - this.ownDeadAt <= K.LEASE_T && this.ownVouchAt < this.ownDeadAt; };
+      return gone(ckey(H)) && gone(ckey(w));
+    },
+    // The lowest live seat of a row whose head is gone leads its drain, and its mates follow it.
+    // C++: mesh_heal.inc:Seat::l1641Heir
+    l1641Heir() {
+      if (!this.f.l164Of(this) || !this.hasCoord || this.state !== 3 || this.coord.pc === 0 || this.coord.i === 0) return false;
+      for (let j = 0; j < this.coord.i; j++) { const k = ckey(cell(this.coord.pc, this.coord.r, j)); if (this.occGet(k) >= 0 || this.softSitting(k)) return false; }
+      return true;
+    },
+    // C++: mesh_heal.inc:Seat::l1641From
+    l1641From(x) {
+      if (!this.f.l164Of(this) || !this.hasCoord || this.state !== 3 || this.coord.pc === 0 || this.coord.i === 0 || x < 0 || x === this.id) return false;
+      for (let j = 0; j < this.coord.i; j++) { const k = ckey(cell(this.coord.pc, this.coord.r, j)); const y = this.occGet(k); if (y === x) return j > 0; if (y >= 0 || this.softSitting(k)) return false; }
+      return false;
+    },
     // C++: mesh_heal.inc:Seat::l13Meet
     l13Meet(force = false) {
       if (!this.hasCoord || this.state !== 3 || this.moving || this.coord.pc === 0) return;
@@ -836,7 +857,8 @@
         else if (this.l13('L13.12') && this.coord.pc !== 0 && TICK - this.seatedAt >= 16 && this.byeAt.has(k) && !this.sitting.has(k) && !this.softSitting(k) && !this.firstHandLive(k)) { const p = this.l9PullCell.get(k); if (p === undefined || TICK - p >= K.CONFIRM_TTL) a.byes.push(k); }
       }
       if (this.coord.pc === 0) for (let r = 0; r < C; r++) { const k = ckey(cell(0, r, this.coord.i)); if (k === ok || r === this.coord.r) continue; const x = this.occGet(k); if (x >= 0 && !FREE.l35HandOn(this, k, x)) continue; if (x >= 0) a.nbrs.push({ k, v: x }); else if (byeOf(k)) a.byes.push(k); }
-      { const o = this.coord.pc !== 0 ? this.ownerCoord() : null; if (o) { const k = ckey(o); const x = this.occGet(k); if (x >= 0 && x !== id) a.nbrs.push({ k, v: x }); else if (byeOf(k)) a.byes.push(k); } }
+      { const o = this.coord.pc !== 0 ? this.ownerCoord() : null; if (o) { const k = ckey(o); const x = this.occGet(k); const rep = this.ownDeadCk === k && TICK - this.ownDeadAt <= K.LEASE_T && this.ownVouchAt < this.ownDeadAt && !this.firstHandLive(k) && (x < 0 || x === this.ownDeadId);   /* my row's owner is gone by my backup owner's report: tell the caller */
+          if (rep) a.byes.push(k); else if (x >= 0 && x !== id) a.nbrs.push({ k, v: x }); else if (byeOf(k)) a.byes.push(k); } }
       {
         const d = down(this.coord); const o = FREE.ownerCoordOf(H);
         if ((o && ckey(o) === ckey(this.coord)) || ok === ckey(d)) {
