@@ -104,6 +104,7 @@
       try {
         this.l30Tick();   // L30.1: small mode, from my own state
         if (this.l31Pend.length || this.l31Done.length) this.l31PendTick();   // L31.4: my open proposals and unassented placements
+        if (this.l711Pend.length) this.l711LateTick();   // L7.11.1 (b): a FIND handed to a head that has gone late (rcleft.js)
         if (this.tickHeld()) return;   // held work: a held compaction probe, a refused reclaim, a hand-back
         if (this.tickEntry()) return;   // not seated: the entry steps
         if (this.tickCommon()) return;   // every seat: links, ring, leases, transit
