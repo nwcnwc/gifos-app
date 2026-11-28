@@ -17,6 +17,8 @@
  *   missed(m, list)   the missed calls, newest first: { label, name, at, who } (who: the person to call back, or null)
  *   ring(p)           leaves the hand-off notes a call to person p needs (the meeting page reads them) and returns
  *                     { room, v } to open. A private room is entered with mic and camera off until it is answered.
+ *   callRoom(rec)     the same for a private room (ours, or a group's): the room opens, and from there one ring session
+ *                     per person knocks at their bell tower (gifos_mr_ring; docs/myroom.md "A call").
  */
 (function (root) {
   'use strict';
@@ -41,6 +43,7 @@
     const loose = privs.filter((p) => !oursK.has(M.roomKey(p.room, p.v)) && !pairedK.has(M.roomKey(p.room, p.v)));   // groups, an old pair room with no card
     const taken = new Set(privs.map((p) => M.roomKey(p.room, p.v)));
     if (mine) taken.add(M.roomKey(mine.room, mine.v));
+    for (const f of M.freshCalls ? M.freshCalls() : []) taken.add(M.roomKey(f.room, f.v));   // a room made for one call is not a room I keep
     const hosted = M.hosted().filter((h) => !taken.has(M.roomKey(h.room, h.v)));
     return { mine, ours, cards, loose, hosted, missed: M.missed(), issued: M.issued().filter((x) => mine && M.roomKey(x.room, x.v) === M.roomKey(mine.room, mine.v)) };
   }
@@ -65,8 +68,7 @@
   function ring(p) {
     const M = MR(); if (!M || !p) return null;
     if (p.kind === 'p') {
-      // I go to our private room; its door rings their devices (I prove my member key first), the Doorbell the rest.
-      try { root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', p.room + '.' + p.v); } catch (e) {}
+      const rec = M.privFor(p.room, p.v); if (rec) return callRoom(rec);
     } else if (p.pair) {
       // A card to their room: the call rings their personal room, naming our old pair room.
       try { root.localStorage.setItem('gifos_mr_invite.' + p.key, JSON.stringify({ to: p.pair.room + '.' + p.pair.v, go: 1, pv: 1, at: Date.now() })); } catch (e) {}
@@ -74,5 +76,20 @@
     return { room: p.room, v: p.v };
   }
 
-  GifOS.roomsModel = { read, people, missed, ring, bareName };
+  // A call to a private room: I go there (mic and camera off until everyone there proved they belong), and its page rings
+  // each person at their bell tower: our room of two names itself; a group's members are the people I know them as
+  // (their rooms of two with me). The Doorbell rings whoever no bellman answered for.
+  function callRoom(rec) {
+    const M = MR(); if (!M || !rec) return null;
+    const to = M.roomKey(rec.room, rec.v), group = rec.pubs.length > 1;
+    const who = group ? (rec.set || []).map((k) => M.pairWith(k)).filter(Boolean).map((x) => ({ bt: x.bt || null, via: M.roomKey(x.room, x.v), name: x.name || '' }))
+      : [{ bt: rec.bt || null, via: to, name: rec.name || '' }];
+    try {
+      root.sessionStorage.setItem('gifos_mr_ring', JSON.stringify({ to, pv: 1, gk: group ? 1 : 0, who, at: Date.now() }));
+      root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', to);
+    } catch (e) {}
+    return { room: rec.room, v: rec.v };
+  }
+
+  GifOS.roomsModel = { read, people, missed, ring, callRoom, bareName };
 })(typeof window !== 'undefined' ? window : globalThis);

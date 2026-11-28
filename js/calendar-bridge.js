@@ -4,9 +4,8 @@
  * Calendar (a seeded system app) asks this page to keep its invitations, its reminders and a room it wants to
  * schedule. The invitations travel only over a private room's authenticated channel (js/meet-myroom.js, op 'cal'):
  * nothing is sent to a server. While Calendar is open, and while a note is still waiting, this page opens a hidden
- * listening door into that private room, the same kind the personal room's standby opens (js/core/view/myroom.js
- * listenAll). A phone keeps five of those doors, and only while Calendar is open. A computer uses the personal
- * room's own limit.
+ * listening door into that private room (a quiet meetHost session that carries data only: never seated in a call, no
+ * media). A phone keeps five of those doors, and only while Calendar is open; a computer twenty.
  *
  * These four keys stay on this device on purpose. An invitation waiting to go out, one just received, a reminder
  * and a room handed to Calendar are this browser's, not a setting that follows a person (they are not in the
@@ -22,6 +21,7 @@
   const ALARMS = 'gifos_calendar_alarms';
   const DRAFT = 'gifos_calendar_draft';
   const PHONE_DOORS = 5;   // a phone, and only while Calendar is open
+  const DESK_DOORS = 20;   // a computer: the rooms with notes waiting first, then the most recently used
   const BOX_MAX = 200;
   const ICS_MAX = 65536;
 
@@ -93,8 +93,7 @@
 
   function doorCap() {
     if (phone()) return active ? PHONE_DOORS : 0;
-    const n = MR() && MR().LISTEN_MAX;
-    return n || 20;
+    return DESK_DOORS;
   }
   function wanted() {
     const M = MR(); if (!M || !GifOS.meetHost || !root.document) return [];
@@ -110,9 +109,8 @@
     return pick;
   }
 
-  // A hidden listening door, the same kind the personal room's standby opens (js/core/view/myroom.js listenAll):
-  // a quiet meetHost session, and the room's part read from the frame. Marked at once so that standby does not
-  // adopt it, and this page does not adopt the standby's.
+  // A hidden listening door: a quiet meetHost session, and the room's part read from the frame. Marked at once so that
+  // no other part of this page adopts it.
   function openDoor(rec) {
     const cid = cidOf(rec);
     if (!cid || doors.has(cid) || !GifOS.meetHost || !root.document || !GifOS.link) return;

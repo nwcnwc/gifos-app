@@ -171,7 +171,7 @@
     call(p) {
       const to = GifOS.roomsModel && GifOS.roomsModel.ring(p); if (!to) return;
       A.room(to.room, to.v);   // the new tab starts with a copy of this tab's hand-off notes
-      try { root.sessionStorage.removeItem('gifos_join_av'); root.sessionStorage.removeItem('gifos_mr_mic'); } catch (e) {}
+      try { root.sessionStorage.removeItem('gifos_join_av'); root.sessionStorage.removeItem('gifos_mr_mic'); root.sessionStorage.removeItem('gifos_mr_ring'); } catch (e) {}
     },
     me() { if (GifOS.identityUI) GifOS.identityUI.manage(); },
     settings() { const H = hook(); if (H) H.settings(); },

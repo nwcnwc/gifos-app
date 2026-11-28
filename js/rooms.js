@@ -96,9 +96,8 @@
     if (m.mine) {
       const pw = !!lsGet('gifos_vpw_' + pk(m.mine));
       h += '<div class="room-line"><span class="room-name" id="mine-name">' + esc(m.mine.room) + '</span><span class="quiet">' + (pw ? 'Password set' : 'Your address') + '</span></div>' +
-        '<p class="quiet">Open it and it stands by with your mic and camera off.</p>' +
-        '<div class="acts"><button type="button" class="go" id="mine-open">Open</button>' +
-        '<button type="button" id="mine-card">Invite someone</button>' +
+        '<p class="quiet">Your bell: contacts and people with your invite knock here, and it rings this device. You answer in a room for that call, never in here.</p>' +
+        '<div class="acts"><button type="button" class="go" id="mine-card">Invite someone</button>' +
         '<button type="button" id="mine-copy">Copy link</button>' +
         (canSchedule() ? '<button type="button" id="mine-sched">Schedule</button>' : '') + '</div>';
     } else {
@@ -200,7 +199,7 @@
   function byKey(k) { const i = k.lastIndexOf('.'); return { room: k.slice(0, i), v: k.slice(i + 1) }; }
   // A call: I go to our private room; its door rings their devices (I prove my member key first), and the Doorbell
   // rings the rest. This is the lobby's Call as it was (js/core/view/myroom.js before Rooms).
-  function callOurs(k) { const { room, v } = byKey(k); launch(room, v, { priv: true }); }
+  function callOurs(k) { const { room, v } = byKey(k), to = GifOS.roomsModel.callRoom(MR().privFor(room, v)); if (to) root.location.assign(meetPath() + '#' + L().hash(to)); }
   // A card to their room: a call rings their personal room (naming our old pair room, when there is one).
   function callCard(k) {
     const { room, v } = byKey(k), M = MR(), c = M.contactFor(room, v), pr = c && M.pairWith(M.contactPub(c));
@@ -208,7 +207,6 @@
   }
   function wire(m) {
     const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-    on('mine-open', () => launch(m.mine.room, m.mine.v));
     on('mine-copy', (e) => copy(shareLink(m.mine.room, m.mine.v), e.currentTarget));
     on('mine-sched', () => schedule(m.mine.room, m.mine.v, m.mine.room));
     on('mine-card', () => openCard(''));
@@ -223,7 +221,7 @@
     all('[data-call]', (b) => pick(b.getAttribute('data-call'), callOurs, callCard));
     all('[data-more]', (b) => pick(b.getAttribute('data-more'), openOurs, openCardContact));
     all('[data-gmore]', (b) => openGroup(b.getAttribute('data-gmore')));
-    all('[data-gopen]', (b) => { const { room, v } = byKey(b.getAttribute('data-gopen')); launch(room, v, { priv: true }); });
+    all('[data-gopen]', (b) => callOurs(b.getAttribute('data-gopen')));
     all('[data-back]', (b) => pick(b.getAttribute('data-back'), callOurs, callCard));
     all('[data-hopen]', (b) => { const { room, v } = byKey(b.getAttribute('data-hopen')); launch(room, v); });
     all('[data-hcopy]', (b) => { const { room, v } = byKey(b.getAttribute('data-hcopy')); copy(shareLink(room, v), b); });
