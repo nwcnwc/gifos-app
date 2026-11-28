@@ -24345,6 +24345,7 @@
         isHost: (id) => hostIds().includes(id),
         hostLive: () => hostIds().some((id) => !quiet(statusOf.get(id))),
         isHere: (id) => rosterIds.includes(id),
+        left: (id) => { try { return meshGone.has(id); } catch (e) { return false; } },   // a goodbye heard (or a confirmed departure): a caller who hung up
         seated: () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); },
         others: () => rosterIds.filter((id) => id !== myId).length,
         held: (id) => waitQueue.has(id), waitIds: () => Array.from(waitQueue.keys()), reach: (id) => !!openPeer(id), chan: (id) => { const q = openPeer(id); return q ? q.dc : null; }, admit: (id) => meetWait.admit(id), member: (id) => meetWait.member(id), label: (id, name) => { if (waitQueue.has(id)) meetWait.note(id, name); },

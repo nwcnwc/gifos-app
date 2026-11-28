@@ -6582,15 +6582,22 @@
     // HEAR_WIN_MS both what the receivers took in (inbound-rtp totalAudioEnergy of each voice the ear sums at a gain
     // of HEAR_MIN_GAIN or more) and what the mix plays (the fold's tap, before the limiter). Sound in and an all but
     // exact zero out is suspect: the first such sweep binds every source again (a node bound to a track while it was
-    // still silent can stay silent), and HEAR_SWEEPS of them in a row retire the ear. So does a context clock that
-    // moves less than a quarter of the wall time over HEAR_SWEEPS sweeps while sound arrives. With the ear retired,
+    // still silent can stay silent), and HEAR_SWEEPS of them retire the ear. So does a context clock that
+    // moves less than a quarter of the wall time over HEAR_SWEEPS sweeps while sound arrives. A window with no sound in
+    // is no evidence either way and keeps the count: a person who is not heard talks in sentences and waits for an
+    // answer, and a pause that started the count again kept the 2026-11-28 iPhone deaf until three windows in a row
+    // happened to land on speech. A suspect window is read again at once (the window itself spaces the reads), not on
+    // the next sweep. A context that stays stopped (suspended, or Safari's 'interrupted') for HEAR_SWEEPS sweeps while
+    // the ear's own element plays (so this platform plays media without a tap) retires the ear as well: every voice
+    // then plays in an element, which needs no running context, instead of waiting on a resume that may never come.
+    // With the ear retired,
     // every voice plays in its own element (busVolume's companion path, the one every other engine uses), mixed or
     // not, so the person hears. The verdict and its numbers are in debugDump().audio.hear and the debug trace.
     let wkEarOff = null; // why the one ear was retired on this page; null while it stands
     let hearBusy = false;
-    const HEAR_WIN_MS = GifOS.timings.HEAR_WIN_MS, HEAR_STATS_MS = GifOS.timings.HEAR_STATS_WAIT_MS, HEAR_RX_ENERGY = 0.0003, HEAR_MIX_ZERO = 0.00001, HEAR_MIN_GAIN = 0.1, HEAR_SWEEPS = 3;
-    const hearSt = { state: 'idle', silent: 0, frozen: 0, rx: null, mix: null, acT: null, wallT: 0, at: 0, n: 0, rebound: 0, retired: null };
-    function hearReset(state) { hearSt.state = state; hearSt.silent = 0; hearSt.frozen = 0; hearSt.acT = null; hearSt.wallT = 0; }
+    const HEAR_WIN_MS = GifOS.timings.HEAR_WIN_MS, HEAR_STATS_MS = GifOS.timings.HEAR_STATS_WAIT_MS, HEAR_RX_ENERGY = 0.0003, HEAR_MIX_ZERO = 0.00001, HEAR_MIN_GAIN = 0.1, HEAR_SWEEPS = 2;
+    const hearSt = { state: 'idle', silent: 0, frozen: 0, stopped: 0, rx: null, mix: null, acT: null, wallT: 0, at: 0, n: 0, rebound: 0, retired: null };
+    function hearReset(state) { hearSt.state = state; hearSt.silent = 0; hearSt.frozen = 0; hearSt.stopped = 0; hearSt.acT = null; hearSt.wallT = 0; }
     // The receivers that carry these tracks, on any pair (a relayed voice arrives on the friend's pair).
     function hearReceivers(tracks) {
       const want = new Set(tracks), out = [];
@@ -6615,8 +6622,16 @@
     function hearCheck() {
       if (hearBusy || __C.leaving || wkEarOff || !wkEar) return;
       const ac = __C.ac, ear = wkEar;
-      if (!ac || ac.state !== 'running') { hearReset('held'); return; }
       if (document.visibilityState !== 'visible') { hearReset('hidden'); return; }
+      if (!ac || ac.state !== 'running') {
+        // the ear element plays but its context will not run: elements need no context, so they take over
+        const plays = !!(ac && ac.state !== 'closed' && ear.el && !ear.el.paused && !blockedAudio.has(ear.el));
+        if (!plays) { hearReset('held'); return; }
+        hearSt.state = 'stopped'; hearSt.stopped++;
+        if (hearSt.stopped >= HEAR_SWEEPS) wkEarRetire('context-stopped');
+        return;
+      }
+      hearSt.stopped = 0;
       hearBusy = true;
       (async () => {
         hearSt.n++; hearSt.at = Date.now();
@@ -6631,7 +6646,7 @@
         if (e0 == null || e1 == null || mix == null) { hearReset('unknown'); return; }
         const rx = e1 - e0;
         hearSt.rx = +rx.toFixed(5); hearSt.mix = +mix.toFixed(6);
-        if (!(rx > HEAR_RX_ENERGY)) { hearSt.state = 'quiet'; hearSt.silent = 0; hearSt.frozen = 0; return; }
+        if (!(rx > HEAR_RX_ENERGY)) { hearSt.state = 'quiet'; return; } // a pause: no evidence, the counts stand
         // the clock: judged against the wall time of this same window, so a sweep that comes early is no evidence
         const wall = (Date.now() - w0) / 1000, adv = ac.currentTime - t0;
         hearSt.frozen = (wall > 0.3 && adv < wall / 4) ? hearSt.frozen + 1 : 0;
@@ -6640,7 +6655,7 @@
         if (hearSt.silent === 1) { for (const p of parts) { try { ear.fold.rebind(p.k); } catch (e) {} } hearSt.rebound++; }
         if (hearSt.frozen >= HEAR_SWEEPS) wkEarRetire('clock-stopped');
         else if (hearSt.silent >= HEAR_SWEEPS) wkEarRetire('silent-mix');
-      })().catch(() => {}).then(() => { hearBusy = false; });
+      })().catch(() => {}).then(() => { hearBusy = false; if (hearSt.state === 'suspect' && wkEar && !wkEarOff) queueMicrotask(hearCheck); });
     }
     // The one ear goes; every voice plays in its own element from here on (busVolume's companion path).
     function wkEarRetire(why) {
@@ -6669,7 +6684,7 @@
     // debugDump().audio.hear: the self-check's verdict and the numbers behind it.
     function hearState() {
       return { state: hearSt.state, ear: wkEarOff ? 'elements' : (wkEar ? 'mix' : (WEBKIT_ENGINE ? 'none' : 'elements')), off: wkEarOff, silent: hearSt.silent,
-        frozen: hearSt.frozen, rx: hearSt.rx, mix: hearSt.mix, n: hearSt.n, rebound: hearSt.rebound, agoMs: hearSt.at ? Date.now() - hearSt.at : null, retired: hearSt.retired };
+        frozen: hearSt.frozen, stopped: hearSt.stopped, rx: hearSt.rx, mix: hearSt.mix, n: hearSt.n, rebound: hearSt.rebound, agoMs: hearSt.at ? Date.now() - hearSt.at : null, retired: hearSt.retired };
     }
     // ONE EAR ON WEBKIT. A companion <audio> per tile is a device open per
     // voice change on that engine (see wkPicOf: a muted picture plus a mic
