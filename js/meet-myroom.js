@@ -890,13 +890,14 @@
         inviteSwap(pid, r); return true;
       }
       if (r.to) {   // an invitation: I go to that meeting (the view takes me there), the caller is not let in here
-        endCall(r, 'acc'); rings.delete(pid); sendSigned(pid, 'acc');
+        endCall(r, 'acc'); rings.delete(pid);
+        const said = sendSigned(pid, 'acc');   // said before this page goes: a caller never told keeps ringing
         for (const [other, ro] of Array.from(rings)) { endCall(ro, 'dec'); rings.delete(other); sendSigned(other, 'dec'); }
         const at = /^([a-z0-9-]{1,64})(?:\.([a-f0-9]{16,64}))?$/i.exec(r.to);
         const g = { type: 'go', room: at[1], v: (at[2] || '').toLowerCase(), label: r.label, priv: false };
         if (r.pv && g.v && privFor(g.room, g.v)) g.priv = true;   // our pair room, or a private room I hold already
         else if (r.pv) { pendingGo = { pid, room: g.room, v: g.v, to: r.to, label: r.label, at: host.now(), by: r.by || '' }; return true; }   // its key comes next (gkey), only now that I signed 'acc'
-        emit(g);
+        said.then(() => emit(g), () => emit(g));
         return true;
       }
       // A card holder who is no contact: a fresh room for this call; my 'acc' names it with a one-time ticket, and the page
