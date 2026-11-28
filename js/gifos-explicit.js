@@ -290,6 +290,21 @@
     const base = String((opts && opts.base) || c.base).replace(/\/+$/, '');
     return (f) => Object.assign({ url: base + '/' + f.key }, f);
   }
+  // A model over the host's upload limit is published as parts (video.json file.parts): fetched in parallel, each checked
+  // against its own pin, joined in order, and the whole checked against the file's pin.
+  function pinnedFile(pin, cache, pinOf) {
+    if (!pin.parts) return pinned(pin, cache);
+    return Promise.all(pin.parts.map((p, i) => pinned(pinOf(Object.assign({ name: pin.name + '.part' + i }, p)), cache))).then((bufs) => {
+      const out = new Uint8Array(bufs.reduce((a, b) => a + b.byteLength, 0));
+      let at = 0;
+      for (const b of bufs) { out.set(new Uint8Array(b), at); at += b.byteLength; }
+      if (out.byteLength !== pin.bytes) throw new Error('download failed: ' + pin.name + ' parts do not add up to its size');
+      return root.crypto.subtle.digest('SHA-256', out.buffer).then((d) => {
+        if (hex(d) !== pin.sha256) throw new Error('download failed: ' + pin.name + ' does not match its pin');
+        return out.buffer;
+      });
+    });
+  }
   // One worker: the runtime, then models by id, then frames. Every byte it gets was checked against its pin.
   function vworker() {
     const w = new Worker(DIR + 'video-worker.js');
@@ -404,7 +419,7 @@
     const bad = (why) => { verdictSet(key, why); w.close(); return { ok: false, why }; };
     try {
       await w.runtime(await fetchRuntime(c.gpuRuntime, pin, cache), 'webgpu');
-      const bytes = await pinned(pin(g.file), cache);
+      const bytes = await pinnedFile(pin(g.file), cache, pin);
       try { await w.load(g.id, bytes, g); } catch (e) { return bad('load failed: ' + String((e && e.message) || e).slice(0, 80)); }
       for (let i = 0; i < g.selftest.length; i++) {
         const t = g.selftest[i];
@@ -436,7 +451,7 @@
         await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
         const stages = c.chain.map((m) => Object.assign({}, m, { ready: null, ms: 0 }));
         // A model loads on its first use: the later stages of the chain only when a frame first reaches them.
-        const ready = (m) => m.ready || (m.ready = pinned(pin(m.file), cache).then((b) => w.load(m.id, b, m)).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
+        const ready = (m) => m.ready || (m.ready = pinnedFile(pin(m.file), cache, pin).then((b) => w.load(m.id, b, m)).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
         for (const m of stages) if (!m.lazy) await ready(m);
         meter.ready = true; meter.done = meter.total; note(0);
         // THE TIER (decided once per page, on the first need or at the preload): the GPU model when this device passes its self-test,
