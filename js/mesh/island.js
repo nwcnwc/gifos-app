@@ -682,7 +682,7 @@
     // greeter is still not open): one more greeter beside it, once per knock; the first HOME is my entry and the
     // other door closes. A door that opens inside the stall is an ordinary join.
     l16PlainHedge() {
-      if (!this.f.fabricDoors() || this.state !== 1 || this.w.lv.L16HEDGE <= 0 || this.l16Hedged || this.entryTerm() || this.oldCell || this.l16List.length !== 0 || this.l16Ask.length !== 1 || this.l16Busy.length !== 0) return false;
+      if (!this.f.fabricDoors() || this.state !== 1 || this.w.lv.L16HEDGE <= 0 || this.l16Hedged || this.entryTerm() || this.l16List.length !== 0 || this.l16Ask.length !== 1 || this.l16Busy.length !== 0) return false;
       if (this.TICK - this.retryAt < K.FHOP_DOOR_STALL || this.lastReach >= this.retryAt || this.f.fabricLinkOpen(this.id, this.l16Ask[0])) return false;
       this.l16Hedged = true;
       const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && !this.entAsk.has(g) && !this.l16Ask.includes(g)) pool.push(g);
