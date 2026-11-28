@@ -315,6 +315,15 @@
     box.className = 'hv-w-load'; box.setAttribute('role', 'status');
     box.style.minHeight = Math.round(HEIGHT[c.size][2] * rem()) + 'px';
     box.innerHTML = (t ? '<b>' + k.esc(t) + '</b>' : '') + '<span>' + k.esc(k.W.loading) + '</span>';
+    // CLOCKFAST: Clock and Calendar's own content is only a date and a time, so the page draws it at once; the real widget
+    // replaces it when its GIF is installed and its frame has loaded (a first visit, ~11 s on a slow phone).
+    const key = w.key || (w.appId + '/' + w.id), cp = (key === 'clock/now' || key === 'calendar/today' || key === 'calendar/month') && k.clockParts ? k.clockParts() : null;
+    if (cp) {
+      box.classList.add('hv-w-stand');
+      if (key === 'clock/now') box.innerHTML = '<span class="hv-stand-n">' + k.esc(cp.time) + '</span><span class="hv-stand-d">' + k.esc(cp.full || (cp.day + ' ' + cp.date)) + '</span>';
+      else if (key === 'calendar/today') box.innerHTML = '<span class="hv-stand-d"><b>' + k.esc(cp.day) + '</b> ' + k.esc(cp.date) + '</span><span>' + k.esc(k.W.noEvents) + '</span>';
+      else box.innerHTML = '<span class="hv-stand-d"><b>' + k.esc(cp.date) + '</b></span>';
+    }
     el.classList.add('loading'); el.appendChild(box);
     return box;
   }

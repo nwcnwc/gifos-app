@@ -90,6 +90,7 @@
   "home.close": "关闭",
   "home.locked": "已锁定。打开应用才能查看。",
   "home.loading": "正在加载…",
+  "home.noEvents": "没有日程",
   "home.editWidgets": "编辑小组件",
   "home.widgetsTitle": "小组件",
   "home.widgetsNote": "小组件是你某个应用的小视图。可以把任何小组件放在任何能放下的位置，顺序随你。",
