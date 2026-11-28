@@ -103,10 +103,32 @@
   }
   // An invite I made, not used yet and not run out.
   function invitesOpen(M, m) { try { const now = Date.now(); return !!m && M.issued().some((x) => x.inv && !x.used && +x.exp > now && M.roomKey(x.room, x.v) === M.roomKey(m.room, m.v) && M.revoked().indexOf(x.id) < 0); } catch (e) { return false; } }
+  // THIS DEVICE IS THERE ALREADY (docs/myroom.md "One person, several seats"): while a tab of this browser is in a room
+  // as a person, it holds the Web Lock 'gifos-here:<room.v>'; the listening session this tab would keep there leaves (the
+  // device is in the room; it would only be a second seat of it) and comes back when that tab goes. So any listener left in a room
+  // is truly another device. The lock goes with the tab (a crash too); a storage word wakes this tab at once.
+  const HERE = 'gifos-here:', HERE_WAKE = 'gifos_here';
+  let hereRooms = new Set();
+  function hereLook() {
+    try {
+      if (!(nav.locks && nav.locks.query)) return Promise.resolve();
+      return nav.locks.query().then((q) => { hereRooms = new Set((q.held || []).map((l) => String(l.name || '')).filter((n) => n.indexOf(HERE) === 0).map((n) => n.slice(HERE.length))); }, () => {});
+    } catch (e) { return Promise.resolve(); }
+  }
+  function beHere(at) {
+    try {
+      const M = MR(); if (!M || !nav.locks || !nav.locks.request) return;
+      const k = M.roomKey(at.room, at.v); if (!k) return;
+      let free = null;
+      nav.locks.request(HERE + k, () => new Promise((f) => { free = f; try { root.localStorage.setItem(HERE_WAKE, k + '|in|' + Date.now()); } catch (e) {} })).catch(() => {});
+      root.addEventListener('pagehide', () => { if (free) { free(); free = null; } try { root.localStorage.setItem(HERE_WAKE, k + '|out|' + Date.now()); } catch (e) {} });
+    } catch (e) {}
+  }
   function wanted() {
     const M = MR(); if (!M) return [];
     const md = mode();
     let recs = md === 'off' ? [] : M.listenSet().slice(0, doorsMax());
+    recs = recs.filter((rec) => !hereRooms.has(M.roomKey(rec.room, rec.v)));   // this device is in that room as a person
     if (md === 'push') recs = recs.filter((rec) => !handed(rec));
     const out = recs.map((rec) => ({ rec, mine: false }));
     const m = M.mine(); if (m && (md === 'open' || invitesOpen(M, m))) out.push({ rec: m, mine: true });   // card holders ring my personal room; whoever opens my invite is asked about
@@ -265,6 +287,10 @@
   let role = '', lastSaid = '';
   function sync() {
     if (role !== 'host') return;
+    hereLook().then(syncNow, syncNow);
+  }
+  function syncNow() {
+    if (role !== 'host') return;
     settle();
     const M = MR();
     const want = !!M && !!GifOS.meetHost && wanted().length > 0;
@@ -280,6 +306,7 @@
       role = 'meeting';
       const M = MR();
       if (M && M.isMine(at.room, at.v)) takeOver();
+      beHere(at);
       answerHint(at);
       return;
     }
@@ -295,7 +322,10 @@
   }
   function follow() {
     root.setInterval(sync, T().MYROOM_RING_MS);   // a handle that went over, a room used more recently
-    root.addEventListener('storage', (e) => { if (!e.key || e.key.indexOf('gifos_') === 0) sync(); });
+    root.addEventListener('storage', (e) => {
+      if (!e.key || e.key.indexOf('gifos_') === 0) sync();
+      if (e.key === HERE_WAKE) root.setTimeout(sync, T().MYROOM_TICK_MS);   // a tab that left lets its lock go as it unloads: look once more
+    });
     root.addEventListener('pagehide', () => holdLock(false));
   }
   // The parts a standing-by tab needs, beside this file (a page that has them loaded already skips this).
@@ -324,7 +354,7 @@
   }
 
   GifOS.ringHere = { on, mode, status, set, test, settle, takeOver, sync, doorsMax };
-  try { if (debugOn()) root.__ringState = () => ({ role, mode: mode(), standing, doors: Array.from(doors, ([k, d]) => ({ room: k, mine: d.mine, knock: !!d.knock, part: d.part ? d.part.state() : null })), ringing: ringing ? { label: ringing.label, test: !!ringing.test, ask: !!ringing.ask } : null, sheetTitle: (doc.getElementById('ring-t') || {}).textContent || '', sheet: !!(doc.getElementById('ring-sheet') && !doc.getElementById('ring-sheet').hidden) }); } catch (e) {}
+  try { if (debugOn()) root.__ringState = () => ({ role, mode: mode(), standing, here: Array.from(hereRooms), doors: Array.from(doors, ([k, d]) => ({ room: k, mine: d.mine, knock: !!d.knock, part: d.part ? d.part.state() : null })), ringing: ringing ? { label: ringing.label, test: !!ringing.test, ask: !!ringing.ask } : null, sheetTitle: (doc.getElementById('ring-t') || {}).textContent || '', sheet: !!(doc.getElementById('ring-sheet') && !doc.getElementById('ring-sheet').hidden) }); } catch (e) {}
   const boot = () => { try { start(); } catch (e) { try { console.error('ring standby: ' + String(e && e.stack || e)); } catch (x) {} } };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

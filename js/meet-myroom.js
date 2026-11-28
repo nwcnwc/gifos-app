@@ -403,6 +403,20 @@
     return true;
   }
 
+  // ---- A SEAT'S ROLE (docs/myroom.md "Listening seats") ---------------------------------------------------------------
+  // A role says what a seat is for, and decides whether it gets media.
+  //   normal    a person's seat: media, a tile.
+  //   listener  a hidden session that only hears a ring and summons its person (ring-standby, a private room's l:1 key
+  //             word). It is never seated into a call (a person's page never admits it) and gets NO media: every page
+  //             refuses to send it audio or video, its own or relayed. A person who wants media comes as a normal seat.
+  // A claim never buys what it does not cost: a listener claim counts only in a private room, signed with a member key,
+  // and a seat that claims it but asks for media (mic, camera or Stage on) is a normal seat.
+  const ROLES = { normal: { media: true }, listener: { media: false } };
+  // seatRole({ claim, priv, asksMedia }) -> 'normal' | 'listener'
+  function seatRole(s) { return s && s.claim === 'listener' && s.priv && !s.asksMedia ? 'listener' : 'normal'; }
+  const getsMedia = (role) => !ROLES[role] || ROLES[role].media;
+  const seatRoles = { ROLES, seatRole, getsMedia };
+
   // ---- one meeting's My Room part ----------------------------------------------------------------------------------
   // host (the core): room(), v(), myId(), myName(), owner() (this page holds the room's host key), send(pid, frame),
   // hosts() (seats that proved the host key, not me), held(pid), admit(pid), hold(on) / holding(), signAdm(act, extra),
@@ -539,7 +553,7 @@
         }
       }
       if (hosted && host.owner()) ownerTick(now);
-      if (hosted) privTick(now);
+      if (hosted) { privHere = !!privFor(room, v); privTick(now); }
       if (pendingGo && now - pendingGo.at >= (T().MYROOM_GKEY_WAIT_MS || 0)) { const g = pendingGo; pendingGo = null; emit({ type: 'go', room: g.room, v: g.v, label: g.label, priv: false }); }   // no key came: go as a guest (that room's door decides)
     }
 
@@ -586,20 +600,21 @@
         if (!belled && call.state === 'waiting' && GifOS.bell && typeof GifOS.bell.press === 'function' && now - call.at >= (T().BELL_ALONE_MS || 0)) { belled = true; try { GifOS.bell.press(room, v, rec.name || '', callId); } catch (e) {} }
         if (call && call.priv && call.state !== 'answered' && host.seated() && host.people().some((p) => proved.has(p.id) && !listeners2.has(p.id))) { call.state = 'answered'; call.answeredAt = now; emit({ type: 'call', call }); }
       }
-      // Proved knockers: a listening page lets in only other listening pages; any other page lets in every member.
-      for (const pid of host.waitIds()) if (proved.has(pid) && (!listening() || listeners2.has(pid))) host.admit(pid);
+      // Proved knockers: a listening page lets in only other listening pages; a person's page lets in every member's person
+      // page and never a listener (a listener only hears a ring: it is never seated into a call, seatRoles).
+      for (const pid of host.waitIds()) if (proved.has(pid) && listening() === listeners2.has(pid)) host.admit(pid);
       // ...and a proved knocker my door is holding that never made the list: the door heard its knock while it was still
       // unproved (a private room's door says nothing to a stranger, so it listed nobody) and the proof came a moment later
       // on the door's channel. Without this it waited until the door's idle limit closed that channel and it knocked again.
       for (const pid of proved.keys()) {
-        if (!host.seated() || host.isHere(pid) || !host.reach(pid) || (listening() && !listeners2.has(pid))) continue;
+        if (!host.seated() || host.isHere(pid) || !host.reach(pid) || listening() !== listeners2.has(pid)) continue;
         if (now - (letIn.get(pid) || 0) < (T().MYROOM_PROVE_MS || 0)) continue;
         letIn.set(pid, now); host.admit(pid);
       }
       // ...and a proved member who sits here already (each of us opened the room at the same moment, and our two rooms
       // became one without a knock) is one of the room's people all the same: the key word is the Admit.
-      for (const p of host.people()) if (proved.has(p.id) && (!listening() || listeners2.has(p.id))) host.member(p.id);
-      for (const pid of host.reachIds()) if (proved.has(pid) && (!listening() || listeners2.has(pid))) host.member(pid);   // ...or stands seated in a room of one beside mine: our two rooms become one only once each seat counts the other in
+      for (const p of host.people()) if (proved.has(p.id) && listening() === listeners2.has(p.id)) host.member(p.id);
+      for (const pid of host.reachIds()) if (proved.has(pid) && listening() === listeners2.has(pid)) host.member(pid);   // ...or stands seated in a room of one beside mine: our two rooms become one only once each seat counts the other in
       // Seated others are asked for a word (never a held knocker: it proves itself first, and a stranger hears nothing).
       for (const p of host.people()) {
         if (proved.has(p.id) && !listeners2.has(p.id)) continue;   // a listening door's id may come back as its owner's own page: asked again
@@ -662,11 +677,19 @@
         return;
       }
       if (rings.has(pid)) { sendSigned(pid, 'ringing'); return; }
-      if ((host.held(pid) || (host.seated() && !host.isHere(pid) && host.reach(pid))) && (!listening() || o.l)) {
+      if ((host.held(pid) || (host.seated() && !host.isHere(pid) && host.reach(pid))) && listening() === !!o.l) {
         letIn.set(pid, host.now()); host.admit(pid);   // proved: the key word is the Admit
         // ...and my own word goes back with it, so the one I let in knows me before its seat lands (its mic opens then)
         if (!told2.has(pid)) { told2.add(pid); myWord(rec).then((w2) => { if (w2) host.send(pid, { op: 'key', w: w2 }); }, () => {}); }
       }
+    }
+
+    // A SEAT'S ROLE here (seatRoles above): a seat is a listener only in a private room, after it proved a member key
+    // with a key word saying l:1, while it asks no media (host.asksMedia). The core's senders ask getsMedia per peer.
+    let privHere = !!(hosted && privFor(room, v));   // looked at again each tick (a swap can make this room private)
+    function roleOf(pid) {
+      const priv = privHere; if (!priv) return 'normal';
+      return seatRole({ claim: priv && proved.has(pid) && listeners2.has(pid) ? 'listener' : '', priv, asksMedia: !!(host.asksMedia && host.asksMedia(pid)) });
     }
 
     // THE OWNER.
@@ -1195,8 +1218,10 @@
       on: (f) => { listeners.push(f); if (lastOffer) { const o = lastOffer; lastOffer = null; try { f(o); } catch (e) {} } return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
       onMsg, onHeld, tick, answer, decline, give, linkFor, takeLinkCard, save, privateWith, privateJoin, privateNo, swap, swapSave, swapNo, calSend,
       isPrivate: () => !!privFor(room, v), proved: (pid) => proved.has(pid),
+      roleOf, getsMedia: (pid) => getsMedia(roleOf(pid)),
       // The door stays silent to this knocker (no "held" word, no waiting-room entry): a private room's unproved knocker.
-      quiet: (pid) => !!(hosted && privFor(room, v) && !proved.has(pid)),
+      // ...and a listener at a person's page: it is never let in (no waiting-room entry either); it hears only key words.
+      quiet: (pid) => !!(hosted && privFor(room, v) && (!proved.has(pid) || (!listening() && listeners2.has(pid)))),
       drop: (pid, w) => why(pid, w),
       identity: idCopy,
       people: () => host.people(), gaveTo: (pid) => given.has(pid), hostIds: () => host.hosts(), myName: () => String(host.myName() || ''),
@@ -1209,7 +1234,8 @@
     mine, isMine, create, createHosted, adopt, hosted, stayOn, setStay,
     contacts, contactFor, keep, forget, rename, issued, revoke, revoked, missed, noteMissed, clearMissed, cardLink, roomKey,
     privName, privates, privFor, pairWith, keepPrivate, mintPrivate, contactPub, issuedTo, cutPrivate, cardIn, memberOf, signWord, wordOk,
-    listenSet, touchPrivate, LISTEN_MAX, useStore, dropMine, invite, ensureMine, viaInvite, updateIssued,
+    listenSet, touchPrivate, LISTEN_MAX, useStore, dropMine, invite, ensureMine, viaInvite, updateIssued, seatRoles,
   };
+  GifOS.seatRoles = seatRoles;
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.meetMyRoom;
 })(typeof window !== 'undefined' ? window : globalThis);
