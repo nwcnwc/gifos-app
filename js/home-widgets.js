@@ -39,11 +39,21 @@
     if (!m) { try { const arc = await gif().decode(f.bytes); m = arc && gif().readManifest(arc); } catch (e) {} }
     return m || null;
   }
+  // The catalog is true for the item list it read (scannedSig); noteItems scans again whenever the Home Screen's list
+  // differs from it. A scan can start before the Home Screen has loaded its items (the look paints at once) and end
+  // after they arrived, so "changed" is judged against what the scan read, never against what a paint saw.
+  let scannedSig = null, partial = 0;
+  const itemsSigOf = (H) => H.items().map((it) => it.fileId || '').join(',');
   async function scan() {
     const H = K().hook(); if (!H) return;
+    const seenSig = itemsSigOf(H);
     const items = H.items().filter((it) => it.kind === 'file' && it.fileId);
     let metas = []; try { metas = await store().allFileMeta(); } catch (e) {}
     const meta = {}; metas.forEach((f) => { meta[f.id] = f; });
+    // An item whose file is not written yet (a seed or a build's refresh in flight): read again on the next change, a few times.
+    const missing = items.some((it) => !meta[it.fileId]);
+    partial = missing ? partial + 1 : 0;
+    scannedSig = missing && partial <= 3 ? null : seenSig;
     const cache = readCache(), next = {}, found = new Map();
     for (const it of items) {
       const f = meta[it.fileId]; if (!f || !f.isApp || !f.appId) continue;
@@ -76,7 +86,17 @@
 
   // ---- the layout: which widgets are in which slot, per look ----------------------------------------------------------
   function stored() { try { const o = JSON.parse(K().lsGet(LKEY) || 'null'); return o && o.v === 1 && o.looks && typeof o.looks === 'object' ? o : { v: 1, looks: {} }; } catch (e) { return { v: 1, looks: {} }; } }
-  const entries = (def, slot) => { const s = stored().looks[def.id]; const a = s && Array.isArray(s[slot]) ? s[slot] : null; return (a || def.slots[slot].start || []).filter((x) => typeof x === 'string').slice(0, 24); };
+  // A slot's list: the person's own for this look on this device, else the look's start list. A list the person emptied
+  // stays empty (Reset to defaults brings the start list back); a kept list of which nothing can be drawn here (apps not
+  // on this device, a layout from another build) draws the start list rather than a blank Home.
+  const clean = (a) => a.filter((x) => typeof x === 'string').slice(0, 24);
+  const startOf = (def, slot) => clean(def.slots[slot].start || []);
+  const entries = (def, slot) => {
+    const s = stored().looks[def.id], a = s && Array.isArray(s[slot]) ? clean(s[slot]) : null;
+    if (!a) return startOf(def, slot);
+    if (a.length && cat.size && !a.some((e) => cat.has(parse(e).key))) return startOf(def, slot);
+    return a;
+  };
   const parse = (e) => { const i = e.indexOf('@'); return i < 0 ? { key: e, size: '' } : { key: e.slice(0, i), size: e.slice(i + 1) }; };
   // The size a widget takes in a slot: the one chosen, else the slot's first size that the widget can draw.
   const fitSize = (w, slot, want) => (want && w.sizes.indexOf(want) >= 0 && slot.sizes.indexOf(want) >= 0 ? want : slot.sizes.find((s) => w.sizes.indexOf(s) >= 0) || '');
@@ -308,8 +328,7 @@
     el._sig = sig; el.innerHTML = r.html; if (r.after) r.after(el);
   }
   // The apps on the Home Screen changed (one added, removed, seeded): read the catalog again.
-  let itemsSig = null;
-  function noteItems() { const H = K().hook(); if (!H) return; const s = H.items().map((it) => it.fileId || '').join(','); if (itemsSig !== null && s !== itemsSig) rescan(); itemsSig = s; }
+  function noteItems() { const H = K().hook(); if (H && itemsSigOf(H) !== scannedSig) rescan(); }
   function mount(rootEl, def, ctx) {
     noteItems();
     const preview = !!ctx.preview, slots = Array.from(rootEl.querySelectorAll('.hv-slot[data-slot]'));
@@ -391,5 +410,5 @@
     put(def, name, l.drawn, l.rest); drawEdit();
   }
 
-  GifOS.homeWidgets = { ready, rescan, mount, refresh, unmount, minute, act, layoutSig, openApp, catalog: () => Array.from(cat.values()), SIZES: SIZES.slice(), SYSTEM: Object.keys(SYSTEM), CSP: WIDGET_CSP };
+  GifOS.homeWidgets = { ready, rescan, mount, refresh, unmount, minute, act, layoutSig, openApp, entries, catalog: () => Array.from(cat.values()), SIZES: SIZES.slice(), SYSTEM: Object.keys(SYSTEM), CSP: WIDGET_CSP };
 })(typeof window !== 'undefined' ? window : globalThis);
