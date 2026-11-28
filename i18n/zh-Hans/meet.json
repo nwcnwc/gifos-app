@@ -1176,6 +1176,8 @@
  "meet.micHead": "麦克风",
  "meet.spkHead": "扬声器",
  "meet.spkNumbered": "扬声器 {n}",
+ "meet.spkRouteLoud": "扬声器",
+ "meet.spkRouteEar": "听筒（贴近耳朵）",
  "meet.spkUnnamed": "扬声器",
  "meet.stSpkNamed": "声音现在从这里播放：{name}",
  "meet.stSpkPickFailed": "无法使用这个扬声器。声音仍在原来的位置播放。",

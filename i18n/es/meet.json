@@ -1176,6 +1176,8 @@
   "meet.micHead": "Micrófono",
   "meet.spkHead": "Altavoz",
   "meet.spkNumbered": "Altavoz {n}",
+  "meet.spkRouteLoud": "Altavoz",
+  "meet.spkRouteEar": "Auricular (acércalo al oído)",
   "meet.spkUnnamed": "Altavoz",
   "meet.stSpkNamed": "El sonido sale ahora por: {name}",
   "meet.stSpkPickFailed": "No se pudo usar ese altavoz. El sonido sigue donde estaba.",

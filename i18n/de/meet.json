@@ -1176,6 +1176,8 @@
   "meet.micHead": "Mikrofon",
   "meet.spkHead": "Lautsprecher",
   "meet.spkNumbered": "Lautsprecher {n}",
+  "meet.spkRouteLoud": "Lautsprecher",
+  "meet.spkRouteEar": "Hörmuschel (ans Ohr halten)",
   "meet.spkUnnamed": "Lautsprecher",
   "meet.stSpkNamed": "Ton kommt jetzt aus: {name}",
   "meet.stSpkPickFailed": "Dieser Lautsprecher ließ sich nicht verwenden. Der Ton bleibt, wo er war.",
