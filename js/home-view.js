@@ -275,10 +275,29 @@
       if (!folder) {
         const f = doc.createElement('div'); f.className = 'hv-sheet-foot';
         f.innerHTML = '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button><button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
+          '<button type="button" class="hv-pill" data-act="trash">' + esc(trashLabel()) + '</button>' +
           '<button type="button" class="hv-pill" data-act="view:classic">' + esc(W.arrange) + '</button>';
         body.appendChild(f);
       }
     }, 'apps');
+  }
+  // The Trash: the classic Desktop's own bin (one Trash). A tap puts an app back; Empty Trash is the classic confirm.
+  const trashItems = () => { const H = hook(); return H && H.trashItems ? H.trashItems() : []; };
+  const trashLabel = () => { const n = trashItems().length; return n ? T('trashN', { n }) : W.trash; };
+  function trashPopup() {
+    popup(W.trash, (body, bg) => {
+      const bk = bg.querySelector('.hv-pop-back'); bk.hidden = false; bk.dataset.act = 'apps';
+      const list = trashItems().sort((a, b) => ((a.y || 0) - (b.y || 0)) || ((a.x || 0) - (b.x || 0)));
+      const g = doc.createElement('div'); g.className = 'hv-appgrid hv-trash';
+      list.forEach((it) => { const t = appTile(it, 'trashed'); t.dataset.act = 'untrash:' + it.id; g.appendChild(t); });
+      body.appendChild(g);
+      if (!list.length) g.innerHTML = '<p class="hv-quiet">' + esc(W.trashNone) + '</p>';
+      else {
+        const f = doc.createElement('div'); f.className = 'hv-sheet-foot';
+        f.innerHTML = '<p class="hv-quiet">' + esc(W.trashHint) + '</p><button type="button" class="hv-pill" data-act="empty-trash">' + esc(W.emptyTrash) + '</button>';
+        body.appendChild(f);
+      }
+    }, 'apps trash');
   }
   function peoplePopup() {
     const ppl = people();
@@ -398,6 +417,9 @@
       case 'start': startPopup(); break;
       case 'people': peoplePopup(); break;
       case 'apps': appsPopup(null); break;
+      case 'trash': trashPopup(); break;
+      case 'untrash': { const it = H && H.items().find((x) => x.id === arg); if (it && H.restore) Promise.resolve(H.restore(it)).then(() => { if (popEl) trashPopup(); queuePaint(); }); break; }
+      case 'empty-trash': closePopup(); if (H && H.emptyTrash) H.emptyTrash(); break;
       case 'folder': if (current() === 'classic') break; appsPopup(arg); break;
       case 'app': { const it = H && H.items().find((x) => x.id === arg); if (it) H.open(it); break; }
       case 'tab': state.tab = arg; paint(); { const sc = host && host.querySelector('.hv-scroll'); if (sc) sc.scrollTop = 0; } break;
