@@ -95,6 +95,7 @@
   "home.close": "Close",
   "home.locked": "Locked. Open the app to see it.",
   "home.loading": "Loading…",
+  "home.noEvents": "No events",
   "home.editWidgets": "Edit widgets",
   "home.widgetsTitle": "Widgets",
   "home.widgetsNote": "A widget is a small view of one of your apps. Put any widget in any place it fits, in the order you like.",
