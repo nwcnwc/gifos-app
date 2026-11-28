@@ -43,7 +43,7 @@ body[data-hv="pulse"] #gifos-build-float { color: #fff; opacity: .6 !important; 
 body[data-hv="pulse"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .hv-pulse { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
 .p-col { max-width: 38rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
-.p-col > *, .hv-pulse .hv-w { animation: hv-rise .45s cubic-bezier(.2,.9,.3,1) both; }
+.hv-enter .p-col > *, .hv-pulse.hv-enter .hv-w { animation: hv-rise .45s cubic-bezier(.2,.9,.3,1) both; }
 .hv-pulse .hv-slot { gap: 1.1rem; }
 .hv-pulse .hv-sec-h { margin: .3rem 0 .5rem; } .hv-pulse .hv-sec-h h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.03em; }
 .p-title { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; padding-top: .3rem; }

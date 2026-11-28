@@ -348,7 +348,7 @@
   };
 
   // ---- mount, paint, events -----------------------------------------------------------------------------------------
-  let host = null, paintQueued = false, frameSig = '';
+  let host = null, paintQueued = false, frameSig = '', enter = false;   // enter: the next paint rises in (a look the person just picked); a returning Home is simply there
   function data() { const ppl = people(); return { me: me(), ppl, rooms: visited('meet', ppl), casts: visited('cast', ppl) }; }
   // What a look's own frame is drawn from. While it stays the same only the widgets refresh, so nothing blinks.
   const sigOf = (id, d) => JSON.stringify([id, state.tab, HW() ? HW().layoutSig(id) : '', d.me, d.ppl.list.map((p) => p.name + p.room), d.ppl.missed.map((m) => m.at), !!d.ppl.mine,
@@ -362,7 +362,7 @@
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
-    host.className = 'hv hv-' + id;
+    host.className = 'hv hv-' + id + (enter ? ' hv-enter' : ''); enter = false;
     def.paint(host, d, api);
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
@@ -477,7 +477,7 @@
       needRooms().then(queuePaint);
     });
   }
-  function set(id) { if (!available() || !valid(id)) return; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
+  function set(id) { if (!available() || !valid(id)) return; enter = true; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
 
   // Settings → Look: the same choice as the bar's button, as a list. scopeTag is the Desktop's scope mark (this device only).
   function settingsHtml(scopeTag) {
