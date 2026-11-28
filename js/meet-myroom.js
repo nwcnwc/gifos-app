@@ -615,12 +615,14 @@
     // A RING SESSION (a hidden page a call opens at the callee's bell tower): my ring goes to the door that holds me (the
     // bellman) and to any seat that proved the host key, again each tick until that page answers (signed). It names our
     // room of two only blinded, and proves it with my member key there.
+    function bringCall(now) { if (!call) { const at = inviteVia.split('.'), rec = privFor(at[0], at[1]); call = { label: (rec && rec.name) || 'them', state: 'waiting', at: now, invite, bring: true }; emit({ type: 'call', call }); } }
     function bringTick(now) {
-      if (!call) { const at = inviteVia.split('.'), rec = privFor(at[0], at[1]); call = { label: (rec && rec.name) || 'them', state: 'waiting', at: now, invite, bring: true }; emit({ type: 'call', call }); }
+      bringCall(now);
       if (call.state !== 'waiting' && call.state !== 'ringing') return;
       for (const pid of new Set(Array.from(heldAt).concat(host.hosts()))) showBring(pid).catch(() => {});
     }
     async function showBring(pid) {
+      bringCall(host.now());
       const was = told.get(pid);
       if (was === 0 || (was && host.now() - was < (T().MYROOM_TICK_MS || 0))) return;
       told.set(pid, host.now());
