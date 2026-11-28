@@ -125,7 +125,12 @@
         if (n !== 1 || this.lastGreeters.length !== 1) return false;
         const it = this.entAsk.get(this.lastGreeters[0]); if (it === undefined || this.greetersAt < it + K.ISLAND_WAIT) return false;
       }
-      this.entIsl = true; this.trace('L8.47-ENTRY', this.id, null, 'silent=%d since=%d', n, first); return true;
+      this.entIsl = true; this.trace('L8.47-ENTRY', this.id, null, 'silent=%d since=%d', n, first);
+      // JOIN.1.1 (HOTELRELOAD 2026-11-28): every greeter the door lists was asked and stayed silent ISLAND_WAIT: a silent round, so
+      // JOIN.1's subroom ask opens now, not one ISLAND_WAIT later (once per entry, subEarly)
+      { let listed = 0; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) listed++;
+        if (n >= listed && this.sr === 0 && !this.subEarly && typeof this.f.fabricSubAsk === 'function') { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'entry=%d', n); } }
+      return true;
     },
 
     // C++: mesh_roomterm.inc:Seat::subStall
