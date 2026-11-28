@@ -21,7 +21,7 @@
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const K = () => GifOS.homeView.kit;
-  const LKEY = 'gifos_home_widgets', CKEY = 'gifos_home_wcat_v1';
+  const LKEY = 'gifos_home_widgets', UKEY = 'gifos_home_widgets_prev', CKEY = 'gifos_home_wcat_v1';
   const SIZES = ['small', 'medium', 'wide', 'large'];
   // A frame is as tall as its content, within its size's range (px at the default text size; scaled with the text size).
   const HEIGHT = { small: [56, 190, 120], medium: [56, 330, 200], wide: [56, 210, 120], large: [56, 460, 320] };   // [least, most, before the first report]
@@ -109,7 +109,8 @@
   const layoutSig = (id) => { const s = stored().looks[id]; return catSig + '|' + (s ? JSON.stringify(s) : ''); };
   function save(def, slotName, list) {
     const o = stored(); o.looks[def.id] = o.looks[def.id] || {}; o.looks[def.id][slotName] = list;
-    K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint();
+    K().lsSet(LKEY, JSON.stringify(o)); K().lsSet(UKEY, ''); if (editing) editing.undo = null;   // the next change ends the undo
+    GifOS.homeView.repaint();
   }
 
   // ---- system apps' widgets: drawn by this page, from the looks' own blocks ------------------------------------------------
@@ -388,7 +389,21 @@
             '<button type="button" class="hv-ed-b" data-act="w-rm:' + k.esc(a) + '" aria-label="' + k.esc(W.remove) + '">' + k.svg('x') + '</button></div>';
         }).join('') : '<p class="hv-quiet">' + k.esc(W.slotEmpty) + '</p>') + '</div>' +
         (more.length ? '<div class="hv-ed-add">' + more.map((w) => '<button type="button" class="hv-pill" data-act="w-add:' + k.esc(name + '|' + w.key) + '">' + k.svg('plus') + k.esc(wName(w)) + ' <i>' + k.esc(w.appName) + '</i></button>').join('') + '</div>' : '') + '</section>';
-    }).join('') + '<div class="hv-sheet-foot"><button type="button" class="hv-pill" data-act="w-reset">' + k.esc(W.widgetsReset) + '</button></div><p class="hv-quiet">' + k.esc(W.widgetsFoot) + '</p>';
+    }).join('') + '<p class="hv-quiet">' + k.esc(W.widgetsFoot) + '</p>' + resetBlock(k, W);
+    if (editing.undo) { const u = doc.createElement('div'); u.className = 'hv-undo'; u.setAttribute('role', 'status'); u.innerHTML = '<span>' + k.esc(W.widgetsResetDone) + '</span><button type="button" class="hv-link" data-act="w-undo">' + k.esc(W.widgetsUndo) + '</button>'; editing.body.insertBefore(u, editing.body.firstChild); }
+  }
+  // Reset to defaults: a quiet text link at the very bottom, away from the everyday controls; it asks first (inline), and
+  // after it the Home shows "Home reset · Undo" for a few seconds. The layout it replaced stays in UKEY until the next change.
+  const resetBlock = (k, W) => editing.confirm
+    ? '<div class="hv-reset-ask" role="alertdialog"><p>' + k.esc(W.widgetsResetAsk) + '</p><div class="hv-sheet-foot"><button type="button" class="hv-pill hot" data-act="w-reset-do">' + k.esc(W.widgetsResetDo) + '</button><button type="button" class="hv-pill" data-act="w-reset-no">' + k.esc(W.widgetsResetNo) + '</button></div></div>'
+    : '<div class="hv-reset"><button type="button" class="hv-link hv-reset-b" data-act="w-reset">' + k.esc(W.widgetsReset) + '</button></div>';
+  function undoReset() {
+    let u = null; try { u = JSON.parse(K().lsGet(UKEY) || 'null'); } catch (e) {}
+    if (!u || !u.look) return;
+    const o = stored(); if (u.layout) o.looks[u.look] = u.layout; else delete o.looks[u.look];
+    K().lsSet(LKEY, JSON.stringify(o)); K().lsSet(UKEY, '');
+    if (editing) { editing.undo = null; clearTimeout(editing.t); }
+    GifOS.homeView.repaint(); drawEdit();
   }
   // The stored list for a slot, as the entries drawn now (entries whose app is missing here stay at the end, untouched).
   function listOf(def, name) { const all = entries(def, name), drawn = resolve(def, name), idx = new Set(drawn.map((x) => x.i)); return { drawn: drawn.map((x) => ({ key: x.w.key, size: x.size, w: x.w })), rest: all.filter((e, i) => !idx.has(i)) }; }
@@ -398,7 +413,16 @@
     if (verb === 'w-open') { const w = cat.get(arg); if (w) openItem(w); return; }
     if (verb.indexOf('w-') !== 0 || !editing) return;
     const def = lookDef(editing.id); if (!def) return;
-    if (verb === 'w-reset') { const o = stored(); delete o.looks[def.id]; K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint(); return drawEdit(); }
+    if (verb === 'w-reset') { editing.confirm = true; return drawEdit(); }
+    if (verb === 'w-reset-no') { editing.confirm = false; return drawEdit(); }
+    if (verb === 'w-undo') return undoReset();
+    if (verb === 'w-reset-do') {
+      const o = stored(); K().lsSet(UKEY, JSON.stringify({ look: def.id, layout: o.looks[def.id] || null }));
+      delete o.looks[def.id]; K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint();
+      editing.confirm = false; editing.undo = true; clearTimeout(editing.t);
+      const e = editing; e.t = setTimeout(() => { if (editing === e && e.undo) { e.undo = null; drawEdit(); } }, 8000);
+      return drawEdit();
+    }
     const cut = arg.indexOf('|'), name = arg.slice(0, cut), key = arg.slice(cut + 1), slot = def.slots[name]; if (!slot) return;
     const l = listOf(def, name), i = l.drawn.findIndex((x) => x.key === key);
     if (verb === 'w-add') { const w = cat.get(key), size = w && fitSize(w, slot, ''); if (!size) return; l.drawn.push({ key, size, w }); l.rest = l.rest.filter((e) => parse(e).key !== key); }
