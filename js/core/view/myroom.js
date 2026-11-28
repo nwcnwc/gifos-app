@@ -15,8 +15,9 @@
  *   private "Our private room" on each person's tile menu and in People (a swap first, if we have none); the ask with
  *           Join; "Call a contact…" in the Invite menu; the swap ("Swap cards": our private room, and optionally my
  *           personal room)
- *   listen  a personal room standing by on a computer opens one hidden door per private room (a framed meeting page,
- *           data-mr-listen): a ring there shows here; Answer takes this page into that private room
+ *   ring    my personal room is my bell tower (docs/myroom.md): its page rings here and Answer goes to the call's room.
+ *           A call I place rings out from short-lived hidden ring sessions, one per person, at their bell towers
+ *           (gifos_mr_ring, left by the page that placed the call); what they hear shows on my bar
  */
 (function (root) {
   'use strict';
@@ -112,48 +113,56 @@
     }
     list.insertBefore(box, list.firstChild);   // first: above the address lists
   }
-  // ---- listening: one hidden door per private room, while my personal room stands by on a computer ----------------
-  let extRing = null;
-  const doors = new Map();   // room.v -> { el, part }
-  function listenAll(st) {
-    // A phone opens doors only when it rings by standing by ("Ring me on this device" with no Doorbell: js/ring-standby.js).
-    const R = GifOS.ringHere, phoneRings = !!(R && R.mode() === 'open');
-    if (!st.standby || !st.mine || (mobile() && !phoneRings)) return;
-    const M = MR();
-    const set = mobile() ? M.listenSet().slice(0, R.doorsMax()) : M.listenSet();
-    for (const rec of set) {
-      const k = M.roomKey(rec.room, rec.v);
-      if (doors.has(k)) continue;
-      // A meeting session in a same-origin srcdoc frame (js/meet-host.js: this page allows no other frame), marked as a
-      // listening door; it joins the room quiet, as me.
-      const d = { el: null, part: null, rec, id: '' };
-      doors.set(k, d);
-      if (!GifOS.meetHost) continue;
-      const link = root.location.origin + roomUrl(rec.room, rec.v) + (debugOn() ? '&DEBUG=on' : '');
-      GifOS.meetHost.join({ link, name: (part && part.myName && part.myName()) || '', bot: false, listen: true }).then((r) => { d.id = r.meetingId; }, () => { doors.delete(k); });
-      d.el = doc.querySelector('iframe[data-mr-listen]:not([data-mr-room])');
-      if (d.el) d.el.setAttribute('data-mr-room', k);
-      const look = root.setInterval(() => {
-        if (!doors.has(k)) { root.clearInterval(look); return; }
-        let p = null; try { p = d.el && d.el.contentWindow && d.el.contentWindow.GifOS && d.el.contentWindow.GifOS.meetMyRoom && d.el.contentWindow.GifOS.meetMyRoom.live; } catch (e) { p = null; }
-        if (!p || p === d.part) return;
-        d.part = p;
-        p.on((ev) => onDoorEvent(d, ev));
-      }, T().MYROOM_TICK_MS || 1000);
-    }
-    for (const [k, d] of Array.from(doors)) if (!set.some((x) => M.roomKey(x.room, x.v) === k)) { doors.delete(k); if (d.id && GifOS.meetHost) GifOS.meetHost.leave(d.id).catch(() => {}); else if (d.el) d.el.remove(); }   // a contact removed (or no longer among the most recent): its door closes
+  // ---- ringing out: one short-lived hidden ring session per person, at their bell tower -----------------------------
+  // The page that placed a call (Contacts, a group, the Invite menu) leaves gifos_mr_ring {to, pv, gk, who: [{bt, via,
+  // name}], at} for the room it opens. Here, each ring session knocks at that person's bell tower with my member key for
+  // our room of two (via) and names the call's room (to); what it hears (ringing, can't answer, no answer, accepted) is
+  // this page's call state. It closes a few ticks after a signed answer.
+  const outs = new Map();   // via -> { el, id, part, name, state }
+  let outsAsked = false;
+  function ringOutPending() {
+    if (outsAsked || !part) return;
+    outsAsked = true;
+    let spec = null; try { spec = JSON.parse(root.sessionStorage.getItem('gifos_mr_ring') || 'null'); root.sessionStorage.removeItem('gifos_mr_ring'); } catch (e) { spec = null; }
+    const st = part.state();
+    if (!spec || spec.to !== MR().roomKey(st.room, st.v) || Math.abs(Date.now() - (+spec.at || 0)) > T().MYROOM_RING_MS) return;
+    ringOut(spec);
   }
-  function onDoorEvent(d, ev) {
-    if (ev.type === 'ring') { if (!extRing) { extRing = { pid: ev.pid, label: ev.label, door: d }; paint(); } return; }
-    if ((ev.type === 'missed' || ev.type === 'stopped') && extRing && extRing.door === d && extRing.pid === ev.pid) {
-      extRing = null; ringing = null; show($('mr-ring'), false); ringStop();
-      if (ev.type === 'missed') toast('Missed call from ' + ev.label + ', ' + timeOf(ev.at));
-      paint(); return;
+  function ringOut(spec) {
+    if (!GifOS.meetHost) return;
+    for (const w of spec.who || []) {
+      if (!w || !w.bt || !w.via || outs.has(w.via)) continue;
+      const k = MR().roomKey(w.bt.room, w.bt.v); if (!k) continue;
+      try { root.localStorage.setItem('gifos_mr_invite.' + k, JSON.stringify({ to: spec.to, via: w.via, pv: spec.pv ? 1 : 0, gk: spec.gk ? 1 : 0, at: Date.now() })); } catch (e) { continue; }
+      const o = { el: null, id: '', part: null, name: w.name || '', state: 'waiting' };
+      outs.set(w.via, o);
+      const link = root.location.origin + roomUrl(w.bt.room, w.bt.v) + (debugOn() ? '&DEBUG=on' : '');
+      GifOS.meetHost.join({ link, name: (part && part.myName()) || '', bot: false }).then((r) => { o.id = r.meetingId; if (o.done) GifOS.meetHost.leave(o.id).catch(() => {}); }, () => { o.state = 'noanswer'; outNote(); });
+      const fr = doc.querySelectorAll('iframe[data-gifos-meet]');
+      o.el = fr.length ? fr[fr.length - 1] : null;
+      if (o.el) o.el.setAttribute('data-ring-out', w.via);
+      const look = root.setInterval(() => {
+        if (o.done) { root.clearInterval(look); return; }
+        let p = null; try { p = o.el && o.el.contentWindow && o.el.contentWindow.GifOS && o.el.contentWindow.GifOS.meetMyRoom && o.el.contentWindow.GifOS.meetMyRoom.live; } catch (e) { p = null; }
+        if (!p || p === o.part) return;
+        o.part = p;
+        p.on((ev) => { if (ev.type === 'call' && ev.call) { o.state = ev.call.state; outNote(); if (/accepted|declined|noanswer/.test(o.state)) root.setTimeout(() => outClose(o), 3 * T().MYROOM_TICK_MS); } });
+      }, T().MYROOM_TICK_MS);
+      // Nobody answered within a ring's length: the session goes (the bellman has said 'missed' by then, or nobody holds the door).
+      root.setTimeout(() => { if (!o.done) { if (o.state === 'waiting' || o.state === 'ringing') o.state = 'noanswer'; outNote(); outClose(o); } }, T().MYROOM_RING_MS + 2 * T().MYROOM_TICK_MS);
     }
-    if (ev.type === 'go' && ev.priv) { onEvent(ev); return; }   // Answer: this page goes into our private room
-    // A stranger sat down with a listening door (someone holding a full copy of the room, but no member key): the door
-    // leaves and stays closed until this page opens again. It never answered them; it only stops listening there.
-    if (ev.type === 'stranger') { d.shut = true; d.part = null; if (d.id && GifOS.meetHost) GifOS.meetHost.leave(d.id).catch(() => {}); else if (d.el) d.el.remove(); d.id = ''; d.el = null; }
+  }
+  function outClose(o) {
+    if (o.done) return; o.done = true;
+    if (o.id && GifOS.meetHost) GifOS.meetHost.leave(o.id).catch(() => {}); else if (o.el) o.el.remove();
+  }
+  // All ring sessions together are this page's call: ringing if any rings, accepted if any accepted, else the last word.
+  function outNote() {
+    if (!part || !part.ringNote) return;
+    const sts = Array.from(outs.values()).map((o) => o.state);
+    const st = sts.indexOf('accepted') >= 0 ? 'ringing' : sts.indexOf('ringing') >= 0 ? 'ringing' : sts.length && sts.every((x) => x === 'declined') ? 'declined' : sts.length && sts.every((x) => x === 'declined' || x === 'noanswer') ? 'noanswer' : '';
+    if (st) part.ringNote(st);
+    paint();
   }
   // ---- the swap: "Swap cards" makes our private room; my personal room is shared only if I tick it ------------------
   let swapOffer = null;
@@ -193,18 +202,7 @@
     // In our private room both of us hold its key, so "owner" says nothing there: a page that is calling (its part has a
     // call) paints as the caller.
     const owner = st.owner && !(st.priv && st.call && st.call.priv);
-    if (owner && extRing) {   // a ring in one of our private rooms, heard by its hidden door
-      if (!ringing || ringing.pid !== extRing.pid || ringing.ext !== extRing) {
-        ringing = { pid: extRing.pid, ext: extRing };
-        $('mr-ring-title').textContent = extRing.label + ' is calling';
-        $('mr-ring-note').textContent = 'From our private room. Answer takes you there. Your mic turns on there; your camera stays off.';
-        $('mr-answer').textContent = 'Answer'; $('mr-decline').textContent = 'Decline';
-        show($('mr-ring'), true);
-        ringStart();
-      }
-      return;
-    }
-    if (owner && !st.priv) listenAll(st);
+    ringOutPending();
     if (owner) {
       if (st.rings.length) {
         const r = st.rings[0];
@@ -220,17 +218,15 @@
           $('mr-decline').textContent = 'Decline';
           const where = r.to && !r.pair ? (/^p-/.test(r.to) ? 'a private room' : r.to.split('.')[0]) : '';
           $('mr-ring-title').textContent = where ? r.label + ' invites you to ' + where : r.label + ' is calling';
-          $('mr-ring-note').textContent = r.pair ? 'Answer takes you both to your private room. Your mic turns on there; your camera stays off.'
-            : where ? 'Join takes you there with your mic on; your camera stays off.' : 'They have a card to your room. Answering turns your mic on; your camera stays off.';
+          $('mr-ring-note').textContent = r.pair ? 'Answer takes you to our private room. Your mic turns on there; your camera stays off.'
+            : where ? 'Join takes you there with your mic on; your camera stays off.' : 'They have your card. Answer opens a room for this call, where they join you. Your mic turns on there; your camera stays off.';
           $('mr-answer').textContent = where ? 'Join' : 'Answer';
           show($('mr-ring'), true);
           ringStart();
         }
       } else if (ringing) { ringing = null; show($('mr-ring'), false); ringStop(); }
-      // Truthful per device: contacts ring this page only through its doors or the Doorbell; card holders always ring here.
-      const contactsRing = !mobile() || doors.size > 0 || !!(GifOS.bell && GifOS.bell.on());
-      if (st.standby && !barShut) bar(ringBlocked() ? 'Your personal room is open. Turn on the ringer so calls can ring here.' : contactsRing ? 'Your personal room is open. Your contacts ring here.' : 'Your personal room is open. People with your card ring here. For your contacts, turn on Ring me on this device in Rooms.', ringBlocked() ? () => { try { ringCtx().resume(); } catch (e) {} paint(); } : null, 'Turn on the ringer', true);
-      else if (!st.standby && st.mine && part.people().length && !barShut) bar('Your personal room', () => openMake(true), 'Swap cards', true);
+      // My personal room is my bell tower: calls ring here, and Answer goes to the call's own room.
+      if (st.standby && !barShut) bar(ringBlocked() ? 'Your personal room rings for your calls. Turn on the ringer so they can ring here.' : 'Your personal room rings for your calls. Answer takes you to the room for that call.', ringBlocked() ? () => { try { ringCtx().resume(); } catch (e) {} paint(); } : null, 'Turn on the ringer', true);
       else if (!barShut) bar('');
       return;
     }
@@ -257,60 +253,45 @@
     } else if (c && !barShut) bar(callWords(c), null, '', c.state === 'declined' || c.state === 'noanswer');
     else bar('');
   }
-  // "Private room with…" (the Invite menu): pick contacts, then either a private room with them (one contact: your pair
-  // room; more: a new private room) or this meeting. Each ring rides one window of its own, one contact after another
-  // (gifos_mr_queue); this meeting stays as it is. A password never travels: the room's own door decides.
-  const QK = 'gifos_mr_queue';
-  function ringNext() {
-    let q = []; try { q = JSON.parse(root.localStorage.getItem(QK) || '[]'); } catch (e) { q = []; }
-    const n = q.shift(); try { root.localStorage.setItem(QK, JSON.stringify(q)); } catch (e) {}
-    if (!n) return false;
-    try { root.localStorage.setItem('gifos_mr_invite.' + MR().roomKey(n.room, n.v), JSON.stringify(Object.assign({}, n.inv, { at: Date.now() }))); } catch (e) {}
-    return n;
-  }
+  // "Call…" (the Invite menu): pick people, then either their room (one person: our room; more: the group's room, the
+  // same room every time for the same people, roomFor) or this meeting. One ring session per person rings out from the
+  // room I am then in. A password never travels: the room's own door decides.
   function openPick() {
     const box = $('mr-pick-list'); box.innerHTML = '';
     const picked = new Set();
-    for (const c of MR().contacts()) {
-      const b = doc.createElement('button'); b.type = 'button'; b.className = 'mr-who'; b.textContent = c.name; b.setAttribute('aria-pressed', 'false');
-      b.onclick = () => { const k = MR().roomKey(c.room, c.v); if (picked.has(k)) picked.delete(k); else picked.add(k); b.setAttribute('aria-pressed', picked.has(k) ? 'true' : 'false'); };
+    const people = MR().privates().filter((x) => x.pubs.length === 1 && MR().roomKey(x.room, x.v)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    for (const x of people) {
+      const k = MR().roomKey(x.room, x.v);
+      const b = doc.createElement('button'); b.type = 'button'; b.className = 'mr-who'; b.textContent = x.name || 'Contact'; b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => { if (picked.has(k)) picked.delete(k); else picked.add(k); b.setAttribute('aria-pressed', picked.has(k) ? 'true' : 'false'); };
       box.appendChild(b);
     }
-    const chosen = () => MR().contacts().filter((c) => picked.has(MR().roomKey(c.room, c.v)));
+    const chosen = () => people.filter((x) => picked.has(MR().roomKey(x.room, x.v)));
+    const who = (list) => list.map((x) => ({ bt: x.bt || null, via: MR().roomKey(x.room, x.v), name: x.name || '' }));
     $('mr-pick-here').onclick = () => {
       const here = LINKS().read(root.location.pathname, '', root.location.hash), list = chosen(); if (!list.length) return;
-      start(list, { to: here.room + (here.v ? '.' + here.v : '') }, null);
+      show($('mr-pick'), false);
+      ringOut({ to: here.room + (here.v ? '.' + here.v : ''), who: who(list) });
     };
     $('mr-pick-priv').onclick = async () => {
       const list = chosen(); if (!list.length) return;
-      if (!MR().mine()) { toast('Make your personal room in Rooms first: your private rooms are tied to it.'); return; }
-      const pubs = list.map((c) => MR().contactPub(c)).filter(Boolean);
-      // One person: your pair room with them (made at your card swap), the same room every time. Otherwise a new one.
-      let rec = pubs.length === 1 ? MR().pairWith(pubs[0]) : null, fresh = false;
-      if (!rec) { rec = await MR().mintPrivate(pubs, list.map((c) => c.name).join(', ')); fresh = true; }
+      const rec = list.length === 1 ? list[0] : await MR().roomForMint(list.map((x) => x.pubs[0]), list.map((x) => x.name).join(', '));
       if (!rec) return;
-      const to = rec.room + '.' + rec.v;
-      start(list, { to, pv: 1, gk: fresh ? 1 : 0 }, rec);
-    };
-    function start(list, inv, rec) {
-      try { root.localStorage.setItem(QK, JSON.stringify(list.map((c) => ({ room: c.room, v: c.v, inv })))); } catch (e) {}
-      const first = ringNext();
-      const w = first && root.open(roomUrl(first.room, first.v), 'mr-invite', 'popup,width=420,height=640');
-      if (!w) { $('mr-pick-note').textContent = 'Allow pop-ups so the ring can open.'; return; }
       show($('mr-pick'), false);
-      if (rec) {   // a private room: I go there now (its door holds everyone until they prove they are its people)
-        try { root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', rec.room + '.' + rec.v); } catch (e) {}
-        openRoom(rec.room, rec.v);
-      }
-    }
-    $('mr-pick-note').textContent = 'Pick people. A private room is just for them; each one’s room rings and Join brings them in.';
+      const to = MR().roomKey(rec.room, rec.v);
+      try {
+        root.sessionStorage.setItem('gifos_mr_ring', JSON.stringify({ to, pv: 1, gk: list.length > 1 ? 1 : 0, who: who(list), at: Date.now() }));
+        root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', to);
+      } catch (e) {}
+      openRoom(rec.room, rec.v);
+    };
+    $('mr-pick-note').textContent = 'Pick people. Their room is just for them, the same room each time; each one rings and Answer brings them in.';
     show($('mr-pick'), true);
   }
   async function giveBack(pid, label) { try { await part.give(pid, label); } catch (e) {} bar('Card given. ' + label + ' can call you now.', null, '', true); }
   function onEvent(ev) {
     if (ev.type === 'offer') { offer = ev; openOffer(); }
     else if (ev.type === 'missed') toast('Missed call from ' + ev.label + ', ' + timeOf(ev.at));
-    else if (ev.type === 'arrived') toast(ev.label + ' is here (they have a card to this room).');
     else if (ev.type === 'renewed-mine') {}   // a renewal is silent
     else if (ev.type === 'go') {   // an invitation accepted: to that meeting, mic on (the person's own tap), camera off
       // A private room opens the mic only once everyone there has proved a member key (the part does it). Arriving by an
@@ -332,9 +313,6 @@
       try { root.sessionStorage.setItem('gifos_mr_notice', 'You left a private room: someone there was not one of its people (' + String(ev.name || 'unknown') + ').'); } catch (e) {}
       ringStop(); root.location.replace(LINKS().pageFor(root.location.pathname, 'meet')); root.location.reload();
       return;
-    }
-    else if (ev.type === 'call' && ev.call && ev.call.invite && /accepted|declined|noanswer/.test(ev.call.state) && root.opener) {
-      setTimeout(() => { const n = ringNext(); if (n) { openRoom(n.room, n.v, true); return; } try { root.close(); } catch (e) {} }, 3 * T().MYROOM_TICK_MS);   // the inviting window was only the ring: the next contact, or it closes
     }
     paint();
   }
@@ -466,8 +444,8 @@
 
   function wire() {
     const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-    on('mr-answer', () => { const er = extRing; if (er && er.door.part) { extRing = null; er.door.part.answer(er.pid); } else if (ringing && part) part.answer(ringing.pid); ringing = null; ringStop(); show($('mr-ring'), false); paint(); });
-    on('mr-decline', () => { const er = extRing; if (er && er.door.part) { extRing = null; er.door.part.decline(er.pid); } else if (ringing && part) part.decline(ringing.pid); ringing = null; ringStop(); show($('mr-ring'), false); paint(); });
+    on('mr-answer', () => { if (ringing && part) part.answer(ringing.pid); ringing = null; ringStop(); show($('mr-ring'), false); paint(); });
+    on('mr-decline', () => { if (ringing && part) part.decline(ringing.pid); ringing = null; ringStop(); show($('mr-ring'), false); paint(); });
     on('mr-swap-no', () => { if (swapOffer && part) part.swapNo(swapOffer.sid); swapOffer = null; show($('mr-swap'), false); });
     on('mr-swap-yes', async () => {
       const o = swapOffer; swapOffer = null; show($('mr-swap'), false); if (!o || !part) return;
@@ -622,7 +600,7 @@
   }
   // DEBUG=on only: a test reads the part's state and the bar's words.
   const debugOn = () => { try { const D = GifOS.debugLog; if (D && D.pageWants) return !!D.pageWants().on; } catch (e) {} try { return /(?:^|[#&?])debug=(?:on|1|true)/i.test(root.location.hash + root.location.search) || root.sessionStorage.getItem('gifos_debug') === '1'; } catch (e) { return false; } };
-  try { if (debugOn()) root.__mrState = () => ({ part: part ? part.state() : null, bar: $('mr-bar') && !$('mr-bar').hidden ? $('mr-bar-text').textContent : '', ring: !!ringing, ringTitle: $('mr-ring-title') ? $('mr-ring-title').textContent : '', offer: $('mr-offer') && $('mr-offer').style.display !== 'none' ? $('mr-offer-title').textContent : '', ringTone: !!ringTimer, pask: $('mr-pask') && $('mr-pask').style.display !== 'none' ? $('mr-pask-title').textContent : '', swap: $('mr-swap') && $('mr-swap').style.display !== 'none' ? $('mr-swap-title').textContent : '', doors: Array.from(doors, ([k, d]) => ({ room: k, part: d.part ? d.part.state() : null })) }); } catch (e) {}
+  try { if (debugOn()) root.__mrState = () => ({ part: part ? part.state() : null, bar: $('mr-bar') && !$('mr-bar').hidden ? $('mr-bar-text').textContent : '', ring: !!ringing, ringTitle: $('mr-ring-title') ? $('mr-ring-title').textContent : '', offer: $('mr-offer') && $('mr-offer').style.display !== 'none' ? $('mr-offer-title').textContent : '', ringTone: !!ringTimer, pask: $('mr-pask') && $('mr-pask').style.display !== 'none' ? $('mr-pask-title').textContent : '', swap: $('mr-swap') && $('mr-swap').style.display !== 'none' ? $('mr-swap-title').textContent : '', outs: Array.from(outs, ([k, o]) => ({ via: k, state: o.state, done: !!o.done, part: o.part ? o.part.state() : null })) }); } catch (e) {}
   const go = () => { try { start(); } catch (e) { root.__mrErr = String(e && e.stack || e); try { console.error('my room view: ' + root.__mrErr); } catch (x) {} } };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', go); else go();
 })(typeof window !== 'undefined' ? window : globalThis);
