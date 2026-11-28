@@ -5536,6 +5536,11 @@
   Object.assign(homeHook, {
     items: () => items.slice(),
     trashId: TRASH_ID,
+    // Glass's Trash sheet uses the classic Trash's own code: what is in it, put back, empty.
+    trashItems: () => items.filter((i) => i.parent === TRASH_ID),
+    toTrash: (it) => moveToTrash(it),
+    restore: (it) => restoreFromTrash(it),
+    emptyTrash: () => emptyTrash(),
     async picture(it) {
       const a = await getArtCached(it.fileId);
       if (a) primeItem(it, { id: it.fileId, name: a.name, kind: a.kind, mime: a.mime, isApp: a.isApp, appId: a.appId }, a);

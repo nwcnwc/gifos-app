@@ -154,6 +154,12 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv-pop-body { padding: .4rem 1.2rem 1rem; display: flex; flex-direction: column; gap: .9rem; }
 .hv-pop > .hv-pop-actions { display: flex; justify-content: flex-end; padding: .6rem 1.2rem .9rem; border-top: 1px solid var(--h-line); }
 .hv-pop .hv-pill:not(.hot) { background: color-mix(in srgb, var(--h-ink) 8%, transparent); border-color: transparent; }
+.hv-reset { margin-top: 1.4rem; padding-top: .8rem; border-top: 1px solid var(--h-line); text-align: center; }
+.hv-pop .hv-reset-b { color: var(--h-dim); font-weight: 500; font-size: .8rem; text-decoration: underline; }
+.hv-reset-ask { margin-top: 1.4rem; padding: .8rem; border: 1px solid var(--h-line); border-radius: 1rem; display: flex; flex-direction: column; gap: .6rem; }
+.hv-reset-ask p { margin: 0; font-size: .9rem; }
+.hv-undo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .9rem; border-radius: 99rem; background: var(--h-ink); color: var(--h-bg, #fff); font-size: .85rem; }
+.hv-pop .hv-undo .hv-link { color: inherit; text-decoration: underline; }
 .hv-sheet-foot { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (min-width: 720px) { .hv-pop-bg { align-items: center; } .modal.hv-pop { border-radius: 1.6rem; } }
 

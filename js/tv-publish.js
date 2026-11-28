@@ -73,7 +73,7 @@
   }
   var TITLE_MAX = 80, DESC_MAX = 500, THUMB_W = 640, THUMB_H = 360, THUMB_MAX = 240 * 1024, TAGS_MAX = 3, TAG_MAX = 24;
   // THE CATEGORIES, in gifos.tv's order (its tv/src/discover.js CATS: same slugs). English here; each has a translation.
-  var CATS = [['talk', 'Talk & Podcasts'], ['music', 'Music'], ['gaming', 'Gaming'], ['faith', 'Faith & Community'], ['education', 'Education & How-to'], ['news', 'News & Politics'], ['sports', 'Sports'], ['tech', 'Tech & AI'], ['art', 'Art & Making'], ['business', 'Business'], ['film', 'Film & Clips'], ['chat', 'Just Chatting']];
+  var CATS = [['talk', 'Talk & Podcasts'], ['music', 'Music'], ['gaming', 'Gaming'], ['faith', 'Faith & Community'], ['family', 'Family'], ['education', 'Education & How-to'], ['news', 'News & Politics'], ['sports', 'Sports'], ['tech', 'Tech & AI'], ['art', 'Art & Making'], ['business', 'Business'], ['film', 'Film & Clips'], ['chat', 'Just Chatting']];
   // Languages offered for a listing (the page's own is added when it is not here); names in this page's language.
   var LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'bn', 'id', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
   var ctx = null, onAirFor = '', keepTimer = 0, keepDue = 0, offNote = null, busy = false, dlg = null, ticket = null, doorCnt = null;
