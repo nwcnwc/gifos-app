@@ -259,7 +259,8 @@ while read -r key sha bytes src; do
       mv "$w.part" "$w"
     fi
     [ "$(sha256sum "$w" | cut -d' ' -f1)" = "$wsha" ] || { rm -f "$w"; die "$wsrc does not match its pin; nothing uploaded"; }
-    tail -c +$((off + 1)) "$w" | head -c "$bytes" > "$f"
+    # dd, not tail | head: head closing the pipe kills tail with SIGPIPE, and pipefail then fails the whole step (run 46189049215)
+    dd if="$w" of="$f" bs=1M iflag=skip_bytes,count_bytes skip="$off" count="$bytes" status=none
   elif [ ! -f "$f" ] || [ "$(sha256sum "$f" | cut -d' ' -f1)" != "$sha" ]; then
     curl -fsSL --retry 3 --connect-timeout 20 --max-time 1200 -o "$f.part" "$src"
     mv "$f.part" "$f"
