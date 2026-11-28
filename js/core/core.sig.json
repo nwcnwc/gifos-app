@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.76",
+ "build": "0.9.28.77",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "7c709e7f9e553d5c4c38ef8925dc7841fe2b68a2f95ebce0846593f91eb54535",
@@ -46,7 +46,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "c8a3c7a16f0aedde03f0f468d543f352a75f7a6a7b0893d0e89ece21085c1059",
+  "js/mesh-wire.js": "29d4ffe2e132d043daa842cd44fb6ed9937f08c53eae8b6fef2a061cece994e4",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -110,5 +110,5 @@
   "js/runtime.js": "67974cc2dcb41a86c701f94c43fb121b0de90f72017fb5eb805d0fdd43f03b26",
   "js/timings.js": "7a8a63efb635db0f261c2937397f1e949c3e09d21ed6c390cc78864154bf5911"
  },
- "sig": "IpoaxajuK72ZMpSwD1fxfwqq3oeUCpsGEb5AQhIW+Sexcm+JwJVHkHkEwfGZ59jVWMoDDdvyNgL764oME4FeBA=="
+ "sig": "NAe1/+TiemZT+Ew9kH6YkreD9R6n5QrlM8/aCBq/pV4YoemhZfLXWNQXfz9Kxmjc9pjMDYkKIsUF134xXqaAAQ=="
 }
