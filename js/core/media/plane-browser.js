@@ -1844,7 +1844,11 @@
     // spkDeviceId '' = the system's own output; spkDefGroup marks that row.
     const SINK_OK = !!(window.HTMLMediaElement && window.HTMLMediaElement.prototype && typeof window.HTMLMediaElement.prototype.setSinkId === 'function');
     let spkOutputs = [], spkDeviceId = '', spkDefGroup = '';
-    function speakerChoices() { return SINK_OK && spkOutputs.length > 1 ? spkOutputs : []; }
+    // ON ANDROID THE SPEAKER CHOICE IS THE CALL'S SOUND ROUTE. Chrome plays a meeting that holds a microphone on the call
+    // path, and the path follows the microphone route it was opened on: 'Speakerphone' (the loudspeaker) or 'Headset
+    // earpiece' (hold to ear). The phone lists one audio output, so setSinkId has nothing to move: the two route rows are
+    // the speaker choices (rows with route set, noteAudioDevices), and a pick opens the microphone on that row (micDeviceId).
+    function speakerChoices() { return (SINK_OK || spkOutputs.some((m) => m.route)) && spkOutputs.length > 1 ? spkOutputs : []; }
     // The system default input's group: what a browser speech engine on the
     // raw microphone hears (Chrome lists it as 'default'; other browsers list
     // the default first). The caption export compares it with the call's mic.
@@ -1860,11 +1864,16 @@
       return md.enumerateDevices().then((list) => {
         audioDevKey = audioDevKeyOf(list); ccDefGroup = ccDefGroupOf(list);
         micInputs = micInputsOf(list);
-        if (micDeviceId && !micInputs.some((m) => m.id === micDeviceId)) micDeviceId = '';
+        const ins = __C.IS_ANDROID ? devRowsOf(list, 'audioinput') : [];
+        const loud = ins.find((r) => r.label === 'Speakerphone'), ear = ins.find((r) => r.label === 'Headset earpiece');
+        const routes = loud && ear ? [Object.assign({}, loud, { route: 'speaker', label: (0, /*()*/__C.uiText)('spkRouteLoud', 'Speaker') }),
+          Object.assign({}, ear, { route: 'earpiece', label: (0, /*()*/__C.uiText)('spkRouteEar', 'Earpiece (hold to ear)') })] : [];
+        if (micDeviceId && !micInputs.some((m) => m.id === micDeviceId) && !routes.some((m) => m.id === micDeviceId)) micDeviceId = '';
         camInputs = devRowsOf(list, 'videoinput');
         camPhone = camsHaveFacing(list);
         if (camDeviceId && (camPhone || !camInputs.some((m) => m.id === camDeviceId))) camDeviceId = '';
         spkOutputs = devRowsOf(list, 'audiooutput');
+        if (spkOutputs.length < 2 && routes.length) spkOutputs = routes;
         const sd = (list || []).find((d) => d && d.kind === 'audiooutput' && d.deviceId === 'default');
         spkDefGroup = sd ? String(sd.groupId || '') : '';
         if (spkDeviceId && !spkOutputs.some((m) => m.id === spkDeviceId)) { spkDeviceId = ''; applySpeaker(); }
@@ -1961,6 +1970,7 @@
     // A phone lets a switched-off microphone go. True when it did.
     function micLetGo() {
       if (!micLetsGo() || !micGrantSure || !__C.localStream || __C.micGrabbing || micOpening) return false;   // no grant that stays: the switched-off mic stays held
+      if (spkOutputs.some((m) => m.route === 'earpiece' && m.id === micDeviceId)) return false;   // the earpiece is the call path: the switched-off mic keeps it
       const cur = __C.localStream.getAudioTracks()[0];
       if (!cur || cur.enabled || cur._gifosQuiet || cur.readyState !== 'live') return false;
       const q = quietMicTrack();
@@ -2026,6 +2036,7 @@
         noteAudioDevices();
         const locked = unmute && (0, /*()*/__C.amGloballyMuted)();   // a room mute that landed while the mic opened wins
         if (locked) { na.enabled = false; __C.myStatus.muted = true; (0, /*()*/__V.paintControls)(); }
+        else if (unmute === 'route') { /* opened for the sound route only: the mute stays as it is */ }
         else if (tapped) { if (!__C.myStatus.muted) setMicOn(na, true); }   // muted again while it opened: it is let go below
         else if (unmute && !na.enabled) setMicOn(na, true);
         else if (unmute) kickStageMic(na);
@@ -9706,10 +9717,10 @@
       el.textContent = '';
       el.dataset.from = 'spk';
       el.setAttribute('aria-label', (0, /*()*/__C.uiText)('spkChooseAria', 'Choose a speaker'));
-      const on = spkDeviceId || ((spk.find((x) => spkDefGroup && x.group === spkDefGroup) || spk[0]).id);
+      const on = (spkOutputs.find((x) => x.route && x.id === micDeviceId) || spkOutputs.find((x) => x.route) || {}).id || spkDeviceId || ((spk.find((x) => spkDefGroup && x.group === spkDefGroup) || spk[0]).id);
       spk.forEach((m, i) => {
         const b = devRow(m.label || (0, /*()*/__C.uiText)('spkNumbered', 'Speaker {n}').replace('{n}', String(i + 1)), m.id === on, () => pickSpeaker(m.id));
-        b.dataset.spkId = m.id;
+        b.dataset.spkId = m.id; if (m.route) b.dataset.route = m.route;
         el.appendChild(b);
       });
       el.hidden = false;
@@ -9735,10 +9746,10 @@
       });
       if (spk.length) {
         devHead(el, (0, /*()*/__C.uiText)('spkHead', 'Speaker'));
-        const on = spkDeviceId || ((spk.find((x) => spkDefGroup && x.group === spkDefGroup) || spk[0]).id);
+        const on = (spkOutputs.find((x) => x.route && x.id === micDeviceId) || spkOutputs.find((x) => x.route) || {}).id || spkDeviceId || ((spk.find((x) => spkDefGroup && x.group === spkDefGroup) || spk[0]).id);
         spk.forEach((m, i) => {
           const b = devRow(m.label || (0, /*()*/__C.uiText)('spkNumbered', 'Speaker {n}').replace('{n}', String(i + 1)), m.id === on, () => pickSpeaker(m.id));
-          b.dataset.spkId = m.id;
+          b.dataset.spkId = m.id; if (m.route) b.dataset.route = m.route;
           el.appendChild(b);
         });
       }
@@ -9786,6 +9797,18 @@
     // that joins later plays on the same speaker.
     function pickSpeaker(id) {
       closeMicChooser(true);
+      const rt = spkOutputs.find((x) => x.id === id && x.route);
+      if (rt) {
+        micDeviceId = id;
+        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stSpkNamed', 'Sound now plays on: {name}').replace('{name}', rt.label));
+        const t = __C.localStream && __C.localStream.getAudioTracks()[0];
+        if (!t) return;
+        // a held microphone (on, or switched off) reopens on the route; a let-go one opens switched off for the earpiece
+        // (the earpiece needs the call path), and the loudspeaker needs nothing more: a phone with no microphone plays there
+        if (!isQuietMic(t)) setMicMode(__C.micMode, true);
+        else if (rt.route === 'earpiece') { __C.micUnmuteAfter = 'route'; setMicMode(__C.micMode, true); }
+        return;
+      }
       const def = speakerChoices().find((x) => spkDefGroup && x.group === spkDefGroup);
       spkDeviceId = (def && def.id === id) ? '' : id;
       const row = spkOutputs.find((x) => x.id === id);

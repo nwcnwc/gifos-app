@@ -1176,6 +1176,8 @@
  "meet.micHead": "Микрофон",
  "meet.spkHead": "Динамик",
  "meet.spkNumbered": "Динамик {n}",
+ "meet.spkRouteLoud": "Динамик",
+ "meet.spkRouteEar": "Разговорный динамик (у уха)",
  "meet.spkUnnamed": "Динамик",
  "meet.stSpkNamed": "Звук теперь идёт через: {name}",
  "meet.stSpkPickFailed": "Не удалось использовать этот динамик. Звук остался там же.",
