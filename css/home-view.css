@@ -133,6 +133,11 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv, .hv-w-frame { color-scheme: light dark; }
 .hv-go { white-space: nowrap; }
 .hv-w-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: inherit; }
+/* A widget whose content is on the way: its place at once, with its name and "Loading…" (HOMEFAST). The frame loads unseen under it. */
+.hv-w-load { display: flex; flex-direction: column; justify-content: center; gap: .3rem; box-sizing: border-box; padding: .9rem 1rem; border-radius: 1.1rem;
+  background: var(--h-card, rgba(128,128,128,.08)); color: var(--h-dim, inherit); font-size: .85rem; }
+.hv-w-load b { color: var(--h-ink, inherit); font-weight: 600; font-size: .95rem; }
+.hv-w.loading > .hv-w-frame { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .w-join { display: flex; flex-direction: column; gap: .8rem; }
 .w-chips { display: flex; flex-wrap: wrap; gap: .45rem; }
 .hv .hv-w-edit { align-self: center; justify-self: center; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border-radius: 99rem; font-size: .78rem; font-weight: 600; color: var(--h-dim);

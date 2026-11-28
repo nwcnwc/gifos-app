@@ -21,7 +21,7 @@
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const K = () => GifOS.homeView.kit;
-  const LKEY = 'gifos_home_widgets', CKEY = 'gifos_home_wcat_v1';
+  const LKEY = 'gifos_home_widgets', CKEY = 'gifos_home_wcat_v1', SKEY = 'gifos_home_wsnap_v1';
   const SIZES = ['small', 'medium', 'wide', 'large'];
   // A frame is as tall as its content, within its size's range (px at the default text size; scaled with the text size).
   const HEIGHT = { small: [56, 190, 120], medium: [56, 330, 200], wide: [56, 210, 120], large: [56, 460, 320] };   // [least, most, before the first report]
@@ -30,7 +30,7 @@
 
   // ---- the catalog: every widget the apps on this Home Screen declare -------------------------------------------------
   const cat = new Map();          // 'appId/id' -> { key, appId, id, name, sizes, bare, entry, fileId, itemId, system, appName, i18n }
-  let catReady = null, catSig = '';
+  let catSig = '';
   const okWidget = (w) => w && typeof w === 'object' && /^[a-z0-9-]{1,24}$/.test(w.id || '') && typeof w.name === 'string' && w.name.length <= 40;
   function readCache() { try { const o = JSON.parse(K().lsGet(CKEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   async function manifestOf(fileId) {
@@ -43,10 +43,23 @@
   // differs from it. A scan can start before the Home Screen has loaded its items (the look paints at once) and end
   // after they arrived, so "changed" is judged against what the scan read, never against what a paint saw.
   let scannedSig = null, partial = 0;
+  // FIRST PAINT NEVER WAITS FOR A SCAN (HOMEFAST). A scan reads every app's file and can take seconds on a phone while the
+  // page boots, so the look draws at once from the catalog the last scan left (SKEY, this device), and the scan only
+  // corrects it. The catalog is CONFIRMED by a full scan that began after the Home Screen's first render (its items are
+  // loaded and seeded then); until then a start-list widget it does not know yet draws as a "Loading…" frame, and a scan
+  // that read fewer apps (items not loaded yet) adds to the kept catalog instead of emptying it.
+  let deskRendered = false, confirmed = false;
+  let snapRead = false;   // read once, on the first use (home-view.js, which holds the storage helpers, loads after this file)
+  function snap() {
+    if (snapRead) return; snapRead = true;
+    try { const a = JSON.parse(K().lsGet(SKEY) || '[]'); if (Array.isArray(a)) a.forEach((w) => { if (w && typeof w.key === 'string' && Array.isArray(w.sizes) && !cat.has(w.key)) cat.set(w.key, w); }); } catch (e) {}
+    catSig = Array.from(cat.keys()).sort().join(',');
+  }
   const itemsSigOf = (H) => H.items().map((it) => it.fileId || '').join(',');
   async function scan() {
+    snap();
     const H = K().hook(); if (!H) return;
-    const seenSig = itemsSigOf(H);
+    const seenSig = itemsSigOf(H), afterRender = deskRendered;
     const items = H.items().filter((it) => it.kind === 'file' && it.fileId);
     let metas = []; try { metas = await store().allFileMeta(); } catch (e) {}
     const meta = {}; metas.forEach((f) => { meta[f.id] = f; });
@@ -67,21 +80,30 @@
       }
       if (sig) next[it.fileId] = c;
       const system = f.isDefault === true && f.system ? f.system : null;   // only a file this site seeded is a system app
-      for (const w of c.w) {
+      // A system app's widgets are drawn by this page, so they are this page's to list: an app file seeded by an older build
+      // (its manifest declares fewer or none) still offers every widget this page draws for it.
+      const ws = system ? c.w.concat(Object.keys(SYS_DEF).filter((k) => k.indexOf(c.a + '/') === 0 && !c.w.some((w) => c.a + '/' + w.id === k)).map((k) => Object.assign({ id: k.slice(c.a.length + 1), entry: '', bare: false }, SYS_DEF[k]))) : c.w;
+      for (const w of ws) {
         const key = c.a + '/' + w.id;
         if (system ? !SYSTEM[key] : !w.entry) continue;
         if (found.has(key) && !(f.isDefault === true)) continue;   // two copies of one app: the seeded one speaks
         found.set(key, { key, appId: c.a, id: w.id, name: w.name, sizes: w.sizes.length ? w.sizes : ['medium'], bare: w.bare, entry: w.entry, fileId: it.fileId, itemId: it.id, system, appName: c.n || String(it.name || '').replace(/\.gif$/i, ''), i18n: !!c.i, locked: !!it.passkey });
       }
     }
-    cat.clear(); found.forEach((v, k) => cat.set(k, v));
+    const full = afterRender && scannedSig !== null;
+    if (full) cat.clear();
+    found.forEach((v, k) => cat.set(k, v));
     try { K().lsSet(CKEY, JSON.stringify(next)); } catch (e) {}
+    const was = confirmed; if (full) { confirmed = true; try { K().lsSet(SKEY, JSON.stringify(Array.from(cat.values()))); } catch (e) {} }
     const sig = Array.from(cat.keys()).sort().join(',');
-    if (sig !== catSig) { catSig = sig; if (GifOS.homeView.repaint) GifOS.homeView.repaint(); }
+    if (sig !== catSig || was !== confirmed) { catSig = sig; if (GifOS.homeView.repaint) GifOS.homeView.repaint(); }
   }
   let scanning = null, again = false;
   function rescan() { if (scanning) { again = true; return scanning; } scanning = scan().catch(() => {}).then(() => { scanning = null; if (again) { again = false; return rescan(); } }); return scanning; }
-  const ready = () => catReady || (catReady = rescan());
+  // The catalog as far as it can be known now: a confirmed one at once, else the scan in flight (or a new one).
+  const ready = () => (confirmed ? Promise.resolve() : scanning || rescan());
+  // The Home Screen rendered its items (desktop.js onRender, through home-view.js): from now a scan reads the real list.
+  function deskReady() { if (deskRendered) return; deskRendered = true; rescan(); }
   const wName = (w) => { const k = 'home.w.' + w.appId + '.' + w.id; return GifOS.i18n && GifOS.i18n.has(k) ? GifOS.i18n.t(k) : w.name; };
 
   // ---- the layout: which widgets are in which slot, per look ----------------------------------------------------------
@@ -101,12 +123,23 @@
   // The size a widget takes in a slot: the one chosen, else the slot's first size that the widget can draw.
   const fitSize = (w, slot, want) => (want && w.sizes.indexOf(want) >= 0 && slot.sizes.indexOf(want) >= 0 ? want : slot.sizes.find((s) => w.sizes.indexOf(s) >= 0) || '');
   // -> [{ w, size, entry index }] for what can be drawn now. An entry whose app is not on this device is kept, not drawn.
+  // Until the catalog is confirmed, an entry it does not know yet still takes its place: a system app's widget is drawn by
+  // this page anyway (in the slot's first size), an app's widget as a "Loading…" frame (never an empty slot).
+  function stand(key, slot) {
+    const p = key.indexOf('/'), appId = key.slice(0, p), id = key.slice(p + 1);
+    return { key, appId, id, name: SYS_DEF[key] ? SYS_DEF[key].name : '', sizes: SYS_DEF[key] ? SYS_DEF[key].sizes.slice() : slot.sizes.slice(), bare: false, entry: '', fileId: '', itemId: '', system: SYSTEM[key] ? appId : null, appName: '', i18n: false, locked: false, pending: !SYSTEM[key] };
+  }
   function resolve(def, slotName) {
     const slot = def.slots[slotName], out = [], seen = new Set();
-    entries(def, slotName).forEach((e, i) => { const p = parse(e), w = cat.get(p.key); if (!w || seen.has(p.key)) return; const size = fitSize(w, slot, p.size); if (!size) return; seen.add(p.key); out.push({ w, size, i }); });
+    entries(def, slotName).forEach((e, i) => {
+      const p = parse(e); let w = cat.get(p.key); if (seen.has(p.key)) return;
+      if (!w && !confirmed && p.key.indexOf('/') > 0) w = stand(p.key, slot);
+      if (!w) return; const size = fitSize(w, slot, p.size); if (!size) return; seen.add(p.key); out.push({ w, size, i });
+    });
     return out;
   }
-  const layoutSig = (id) => { const s = stored().looks[id]; return catSig + '|' + (s ? JSON.stringify(s) : ''); };
+  const unknown = (id) => { if (confirmed) return 0; const def = lookDef(id); if (!def || !def.slots) return 0; let n = 0; Object.keys(def.slots).forEach((s) => { entries(def, s).forEach((e) => { if (!cat.has(parse(e).key)) n++; }); }); return n; };
+  const layoutSig = (id) => { snap(); const s = stored().looks[id]; return catSig + '|' + unknown(id) + '|' + (s ? JSON.stringify(s) : ''); };
   function save(def, slotName, list) {
     const o = stored(); o.looks[def.id] = o.looks[def.id] || {}; o.looks[def.id][slotName] = list;
     K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint();
@@ -116,6 +149,12 @@
   // (ctx) -> { html, bare, hidden, after(el) }. ctx: { size, flavor, look, data }. flavor is the look's style hint
   // ('calm', 'night', 'bold'): a widget picks the variant that suits it, and so fits a look it has never heard of.
   const head = (title, link, act) => '<div class="hv-sec-h"><h2>' + K().esc(title) + '</h2>' + (link ? '<button type="button" class="hv-link" data-act="' + act + '">' + K().esc(link) + '</button>' : '') + '</div>';
+  // The system widgets this page draws: name and sizes (the same as the system apps' GIFs declare, js/sample-apps.js).
+  const SYS_DEF = {
+    'meet/join': { name: 'Join a meeting', sizes: ['medium', 'large', 'wide', 'small'] }, 'meet/recent': { name: 'Recent rooms', sizes: ['medium', 'wide', 'small', 'large'] },
+    'rooms/people': { name: 'People', sizes: ['medium', 'wide', 'small', 'large'] }, 'rooms/missed': { name: 'Missed calls', sizes: ['small', 'medium', 'wide'] },
+    'broadcast/live': { name: 'Live', sizes: ['medium', 'wide', 'small'] }, 'appstore/apps': { name: 'Apps', sizes: ['medium', 'wide', 'small'] },
+  };
   const SYSTEM = {
     'meet/join'(c) {
       const k = K(), a = k.api, W = k.W, d = c.data, small = c.size === 'small' || c.size === 'wide';
@@ -270,19 +309,32 @@
     c.n++;
   }
   function unlisten(fileId) { const c = chans.get(fileId); if (!c) return; if (--c.n <= 0) { try { if (c.bc) c.bc.close(); } catch (e) {} chans.delete(fileId); } }
+  // What a widget's place shows while its content is on the way: its name and "Loading…", at its size, in the look's colours.
+  function loadingBox(el, w, c) {
+    const k = K(), box = doc.createElement('div'), t = wName(w) || w.appName;
+    box.className = 'hv-w-load'; box.setAttribute('role', 'status');
+    box.style.minHeight = Math.round(HEIGHT[c.size][2] * rem()) + 'px';
+    box.innerHTML = (t ? '<b>' + k.esc(t) + '</b>' : '') + '<span>' + k.esc(k.W.loading) + '</span>';
+    el.classList.add('loading'); el.appendChild(box);
+    return box;
+  }
   function mountFrame(el, w, c, rootEl) {
     const k = K();
     if (w.locked) { el.innerHTML = '<button type="button" class="hv-row" data-act="w-open:' + k.esc(w.key) + '"><span class="hv-row-t"><b>' + k.esc(w.appName) + '</b><span>' + k.esc(k.W.locked) + '</span></span></button>'; return; }
+    const box = loadingBox(el, w, c);
+    if (w.pending) return;   // the catalog does not know it yet: the confirmed catalog paints it again
     guardPage();
     const fr = doc.createElement('iframe');
     fr.className = 'hv-w-frame'; fr.setAttribute('sandbox', 'allow-scripts'); fr.title = wName(w) + ' · ' + w.appName; fr.setAttribute('allowtransparency', 'true');
     fr.style.height = Math.round(HEIGHT[c.size][2] * rem()) + 'px';
     el.appendChild(fr);
+    const shown = () => { box.remove(); el.classList.remove('loading'); };
     const nonce = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
     archive(w).then((a) => {
       if (!fr.isConnected) return;
       if (!a.files[norm(w.entry)]) { el.hidden = true; return; }
       const init = { nonce, now: Date.now(), widget: dressOf(el, w, c), locale: GifOS.i18n.locale(), catalogs: a.catalogs, order: a.order, info: { appId: w.appId, name: w.appName, widget: w.id } };
+      fr.addEventListener('load', shown, { once: true });
       fr.srcdoc = buildDoc(a.files, w.entry, shimSrc(init));
       frames.set(fr.contentWindow, { frame: fr, w, nonce, root: rootEl, el, c });
       listen(w.fileId);
@@ -330,6 +382,7 @@
   // The apps on the Home Screen changed (one added, removed, seeded): read the catalog again.
   function noteItems() { const H = K().hook(); if (H && itemsSigOf(H) !== scannedSig) rescan(); }
   function mount(rootEl, def, ctx) {
+    snap();
     noteItems();
     const preview = !!ctx.preview, slots = Array.from(rootEl.querySelectorAll('.hv-slot[data-slot]'));
     slots.forEach((sEl) => {
@@ -410,5 +463,5 @@
     put(def, name, l.drawn, l.rest); drawEdit();
   }
 
-  GifOS.homeWidgets = { ready, rescan, mount, refresh, unmount, minute, act, layoutSig, openApp, entries, catalog: () => Array.from(cat.values()), SIZES: SIZES.slice(), SYSTEM: Object.keys(SYSTEM), CSP: WIDGET_CSP };
+  GifOS.homeWidgets = { ready, rescan, deskReady, confirmed: () => confirmed, mount, refresh, unmount, minute, act, layoutSig, openApp, entries, catalog: () => Array.from(cat.values()), SIZES: SIZES.slice(), SYSTEM: Object.keys(SYSTEM), CSP: WIDGET_CSP };
 })(typeof window !== 'undefined' ? window : globalThis);
