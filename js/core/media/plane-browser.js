@@ -6655,7 +6655,7 @@
         if (hearSt.silent === 1) { for (const p of parts) { try { ear.fold.rebind(p.k); } catch (e) {} } hearSt.rebound++; }
         if (hearSt.frozen >= HEAR_SWEEPS) wkEarRetire('clock-stopped');
         else if (hearSt.silent >= HEAR_SWEEPS) wkEarRetire('silent-mix');
-      })().catch(() => {}).then(() => { hearBusy = false; if (hearSt.state === 'suspect' && wkEar && !wkEarOff) setTimeout(hearCheck, 0); });
+      })().catch(() => {}).then(() => { hearBusy = false; if (hearSt.state === 'suspect' && wkEar && !wkEarOff) queueMicrotask(hearCheck); });
     }
     // The one ear goes; every voice plays in its own element from here on (busVolume's companion path).
     function wkEarRetire(why) {
