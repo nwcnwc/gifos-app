@@ -568,7 +568,7 @@
       if (told.get(pid) === 0 && call && (call.state === 'waiting' || call.state === 'ringing') && host.chan && host.chan(pid) !== chanSeen.get(pid)) told.delete(pid);
       heldAt.add(pid); if (heldAt.size > 20) heldAt.delete(heldAt.values().next().value);
       if (host.chan) chanSeen.set(pid, host.chan(pid));
-      if (freshTk) { host.send(pid, { op: 'tk', tk: freshTk }); return; }   // the room made for my call: my ticket is the knock
+      if (freshTk) { showTk(pid); return; }   // the room made for my call: my ticket is the knock
       if (inviteVia) { showBring(pid).catch(() => {}); return; }
       showCard(pid).catch(() => {});
     }
@@ -607,7 +607,7 @@
       if (hosted && host.owner()) ownerTick(now);
       if (hosted) { privHere = !!privFor(room, v); privTick(now); }
       if (freshHint && host.owner() && !freshHeld) { freshHeld = true; if (!host.holding()) host.hold(true); }   // a room made for this call: the caller comes in through its waiting room
-      if (freshTk && !host.owner() && !host.seated() && now - tkAt >= (T().MYROOM_TICK_MS || 0)) { tkAt = now; for (const pid of heldAt) host.send(pid, { op: 'tk', tk: freshTk }); }
+      if (freshTk && !host.owner() && !host.seated() && now - tkAt >= (T().MYROOM_TICK_MS || 0)) { tkAt = now; for (const pid of heldAt) showTk(pid); }
       if (pendingGo && now - pendingGo.at >= (T().MYROOM_GKEY_WAIT_MS || 0)) { const g = pendingGo; pendingGo = null; emit({ type: 'go', room: g.room, v: g.v, label: g.label, priv: false }); }   // no key came: go as a guest (that room's door decides)
     }
 
@@ -621,8 +621,19 @@
       if (call.state !== 'waiting' && call.state !== 'ringing') return;
       for (const pid of new Set(Array.from(heldAt).concat(host.hosts()))) showBring(pid).catch(() => {});
     }
+    // THE DOOR MUST BE THE ROOM'S HOST before it hears anything: a ring or a ticket goes only to a page that just signed my
+    // nonce with the room's host key (bok). A squatter holding the name learns nothing.
+    const hostOk = new Set(), basked = new Map();
+    function hostFirst(pid) {
+      if (hostOk.has(pid)) return true;
+      const was = basked.get(pid);
+      if (!was || host.now() - was.at >= (T().MYROOM_TICK_MS || 0)) { const n = (was && was.n) || randHex(8); basked.set(pid, { n, at: host.now() }); host.send(pid, { op: 'bask', n }); }
+      return false;
+    }
+    function showTk(pid) { if (hostFirst(pid)) host.send(pid, { op: 'tk', tk: freshTk }); }
     async function showBring(pid) {
       bringCall(host.now());
+      if (!hostFirst(pid)) return;
       const was = told.get(pid);
       if (was === 0 || (was && host.now() - was < (T().MYROOM_TICK_MS || 0))) return;
       told.set(pid, host.now());
@@ -805,7 +816,9 @@
       const label = (rec.name || 'Someone') + ' ✓';
       if (host.held(pid)) host.label(pid, label);
       why(pid, 'bring-ok');
-      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub });
+      if (rings.size >= 8) return why(pid, 'busy');   // a flood of rings: the first few ring, the rest wait their turn
+      for (const [p2, r2] of rings) if (r2.by === m.w.pub && p2 !== pid) return why(pid, 'bring-dup');   // one ring per contact at a time
+      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c });
       sendSigned(pid, 'ringing');
       emit({ type: 'ring', pid, label, to, pair: to === via });
     }
@@ -826,7 +839,7 @@
       const name = (await openLabel(K, o.lab)) || String(m.n || '').slice(0, 40) || 'Someone';
       const label = name + (o.b ? ' ✓' : ' (card)');
       bellGive(pid, room, v, o.cpub, name, o.exp);
-      let ck = '', to = '', pv = false; try { const ps = JSON.parse(m.p.sp); ck = pid + '|' + String(ps.call || ''); to = TO_RE.test(String(ps.to || '')) ? String(ps.to) : ''; pv = !!(to && ps.pv); } catch (e) { ck = pid + '|'; }
+      let ck = '', to = '', pv = false, cc = ''; try { const ps = JSON.parse(m.p.sp); cc = String(ps.call || ''); ck = pid + '|' + cc; to = TO_RE.test(String(ps.to || '')) ? String(ps.to) : ''; pv = !!(to && ps.pv); } catch (e) { ck = pid + '|'; }
       // A call to our pair room: the ring names the private room I keep with this caller's own My Room key (bound card).
       const tp = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(to), tr = tp && privFor(tp[1], tp[2]);
       const pair = !!(tr && o.b && tr.pubs.length === 1 && tr.pubs[0] === o.cpub);
@@ -842,7 +855,7 @@
       if (!host.held(pid) && !host.isHere(pid)) return why(pid, 'early');
       if (host.held(pid)) host.label(pid, label);   // the waiting room lists the caller by the owner's own label for the card
       if (!standby) return why(pid, 'not-tower');
-      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair });
+      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair, c: cc });
       sendSigned(pid, 'ringing');
       emit({ type: 'ring', pid, label, to, pair });
     }
@@ -891,7 +904,7 @@
       }
       if (r.to) {   // an invitation: I go to that meeting (the view takes me there), the caller is not let in here
         endCall(r, 'acc'); rings.delete(pid);
-        const said = sendSigned(pid, 'acc');   // said before this page goes: a caller never told keeps ringing
+        const said = sendSigned(pid, 'acc', r.c ? { c: r.c } : {});   // said before this page goes (a caller never told keeps ringing); c: this call only
         for (const [other, ro] of Array.from(rings)) { endCall(ro, 'dec'); rings.delete(other); sendSigned(other, 'dec'); }
         const at = /^([a-z0-9-]{1,64})(?:\.([a-f0-9]{16,64}))?$/i.exec(r.to);
         const g = { type: 'go', room: at[1], v: (at[2] || '').toLowerCase(), label: r.label, priv: false };
@@ -906,7 +919,7 @@
       for (const [other, ro] of Array.from(rings)) { endCall(ro, 'dec'); rings.delete(other); sendSigned(other, 'dec'); }
       mintFresh().then(async (f) => {
         const tk = randHex(8), go = roomKey(f.room, f.v);
-        await sendSigned(pid, 'acc', { go, tk });
+        await sendSigned(pid, 'acc', { go, tk, c: r.c || '' });
         emit({ type: 'go', room: f.room, v: f.v, label: r.label, priv: false, fresh: { tk, label: r.label } });
       }, () => {});
       return true;
@@ -1120,6 +1133,12 @@
       try {
         if (m.op === 'card' && host.owner() && m.p) return await onCardShown(pid, m);
         if (m.op === 'bring' && host.owner()) return await onBring(pid, m);
+        if (m.op === 'bask' && host.owner() && (isMine(room, v) || freshHint) && /^[a-f0-9]{16}$/.test(String(m.n || ''))) { sendSigned(pid, 'bok', { n: m.n }); return; }
+        if (m.op === 'bok' && !host.owner() && basked.has(pid)) {
+          const o = await host.verifyAdm(m.w, 'mrbok');
+          if (o && o.to === String(host.myId()) && o.n === basked.get(pid).n) { hostOk.add(pid); told.delete(pid); if (freshTk) showTk(pid); else if (inviteVia) showBring(pid).catch(() => {}); }
+          return;
+        }
         if (m.op === 'tk' && host.owner()) {   // the knocker my Answer sent here shows its ticket: in, through the waiting room
           if (freshHint && m.tk === freshHint.tk && host.held(pid)) { host.label(pid, String(freshHint.label || 'Guest').slice(0, 40)); host.admit(pid); emit({ type: 'fresh-in', pid, label: freshHint.label }); }
           return;
@@ -1266,6 +1285,7 @@
         // answered as soon as I am seated (tick), not only if I already was.
         if (m.op === 'here') { call.here = true; if (call.state === 'waiting' && host.seated()) { call.state = 'answered'; call.answeredAt = host.now(); emit({ type: 'call', call }); } return; }
           if (call.state === 'answered') return;   // a word still on its way from before the answer changes nothing
+          if (m.op === 'acc' && String(o.c || '') !== callId) return;   // an accept for another call (a replay) is nothing
           call.state = m.op === 'ringing' ? 'ringing' : m.op === 'dec' ? 'declined' : m.op === 'acc' ? 'accepted' : 'noanswer';
           if (m.op === 'ringing') call.ringSeen = true;
           emit({ type: 'call', call });
