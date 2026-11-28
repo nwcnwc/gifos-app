@@ -420,7 +420,7 @@
       const o = stored(); K().lsSet(UKEY, JSON.stringify({ look: def.id, layout: o.looks[def.id] || null }));
       delete o.looks[def.id]; K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint();
       editing.confirm = false; editing.undo = true; clearTimeout(editing.t);
-      const e = editing; e.t = setTimeout(() => { if (editing === e && e.undo) { e.undo = null; drawEdit(); } }, 8000);
+      const e = editing; e.t = setTimeout(() => { if (editing === e && e.undo) { e.undo = null; drawEdit(); } }, GifOS.timings.HOME_UNDO_MS);
       return drawEdit();
     }
     const cut = arg.indexOf('|'), name = arg.slice(0, cut), key = arg.slice(cut + 1), slot = def.slots[name]; if (!slot) return;
