@@ -1,5 +1,5 @@
 {
-  "about": "On-device check for live video (the explicit-content blocker): the runtime and the models. Every file is pinned by SHA-256; the page fetches it from the GifOS model host at <base>/<key>, checks every byte and hands the bytes to the check's worker, which makes no request of its own. src names the published file the copy was taken from. chain: every sampled frame goes to the first model; a frame goes on to the confirming model only while the first finds it at or over its line, and counts as explicit only when the confirming one does too. The confirming model is Freepik EVA02, chosen per device at run time: gpu (the fp32 build on WebGPU, only on a desktop whose browser passes the self-test below: the probabilities for made-up pictures must match the reference machine within tol, and a frame must take under maxMs, half the 0.9 s the int8 build takes on one WebAssembly thread of a desktop) else the chain's second stage (the int8 build on WebAssembly). fuse: the keep/lift fit of that model, s = a*logit(m) + b*g(f) + c (see gifos-explicit.js fuseScore); confirm: the score under which a confirming look counts as clean. Score = the sum of the pos classes of the softmax. A GPU that fails is remembered on the device for rememberMs (a week), so its download is not repeated.",
+  "about": "On-device check for live video (the explicit-content blocker): the runtime and the models. Every file is pinned by SHA-256; the page fetches it from the GifOS model host at <base>/<key>, checks every byte and hands the bytes to the check's worker, which makes no request of its own. src names the published file the copy was taken from. chain: every sampled frame goes to the first model; a frame goes on to the confirming model only while the first finds it at or over its line, and counts as explicit only when the confirming one does too. The confirming model is Freepik EVA02, chosen per device at run time: gpu (the fp32 build on WebGPU, only on a desktop whose browser passes the self-test below: the probabilities for made-up pictures must match the reference machine within tol, and a frame must take under maxMs, half the 0.9 s the int8 build takes on one WebAssembly thread of a desktop) else the chain's second stage (the int8 build on WebAssembly). fuse: the keep/lift fit of that model, s = a*logit(m) + b*g(f) + c (see gifos-explicit.js fuseScore); confirm: the score under which a confirming look counts as clean. Score = the sum of the pos classes of the softmax. A GPU that fails is remembered on the device for rememberMs (a week), so its download is not repeated. parts: a model over 250 MiB (the host's upload limit is 300 MiB a file) is published as parts: the page fetches the parts in parallel, checks each one's sha256, joins them in order and checks the whole file's sha256 (file.sha256); the deploy cuts the parts from the whole file (file.src) and uploads only the parts.",
   "version": 1,
   "rule": "xv-3",
   "base": "https://models.gifos.app",
@@ -198,7 +198,19 @@
       "sha256": "ab83e9798aceda185ebcc27eb5cd0756a3affea9eecb638e5a68fd7d1018b7f6",
       "bytes": 358175994,
       "src": "https://github.com/nwcnwc/gifos-app/releases/download/safeguard-models-3/nsfw_image_detector_fp32_448.onnx",
-      "license": "MIT"
+      "license": "MIT",
+      "parts": [
+        {
+          "key": "freepik-eva02-fp32-448/4d3f9624ea93f0dd500f9df0f0672c6d99c2ac30b2f69502f1fbc5b72d3d2771/model.part0",
+          "sha256": "4d3f9624ea93f0dd500f9df0f0672c6d99c2ac30b2f69502f1fbc5b72d3d2771",
+          "bytes": 179087997
+        },
+        {
+          "key": "freepik-eva02-fp32-448/7e666b30da90c7dee55e12150b2272950555a2efa41218ca3f0dc7961ab48bce/model.part1",
+          "sha256": "7e666b30da90c7dee55e12150b2272950555a2efa41218ca3f0dc7961ab48bce",
+          "bytes": 179087997
+        }
+      ]
     },
     "from": "https://huggingface.co/Freepik/nsfw_image_detector (EVA02-base, 448 px), ONNX in 32-bit floats (16-bit, 8-bit and 4-bit builds answer wrongly on some GPUs)",
     "maxMs": 500,
