@@ -488,7 +488,10 @@
       host.addEventListener('click', onClick); host.addEventListener('submit', onSubmit);
       doc.body.appendChild(host);
     }
-    Promise.all([needWords(), needLook(id), HW() ? HW().ready() : null]).then((r) => {
+    // The look paints as soon as its words and file are here: never after the widget catalog's scan (HOMEFAST). The
+    // widgets draw from the catalog kept on this device and the scan, running beside, corrects them when it ends.
+    if (HW()) HW().ready();
+    Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
       if (!r[1]) { lsSet(KEY, 'classic'); apply(); return; }   // a look this build does not have: the Desktop
       if (meBtn) { meBtn.title = W.meTitle; meBtn.setAttribute('aria-label', W.meTitle); }
@@ -524,7 +527,7 @@
     if (m && valid(m[1])) lsSet(KEY, m[1]); else if (m && m[1] === 'pick') openPick = true;
   } catch (e) {}
   needWords();
-  const H0 = hook(); if (H0) H0.onRender = queuePaint;
+  const H0 = hook(); if (H0) H0.onRender = () => { if (HW()) HW().deskReady(); queuePaint(); };
   const start = () => {
     const btn = doc.getElementById('view-btn');
     if (btn) btn.addEventListener('click', pick);
