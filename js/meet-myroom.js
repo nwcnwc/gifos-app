@@ -564,7 +564,7 @@
     // My member key's word for a private room (this one, or another one named: an ask to it from here).
     async function myWord(rec) {
       const k = await memberOf(rec); if (!k) return null;
-      return signWord(k.seed, roomKey(rec.room, rec.v), host.myId(), host.now(), listening() ? { l: 1 } : { c: callId });   // c: this page's call (a new load is a new call)
+      return signWord(k.seed, roomKey(rec.room, rec.v), host.myId(), host.now(), listening() ? { l: 1 } : Object.assign({ c: callId }, call && call.priv && call.state === 'answered' ? { a: 1 } : {}));   // c: this page's call (a new load is a new call); a: it was answered (a seat left in the room after the other hung up calls nobody)
     }
     let touched = false;
     function privTick(now) {
@@ -625,7 +625,8 @@
         // idle door to a held knocker (its idle limit, about 8 s) and the caller knocks again through the relay a moment later:
         // only a caller missing for longer than any seat has to prove itself (MYROOM_PROVE_MS) has hung up.
         if (host.reach(pid) || host.isHere(pid) || host.held(pid)) r.lost = 0; else if (!r.lost) r.lost = now;
-        const gone = !!r.lost && now - r.lost >= (T().MYROOM_PROVE_MS || 0);
+        // ...and a caller that said goodbye (hung up) is gone at once.
+        const gone = (!host.reach(pid) && !!(host.left && host.left(pid))) || (!!r.lost && now - r.lost >= (T().MYROOM_PROVE_MS || 0));
         if (gone || now - r.at >= (T().MYROOM_RING_MS || 0)) {
           endCall(r, 'missed'); rings.delete(pid);
           noteMissed(room, v, r.label, r.at);
@@ -646,6 +647,9 @@
       if (!(me && w.pub === me.pub)) bellGive(pid, room, v, w.pub, rec.name);
       if (bellWait.has(pid) && GifOS.bell) { const f = bellWait.get(pid); bellWait.delete(pid); GifOS.bell.take(f, room, v).catch(() => {}); }
       // A listening page rings on a member calling (not my own key, not another listening page): Answer takes me in.
+      // A member whose call was answered already (we talked, I hung up, they are still in the room) is not calling: no
+      // ring, and a ring of theirs still up here (answered on another of my devices) ends.
+      if (listening() && o.a && !o.l) { const r = rings.get(pid); if (r && r.priv) { endCall(r, ''); rings.delete(pid); emit({ type: 'stopped', pid, label: r.label }); } return; }
       if (listening() && !o.l && !(me && w.pub === me.pub) && !rings.has(pid)) {
         const ck = pid + '|priv|' + String(o.c || '');
         if (ended.has(ck)) { const op = ended.get(ck); if (op) sendSigned(pid, op); return; }
