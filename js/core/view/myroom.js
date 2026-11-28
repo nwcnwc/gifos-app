@@ -203,6 +203,7 @@
     // call) paints as the caller.
     const owner = st.owner && !(st.priv && st.call && st.call.priv);
     ringOutPending();
+    if (outs.size && st.call && st.call.state === 'answered') for (const o of outs.values()) outClose(o);   // answered in the room: no ring session keeps knocking
     if (owner) {
       if (st.rings.length) {
         const r = st.rings[0];
