@@ -1186,6 +1186,8 @@
   "meet.micHead": "Microphone",
   "meet.spkHead": "Speaker",
   "meet.spkNumbered": "Speaker {n}",
+  "meet.spkRouteLoud": "Speaker",
+  "meet.spkRouteEar": "Earpiece (hold to ear)",
   "meet.spkUnnamed": "Speaker",
   "meet.stSpkNamed": "Sound now plays on: {name}",
   "meet.stSpkPickFailed": "That speaker could not be used. Sound stays where it was.",
