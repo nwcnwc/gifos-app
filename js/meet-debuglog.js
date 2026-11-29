@@ -104,6 +104,7 @@
     opts = opts || {};
     let cap = opts.cap || CAP;
     let keep = opts.keepSessions || 0;          // 0 = no session limit, only the byte cap
+    let surface = '';                           // who writes here: '' = the meeting, 'embed' = an embedded player
     const seen = new Set();
     let chain = Promise.resolve();
     const serial = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
@@ -112,7 +113,9 @@
     let known = -1, since = 0;
     async function trim(added) {
       if (known >= 0 && known + added <= cap && ++since < 30) { known += added; return known; }
-      const plan = dropPlan(await backend.sizes(), cap);
+      // An embedded player's cap counts and drops only its own batches, never the meeting's.
+      const sizes = surface ? (await backend.all()).filter((r) => r.surface === surface).map((r) => [r.id, r.bytes]) : await backend.sizes();
+      const plan = dropPlan(sizes, cap);
       if (plan.drop.length) await backend.del(plan.drop);
       known = plan.total; since = 0;
       return plan.total;
@@ -120,7 +123,7 @@
     // Keep the newest `keep` sessions: runs once when this page writes its first batch.
     async function keepNewest() {
       const by = new Map();
-      for (const r of await backend.all()) { const s = by.get(r.sid) || { ids: [], top: 0 }; s.ids.push(r.id); s.top = Math.max(s.top, r.id); by.set(r.sid, s); }
+      for (const r of await backend.all()) { if ((r.surface || '') !== surface) continue; const s = by.get(r.sid) || { ids: [], top: 0 }; s.ids.push(r.id); s.top = Math.max(s.top, r.id); by.set(r.sid, s); }
       const order = Array.from(by.values()).sort((a, b) => a.top - b.top);
       const drop = [];
       for (const s of order.slice(0, Math.max(0, order.length - keep))) for (const id of s.ids) drop.push(id);
@@ -129,12 +132,12 @@
     return {
       get cap() { return cap; },
       // Tighten this store's ring (the embedded players do, before they record).
-      limit: (o) => serial(async () => { o = o || {}; if (o.cap) cap = o.cap; if (o.keepSessions >= 0) keep = o.keepSessions | 0; known = -1; seen.clear(); }),
+      limit: (o) => serial(async () => { o = o || {}; if (o.cap) cap = o.cap; if (o.keepSessions >= 0) keep = o.keepSessions | 0; if (o.surface != null) surface = String(o.surface); known = -1; seen.clear(); }),
       append: (rec) => serial(async () => {
         const data = typeof rec.data === 'string' ? rec.data : JSON.stringify(rec.data);
         const bytes = byteLen(data);
         const sid = String(rec.sid || '');
-        await backend.put({ sid: sid, room: rec.room == null ? '' : String(rec.room), t: rec.t || Date.now(), bytes: bytes, data: data });
+        await backend.put({ sid: sid, room: rec.room == null ? '' : String(rec.room), t: rec.t || Date.now(), bytes: bytes, data: data, surface: surface });
         if (keep && !seen.has(sid)) { seen.add(sid); await keepNewest(); }
         return trim(bytes);
       }),
@@ -155,9 +158,9 @@
         let recs = await backend.all();
         if (sel && sel.last > 0) {
           const by = new Map();
-          for (const r of recs) { if (sel.room && r.room !== sel.room) continue; by.set(r.sid, Math.max(by.get(r.sid) || 0, r.id || r.t)); }
+          for (const r of recs) { if (sel.room && r.room !== sel.room) continue; if (sel.surface != null && (r.surface || '') !== sel.surface) continue; by.set(r.sid, Math.max(by.get(r.sid) || 0, r.id || r.t)); }
           const want = new Set(Array.from(by.entries()).sort((a, b) => b[1] - a[1]).slice(0, sel.last).map((e) => e[0]));
-          recs = recs.filter((r) => want.has(r.sid));
+          recs = recs.filter((r) => want.has(r.sid) && (sel.surface == null || (r.surface || '') === sel.surface));
         }
         const sessions = new Map();
         for (const r of recs) { const s = sessions.get(r.sid) || { sid: r.sid, room: r.room, first: r.t, last: r.t }; s.last = Math.max(s.last, r.t); sessions.set(r.sid, s); }
