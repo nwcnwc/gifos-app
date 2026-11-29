@@ -93,8 +93,34 @@
     DOOR_REDIAL_CAP: 40000,   // ms
     DOOR_SHUT_MS: 30000,   // ms
     DRAIN_MS: 2000,   // ms
+    EAR_DOWN_DWELL_MS: 1000,   // ms
+    EAR_DOWN_FLAT_Z: 0.75,   // ratio
+    EAR_DOWN_FRONT_ROLL: 10,   // deg
+    EAR_DOWN_FRONT_Z: 0.3,   // ratio
+    EAR_DOWN_HOLD_MS: 300,   // ms
+    EAR_DOWN_TURN: 35,   // deg
     EAR_HINT_MS: 3000,   // ms
     EAR_POLL_MS: 500,   // ms
+    EAR_POSE_ROLL_MAX: 75,   // deg
+    EAR_POSE_ROLL_MIN: 20,   // deg
+    EAR_POSE_Y_MIN: 0.3,   // ratio
+    EAR_POSE_Z_MAX: 0.35,   // ratio
+    EAR_PROX_FAR_MS: 500,   // ms
+    EAR_PROX_NEAR_MS: 300,   // ms
+    EAR_RAISE_ARM_MS: 2000,   // ms
+    EAR_RAISE_DROP_V: 0.4,   // m/s
+    EAR_RAISE_LIN_MIN: 1.5,   // m/s2
+    EAR_RAISE_LPF_MS: 300,   // ms
+    EAR_RAISE_NO_TOUCH_MS: 500,   // ms
+    EAR_RAISE_ROT_MIN: 100,   // deg/s
+    EAR_RAISE_STILL_MS: 400,   // ms
+    EAR_RAISE_TOUCH_ARM_MS: 5000,   // ms
+    EAR_RAISE_TURN_MIN: 45,   // deg
+    EAR_RAISE_WINDOW_MS: 1500,   // ms
+    EAR_STILL_LIN_MAX: 1,   // m/s2
+    EAR_STILL_ROT_MAX: 25,   // deg/s
+    EAR_VIEW_ROLL_MAX: 20,   // deg
+    EAR_VIEW_Z_MIN: 0.2,   // ratio
     EAR_WAKE_HOLD_MS: 900,   // ms
     EMBED_HOSTED_MS: 1000,   // ms
     EMBED_MEDIA_WAIT_MS: 20000,   // ms
