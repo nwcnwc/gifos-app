@@ -717,7 +717,7 @@
     if (ed && !doc.querySelector('.hv-pop-bg')) exit();   // a sheet open: Escape closes the sheet first (home-view.js)
   });
 
-  // ---- the "+" sheet: the widgets that fit this place, each drawn small, live ---------------------------------------------
+  // ---- the "+" sheet: the widgets that fit this place, each drawn small, still (no live frame until it is added) ---------------------------------------------
   function addSheet(def, name) {
     const k = K(), W = k.W, list = fitting(def, name), slot = def.slots[name];
     k.popup(k.T('addTitle', { n: slotNo(def, name) }), (body) => {
@@ -729,7 +729,7 @@
         b.setAttribute('aria-label', k.T('addW', { name: nameOf(w), app: w.appName }));
         g.appendChild(b);
         const box = b.firstChild, el = doc.createElement('section'); box.inert = true; el.className = 'hv-w hv-w-' + size + (w.bare ? ' bare' : ''); box.appendChild(el);
-        const c = { size, look: def.id, flavor: def.flavor || 'calm', data: k.data(), preview: true }; el._c = c; el._w = w;
+        const c = { size, look: def.id, flavor: def.flavor || 'calm', data: k.data(), preview: true, still: true }; el._c = c; el._w = w;
         if (w.system) drawSystem(el, w, c); else mountFrame(el, w, c, box);
       });
       const f = doc.createElement('p'); f.className = 'hv-quiet'; f.textContent = W.widgetsFoot; body.appendChild(f);
