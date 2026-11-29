@@ -256,3 +256,29 @@ body.emb-calm { cursor: none; }
   #embedui .emb-fd-acts button { font-size: 11px; padding: 2px 6px; }
   #embedui .emb-fd-wait { display: none; }
 }
+
+/* JOIN THE MEETING (the page owner's data-expand="meeting"): the viewer's seat steps into the meeting in place. The bar
+   gains the meeting's own controls; a live microphone or camera is marked and never fades with the bar. */
+#embedui .emb-join { background: var(--emb-on); font-weight: 600; }
+#embedui .emb-join:hover, #embedui .emb-join:focus-visible { background: var(--emb-on); filter: brightness(1.12); }
+#embedui .emb-seat { display: inline-flex; align-items: center; gap: 6px; }
+#embedui .emb-dev .emb-off-g { display: none; }
+#embedui .emb-dev.off .emb-on-g { display: none; }
+#embedui .emb-dev.off .emb-off-g { display: inline; }
+#embedui .emb-dev.off { background: var(--emb-on); }
+#embedui .emb-dev.blocked { opacity: .55; }
+#embedui .emb-dev:not(.off) { background: #fff; color: #111; }
+#embedui #emb-hand[aria-pressed="true"] { background: #fff; color: #111; }
+#embedui .emb-leave { background: var(--emb-on); }
+#embedui .emb-camchooser { position: absolute; z-index: 3; right: 8px; bottom: 56px; display: flex; flex-direction: column; min-width: 160px; padding: 4px;
+  border-radius: 8px; background: var(--emb-panel-solid); color: var(--emb-panel-fg); box-shadow: 0 4px 24px rgba(0,0,0,.5); }
+#embedui .emb-camchooser button { border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+#embedui .emb-camchooser button:hover, #embedui .emb-camchooser button:focus-visible { background: var(--emb-panel-hover); }
+#embedui .emb-camchooser button[aria-checked="true"]::before { content: "\2713  "; }
+#embedui .emb-toast { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); margin: 0; max-width: 86%; padding: 6px 12px; border-radius: 6px;
+  background: rgba(0,0,0,.6); font-size: 13px; text-align: center; }
+#embedui .emb-people li { display: flex; align-items: center; gap: 8px; }
+#embedui .emb-people li .emb-tag { font-size: 12px; color: var(--emb-panel-dim); }
+.emb-join-lbl { display: block; font-size: 13px; margin: 0 0 4px; opacity: .8; }
+.emb-dev-perm { font-size: 13px; }
+.emb-dev-perm a { color: var(--emb-link); }

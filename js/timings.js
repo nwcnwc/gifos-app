@@ -93,6 +93,7 @@
     DOOR_REDIAL_CAP: 40000,   // ms
     DOOR_SHUT_MS: 30000,   // ms
     DRAIN_MS: 2000,   // ms
+    EMBED_DEV_CONFIRM_MS: 500,   // ms
     EMBED_HOSTED_MS: 1000,   // ms
     EMBED_MEDIA_WAIT_MS: 20000,   // ms
     EMBED_STUCK_MS: 90000,   // ms

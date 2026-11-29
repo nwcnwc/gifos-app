@@ -177,8 +177,8 @@
       <p class="reassure" data-i18n="welcome.hero.reassure">Free, in your browser, on a computer or a phone. Nothing to install, nothing to sign up for. No accounts, ever.</p>
       <div class="preview">
         <p class="preview-lbl"><span class="dot" aria-hidden="true"></span><span data-i18n="welcome.hero.previewLbl">Live preview of the welcome meeting</span></p>
-        <div class="player" id="player"><script src="/embed.js" data-room="welcome" data-title="GifOS welcome meeting" data-debug="1"></script></div>
-        <p class="under" data-i18n="welcome.hero.under">The preview is for watching. To ask a question, <a href="/meet#room=welcome">join the meeting</a>.</p>
+        <div class="player" id="player"><script src="/embed.js" data-room="welcome" data-title="GifOS welcome meeting" data-expand="meeting" data-debug="1"></script></div>
+        <p class="under" data-i18n="welcome.hero.under">To ask a question, tap <b>Join the meeting</b> in the preview and you are in, right here. Or <a href="/meet#room=welcome">open the meeting</a> in its own tab.</p>
       </div>
     </header>
 
@@ -307,7 +307,7 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c4.w1">One line of code puts live video on your site, with no vendor player or contract.</li>
         <li data-i18n="welcome.c4.w2">Viewers stay on your site to watch.</li>
         <li data-i18n="welcome.c4.w3">No video bill and no server to size: the broadcaster feeds a handful of viewers directly and the audience passes the stream on, so a home connection is enough.</li></ul></div>
-      <p data-i18n="welcome.c4.b1">Viewers can unmute, chat, react, go full screen, or float the player while they keep reading. They never turn on a camera or a microphone. Hosted rooms stay blurred in the player too, unless the host allows a clear Stage. The player plays while a host is in charge of the room and shows a short card the rest of the time.</p>
+      <p data-i18n="welcome.c4.b1">Viewers can unmute, chat, react, go full screen, or float the player while they keep reading. They never turn on a camera or a microphone, unless your site lets them join the meeting from the player (below). Hosted rooms stay blurred in the player too, unless the host allows a clear Stage. The player plays while a host is in charge of the room and shows a short card the rest of the time.</p>
       <p class="lbl" data-i18n="welcome.c4.l1"><b>The script tag</b> (works on most sites). Put your room's name in place of <code>ROOM</code>:</p>
       <div class="code"><pre id="snip-script">&lt;script src="https://gifos.app/embed.js" data-room="ROOM"&gt;&lt;/script&gt;</pre><button class="copy" type="button" data-copy="snip-script">Copy</button></div>
       <p class="lbl" data-i18n="welcome.c4.l2"><b>The plain iframe</b> (for sites that remove scripts):</p>
@@ -331,6 +331,7 @@ for await (const line of meet.lines({ toMe: true })) {
           <p data-i18n="welcome.c4.k12"><code>names</code>: a Show names switch in the gear, on at first: the viewer can hide the name bars drawn on the Stage picture. It is kept in that viewer's browser.</p>
           <p data-i18n="welcome.c4.k13"><code>watch</code>: a "View on gifos.app" link in the info panel, opening the room on GifOS in a new tab.</p>
           <p data-i18n="welcome.c4.k14"><code>all</code> turns every control on. <code>none</code> leaves only the info button.</p>
+          <p data-i18n="welcome.c4.exp1"><b>Join the meeting from the player.</b> Add <code>data-expand="meeting"</code> to the script tag (or <code>&amp;expand=meeting</code> to the iframe's hash) and the player offers <b>Join the meeting</b>: a viewer joins right there as themselves, with their own seat, without leaving your page. The microphone and the camera stay off until they turn them on, the room's rules apply as to anyone, and Leave makes them a viewer again. The script makes the player taller while they are in the meeting (the whole screen on a phone). An iframe you write yourself needs <code>allow="camera; microphone; autoplay; fullscreen; picture-in-picture"</code> for the microphone and camera; without it they can still listen and chat.</p>
           <p data-i18n="welcome.c4.ctl1">On the script tag, add <code>data-controls="tabs,inset,captions,fullscreen,watch"</code>. On the iframe, add it to the hash: <code>#room=ROOM&amp;controls=tabs,inset</code>. An iframe you write yourself keeps <code>allow="autoplay; fullscreen; picture-in-picture"</code> and <code>allowfullscreen</code>, or the full screen and float buttons do not show. The password prompt, the not-hosted notice and the info button always show.</p>
         </div>
       </details>
