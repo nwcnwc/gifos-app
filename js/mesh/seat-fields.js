@@ -265,6 +265,7 @@
     ["l30At", "i32"],   // int = -1  (line 1132)
     ["l30Flips", "i32"],   // int = 0  (line 1132)
     ["l30Deep_", "i32"],   // int = -1  (line 1132)
+    ["l30Born", "i32"],   // int = -1  (line 1132)
     ["l30SilN", "i32"],   // int = 0  (line 1133)
     ["nlAt", "i32"],   // int = -1  (line 1133)
     ["nlSince", "i32"],   // int = -1  (line 1133)
@@ -1067,6 +1068,7 @@
     l30At: -1,
     l30Flips: 0,
     l30Deep_: -1,
+    l30Born: -1,
     l30SilN: 0,
     nlAt: -1,
     nlSince: -1,
