@@ -2028,7 +2028,11 @@
     yield 214;
     function onHeldSaid(p, dc) {
       if (!dc || dc.__authBy !== p.id) return;                 // an authenticated channel only
-      const s = meshSeat(); if (s && s.hasCoord) return;      // a seated page is never put behind the screen
+      const s = meshSeat();
+      if (s && s.hasCoord) {   // a seated page is never put behind the screen; a seat in my view that holds me (a host's waiting room that came after I sat) hears my ticket
+        if (myRoomPart && typeof myRoomPart.onSeatHeld === 'function' && meshKnows(p.id)) myRoomPart.onSeatHeld(p.id);
+        return;
+      }
       if (!seatAskAt.has(p.id)) return;                        // only a door I knocked at
       doorTold(p, dc);
       if (myRoomPart) myRoomPart.onHeld(p.id);   // the door holding me may be the owner standing by: my card rings it
@@ -2049,9 +2053,12 @@
           room.dhold = { on: holdDoor, by: myName(), byId: myId, at: Date.now() };
           // SWITCHING THE WAITING ROOM ON ADMITS EVERYONE WHO IS IN. The hold is for people who come after it: a seat of
           // this moment gets the host's Admit with the order itself, so a guest who reloads later is still a page a host
-          // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit.
+          // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit. Who is in is what the
+          // seat key's hand-over counts (seatAdmitted): a seat in my view, and the seat I placed (MY OWN PLACEMENT ADMITS),
+          // which a call's second person is for a beat or two after it sat: keyed and talking before its claim reaches my view.
           if (holdDoor && !(DEBUG_ON && window.__holdAdmitNone)) {   /* DEBUG=on only: the switch admits nobody (a test builds the seat the switch missed: seated a moment ago, in no host's view yet) */
             let ids = []; try { const s = meshSeat(); if (s && s.occ) ids = Array.from(s.occ.values()); } catch (e) {}
+            try { for (const p of peers.keys()) if (seatPlacedByMe(p)) ids.push(p); } catch (e) {}   // the seat I placed holds my door's channel
             for (const v of ids) {
               const id = typeof v === 'string' ? v : ''; if (!id || id === myId || waitDeclined.has(id) || pwShut(id)) continue;
               waitAdmitted.add(id);
@@ -11163,6 +11170,11 @@
       // instead of within 3 s).
       if (s.hasCoord && s.state === 3 && !seatedBeatSent) { seatedBeatSent = true; try { broadcastStatus(); } catch (e) {} }
       if (s.hasCoord && s.state === 3) { try { lobbyPwOpenRoom(); } catch (e) {} }   // a lobby room password for this open floor, once
+      // A SEAT MY WAITING ROOM HOLDS IS HELD LIKE A KNOCK (docs/meet-security.md §SEAT). A seat in my view with no host's
+      // Admit while I hold the door (it founded the room before my seat landed: a card caller who reached the room made
+      // for the call first) reads nothing and is handed no key. It is on my waiting list and told it waits, as a knocker
+      // is, so the host's Admit, or the ticket my Answer gave it (js/meet-myroom.js 'tk'), lets it in. Nothing else does.
+      if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
       try { pipeFarSweep(); } catch (e) {}   // a far seat my pipe has moved off leaves the view this tick too (GHOSTSEAT)
@@ -11705,7 +11717,15 @@
     function seatTaken(p, dc, m) {
       if (!p || !p.id || !dc || dc.__authBy !== p.id || !m || !Array.isArray(m.keys) || pwShut(p.id)) return;
       const ok = seatIn(p, dc) || (!seatHoldAt() && !!(meshKnows(p.id) || seatLink(p.id) || seatAsked(p.id)));
-      dc.__skTook = (dc.__skTook || 0) + 1; if (dc.__skTook > 16) { seatStats.refused++; return; }   // a channel hands keys a few times, not without end
+      // A channel hands keys a few times, not without end. A REFUSED HAND-OVER IS NO HAND-OVER: keys from a giver I may not
+      // take from (a seat a waiting room holds) and that no host named are refused here, at no cost, and count toward
+      // nothing, so its genuine hand-over after a host's Admit is still taken. One that names a host's statement may be
+      // kept whoever carried it (its signature is read): those count apart, under their own bound.
+      if (!ok) {
+        const named = m.keys.slice(0, 4).some((k) => k && k.w && typeof k.w === 'object');
+        if (!named) { seatStats.refused++; return; }
+        dc.__skNamed = (dc.__skNamed || 0) + 1; if (dc.__skNamed > 16) { seatStats.refused++; return; }
+      } else { dc.__skTook = (dc.__skTook || 0) + 1; if (dc.__skTook > 16) { seatStats.refused++; return; } }
       dc.__skProofFor = '';   // what I hold may change: my proof to this page is owed again
       let took = false;
       for (const k of m.keys.slice(0, 4)) if (k && net.seatKeyOk(k.h)) { seatStats.taken++; took = true; seatLearn(k.h, +k.t, k.w && typeof k.w === 'object' ? k.w : null, ok); }

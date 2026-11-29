@@ -572,6 +572,14 @@
       if (inviteVia) { showBring(pid).catch(() => {}); return; }
       showCard(pid).catch(() => {});
     }
+    // A SEAT THAT HOLDS ME. I founded the room made for my call before its host's seat landed: the host's page holds the
+    // door (its waiting room) and tells my seat it waits (js/core/meeting.js renderFromOcc). The ticket is the knock here
+    // too, shown once that page proves the room's host key (hostFirst); nothing else of mine (no card, no ring) is shown.
+    function onSeatHeld(pid) {
+      if (host.owner() || !freshTk) return;
+      heldAt.add(pid); if (heldAt.size > 20) heldAt.delete(heldAt.values().next().value);
+      showTk(pid);
+    }
     const chanSeen = new Map();   // pid -> the channel the door last said "held" on
     const heldAt = new Set();     // doors that said "held" to me: an invite waits for my name, then is shown there
     const newCall = (mc, at) => Object.assign({ label: mc.name || room, state: 'waiting', at, invite }, mc.inv ? { inv: mc.inv, label: mc.from || mc.name || room } : {});
@@ -1337,7 +1345,7 @@
 
     return {
       on: (f) => { listeners.push(f); if (lastOffer) { const o = lastOffer; lastOffer = null; try { f(o); } catch (e) {} } return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
-      onMsg, onHeld, tick, answer, decline, give, linkFor, takeLinkCard, save, privateWith, privateJoin, privateNo, swap, swapSave, swapNo, calSend,
+      onMsg, onHeld, onSeatHeld, tick, answer, decline, give, linkFor, takeLinkCard, save, privateWith, privateJoin, privateNo, swap, swapSave, swapNo, calSend,
       isPrivate: () => !!privFor(room, v), proved: (pid) => proved.has(pid),
       // What this page's ring sessions heard at the bell towers it rang (the view's): this page's call state.
       ringNote: (st) => { if (!call || call.state === 'answered' || call.state === st || !/^(ringing|declined|noanswer)$/.test(st)) return; call.state = st; if (st === 'ringing') call.ringSeen = true; emit({ type: 'call', call }); },
