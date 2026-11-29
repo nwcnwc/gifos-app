@@ -75,6 +75,7 @@
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    grip: '<circle cx="9" cy="6" r=".6"/><circle cx="15" cy="6" r=".6"/><circle cx="9" cy="12" r=".6"/><circle cx="15" cy="12" r=".6"/><circle cx="9" cy="18" r=".6"/><circle cx="15" cy="18" r=".6"/>',
     tune: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   };
   const svg = (n) => '<svg class="hv-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>';
@@ -318,8 +319,8 @@
 
   // ---- the picker: every look drawn live, small, from this Home Screen's own things ----------------------------------------
   // A preview is the look itself, painted at a real screen size and scaled down; nothing in it takes a tap.
-  function preview(box, id, done, tall) {   // tall: a taller screen, so a small map shows the whole Home, not only its first screen
-    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = tall || (phone ? 720 : 800);
+  function preview(box, id) {
+    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = phone ? 720 : 800;
     box.className = 'hv-prev-box'; box.style.aspectRatio = vw + ' / ' + vh; box.innerHTML = '';
     const sc = doc.createElement('div'); sc.className = 'hv-prev-scale'; sc.style.width = vw + 'px'; sc.style.height = vh + 'px'; sc.inert = true; sc.setAttribute('aria-hidden', 'true');
     box.appendChild(sc);
@@ -338,7 +339,6 @@
       def.paint(el, d, api);
       if (HW()) HW().mount(el, def, { data: d, preview: true });
       if (def.after) def.after(el, api);
-      if (done) done(el);
     });
   }
   function pick() {

@@ -139,6 +139,7 @@
     HOLDOVER_MS: 60000,   // ms
     HOLD_MAX_MS: 5000,   // ms
     HOLD_SECONDS: 60,   // s
+    HOME_HOLD_MS: 500,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms
     HOSTBOT_NOTE_MS: 120000,   // ms
