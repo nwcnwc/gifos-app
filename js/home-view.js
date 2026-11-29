@@ -318,13 +318,13 @@
 
   // ---- the picker: every look drawn live, small, from this Home Screen's own things ----------------------------------------
   // A preview is the look itself, painted at a real screen size and scaled down; nothing in it takes a tap.
-  function preview(box, id) {
-    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = phone ? 720 : 800;
+  function preview(box, id, done, tall) {   // tall: a taller screen, so a small map shows the whole Home, not only its first screen
+    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = tall || (phone ? 720 : 800);
     box.className = 'hv-prev-box'; box.style.aspectRatio = vw + ' / ' + vh; box.innerHTML = '';
     const sc = doc.createElement('div'); sc.className = 'hv-prev-scale'; sc.style.width = vw + 'px'; sc.style.height = vh + 'px'; sc.inert = true; sc.setAttribute('aria-hidden', 'true');
     box.appendChild(sc);
     const fit = () => { sc.style.transform = 'scale(' + (box.clientWidth / vw) + ')'; };
-    fit(); if (root.ResizeObserver) new root.ResizeObserver(fit).observe(box);
+    fit(); if (box._ro) box._ro.disconnect(); if (root.ResizeObserver) { box._ro = new root.ResizeObserver(fit); box._ro.observe(box); }
     const el = doc.createElement('div'); sc.appendChild(el);
     if (id === 'classic') {   // the Desktop: its own icons, in its own order
       el.className = 'hv-prev hv-prev-classic';
@@ -338,6 +338,7 @@
       def.paint(el, d, api);
       if (HW()) HW().mount(el, def, { data: d, preview: true });
       if (def.after) def.after(el, api);
+      if (done) done(el);
     });
   }
   function pick() {
