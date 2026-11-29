@@ -139,7 +139,20 @@
       if (lv.L31_FORGE_MODE && lv.L31_FORGE_SEEKER === w.from) p.forge = lv.L31_FORGE_MODE;
       if (!this.l31Propose(p)) return false;
       if (p.forge) { lv.L31_FORGE_SEEKER = -1; }
+      if (this.l31Alone(p.nc)) { this.trace('PAIR-COMMIT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(p.k)), p.nc); this.l31Commit(p); return true; }   // PAIR.2: the only seat of the room places alone: nobody else can propose
       this.l31Pend.push(p); this.f.wake(this.id); return true;
+    },
+
+    // C++: mesh_instant.inc:Seat::l31Alone
+    // PAIR.2: the sole placer commits at once (no other seat, no rival record, a fresh door list naming nobody else).
+    l31Alone(nc) {
+      if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return false;
+      for (const v of this.occ.values()) if (v !== this.id) return false;
+      for (const e of this.sitting.values()) if (e.joiner !== nc) return false;
+      for (const a of this.l31Acc.values()) if (a.q !== nc && !a.left && this.TICK - a.at <= K.L31_REC_HOLD) return false;
+      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
+      for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && g !== nc && !this.l315Id(g)) return false;
+      return true;
     },
 
     // C++: mesh_instant.inc:Seat::l31TakeDoor
@@ -148,6 +161,7 @@
       this.roster = cpKV(m.roster); this.haveRoster = true; this.lastReach = this.TICK; this.seatTries = 0; this.resumeTries = 0;
       if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'door'); if (m.lineF) this.lineFork = true; }   // L31.8: the seat the door seats adopts its room's lineage and founding epoch, as at the other two intakes
       this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, m.row, m.ppL); if (this.pp >= 0 && this.pp !== this.id) this.placer = this.pp; this.l53Enter();
+      this.l30Born = this.TICK;   // PAIR.1: a seat the door of a small room placed (only a small-mode greeter places at its door) is born small too
       this.l31Bridge = m.from; this.l31BridgeCk = ckey(m.coord);
       return true;
     },
