@@ -646,6 +646,7 @@
     // A ROOM MADE FOR ONE CALL with a card holder who is no contact yet (the bellman's Answer): the caller carries the
     // one-time ticket its 'acc' named; the page that made the room lets that knocker in through the waiting room.
     let freshTk = '', freshHint = null, freshHeld = false, tkAt = 0;
+    const freshNames = new Map();   // pid -> the name on the card of a caller I let into the room made for this call
     try { const t = root.sessionStorage.getItem('gifos_mr_tk.' + roomKey(room, v)) || ''; if (/^[a-f0-9]{16}$/.test(t)) freshTk = t; } catch (e) {}
     try { const h = JSON.parse(root.sessionStorage.getItem('gifos_ring_answer') || 'null'); if (h && h.room === room && String(h.v) === v && /^[a-f0-9]{16}$/.test(String(h.tk || '')) && Math.abs(Date.now() - (+h.at || 0)) <= 2 * (T().MYROOM_RING_MS || 0)) freshHint = h; } catch (e) {}
     // A PRIVATE ROOM: membership is a member's My Room key. Every other seat (held or seated) is asked for a key word for
@@ -957,6 +958,7 @@
     const swapWaits = new Map();
     async function swap(pid, label, opts) {
       opts = opts || {};
+      if (!label || label === 'Guest') label = freshNames.get(pid) || (freshHint && host.owner() ? String(freshHint.label || '').replace(/ \(card\)$/, '').slice(0, 40) : '') || label;   // a caller who came in on a card is named by the label I wrote on it (People shows a guest until they say a name)
       const sid = randHex(8), seed = randHex(32), k = await net().edKeysFromSeedHex(seed);
       // An invite's swap carries my room's signed word for it: the page that opened my invite saves it by itself (opening
       // the link was its person's yes), and only my room's key can make that word.
@@ -1140,6 +1142,7 @@
           return;
         }
         if (m.op === 'tk' && host.owner()) {   // the knocker my Answer sent here shows its ticket: in, through the waiting room
+          if (freshHint && m.tk === freshHint.tk) freshNames.set(pid, String(freshHint.label || '').replace(/ \(card\)$/, '').slice(0, 40));   // named by the label I wrote on the card, held or already in
           if (freshHint && m.tk === freshHint.tk && host.held(pid)) { host.label(pid, String(freshHint.label || 'Guest').slice(0, 40)); host.admit(pid); emit({ type: 'fresh-in', pid, label: freshHint.label }); }
           return;
         }
