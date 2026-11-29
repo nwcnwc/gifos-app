@@ -2,6 +2,16 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.87",
+      "date": "2026-11-29",
+      "headline": "Steadier calls to My Room and quieter sync",
+      "features": [],
+      "fixes": [
+        "Calling someone's My Room now shows Ringing or Cannot answer right away, and a card caller is named by the label on their card.",
+        "A device that has gone idle no longer opens a stray connection after syncing."
+      ]
+    },
+    {
       "version": "0.9.28.86",
       "date": "2026-11-28",
       "headline": "The look picker and Add widget open at once",
