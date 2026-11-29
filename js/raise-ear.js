@@ -38,7 +38,6 @@
   function detector(T, o) {
     o = o || {};
     var flip = !!o.flip, decide = o.decide || function () {}, log = o.log || function () {};
-    var KEEP = T.EAR_RAISE_WINDOW_MS + T.EAR_RAISE_ARM_MS + T.EAR_RAISE_STILL_MS + 500;
     var gl, lastT, hist, stillFrom, state, enteredAt, latched, downFrom, touching, touchEnd, triedFor, blockedFor;
     function reset() {
       gl = null; lastT = 0; hist = []; stillFrom = 0; state = 'idle'; enteredAt = 0; latched = null; downFrom = 0;
@@ -105,9 +104,11 @@
     function motion(s) {
       if (!s || !num(s.t) || !num(s.gx) || !num(s.gy) || !num(s.gz)) return;
       var sg = flip ? -1 : 1, g = [sg * s.gx, sg * s.gy, sg * s.gz], t = s.t;
-      var dt = lastT ? Math.max(0, Math.min(t - lastT, 250)) : 0;
       if (lastT && t <= lastT) return;
+      var dt = lastT ? t - lastT : 0;
       lastT = t;
+      // a gap in the readings (the page was hidden) longer than a whole raise: start the attitude afresh
+      if (dt > T.EAR_RAISE_WINDOW_MS) { gl = null; dt = 0; stillFrom = 0; hist = []; }
       if (!gl) gl = g.slice();
       else { var k = 1 - Math.exp(-dt / T.EAR_RAISE_LPF_MS); for (var i = 0; i < 3; i++) gl[i] += (g[i] - gl[i]) * k; }
       var n = hyp3(gl[0], gl[1], gl[2]);
@@ -122,7 +123,9 @@
       var h = { t: t, u: u, lin: lin, av: av, dt: dt, rot: rot, gyro: gyro, roll: Math.atan2(u[0], u[1]) * R2D };
       h.view = viewPose(h);
       hist.push(h);
-      while (hist.length && hist[0].t < t - KEEP) hist.shift();
+      // keep the raise window and the look before it, counted from the stillness while a finger is waited for
+      var anchor = stillFrom && t - stillFrom <= T.EAR_RAISE_TOUCH_ARM_MS ? stillFrom : t;
+      while (hist.length && hist[0].t < anchor - T.EAR_RAISE_WINDOW_MS - T.EAR_RAISE_ARM_MS) hist.shift();
       var still = rot < T.EAR_STILL_ROT_MAX && lin < T.EAR_STILL_LIN_MAX;
       if (!still) stillFrom = 0; else if (!stillFrom) stillFrom = t;
       if (state === 'ear') { atEar(h); return; }
@@ -292,7 +295,7 @@
   var allow = null;
   function paintAllow() {
     // listening, yet no motion arrives: the browser waits for a permission asked from a tap (iPhone)
-    var need = NEEDS_PERM && st.on && st.listening && st.perm === 'ask' && st.samples === 0 && Date.now() - st.listenAt > 2 * T.EAR_POLL_MS;
+    var need = NEEDS_PERM && st.on && st.listening && st.perm === 'ask' && st.samples === 0 && Date.now() - st.listenAt > T.EAR_POLL_MS * 2;
     if (need && !allow) {
       allow = doc.createElement('button');
       allow.type = 'button'; allow.id = 'raiseear-allow';
