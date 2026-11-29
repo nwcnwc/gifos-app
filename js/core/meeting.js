@@ -7117,6 +7117,10 @@
         return;
       }
       if (ty === 'name') {
+        // LAW M.1: a dial request is its author's own frame, sealed by it, on its own relay socket (the relay names the sender): a
+        // page back from a core sleep says this first, before any mesh beat (MIGRATE3 proof 1: the 3 real-gap sweeps). A door
+        // word (dc 1) is about a third member, still its sender's own frame.
+        if (meshNode && meshNode.heard) meshNode.heard(from);
         // A member a greeter called to the door for me says so. Its word alone opens nothing: my seat knocks and asks it
         // only if the door lists it. The frame is a name like any other, so it is also that member's dial request.
         if (f.dc === 1 && meshNode && meshNode.penv && meshNode.penv.doorWordIn) { try { meshNode.penv.doorWordIn(from); } catch (e) {} }
@@ -16372,7 +16376,10 @@
         const k2 = m.msg && m.msg.kind;
         if (k2 === 'status' || k2 === 'offer' || k2 === 'answer' || k2 === 'ice' || k2 === 'appstop' || k2 === 'mod') {
           sigProven = !!dc && dc.__authBy === p.id; // §DCAUTH: this channel proved who is on it
-          if (sigProven && k2 === 'status' && meshNode && meshNode.heard) meshNode.heard(p.id);   // LAW M.1: this peer's status beat on its own channel (never gossip, a sponsor envelope, or pc state)
+          // LAW M.1: this peer's status beat on its own channel (never gossip, a sponsor envelope, or pc state). AUTHORED by p: a 'sig'
+          // status is the sender's own pulse (sendSig/statusPayload carry no other author, onSignal files it under p.id); another
+          // member's status reaches me only as mesh gossip ('g', its author named and signed), which never calls heard().
+          if (sigProven && k2 === 'status' && meshNode && meshNode.heard) meshNode.heard(p.id);
           try { onSignal(p.id, m.msg); } finally { sigProven = false; }
         }
       } else if (m.k === 'fsig') {
