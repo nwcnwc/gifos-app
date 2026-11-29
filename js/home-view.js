@@ -75,6 +75,7 @@
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    grip: '<circle cx="9" cy="6" r=".6"/><circle cx="15" cy="6" r=".6"/><circle cx="9" cy="12" r=".6"/><circle cx="15" cy="12" r=".6"/><circle cx="9" cy="18" r=".6"/><circle cx="15" cy="18" r=".6"/>',
     tune: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   };
   const svg = (n) => '<svg class="hv-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>';
@@ -171,7 +172,7 @@
     call(p) {
       const to = GifOS.roomsModel && GifOS.roomsModel.ring(p); if (!to) return;
       A.room(to.room, to.v);   // the new tab starts with a copy of this tab's hand-off notes
-      try { root.sessionStorage.removeItem('gifos_join_av'); root.sessionStorage.removeItem('gifos_mr_mic'); } catch (e) {}
+      try { root.sessionStorage.removeItem('gifos_join_av'); root.sessionStorage.removeItem('gifos_mr_mic'); root.sessionStorage.removeItem('gifos_mr_ring'); } catch (e) {}
     },
     me() { if (GifOS.identityUI) GifOS.identityUI.manage(); },
     settings() { const H = hook(); if (H) H.settings(); },
@@ -324,37 +325,44 @@
     const sc = doc.createElement('div'); sc.className = 'hv-prev-scale'; sc.style.width = vw + 'px'; sc.style.height = vh + 'px'; sc.inert = true; sc.setAttribute('aria-hidden', 'true');
     box.appendChild(sc);
     const fit = () => { sc.style.transform = 'scale(' + (box.clientWidth / vw) + ')'; };
-    fit(); if (root.ResizeObserver) new root.ResizeObserver(fit).observe(box);
+    fit(); if (box._ro) box._ro.disconnect(); if (root.ResizeObserver) { box._ro = new root.ResizeObserver(fit); box._ro.observe(box); }
     const el = doc.createElement('div'); sc.appendChild(el);
     if (id === 'classic') {   // the Desktop: its own icons, in its own order
       el.className = 'hv-prev hv-prev-classic';
       const g = doc.createElement('div'); g.className = 'hv-prev-icons'; apps(null).slice(0, phone ? 16 : 28).forEach((it) => g.appendChild(appTile(it))); el.appendChild(g);
       return;
     }
-    needLook(id).then((def) => {
+    Promise.all([needLook(id), needRooms()]).then((r) => {
+      const def = r[0];
       if (!def || !box.isConnected) return;
       el.className = 'hv hv-prev hv-' + id;
       const d = state.data || data();
       def.paint(el, d, api);
-      if (HW()) HW().mount(el, def, { data: d, preview: true });
+      if (HW()) HW().mount(el, def, { data: d, preview: true, still: true });   // from the kept catalog; app widgets as sized frames, no live iframes, no scan
       if (def.after) def.after(el, api);
     });
   }
+  // PICKERFAST: opens at once, drawn from what is already here. Nothing waits on the catalog scan; each card is sized
+  // before its look file arrives, and the looks load in parallel.
   function pick() {
     const first = !chosen();
     lsSet(NUDGE, '1'); { const n = doc.getElementById('hv-nudge'); if (n) n.remove(); doc.body.classList.remove('hv-nudging'); }
-    Promise.all([needWords(), needRooms(), HW() ? HW().ready() : null]).then(() => {
-      popup(first ? W.pickFirst : W.pickTitle, (body) => {
-        const cur = current();
-        body.innerHTML = '<p class="hv-quiet">' + esc(first ? W.pickFirstNote : W.pickNote) + '</p><div class="hv-picks">' +
-          ['classic'].concat(LOOK_IDS).map((id) => '<button type="button" class="hv-pick' + (id === cur && !first ? ' on' : '') + '" data-act="view:' + id + '" data-look="' + id + '" aria-pressed="' + (id === cur && !first) + '">' +
-            '<span data-prev="' + id + '"></span><span class="hv-pick-t"><b>' + esc(lookName(id)) + '</b><span></span></span></button>').join('') + '</div>' +
-          '<p class="hv-quiet">' + esc(W.pickFoot) + '</p>';
-        body.querySelectorAll('[data-prev]').forEach((n) => preview(n, n.dataset.prev));
-        const subs = () => body.querySelectorAll('.hv-pick').forEach((b) => { const id = b.dataset.look; b.querySelector('.hv-pick-t b').textContent = lookName(id); b.querySelector('.hv-pick-t span').textContent = id === 'classic' ? W['look.classic.sub'] : lookSub(id); });
-        subs(); needAllLooks().then(subs);
-      }, 'pick');
-    });
+    LOOK_IDS.forEach(needLook); needRooms();
+    popup(first ? W.pickFirst : W.pickTitle, (body) => {
+      const cur = current();
+      const fill = () => {
+        body.querySelectorAll('.hv-pick').forEach((b) => { const id = b.dataset.look; b.querySelector('.hv-pick-t b').textContent = lookName(id); b.querySelector('.hv-pick-t span').textContent = id === 'classic' ? W['look.classic.sub'] : lookSub(id); });
+        const note = body.querySelector('.hv-quiet'); if (note) note.textContent = first ? W.pickFirstNote : W.pickNote;
+        const foot = body.querySelector('.hv-quiet:last-child'); if (foot) foot.textContent = W.pickFoot;
+        if (popEl) { const h = popEl.querySelector('h2'); if (h) h.textContent = first ? W.pickFirst : W.pickTitle; }
+      };
+      body.innerHTML = '<p class="hv-quiet">' + esc(first ? W.pickFirstNote : W.pickNote) + '</p><div class="hv-picks">' +
+        ['classic'].concat(LOOK_IDS).map((id) => '<button type="button" class="hv-pick' + (id === cur && !first ? ' on' : '') + '" data-act="view:' + id + '" data-look="' + id + '" aria-pressed="' + (id === cur && !first) + '">' +
+          '<span data-prev="' + id + '"></span><span class="hv-pick-t"><b>' + esc(lookName(id)) + '</b><span></span></span></button>').join('') + '</div>' +
+        '<p class="hv-quiet">' + esc(W.pickFoot) + '</p>';
+      body.querySelectorAll('[data-prev]').forEach((n) => preview(n, n.dataset.prev));   // each sized at once; filled as its look arrives
+      fill(); needWords().then(fill); needAllLooks().then(fill);
+    }, 'pick');
   }
 
   // ---- what a look may use ----------------------------------------------------------------------------------------------
@@ -367,7 +375,7 @@
   };
 
   // ---- mount, paint, events -----------------------------------------------------------------------------------------
-  let host = null, paintQueued = false, frameSig = '';
+  let host = null, paintQueued = false, frameSig = '', enter = false;   // enter: the next paint rises in (a look the person just picked); a returning Home is simply there
   function data() { const ppl = people(); return { me: me(), ppl, rooms: visited('meet', ppl), casts: visited('cast', ppl) }; }
   // What a look's own frame is drawn from. While it stays the same only the widgets refresh, so nothing blinks.
   const sigOf = (id, d) => JSON.stringify([id, state.tab, HW() ? HW().layoutSig(id) : '', d.me, d.ppl.list.map((p) => p.name + p.room), d.ppl.missed.map((m) => m.at), !!d.ppl.mine,
@@ -381,7 +389,7 @@
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
-    host.className = 'hv hv-' + id;
+    host.className = 'hv hv-' + id + (enter ? ' hv-enter' : ''); enter = false;
     def.paint(host, d, api);
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
@@ -488,7 +496,10 @@
       host.addEventListener('click', onClick); host.addEventListener('submit', onSubmit);
       doc.body.appendChild(host);
     }
-    Promise.all([needWords(), needLook(id), HW() ? HW().ready() : null]).then((r) => {
+    // The look paints as soon as its words and file are here: never after the widget catalog's scan (HOMEFAST). The
+    // widgets draw from the catalog kept on this device and the scan, running beside, corrects them when it ends.
+    if (HW()) HW().ready();
+    Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
       if (!r[1]) { lsSet(KEY, 'classic'); apply(); return; }   // a look this build does not have: the Desktop
       if (meBtn) { meBtn.title = W.meTitle; meBtn.setAttribute('aria-label', W.meTitle); }
@@ -496,7 +507,7 @@
       needRooms().then(queuePaint);
     });
   }
-  function set(id) { if (!available() || !valid(id)) return; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
+  function set(id) { if (!available() || !valid(id)) return; enter = true; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
 
   // Settings → Look: the same choice as the bar's button, as a list. scopeTag is the Desktop's scope mark (this device only).
   function settingsHtml(scopeTag) {
@@ -524,7 +535,7 @@
     if (m && valid(m[1])) lsSet(KEY, m[1]); else if (m && m[1] === 'pick') openPick = true;
   } catch (e) {}
   needWords();
-  const H0 = hook(); if (H0) H0.onRender = queuePaint;
+  const H0 = hook(); if (H0) H0.onRender = () => { if (HW()) HW().deskReady(); queuePaint(); };
   const start = () => {
     const btn = doc.getElementById('view-btn');
     if (btn) btn.addEventListener('click', pick);

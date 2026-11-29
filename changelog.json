@@ -2,6 +2,103 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.89",
+      "date": "2026-11-29",
+      "headline": "GifOS TV on hotel Wi-Fi",
+      "features": [],
+      "fixes": [
+        "Watching a GifOS TV broadcast from a network that blocks direct connections, such as hotel Wi-Fi, no longer shows This broadcast just ended."
+      ]
+    },
+    {
+      "version": "0.9.28.88",
+      "date": "2026-11-29",
+      "headline": "No stray microphone on the Home Screen",
+      "features": [],
+      "fixes": [
+        "The Home Screen no longer holds the microphone or floats a small picture-in-picture window when you are not in a meeting."
+      ]
+    },
+    {
+      "version": "0.9.28.87",
+      "date": "2026-11-29",
+      "headline": "Steadier calls to My Room and quieter sync",
+      "features": [],
+      "fixes": [
+        "Calling someone's My Room now shows Ringing or Cannot answer right away, and a card caller is named by the label on their card.",
+        "A device that has gone idle no longer opens a stray connection after syncing.",
+        "Group calls can be started from My Room even when your contacts came from swapping cards."
+      ]
+    },
+    {
+      "version": "0.9.28.86",
+      "date": "2026-11-28",
+      "headline": "The look picker and Add widget open at once",
+      "features": [],
+      "fixes": [
+        "The Home look picker and the + Add widget sheet now open instantly, even the first time; previews are drawn small instead of waiting for every widget to load."
+      ]
+    },
+    {
+      "version": "0.9.28.85",
+      "date": "2026-11-28",
+      "headline": "Calls connect faster",
+      "features": [],
+      "fixes": [
+        "A call between two people now connects faster: you hear and see each other about half a second sooner, and the call grows into a group without a gap.",
+        "In the welcome room, guests are muted until they are brought on Stage."
+      ]
+    },
+    {
+      "version": "0.9.28.84",
+      "date": "2026-11-28",
+      "headline": "A debug log on the GifOS TV player",
+      "features": [],
+      "fixes": [
+        "The GifOS TV player on the welcome page now keeps a debug log you can download, to help track down a false broadcast-ended message."
+      ]
+    },
+    {
+      "version": "0.9.28.83",
+      "date": "2026-11-28",
+      "headline": "Edit your Home right on the Home screen",
+      "features": [
+        "Edit widgets (or a long press) turns Home itself into edit mode: drag a widget to reorder or move it, remove it with Undo, change its size, or add one that fits. Done saves; Reset to defaults asks first."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "0.9.28.82",
+      "date": "2026-11-28",
+      "headline": "Calling your people is simpler and scales",
+      "features": [
+        "Your private room now rings your contacts through one bell per person, however many contacts you have."
+      ],
+      "fixes": [
+        "A ring or a call is shown only to a door that proves the room's host key, a ring ends as soon as the caller hangs up, and a listening seat never sits in a call."
+      ]
+    },
+    {
+      "version": "0.9.28.81",
+      "date": "2026-11-28",
+      "headline": "Sound after a phone call",
+      "features": [
+        "Android phones: a Speaker / Earpiece choice for the meeting sound."
+      ],
+      "fixes": [
+        "After a phone call, the microphone comes back by itself instead of staying silent for 40 seconds, and the meeting no longer plays loud from the speaker."
+      ]
+    },
+    {
+      "version": "0.9.28.80",
+      "date": "2026-11-28",
+      "headline": "Home appears at once",
+      "features": [],
+      "fixes": [
+        "Coming back to the Home tab shows your widgets right away instead of after a long wait, and a Home look changes only when you pick one."
+      ]
+    },
+    {
       "version": "0.9.28.79",
       "date": "2026-11-28",
       "headline": "Safer video check, a Trash on Home, and Reset for widgets",

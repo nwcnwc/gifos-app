@@ -46,14 +46,16 @@
 .g-col { position: relative; z-index: 1; max-width: 40rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
 .g-side { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
 .hv-glass .hv-slot { gap: 1.1rem; }
-.g-head, .hv-glass .hv-w { animation: hv-rise .6s cubic-bezier(.2,.9,.3,1) both; }
-.hv-glass .hv-w:nth-child(2) { animation-delay: .06s; } .hv-glass .hv-w:nth-child(3) { animation-delay: .12s; } .hv-glass .hv-w:nth-child(n+4) { animation-delay: .18s; }
+.hv-enter .g-head, .hv-glass.hv-enter .hv-w { animation: hv-rise .6s cubic-bezier(.2,.9,.3,1) both; }
+.hv-glass.hv-enter .hv-w:nth-child(2) { animation-delay: .06s; } .hv-glass.hv-enter .hv-w:nth-child(3) { animation-delay: .12s; } .hv-glass.hv-enter .hv-w:nth-child(n+4) { animation-delay: .18s; }
 .g-head { text-align: center; padding: .6rem 0 .2rem; }
 .g-hello { margin-top: .1rem; font-size: 1rem; font-weight: 600; color: var(--h-dim); }
 .hv-glass .hv-w:not(.bare) { padding: 1.1rem; border-radius: 1.7rem; background: var(--h-card); border: 1px solid var(--h-line); box-shadow: var(--h-shadow); backdrop-filter: blur(1.6rem) saturate(1.6); -webkit-backdrop-filter: blur(1.6rem) saturate(1.6); }
 .hv-glass .hv-w[data-w="meet/join"] { padding: 1.3rem; }
 .hv-glass .w-join h1 { font-size: 1.7rem; letter-spacing: -.03em; }
 .g-foot { text-align: center; }
+/* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */
+.hv-editing .g-dock { display: none; }
 .g-dock { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2; display: flex; gap: .1rem; padding: .55rem .5rem .4rem; border-radius: 1.8rem; max-width: calc(100% - 1.2rem);
   background: color-mix(in srgb, var(--h-solid) 90%, transparent); border: 1px solid var(--h-line); box-shadow: var(--h-shadow); backdrop-filter: blur(1.6rem) saturate(1.6); -webkit-backdrop-filter: blur(1.6rem) saturate(1.6); animation: hv-up .6s .2s cubic-bezier(.2,1.1,.3,1) both; }
 #home-view .hv-app.dock, .hv-prev .hv-app.dock { width: 4.1rem; }

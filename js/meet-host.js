@@ -138,8 +138,11 @@
       var iframe = root.document.createElement('iframe');
       iframe.setAttribute('data-gifos-meet', id);
       iframe.setAttribute('title', 'Meeting session');
-      iframe.setAttribute('allow', 'microphone; camera; autoplay');
-      if (opts.listen) iframe.setAttribute('data-mr-listen', '1');   // a hidden door listening for rings (js/core/view/myroom.js)
+      // A session with no media role (opts.media === false: the bellman, an invite's knock; or a listening data door) gets
+      // no camera or microphone from the browser at all, so it can never show a device in use.
+      var noMedia = opts.media === false || !!opts.listen;
+      iframe.setAttribute('allow', noMedia ? 'autoplay' : 'microphone; camera; autoplay');
+      if (opts.listen) iframe.setAttribute('data-mr-listen', '1');   // a hidden data door (Calendar's notes, the identity sync room): never seated, no media
       var x = (seq % 8) * 3;
       iframe.style.cssText = 'position:fixed;left:' + x + 'px;bottom:0;width:2px;height:2px;border:0;opacity:0.02;pointer-events:none;z-index:1';
       var sess = {
@@ -157,7 +160,7 @@
         var joinMsg = {
           ns: NS, op: 'join', id: id,
           room: opts.room || '', link: opts.link || '', password: opts.password || '',
-          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen
+          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen, media: !noMedia
         };
         if (d.op === 'ready' && !sess.ready) {
           sess.ready = true;

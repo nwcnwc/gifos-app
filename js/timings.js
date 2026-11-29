@@ -139,6 +139,7 @@
     HOLDOVER_MS: 60000,   // ms
     HOLD_MAX_MS: 5000,   // ms
     HOLD_SECONDS: 60,   // s
+    HOME_HOLD_MS: 500,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms
     HOSTBOT_NOTE_MS: 120000,   // ms
@@ -163,6 +164,7 @@
     MIC_GRANT_AWAY: 600000,   // ms
     MIC_HOLD_MS: 500,   // ms
     MIC_LETGO_GRACE: 15000,   // ms
+    MIC_REOPEN_GAP_MS: 1000,   // ms
     MIX_REBUILD_GAP_MS: 10000,   // ms
     MIX_STALL_MS: 4000,   // ms
     MOD_AHEAD_MS: 60000,   // ms

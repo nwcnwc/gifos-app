@@ -127,12 +127,19 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv-slot { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .hv-slot:empty { display: none; }
 .hv-slot.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); align-items: start; }
-.hv-slot.grid > .hv-w-wide, .hv-slot.grid > .hv-w-large, .hv-slot.grid > .hv-w-edit { grid-column: 1 / -1; }
+.hv-slot.grid > .hv-w-wide, .hv-slot.grid > .hv-w-large, .hv-slot.grid > .hv-w-edit, .hv-slot.grid > .hv-w-add { grid-column: 1 / -1; }
 .hv-w { position: relative; min-width: 0; box-sizing: border-box; }
 .hv-w[hidden] { display: none; }
 .hv, .hv-w-frame { color-scheme: light dark; }
 .hv-go { white-space: nowrap; }
 .hv-w-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: inherit; }
+/* A widget whose content is on the way: its place at once, with its name and "Loading…" (HOMEFAST). The frame loads unseen under it. */
+.hv-w-load { display: flex; flex-direction: column; justify-content: center; gap: .3rem; box-sizing: border-box; padding: .9rem 1rem; border-radius: 1.1rem;
+  background: var(--h-card, rgba(128,128,128,.08)); color: var(--h-dim, inherit); font-size: .85rem; }
+.hv-w-stand .hv-stand-n { font-size: 2.6rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--h-ink, inherit); font-variant-numeric: tabular-nums; }
+.hv-w-stand .hv-stand-d { font-size: .95rem; color: var(--h-ink, inherit); }
+.hv-w-load b { color: var(--h-ink, inherit); font-weight: 600; font-size: .95rem; }
+.hv-w.loading > .hv-w-frame { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .w-join { display: flex; flex-direction: column; gap: .8rem; }
 .w-chips { display: flex; flex-wrap: wrap; gap: .45rem; }
 .hv .hv-w-edit { align-self: center; justify-self: center; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border-radius: 99rem; font-size: .78rem; font-weight: 600; color: var(--h-dim);
@@ -154,12 +161,6 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv-pop-body { padding: .4rem 1.2rem 1rem; display: flex; flex-direction: column; gap: .9rem; }
 .hv-pop > .hv-pop-actions { display: flex; justify-content: flex-end; padding: .6rem 1.2rem .9rem; border-top: 1px solid var(--h-line); }
 .hv-pop .hv-pill:not(.hot) { background: color-mix(in srgb, var(--h-ink) 8%, transparent); border-color: transparent; }
-.hv-reset { margin-top: 1.4rem; padding-top: .8rem; border-top: 1px solid var(--h-line); text-align: center; }
-.hv-pop .hv-reset-b { color: var(--h-dim); font-weight: 500; font-size: .8rem; text-decoration: underline; }
-.hv-reset-ask { margin-top: 1.4rem; padding: .8rem; border: 1px solid var(--h-line); border-radius: 1rem; display: flex; flex-direction: column; gap: .6rem; }
-.hv-reset-ask p { margin: 0; font-size: .9rem; }
-.hv-undo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .9rem; border-radius: 99rem; background: var(--h-ink); color: var(--h-bg, #fff); font-size: .85rem; }
-.hv-pop .hv-undo .hv-link { color: inherit; text-decoration: underline; }
 .hv-sheet-foot { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (min-width: 720px) { .hv-pop-bg { align-items: center; } .modal.hv-pop { border-radius: 1.6rem; } }
 
@@ -182,15 +183,6 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv-set-row input { margin-top: .2rem; }
 .hv-set-sub { color: var(--muted); font-size: .8rem; }
 .hv-set #hv-set-pick { margin-top: .5rem; }
-/* the widgets popup */
-.hv-ed-slot { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--h-line); }
-.hv-ed-slot .hv-sec-h { margin: 0; }
-.hv-pop .hv-ed-row { padding: .35rem .2rem; gap: .35rem; }
-.hv-pop .hv-ed-b { width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; background: color-mix(in srgb, var(--h-ink) 8%, transparent); }
-.hv-pop .hv-ed-b[disabled] { opacity: .3; cursor: default; }
-.hv-ed-add { display: flex; flex-wrap: wrap; gap: .4rem; }
-.hv-pop .hv-ed-add .hv-pill { min-height: 2.1rem; font-size: .8rem; padding: 0 .7rem; }
-.hv-ed-add i { font-style: normal; font-weight: 400; color: var(--h-dim); }
 
 /* ---- motion ---------------------------------------------------------------------------------------------------------- */
 @keyframes hv-rise { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
@@ -210,3 +202,58 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 
 /* a short screen (a phone on its side): the chip would eat a fifth of it; the bar button still invites */
 @media (max-height: 480px) { .hv-nudge { display: none; } body.hv-nudging[data-hv="glass"] .hv-scroll { padding-top: 3.2rem; } }
+
+/* ---- edit mode (HOMEEDIT): the real Home, each widget with a handle, its name, a size button and ✕; "+" ends each place --- */
+.hv-editing .hv-edit-slot { display: flex; gap: 2.2rem; padding-top: 1.3rem; outline: 2px dashed color-mix(in srgb, var(--h-ink) 16%, transparent); outline-offset: .5rem; border-radius: 1.3rem; }
+.hv-editing .hv-slot.grid.hv-edit-slot { display: grid; }
+.hv-editing .hv-w-ed { margin-top: .2rem; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 3.6rem; }
+.hv-w-ctl { position: absolute; inset: 0; z-index: 4; border-radius: inherit; }
+.hv-w-shield { position: absolute; inset: 0; border-radius: inherit; touch-action: pan-y; cursor: grab; background: color-mix(in srgb, var(--h-bg) 14%, transparent); }
+.hv-w-bar { position: absolute; left: .45rem; right: .45rem; top: -1.25rem; display: flex; align-items: center; gap: .35rem; pointer-events: none; }
+.hv-w-bar > button { pointer-events: auto; }
+.hv .hv-w-grip, .hv .hv-w-x { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--h-solid, #fff); color: var(--h-ink); box-shadow: 0 .15rem .7rem rgba(0,0,0,.28); }
+.hv .hv-w-grip { touch-action: none; cursor: grab; }
+.hv .hv-w-grip .hv-i { stroke-width: 3; }
+.hv .hv-w-x { background: #e5484d; color: #fff; }
+.hv-w-n { flex: 0 1 auto; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .35rem .7rem; border-radius: 99rem; font-size: .8rem; font-weight: 700;
+  background: var(--h-solid, #fff); color: var(--h-ink); box-shadow: 0 .15rem .7rem rgba(0,0,0,.18); }
+.hv .hv-w-size { flex: 0 0 auto; min-height: 2.5rem; padding: 0 .85rem; border-radius: 99rem; font-size: .78rem; font-weight: 700; background: var(--h-solid, #fff); color: var(--h-ink); box-shadow: 0 .15rem .7rem rgba(0,0,0,.28); }
+:is(.hv-w-grip, .hv-w-x, .hv-w-size, .hv-w-add):focus-visible { outline: 3px solid var(--h-acc); outline-offset: 2px; }
+.hv.hv-editing .hv-w.hv-w-ghost { padding: 1.8rem 1rem 1rem; border: 1px dashed var(--h-line); border-radius: 1.3rem; }
+.hv-w-when { text-align: center; }
+.hv .hv-w-add { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 3rem; box-sizing: border-box; border-radius: 1.2rem; font-size: .9rem; font-weight: 700;
+  border: 2px dashed color-mix(in srgb, var(--h-ink) 28%, transparent); color: var(--h-ink); background: color-mix(in srgb, var(--h-card, transparent) 60%, transparent); }
+.hv .hv-w-add:hover { border-color: var(--h-acc); color: var(--h-acc); }
+/* the drag: the widget under the finger, a dashed place where it lands, the places that cannot take it dimmed */
+.hv-w-ph { box-sizing: border-box; border: 2px dashed var(--h-acc); border-radius: 1.4rem; background: color-mix(in srgb, var(--h-acc) 12%, transparent); }
+.hv .hv-w.hv-w-lift { position: fixed; z-index: 40; margin: 0; pointer-events: none; scale: 1.03; opacity: .95; box-shadow: 0 1.2rem 3rem rgba(0,0,0,.35); }
+.hv-dragging .hv-edit-slot.hv-drop-ok { outline-color: var(--h-acc); }
+.hv-dragging .hv-edit-slot.hv-drop-no { opacity: .4; }
+.hv-dragging, .hv-dragging * { cursor: grabbing !important; }
+.hv-w-new { animation: hv-new 1.2s ease-out both; }
+@keyframes hv-new { from { box-shadow: 0 0 0 .3rem var(--h-acc); } to { box-shadow: 0 0 0 0 transparent; } }
+/* the bar while editing: Done, a quiet Reset to defaults, the Undo notice */
+.hv-edit-bar { position: fixed; z-index: 20; left: 50%; bottom: max(.8rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(34rem, calc(100% - 1.6rem)); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: .5rem; padding: .55rem .6rem .55rem .9rem; border-radius: 1.5rem; background: var(--h-solid, #fff); color: var(--h-ink, #111); border: 1px solid var(--h-line, rgba(0,0,0,.1));
+  box-shadow: 0 .8rem 2.4rem rgba(0,0,0,.3); font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; animation: hv-fade .2s both; }
+.hv-edit-main { display: flex; flex-direction: column; gap: .5rem; }
+.hv-edit-bar button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; box-shadow: none; }
+.hv-edit-row { display: flex; align-items: center; gap: .6rem; }
+.hv-edit-hint { flex: 1 1 auto; text-align: center; font-size: .8rem; color: var(--h-dim, #666); }
+.hv-edit-bar .hv-reset-b { color: var(--h-dim, #666); font-size: .8rem; text-decoration: underline; padding: .6rem .1rem; }
+.hv-edit-bar .hv-edit-btn { min-height: 2.6rem; padding: 0 1.1rem; border-radius: 99rem; font-weight: 700; font-size: .9rem; background: color-mix(in srgb, var(--h-ink, #111) 9%, transparent); }
+.hv-edit-bar .hv-edit-btn.hot { background: var(--h-acc, #5b5bf0); color: var(--h-on, #fff); }
+.hv-edit-bar .hv-reset-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.hv-edit-bar .hv-reset-ask p { flex: 1 1 12rem; margin: 0; font-size: .9rem; }
+.hv-undo { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .45rem .5rem .45rem .9rem; border-radius: 99rem; background: var(--h-ink, #111); color: var(--h-bg, #fff); font-size: .85rem; }
+.hv-edit-bar .hv-undo .hv-link { color: inherit; text-decoration: underline; font-weight: 700; padding: .4rem .5rem; }
+.hv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 400px) { .hv-edit-hint { visibility: hidden; } }
+/* the "+" sheet: each widget drawn small, live */
+.hv-add-list { display: flex; flex-direction: column; gap: .5rem; }
+.hv-pop .hv-add-w { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .5rem; border-radius: 1.1rem; text-align: left; background: color-mix(in srgb, var(--h-ink) 5%, transparent); }
+.hv-pop .hv-add-w:hover { background: color-mix(in srgb, var(--h-ink) 10%, transparent); }
+.hv-add-prev { position: relative; flex: 0 0 auto; width: 8rem; height: 5rem; overflow: hidden; border-radius: .8rem; background: var(--h-bg); border: 1px solid var(--h-line); }
+.hv-add-prev > .hv-w { position: absolute; left: 0; top: 0; width: 16rem; transform: scale(.5); transform-origin: 0 0; padding: .6rem; box-sizing: border-box; pointer-events: none; }
+.hv-add-w .hv-row-t { flex: 1 1 auto; }
+.hv-add-plus { flex: 0 0 auto; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border-radius: 50%; background: var(--h-acc); color: var(--h-on); }

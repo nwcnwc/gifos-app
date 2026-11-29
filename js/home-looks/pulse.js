@@ -43,7 +43,7 @@ body[data-hv="pulse"] #gifos-build-float { color: #fff; opacity: .6 !important; 
 body[data-hv="pulse"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .hv-pulse { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
 .p-col { max-width: 38rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
-.p-col > *, .hv-pulse .hv-w { animation: hv-rise .45s cubic-bezier(.2,.9,.3,1) both; }
+.hv-enter .p-col > *, .hv-pulse.hv-enter .hv-w { animation: hv-rise .45s cubic-bezier(.2,.9,.3,1) both; }
 .hv-pulse .hv-slot { gap: 1.1rem; }
 .hv-pulse .hv-sec-h { margin: .3rem 0 .5rem; } .hv-pulse .hv-sec-h h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.03em; }
 .p-title { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; padding-top: .3rem; }
@@ -77,6 +77,8 @@ body[data-hv="pulse"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .hv-pulse .w-apps .hv-approw { margin: 0 -1rem; padding: 0 1rem; }
 .hv-pulse .hv-app-pic { background: #16161a; border-radius: 1.1rem; }
 .hv-pulse .p-col > .hv-rows, .hv-pulse .p-people .hv-rows, .hv-pulse .p-live ~ .hv-rows { background: #16161a; border-radius: 1.4rem; padding: .35rem; }
+/* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */
+.hv-editing .p-tabs { display: none; }
 .p-tabs { position: absolute; left: 50%; bottom: .8rem; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: .1rem; padding: .35rem .5rem; border-radius: 99rem;
   background: rgba(22,22,26,.96); border: 1px solid #2a2a31; backdrop-filter: blur(1.2rem); -webkit-backdrop-filter: blur(1.2rem); box-shadow: 0 .8rem 2rem rgba(0,0,0,.6); }
 .hv-pulse .p-tab { display: flex; flex-direction: column; align-items: center; gap: .1rem; width: 3.7rem; padding: .35rem 0; border-radius: 99rem; font-size: .62rem; font-weight: 700; color: #8a8a93; transition: color .15s ease; }

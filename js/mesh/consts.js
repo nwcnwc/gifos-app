@@ -578,6 +578,7 @@
     LG_NBRPCT_AT: -1,   // C++: mesh_lguard.inc:LG_NBRPCT_AT
     FH_WEBKIT: 0,   // C++: mesh_fhop.inc:FH_WEBKIT
     FH_SEQ: 0,   // C++: mesh_fhop.inc:FH_SEQ
+    FH_BEAT_SEATONLY: false,   // C++: mesh_fhop.inc:FH_BEAT_SEATONLY
     FHMEAS: false,   // C++: mesh_fhop.inc:FHMEAS
     FHM_PEAKJOBS: 0,   // C++: mesh_fhop.inc:FHM_PEAKJOBS
     FHM_PEAKAT: -1,   // C++: mesh_fhop.inc:FHM_PEAKAT
