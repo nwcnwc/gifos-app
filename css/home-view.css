@@ -211,3 +211,11 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 
 /* a short screen (a phone on its side): the chip would eat a fifth of it; the bar button still invites */
 @media (max-height: 480px) { .hv-nudge { display: none; } body.hv-nudging[data-hv="glass"] .hv-scroll { padding-top: 3.2rem; } }
+
+/* The widget editor's mini-map: the whole Home in this look, small, in the popup's own header (no band of its own). */
+.hv-pop-head .hv-map { flex: 0 0 auto; width: 24px; cursor: pointer; border-radius: .35rem; }
+.hv-map .hv-prev-box { border-radius: .35rem; box-shadow: 0 0 0 1px var(--h-line); }
+.hv-map .hv-slot.hv-map-on { outline: 14px solid var(--h-accent, #3b82f6); outline-offset: 6px; border-radius: 1.2rem; }
+.hv-ed-slot.sel { box-shadow: -.5rem 0 0 -.3rem var(--h-accent, #3b82f6); }
+.hv-ed-slot .hv-sec-h { cursor: pointer; }
+@media (min-width: 720px) { .hv-pop-head .hv-map { width: 168px; } .hv-map .hv-slot.hv-map-on { outline-width: 8px; outline-offset: 4px; } }

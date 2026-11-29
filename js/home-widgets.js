@@ -429,8 +429,32 @@
     const k = K(), id = GifOS.homeView.current();
     Promise.resolve(ready()).then(() => {
       const bg = k.popup(k.W.widgetsTitle, (body) => { editing = { body, id }; drawEdit(); }, 'widgets');
-      bg._onClose = () => { editing = null; };
+      bg._onClose = () => { if (editing && editing.map) HW_unmount(editing.map); editing = null; };
+      // the mini-map: the picker's own renderer, drawn small in the popup's sticky header (reserves no band of its own)
+      const box = doc.createElement('div'); box.className = 'hv-map'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', k.W.mapLabel);
+      box.appendChild(doc.createElement('div')); bg.querySelector('.hv-pop-head').appendChild(box); editing.map = box; box.onclick = mapTap; drawMap();
     });
+  }
+  const HW_unmount = (box) => { const sc = box.querySelector('.hv-prev'); if (sc) unmount(sc); };
+  // Redrawn only when something changed (every edit ends in drawEdit): the whole Home in the current look, the slot being edited lit.
+  function drawMap() {
+    if (!editing || !editing.map || !editing.map.isConnected) return;
+    const box = editing.map; HW_unmount(box);
+    GifOS.homeView.preview(box.firstChild, editing.id, (el) => {
+      if (editing && editing.map === box) el.querySelectorAll('.hv-slot[data-slot]').forEach((s) => s.classList.toggle('hv-map-on', s.dataset.slot === editing.sel));
+    }, root.innerWidth < 720 ? 1500 : 0);
+  }
+  // A tap on a slot in the map selects that slot in the list.
+  function mapTap(e) {
+    if (!editing) return;
+    const hit = Array.from(editing.map.querySelectorAll('.hv-slot[data-slot]')).find((s) => { const r = s.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+    if (hit) selectSlot(hit.dataset.slot);
+  }
+  function selectSlot(name) {
+    if (!editing) return; editing.sel = name;
+    editing.body.querySelectorAll('.hv-ed-slot').forEach((s) => s.classList.toggle('sel', s.dataset.slot === name));
+    editing.map.querySelectorAll('.hv-slot[data-slot]').forEach((s) => s.classList.toggle('hv-map-on', s.dataset.slot === name));
+    const t = editing.body.querySelector('.hv-ed-slot.sel'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' });
   }
   function lookDef(id) { let d = null; GifOS.homeView._looks.forEach((v) => { if (v.id === id) d = v; }); return d; }
   function drawEdit() {
@@ -440,7 +464,7 @@
     editing.body.innerHTML = '<p class="hv-quiet">' + k.esc(W.widgetsNote) + '</p>' + names.map((name, si) => {
       const slot = def.slots[name], here = resolve(def, name), have = new Set(here.map((x) => x.w.key));
       const more = Array.from(cat.values()).filter((w) => !have.has(w.key) && fitSize(w, slot, '')).sort((a, b) => (a.appName + wName(a)).localeCompare(b.appName + wName(b)));
-      return '<section class="hv-ed-slot"><div class="hv-sec-h"><h2>' + k.esc(k.T('slotN', { n: si + 1 })) + '</h2><span class="hv-quiet">' + k.esc(slot.sizes.map((s) => W['size.' + s]).join(' · ')) + '</span></div><div class="hv-rows">' +
+      return '<section class="hv-ed-slot' + (editing.sel === name ? ' sel' : '') + '" data-slot="' + k.esc(name) + '"><div class="hv-sec-h" data-act="w-sel:' + k.esc(name) + '"><h2>' + k.esc(k.T('slotN', { n: si + 1 })) + '</h2><span class="hv-quiet">' + k.esc(slot.sizes.map((s) => W['size.' + s]).join(' · ')) + '</span></div><div class="hv-rows">' +
         (here.length ? here.map((x, i) => {
           const fits = slot.sizes.filter((s) => x.w.sizes.indexOf(s) >= 0), a = name + '|' + x.w.key;
           return '<div class="hv-row hv-ed-row"><span class="hv-row-t"><b>' + k.esc(wName(x.w)) + '</b><span>' + k.esc(x.w.appName) + '</span></span>' +
@@ -451,6 +475,7 @@
         }).join('') : '<p class="hv-quiet">' + k.esc(W.slotEmpty) + '</p>') + '</div>' +
         (more.length ? '<div class="hv-ed-add">' + more.map((w) => '<button type="button" class="hv-pill" data-act="w-add:' + k.esc(name + '|' + w.key) + '">' + k.svg('plus') + k.esc(wName(w)) + ' <i>' + k.esc(w.appName) + '</i></button>').join('') + '</div>' : '') + '</section>';
     }).join('') + '<div class="hv-sheet-foot"><button type="button" class="hv-pill" data-act="w-reset">' + k.esc(W.widgetsReset) + '</button></div><p class="hv-quiet">' + k.esc(W.widgetsFoot) + '</p>';
+    drawMap();
   }
   // The stored list for a slot, as the entries drawn now (entries whose app is missing here stay at the end, untouched).
   function listOf(def, name) { const all = entries(def, name), drawn = resolve(def, name), idx = new Set(drawn.map((x) => x.i)); return { drawn: drawn.map((x) => ({ key: x.w.key, size: x.size, w: x.w })), rest: all.filter((e, i) => !idx.has(i)) }; }
@@ -460,6 +485,7 @@
     if (verb === 'w-open') { const w = cat.get(arg); if (w) openItem(w); return; }
     if (verb.indexOf('w-') !== 0 || !editing) return;
     const def = lookDef(editing.id); if (!def) return;
+    if (verb === 'w-sel') return selectSlot(arg);
     if (verb === 'w-reset') { const o = stored(); delete o.looks[def.id]; K().lsSet(LKEY, JSON.stringify(o)); GifOS.homeView.repaint(); return drawEdit(); }
     const cut = arg.indexOf('|'), name = arg.slice(0, cut), key = arg.slice(cut + 1), slot = def.slots[name]; if (!slot) return;
     const l = listOf(def, name), i = l.drawn.findIndex((x) => x.key === key);
@@ -469,7 +495,7 @@
     else if (verb === 'w-up' && i > 0) l.drawn.splice(i - 1, 0, l.drawn.splice(i, 1)[0]);
     else if (verb === 'w-down' && i < l.drawn.length - 1) l.drawn.splice(i + 1, 0, l.drawn.splice(i, 1)[0]);
     else if (verb === 'w-size') { const fits = slot.sizes.filter((s) => l.drawn[i].w.sizes.indexOf(s) >= 0); l.drawn[i].size = fits[(fits.indexOf(l.drawn[i].size) + 1) % fits.length]; }
-    put(def, name, l.drawn, l.rest); drawEdit();
+    editing.sel = name; put(def, name, l.drawn, l.rest); drawEdit();
   }
 
   GifOS.homeWidgets = { ready, rescan, deskReady, confirmed: () => confirmed, mount, refresh, unmount, minute, act, layoutSig, openApp, entries, catalog: () => Array.from(cat.values()), SIZES: SIZES.slice(), SYSTEM: Object.keys(SYSTEM), CSP: WIDGET_CSP };
