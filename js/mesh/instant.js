@@ -139,7 +139,7 @@
       if (lv.L31_FORGE_MODE && lv.L31_FORGE_SEEKER === w.from) p.forge = lv.L31_FORGE_MODE;
       if (!this.l31Propose(p)) return false;
       if (p.forge) { lv.L31_FORGE_SEEKER = -1; }
-      if (this.l31Alone(p.nc)) { this.trace('PAIR-COMMIT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(p.k)), p.nc); this.l31Commit(p); return true; }   // PAIR.2: the only seat of the room places alone: nobody else can propose
+      if (this.l31Alone(p.nc)) { this.trace('PAIR-COMMIT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(p.k)), p.nc); this.l31Commit(p); lv.L31_DOOR--; return true; }   // PAIR.2: the only seat of the room places alone: nobody else can propose (not counted as a small-room door placement)
       this.l31Pend.push(p); this.f.wake(this.id); return true;
     },
 
