@@ -984,10 +984,11 @@
     // socket just reconnected, a greeters reply came back empty, or the idle
     // keepalive is due. Throttled so a solo greeter's own empty replies can
     // never chain into a knock loop. Every call is stamped into greeterTrace.
-    let regLateT = 0;   // one deferred register while the throttle holds: a throttled call is delayed, never lost
+    const quietSeated = () => quietRelay && !!raw && raw.hasCoord && raw.state === 3;   // seated and done with the relay: nothing the seat does (a cell swap, a re-register) may wake the socket; the page asks for it back (setQuiet(false)), and its open registers the current cell
+        let regLateT = 0;   // one deferred register while the throttle holds: a throttled call is delayed, never lost
     function reregister(why) {
       if (stopped || !seat || !iAmAGreeter()) return;
-      if (quietRelay && raw && raw.hasCoord && raw.state === 3) return;   // a data room's seat that let the relay go does not list itself again
+      if (quietSeated()) return;   // a data room's seat that let the relay go does not list itself again
       const now = Date.now();
       if (now - lastRegAt < 8000) {
         if (!regLateT) regLateT = setTimeout(() => { regLateT = 0; reregister(why + '-late'); }, 8000 - (now - lastRegAt));
@@ -1384,7 +1385,7 @@
         peer, ids: layer.ids, seat: () => raw, tickMs,
         pc: Object.assign({}, opts.pc || {}, { send: (to, m, dir) => ((typeof opts.dcOpen !== 'function' || opts.dcOpen(to)) ? sendFrameTo(to, m, dir) : false) }),
         relay: {
-          knock: (gk, blobOk) => { const k = gkStr(); /* the room's string, as every register presents it ('g' + hex): a decimal genKey was refused (admitted:false), and three refusals requeued a seated greeter */ if (blobOk && iAmAGreeter()) REGISTER_MYSELF_AS_A_GREETER(gk || k); else KNOCK_FOR_THE_GREETER_LIST(gk || k); },
+          knock: (gk, blobOk) => { if (quietSeated()) return; /* the seat's own re-listing (a cell swap moved it) is held with the relay: the open that comes back registers the new cell */ const k = gkStr(); /* the room's string, as every register presents it ('g' + hex): a decimal genKey was refused (admitted:false), and three refusals requeued a seated greeter */ if (blobOk && iAmAGreeter()) REGISTER_MYSELF_AS_A_GREETER(gk || k); else KNOCK_FOR_THE_GREETER_LIST(gk || k); },
           unlist: () => sendRaw({ t: 'unlist' }),
           busy: (to, body) => { if (opts.relayBusy) { try { opts.relayBusy(to, body); } catch (e) {} } },
         },
