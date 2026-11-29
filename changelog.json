@@ -2,6 +2,15 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.96",
+      "date": "2026-11-29",
+      "headline": "Join the meeting from the welcome player",
+      "features": [],
+      "fixes": [
+        "The embedded player on gifos.app/welcome now has Participate: join the meeting in place, with your own picture, and Just watch to go back. The embedded debug log is a small ring with a Clear button."
+      ]
+    },
+    {
       "version": "0.9.28.95",
       "date": "2026-11-29",
       "headline": "Contact asks show again",
