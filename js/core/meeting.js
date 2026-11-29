@@ -22194,17 +22194,18 @@
     // password fingerprint, so an admin room is ALWAYS a different room from the
     // plain one no matter what it's called. The move (and any stranding) is
     // unavoidable and already handled by the chat follow-me link — so the name is
-    // free: encourage any name. Sanitize to a URL-safe, dot-free label (a dot
-    // marks the verifier) and keep the SAME string for the salt and the URL so
-    // sign-in re-derives the same room later.
+    // free: encourage any name. The only illegal characters are "/" and "&"
+    // (Nathan 11-29); THE ONE ROOM-NAME RULE is GifOS.link.roomName (js/core/link.js:
+    // NFC, trimmed, 1-64 characters). The name you type is the name you get: no
+    // hyphens, no lower-casing. The SAME string is the salt and the (percent-encoded)
+    // link, so sign-in re-derives the same room later.
     // Case is PRESERVED: the name you type is the name you get, and it is also
     // the salt deriveAdminKey() uses — silently folding "BibleReading" to
     // "biblereading" both surprised the person naming the room and threw away
     // keyspace. Existing rooms are unaffected: every name minted before this
     // was already lowercase, so re-typing it still derives the same room.
     function slugRoom(s, fallback) {
-      const out = String(s || '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
-      return out || fallback || 'room';
+      return GifOS.link.roomName(String(s || '')) || fallback || '';
     }
 
     // SUBSCRIPTIONS AT THE DOOR (js/meet-subs.js).
@@ -24693,7 +24694,7 @@
       // the line names why I am carried: no RTCPeerConnection at all, or one whose connection gathers no candidate (a policy, the network)
       G.said = /no candidate/.test(G.why) ? uiText('stCarryLookingNoPath', 'Joining through another person’s device, because your network blocks this browser’s calls…') : uiText('stCarryLooking', 'Joining through another person’s device, because this browser can’t make calls itself…');
       setStatus(G.said, 0, 'note');
-      const url = () => (ticket ? ticket.prepare(myDevHash).catch(() => null) : Promise.resolve()).then(() => relayBase + '/s/' + sessId + '?role=mesh&pv=' + encodeURIComponent(GifOS.meshWire.WIRE_VERSION) + '&token=' + encodeURIComponent(sessTok || '')
+      const url = () => (ticket ? ticket.prepare(myDevHash).catch(() => null) : Promise.resolve()).then(() => relayBase + '/s/' + encodeURIComponent(sessId) + '?role=mesh&pv=' + encodeURIComponent(GifOS.meshWire.WIRE_VERSION) + '&token=' + encodeURIComponent(sessTok || '')
         + '&peer=' + encodeURIComponent(myId) + '&gk=' + encodeURIComponent(gk) + '&dev=' + encodeURIComponent(myDevHash) + '&pw=' + encodeURIComponent(pwProof)
         + (ticket && ticket.token(myDevHash) ? '&jt=' + encodeURIComponent(ticket.token(myDevHash)) : ''));
       G.door = C.createDoor({ url, gk, key: roomE2E, net, log: turnNote,

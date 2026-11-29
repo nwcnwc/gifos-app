@@ -89,7 +89,8 @@
   }
   function hosted() {
     var rk = ctx && ctx.roomKey && ctx.roomKey();
-    return !!(rk && /^[a-z0-9-]{1,64}\.[a-f0-9]{24,64}$/.test(rk));
+    var L = root.GifOS && root.GifOS.link, k = rk && L ? L.splitKey(String(rk)) : null;   // the room-name rule is js/core/link.js
+    return !!(k && k.v.length >= 24 && L.roomName(k.room) === k.room);
   }
 
   // ---- the wire ----------------------------------------------------------------

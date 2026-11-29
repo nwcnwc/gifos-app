@@ -33,7 +33,9 @@
   const T = () => GifOS.timings || {};
   const net = () => GifOS.net;
   const MR = () => GifOS.meetMyRoom;
-  const ROOM_RE = /^[a-z0-9-]{1,64}$/i, VER_RE = /^[a-f0-9]{16,64}$/, PUB_RE = /^[A-Za-z0-9+/]{43}=$/;
+  // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it.
+  const LKX = () => GifOS.link || root.GifOSLink;
+  const ROOM_RE = { test: (r) => { const L = LKX(); return !!L && typeof r === 'string' && r !== '' && L.roomName(r) === r; } }, VER_RE = /^[a-f0-9]{16,64}$/, PUB_RE = /^[A-Za-z0-9+/]{43}=$/;
 
   // ---- small helpers ------------------------------------------------------------------------------------------------
   const store = () => { try { return root.localStorage || null; } catch (e) { return null; } };
@@ -258,7 +260,7 @@
   async function take(f, room, v) {
     if (!f || typeof f.sp !== 'string' || f.sp.length > 2048 || typeof f.sig !== 'string' || typeof f.pub !== 'string') return false;
     let o; try { o = JSON.parse(f.sp); } catch (e) { return false; }
-    const at = o && o.act === 'bell' && /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(String(o.room || ''));
+    const at = o && o.act === 'bell' && ((k) => (k.v && ROOM_RE.test(k.room) ? [String(o.room), k.room, k.v] : null))(LKX().splitKey(String(o.room || '')));
     if (!at || roomKey(at[1], at[2]) !== roomKey(room, v) || !PUB_RE.test(String(o.k || '')) || typeof o.h !== 'string' || o.h.length > 600 || typeof o.s !== 'string' || unb64u(o.s).length !== 32 || !(+o.x > Date.now())) return false;
     if (!(await net().edProven(at[2], f.pub, f.sig, f.sp))) return false;
     if (!(await seedFor(o.k))) return false;
