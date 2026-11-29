@@ -2,6 +2,15 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.85",
+      "date": "2026-11-28",
+      "headline": "Calls connect faster",
+      "features": [],
+      "fixes": [
+        "A call between two people now connects faster: you hear and see each other about half a second sooner, and the call grows into a group without a gap."
+      ]
+    },
+    {
       "version": "0.9.28.84",
       "date": "2026-11-28",
       "headline": "A debug log on the GifOS TV player",
