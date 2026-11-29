@@ -1322,6 +1322,7 @@
   // upgrade: a new subscription just arrived, so the meeting joins again with it (the room then carries what it grants).
   function rejoin(upgrade) { if (meet && (!meet.ticket || upgrade)) { const room = meet.room; stopTimer(); meet = null; joinMeeting(room); } }
   async function currentTicket(room) {
+    if (!room) return null;
     if (!meet || meet.room !== room) return null;
     await meet.joining;
     return meet && meet.ticket && nowS() < meet.exp ? meet.ticket : null;
@@ -1399,6 +1400,7 @@
   // This meeting's pass ticket, or null. A page that knocks before its
   // meeting started (no join yet) joins with the pass now.
   async function currentPassTicket(room) {
+    if (!room) return null;   // no meeting yet (the core names it from its relay session id): never open a place under a guessed string
     if (!pmeet || pmeet.room !== room) { if (!(await livePass().catch(() => null))) return null; passJoin(room, true); }
     const m = pmeet;
     await m.joining;
