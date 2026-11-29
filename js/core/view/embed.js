@@ -265,8 +265,174 @@
       syncRows();
       aimFloat();
       try { K.stageNames(C, M); } catch (e) {}
+      paintSeat();
       calmSoon();
     }
+
+    // ---- JOIN THE MEETING (the page owner's data-expand="meeting", the core's EMBED.expand) -------------------------
+    // The viewer's own seat steps into the meeting in place (the core's embedJoin): the same seat, links, room key and
+    // Stage sound; no new knock. Joined, it hears its row like anyone in the meeting, and may turn on its microphone and
+    // camera (both off until the person turns them on), raise a hand, chat and see who is here. Leave makes it a viewer
+    // again. The room's rules are the core's, unchanged: the waiting room, the host's orders, every receiver's blur.
+    function expandOffered() { try { return !!(C.EMBED && C.EMBED.expand) && why === 'ok'; } catch (e) { return false; } }
+    function joined() { try { return !!C.embedIn(); } catch (e) { return false; } }
+    // The page that framed this player must allow the device (its iframe's allow=). A browser that cannot say lets the
+    // browser's own answer to the ask decide; a refusal there is said in the toast.
+    function devAllowed(kind) {
+      var pp = document.permissionsPolicy || document.featurePolicy;
+      try { if (pp && typeof pp.allowsFeature === 'function') return !!pp.allowsFeature(kind === 'cam' ? 'camera' : 'microphone'); } catch (e) {}
+      return true;
+    }
+    function meetLink() { return location.origin + '/meet#' + GifOS.link.hash({ room: room, v: av }); }
+    var toastT = 0;
+    function toast(text) {
+      var t = $('emb-toast');
+      clearTimeout(toastT);
+      t.textContent = text || ''; t.hidden = !text;
+      if (text) toastT = setTimeout(function () { t.hidden = true; }, GifOS.timings.EMBED_SYNC_MS);
+    }
+    // the core's status words (a refused device, a host's order) reach a joined seat as a short line; a viewer stays quiet
+    fn('paintStatusNotice', function (m) { if (joined() && m) toast(String(m)); });
+    function showJoinCard(on) {
+      var c = $('emb-join-card');
+      c.hidden = !on;
+      if (on) { var ni = $('emb-join-name'); ni.value = myName(); try { ni.focus(); ni.select(); } catch (e) {} }
+      paint();
+    }
+    function joinNow() {
+      var n = $('emb-join-name').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!n) { try { $('emb-join-name').focus(); } catch (e) {} return; }
+      try { GifOS.store.setName(n); } catch (e) {}
+      lsSet(NAMED_KEY, '1');
+      $('emb-join-card').hidden = true;
+      if (!M.serviceHeard) hear(true);   // the Join tap is the person's own: the meeting's sound plays
+      var ok = false;
+      try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
+      if (ok) tell('meeting');
+      paint();
+    }
+    function leaveNow() {
+      setPanel(null);
+      $('emb-dev-card').hidden = true;
+      try { M.closeCamChooser(); } catch (e) {}
+      try { C.embedLeave(); } catch (e) {}
+      tell('viewer');
+      paint();
+    }
+    // the page that framed this player may make room for a meeting (embed.js grows the box while joined); nothing else is said
+    function tell(mode) { try { if (root.parent && root.parent !== root) root.parent.postMessage({ gifos: 'embed', mode: mode }, '*'); } catch (e) {} }
+    // SEEN, NOT STAGED: a device turns on only from a confirm this frame shows in plain view. It must have been up for
+    // EMBED_DEV_CONFIRM_MS, so a tap meant for something else cannot land on it; where the browser can tell
+    // (IntersectionObserver v2), a confirm covered, moved or see-through refuses the tap.
+    var dev = { kind: '', at: 0, seen: null }, devOk = { mic: false, cam: false }, devIo = null;
+    try {
+      if (root.IntersectionObserver && root.IntersectionObserverEntry && 'isVisible' in root.IntersectionObserverEntry.prototype) {
+        devIo = new root.IntersectionObserver(function (es) { es.forEach(function (e) { dev.seen = !!e.isVisible; }); }, { trackVisibility: true, delay: 100 });
+      }
+    } catch (e) { devIo = null; }
+    function askDev(kind) {
+      dev.kind = kind; dev.at = Date.now(); dev.seen = devIo ? false : null;
+      var mic = kind === 'mic', allowed = devAllowed(kind);
+      $('emb-dev-title').textContent = mic ? tr('devMicTitle', 'Turn on your microphone?') : tr('devCamTitle', 'Turn on your camera?');
+      $('emb-dev-hint').textContent = mic ? tr('devMicHint', 'People in the meeting will hear you.') : tr('devCamHint', 'People in the meeting will see you, blurred as you choose next.');
+      var perm = $('emb-dev-perm');
+      perm.hidden = allowed; $('emb-dev-go').hidden = !allowed;
+      if (!allowed) {
+        perm.textContent = '';
+        perm.appendChild(document.createTextNode(mic ? tr('devMicBlocked', 'This website has not allowed the microphone in its player. You can still listen and chat here, or ') : tr('devCamBlocked', 'This website has not allowed the camera in its player. You can still listen and chat here, or ')));
+        var a = document.createElement('a'); a.href = meetLink(); a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('devOpenMeet', 'join from gifos.app');
+        perm.appendChild(a); perm.appendChild(document.createTextNode('.'));
+      }
+      $('emb-dev-card').hidden = false;
+      if (devIo) { try { devIo.disconnect(); devIo.observe($('emb-dev-card')); } catch (e) {} }
+      try { (allowed ? $('emb-dev-go') : $('emb-dev-later')).focus(); } catch (e) {}
+      paint();
+    }
+    function devConfirmed() {
+      var kind = dev.kind;
+      if (!kind || $('emb-dev-card').hidden) return;
+      if (Date.now() - dev.at < GifOS.timings.EMBED_DEV_CONFIRM_MS || dev.seen === false) return;   // not on screen long enough, or not plainly in view
+      $('emb-dev-card').hidden = true;
+      if (devIo) { try { devIo.disconnect(); } catch (e) {} }
+      devOk[kind] = true;
+      if (kind === 'mic') names.micBtn.onclick(); else names.camBtn.onclick();
+      paint();
+    }
+    function micTap() {
+      if (!joined()) return;
+      var muted = !!C.myStatus.muted;
+      if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
+      names.micBtn.onclick();   // the media plane's own tap: the first one opens the microphone, later ones mute and unmute
+    }
+    function camTap() {
+      if (!joined()) return;
+      var off = !!C.myStatus.camOff;
+      if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
+      names.camBtn.onclick();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
+    }
+    // the media plane opens its camera choice beside the view's camera button; this player puts it above its own
+    fn('placeDockPopover', function (el) {
+      if (!el) return;
+      var b = $('emb-cam').getBoundingClientRect();
+      el.style.right = Math.max(8, Math.round(innerWidth - b.right)) + 'px';
+      el.style.bottom = Math.max(8, Math.round(innerHeight - b.top + 6)) + 'px';
+    });
+    function handTap() {
+      if (!joined()) return;
+      C.myStatus.hand = C.myStatus.hand ? null : Date.now();
+      try { C.broadcastStatus(); } catch (e) {}
+      paint();
+    }
+    var pplSig = '';
+    function renderPeople() {
+      if (panel !== 'people') return;
+      var list = K.present(C), ul = $('emb-people-log');
+      var sig = list.map(function (p) { return p.id + '|' + p.name + '|' + (p.muted ? 1 : 0) + (p.bot ? 1 : 0); }).join(';');
+      if (sig === pplSig) return;
+      pplSig = sig;
+      ul.textContent = '';
+      list.forEach(function (p) {
+        var li = document.createElement('li');
+        var b = document.createElement('b'); b.textContent = p.me ? tr('peopleYou', '{name} (you)', { name: p.name }) : (p.name || tr('peopleGuest', 'Guest'));
+        li.appendChild(b);
+        if (p.bot) { var t = document.createElement('span'); t.className = 'emb-tag'; t.textContent = tr('peopleBot', 'bot'); li.appendChild(t); }
+        ul.appendChild(li);
+      });
+    }
+    var unhostedAt = 0;
+    function paintSeat() {
+      var offer = expandOffered(), inn = offer && joined();
+      document.body.classList.toggle('emb-joined', inn);
+      $('emb-join').hidden = !(offer && !inn && hostedNow() && $('emb-join-card').hidden);
+      $('emb-seat').hidden = !inn;
+      // The player plays only while the room is hosted: a meeting that loses its host for good sends a joined seat back to
+      // the card (the same seat, a viewer again), as it does every viewer.
+      if (inn && !hostedNow()) { if (!unhostedAt) unhostedAt = Date.now(); else if (Date.now() - unhostedAt > GifOS.timings.EMBED_SYNC_MS) { unhostedAt = 0; leaveNow(); return; } }
+      else unhostedAt = 0;
+      if (!inn) {
+        if (!$('emb-join-card').hidden && !(offer && hostedNow())) $('emb-join-card').hidden = true;
+        $('emb-dev-card').hidden = true;
+        if (panel === 'people') setPanel(null);
+        return;
+      }
+      var st = C.myStatus || {};
+      var mic = $('emb-mic'), cam = $('emb-cam'), hand = $('emb-hand');
+      var micOn = !st.muted, camOn = !st.camOff;
+      mic.classList.toggle('off', !micOn); mic.setAttribute('aria-pressed', micOn ? 'true' : 'false');
+      mic.setAttribute('aria-label', micOn ? tr('micOff', 'Turn off microphone') : tr('micOn', 'Turn on microphone'));
+      mic.classList.toggle('blocked', !devAllowed('mic'));
+      cam.classList.toggle('off', !camOn); cam.setAttribute('aria-pressed', camOn ? 'true' : 'false');
+      cam.setAttribute('aria-label', camOn ? tr('camOff', 'Turn off camera') : tr('camOn', 'Turn on camera'));
+      cam.classList.toggle('blocked', !devAllowed('cam'));
+      var up = !!st.hand;
+      hand.setAttribute('aria-pressed', up ? 'true' : 'false');
+      hand.setAttribute('aria-label', up ? tr('handDown', 'Lower hand') : tr('handUp', 'Raise hand'));
+      renderPeople();
+    }
+    root.__gifosEmbedSeat = function () {   // test read (the page's own state only)
+      var id = ''; try { id = C.model.me.myId(); } catch (e) {}
+      return { offered: expandOffered(), joined: joined(), id: id, muted: !!(C.myStatus || {}).muted, camOff: !!(C.myStatus || {}).camOff, mic: devAllowed('mic'), cam: devAllowed('cam') };
+    };
 
     // What the core asks of the view that a player answers.
     // The Stage picture: the media part's own paintStageStrip (shared with the meeting page) draws it into #stagefeed
@@ -854,7 +1020,7 @@
 
     // ---- the panels: the gear menu, the info panel, chat and the reaction tray. One is open at a time. Each closes on
     // Esc, on a tap outside it, or on its own button, and gives the focus back to that button.
-    var PANELS = { menu: ['emb-menu', 'emb-gear'], info: ['emb-info-panel', 'emb-info'], chat: ['emb-chat-panel', 'emb-chat'], tr: ['emb-tr-panel', 'emb-tr'], react: ['emb-react-tray', 'emb-react'] };
+    var PANELS = { menu: ['emb-menu', 'emb-gear'], info: ['emb-info-panel', 'emb-info'], chat: ['emb-chat-panel', 'emb-chat'], tr: ['emb-tr-panel', 'emb-tr'], react: ['emb-react-tray', 'emb-react'], people: ['emb-people-panel', 'emb-people'] };
     var panel = null;
     function setPanel(name, focusBack) {
       if (name && !PANELS[name]) name = null;
@@ -870,6 +1036,7 @@
       if (name === 'info') { try { $('emb-info-close').focus(); } catch (e) {} }
       if (name === 'chat') { chatSig = ''; renderChatPanel(); showNameCard(false); sayChatNote(''); }
       if (name === 'tr') { trSig = ''; renderTrPanel(); try { $('emb-tr-close').focus(); } catch (e) {} }
+      if (name === 'people') { pplSig = ''; renderPeople(); try { $('emb-people-close').focus(); } catch (e) {} }
       if (name === 'react') { var f = $('emb-react-tray').querySelector('button'); if (f) { try { f.focus(); } catch (e) {} } }
       if (!name && was && focusBack) { var b = $(PANELS[was][1]); if (b && !b.hidden) { try { b.focus(); } catch (e) {} } }
       wake();
@@ -924,6 +1091,7 @@
     function mayCalm() {
       // A pointer that merely rests on the bar does not hold it up (every move wakes it): after a click on the full-screen button the pointer rests there.
       if (panel || !$('emb-card').hidden || !$('emb-lock').hidden) return false;
+      if (joined() || !$('emb-join-card').hidden) return false;   // in the meeting the bar holds the microphone's state: it never fades
       var ae = document.activeElement, bar = document.querySelector('#embedui .emb-bar');
       // Only a KEY-driven focus holds the bar up. A button the viewer clicked or tapped (full screen, info, mute) keeps focus
       // without being used from the keyboard; counting that held the bar up for good after a tap (worst in full screen, where
@@ -1187,6 +1355,30 @@
     $('emb-tr-shots').onchange = function () { lsSet(TR_SHOTS_KEY, this.checked ? 'on' : 'off'); armShots(); trSig = ''; renderTrPanel(); };
     armShots();
     $('emb-react').onclick = function () { setPanel(panel === 'react' ? null : 'react'); };
+    $('emb-join').onclick = function () { if (expandOffered() && hostedNow()) showJoinCard(true); };
+    $('emb-join-later').onclick = function () { showJoinCard(false); };
+    $('emb-join-card').onsubmit = function (e) { e.preventDefault(); joinNow(); };
+    $('emb-leave').onclick = leaveNow;
+    $('emb-mic').onclick = micTap;
+    $('emb-cam').onclick = camTap;
+    $('emb-hand').onclick = handTap;
+    $('emb-people').onclick = function () { setPanel(panel === 'people' ? null : 'people'); };
+    $('emb-people-close').onclick = function () { setPanel(null, true); };
+    $('emb-dev-later').onclick = function () { $('emb-dev-card').hidden = true; paint(); };
+    $('emb-dev-card').onsubmit = function (e) { e.preventDefault(); devConfirmed(); };
+    Array.prototype.forEach.call($('camchooser').querySelectorAll('button[data-cam-blur]'), function (b) {
+      b.onclick = function () {
+        var lvl = +b.dataset.camBlur, then = M.camPickThen;
+        M.closeCamChooser();
+        if (typeof then === 'function') then(lvl); else M.pickCamera(lvl);
+        paint();
+      };
+    });
+    document.addEventListener('pointerdown', function (e) {   // a tap anywhere else closes the camera choice, as on /meet
+      var t = e.target;
+      if (!M.camChooserOpen() || (t && t.closest && t.closest('#camchooser, #emb-cam'))) return;
+      M.dismissCamChooser();
+    }, true);
     document.addEventListener('pointerdown', function (e) {
       if (!panel) return;
       var t = e.target, p = PANELS[panel];

@@ -225,8 +225,20 @@ and the info button always show. Keep allow="autoplay; fullscreen;
 picture-in-picture" and allowfullscreen on an iframe you write yourself, or
 the full screen and float buttons do not show.
 
-Viewers are ordinary watchers of the broadcast: no camera or microphone is
-ever asked for. The usual door rule holds: a viewer without the room password
+Join the meeting from the player (opt-in): data-expand="meeting" on the script
+tag, or &expand=meeting in the iframe hash, adds a Join the meeting button. A
+viewer who taps it gives a name and joins the meeting right there: the SAME seat
+(no new knock), now hearing its row like anyone in the meeting, with a
+microphone, camera, raise hand, people list and chat; the microphone and camera
+stay off until they turn them on, each behind a confirm in the player. Leave
+makes the seat a viewer again. The script sets allow="camera; microphone;
+autoplay; fullscreen; picture-in-picture" on the frame only when data-expand is
+set, and grows the player while someone is in the meeting (the whole screen on
+a phone). An iframe you write yourself needs that allow= for the microphone and
+camera; without it the viewer can still join to listen and chat.
+
+Without data-expand, viewers are ordinary watchers of the broadcast: no camera
+or microphone is ever asked for. The usual door rule holds: a viewer without the room password
 stays at the door. They type it inside the player, so the page
 around it never sees it. There is no way to put the password in the snippet,
 the address or a query: nothing can show that the page with the embed is a

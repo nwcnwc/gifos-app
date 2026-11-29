@@ -122,6 +122,7 @@
     EAR_VIEW_ROLL_MAX: 20,   // deg
     EAR_VIEW_Z_MIN: 0.2,   // ratio
     EAR_WAKE_HOLD_MS: 900,   // ms
+    EMBED_DEV_CONFIRM_MS: 500,   // ms
     EMBED_HOSTED_MS: 1000,   // ms
     EMBED_MEDIA_WAIT_MS: 20000,   // ms
     EMBED_STUCK_MS: 90000,   // ms
