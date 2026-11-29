@@ -30,7 +30,7 @@
   }
 
   var root = document.documentElement;
-  var st = { dark: false, onEar: false, out: false, enters: 0, wakes: 0, since: 0, why: '' };
+  var st = { dark: false, onEar: false, out: false, rest: false, enters: 0, wakes: 0, since: 0, why: '' };
   var cover = null, hint = null, ring = null, again = null, holdT = 0, hintT = 0, holdFrom = 0;
 
   function css() {
@@ -102,7 +102,11 @@
     document.body.appendChild(cover);
     hint.classList.remove('off'); fadeHint();
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
-    try { if (typeof window.__meetScreenRest === 'function') window.__meetScreenRest(true); } catch (e) {}
+    // Raise to ear on the web watches the motion sensors for the put-down; a sleeping screen stops them, so the screen stays
+    // on (black) while it watches
+    var watching = false; try { watching = !!(window.__raiseEar && window.__raiseEar.keepAwake()); } catch (e) {}
+    st.rest = !watching;
+    try { if (!watching && typeof window.__meetScreenRest === 'function') window.__meetScreenRest(true); } catch (e) {}
   }
   // back to the meeting; 'hold' = the person asked (stay out until the route changes or they ask again)
   function wake(why) {
@@ -113,7 +117,8 @@
     holdEnd();
     if (cover && cover.parentNode) cover.parentNode.removeChild(cover);
     root.classList.remove('ear-mode');
-    try { if (typeof window.__meetScreenRest === 'function') window.__meetScreenRest(false); } catch (e) {}
+    try { if (st.rest && typeof window.__meetScreenRest === 'function') window.__meetScreenRest(false); } catch (e) {}
+    st.rest = false;
     if (why === 'hold') showAgain();
   }
 
@@ -146,6 +151,6 @@
 
   // read-only state for tests and the debug log
   window.__earMode = {
-    state: function () { return { dark: st.dark, native: st.onEar, out: st.out, enters: st.enters, wakes: st.wakes, since: st.since, why: st.why, route: route(), cover: !!(cover && cover.parentNode), again: !!(again && again.parentNode) }; }
+    state: function () { return { dark: st.dark, native: st.onEar, out: st.out, enters: st.enters, wakes: st.wakes, since: st.since, why: st.why, route: route(), rest: st.rest, cover: !!(cover && cover.parentNode), again: !!(again && again.parentNode) }; }
   };
 })();
