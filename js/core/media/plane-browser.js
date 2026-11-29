@@ -1991,6 +1991,35 @@
       return true;
     }
     micGrantInit();   // at page start: the proof reads the away time before this page changes it
+    // BACK IN SIGHT, A PHONE OPENS ITS MICROPHONE AFRESH. A phone call (or another app taking the audio) while the page is
+    // out of sight leaves Android Chrome's capture silenced, or ended, for as long as it stays open, and leaves the meeting's
+    // sound on the call route (the earpiece, at call volume). Neither a mute toggle nor a second capture clears it: only
+    // closing the capture does. So a page that comes back holding a microphone closes it and opens a new one, with the mute
+    // as it was; a muted one is then let go as usual (micLetGo), and the sound plays as media on the speaker.
+    function micReopen() {
+      if (!micLetsGo() || !__C.localStream || __C.micGrabbing || micOpening) return false;
+      const t = __C.localStream.getAudioTracks()[0];
+      if (!t || isQuietMic(t)) return false;   // let go already: the next unmute opens a fresh one
+      const q = quietMicTrack();
+      if (!q) return false;   // no audio context: nothing can stand in while it reopens
+      q.enabled = false;
+      if (typeof __C.avWhy === 'function') (0, /*()*/__C.avWhy)('mic reopen');
+      swapMicTrack(q);   // closes the old capture first: a capture opened beside it would share its silence
+      schedReconcile();
+      // the new one opens only after the closed capture has put the phone back in its media mode: Chrome re-creates the
+      // meeting's playback as media then (loud, both speakers, the media volume keys); opened at once it stays on the call path
+      micOpening = true;
+      setTimeout(() => {
+        micOpening = false;
+        const cur = __C.localStream && __C.localStream.getAudioTracks()[0];
+        if (!isQuietMic(cur) || __C.micGrabbing) return;   // something else opened it meanwhile
+        if (__C.myStatus.muted) { __C.micUnmuteAfter = 'route'; }
+        else { micOpening = true; __C.micUnmuteAfter = 'tap'; }
+        setMicMode(__C.micMode, true);
+      }, GifOS.timings.MIC_REOPEN_GAP_MS);
+      return true;
+    }
+    if (micLetsGo()) document.addEventListener('visibilitychange', () => { if (!document.hidden) micReopen(); });
     function setMicMode(mode, force) {
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (!__C.localStream) return;
