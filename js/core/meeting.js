@@ -2559,10 +2559,19 @@
       // host's channel upload grew with each joiner up to C² seats. Its links
       // (row, cross, up/down, at most C+2) still hear it first-hand, which is
       // all the near-field needs (relay claims, playout need, seat reports).
+      // WHO HEARS MY BEAT FIRST-HAND is one set, beatLinks(): my seat's links and every TURN link I hold (SUB.9.3). A viewer
+      // whose network blocks direct calls sits in a subroom of its own and reaches the host only over its link: its beat
+      // stopped after the greeting, the host's roster let it go and stopped beating to it, and the player said "This
+      // broadcast just ended" about a minute in while the picture still played (TVVIEW, hotel Wi-Fi).
       if (scoped && bcViewerBeat()) {
-        const s = meshSeat();
-        if (s && s.hasCoord) for (const pid of s.linkPeers()) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
-      } else fanOut(payload, (p) => { if (!linkTo(p.id)) return; txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); }, { scope: 'section', ephemeral: true });   // the pre-plane room flood is gone: a status is never gossiped room-wide
+        for (const pid of beatLinks()) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
+      } else {
+        // The direct leg: every beat link, heard-from or not (a link I wait to hear from before I beat on it waits for ever when
+        // its far end does the same), and the people I count that a link of mine reaches, as before. Once each.
+        const sent = new Set();
+        fanOut(payload, (p) => { if (!linkTo(p.id)) return; sent.add(p.id); txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); }, { scope: 'section', ephemeral: true });   // the pre-plane room flood is gone: a status is never gossiped room-wide
+        for (const pid of beatLinks()) { if (sent.has(pid)) continue; const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
+      }
       // AN ADMIN IS PRESENT FOR THE WHOLE ROOM. Its status is its section's like
       // anyone's; what the room needs is the SIGNED proof that an admin is here
       // (takeMod credits presence from the signature, whoever carries it). That
@@ -10202,6 +10211,15 @@
       if (s.l14Served && s.l14Served().includes(pid)) return true;
       if (!s.linkPeers().has(pid)) return false;
       return !(s.u3Id === pid && !s.u2Hot && s.u2Id !== pid && s.l14Up !== pid);
+    }
+    // THE BEAT LINKS: every link my beat rides (broadcastStatus), the sim's rule (mesh_fhop.inc fhopTick: each beat goes to every
+    // open link, heard-from or not): the links both ends name (beatsHere) and every TURN link I hold, its pipe, its standby, a
+    // subroom of one (SUB.9.3: a TURN link is an ordinary mesh link; mesh_turn.inc turnPc opens it as a Link). Beat only: what I
+    // forward (feeds, relay claims, playout) reads the seat's links, so a viewer that is a subroom of one carries nothing.
+    function beatLinks() {
+      const out = new Set();
+      for (const pid of peers.keys()) if (beatsHere(pid) || turnHolds(pid)) out.add(pid);
+      return out;
     }
     // Peers the seat asked to dial (pc.ensure), for a while: the seat's dial is its reason.
     const seatAskAt = new Map();
@@ -25561,6 +25579,7 @@
         try { renderFromOcc(); } catch (e) {}
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
+      embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), admSeen: Array.from(admSeen, ([pid, t]) => [String(pid).slice(0, 10), Date.now() - t]) }),   // TVVIEW: the player's hosted verdict and the presence it reads
       hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey() }),
       debugDump: () => {
         const s = meshSeat(), c = meshCoord(), now = Date.now();
