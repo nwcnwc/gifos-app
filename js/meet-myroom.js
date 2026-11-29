@@ -612,7 +612,11 @@
         const mc = myCard();
         if (mc) {
           if (!call) { call = newCall(mc, now); emit({ type: 'call', call }); if (GifOS.bell && !mc.inv) GifOS.bell.press(room, v, host.myName(), callId).then((r) => emit({ type: 'bell', r }), () => {}); }
-          for (const pid of host.hosts()) showCard(pid).catch(() => {});
+          // The owner may be a seat I reach that is no host to me (yet): its hidden door stands in its personal room. A room of one
+          // seats its first caller at once, so no door ever said "held" (the knock that shows the card), and no host is known.
+          // Then the card goes to the seats I reach, as the held door would have had it, again each tick until one answers.
+          const to = host.hosts(); if (!to.length && host.seated() && host.reachIds) for (const pid of host.reachIds()) to.push(pid);
+          for (const pid of to) showCard(pid).catch(() => {});
           if (mc.inv) for (const pid of heldAt) showCard(pid).catch(() => {});   // held while I was still saying my name
           // Answer is no frame: the owner let me in and went live (mic or camera on), which every seat already sees.
           if (call.state === 'ringing' && host.seated() && host.hostLive()) { call.state = 'answered'; call.answeredAt = now; emit({ type: 'call', call }); }
@@ -634,7 +638,9 @@
     function bringTick(now) {
       bringCall(now);
       if (call.state !== 'waiting' && call.state !== 'ringing') return;
-      for (const pid of new Set(Array.from(heldAt).concat(host.hosts()))) showBring(pid).catch(() => {});
+      const to = new Set(Array.from(heldAt).concat(host.hosts()));
+      if (!to.size && host.seated() && host.reachIds) for (const pid of host.reachIds()) to.add(pid);   // a room of one seats its caller at once: no door said "held", no host is known; hostFirst proves the door before anything is said
+      for (const pid of to) showBring(pid).catch(() => {});
     }
     // THE DOOR MUST BE THE ROOM'S HOST before it hears anything: a ring or a ticket goes only to a page that just signed my
     // nonce with the room's host key (bok). A squatter holding the name learns nothing.

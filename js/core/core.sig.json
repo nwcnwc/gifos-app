@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.94",
+ "build": "0.9.28.95",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "daf1f9876dbc45c33210f88b59a173cb9b02fcd5ca3acf513046250eefa49da5",
@@ -34,7 +34,7 @@
   "js/meet-layout.js": "3c36e4b59fd7972256dd65a3487a8b6d6fb6c7644d56054138e10b524305f704",
   "js/meet-leave.js": "92f60bb18199ffee5e6d8a1a8fc8783c53fa41732f4a5d3c4c2409843e814d50",
   "js/meet-meters.js": "de65337255ff5c85bd2fac0186405abfa597c9f93f739f1a44ae6cd6ea0f9939",
-  "js/meet-myroom.js": "9fe70d1f301386fd33c3cafc3490db1d2dfc9940e06dadea20b298755ae8a7d3",
+  "js/meet-myroom.js": "b6a336f24d9484ea4c1c04e62d275d47acc02d398a7e0e519c9abbfedd76fc17",
   "js/meet-pack.js": "f4342e4b596a07d2f3f36667824a084fb5891520d597246345df63dc9752699e",
   "js/meet-power.js": "f23923b8751fc84762516e07ac345ad88d88fe1c05f69b1408c5c4a6d3d4be29",
   "js/meet-progress.js": "4544b950a5c9411efd147d71ee73328822274bc702b6d5807b57732a1c310dc7",
@@ -46,7 +46,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "760ad5e5884b01f3e88d48d173dcb5d233954acca278106b837841948e0750af",
+  "js/mesh-wire.js": "33a4b73f8ae065691be5f831e0c857b11872552cd653c560c71d94146113adf3",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -110,5 +110,5 @@
   "js/runtime.js": "67974cc2dcb41a86c701f94c43fb121b0de90f72017fb5eb805d0fdd43f03b26",
   "js/timings.js": "54409cba3b3c1803af3d2307d9e60b7960e8f25ff4647e6429b8f7d3676fe647"
  },
- "sig": "cJFXabyuqfhMVED13Lmypzt7K6MLY7eE90eCIbYMZPpkLCjUt7NpBEl67bZqPeupW9MNIXSTYlbt14aU5VtoDQ=="
+ "sig": "odeFz/47l3Mf+pF0A5b2XbojAoE1qumILvbvtOWGZqrhIaFiWu+ldehAuYoLiMu0R6qO01Xz/oG5mDUqzqmzBg=="
 }
