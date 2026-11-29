@@ -139,7 +139,7 @@
       iframe.setAttribute('data-gifos-meet', id);
       iframe.setAttribute('title', 'Meeting session');
       iframe.setAttribute('allow', 'microphone; camera; autoplay');
-      if (opts.listen) iframe.setAttribute('data-mr-listen', '1');   // a hidden door listening for rings (js/core/view/myroom.js)
+      if (opts.listen) iframe.setAttribute('data-mr-listen', '1');   // a hidden data door (Calendar's notes, the identity sync room): never seated, no media
       var x = (seq % 8) * 3;
       iframe.style.cssText = 'position:fixed;left:' + x + 'px;bottom:0;width:2px;height:2px;border:0;opacity:0.02;pointer-events:none;z-index:1';
       var sess = {

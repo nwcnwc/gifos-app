@@ -7574,11 +7574,15 @@
     // My camera goes to row-mates and to my vouched pipe peers (SUB.4, Nathan 11-14): the far end of a pipe shows me on my own
     // tile like any direct link and leaves me out of its Stadium (paintRoomView), so a 1:1 over TURN is two full tiles; the
     // TURN guard holds it while the link is paused, and TURN.13 steps it with the composite on the same pc (adapt).
-    const micPeer = (pid) => isRowMate(pid);
+    // A SEAT'S ROLE (js/meet-myroom.js seatRoles, docs/myroom.md "Listening seats"): a listener (a hidden session that only
+    // hears a ring and summons its person) gets NO media, and the sender decides it here: my mic and camera (micPeer,
+    // camPeer) and every copy my cell owes (dutySlots) leave it out. Only the My Room part names roles (a private room's
+    // proved member keys); everywhere else every seat is normal.
+    const micPeer = (pid) => isRowMate(pid) && seatGetsMedia(pid), seatGetsMedia = (pid) => { try { return !(myRoomPart && typeof myRoomPart.getsMedia === 'function') || myRoomPart.getsMedia(String(pid)); } catch (e) { return true; } };
     // VIDEO GIVES WAY, the extra camera first: my camera rides a pipe only while the link's estimate has room for a second
     // picture (meet-turn camRoom); otherwise it is parked and the composite (which still shows me) carries the link's video
     // alone: two encoders at the browser's floor under a paid server's cap cost the voice (capstep: A1 deaf to B1).
-    const camPeer = (pid) => isRowMate(pid) || (!!turnLinks && turnLinks.camRoom(pid) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })());   // isPipePeer is defined further down
+    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && turnLinks.camRoom(pid) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
     // ---- THE MEDIA PLAN (media port v1) --------------------------------------------------------------------------
     // What my media links carry is decided here, in the core, as plain data, and the media plane carries it out
     // (refreshOutbound reconciles it). No track, stream or element is in a plan, so a host with its own media machinery
@@ -7662,7 +7666,7 @@
         const T = net.topo, C = SCALE.C;
         const pidAt = (q) => { const v = q ? occPid(q) : null; return v == null || v === -1 ? null : String(v); };
         const me = (cell && pidAt(cell)) || String(myId);   // the cell's occupant (the mirror reads another seat's cell)
-        const add = (to, slot) => { if (to && to !== me) out.push([to, slot]); };
+        const add = (to, slot) => { if (to && to !== me && seatGetsMedia(to)) out.push([to, slot]); };   // a listening seat gets no copy (seatGetsMedia)
         const row = (j) => ({ pc: c.pc, r: c.r, i: j });
         const kid = pidAt(T.down(c)) || (() => { const v = s.childOf ? s.childOf.get(T.ckey(c)) : null; return v == null || v === -1 ? null : String(v); })();
         let beyond = false;
@@ -24345,6 +24349,7 @@
         isHost: (id) => hostIds().includes(id),
         hostLive: () => hostIds().some((id) => !quiet(statusOf.get(id))),
         isHere: (id) => rosterIds.includes(id),
+        asksMedia: (id) => { const st = statusOf.get(id); return !!st && (st.muted === false || st.camOff === false || !!st.stg); },   // a seat whose mic, camera or Stage seat is on is a person's seat, whatever it claims
         left: (id) => { try { return meshGone.has(id); } catch (e) { return false; } },   // a goodbye heard (or a confirmed departure): a caller who hung up
         seated: () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); },
         others: () => rosterIds.filter((id) => id !== myId).length,

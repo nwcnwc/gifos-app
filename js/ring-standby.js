@@ -1,18 +1,22 @@
 /*
  * ring-standby.js — "Ring me on this device". Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
- * ONE SETTING (Rooms → Ringing, and the meeting's Settings): Ring me on this device. Behind it, the best way this device
- * has, picked here and never asked:
- *   push   the Doorbell (js/meet-bell.js): rings even when GifOS is closed, where the browser can show notifications.
- *   open   otherwise, while GifOS is open in any tab of this browser. One tab per device stands by (a Web Lock): it opens
- *          hidden doors (js/meet-host.js sessions) in our private rooms and in my personal room, and a ring there shows
- *          here with Answer and Decline. This covers an iPhone's Safari without a Home Screen install.
- * No tab ever moves into a room by itself: Answer (the person's tap) takes it there. A tab in a meeting never stands by.
- * My personal room's own page takes the doors over while it is open (it listens itself: js/core/view/myroom.js).
- * INVITES (docs/myroom.md "One link"), whatever the setting says: while an invite I made is open, a door stands in my
- * personal room, so the person who opens it is asked about here ("Andrew wants to be your contact": Accept); and while
- * an invite I opened is pending, a door knocks at its giver's personal room, so we are connected the next time we are
- * both online.
+ * THE BELLMAN (docs/myroom.md): my personal room is my bell tower, the one place a caller knocks, and nobody meets in it.
+ * One tab per browser that is not in a meeting (a Web Lock) stands by there as the bellman: ONE hidden meeting session
+ * (js/meet-host.js) in my personal room, as its host, holding every knocker at its waiting room. However many contacts I
+ * have, that is one relay connection. A knock with a contact's member key (or a card I issued) rings here: a sheet with
+ * Answer and Decline, the ringtone, and a notification when the tab is hidden. Answer (the person's tap, and the only
+ * thing that moves this tab) goes to the call's room: our room, a group's room, or a room made for this call. The
+ * bellman is never seated in a call and never gets media. A phone stands by only while a GifOS tab is open and visible
+ * (it stops when hidden; the Doorbell push rings it then).
+ * ONE SETTING (Rooms → Ringing, and the meeting's Settings): Ring me on this device. Behind it, the best ways this device
+ * has, picked here and never asked: the Doorbell (js/meet-bell.js) where the browser can show notifications, and on a
+ * computer also the bellman while GifOS is open in any tab. My personal room's own page takes the bellman's place while
+ * it is open (it rings in the page). A tab in a meeting never stands by.
+ * INVITES (docs/myroom.md "One link"), whatever the setting says: while an invite I made is open, the bellman stands in my
+ * personal room (any device), so the person who opens it is asked about here ("Andrew wants to be your contact":
+ * Accept); and while an invite I opened is pending, a hidden page knocks at its giver's personal room, so we are
+ * connected the next time we are both online.
  * The switch is stored as My Room's device-only `stay` flag (its first name, "stay in my personal room", is retired: a
  * device that had it on now simply rings).
  */
@@ -26,7 +30,7 @@
   const B = () => GifOS.bell;
   const LOCK = 'gifos-ring-standby';
   const STAY = 'gifos_myroom_stay';
-  const PHONE_DOORS = 5;   // a phone stands by in its 5 most recently used private rooms (each door is a meeting page)
+  const BELLMAN = 'bellman';   // the summoner's one name in code (Nathan may rename it)
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const ssSet = (k, v) => { try { root.sessionStorage.setItem(k, v); } catch (e) {} };
@@ -49,18 +53,17 @@
   // What the status line says, and whether this device could do better (canPush: a tap may turn on ringing when closed).
   function status() {
     const m = mode();
-    if (m === 'push') {
-      let more = '';
-      try { const M = MR(), n = M ? M.listenSet().filter((rec) => !handed(rec)).length : 0; if (n) more = n === 1 ? 'One contact can ring you here once you are both online: keep GifOS open in a tab until then.' : n + ' contacts can ring you here once you are both online: keep GifOS open in a tab until then.'; } catch (e) {}
-      return { mode: m, text: 'Rings even when GifOS is closed.', more, waiting: !!more };
-    }
+    if (m === 'push') return { mode: m, text: 'Rings even when GifOS is closed.', more: '' };
     if (m === 'off') return { mode: m, text: 'Calls from your contacts don’t ring on this device.', more: '' };
     let more = '';
+    // A phone stands by only while GifOS is on its screen.
+    if (mobile()) {
+      more = iphone() && !installed() ? 'To ring when GifOS is closed, add GifOS to your Home Screen (Share, then Add to Home Screen) and turn this on there.' : !pushable() ? 'This browser can’t ring when GifOS is closed.' : blocked() ? 'To ring when GifOS is closed too, allow notifications for GifOS in this browser’s settings.' : '';
+      return { mode: m, text: 'Rings while GifOS is open on your screen.', more, canPush: pushable() && !blocked() && !(iphone() && !installed()) };
+    }
     if (iphone() && !installed()) more = 'To ring when GifOS is closed, add GifOS to your Home Screen (Share, then Add to Home Screen) and turn this on there.';
     else if (!pushable()) more = 'This browser can’t ring when GifOS is closed.';
     else if (blocked()) more = 'To ring when GifOS is closed too, allow notifications for GifOS in this browser’s settings.';
-    // Honest about the limit: a device standing by listens in its most recently used private rooms only.
-    try { const M = MR(), n = M ? M.listenSet().length : 0, all = M ? M.privates().filter((x) => x.pubs.length === 1).length : 0, max = doorsMax(); if (M && Math.max(n, all) > max) more = 'While GifOS is open, calls ring here from your ' + max + ' most recently used private rooms. ' + more; } catch (e) {}
     return { mode: m, text: 'Rings while GifOS is open in a tab.', more: more.trim(), canPush: pushable() && !blocked() && !(iphone() && !installed()) };
   }
   // The person's tap. On: the Doorbell where the browser can (its notification prompt is part of this tap), else
@@ -87,29 +90,16 @@
   const roomUrl = (room, v) => GifOS.link.pageFor(root.location.pathname, 'meet') + '#' + GifOS.link.hash({ room, v });
   const myName = () => lsGet('gifos_name') || '';
 
-  // ---- the doors: hidden meeting sessions; a ring in one shows here ---------------------------------------------------
-  const doors = new Map();   // room.v -> { el, part, id, rec, mine }
-  const stranger = new Set();   // rooms whose door met a stranger: closed until this page loads again
+  // ---- the bellman's session (and an invite's knock): hidden meeting sessions; a ring in one shows here ------------------
+  const doors = new Map();   // room.v -> { el, part, id, rec, mine, knock }
   let ringing = null;        // { door, pid, label, test }
-  const doorsMax = () => (mobile() ? PHONE_DOORS : (MR() && MR().LISTEN_MAX) || 20);
-  // A contact can push-ring this device only with a Doorbell handle from me, and handles are handed over inside our
-  // private room. With the Doorbell on, a door stays open in each private room whose contact holds no live handle yet:
-  // the first time their page is there (a call, or their own standing-by door), the handle goes over and the door closes.
-  function handed(rec) {
-    try {
-      const M = MR(), r = M.roomKey(rec.room, rec.v), soon = (T().BELL_RENEW_BEFORE_MS || 0);
-      return B().handles().some((h) => h.r === r && rec.pubs.indexOf(h.k) >= 0 && h.x - Date.now() > soon);
-    } catch (e) { return false; }
-  }
   // An invite I made, not used yet and not run out.
   function invitesOpen(M, m) { try { const now = Date.now(); return !!m && M.issued().some((x) => x.inv && !x.used && +x.exp > now && M.roomKey(x.room, x.v) === M.roomKey(m.room, m.v) && M.revoked().indexOf(x.id) < 0); } catch (e) { return false; } }
   function wanted() {
     const M = MR(); if (!M) return [];
-    const md = mode();
-    let recs = md === 'off' ? [] : M.listenSet().slice(0, doorsMax());
-    if (md === 'push') recs = recs.filter((rec) => !handed(rec));
-    const out = recs.map((rec) => ({ rec, mine: false }));
-    const m = M.mine(); if (m && (md === 'open' || invitesOpen(M, m))) out.push({ rec: m, mine: true });   // card holders ring my personal room; whoever opens my invite is asked about
+    const out = [];
+    const m = M.mine(), stand = mode() !== 'off' && (!mobile() || doc.visibilityState !== 'hidden');   // a phone: only while GifOS is on screen (the Doorbell rings it otherwise)
+    if (m && (stand || invitesOpen(M, m))) out.push({ rec: m, mine: true });   // the bellman; whoever opens my invite is asked about here
     for (const c of M.contacts()) if (c.inv && +c.exp > Date.now()) out.push({ rec: { room: c.room, v: c.v }, mine: false, knock: true });   // an invite I opened knocks until we are connected
     return out;
   }
@@ -118,14 +108,14 @@
     const want = wanted();
     for (const w of want) {
       const k = M.roomKey(w.rec.room, w.rec.v);
-      if (doors.has(k) || stranger.has(k)) continue;
+      if (doors.has(k)) continue;
       const d = { el: null, part: null, id: '', rec: w.rec, mine: w.mine, knock: !!w.knock };
       doors.set(k, d);
       const link = root.location.origin + roomUrl(w.rec.room, w.rec.v) + (debugOn() ? '&DEBUG=on' : '');
-      GifOS.meetHost.join({ link, name: myName(), bot: false, listen: !w.mine && !w.knock }).then((r) => { d.id = r.meetingId; if (!doors.has(k)) GifOS.meetHost.leave(d.id).catch(() => {}); }, () => { if (doors.get(k) === d) doors.delete(k); });
+      GifOS.meetHost.join({ link, name: myName(), bot: false }).then((r) => { d.id = r.meetingId; if (!doors.has(k)) GifOS.meetHost.leave(d.id).catch(() => {}); }, () => { if (doors.get(k) === d) doors.delete(k); });
       const fr = doc.querySelectorAll('iframe[data-gifos-meet]');
       d.el = fr.length ? fr[fr.length - 1] : null;   // join() appends its frame at once
-      if (d.el) d.el.setAttribute('data-ring-door', k);
+      if (d.el) { d.el.setAttribute('data-ring-door', k); if (w.mine) d.el.setAttribute('data-' + BELLMAN, '1'); }
       const look = root.setInterval(() => {
         if (doors.get(k) !== d) { root.clearInterval(look); return; }
         let p = null; try { p = d.el && d.el.contentWindow && d.el.contentWindow.GifOS && d.el.contentWindow.GifOS.meetMyRoom && d.el.contentWindow.GifOS.meetMyRoom.live; } catch (e) { p = null; }
@@ -134,7 +124,7 @@
         p.on((ev) => onDoor(d, ev));
       }, T().MYROOM_TICK_MS);
     }
-    for (const [k, d] of Array.from(doors)) if (!want.some((w) => M.roomKey(w.rec.room, w.rec.v) === k)) shut(k, d);   // a contact removed, or no longer among the most recent
+    for (const [k, d] of Array.from(doors)) if (!want.some((w) => M.roomKey(w.rec.room, w.rec.v) === k)) shut(k, d);   // ringing turned off, an invite used
   }
   function shut(k, d) {
     if (doors.get(k) === d) doors.delete(k);
@@ -143,21 +133,21 @@
   }
   function closeDoors() { for (const [k, d] of Array.from(doors)) shut(k, d); }
   function onDoor(d, ev) {
-    if (ev.type === 'ring') { if (!ringing) startRing({ door: d, pid: ev.pid, label: ev.label, to: ev.to, ask: !!ev.ask, for: ev.for || '', others: ev.others || 0 }); return; }
+    if (ev.type === 'ring') { if (!ringing) startRing({ door: d, pid: ev.pid, label: ev.label, to: ev.to, pair: !!ev.pair, ask: !!ev.ask, for: ev.for || '', others: ev.others || 0 }); return; }
     // Invites: a contact made (no tab moves: the person who opened it was not looking, or I accepted from here), and the
     // warning that someone else opened an invite already used.
     if (ev.type === 'swap-done' && ev.invite) { if (ringing && ringing.door === d) endRing(); notice(ev.name + ' is in your contacts', 'Our private room is in Rooms. It rings either of you.'); return; }
     if (ev.type === 'swap-saved' && ev.invite) { notice('You’re connected with ' + ev.name, 'Our private room is in Rooms. It rings either of you.'); return; }
     if (ev.type === 'inv-again') { notice('Your invite was opened again', 'Someone else (“' + (ev.claimed || 'Someone') + '”) opened your invite' + (ev.label ? ' for ' + ev.label : '') + ' after ' + (ev.name || 'your contact') + ' used it. If ' + (ev.name || 'that') + ' isn’t who you sent it to, remove them in Rooms and send a new invite.'); return; }
     if ((ev.type === 'missed' || ev.type === 'stopped' || ev.type === 'declined') && ringing && ringing.door === d && ringing.pid === ev.pid) { endRing(); return; }
-    if (ev.type === 'go') { go(ev.room, ev.v, !!ev.priv, false); return; }   // Answer in a private room (or an invitation): there
-    // A stranger sat down with a door (a full copy of the room, no member key): that door stops listening until the next load.
-    if (ev.type === 'stranger') { const k = MR().roomKey(d.rec.room, d.rec.v); stranger.add(k); shut(k, d); }
+    if (ev.type === 'go') { go(ev.room, ev.v, !!ev.priv, ev.fresh || null); return; }   // Answer: to the call's room
   }
   // Going to a room: the person's tap on Answer. This tab is not in a meeting, so it is the one that goes.
-  function go(room, v, priv, answer) {
-    ssSet('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: !priv && !answer ? true : false, at: Date.now() }));
+  // fresh: a room made for this call: that page lets in the knocker that shows this ticket (js/meet-myroom.js).
+  function go(room, v, priv, fresh) {
+    ssSet('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: !priv, at: Date.now() }));
     if (priv) ssSet('gifos_mr_mic', room + '.' + v);   // a private room opens the mic once everyone there proved a member key
+    if (fresh && fresh.tk) ssSet('gifos_ring_answer', JSON.stringify({ room, v, tk: fresh.tk, label: fresh.label || '', at: Date.now() }));
     endRing();
     holdLock(false);
     const u = roomUrl(room, v), same = GifOS.link.pageFor(root.location.pathname, 'meet') === root.location.pathname;
@@ -205,7 +195,9 @@
     ringing = r;
     const title = r.test ? 'Test ring' : r.ask ? (r.label || 'Someone') + ' wants to be your contact' : r.label + ' is calling';
     const text = r.test ? 'This is how a call rings on this device.' : r.ask ? (r.for && r.for !== r.label ? 'From your invite for ' + r.for + '. ' : '') + (r.others ? (r.others + 1) + ' people opened this invite: accept only the one you sent it to. ' : '') + 'Accept makes our private room: only the two of you can use it, and it rings either of you.'
-      : r.door && r.door.mine ? 'At your personal room. Answer takes you there. Your mic turns on there; your camera stays off.' : 'From our private room. Answer takes you there. Your mic turns on there; your camera stays off.';
+      : r.to && !r.pair ? 'Answer takes you to ' + (/^p-/.test(r.to) ? 'your group room' : r.to.split('.')[0]) + '. Your mic turns on there; your camera stays off.'
+      : r.pair ? 'Answer takes you to our private room. Your mic turns on there; your camera stays off.'
+      : 'They have your card. Answer opens a room for this call, where they join you. Your mic turns on there; your camera stays off.';
     if (r.ask) sheet(title, text, 'Accept', 'Not now'); else sheet(title, text, r.test ? 'OK' : 'Answer');
     toneOnce(); toneTimer = root.setInterval(toneOnce, 6 * T().MYROOM_TICK_MS);   // 2 s on, 4 s off
     try { if (doc.hidden && root.Notification && root.Notification.permission === 'granted') { note = new root.Notification(title, { body: text, tag: 'gifos-ring' }); note.onclick = () => { try { root.focus(); } catch (e) {} }; } } catch (e) { note = null; }
@@ -223,13 +215,9 @@
   function answer() {
     const r = ringing; if (!r) return;
     if (r.test || !r.door || !r.door.part) { endRing(); return; }
-    const d = r.door;
-    // A private room's door (or an invitation) answers itself and says where to go ('go', above).
-    if (!d.mine || r.to || r.ask) { if (r.ask) endRing(); d.part.answer(r.pid); return; }   // an invite: Accept runs the swap from that door
-    // My personal room's door holds the caller at its own door: this tab goes in, and the room's page answers that
-    // caller when the ring reaches it there (the caller knocks again; the hint names whom).
-    ssSet('gifos_ring_answer', JSON.stringify({ room: d.rec.room, v: d.rec.v, label: r.label, at: Date.now() }));
-    go(d.rec.room, d.rec.v, false, true);
+    // The bellman's part answers and says where to go ('go', above); an invite's Accept runs the swap from there.
+    if (r.ask) endRing();
+    r.door.part.answer(r.pid);
   }
   function decline() {
     const r = ringing; if (!r) return;
@@ -265,6 +253,10 @@
   let role = '', lastSaid = '';
   function sync() {
     if (role !== 'host') return;
+    syncNow();
+  }
+  function syncNow() {
+    if (role !== 'host') return;
     settle();
     const M = MR();
     const want = !!M && !!GifOS.meetHost && wanted().length > 0;
@@ -280,7 +272,6 @@
       role = 'meeting';
       const M = MR();
       if (M && M.isMine(at.room, at.v)) takeOver();
-      answerHint(at);
       return;
     }
     role = 'host';
@@ -294,9 +285,12 @@
     sync();
   }
   function follow() {
-    root.setInterval(sync, T().MYROOM_RING_MS);   // a handle that went over, a room used more recently
-    root.addEventListener('storage', (e) => { if (!e.key || e.key.indexOf('gifos_') === 0) sync(); });
+    root.setInterval(sync, T().MYROOM_RING_MS);   // an invite used or run out, a setting changed elsewhere
+    root.addEventListener('storage', (e) => {
+      if (!e.key || e.key.indexOf('gifos_') === 0) sync();
+    });
     root.addEventListener('pagehide', () => holdLock(false));
+    doc.addEventListener('visibilitychange', () => { if (mobile()) sync(); });   // a phone's bellman stands while GifOS is on screen
   }
   // The parts a standing-by tab needs, beside this file (a page that has them loaded already skips this).
   const DEPS = ['timings', 'gifos-ed', 'gifos-net', 'core/link', 'meet-power', 'meet-myroom', 'meet-bell', 'meet-host'];
@@ -308,23 +302,8 @@
       const s = doc.createElement('script'); s.src = base + n + '.js'; s.onload = ok; s.onerror = no; (doc.head || doc.body).appendChild(s);
     }))), Promise.resolve());
   }
-  // In my personal room after Answer from a standby tab: the caller knocks again here; its ring is answered at once.
-  function answerHint(at) {
-    let h = null; try { h = JSON.parse(root.sessionStorage.getItem('gifos_ring_answer') || 'null'); } catch (e) { h = null; }
-    if (!h || h.room !== at.room || String(h.v) !== String(at.v || '') || Date.now() - (+h.at || 0) > T().MYROOM_RING_MS) return;
-    const done = () => { try { root.sessionStorage.removeItem('gifos_ring_answer'); } catch (e) {} };
-    const t0 = Date.now();
-    const look = root.setInterval(() => {
-      if (Date.now() - t0 > T().MYROOM_RING_MS) { root.clearInterval(look); done(); return; }
-      const p = MR() && MR().live; if (!p) return;
-      const st = p.state();
-      const r = (st.rings || []).find((x) => x.label === h.label);
-      if (r && p.answer(r.pid)) { root.clearInterval(look); done(); }
-    }, T().MYROOM_TICK_MS / 4);
-  }
-
-  GifOS.ringHere = { on, mode, status, set, test, settle, takeOver, sync, doorsMax };
-  try { if (debugOn()) root.__ringState = () => ({ role, mode: mode(), standing, doors: Array.from(doors, ([k, d]) => ({ room: k, mine: d.mine, knock: !!d.knock, part: d.part ? d.part.state() : null })), ringing: ringing ? { label: ringing.label, test: !!ringing.test, ask: !!ringing.ask } : null, sheetTitle: (doc.getElementById('ring-t') || {}).textContent || '', sheet: !!(doc.getElementById('ring-sheet') && !doc.getElementById('ring-sheet').hidden) }); } catch (e) {}
+  GifOS.ringHere = { on, mode, status, set, test, settle, takeOver, sync, BELLMAN };
+  try { if (debugOn()) root.__ringState = () => ({ role, mode: mode(), standing, [BELLMAN]: Array.from(doors.values()).filter((d) => d.mine).length, doors: Array.from(doors, ([k, d]) => ({ room: k, mine: d.mine, knock: !!d.knock, part: d.part ? d.part.state() : null })), ringing: ringing ? { label: ringing.label, test: !!ringing.test, ask: !!ringing.ask } : null, sheetTitle: (doc.getElementById('ring-t') || {}).textContent || '', sheet: !!(doc.getElementById('ring-sheet') && !doc.getElementById('ring-sheet').hidden) }); } catch (e) {}
   const boot = () => { try { start(); } catch (e) { try { console.error('ring standby: ' + String(e && e.stack || e)); } catch (x) {} } };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);
