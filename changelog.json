@@ -2,6 +2,15 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.83",
+      "date": "2026-11-28",
+      "headline": "Edit your Home right on the Home screen",
+      "features": [
+        "Edit widgets (or a long press) turns Home itself into edit mode: drag a widget to reorder or move it, remove it with Undo, change its size, or add one that fits. Done saves; Reset to defaults asks first."
+      ],
+      "fixes": []
+    },
+    {
       "version": "0.9.28.82",
       "date": "2026-11-28",
       "headline": "Calling your people is simpler and scales",
