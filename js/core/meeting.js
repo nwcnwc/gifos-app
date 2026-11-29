@@ -2045,9 +2045,12 @@
           room.dhold = { on: holdDoor, by: myName(), byId: myId, at: Date.now() };
           // SWITCHING THE WAITING ROOM ON ADMITS EVERYONE WHO IS IN. The hold is for people who come after it: a seat of
           // this moment gets the host's Admit with the order itself, so a guest who reloads later is still a page a host
-          // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit.
+          // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit. Who is in is what the
+          // seat key's hand-over counts (seatAdmitted): a seat in my view, and the seat I placed (MY OWN PLACEMENT ADMITS),
+          // which a call's second person is for a beat or two after it sat: keyed and talking before its claim reaches my view.
           if (holdDoor && !(DEBUG_ON && window.__holdAdmitNone)) {   /* DEBUG=on only: the switch admits nobody (a test builds the seat the switch missed: seated a moment ago, in no host's view yet) */
             let ids = []; try { const s = meshSeat(); if (s && s.occ) ids = Array.from(s.occ.values()); } catch (e) {}
+            try { for (const p of peers.keys()) if (seatPlacedByMe(p)) ids.push(p); } catch (e) {}   // the seat I placed holds my door's channel
             for (const v of ids) {
               const id = typeof v === 'string' ? v : ''; if (!id || id === myId || waitDeclined.has(id) || pwShut(id)) continue;
               waitAdmitted.add(id);
