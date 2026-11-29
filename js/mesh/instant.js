@@ -132,28 +132,14 @@
     // C++: mesh_instant.inc:Seat::l31Door
     l31Door(w, h) {
       const lv = this.w.lv;
-      if (!w.l31 || w.knock || w.via >= 0 || w.from < 0 || w.from === this.id || !(this.l31On() || this.l31Alone(w.from))) return false;   // PAIR.1: the room of one places its first knocker at the door too (small mode or not)
+      if (!w.l31 || w.knock || w.via >= 0 || w.from < 0 || w.from === this.id || !this.l31On()) return false;
       for (const e of this.sitting.values()) if (e.joiner === w.from && e.assigner === this.id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) return false;
       for (const p of this.l31Pend) if (p.nc === w.from) return true;
       const p = state.newStruct('L31Pend'); p.nc = w.from; p.home = true; p.hm = msg.clone(h);
       if (lv.L31_FORGE_MODE && lv.L31_FORGE_SEEKER === w.from) p.forge = lv.L31_FORGE_MODE;
       if (!this.l31Propose(p)) return false;
       if (p.forge) { lv.L31_FORGE_SEEKER = -1; }
-      if (this.l31Alone(p.nc)) { this.trace('PAIR-COMMIT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(p.k)), p.nc); this.l31Commit(p); lv.L31_DOOR--; return true; }   // PAIR.2: the only seat of the room places alone: nobody else can propose (not counted as a small-room door placement)
       this.l31Pend.push(p); this.f.wake(this.id); return true;
-    },
-
-    // C++: mesh_instant.inc:Seat::l31Alone
-    // PAIR.1/PAIR.2: the seat that is the whole room places at its door and commits at once (no other seat, no other
-    // vouch, no rival record, a fresh door list naming nobody else).
-    l31Alone(nc) {
-      if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return false;
-      for (const v of this.occ.values()) if (v !== this.id) return false;
-      for (const e of this.sitting.values()) if (e.joiner !== nc) return false;
-      for (const a of this.l31Acc.values()) if (a.q !== nc && !a.left && this.TICK - a.at <= K.L31_REC_HOLD) return false;
-      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
-      for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && g !== nc && !this.l315Id(g)) return false;
-      return true;
     },
 
     // C++: mesh_instant.inc:Seat::l31TakeDoor
