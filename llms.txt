@@ -93,12 +93,12 @@ and the info button always show. Keep allow="autoplay; fullscreen;
 picture-in-picture" and allowfullscreen on an iframe you write yourself, or
 the full screen and float buttons do not show.
 
-Join the meeting from the player (opt-in): data-expand="meeting" on the script
-tag, or &expand=meeting in the iframe hash, adds a Join the meeting button. A
-viewer who taps it gives a name and joins the meeting right there: the SAME seat
+Participate from the player (opt-in): data-expand="meeting" on the script
+tag, or &expand=meeting in the iframe hash, adds a Participate button. A
+viewer who taps it gives a name and takes part in the meeting right there: the SAME seat
 (no new knock), now hearing its row like anyone in the meeting, with a
 microphone, camera, raise hand, people list and chat; the microphone and camera
-stay off until they turn them on, each behind a confirm in the player. Leave
+stay off until they turn them on, each behind a confirm in the player. Just watch
 makes the seat a viewer again. The script sets allow="camera; microphone;
 autoplay; fullscreen; picture-in-picture" on the frame only when data-expand is
 set, and grows the player while someone is in the meeting (the whole screen on

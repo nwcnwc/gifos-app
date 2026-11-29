@@ -21,8 +21,8 @@
  * query: a page with an embed cannot be shown to be protected.
  * data-controls picks the player's controls (volume, mute, captions, audioonly, tabs, inset, fullscreen, pip, chat,
  * transcript, reactions, names, watch; default volume,audioonly,fullscreen,pip,chat,transcript,reactions,names,watch). The info button always shows.
- * data-expand="meeting" (off unless you set it) adds a "Join the meeting" button: a viewer joins your meeting right in the
- * player, as themselves, with the microphone and camera off until they turn them on, and Leave makes them a viewer again.
+ * data-expand="meeting" (off unless you set it) adds a "Participate" button: a viewer takes part in your meeting right in the
+ * player, as themselves, with the microphone and camera off until they turn them on, and "Just watch" takes them back to watching.
  * The script then lets the player ask for the microphone and camera, and makes the player taller while someone is in the
  * meeting (on a phone it fills the screen). With the plain iframe, add allow="camera; microphone; autoplay; fullscreen;
  * picture-in-picture" yourself; without it a viewer still joins to listen and chat.
@@ -71,7 +71,7 @@
   box.appendChild(f);
   s.parentNode.insertBefore(box, s.nextSibling);
   if (!expand) return;
-  // IN THE MEETING the player grows: taller on a wide screen, the whole screen on a phone, and back on Leave. Only this
+  // IN THE MEETING the player grows: taller on a wide screen, the whole screen on a phone, and back on Just watch. Only this
   // player's own frame is listened to, and all it can say is which of the two it is.
   var rest = box.style.cssText;
   window.addEventListener('message', function (e) {
