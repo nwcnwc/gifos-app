@@ -464,13 +464,36 @@
       return n;
     }
 
+    // ---- SUB.9.4 the beat targets: where my status beat goes (the Seat laws' fhBeatTargets) ---------------------------
+    // beatTargets(io): the peers my beat goes to now. io = { peers() -> peer ids, open(peer) -> my channel to it is open,
+    // pc(peer) -> the connection object it rides (a new one starts its own grace), wanted(peer) -> my page still holds the
+    // pair for a reason of the meeting (a link both ends name, a door while its knocker is outside, a carry, a relayed or
+    // direct-in-place joining connection) }. A pair my page stops wanting keeps its beat for FH_UNLINK ticks of grace, as the
+    // law's want clock; a seat that is not seated wants every pair. Heard-from or not, and the same for every seat, a
+    // viewer included. The returned order is io.peers() order.
+    const beatWant = new Map();   // peer -> { pc, at: the seat tick it was last wanted }
+    const fhopLaw = () => GifOS.meshFhop || (typeof require === 'function' ? require('../fhop.js') : null);
+    function beatTargets(io) {
+      const s = raw(), t = s ? s.TICK : 0, K = GifOS.meshConsts ? GifOS.meshConsts.consts : (typeof require === 'function' ? require('../consts.js').consts : null);
+      const seated = !!(s && s.hasCoord && s.state === 3);
+      const list = io.peers(), here = new Set(list);
+      for (const k of Array.from(beatWant.keys())) if (!here.has(k)) beatWant.delete(k);
+      for (const pid of list) {
+        const pc = io.pc(pid); let w = beatWant.get(pid);
+        if (!w || w.pc !== pc) { w = { pc, at: t }; beatWant.set(pid, w); }   // a new connection to this peer starts its own grace
+        if (!seated || io.wanted(pid)) w.at = t;
+      }
+      const grace = K ? K.FH_UNLINK : 0;
+      return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
+    }
+
     // ---- per tick (after the seat's tick) -------------------------------------------------------------------------
     function afterTick() { const s = raw(); feed(s); if (s && !(s.TICK & 63)) factsSweep(s.TICK); bump(); replayNew(); refan(); }
 
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

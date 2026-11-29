@@ -1,6 +1,6 @@
 /*
  * fhop.js: the seat-side calls of friend-hop (C++: mesh_fhop.inc), the ones a seat reaches through w.f:
- * fhopFriendFor, fabricUnreachable, fabricFreeCells, and the pure fhNatMeet, fhCarrierScore and fhVideoBudget. Each reads the friend-hop tables,
+ * fhopFriendFor, fabricUnreachable, fabricFreeCells, and the pure fhNatMeet, fhCarrierScore, fhVideoBudget and fhBeatTargets. Each reads the friend-hop tables,
  * which are the fabric's (harness/fhop.js owns them), so each takes `ctx` first: the object harness/fhop.js
  * builds ({ lv, K, seats, alive, FH, X, NETG, grpOf, fhopActive, fhConns, fhClaims, fhDc }). The harness binds
  * ctx and plugs the result into the fabric (fab.plug).
@@ -62,6 +62,22 @@
     return !fhNatMeet(mine, n);
   }
 
-  const api = Object.freeze({ fhNatMeet, fhCarrierScore, fhVideoBudget, fhopFriendFor, fabricUnreachable, fabricFreeCells });
+  // C++: mesh_fhop.inc:fhBeatTargets
+  // SUB.9.4 THE BEAT TARGETS: a seat's status beat goes to every pair it holds open: the link is up and my end reads it open
+  // and not half, and the pair is still held (bc.held; on a page, my end still wants the pair or is inside its grace, and the
+  // far end's hold shows as the channel being open). Heard-from or not: no end waits to hear a peer before it beats to it, and
+  // a viewer follows the same rule as anyone. A relayed (TURN) connection is a link like any other, and so is one that moved to
+  // a direct path in place. bc: { linkPeers(r) -> ids in order, linkOpen(r, p), held(r, p), skip(r, p) (optional) }.
+  function fhBeatTargets(bc, r) {
+    const out = [];
+    for (const p of bc.linkPeers(r)) {
+      if (!bc.linkOpen(r, p) || !bc.held(r, p)) continue;
+      if (bc.skip && bc.skip(r, p)) continue;
+      out.push(p);
+    }
+    return out;
+  }
+
+  const api = Object.freeze({ fhNatMeet, fhCarrierScore, fhVideoBudget, fhopFriendFor, fabricUnreachable, fabricFreeCells, fhBeatTargets });
   if (isNode) module.exports = api; else GifOS.meshFhop = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
