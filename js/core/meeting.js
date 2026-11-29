@@ -2553,10 +2553,9 @@
       } else {
         // The direct leg: every beat link, heard-from or not (a link I wait to hear from before I beat on it waits for ever when
         // its far end does the same), and the people I count that a link of mine reaches, as before. Once each.
-        const to = beatLinks();
-        for (const pid of gossipIds()) if (linkTo(pid)) to.add(pid);
-        for (const pid of to) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
-        fanOut(payload, null, { scope: 'section', ephemeral: true });   // the pre-plane room flood is gone: a status is never gossiped room-wide
+        const sent = new Set();
+        fanOut(payload, (p) => { if (!linkTo(p.id)) return; sent.add(p.id); txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); }, { scope: 'section', ephemeral: true });   // the pre-plane room flood is gone: a status is never gossiped room-wide
+        for (const pid of beatLinks()) { if (sent.has(pid)) continue; const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
       }
       // AN ADMIN IS PRESENT FOR THE WHOLE ROOM. Its status is its section's like
       // anyone's; what the room needs is the SIGNED proof that an admin is here
