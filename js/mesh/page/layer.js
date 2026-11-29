@@ -373,6 +373,15 @@
     // meetingFar(): the people in the OTHER rooms of the meeting joined to mine (SUB.4 far form, per door), as my seat's fold
     // counts them: 0 with no joined room or no fold yet. Every seat of my room reads it, not only a pipe's end.
     function meetingFar() { const s = raw(); if (!s || s.state !== 3 || !s.hasCoord) return 0; const d = s.rootDig; if (!d || d.at < 0) return 0; let far = 0; for (const e of d.doors || []) if (e.k > 0) far += e.k; return far; }
+    // massLeave(): L13, how many seats my seat heard go within the last lease (goodbyes, or links that went down), while its
+    // mass-leave sense is armed (l13MassV); null while it is not. The Core's mass-leave answer reads this (migration step 2: no View
+    // reads the seat's internals).
+    function massLeave() {
+      const s = raw(); if (!s || !s.l13MassV) return null;
+      const T = s.TICK, L = KC().LEASE_T; let gone = 0; for (const at of s.byeIds.values()) if (T - at <= L) gone++;
+      const down = new Set(); for (let q = 0; q < s.l13DownAt.length; q++) if (T - s.l13DownAt[q] <= L) down.add(q < s.l13DownPeer.length ? s.l13DownPeer[q] : -1 - q);
+      return Math.max(gone, down.size);
+    }
     // meetingPeople(): SUB.11 the people of my room and of the other rooms of the meeting by name, read from the fold that counts them (one
     // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
     // facts are here). n - people.length people are a count only ("and N more").
@@ -493,7 +502,7 @@
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, massLeave, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

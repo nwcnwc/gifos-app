@@ -129,32 +129,19 @@
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
     // room's captor, present). Not hosted: the card, no picture, no sound (the media plane gates the sound on the same
     // check); hosted again: the picture comes back by itself, muted until a tap.
-    function hostedNow() { try { return why === 'ok' && !!C.embedHosted(); } catch (e) { return false; } }
-    // WHAT THE PLAYER MAY SAY. "Not live" and "isn't hosted" are the room's answer, said only once this page KNOWS it:
-    // it is in (seated, and no relayed link still being made), and the host's signed state has had its beat to arrive, or
-    // the host WAS here and left. Until then it says Connecting. A page that cannot reach GifOS or the room at all (offline,
-    // the relay socket never up, the way in stuck) says it could not connect and keeps trying: that is not a claim about the room.
-    //   'connecting' | 'offline' (this device's network is gone) | 'noconn' (cannot reach GifOS or the room) | 'room' (the room's answer)
-    var T0 = Date.now(), relayDownAt = 0, settledAt = 0, hostedEver = false, hostedAt = 0;
-    function verdict(hosted, seated) {
+    function roomHosted() { try { return why === 'ok' && !!C.model.members.hosted(); } catch (e) { return false; } }
+    // WHAT THE PLAYER MAY SAY: the core's answer (members.embed): 'connecting' | 'offline' | 'noconn' | 'room', and whether the
+    // host was here and left. This view keeps no clock on the room: it paints the answer. holdLine: a line that speaks for itself
+    // while the host is here (a password, or the broadcast's own schedule line: "has not started" is not said while the host's
+    // picture is still on its way).
+    var ended = false;
+    function verdict() {
       if (why !== 'ok') return 'room';
-      var now = Date.now(), es = { settled: false, relay: true, everUp: true, offline: false };
-      try { es = C.embedState(); } catch (e) { es.settled = seated; }
-      if (hosted) { hostedEver = true; if (!hostedAt) hostedAt = now; } else hostedAt = 0;
-      if (es.relay) relayDownAt = 0; else if (!relayDownAt) relayDownAt = now;
-      if (es.settled && !settledAt) settledAt = now;
-      var T = GifOS.timings;
-      if (es.offline) return 'offline';
-      if (!es.relay && now - relayDownAt >= T.EMBED_UNREACHED_MS) return 'noconn';
-      if (!es.relay) return 'connecting';
-      if (hosted) {   // the host is here: the picture is on its way (a password, or the host's own quiet line, speak for themselves)
-        // a password, or the broadcast's own schedule line, speaks for itself; "has not started" is not said while the host's picture is still on its way
-        if (C.pwBlocked || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon'))) return 'room';
-        return now - hostedAt >= T.EMBED_MEDIA_WAIT_MS ? 'room' : 'connecting';
-      }
-      if (hostedEver) return 'room';   // we were connected and the host left
-      if (es.settled) return now - settledAt >= T.EMBED_SYNC_MS ? 'room' : 'connecting';
-      return now - T0 >= T.EMBED_STUCK_MS ? 'noconn' : 'connecting';
+      var holdLine = !!(C.pwBlocked || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
+      var v = { know: 'connecting', ended: false };
+      try { v = C.model.members.embed(holdLine) || v; } catch (e) {}
+      ended = !!v.ended;
+      return v.know;
     }
     // ---- the full door: "Viewer limit reached", the Unlimited upsell and the $1 pass -------------------------------
     // A hosted room without a plan holds five seats. The core knows (leftDialogUp after the relay's 4020), keeps knocking
@@ -194,7 +181,7 @@
     var wasHosted = null;
     function paint() {
       entry();
-      var hosted = hostedNow();
+      var hosted = roomHosted();
       if (hosted !== wasHosted) {
         wasHosted = hosted;
         document.body.classList.toggle('emb-unhosted', !hosted);
@@ -204,11 +191,9 @@
       paintShares();
       var v = stageVideo();
       var picture = hosted && !!(v && v.srcObject);
-      // Still at the door (no seat yet): the host's signed state has not been heard, which says nothing about the room.
-      // A viewer on a TURN-only network waits here longest (hotel Wi-Fi, 0.9.28.30 field): "not hosted" was a false claim then.
-      var seated = true;
-      try { var ms = C.meshSeat(); seated = !!(ms && ms.hasCoord); } catch (e) {}
-      var know = verdict(hosted, seated);
+      // Still at the door (no seat yet) the host's signed state has not been heard, which says nothing about the room: the core's
+      // answer stays Connecting until the way in is done (a TURN-only viewer waits here longest: hotel Wi-Fi, 0.9.28.30 field).
+      var know = verdict();
       var full = false; try { full = !picture && !!C.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
       if (picture) know = 'room';   // a picture is playing: nothing to wait on
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
@@ -247,7 +232,7 @@
         : know === 'noconn' ? tr('msgNoConn', 'Couldn’t connect to the broadcast. Trying again…')
         // a broadcast that ended while this player watched says so plainly; one that is not on yet (or just ended
         // before this player came in) says it starts by itself
-        : !hosted ? (hostedEver ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
+        : !hosted ? (ended ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
         : qtext ? qtext
         : (!picture && C.pwBlocked) ? tr('msgPw', 'This broadcast has a room password.')
         : !picture ? tr('msgNotLive', 'Not live right now.') : '';
@@ -287,7 +272,7 @@
       return by ? { on: true, name: nm, by: by, mine: false } : null;
     });
     var shareSig = '';
-    function shareItems() { try { return hostedNow() ? (C.ctRefresh() || []) : []; } catch (e) { return []; } }
+    function shareItems() { try { return roomHosted() ? (C.ctRefresh() || []) : []; } catch (e) { return []; } }
     function shareLabel(it) { try { return C.ctLabel(it); } catch (e) { return it.kind; } }
     function paintShares() {
       var items = shareItems(), CT = C.CT;
@@ -444,7 +429,7 @@
       var src = visibleVideo(), level = levelOf(src);
       var f = Z.frame, from = f || src;
       var sw = f ? f.displayWidth : (src && src.videoWidth), sh = f ? f.displayHeight : (src && src.videoHeight);
-      if (!from || !(sw > 0 && sh > 0) || !hostedNow() || audioOnly) {
+      if (!from || !(sw > 0 && sh > 0) || !roomHosted() || audioOnly) {
         Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height);
       } else {
         var k = Math.min(1, 480 / Math.max(sw, sh));   // a float is small: 480 px on the long side is plenty
@@ -551,7 +536,7 @@
     function paintFloat() {
       var b = $('emb-float');
       if (!b) return;
-      b.hidden = !(controls.has('pip') && floatSupported() && !audioOnly && hostedNow());
+      b.hidden = !(controls.has('pip') && floatSupported() && !audioOnly && roomHosted());
       var on = floating();
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       var w = on ? tr('floatStop', 'Stop floating') : tr('float', 'Float');
@@ -621,7 +606,7 @@
       if (!b) return;
       b.hidden = !(controls.has('mute') && why === 'ok');
       var heard = !!M.serviceHeard;
-      b.disabled = !heard && !hostedNow();
+      b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
     function paintAudioRow() {
@@ -642,7 +627,7 @@
     // ---- CHAT: the room's chat, read and posted from this seat (a seat like any other). Shown while the host leaves
     // chat on (the core's signed chat switch); the core posts and checks every line (slow mode, the rate, chat off).
     function chatOff() { try { return !!C.model.chat.off() && !C.amAdmin; } catch (e) { return true; } }
-    function chatShows() { return controls.has('chat') && why === 'ok' && hostedNow() && !chatOff(); }
+    function chatShows() { return controls.has('chat') && why === 'ok' && roomHosted() && !chatOff(); }
     var chatSeen = 0, chatSig = '';
     function chatLines() {
       var out = [];
@@ -739,7 +724,7 @@
     // it (a page left open for hours must not fill the browser's memory unseen), remembered in this browser.
     var TR_SHOTS_KEY = 'gifos.embed.trshots';
     function trKept() { try { return !!C.trKeeps(); } catch (e) { return false; } }
-    function trShows() { return controls.has('transcript') && why === 'ok' && hostedNow() && trKept(); }
+    function trShows() { return controls.has('transcript') && why === 'ok' && roomHosted() && trKept(); }
     function shotsOn() { return lsGet(TR_SHOTS_KEY) === 'on'; }   // default off
     function shotWho(s) { return tr('trShotWho', '{name}\'s screen', { name: s.name || '?' }); }   // this page shows other people's screens only
     function shotWords(s) {
@@ -753,7 +738,7 @@
       try {
         GifOS.shareShots.attach({
           keep: function () { return trKept(); },
-          on: function () { return trKept() && shotsOn() && hostedNow(); },
+          on: function () { return trKept() && shotsOn() && roomHosted(); },
           shares: function () {
             var out = [];
             (C.screenSharers() || []).forEach(function (sid) {
@@ -821,7 +806,7 @@
     }
 
     // ---- REACTIONS: the meeting's audience reactions, sent the same way. Shown while the host lets guests react.
-    function reactShows() { var ok = false; try { ok = !!C.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && hostedNow() && ok; }
+    function reactShows() { var ok = false; try { ok = !!C.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && roomHosted() && ok; }
     var reactSig = '';
     function paintReactBtn() {
       var b = $('emb-react');
@@ -1036,7 +1021,7 @@
     return { names: names, setup: setup };
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
-    $('emb-play').onclick = function () { if (hostedNow()) hear(true); };
+    $('emb-play').onclick = function () { if (roomHosted()) hear(true); };
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
     // UPDATE_CHECK_MS and when it is shown again; a newer release reloads this frame onto it, the room link kept.
@@ -1065,7 +1050,7 @@
     })();
     $('emb-unblur').onclick = function () { try { C.tapUnblur(); } catch (e) {} paint(); };
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
-    $('emb-mute').onclick = function () { if (hostedNow() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
@@ -1123,7 +1108,7 @@
       if (saved != null) applyVol(saved, false);
       slider.oninput = function () { applyVol(this.value, true); };
     }
-    $('emb-m-mute').onclick = function () { if (hostedNow() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-m-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-m-captions').onclick = function () {
       if (!controls.has('captions')) return;
       ccOn = !ccOn;
