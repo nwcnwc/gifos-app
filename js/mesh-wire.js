@@ -1479,7 +1479,8 @@
       subGone(r) { if (stopped || !penv || !raw || raw.sr !== r) return false; const left = penv.subGone(r); if (left) subGrant = null; return left; },
       meetingCount() { return layer ? layer.meetingCount() : null; },
       meetingFar() { return layer ? layer.meetingFar() : 0; },   // the people in the other rooms joined to mine (0: none)
-      meetingPeople() { return layer ? layer.meetingPeople() : []; },   // SUB.11: those people by name, per door, from the same fold as the count
+      meetingPeople() { return layer ? layer.meetingPeople() : []; },
+      beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
       knownSub(r) { return !!penv && penv.knownSub(r); },
       // My door is not mine at the relay right now: no open socket, or the relay's last word on my door was "empty"
       // (it forgot the door; a fresh grant is on its way). What the relay grants a greeter of a door is not asked for meanwhile.
