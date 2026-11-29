@@ -133,6 +133,13 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 .hv, .hv-w-frame { color-scheme: light dark; }
 .hv-go { white-space: nowrap; }
 .hv-w-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: inherit; }
+/* A widget whose content is on the way: its place at once, with its name and "Loading…" (HOMEFAST). The frame loads unseen under it. */
+.hv-w-load { display: flex; flex-direction: column; justify-content: center; gap: .3rem; box-sizing: border-box; padding: .9rem 1rem; border-radius: 1.1rem;
+  background: var(--h-card, rgba(128,128,128,.08)); color: var(--h-dim, inherit); font-size: .85rem; }
+.hv-w-stand .hv-stand-n { font-size: 2.6rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--h-ink, inherit); font-variant-numeric: tabular-nums; }
+.hv-w-stand .hv-stand-d { font-size: .95rem; color: var(--h-ink, inherit); }
+.hv-w-load b { color: var(--h-ink, inherit); font-weight: 600; font-size: .95rem; }
+.hv-w.loading > .hv-w-frame { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .w-join { display: flex; flex-direction: column; gap: .8rem; }
 .w-chips { display: flex; flex-wrap: wrap; gap: .45rem; }
 .hv .hv-w-edit { align-self: center; justify-self: center; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border-radius: 99rem; font-size: .78rem; font-weight: 600; color: var(--h-dim);
@@ -210,3 +217,11 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
 
 /* a short screen (a phone on its side): the chip would eat a fifth of it; the bar button still invites */
 @media (max-height: 480px) { .hv-nudge { display: none; } body.hv-nudging[data-hv="glass"] .hv-scroll { padding-top: 3.2rem; } }
+
+/* The widget editor's mini-map: the whole Home in this look, small, in the popup's own header (no band of its own). */
+.hv-pop-head .hv-map { flex: 0 0 auto; width: 24px; cursor: pointer; border-radius: .35rem; }
+.hv-map .hv-prev-box { border-radius: .35rem; box-shadow: 0 0 0 1px var(--h-line); }
+.hv-map .hv-slot.hv-map-on { outline: 14px solid var(--h-accent, #3b82f6); outline-offset: 6px; border-radius: 1.2rem; }
+.hv-ed-slot.sel { box-shadow: -.5rem 0 0 -.3rem var(--h-accent, #3b82f6); }
+.hv-ed-slot .hv-sec-h { cursor: pointer; }
+@media (min-width: 720px) { .hv-pop-head .hv-map { width: 168px; } .hv-map .hv-slot.hv-map-on { outline-width: 8px; outline-offset: 4px; } }

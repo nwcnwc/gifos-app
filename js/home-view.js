@@ -318,13 +318,13 @@
 
   // ---- the picker: every look drawn live, small, from this Home Screen's own things ----------------------------------------
   // A preview is the look itself, painted at a real screen size and scaled down; nothing in it takes a tap.
-  function preview(box, id) {
-    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = phone ? 720 : 800;
+  function preview(box, id, done, tall) {   // tall: a taller screen, so a small map shows the whole Home, not only its first screen
+    const phone = root.innerWidth < 720, vw = phone ? 390 : 1280, vh = tall || (phone ? 720 : 800);
     box.className = 'hv-prev-box'; box.style.aspectRatio = vw + ' / ' + vh; box.innerHTML = '';
     const sc = doc.createElement('div'); sc.className = 'hv-prev-scale'; sc.style.width = vw + 'px'; sc.style.height = vh + 'px'; sc.inert = true; sc.setAttribute('aria-hidden', 'true');
     box.appendChild(sc);
     const fit = () => { sc.style.transform = 'scale(' + (box.clientWidth / vw) + ')'; };
-    fit(); if (root.ResizeObserver) new root.ResizeObserver(fit).observe(box);
+    fit(); if (box._ro) box._ro.disconnect(); if (root.ResizeObserver) { box._ro = new root.ResizeObserver(fit); box._ro.observe(box); }
     const el = doc.createElement('div'); sc.appendChild(el);
     if (id === 'classic') {   // the Desktop: its own icons, in its own order
       el.className = 'hv-prev hv-prev-classic';
@@ -338,6 +338,7 @@
       def.paint(el, d, api);
       if (HW()) HW().mount(el, def, { data: d, preview: true });
       if (def.after) def.after(el, api);
+      if (done) done(el);
     });
   }
   function pick() {
@@ -367,7 +368,7 @@
   };
 
   // ---- mount, paint, events -----------------------------------------------------------------------------------------
-  let host = null, paintQueued = false, frameSig = '';
+  let host = null, paintQueued = false, frameSig = '', enter = false;   // enter: the next paint rises in (a look the person just picked); a returning Home is simply there
   function data() { const ppl = people(); return { me: me(), ppl, rooms: visited('meet', ppl), casts: visited('cast', ppl) }; }
   // What a look's own frame is drawn from. While it stays the same only the widgets refresh, so nothing blinks.
   const sigOf = (id, d) => JSON.stringify([id, state.tab, HW() ? HW().layoutSig(id) : '', d.me, d.ppl.list.map((p) => p.name + p.room), d.ppl.missed.map((m) => m.at), !!d.ppl.mine,
@@ -381,7 +382,7 @@
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
-    host.className = 'hv hv-' + id;
+    host.className = 'hv hv-' + id + (enter ? ' hv-enter' : ''); enter = false;
     def.paint(host, d, api);
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
@@ -488,7 +489,10 @@
       host.addEventListener('click', onClick); host.addEventListener('submit', onSubmit);
       doc.body.appendChild(host);
     }
-    Promise.all([needWords(), needLook(id), HW() ? HW().ready() : null]).then((r) => {
+    // The look paints as soon as its words and file are here: never after the widget catalog's scan (HOMEFAST). The
+    // widgets draw from the catalog kept on this device and the scan, running beside, corrects them when it ends.
+    if (HW()) HW().ready();
+    Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
       if (!r[1]) { lsSet(KEY, 'classic'); apply(); return; }   // a look this build does not have: the Desktop
       if (meBtn) { meBtn.title = W.meTitle; meBtn.setAttribute('aria-label', W.meTitle); }
@@ -496,7 +500,7 @@
       needRooms().then(queuePaint);
     });
   }
-  function set(id) { if (!available() || !valid(id)) return; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
+  function set(id) { if (!available() || !valid(id)) return; enter = true; lsSet(KEY, id); lsSet(NUDGE, '1'); state.tab = 'home'; apply(); }
 
   // Settings → Look: the same choice as the bar's button, as a list. scopeTag is the Desktop's scope mark (this device only).
   function settingsHtml(scopeTag) {
@@ -524,7 +528,7 @@
     if (m && valid(m[1])) lsSet(KEY, m[1]); else if (m && m[1] === 'pick') openPick = true;
   } catch (e) {}
   needWords();
-  const H0 = hook(); if (H0) H0.onRender = queuePaint;
+  const H0 = hook(); if (H0) H0.onRender = () => { if (HW()) HW().deskReady(); queuePaint(); };
   const start = () => {
     const btn = doc.getElementById('view-btn');
     if (btn) btn.addEventListener('click', pick);
