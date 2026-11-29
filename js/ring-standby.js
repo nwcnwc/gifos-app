@@ -112,7 +112,7 @@
       const d = { el: null, part: null, id: '', rec: w.rec, mine: w.mine, knock: !!w.knock };
       doors.set(k, d);
       const link = root.location.origin + roomUrl(w.rec.room, w.rec.v) + (debugOn() ? '&DEBUG=on' : '');
-      GifOS.meetHost.join({ link, name: myName(), bot: false }).then((r) => { d.id = r.meetingId; if (!doors.has(k)) GifOS.meetHost.leave(d.id).catch(() => {}); }, () => { if (doors.get(k) === d) doors.delete(k); });
+      GifOS.meetHost.join({ link, name: myName(), bot: false, media: false }).then((r) => { d.id = r.meetingId; if (!doors.has(k)) GifOS.meetHost.leave(d.id).catch(() => {}); }, () => { if (doors.get(k) === d) doors.delete(k); });
       const fr = doc.querySelectorAll('iframe[data-gifos-meet]');
       d.el = fr.length ? fr[fr.length - 1] : null;   // join() appends its frame at once
       if (d.el) { d.el.setAttribute('data-ring-door', k); if (w.mine) d.el.setAttribute('data-' + BELLMAN, '1'); }

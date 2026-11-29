@@ -1498,6 +1498,7 @@
     // handler. The document window is asked only from a tap or from the
     // browser's own action, both of which grant it in this same turn.
     async function enterPip(manual, byBrowser) {
+      if (__C.model.me.noMedia()) return;   // a session with no media role (the bellman, a knock) never floats
       if (byBrowser) pipByBrowser = Date.now();
       if (manual || byBrowser) clearPipAuto();
       pipNote('enter', { manual: !!manual, browser: !!byBrowser, src: (() => { try { const R = pipPick(); return R ? (R.key === 'me' ? 'me' : 'peer') : null; } catch (e) { return '?'; } })(), kind: (() => { try { const R = pipPick(); return R ? R.t.kind : null; } catch (e) { return '?'; } })() });
