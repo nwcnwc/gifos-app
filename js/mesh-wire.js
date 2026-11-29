@@ -723,6 +723,7 @@
             if (ok && f.t === 'LEAVE' && f.rel && f.bye && !f.mvd) markBye(msgM.clone(relayForm(msgM, f)), via, dirOf(m.dir), dir);
             if (ok && sponsored && claim === layer.ids.nid(String(origin))) proven = origin;
             penv.frame(ok ? relayForm(msgM, f) : f, String(via), dirOf(m.dir), dir, sponsored, proven);
+            if (f.t === 'HOME' && rephase) rephase();   // VOICEBEAT: a seeker's answer: its beat falls now
           };
           if (f.t !== 'WHOHOME' && outsiderHolds(sponsored ? String(origin) : (via != null ? String(via) : ''), deliver)) return;   // a page that is not in is heard only when it knocks
           deliver();
@@ -1354,17 +1355,35 @@
         }
         if (opts.onUpdate) opts.onUpdate(node);
       };
+      const startWorker = () => {
+        const w = new Worker(URL.createObjectURL(new Blob(
+          ['setInterval(function(){postMessage(0)},' + (tickMs | 0) + ')'], { type: 'text/javascript' })));
+        w.onmessage = tick;
+        timer = { worker: w }; workerClock = true;
+      };
       if (typeof Worker !== 'undefined' && typeof URL !== 'undefined' && typeof Blob !== 'undefined') {
         try {
-          const w = new Worker(URL.createObjectURL(new Blob(
-            ['setInterval(function(){postMessage(0)},' + (tickMs | 0) + ')'], { type: 'text/javascript' })));
-          w.onmessage = tick;
-          timer = { worker: w }; workerClock = true;
+          startWorker();
+          // VOICEBEAT: THE SEEKER'S BEAT FALLS WHEN ITS ANSWER ARRIVES. A seat with no cell has no neighbour to keep step with, and
+          // where its beat sits in the 500 ms is an accident of when the page loaded; the door's HOME (its answer) used to wait for
+          // that boundary, so the joiner learned its cell, and played its row-mate's voice, 0 or 500 ms late by luck (hear 1.6 or 2.0 s).
+          // The first HOME a seeker is handed re-phases its clock: the beat runs now (the frame is read by the beat as ever, in the
+          // beat's own order, the bus first and then the inbox) and the next beats follow 500 ms apart from there. Ticks are never
+          // reordered or skipped: one beat falls earlier, once, so the seat is at most one beat ahead of the wall, as a late fire can
+          // be one behind. The sim has no wall time between beats, so the phase is no Law.
+          rephase = () => {
+            if (stopped || !raw || !workerClock || rephased || raw.hasCoord || raw.state !== 1) return;
+            rephased = true;
+            try { timer.worker.terminate(); startWorker(); } catch (e) { return; }
+            lastTickAt = Date.now() - tickMs;   // one beat owed: the clock reads the wall, so this beat is the one the frame belongs to
+            tick();
+          };
           return;
         } catch (e) { /* CSP or platform said no — the plain interval below */ }
       }
       timer = setInterval(tick, tickMs);
     }
+    let rephase = null, rephased = false;
 
     // Build the seat once the peer id (and, for S4, the identity) is known, then
     // start the socket + join loop. Deferred when we must mint the keypair
@@ -1395,7 +1414,6 @@
         measure: opts.measure || null,
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
-        onHeard: () => { if (!stopped && opts.onUpdate) opts.onUpdate(node); },   // a cell-less seat read its answer between beats: the page renders it now
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back

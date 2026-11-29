@@ -726,23 +726,6 @@
       m.to = me; m.from = x;
       if (sponsored) { st.fhIn++; if (provenFrom != null && direct !== true) { const ox = learnPeer(provenFrom); if (ox >= 0 && ox !== me) m.from = ox; } }
       inboxPush(m, sponsored);
-      hearNow();
-    }
-    // A SEAT WITH NO CELL READS ITS ANSWER WHEN IT ARRIVES (VOICEBEAT). The seeker has no neighbour to keep step with and the
-    // answer is the one thing it waits for, so the phase of its own beat (up to one tick) must not decide when it learns its
-    // cell: the same hop as at the boundary (the frame reads at the tick it belongs to), only without waiting for the boundary.
-    // No tick is counted and nothing else of the tick runs; the beat that follows finds the inbox empty. The page then renders.
-    let hearing = false;
-    function hearNow() {
-      const s = seat();
-      if (hearing || dead || !s || s.hasCoord || s.state !== 1 || !inbox.length) return;
-      hearing = true;
-      try {
-        const ib = inbox; inbox = [];
-        for (const [m] of ib) recvOne(s, m);
-        noteLinks(s);
-      } finally { hearing = false; }
-      if (typeof o.onHeard === "function") { try { o.onHeard(); } catch (e) {} }
     }
 
     // a pc / dc event at my end for viaPeer
