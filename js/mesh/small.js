@@ -36,8 +36,7 @@
       if (this.l30Since < 0) this.l30Since = this.TICK;
       if (this.l30) { this.l30Silence(); return; }
       const from = Math.max(this.l30Since, this.seatedAt);
-      const born = this.l30Born >= 0 && this.l30Born === this.seatedAt && this.l30Deep_ < 0;   // PAIR.1: the founder, still in the seat it founded, that never saw a row below
-      if (this.TICK - from < K.L30_ENTER && !born) return;
+      if (this.TICK - from < K.L30_ENTER) return;
       if (this.l30Deep_ >= 0 && this.TICK - this.l30Deep_ < K.L30_QUIET) return;
       this.l30 = true; this.l30At = this.TICK; this.l30Flips++;
     },
