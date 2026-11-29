@@ -2213,11 +2213,26 @@
     const meshSeat = () => (meshNode ? meshNode.seat : null);
     const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; };
     const meshOccAt = (c) => { const s = meshSeat(); if (!s) return null; return s.occGet(net.topo.ckey(c)); };
+    // My row, read from my seat itself (the page's view of it is refreshed once a beat): a seat that just took its cell
+    // knows the row its placement named, and a placer holds the newcomer it just placed in its row (its own vouch). Both
+    // ends of a new call then play each other's voice and send their camera as the link opens, not a beat later.
     function myRowIds() {
-      const c = meshCoord();
+      const r0 = meshNode && meshNode.raw, raw = typeof r0 === 'function' ? r0() : r0;
+      const rc = raw && raw.hasCoord && raw.state === 3 ? raw.coord : null;
+      const c = rc || meshCoord();
       if (!c) return myId ? [myId] : [];
       const out = [];
-      for (let j = 0; j < SCALE.C; j++) { const v = (j === c.i) ? myId : meshOccAt({ pc: c.pc, r: c.r, i: j }); if (v) out.push(v); }
+      for (let j = 0; j < SCALE.C; j++) {
+        let v = (j === c.i) ? myId : meshOccAt({ pc: c.pc, r: c.r, i: j });
+        if (!v && rc) {
+          try {
+            const k = c.pc * 65536 + c.r * 256 + j; let n = raw.occGet(k);
+            if (!(n >= 0)) { const st = raw.sitting && raw.sitting.get(k); if (st && st.assigner === raw.id) n = st.joiner; }
+            if (n >= 0 && n !== raw.id && meshNode.pidOf) v = meshNode.pidOf(n) || null;
+          } catch (e) {}
+        }
+        if (v) out.push(v);
+      }
       return out;
     }
     // (DELETED computeRows/rowIndexOf/myRowIndex — a legacy relay-roster display
@@ -7534,7 +7549,8 @@
       const metered = (st) => { const at = st.getAudioTracks()[0], m = meters.get(p.id); return !at || !!(m && m.track === at); };
       if (own && p.stream !== own) {
         p.stream = own;
-        if (!p.relayed) { (0, /*()*/__M.playTileVideo)(p.video, own); meterFor(p.id, own); }
+        // the voice plays as the stream is claimed (its bus is set now), not at the next row beat
+        if (!p.relayed) { (0, /*()*/__M.playTileVideo)(p.video, own); meterFor(p.id, own); try { (0, /*()*/__M.applyBuses)(); } catch (e) {} }
       } else if (own && !p.relayed && p.video && (typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, own)) && (p.video.paused || p.video.readyState === 0)) {
         // The stream was bound while its video track was still muted (no RTP
         // yet). A bare srcObject does not start decoding later — the element
@@ -10119,12 +10135,24 @@
     let doorDropped = 0; const doorDropKinds = {};
     function doorOutsider(pid) {
       const s = meshSeat(); if (!s || !s.hasCoord || s.state !== 3) return false;
-      return !linkTo(pid) && !meshKnows(pid);
+      return !linkTo(pid) && !meshKnows(pid) && !seatPlacedByMe(pid);
     }
     // My latest door reply held blobs no key of mine (current or replaced) opens: part of this room moved to a password
     // I missed. Its members, a tree I am not in by then, hand me the grant over the relay (§LOCK door-side heal); both
     // troll gates let that grant through, and only then.
     function roomMovedOn() { return !!(meshNode && meshNode.doorAhead && meshNode.doorAhead()); }
+    // MY OWN PLACEMENT ADMITS. The seat I just placed (my admit's vouch for it, which my seat holds until it sits) is in by
+    // my own decision: it is no knocker at my door, and its seat key and greeting go with the placement, not a beat or two
+    // later when its claim has reached my view. A newcomer's sound and picture are attached only once its sealed greeting
+    // is read, so that wait was most of the gap between a call's link coming up and the two people hearing each other.
+    function seatPlacedByMe(pid) {
+      try {
+        const r0 = meshNode && meshNode.raw, raw = typeof r0 === 'function' ? r0() : r0, x = meshNode && meshNode.nidOf ? meshNode.nidOf(pid) : -1;
+        if (!raw || !raw.sitting || x < 0) return false;
+        for (const v of raw.sitting.values()) if (v && v.joiner === x && v.assigner === raw.id) return true;
+      } catch (e) {}
+      return false;
+    }
     function meshKnows(pid) {
       const s = meshSeat();
       if (!s || !s.occ) return false;
@@ -11496,7 +11524,7 @@
     function seatAdmitted(pid) {
       try {
         const link = seatLink(pid);
-        if (!link && !meshKnows(pid)) return false;
+        if (!link && !meshKnows(pid) && !seatPlacedByMe(pid)) return false;
         if (seatHoldAt()) return admins.includes(pid) || !meetWait.blocks(pid);   // a host, or a host's Admit: a seat and a link end alike (a link ask is answered at any door)
         if (link) return true;
         // A hosted room whose host table has not reached this page yet: it cannot know whether the door is held, so for
@@ -11578,6 +11606,9 @@
     }
     function seatLanded() {
       if (seatCur && !seatKeyStep) seatKeyStep = seatStepN || 1;
+      // A key that just landed opens my greeting to every member channel at once (my status carries the stream id the far
+      // end attaches my sound and picture by), not at the next mesh beat.
+      if (seatCur) for (const p of peers.values()) { const dc = p && p.dc; if (dc && dc.readyState === 'open' && dc.__authBy === p.id && (dc.__skGiven !== seatMark() || !dc.__greeted)) { try { seatGive(p, dc); } catch (e) {} } }
       if (seatCur && seatWaitTx.length) { const now = Date.now(); for (const w of seatWaitTx.splice(0)) if (now - w.at <= REKEY_HOLD_MS) { try { w.send(); } catch (e) {} } }
       if (seatHeldRx.length) { const now = Date.now(); for (const h of seatHeldRx.splice(0)) { if (now - h.at > REKEY_HOLD_MS) continue; if (seatKeys.has(h.env.s)) seatTake(h.p, h.dc, h.env, h.read, false); else seatHeldRx.push(h); } }
     }
@@ -11660,7 +11691,11 @@
       const ok = seatIn(p, dc) || (!seatHoldAt() && !!(meshKnows(p.id) || seatLink(p.id) || seatAsked(p.id)));
       dc.__skTook = (dc.__skTook || 0) + 1; if (dc.__skTook > 16) { seatStats.refused++; return; }   // a channel hands keys a few times, not without end
       dc.__skProofFor = '';   // what I hold may change: my proof to this page is owed again
-      for (const k of m.keys.slice(0, 4)) if (k && net.seatKeyOk(k.h)) { seatStats.taken++; seatLearn(k.h, +k.t, k.w && typeof k.w === 'object' ? k.w : null, ok); }
+      let took = false;
+      for (const k of m.keys.slice(0, 4)) if (k && net.seatKeyOk(k.h)) { seatStats.taken++; took = true; seatLearn(k.h, +k.t, k.w && typeof k.w === 'object' ? k.w : null, ok); }
+      // A page that hands me, on its own proved channel, a key I may keep holds that key: it is PROVED (the same fact its
+      // proof frame would show), so my greeting goes to it as soon as the key lands instead of after its proof's beat.
+      if (took && ok) dc.__seatProved = true;
     }
     // The greeting a channel carries once its far end is a member: my status, picture, the host's table and the history.
     function seatGreet(p, dc) {
