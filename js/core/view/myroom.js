@@ -482,7 +482,8 @@
         s.onclick = () => { inv.style.display = 'none'; scheduleHere(); };
         acts.insertBefore(s, acts.firstChild);
       }
-      if ($('mr-inv-contact') || !MR() || !MR().contacts().length) return;
+      // A person to call is a private-room contact (a swap, an invite) as well as a card contact: the picker lists both.
+      if ($('mr-inv-contact') || !MR() || !(MR().contacts().length || MR().privates().some((x) => x.pubs.length === 1))) return;
       const b = doc.createElement('button'); b.type = 'button'; b.id = 'mr-inv-contact'; b.className = 'appear-secondary'; b.textContent = 'Call a contact…';
       b.onclick = () => { inv.style.display = 'none'; openPick(); };
       acts.insertBefore(b, acts.firstChild);
