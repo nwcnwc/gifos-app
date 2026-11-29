@@ -2031,6 +2031,31 @@
       heldScreen();          // the screen goes when the seat lands (no greeters frame comes by this path)
     }
     yield 216;
+    // The admit half of switching the waiting room on: every seat in my view now gets the host's Admit with the order.
+    let holdAdmitDue = false;   // my hold(true) came while I held no seat: its admit is made when my seat lands
+    function holdAdmitIn() {
+      if (DEBUG_ON && window.__holdAdmitNone) return;   /* DEBUG=on only: the switch admits nobody (a test builds the seat the switch missed: seated a moment ago, in no host's view yet) */
+      let ids = []; try { const s = meshSeat(); if (s && s.occ) ids = Array.from(s.occ.values()); } catch (e) {}
+      const now = Date.now(), back = [];
+      for (const v of ids) {
+        const id = typeof v === 'string' ? v : ''; if (!id || id === myId || waitDeclined.has(id) || pwShut(id)) continue;
+        waitAdmitted.add(id); waitQueue.delete(id); back.push(id);   // an Admit given before is stamped again: a guest's door reads it against this order's time
+        const e = modTable[id] = modTable[id] || {};
+        e.dadm = { on: true, by: myName(), byId: myId, at: now };
+      }
+      if (back.length) { try { const s = meshSeat(); if (s && s.recheckEntry) s.recheckEntry(back); } catch (e) {} }   // their seats' words, kept back while they were not in, are heard now
+      return back.length;
+    }
+    // My seat landed with my own order still owed (above). Only where no other host holds this room's door: a seat in my
+    // view without an Admit there was held by that host (or is a page its door never let in), and their Admits are the record.
+    function holdAtLanding() {
+      if (!holdAdmitDue) return;
+      holdAdmitDue = false;
+      if (!holdDoor || !amAdmin || !hasAdminRoom()) return;
+      const h = (modTable['*'] || {}).dhold;
+      if (admins.some((a) => a && a !== myId) || (h && h.on && h.byId && h.byId !== myId)) return;
+      if (holdAdmitIn()) { hostFlood(); (0, /*()*/__V.waitPaint)(); }
+    }
     const meetWait = {
       hold(on) {
         if (!hasAdminRoom()) { holdDoor = false; (0, /*()*/__V.waitPaint)(); return false; }   // no waiting room in an open room
@@ -2046,15 +2071,11 @@
           // SWITCHING THE WAITING ROOM ON ADMITS EVERYONE WHO IS IN. The hold is for people who come after it: a seat of
           // this moment gets the host's Admit with the order itself, so a guest who reloads later is still a page a host
           // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit.
-          if (holdDoor && !(DEBUG_ON && window.__holdAdmitNone)) {   /* DEBUG=on only: the switch admits nobody (a test builds the seat the switch missed: seated a moment ago, in no host's view yet) */
-            let ids = []; try { const s = meshSeat(); if (s && s.occ) ids = Array.from(s.occ.values()); } catch (e) {}
-            for (const v of ids) {
-              const id = typeof v === 'string' ? v : ''; if (!id || id === myId || waitDeclined.has(id) || pwShut(id)) continue;
-              waitAdmitted.add(id);
-              const e = modTable[id] = modTable[id] || {};
-              e.dadm = { on: true, by: myName(), byId: myId, at: Date.now() };
-            }
-          }
+          // AN ORDER IS MADE AT A SEAT. Given while this page holds no seat (a host page switching its room's waiting room on
+          // as it loads), "who is in" is not known yet: the order is made when my seat lands (holdAtLanding), and the seats
+          // in my view then (the room that seated me, which no host's hold held) are its "everyone who is in".
+          holdAdmitDue = false;
+          if (holdDoor) { let seated = false; try { const s = meshSeat(); seated = !!(s && s.hasCoord && s.state === 3); } catch (e) {} if (seated) holdAdmitIn(); else holdAdmitDue = true; }
           hostFlood();
           const bit = holdDoor ? '1' : '0';
           if (!holdDoor) for (const id of Array.from(waitQueue.keys()).slice(0, 64)) sayLetIn(id);   // the waiting room is off: nobody waits
@@ -11114,6 +11135,7 @@
       // to hear of the newcomer. One broadcast the moment a coord lands
       // closes that gap (without it, a newcomer's status arrived at ~4.4 s
       // instead of within 3 s).
+      if (s.hasCoord && s.state === 3) holdAtLanding();   // a waiting room I switched on before I had a seat: its admit, now (meetWait.hold)
       if (s.hasCoord && s.state === 3 && !seatedBeatSent) { seatedBeatSent = true; try { broadcastStatus(); } catch (e) {} }
       if (s.hasCoord && s.state === 3) { try { lobbyPwOpenRoom(); } catch (e) {} }   // a lobby room password for this open floor, once
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
