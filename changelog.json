@@ -8,7 +8,8 @@
       "features": [],
       "fixes": [
         "Calling someone's My Room now shows Ringing or Cannot answer right away, and a card caller is named by the label on their card.",
-        "A device that has gone idle no longer opens a stray connection after syncing."
+        "A device that has gone idle no longer opens a stray connection after syncing.",
+        "Group calls can be started from My Room even when your contacts came from swapping cards."
       ]
     },
     {
