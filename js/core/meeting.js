@@ -2544,9 +2544,17 @@
       // host's channel upload grew with each joiner up to C² seats. Its links
       // (row, cross, up/down, at most C+2) still hear it first-hand, which is
       // all the near-field needs (relay claims, playout need, seat reports).
+      // A TURN link is one of those links (SUB.9.3: each end's own beat rides every open link, the pipe's too). A viewer
+      // whose network blocks direct calls sits in a subroom of its own and reaches the host only over its link, which is
+      // no seat link: its beat stopped after the greeting, the host's roster let it go, the host stopped beating to it, and
+      // the player said "This broadcast just ended" about a minute in while the picture still played (TVVIEW, hotel Wi-Fi).
       if (scoped && bcViewerBeat()) {
         const s = meshSeat();
-        if (s && s.hasCoord) for (const pid of s.linkPeers()) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
+        if (s && s.hasCoord) {
+          const to = new Set(s.linkPeers());
+          for (const pid of peers.keys()) if (turnHolds(pid)) to.add(pid);
+          for (const pid of to) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
+        }
       } else fanOut(payload, (p) => { if (!linkTo(p.id)) return; txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); }, { scope: 'section', ephemeral: true });   // the pre-plane room flood is gone: a status is never gossiped room-wide
       // AN ADMIN IS PRESENT FOR THE WHOLE ROOM. Its status is its section's like
       // anyone's; what the room needs is the SIGNED proof that an admin is here
