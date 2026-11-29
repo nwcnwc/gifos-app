@@ -852,8 +852,7 @@
       try {
         const tiny = GifOS.meshMedia && GifOS.meshMedia.stadiumTiny;
         if (typeof tiny !== 'function') return false;
-        const past = typeof C.roomPastSection === 'function' && C.roomPastSection();
-        const n = past ? (typeof C.displayCount === 'function' ? C.displayCount() : 0) : (typeof C.knownTotal === 'function' ? C.knownTotal() : 0);
+        const n = C.model && C.model.members ? C.model.members.count() : 0;   // the head count people read (members)
         return !!tiny(n);
       } catch (e) { return false; }
     }
