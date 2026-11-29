@@ -3519,6 +3519,10 @@
       if (hasAdminRoom() && !amAdmin) { setStatus(field === 'mute' ? uiText('stOnlyHostsMute', '🛡 Only this room\u2019s hosts can mute someone for all.') : uiText('stOnlyHostsBlur', '🛡 Only this room\u2019s hosts can blur someone for all.')); return; }
       const mine = modTable[target] = modTable[target] || {};
       mine[field] = { on, by: myName(), byId: myId, at: Date.now() };
+      // STAGE-ONLY AUDIO, ONE RULE FOR EVERY WAY OF PROMOTING. The 'app' right is the Stage grant. While "Mute guests" is on,
+      // the same signed order also lifts that guest's mute (a per-person order newer than the room-wide one wins in modOf),
+      // so a promoted guest is heard, and a demoted one is muted again. Receivers obey it like any host mute.
+      if (field === 'app' && modAllOn('mute')) mine.mute = { on: !on, by: myName(), byId: myId, at: Date.now() };
       // In an admin room the table travels with the admin's signature, and a
       // guest honours only a table its signature covers. Sign the NEW table
       // before sending it, or every guest waits for the next heartbeat.
@@ -24150,7 +24154,7 @@
       // host sign-in, and guard.* (state, credentials, capture, password, blur_all). Every op acts as this seat, with the
       // rights any person in this seat has: a guest cannot do what only a host may. The checks are the buttons' own.
       const AGENT_ROOM_OPS = ['agenda.get', 'agenda.add', 'agenda.next', 'app.list', 'app.run', 'app.stop', 'app.state', 'stage.get', 'stage.set', 'stage.grant',
-        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all'];
+        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all', 'guard.mute_guests'];
       async function agentRoomOp(op, a) {
         a = a && typeof a === 'object' ? a : {};
         const yes = (v) => ({ ok: true, v: v });
@@ -24278,6 +24282,7 @@
                 rights: rights,
                 subs_on: !!subsOn(),
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
+                mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
                 people: rosterIds.map((pid) => ({ id: String(pid), name: rosterNames[pid] || (peers.get(pid) || {}).name || '', admin: adm.has(String(pid)), hand: hands.has(String(pid)) ? hands.get(String(pid)) : null })),
               });
             }
@@ -24307,6 +24312,11 @@
               if (!amAdmin) return no('The page does not offer Blur guests to the bot here (it is a host control in a private meeting).');
               if (!!allGuestsBlocked() !== !!a.on) { setMod('*', 'blur', !!a.on); setStatus(a.on ? 'Blurred every guest.' : 'Unblurred every guest.'); }
               return yes({ on: !!allGuestsBlocked() });
+            }
+            case 'guard.mute_guests': {
+              if (!amAdmin) return no('Only a host can mute guests.');
+              if (!!allGuestsMuted() !== !!a.on) { setMod('*', 'mute', !!a.on); setStatus(a.on ? 'Muted every guest.' : 'Guests may unmute again.'); }
+              return yes({ on: !!allGuestsMuted() });
             }
             default: return no('Unknown room op.');
           }
