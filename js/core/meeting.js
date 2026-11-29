@@ -19905,6 +19905,10 @@
       if (!ends.length) return;
       for (const pid of Array.from(pipeFarSeen)) {
         if (ends.indexOf(pid) >= 0 || meshGone.has(pid)) continue;
+        // A former end I still hold a live link to is reachable: its own beat keeps crossing that link (the pipe moved to
+        // another end and this one stayed as my warm standby, SUB.7). Gone it is not; burying it buried each beat 0.1 s
+        // after it landed (EXPANDUX2: the welcome bot's status flapped, its tag blinked and its face left the row).
+        { const q = peers.get(pid); if (q && q.connected) continue; }
         if (meshNames(pid)) { pipeFarSeen.delete(pid); continue; }   // a seat of my own room now (the rooms met): the seat's laws own it
         if (statusOf.has(pid) || peers.has(pid) || rosterIds.includes(pid)) confirmGone(pid, 'pipe-moved');
         else pipeFarSeen.delete(pid);
