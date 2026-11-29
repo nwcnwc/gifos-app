@@ -1395,6 +1395,7 @@
         measure: opts.measure || null,
         trace: opts.trace || null,
         onLinks: opts.onLinks || null,
+        onHeard: () => { if (!stopped && opts.onUpdate) opts.onUpdate(node); },   // a cell-less seat read its answer between beats: the page renders it now
         onLeft: (reload) => { if (opts.onLeft) { try { opts.onLeft(reload); } catch (e) {} } },
       });
       raw = penv.newSeat ? penv.newSeat() : new GifOS.meshSeat.Seat(penv.me, penv.world);   // the seat is mine (A3); env.seat() reads it back
