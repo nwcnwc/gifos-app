@@ -1346,6 +1346,17 @@
       if (!row || !btn || !asks) return;
       row.hidden = false;
       var dbgUrl = '';
+      // The embed's record is a small ring: the newest few sessions, a few MB. Set before the recorder's first batch.
+      try { var D0 = C.model.net.DLOG(), s0 = C.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS }); } catch (e) {}
+      var clr = $('emb-debug-clear'), cfm = $('emb-debug-confirm');
+      var askClear = function (on) { if (cfm) cfm.hidden = !on; if (clr) clr.hidden = !!on; };
+      if (clr) clr.onclick = function () { askClear(true); };
+      if ($('emb-debug-no')) $('emb-debug-no').onclick = function () { askClear(false); };
+      if ($('emb-debug-yes')) $('emb-debug-yes').onclick = function () {
+        askClear(false);
+        var st = null; try { st = C.dlogStoreGet(); } catch (e) {}
+        Promise.resolve(st && st.clear()).then(function () { note.textContent = ' ' + tr('dbgCleared', 'Cleared.'); }, function () { note.textContent = ' ' + tr('dbgFail', 'Could not export the debug log.'); });
+      };
       var SECRET = /"([A-Za-z0-9_.-]*(?:pass|pw|secret|cred|token|auth|private|seed|apikey|roomkey|hostkey)[A-Za-z0-9_.-]*)"\s*:\s*"(?:[^"\\]|\\.)*"/gi;
       btn.onclick = function () {
         var D = null, store = null;
@@ -1353,7 +1364,7 @@
         if (!D || !store) { note.textContent = ' ' + tr('dbgNone', 'No debug log on this device.'); return; }
         btn.disabled = true; note.textContent = '';
         Promise.resolve().then(function () { try { if (C.model.net.dlogRec() && C.model.net.dlogRec().live()) return C.model.net.dlogRec().flush(true); } catch (e) {} })
-          .then(function () { var ver = ''; try { ver = String(window.GIFOS_VERSION || 'edge') + ' build ' + String(window.GIFOS_BUILD || 0) + ' (embed)'; } catch (e) {} return store.exportParts({ ver: ver, ua: navigator.userAgent }); })
+          .then(function () { var ver = ''; try { ver = String(window.GIFOS_VERSION || 'edge') + ' build ' + String(window.GIFOS_BUILD || 0) + ' (embed)'; } catch (e) {} return store.exportParts({ ver: ver, ua: navigator.userAgent }, { last: D.EMBED_EXPORT_SESSIONS || 2 }); })
           .then(function (parts) { return new Blob(parts).text(); })
           .then(function (text) {
             text = text.replace(SECRET, '"$1":"-"');
