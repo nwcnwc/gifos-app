@@ -146,7 +146,9 @@
         let p = null; try { p = o.el && o.el.contentWindow && o.el.contentWindow.GifOS && o.el.contentWindow.GifOS.meetMyRoom && o.el.contentWindow.GifOS.meetMyRoom.live; } catch (e) { p = null; }
         if (!p || p === o.part) return;
         o.part = p;
-        p.on((ev) => { if (ev.type === 'call' && ev.call) { o.state = ev.call.state; outNote(); if (/accepted|declined|noanswer/.test(o.state)) root.setTimeout(() => outClose(o), 3 * T().MYROOM_TICK_MS); } });
+        const said = (c) => { o.state = c.state; outNote(); if (/accepted|declined|noanswer/.test(o.state)) root.setTimeout(() => outClose(o), 3 * T().MYROOM_TICK_MS); };
+        p.on((ev) => { if (ev.type === 'call' && ev.call) said(ev.call); });
+        try { const c0 = p.state().call; if (c0 && c0.state && c0.state !== o.state) said(c0); } catch (e) {}   // a word that came before this page looked (the ring session is hidden and its first words can land between two looks)
       }, T().MYROOM_TICK_MS);
       // Nobody answered within a ring's length: the session goes (the bellman has said 'missed' by then, or nobody holds the door).
       root.setTimeout(() => { if (!o.done) { if (o.state === 'waiting' || o.state === 'ringing') o.state = 'noanswer'; outNote(); outClose(o); } }, T().MYROOM_RING_MS + 2 * T().MYROOM_TICK_MS);
