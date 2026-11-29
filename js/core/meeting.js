@@ -10821,6 +10821,43 @@
         for (const [, pid] of meshNode.drainDeaths()) d5Verdict(pid); // display only: a member the room still names is not pulled yet, but kept to re-check
       }
       d5Recheck((pid) => { for (const v of s.occ.values()) if (v === pid) return true; return false; });
+      mshadow();   // debug only: the Seat's member state beside this page's, every 2 s of this sweep. Reads nothing into a decision.
+      // SHADOW (migration step 3b). Every fourth pass is 2 s (the mesh tick is 500 ms). For each pid in rosterIds ∪
+      // members(), compare model.members.state (absent reads gone) with members().state. A change of the pair emits one
+      // mesh trace. The map lives on departSweep (the inner function is new each pass) and holds at most 512. A throw is swallowed.
+      function mshadow() {
+        try {
+          if (!DEBUG_ON || !meshNode || typeof meshNode.members !== 'function') return;
+          const box = departSweep.box || (departSweep.box = { pair: new Map(), n: 0 });
+          if ((++box.n & 3) !== 1) return;
+          const rows = meshNode.members();
+          if (!Array.isArray(rows)) return;
+          const byPid = new Map();
+          for (const r of rows) if (r && r.pid != null && String(r.pid) !== String(myId)) byPid.set(String(r.pid), r);
+          const ids = new Set(byPid.keys());
+          for (const id of rosterIds) if (id != null && String(id) !== String(myId)) ids.add(String(id));
+          const list = Array.from(ids);
+          if (list.length > 512) list.length = 512;
+          const now = Date.now();
+          for (const pid of list) {
+            const row = byPid.get(pid);
+            let core = 'gone';
+            const c = model.members.state(pid);
+            if (c === 'live' || c === 'late' || c === 'gone') core = c;
+            const mesh = row && (row.state === 'live' || row.state === 'late' || row.state === 'gone') ? row.state : '-';
+            const pair = core + '/' + mesh;
+            if (box.pair.get(pid) === pair) continue;
+            if (box.pair.has(pid)) box.pair.delete(pid);
+            box.pair.set(pid, pair);
+            while (box.pair.size > 512) box.pair.delete(box.pair.keys().next().value);
+            const why = row && typeof row.why === 'string' && row.why ? row.why.replace(/["\\]/g, '').slice(0, 24) : '-';
+            const st = statusOf.get(pid);
+            const stAge = st && st.at ? Math.round((now - st.at) / 1000) : -1;
+            const rxAge = st && st.rx ? Math.round((now - st.rx) / 1000) : -1;
+            meshTraceSink('{"t":' + Math.floor(now / 500) + ',"s":-1,"e":"MSHADOW","c":null,"d":"pid=' + String(pid).slice(0, 12) + ' core=' + core + ' mesh=' + mesh + ' why=' + why + ' stAge=' + stAge + ' rxAge=' + rxAge + '"}');
+          }
+        } catch (e) {}
+      }
       const occNow = new Map();
       for (const [k, v] of s.occ) if (v && v !== myId) occNow.set(v, k);
       const nowMs = Date.now();
@@ -16335,6 +16372,7 @@
         const k2 = m.msg && m.msg.kind;
         if (k2 === 'status' || k2 === 'offer' || k2 === 'answer' || k2 === 'ice' || k2 === 'appstop' || k2 === 'mod') {
           sigProven = !!dc && dc.__authBy === p.id; // §DCAUTH: this channel proved who is on it
+          if (sigProven && k2 === 'status' && meshNode && meshNode.heard) meshNode.heard(p.id);   // LAW M.1: this peer's status beat on its own channel (never gossip, a sponsor envelope, or pc state)
           try { onSignal(p.id, m.msg); } finally { sigProven = false; }
         }
       } else if (m.k === 'fsig') {
@@ -16596,7 +16634,7 @@
         // An entry ask names the knocker (FIND: nc, WHOHOME: from); the
         // channel it came in on is the way back to that knocker (fwdCrumb).
         if (m.m && (m.m.t === 'FIND' || m.m.t === 'WHOHOME')) noteCrumb(m.m.t === 'FIND' ? m.m.nc : m.m.from, p.id);
-        if (meshNode && m.m) meshNode.recvCtl(m.m, p.id, !!dc && dc.__authBy === p.id);
+        if (meshNode && m.m) { const direct = !!dc && dc.__authBy === p.id; if (direct && meshNode.heard) meshNode.heard(p.id); meshNode.recvCtl(m.m, p.id, direct); }   // LAW M.1: a mesh, pipe or door frame on this peer's own channel (direct); a relay or sponsor copy is not
       } else if (m.k === 'fmesh') {
         // Sponsor-forwarded mesh control (mirrors fsig): mine ⇒ hand to the
         // mesh node as if it arrived direct; else pass it onward — direct
