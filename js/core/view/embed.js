@@ -202,6 +202,7 @@
         else { try { M.applyBuses(); } catch (e) {} }
       }
       paintShares();
+      paintStrip();
       var v = stageVideo();
       var picture = hosted && !!(v && v.srcObject);
       // Still at the door (no seat yet): the host's signed state has not been heard, which says nothing about the room.
@@ -412,6 +413,18 @@
       if (!headless) $('emb-tiles').appendChild(tile);
       return { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') };
     });
+    // The strip is the room's row, as /meet lays it out: the people on the Stage are the picture above and get no second
+    // face here (the core's stageIds, the same answer /meet's layout reads); a sharer's face stays in the row (their screen
+    // is the Stage), and so does my own self view.
+    function paintStrip() {
+      var box = $('emb-tiles'); if (!box) return;
+      var stg = []; try { stg = C.stageIds() || []; } catch (e) { stg = []; }
+      for (var i = 0; i < box.children.length; i++) {
+        var t = box.children[i], id = t.dataset.peer, staged = false;
+        if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.sharingScreen(id)) staged = false; } catch (e) {} }
+        if (t.classList.contains('emb-staged') !== staged) t.classList.toggle('emb-staged', staged);
+      }
+    }
     function handTap() {
       if (!joined()) return;
       C.myStatus.hand = C.myStatus.hand ? null : Date.now();
