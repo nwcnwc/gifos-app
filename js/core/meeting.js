@@ -545,7 +545,7 @@
       admin: Object.freeze(watched('admin', { guestsMuted: () => allGuestsMuted(), guestsCamOff: () => allGuestsCamOff(), guestsBlocked: () => allGuestsBlocked(), guestsMayShare: () => guestsMayShare(), waitAdmitted: () => waitAdmitted })),
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder() })),
-      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
+      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
       room: Object.freeze(watched('room', { room: () => room, params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts })),
       roster: Object.freeze(watched('roster', { peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, stageViewEls: () => stageViewEls, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, tileWin: () => tileWin, vcrops: () => vcrops, reactStats: () => reactStats, faceReactRx: () => faceReactRx, faceReacts: () => faceReacts, audienceReactCounts: () => audienceReactCounts })),
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs })),
@@ -1220,7 +1220,10 @@
     // (capClosed), an ask that was still open when it ended is closed the
     // moment it lands and refused: nothing opens a device after Leave.
     const capTracks = new Set();
-    let capClosed = false;
+    // NO_MEDIA: A SESSION WITH NO MEDIA ROLE NEVER OPENS A DEVICE. A hidden session a Home tab keeps (the bellman in my
+    // personal room, an invite's knock, a listening data door) joins with media:false (or listen): no camera or microphone
+    // is asked for, not even the silent held mic, so the browser never shows a device in use, and it never floats.
+    let capClosed = false, NO_MEDIA = false;
     let subsRefused = null;   // {limit, at, n, t, tick} while this page stands at a full door (subsFull): n its refused knocks so far, t the timer of its next knock (or of the knock under way), tick the mesh tick in ms; read by updateStatus, so declared up here
     let subsRightTk = null;   // {ticketJson, sig}: this browser's own meeting right for this meeting, as the meeting service reads it (subsRightRefresh); read by the joining connection's own parameters, so declared up here
     let subsRightSaid = '';   // the right last shown to the service, so a renewal is shown once
@@ -1242,6 +1245,7 @@
         const ask = md[fn];
         if (typeof ask !== 'function') continue;
         const wrapped = function () {
+          if (NO_MEDIA) { const err = new Error('This session has no media.'); err.name = 'NotAllowedError'; return Promise.reject(err); }
           return Promise.resolve(ask.apply(md, arguments)).then((s) => {
             const ts = s && typeof s.getTracks === 'function' ? s.getTracks() : [];
             if (capClosed) {
@@ -15044,6 +15048,7 @@
               return new MediaStream([track]);
             } catch (e) { return null; }
           };
+          if (NO_MEDIA) { localStream = null; return; }   // no media role (the bellman, a knock, a listening door): nothing is opened
           let assistantBoot = params.get('bot') === '1';
           try { assistantBoot = assistantBoot || sessionStorage.getItem('gifos_bot') === '1'; } catch (e) {}
           if (EMBED) assistantBoot = false; // a tab flag left by another gifos page never turns an embed into a bot
@@ -21804,7 +21809,7 @@
     // SESSION alive and controllable. Every call is wrapped: browsers support
     // different slices of this API and all of it is progressive enhancement.
     function updateMediaSession() {
-      const ms = navigator.mediaSession; if (!ms) return;
+      const ms = navigator.mediaSession; if (!ms || NO_MEDIA) return;   // a session with no media role is no call to the browser
       try { ms.metadata = new MediaMetadata({ title: 'GifOS Meeting', artist: participantCount() + ' here' }); } catch (e) {}
       // Safari answers these two with a promise and rejects it (seen on iOS as an unhandled rejection): both ways are caught.
       try { const r = ms.setMicrophoneActive(!myStatus.muted); if (r && r.catch) r.catch(() => {}); } catch (e) {}
@@ -23620,6 +23625,11 @@
           }
           if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, 40);
           MR_LISTEN = !!(msg && msg.listen);
+          NO_MEDIA = MR_LISTEN || !!(msg && msg.media === false);
+          if (NO_MEDIA) {   // no call controls and no auto-float for a session that never holds a device
+            const ms = navigator.mediaSession;
+            for (const a of ['enterpictureinpicture', 'togglemicrophone', 'togglecamera', 'hangup']) { try { ms.setActionHandler(a, null); } catch (e) {} }
+          }
           if (msg && msg.guest) window.__gifosNoHost = true;   // the host's own bot: a guest seat, no host powers
           capClosed = false;   // a new meeting may open devices again
           return new Promise((resolve, reject) => {
