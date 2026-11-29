@@ -8072,10 +8072,13 @@
       let added = false;
       if (localStream && carryCam) {
         const at = (0, /*()*/__M.mainAudioTrack)();
-        if (at) { p.mainA = typeof addMainTrack === 'function' ? addMainTrack(pc, at, localStream) : pc.addTrack(at, localStream); added = true; }
+        // The plan may have seated the main senders already (reconcileMain runs as soon as the link is in the plan, which
+        // can be before this channel opens): those senders are reused, never added twice. A second addTrack of one track
+        // throws, and the throw lost the channel's first negotiation: no sound or picture until the stranded-sender sweep.
+        if (at && !p.mainA) { p.mainA = typeof addMainTrack === 'function' ? addMainTrack(pc, at, localStream) : pc.addTrack(at, localStream); added = true; }
         // Send the blur-canvas track when any blur applies — never the raw camera.
         const vt = (0, /*()*/__M.sentVideoTrack)();
-        if (vt) { p.mainV = typeof addMainTrack === 'function' ? addMainTrack(pc, vt, localStream) : pc.addTrack(vt, localStream); added = true; }
+        if (vt && !p.mainV) { p.mainV = typeof addMainTrack === 'function' ? addMainTrack(pc, vt, localStream) : pc.addTrack(vt, localStream); added = true; }
         if (stageIds().includes(myId)) {
           if (p.mainA) p.mainA.replaceTrack(null).catch(() => {});
           if (p.mainV) p.mainV.replaceTrack(null).catch(() => {});
@@ -15896,7 +15899,7 @@
           // pipe's mix attaches (addAux) before that negotiation births the sound slot, as a slow box or an offer turn can order it
           const late = DEBUG_ON && turnHolds(p.id) ? +window.__pipeSlotLateMs || 0 : 0;
           if (late > 0 && (media || pipeSlotOwed(p))) { const pc0 = p.pc; setTimeout(() => { if (p.pc === pc0) renegotiate(p); }, late); }
-          else if (media || pipeSlotOwed(p)) renegotiate(p);
+          else if (media || pipeSlotOwed(p) || hasPendingTx(p)) renegotiate(p);   // senders the plan seated before the channel opened go in this first negotiation
         } catch (e) {}   // a pipe's (or standby's) sound slot: the first negotiation on this channel
         try { (0, /*()*/__M.headLinkUp)(p.id); } catch (e) {}   // the channel to my row's head is up: my sends to it go now
         try { if (linkTo(p.id)) retireBootPairs(); } catch (e) {} // a seat's own link is open: the door I came in by closes
