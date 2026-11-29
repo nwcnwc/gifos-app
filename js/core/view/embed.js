@@ -370,12 +370,47 @@
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
       names.camBtn.onclick();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
-    // the media plane opens its camera choice beside the view's camera button; this player puts it above its own
-    fn('placeDockPopover', function (el) {
-      if (!el) return;
-      var b = $('emb-cam').getBoundingClientRect();
-      el.style.right = Math.max(8, Math.round(innerWidth - b.right)) + 'px';
-      el.style.bottom = Math.max(8, Math.round(innerHeight - b.top + 6)) + 'px';
+    // A popup stays inside the visible frame: the shared placement rule (js/core/view/view.js placeDockPopover): above the
+    // control when it fits, else below, else the larger side with its height capped (it scrolls inside); sideways centred
+    // on the control and kept inside the frame. The frame is the visual viewport.
+    function placeNear(el, anchor) {
+      if (!el || !anchor || !el.getClientRects().length) return null;
+      var s = el.style;
+      s.position = 'fixed'; s.right = 'auto'; s.bottom = 'auto'; s.transform = 'none'; s.margin = '0'; s.maxHeight = ''; s.left = '0px'; s.top = '0px';
+      var vv = root.visualViewport, vl = vv ? vv.offsetLeft : 0, vt = vv ? vv.offsetTop : 0;
+      var vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight, pad = 8, gap = 8;
+      var a = anchor.getBoundingClientRect();
+      var w = Math.min(el.offsetWidth, vw - 2 * pad);
+      var want = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+      var above = Math.floor(a.top - gap - (vt + pad)), below = Math.floor(vt + vh - pad - (a.bottom + gap));
+      var side = want <= above ? 'above' : (want <= below ? 'below' : (above >= below ? 'above' : 'below'));
+      var h = Math.min(want, Math.max(0, side === 'above' ? above : below));
+      var y = Math.max(vt + pad, Math.min(vt + vh - pad - h, side === 'above' ? a.top - gap - h : a.bottom + gap));
+      var x = Math.max(vl + pad, Math.min(vl + vw - pad - w, a.left + a.width / 2 - w / 2));
+      s.maxHeight = Math.floor(h) + 'px'; s.overflowY = 'auto';
+      s.left = Math.round(x) + 'px'; s.top = Math.round(y) + 'px';
+      el.dataset.side = side;
+      return side;
+    }
+    // the media plane opens its camera choice beside the view's camera button; this player puts it by its own
+    fn('placeDockPopover', function (el, anchor) { return placeNear(el, $('emb-cam')); });
+    addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
+
+    // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
+    // The media plane makes a tile per person (makeTile) and binds that person's picture to its <video> through the one
+    // face renderer (faceApply / facePaint: blur level from the core's faceLevel). This player only gives those tiles a
+    // place to show: a strip above the bar, visible while the seat is joined. No video binding here.
+    fn('makeTile', function (id, name, isMe, headless) {
+      var tile = document.createElement('div');
+      tile.className = 'tile' + (isMe ? ' me' : ''); tile.dataset.peer = id;
+      var video = document.createElement('video'); video.autoplay = true; video.playsInline = true; if (isMe) video.muted = true;
+      var avatar = document.createElement('div'); avatar.className = 'avatar'; avatar.textContent = String((name || '?').trim()[0] || '?').toUpperCase();
+      var label = document.createElement('span'); label.className = 'name'; label.textContent = name || '…';
+      var chips = document.createElement('div'); chips.className = 'chips';
+      var cap = document.createElement('div'); cap.className = 'cap';
+      tile.appendChild(video); tile.appendChild(avatar); tile.appendChild(label);
+      if (!headless) $('emb-tiles').appendChild(tile);
+      return { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') };
     });
     function handTap() {
       if (!joined()) return;
