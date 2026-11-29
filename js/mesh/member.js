@@ -14,7 +14,9 @@
   const req = (f, g) => (isNode ? require(f) : GifOS[g]);
   const seatM = req('./seat.js', 'meshSeat');
   const C_ = req('./consts.js', 'meshConsts');
+  const topo = req('./topo.js', 'meshTopo');
   const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_CELL, MW_SILENT, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { unckey: unck } = topo;
   const K = C_.consts;
 
   Seat.unit('mesh_member.inc', {
@@ -74,6 +76,7 @@
       for (const [k, v] of this.mHeard) this.mHeard.set(k, v - n);
       for (const [k, v] of this.mSince) this.mSince.set(k, v - n);
       for (const [k, v] of this.mAt) this.mAt.set(k, v - n);
+      for (const [k, v] of this.mCellAt) this.mCellAt.set(k, v - n);
     },
 
     // C++: mesh_member.inc:Seat::mState
@@ -82,7 +85,15 @@
       let why = -1;
       if (this.vban.size && this.kBanned(x)) { why = MW_KICK; return { st: MS_GONE, why }; }
       { const w = this.mWhy.get(x); if (w !== undefined) { why = w; return { st: MS_GONE, why }; } }
-      if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) { why = MW_CELL; return { st: MS_LIVE, why }; }   // a cell of my view I am not linked to: the Seat vouches
+      if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) {   // a cell of my view I am not linked to: the fold vouches (M.3 fold[x])
+        const fold = this.mFoldAt(x, k);
+        if (!fold.ok) { why = MW_CELL; return { st: MS_LIVE, why }; }   // no table of mine carries k's report (a cross-section cell): its ledger and lease vouch, the cell verdict's to fix
+        let hh = fold.fa; { const h = this.mHeard.get(x); if (h !== undefined && h > hh) hh = h; } { const c = this.mCellAt.get(x); if (c !== undefined && c > hh) hh = c; }
+        let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
+        if (this.TICK - fl <= K.MEMBER_LIVE_T) { why = MW_CELL; return { st: MS_LIVE, why }; }
+        if (this.TICK - fl <= K.DIG_TTL) return { st: MS_LATE, why };   // its report is late in my table
+        why = MW_SILENT; return { st: MS_GONE, why };   // the fold no longer carries x (its report is past DIG_TTL): no chain of reports says x is there
+      }
       const lk = inOcc ? this.live.get(k) : undefined;
       const h = this.mHeard.get(x);
       if (h === undefined && lk === undefined) return { st: 0, why };   // no evidence and no cell: not a member of my view
@@ -91,6 +102,21 @@
       if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why };
       if (inOcc) return { st: MS_LATE, why };
       why = MW_SILENT; return { st: MS_GONE, why };
+    },
+
+    // M.3 fold[x]: does a digest table of mine carry cell k's report (Section 1 cells in my S1 table when I sit in Section 1; my row-mates'
+    // subtree reports when I head a deep row or stand in for its head)? fa: the tick (my clock) of the newest such report x itself wrote, -1 if none.
+    // C++: mesh_member.inc:Seat::mFoldAt
+    // The C++ out-parameter fa is returned with the bool.
+    mFoldAt(x, k) {
+      let fa = -1; if (!this.hasCoord) return { ok: false, fa };
+      const c = unck(k); let t = null;
+      if (this.coord.pc === 0 && c.pc === 0) t = this.s1tab;
+      else if (this.coord.pc !== 0 && c.pc === this.coord.pc && c.r === this.coord.r) t = this.coord.i === 0 ? this.rowKids : this.siKids;
+      if (!t) return { ok: false, fa };
+      if (t === this.siKids && this.siKids.size === 0) return { ok: false, fa };   // I do not stand in for my head: my row-mates report to it, not to me
+      const it = t.get(k); if (it !== undefined && it.at >= 0 && it.by === x) fa = this.TICK - (this.LT() - it.rx);
+      return { ok: true, fa };
     },
 
     // C++: mesh_member.inc:Seat::memberTick
@@ -104,6 +130,7 @@
         const inn = at.has(x); const cell = inn ? at.get(x) : 0;
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
         { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); } }   // a word outlives the lease only while my view still names x
+        if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); }   // fold[x]: a cell first seen now has had no time to report
         if (inn) { if (this.mWhy.has(x)) { const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0); if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l); } }   // a newer stay: x heard first-hand in a cell of my view after its word
         const r = this.mState(x, inn, cell);
         const was = this.mSt.has(x) ? this.mSt.get(x) : 0;
