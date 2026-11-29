@@ -1347,7 +1347,7 @@
       row.hidden = false;
       var dbgUrl = '';
       // The embed's record is a small ring: the newest few sessions, a few MB. Set before the recorder's first batch.
-      try { var D0 = C.model.net.DLOG(), s0 = C.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS }); } catch (e) {}
+      try { var D0 = C.model.net.DLOG(), s0 = C.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS, surface: 'embed' }); } catch (e) {}
       var clr = $('emb-debug-clear'), cfm = $('emb-debug-confirm');
       var askClear = function (on) { if (cfm) cfm.hidden = !on; if (clr) clr.hidden = !!on; };
       if (clr) clr.onclick = function () { askClear(true); };
@@ -1364,7 +1364,7 @@
         if (!D || !store) { note.textContent = ' ' + tr('dbgNone', 'No debug log on this device.'); return; }
         btn.disabled = true; note.textContent = '';
         Promise.resolve().then(function () { try { if (C.model.net.dlogRec() && C.model.net.dlogRec().live()) return C.model.net.dlogRec().flush(true); } catch (e) {} })
-          .then(function () { var ver = ''; try { ver = String(window.GIFOS_VERSION || 'edge') + ' build ' + String(window.GIFOS_BUILD || 0) + ' (embed)'; } catch (e) {} return store.exportParts({ ver: ver, ua: navigator.userAgent }, { last: D.EMBED_EXPORT_SESSIONS || 2 }); })
+          .then(function () { var ver = ''; try { ver = String(window.GIFOS_VERSION || 'edge') + ' build ' + String(window.GIFOS_BUILD || 0) + ' (embed)'; } catch (e) {} return store.exportParts({ ver: ver, ua: navigator.userAgent }, { last: D.EMBED_EXPORT_SESSIONS || 2, surface: 'embed' }); })
           .then(function (parts) { return new Blob(parts).text(); })
           .then(function (text) {
             text = text.replace(SECRET, '"$1":"-"');
