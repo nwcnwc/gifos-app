@@ -7,7 +7,8 @@
       "headline": "Calls connect faster",
       "features": [],
       "fixes": [
-        "A call between two people now connects faster: you hear and see each other about half a second sooner, and the call grows into a group without a gap."
+        "A call between two people now connects faster: you hear and see each other about half a second sooner, and the call grows into a group without a gap.",
+        "In the welcome room, guests are muted until they are brought on Stage."
       ]
     },
     {
