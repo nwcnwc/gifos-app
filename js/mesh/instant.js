@@ -153,7 +153,7 @@
       for (const a of this.l31Acc.values()) if (a.q !== nc && !a.left && this.TICK - a.at <= K.L31_REC_HOLD) return false;
       if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && g !== nc && !this.l315Id(g)) return false;
-      if (this.f.fabricMyDoors(this.id) > 1) return false;   // PAIR.3: my door holds one seeker (a crowd at the door is no call)
+      if (!this.f.fabricDoors() || this.f.fabricMyDoors(this.id) > 1) return false;   // PAIR.3: my door holds one seeker (a crowd at the door is no call)
       return true;
     },
 
