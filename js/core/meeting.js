@@ -5559,7 +5559,7 @@
         clog('lg-rejoin');
         startMesh();
         setTimeout(() => { try { (0, /*()*/__V.lgNote)(false); } catch (e) {} }, 30000);
-      }, 20000);
+      }, 20000);   // the view's two waits, moved here unchanged (L29.4; timings-bare: view -2, core +2)
     }
     // test hook (view handPeerForTest): a joined peer by name whose fresh status carries st, a member as the core holds one
     function seedTestMember(id, name, st) {
