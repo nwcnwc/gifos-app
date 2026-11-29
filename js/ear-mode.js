@@ -11,7 +11,7 @@
  * The web has no proximity sensor (no ProximitySensor / deviceproximity in Chrome or Safari), so the screen
  * can't wake when the phone leaves the ear: the hold is the wake. Inside the GifOS Meet app the shell has the sensor: the page
  * tells it {cmd:'ear', on} and the shell turns the screen off at the ear and on away from it (no cover: the system does it).
- * iPhone Safari has no stable earpiece route (WebKit puts a Receiver pick back on the speaker), so this never starts there.
+ * On an iPhone the earpiece is the 'Receiver' speaker choice; Ear mode follows it the same way.
  */
 (function () {
   'use strict';
