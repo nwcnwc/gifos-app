@@ -376,7 +376,7 @@
     };
     const makeUrl = () => {
       const extra = opts.urlParams ? String(opts.urlParams() || '') : '';
-      return relayBase + '/s/' + opts.sid
+      return relayBase + '/s/' + encodeURIComponent(opts.sid)   // a room name may hold spaces, ? # % and more: the path segment is percent-encoded, the relay decodes it
         + '?role=mesh&pv=' + WIRE_VERSION + '&token=' + encodeURIComponent(opts.tok || '')
         + '&peer=' + encodeURIComponent(peer)
         + '&gk=' + encodeURIComponent(gkStr()) + (hadAtConnect() ? '&had=1' : '')

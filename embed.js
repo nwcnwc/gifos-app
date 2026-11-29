@@ -30,10 +30,14 @@
   var raw = String(s.getAttribute('data-room') || '').trim();
   var ver = String(s.getAttribute('data-verifier') || '').trim();
   // A whole viewer link in data-room: /cast#room=ROOM&v=VERIFIER, or /cast/ROOM/VERIFIER.
-  var link = raw.match(/\/cast\/([a-z0-9-]{1,64})(?:\/([a-f0-9]{16,64}))?\/?(?:[?#].*)?$/i)
-    || raw.match(/\/cast\/?#(?:.*&)?room=([a-z0-9-]{1,64})(?:&(?:.*&)?v=([a-f0-9]{16,64}))?(?:&.*)?$/i);
-  if (link) { raw = link[1]; ver = ver || link[2] || ''; }
-  var m = /^[a-z0-9-]{1,64}$/i.test(raw) ? [raw, raw, ver] : null;
+  // THE ROOM-NAME RULE is js/core/link.js and lives only there: this script (it runs on other people's pages) cuts the name
+  // out of a pasted link, percent-decoding it, and hands it to the player, whose own page reads it with that module and
+  // shows "name" when it is no room.
+  function dec(x) { try { return decodeURIComponent(x); } catch (e) { return x; } }
+  var link = raw.match(/\/cast\/([^\/?#]+)(?:\/([a-f0-9]{16,64}))?\/?(?:[?#].*)?$/i)
+    || raw.match(/\/cast\/?#(?:.*&)?room=([^&]+)(?:&(?:.*&)?v=([a-f0-9]{16,64}))?(?:&.*)?$/i);
+  if (link) { raw = dec(link[1]); ver = ver || link[2] || ''; }
+  var m = raw ? [raw, raw, ver] : null;
   var origin = 'https://gifos.app';
   try { origin = new URL(s.src, location.href).origin; } catch (e) {}
   var box = document.createElement('div');
@@ -52,7 +56,7 @@
   var controlsQs = controlsAttr == null ? '' : '&controls=' + String(controlsAttr).toLowerCase().replace(/[^a-z,]/g, '');
   // No verifier is an open-floor room: the player decides live whether it is hosted (one place for that rule).
   var debugQs = /^(1|on|true)$/i.test(String(s.getAttribute('data-debug') || '')) ? '&debug=1' : '';
-  var hash = '#room=' + m[1] + (m[2] ? '&v=' + m[2].toLowerCase() : '')
+  var hash = '#room=' + encodeURIComponent(m[1]) + (m[2] ? '&v=' + m[2].toLowerCase() : '')
     + (title ? '&title=' + encodeURIComponent(title) : '') + controlsQs + debugQs;
   var f = document.createElement('iframe');
   f.src = origin + '/embed' + hash;
