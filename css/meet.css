@@ -1932,7 +1932,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   #call-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-white); margin-right: 8px; }
   /* LIVE is the Broadcast skin (one host live on the Stage). A regular
      meeting does not wear it. Record stays on the call. */
-  body:not(.broadcast) #call-live { display: none !important; }
+  body:not(.broadcast) #call-live, #call-live[hidden] { display: none !important; }
   /* Record is a small, quiet control: a hollow dot and the word, no
      outline, the tap target still 44px. It turns red only while recording. */
   #call-rec {
