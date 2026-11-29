@@ -309,9 +309,9 @@
   // What a widget's place shows while its content is on the way: its name and "Loading…", at its size, in the look's colours.
   function loadingBox(el, w, c) {
     const k = K(), box = doc.createElement('div'), t = wName(w) || w.appName;
-    box.className = 'hv-w-load'; box.setAttribute('role', 'status');
+    box.className = 'hv-w-load'; if (!c.still) box.setAttribute('role', 'status');
     box.style.minHeight = Math.round(HEIGHT[c.size][2] * rem()) + 'px';
-    box.innerHTML = (t ? '<b>' + k.esc(t) + '</b>' : '') + '<span>' + k.esc(k.W.loading) + '</span>';
+    box.innerHTML = (t ? '<b>' + k.esc(t) + '</b>' : '') + (c.still ? '' : '<span>' + k.esc(k.W.loading) + '</span>');
     // CLOCKFAST: Clock and Calendar's own content is only a date and a time, so the page draws it at once; the real widget
     // replaces it when its GIF is installed and its frame has loaded (a first visit, ~11 s on a slow phone).
     const key = w.key || (w.appId + '/' + w.id), cp = (key === 'clock/now' || key === 'calendar/today' || key === 'calendar/month') && k.clockParts ? k.clockParts() : null;
@@ -328,7 +328,7 @@
     const k = K();
     if (w.locked) { el.innerHTML = '<button type="button" class="hv-row" data-act="w-open:' + k.esc(w.key) + '"><span class="hv-row-t"><b>' + k.esc(w.appName) + '</b><span>' + k.esc(k.W.locked) + '</span></span></button>'; return; }
     const box = loadingBox(el, w, c);
-    if (w.pending) return;   // the catalog does not know it yet: the confirmed catalog paints it again
+    if (w.pending || c.still) return;   // still: a look picker's preview is drawn, never a live sandboxed frame (PICKERFAST)   // the catalog does not know it yet: the confirmed catalog paints it again
     guardPage();
     const fr = doc.createElement('iframe');
     fr.className = 'hv-w-frame'; fr.setAttribute('sandbox', 'allow-scripts'); fr.title = wName(w) + ' · ' + w.appName; fr.setAttribute('allowtransparency', 'true');
@@ -392,7 +392,7 @@
   function noteItems() { const H = K().hook(); if (H && itemsSigOf(H) !== scannedSig) rescan(); }
   function mount(rootEl, def, ctx) {
     snap();
-    noteItems();
+    if (!ctx.still) noteItems();   // a still preview never starts a scan
     const preview = !!ctx.preview, slots = Array.from(rootEl.querySelectorAll('.hv-slot[data-slot]'));
     if (ed && !preview && ed.id !== def.id) { const bar = doc.getElementById('hv-edit-bar'); if (bar) bar.remove(); doc.body.classList.remove('hv-editing-on'); ed = null; }   // another look now
     const edit = !preview && !!ed;
@@ -404,7 +404,7 @@
       resolve(def, name).forEach((x) => {
         const el = doc.createElement('section'); el.className = 'hv-w hv-w-' + x.size + (x.w.bare ? ' bare' : ''); el.dataset.w = x.w.key; el.dataset.size = x.size;
         sEl.appendChild(el);
-        const c = { size: x.size, look: def.id, flavor: def.flavor || 'calm', data: ctx.data, preview };
+        const c = { size: x.size, look: def.id, flavor: def.flavor || 'calm', data: ctx.data, preview, still: !!ctx.still };
         el._c = c; el._w = x.w; el._edit = edit;
         if (x.w.system) drawSystem(el, x.w, c); else mountFrame(el, x.w, c, rootEl);
         if (edit) dress(el, x, def, name);
@@ -717,7 +717,7 @@
     if (ed && !doc.querySelector('.hv-pop-bg')) exit();   // a sheet open: Escape closes the sheet first (home-view.js)
   });
 
-  // ---- the "+" sheet: the widgets that fit this place, each drawn small, live ---------------------------------------------
+  // ---- the "+" sheet: the widgets that fit this place, each drawn small, still (no live frame until it is added) ---------------------------------------------
   function addSheet(def, name) {
     const k = K(), W = k.W, list = fitting(def, name), slot = def.slots[name];
     k.popup(k.T('addTitle', { n: slotNo(def, name) }), (body) => {
@@ -729,7 +729,7 @@
         b.setAttribute('aria-label', k.T('addW', { name: nameOf(w), app: w.appName }));
         g.appendChild(b);
         const box = b.firstChild, el = doc.createElement('section'); box.inert = true; el.className = 'hv-w hv-w-' + size + (w.bare ? ' bare' : ''); box.appendChild(el);
-        const c = { size, look: def.id, flavor: def.flavor || 'calm', data: k.data(), preview: true }; el._c = c; el._w = w;
+        const c = { size, look: def.id, flavor: def.flavor || 'calm', data: k.data(), preview: true, still: true }; el._c = c; el._w = w;
         if (w.system) drawSystem(el, w, c); else mountFrame(el, w, c, box);
       });
       const f = doc.createElement('p'); f.className = 'hv-quiet'; f.textContent = W.widgetsFoot; body.appendChild(f);
