@@ -164,6 +164,8 @@ body[data-hv="orbit"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .o-halo { position: absolute; left: 50%; top: 0; width: clamp(4.6rem, 22cqmin, 7rem); aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); border: 2px solid rgba(124,244,255,.6); animation: hv-halo 2.8s ease-out infinite; pointer-events: none; }
 .o-core-t { position: absolute; top: 100%; margin-top: -.9rem; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; border-radius: 99rem; font-size: .82rem; font-weight: 700; color: var(--h-on);
   background: linear-gradient(135deg, var(--h-acc), var(--h-acc2)); white-space: nowrap; }
+/* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */
+.hv-editing .o-bar { display: none; }
 .o-bar { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 3; width: min(32rem, calc(100% - 1.6rem)); display: flex; gap: .5rem; align-items: center; animation: hv-up .6s .15s cubic-bezier(.2,1.1,.3,1) both; }
 .o-bar .hv-join { flex: 1 1 0; min-width: 0; }
 .hv-orbit .o-apps { min-height: 3.3rem; background: var(--h-solid); }
