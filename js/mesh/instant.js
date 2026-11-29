@@ -145,7 +145,7 @@
 
     // C++: mesh_instant.inc:Seat::l31Alone
     // PAIR.1/PAIR.2: the seat that is the whole room places at its door and commits at once (no other seat, no other
-    // vouch, no rival record, a fresh door list naming nobody else).
+    // vouch, no rival record, a fresh door list naming nobody else, PAIR.3 one seeker at my door).
     l31Alone(nc) {
       if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return false;
       for (const v of this.occ.values()) if (v !== this.id) return false;
@@ -153,6 +153,7 @@
       for (const a of this.l31Acc.values()) if (a.q !== nc && !a.left && this.TICK - a.at <= K.L31_REC_HOLD) return false;
       if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && g !== nc && !this.l315Id(g)) return false;
+      if (this.f.fabricMyDoors(this.id) > 1) return false;   // PAIR.3: my door holds one seeker (a crowd at the door is no call)
       return true;
     },
 
