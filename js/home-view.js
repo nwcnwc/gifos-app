@@ -332,30 +332,37 @@
       const g = doc.createElement('div'); g.className = 'hv-prev-icons'; apps(null).slice(0, phone ? 16 : 28).forEach((it) => g.appendChild(appTile(it))); el.appendChild(g);
       return;
     }
-    needLook(id).then((def) => {
+    Promise.all([needLook(id), needRooms()]).then((r) => {
+      const def = r[0];
       if (!def || !box.isConnected) return;
       el.className = 'hv hv-prev hv-' + id;
       const d = state.data || data();
       def.paint(el, d, api);
-      if (HW()) HW().mount(el, def, { data: d, preview: true });
+      if (HW()) HW().mount(el, def, { data: d, preview: true, still: true });   // from the kept catalog; app widgets as sized frames, no live iframes, no scan
       if (def.after) def.after(el, api);
     });
   }
+  // PICKERFAST: opens at once, drawn from what is already here. Nothing waits on the catalog scan; each card is sized
+  // before its look file arrives, and the looks load in parallel.
   function pick() {
     const first = !chosen();
     lsSet(NUDGE, '1'); { const n = doc.getElementById('hv-nudge'); if (n) n.remove(); doc.body.classList.remove('hv-nudging'); }
-    Promise.all([needWords(), needRooms(), HW() ? HW().ready() : null]).then(() => {
-      popup(first ? W.pickFirst : W.pickTitle, (body) => {
-        const cur = current();
-        body.innerHTML = '<p class="hv-quiet">' + esc(first ? W.pickFirstNote : W.pickNote) + '</p><div class="hv-picks">' +
-          ['classic'].concat(LOOK_IDS).map((id) => '<button type="button" class="hv-pick' + (id === cur && !first ? ' on' : '') + '" data-act="view:' + id + '" data-look="' + id + '" aria-pressed="' + (id === cur && !first) + '">' +
-            '<span data-prev="' + id + '"></span><span class="hv-pick-t"><b>' + esc(lookName(id)) + '</b><span></span></span></button>').join('') + '</div>' +
-          '<p class="hv-quiet">' + esc(W.pickFoot) + '</p>';
-        body.querySelectorAll('[data-prev]').forEach((n) => preview(n, n.dataset.prev));
-        const subs = () => body.querySelectorAll('.hv-pick').forEach((b) => { const id = b.dataset.look; b.querySelector('.hv-pick-t b').textContent = lookName(id); b.querySelector('.hv-pick-t span').textContent = id === 'classic' ? W['look.classic.sub'] : lookSub(id); });
-        subs(); needAllLooks().then(subs);
-      }, 'pick');
-    });
+    LOOK_IDS.forEach(needLook); needRooms();
+    popup(first ? W.pickFirst : W.pickTitle, (body) => {
+      const cur = current();
+      const fill = () => {
+        body.querySelectorAll('.hv-pick').forEach((b) => { const id = b.dataset.look; b.querySelector('.hv-pick-t b').textContent = lookName(id); b.querySelector('.hv-pick-t span').textContent = id === 'classic' ? W['look.classic.sub'] : lookSub(id); });
+        const note = body.querySelector('.hv-quiet'); if (note) note.textContent = first ? W.pickFirstNote : W.pickNote;
+        const foot = body.querySelector('.hv-quiet:last-child'); if (foot) foot.textContent = W.pickFoot;
+        if (popEl) { const h = popEl.querySelector('h2'); if (h) h.textContent = first ? W.pickFirst : W.pickTitle; }
+      };
+      body.innerHTML = '<p class="hv-quiet">' + esc(first ? W.pickFirstNote : W.pickNote) + '</p><div class="hv-picks">' +
+        ['classic'].concat(LOOK_IDS).map((id) => '<button type="button" class="hv-pick' + (id === cur && !first ? ' on' : '') + '" data-act="view:' + id + '" data-look="' + id + '" aria-pressed="' + (id === cur && !first) + '">' +
+          '<span data-prev="' + id + '"></span><span class="hv-pick-t"><b>' + esc(lookName(id)) + '</b><span></span></span></button>').join('') + '</div>' +
+        '<p class="hv-quiet">' + esc(W.pickFoot) + '</p>';
+      body.querySelectorAll('[data-prev]').forEach((n) => preview(n, n.dataset.prev));   // each sized at once; filled as its look arrives
+      fill(); needWords().then(fill); needAllLooks().then(fill);
+    }, 'pick');
   }
 
   // ---- what a look may use ----------------------------------------------------------------------------------------------

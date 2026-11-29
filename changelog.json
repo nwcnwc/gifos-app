@@ -2,6 +2,15 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.86",
+      "date": "2026-11-28",
+      "headline": "The look picker and Add widget open at once",
+      "features": [],
+      "fixes": [
+        "The Home look picker and the + Add widget sheet now open instantly, even the first time; previews are drawn small instead of waiting for every widget to load."
+      ]
+    },
+    {
       "version": "0.9.28.85",
       "date": "2026-11-28",
       "headline": "Calls connect faster",
