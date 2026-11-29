@@ -134,13 +134,14 @@
     // host was here and left. This view keeps no clock on the room: it paints the answer. holdLine: a line that speaks for itself
     // while the host is here (a password, or the broadcast's own schedule line: "has not started" is not said while the host's
     // picture is still on its way).
-    var ended = false;
+    var ended = false, leftNow = false;
     function verdict() {
       if (why !== 'ok') return 'room';
       var holdLine = !!(C.pwBlocked || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
       var v = { know: 'connecting', ended: false };
       try { v = C.model.members.embed(holdLine) || v; } catch (e) {}
       ended = !!v.ended;
+      leftNow = !!v.left;
       return v.know;
     }
     // ---- the full door: "Viewer limit reached", the Unlimited upsell and the $1 pass -------------------------------
@@ -432,18 +433,16 @@
         ul.appendChild(li);
       });
     }
-    var unhostedAt = 0;
     function paintSeat() {
       var offer = expandOffered(), inn = offer && joined();
       document.body.classList.toggle('emb-joined', inn);
-      $('emb-join').hidden = !(offer && !inn && hostedNow() && $('emb-join-card').hidden);
+      $('emb-join').hidden = !(offer && !inn && roomHosted() && $('emb-join-card').hidden);
       $('emb-seat').hidden = !inn;
       // The player plays only while the room is hosted: a meeting that loses its host for good sends a joined seat back to
       // the card (the same seat, a viewer again), as it does every viewer.
-      if (inn && !hostedNow()) { if (!unhostedAt) unhostedAt = Date.now(); else if (Date.now() - unhostedAt > GifOS.timings.EMBED_SYNC_MS) { unhostedAt = 0; leaveNow(); return; } }
-      else unhostedAt = 0;
+      if (inn) { verdict(); if (leftNow) { leaveNow(); return; } }
       if (!inn) {
-        if (!$('emb-join-card').hidden && !(offer && hostedNow())) $('emb-join-card').hidden = true;
+        if (!$('emb-join-card').hidden && !(offer && roomHosted())) $('emb-join-card').hidden = true;
         $('emb-dev-card').hidden = true;
         if (panel === 'people') setPanel(null);
         return;
@@ -1388,7 +1387,7 @@
     $('emb-tr-shots').onchange = function () { lsSet(TR_SHOTS_KEY, this.checked ? 'on' : 'off'); armShots(); trSig = ''; renderTrPanel(); };
     armShots();
     $('emb-react').onclick = function () { setPanel(panel === 'react' ? null : 'react'); };
-    $('emb-join').onclick = function () { if (expandOffered() && hostedNow()) showJoinCard(true); };
+    $('emb-join').onclick = function () { if (expandOffered() && roomHosted()) showJoinCard(true); };
     $('emb-join-later').onclick = function () { showJoinCard(false); };
     $('emb-join-card').onsubmit = function (e) { e.preventDefault(); joinNow(); };
     $('emb-leave').onclick = leaveNow;

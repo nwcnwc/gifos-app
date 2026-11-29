@@ -12526,12 +12526,13 @@
     // EMBED_* windows are this page's own connection wording; the host's presence is embedHosted's (the member state).
     //   holdLine: the embed shows a line that speaks for itself while the host is here (a password, a schedule line)
     const embedT0 = Date.now();
-    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0;
+    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0, embedUnhostedAt = 0;
     const embedVerdict = (holdLine) => {
       const now = Date.now(), T = GifOS.timings, hosted = !!embedHosted();
       let es = { settled: false, relay: true, everUp: true, offline: false };
       try { es = embedState(); } catch (e) {}
       if (hosted) { embedHostedEver = true; if (!embedHostedAt) embedHostedAt = now; } else embedHostedAt = 0;
+      if (hosted) embedUnhostedAt = 0; else if (!embedUnhostedAt) embedUnhostedAt = now;
       if (es.relay) embedRelayDownAt = 0; else if (!embedRelayDownAt) embedRelayDownAt = now;
       if (es.settled && !embedSettledAt) embedSettledAt = now;
       const know = es.offline ? 'offline'
@@ -12540,7 +12541,8 @@
         : embedHostedEver ? 'room'   // we were connected and the host left
         : es.settled ? (now - embedSettledAt >= T.EMBED_SYNC_MS ? 'room' : 'connecting')
         : now - embedT0 >= T.EMBED_STUCK_MS ? 'noconn' : 'connecting';
-      return { hosted, know, ended: !hosted && embedHostedEver };
+      // left: the room has had no host for EMBED_SYNC_MS: a joined embed seat goes back to the card (the view paints it)
+      return { hosted, know, ended: !hosted && embedHostedEver, left: !hosted && now - embedUnhostedAt > T.EMBED_SYNC_MS };
     };
     // Broadcast host auto-step. bcStageWant stays up until we step up or the
     // 30s timer gives up. adoptAdmKey and the S4 identity each call in; the
