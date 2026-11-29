@@ -69,7 +69,7 @@
       var st = me();
       try { out.push({ id: C.myId, name: C.myName() || T('whoYou', 'You'), me: true, muted: !!st.muted }); seen.add(C.myId); } catch (e) {}
       var ids = [];
-      try { ids = Array.from(C.rosterIds || []); } catch (e) {}
+      try { ids = Array.from(C.model.members.ids() || []); } catch (e) {}
       try { C.peers.forEach(function (p, id) { ids.push(id); }); } catch (e) {}
       ids.forEach(function (id) {
         if (!id || seen.has(id)) return;
@@ -443,8 +443,7 @@
       }
       if (now - appWaitSince < GifOS.timings.APP_WAIT_SAY_MS) return;
       var spin = appWaitEl.querySelector('.jv-spin'); if (spin) spin.remove();
-      var others = 0;
-      C.model.roster.statusOf().forEach(function (st, pid) { if (String(pid) !== String(C.model.me.myId())) others++; });
+      var others = C.model.members.others();
       if (appWaitEl.dataset.said === String(others)) return;
       appWaitEl.dataset.said = String(others);
       if (others > 0) {
