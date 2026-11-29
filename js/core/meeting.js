@@ -22195,7 +22195,10 @@
     yield 3064;
     // The meeting a subscription ticket names: the room's relay session (a one-way hash of the room code), the same
     // room the relay's TURN vouches name, so the TURN Worker can check a paid ask's ticket against its vouches.
-    const subsMeetId = () => sessId || roomKey();
+    // ONE place tag per room (name.verifier, deterministic from the first tick). It used to be sessId once the relay answered and
+    // roomKey() before: a pass joined as one string, then currentPassTicket/roomOrder asked with the other, so the pay Worker saw
+    // two places of one key evicting each other and burned the 4/h eviction budget (Meeting Bot lost Clear Stage, 11-29).
+    const subsMeetId = () => roomKey();
     // The room's plan, verified once per order: undefined while it is being
     // checked, null when none is valid. It is checked ahead of any knock (the
     // timer below), so a door does not meet its first knock with no answer.
