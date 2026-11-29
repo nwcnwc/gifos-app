@@ -1193,7 +1193,7 @@
       const TICK = this.TICK, id = this.id;
       if (!this.f.fabricDoors() || this.state !== 1) return false;
       const tgt = this.gateway; if (tgt < 0) return false;
-      if (this.lastReach >= this.retryAt || this.oldCell || this.entryTerm()) return false;
+      if (this.lastReach >= this.retryAt || this.entryTerm()) return false;
       if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; this.l53Asked.push(tgt); }   // the stall counts from the tick I saw this round (retryAt may be backdated to hurry a retry)
       if (TICK - this.l53HedgeAt < K.FHOP_DOOR_STALL) return false;
       const asked = (x) => this.l53Asked.includes(x);

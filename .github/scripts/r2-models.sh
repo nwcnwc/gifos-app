@@ -47,6 +47,7 @@ BUCKET="${MODELS_BUCKET:-gifos-models}"
 DOMAIN="${MODELS_DOMAIN:-models.gifos.app}"
 ZONE_NAME="${ZONE_NAME:-gifos.app}"
 ORIGINS="${MODELS_ORIGINS:-https://gifos.app https://gifos.tv}"   # gifos.tv too: a deploy that set only gifos.app would undo the rule the thumbnail check needs (2026-11-28)
+MAX_UPLOAD=314572800   # 300 MiB: the most wrangler r2 object put takes in one file
 CACHE_CONTROL='public, max-age=31536000, immutable'
 CONTENT_TYPE='application/octet-stream'
 RULE_REF='gifos_models_edge_cache'
@@ -129,7 +130,15 @@ if [ -f "$VIDEO_LIST" ]; then
 $(python3 -I -c 'import json,sys
 def walk(o):
     if isinstance(o, dict):
-        if "key" in o and "sha256" in o and "src" in o: print(o["key"], o["sha256"], o["bytes"], o["src"]); return
+        if "key" in o and "sha256" in o and "src" in o:
+            if "parts" in o:
+                # a model over the host upload limit: only its parts are uploaded, cut from the whole file (split:<offset>:<whole sha256>:<whole source>)
+                at = 0
+                for p in o["parts"]:
+                    print(p["key"], p["sha256"], p["bytes"], "split:%d:%s:%s" % (at, o["sha256"], o["src"])); at += p["bytes"]
+                if at != o["bytes"]: sys.exit("parts of %s do not add up" % o["key"])
+            else: print(o["key"], o["sha256"], o["bytes"], o["src"])
+            return
         for v in o.values(): walk(v)
     elif isinstance(o, list):
         for v in o: walk(v)
@@ -137,7 +146,9 @@ walk(json.load(open(sys.argv[1])))' "$VIDEO_LIST")"
 fi
 while read -r key sha _bytes src; do
   case "$key" in */"$sha"/*) ;; *) die "key $key does not hold its sha256" ;; esac
-  case "$src" in https://*|ondevice) ;; *) die "source of $key is not https" ;; esac
+  case "$src" in https://*|ondevice|split:[0-9]*:*:https://*) ;; *) die "source of $key is not https" ;; esac
+  # The host takes at most 300 MiB a file (wrangler r2 object put): a bigger file must be published as parts in its catalog.
+  [ "$_bytes" -le "$MAX_UPLOAD" ] || die "$key is $_bytes bytes, over the $MAX_UPLOAD upload limit: publish it as parts (video.json file.parts)"
 done <<< "$MODELS"
 say "$(printf '%s\n' "$MODELS" | grep -c .) files for $DOMAIN (bucket $BUCKET):"
 printf '%s\n' "$MODELS" | awk '{ printf "  %s  %.1f MB\n", $1, $3/1e6 }'
@@ -239,6 +250,17 @@ while read -r key sha bytes src; do
   if [ "$src" = ondevice ]; then
     f="$WORK/ondevice/out/$key"
     [ -f "$f" ] || node "$ONDEVICE_TOOL" fetch "$WORK/ondevice" >/dev/null
+  elif [ "${src#split:}" != "$src" ]; then
+    # a part of a model published whole at its source: fetch the whole once (checked against its own sha256), cut the part
+    IFS=: read -r _s off wsha wsrc <<< "$src"
+    w="$WORK/files/$wsha"
+    if [ ! -f "$w" ] || [ "$(sha256sum "$w" | cut -d' ' -f1)" != "$wsha" ]; then
+      curl -fsSL --retry 3 --connect-timeout 20 --max-time 1800 -o "$w.part" "$wsrc"
+      mv "$w.part" "$w"
+    fi
+    [ "$(sha256sum "$w" | cut -d' ' -f1)" = "$wsha" ] || { rm -f "$w"; die "$wsrc does not match its pin; nothing uploaded"; }
+    # dd, not tail | head: head closing the pipe kills tail with SIGPIPE, and pipefail then fails the whole step (run 46189049215)
+    dd if="$w" of="$f" bs=1M iflag=skip_bytes,count_bytes skip="$off" count="$bytes" status=none
   elif [ ! -f "$f" ] || [ "$(sha256sum "$f" | cut -d' ' -f1)" != "$sha" ]; then
     curl -fsSL --retry 3 --connect-timeout 20 --max-time 1200 -o "$f.part" "$src"
     mv "$f.part" "$f"

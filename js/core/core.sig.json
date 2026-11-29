@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.78",
+ "build": "0.9.28.79",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "7c709e7f9e553d5c4c38ef8925dc7841fe2b68a2f95ebce0846593f91eb54535",
@@ -46,7 +46,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "9a2b6cd01d24a37066a9608e86364eca91abc574581b7c576f4fccad025dbf29",
+  "js/mesh-wire.js": "b9253225bd62b40966fec1526c06107144d4c70ba823a1d8ec5880465888dfd6",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -66,12 +66,12 @@
   "js/mesh/gaps4.js": "c8ad5bb0ac1665ade9013282f4be602d70154a79e78fffa3e69cc12d787ff51d",
   "js/mesh/hash.js": "9f6f0cd1685573f51b7020f002e2eb9c83ac3fae1c66ece60bac65b53b7b1d47",
   "js/mesh/headword.js": "b0524adae60e46cdfc71bb50ea5080ac3b1c32d8087c88d903f0636ac6383a29",
-  "js/mesh/heal.js": "e098cced3e398820af577d96ccb0ad554e837ac529e6288e656c9b3e019cbe6a",
+  "js/mesh/heal.js": "663743ce6eaf960d092cf3803fd8c5b727c871a8f63bcc7c3690382f4f28fdcc",
   "js/mesh/hostile-laws.js": "706da15f87ed352d1ef0de2cc469478595c597343e0c6cdc64d83aa5721c4658",
   "js/mesh/id.js": "020c6c28372190741217542e027e445411364b943b89b392996a3d714a2bbaca",
   "js/mesh/ijoin.js": "0381a1ba6f0988bf11107ffc5116513da0b6d651711daad46836681840a36b7f",
   "js/mesh/instant.js": "4a1b79a6baad493fc5366a4fde56e9be3eb661046953d1286d206724735edb2b",
-  "js/mesh/island.js": "a5682d41e41a97ebc362ff06494933c5c09e59b2840056cf24a464fcb375af88",
+  "js/mesh/island.js": "41b8bf981db128b52c222af8dc39cc080fdfc66b2deb2e8f59045ce194a69d09",
   "js/mesh/laws.js": "7b2829ef95f3ddfe58fd07100c4547030921f04436596e81d2548cc4c611b227",
   "js/mesh/lguard-seat.js": "4c5a129cdd8dea5015a2994a93c5f555541607e5927633ec19b87b06b1c48033",
   "js/mesh/linkset.js": "bbcc0e540bdf3346ae7755c4377054ffb6ef7b03447fa280bf3da538240e64ec",
@@ -92,7 +92,7 @@
   "js/mesh/ring.js": "c5456760ee7273c69bfbca5dcbc982db440ce89f804f8e15432de93d0e95efb1",
   "js/mesh/rng.js": "a7c307feb370037de824a58f6d928b2d76b73f2e075f7b456114148a0eb07a6b",
   "js/mesh/roles.js": "f234945693dad5763a5b49cf1306a473cf9842ef382218416c117c30f9993c0b",
-  "js/mesh/roomterm.js": "bab4c7d15230b08b4c01a4af021292cddd68439eedf016349597be03dddcd742",
+  "js/mesh/roomterm.js": "ec50d1d0570989fb98625dc0982beb0e72cf6e7fe5e58176786068bd78ce9a03",
   "js/mesh/route.js": "5a19ca72c4b6f82f573972d2981a5d0f4e151900ce1378041b086a1d6ce34d21",
   "js/mesh/seat-fields.js": "704c238cd8e5097d17d6cb7a34a408a207daf6c4492aee9ae259fbee84b334ba",
   "js/mesh/seat-rest.js": "f11450f85ede94d1734f8ca4d42deb58deed0ab6a95f0a75f1fb7913f0ca9b2e",
@@ -108,7 +108,7 @@
   "js/mesh/witness.js": "57fbb5be7700b06efab185322f1be7875ef8b64fcd9c8edb65b34410010135c6",
   "js/relay-config.js": "a96dbda776b370254dbeeded999677a4087880e3c23bca918e4366fb4f788799",
   "js/runtime.js": "67974cc2dcb41a86c701f94c43fb121b0de90f72017fb5eb805d0fdd43f03b26",
-  "js/timings.js": "7a8a63efb635db0f261c2937397f1e949c3e09d21ed6c390cc78864154bf5911"
+  "js/timings.js": "d066707e04ca1022b4e6356775adf10a19556ed8092b140a218f7dcde067dad0"
  },
- "sig": "uGi/dTiEeUlpykLYHpBaOZM2iDj6HV0vRXl6FEfmezuvXvQusMxesj2du06+ayRIQsW4lExvkG+gQn/2s6PPDg=="
+ "sig": "BE3cNprJ/ka+9CR9M6kjrIUQKjt2w/tU7u1SgR+eAaLX5oIaioypFZ02wx/Uz9eSs47B61RqVBSDHLh10K4DAg=="
 }
