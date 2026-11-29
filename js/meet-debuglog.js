@@ -23,6 +23,11 @@
   const SETTING_KEY = 'gifos_debug_log';
   const STICKY_KEY = 'gifos_debug';          // the tab's memory of a DEBUG=on link
   const CAP = 50 * 1024 * 1024;               // bytes kept across all sessions
+  // The embedded players record on other people's pages and nobody opens a settings screen there:
+  // a smaller ring, and only the last few sessions.
+  const EMBED_CAP = 8 * 1024 * 1024;
+  const EMBED_SESSIONS = 5;
+  const EMBED_EXPORT_SESSIONS = 2;            // a download holds this page's latest sessions, not the whole ring
   const URL_ON = /(?:^|[#&?])debug=(?:on|1|true)/i;
 
   // ---- the setting ------------------------------------------------------------
@@ -97,7 +102,9 @@
   // the cap live here, so every backend keeps the same promise.
   function makeStore(backend, opts) {
     opts = opts || {};
-    const cap = opts.cap || CAP;
+    let cap = opts.cap || CAP;
+    let keep = opts.keepSessions || 0;          // 0 = no session limit, only the byte cap
+    const seen = new Set();
     let chain = Promise.resolve();
     const serial = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
     // The ring is measured in full when the running estimate passes the cap,
@@ -110,12 +117,25 @@
       known = plan.total; since = 0;
       return plan.total;
     }
+    // Keep the newest `keep` sessions: runs once when this page writes its first batch.
+    async function keepNewest() {
+      const by = new Map();
+      for (const r of await backend.all()) { const s = by.get(r.sid) || { ids: [], top: 0 }; s.ids.push(r.id); s.top = Math.max(s.top, r.id); by.set(r.sid, s); }
+      const order = Array.from(by.values()).sort((a, b) => a.top - b.top);
+      const drop = [];
+      for (const s of order.slice(0, Math.max(0, order.length - keep))) for (const id of s.ids) drop.push(id);
+      if (drop.length) { await backend.del(drop); known = -1; }
+    }
     return {
-      cap: cap,
+      get cap() { return cap; },
+      // Tighten this store's ring (the embedded players do, before they record).
+      limit: (o) => serial(async () => { o = o || {}; if (o.cap) cap = o.cap; if (o.keepSessions >= 0) keep = o.keepSessions | 0; known = -1; seen.clear(); }),
       append: (rec) => serial(async () => {
         const data = typeof rec.data === 'string' ? rec.data : JSON.stringify(rec.data);
         const bytes = byteLen(data);
-        await backend.put({ sid: String(rec.sid || ''), room: rec.room == null ? '' : String(rec.room), t: rec.t || Date.now(), bytes: bytes, data: data });
+        const sid = String(rec.sid || '');
+        await backend.put({ sid: sid, room: rec.room == null ? '' : String(rec.room), t: rec.t || Date.now(), bytes: bytes, data: data });
+        if (keep && !seen.has(sid)) { seen.add(sid); await keepNewest(); }
         return trim(bytes);
       }),
       bytes: () => serial(async () => { let n = 0; for (const s of await backend.sizes()) n += s[1]; return n; }),
@@ -130,8 +150,15 @@
         return Array.from(by.values());
       }),
       // NDJSON text parts: one header line, then one line per batch, oldest first.
-      exportParts: (meta) => serial(async () => {
-        const recs = await backend.all();
+      // sel: { last: n, room: r } limits the file to the n most recent sessions (of room r when given).
+      exportParts: (meta, sel) => serial(async () => {
+        let recs = await backend.all();
+        if (sel && sel.last > 0) {
+          const by = new Map();
+          for (const r of recs) { if (sel.room && r.room !== sel.room) continue; by.set(r.sid, Math.max(by.get(r.sid) || 0, r.id || r.t)); }
+          const want = new Set(Array.from(by.entries()).sort((a, b) => b[1] - a[1]).slice(0, sel.last).map((e) => e[0]));
+          recs = recs.filter((r) => want.has(r.sid));
+        }
         const sessions = new Map();
         for (const r of recs) { const s = sessions.get(r.sid) || { sid: r.sid, room: r.room, first: r.t, last: r.t }; s.last = Math.max(s.last, r.t); sessions.set(r.sid, s); }
         const head = Object.assign({ gifosDebugLog: 1, exported: Date.now(), batches: recs.length, sessions: Array.from(sessions.values()) }, meta || {});
@@ -336,7 +363,7 @@
   }
 
   const api = {
-    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP,
+    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
     readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, turnOff: turnOff,
     byteLen: byteLen, fmtSize: fmtSize, dropPlan: dropPlan,
     makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend,
