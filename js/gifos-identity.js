@@ -82,7 +82,10 @@
   let keeper = null;
   const store = () => { if (keeper) return keeper; try { return root.localStorage || null; } catch (e) { return null; } };
   function useStore(k) { keeper = k || null; }
-  const RK = /^[a-z0-9-]{1,64}\.[a-f0-9]{16,64}$/i;
+  // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it. RK: a room key
+  // "<name>.<verifier>" (the verifier is the last dot + 16-64 hex, so a name may hold dots).
+  const LKX = () => root.GifOS && root.GifOS.link || root.GifOSLink;
+  const RK = { test: (k) => { const L = LKX(), x = L && L.splitKey(String(k)); return !!(x && x.v && L.roomName(x.room) === x.room); } };
   const readJson = (k, d) => { try { const s = store(); const v = s ? JSON.parse(s.getItem(k) || 'null') : null; return v == null ? d : v; } catch (e) { return d; } };
   const rkOf = (x) => (x && x.room && x.v ? String(x.room) + '.' + String(x.v).toLowerCase() : '');
   // A list kept under one storage key, one record per element. soft: fields that change with use and are no news (the
@@ -92,7 +95,9 @@
     { cls: 'card', key: 'gifos_myroom_cards', id: (x) => String((x && x.id) || ''), ok: (x) => /^[a-f0-9]{8,64}$/i.test(String((x && x.id) || '')), soft: [], cap: 500, when: (x) => +x.at || 0, born: (x) => +x.at || 0 },
     { cls: 'private', key: 'gifos_private', id: rkOf, ok: (x) => RK.test(rkOf(x)) && Array.isArray(x.pubs), soft: ['last'], cap: 500, when: (x) => Math.max(+x.last || 0, +x.at || 0), born: (x) => +x.at || 0 },
   ];
-  const HOSTKEY = /^gifos_vadm_([a-z0-9-]{1,64}\.[a-f0-9]{16,64})$/i;
+  const HOSTKEY = { exec: (k) => (/^gifos_vadm_/.test(k || '') && RK.test(String(k).slice(11)) ? [k, String(k).slice(11)] : null), test(k) { return !!this.exec(k); } };
+  // the record id keeps the room's CASE (rooms are case-sensitive: a lower-cased name is another room's key); only the verifier is lower case
+  const keyId = (rk) => { const x = LKX().splitKey(rk); return x.room + '.' + x.v; };
   // The plaintext host password is never stored anywhere and never travels: only the host KEY made
   // from it does. Older pages kept it under gifos_vhpw_<room>.<verifier> for Show host password; every load and every
   // merge removes any such entry, so none survives on a device or reaches another.
@@ -138,7 +143,7 @@
     const out = {}, s = store(); if (!s) return out;
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i), m = HOSTKEY.exec(k || '');
-      if (m) { const K = s.getItem(k); if (K) out['room/' + m[1].toLowerCase()] = String(K); }
+      if (m) { const K = s.getItem(k); if (K) out['room/' + keyId(m[1])] = String(K); }
     }
     const mine = readJson('gifos_myroom', null);
     if (mine && RK.test(rkOf(mine))) out.mine = { room: mine.room, v: String(mine.v).toLowerCase(), at: +mine.at || 0 };
@@ -159,13 +164,13 @@
     const have = new Set();
     for (const rid of Object.keys(recs)) {
       const r = recs[rid]; if (r.d || classOf(rid) !== 'room') continue;
-      const k = 'gifos_vadm_' + rid.slice(5); have.add(k.toLowerCase()); set(k, String(r.v));
+      const k = 'gifos_vadm_' + rid.slice(5); have.add(k); set(k, String(r.v));
     }
     const gone = [];
-    for (let i = 0; i < s.length; i++) { const k = s.key(i); if (HOSTKEY.test(k || '') && !have.has(k.toLowerCase()) && recs['room/' + k.slice(11).toLowerCase()] && recs['room/' + k.slice(11).toLowerCase()].d) gone.push(k); }
+    for (let i = 0; i < s.length; i++) { const k = s.key(i); if (HOSTKEY.test(k || '') && !have.has(k) && recs['room/' + keyId(k.slice(11))] && recs['room/' + keyId(k.slice(11))].d) gone.push(k); }
     for (const k of gone) s.removeItem(k);
     if (recs.mine && !recs.mine.d) set('gifos_myroom', JSON.stringify(recs.mine.v));
-    else if (recs.mine && recs.mine.d) { const m = readJson('gifos_myroom', null); if (m && (!recs.mine.rk || rkOf(m).toLowerCase() === recs.mine.rk)) { s.removeItem('gifos_myroom'); s.removeItem('gifos_myroom_stay'); } }
+    else if (recs.mine && recs.mine.d) { const m = readJson('gifos_myroom', null); if (m && (!recs.mine.rk || keyId(rkOf(m)) === recs.mine.rk)) { s.removeItem('gifos_myroom'); s.removeItem('gifos_myroom_stay'); } }
     for (const L of LISTS) {
       const list = Object.keys(recs).filter((rid) => classOf(rid) === L.cls && !recs[rid].d).map((rid) => recs[rid].v);
       list.sort((a, b) => L.when(b) - L.when(a));
@@ -239,7 +244,7 @@
     // The first scan that knows settings finds values made before it: stamp 1, so a real change anywhere beats them.
     const first = sh.sets !== 1; if (first) { sh.sets = 1; changed = true; }
     // The personal room: its removal (Delete my personal room) is a tombstone that names the room, so its key goes with it.
-    if (cur.mine) { const rk = rkOf(cur.mine).toLowerCase(); if (sh.mineRk !== rk) { sh.mineRk = rk; changed = true; } }
+    if (cur.mine) { const rk = keyId(rkOf(cur.mine)); if (sh.mineRk !== rk) { sh.mineRk = rk; changed = true; } }
     for (const rid of Object.keys(cur)) {
       const m = mark(canon(hard(rid, cur[rid]))), st = sh.st[rid];
       if (!st || st[3] || st[2] !== m) { sh.st[rid] = [first && setKey(rid) && !st ? 1 : tickOf(sh), sh.dev, m]; changed = true; }
@@ -354,7 +359,7 @@
       if (classOf(rid) !== 'room') continue;
       const a = mine[rid], b = okRec(theirs[rid]) ? theirs[rid] : null, pr = out['private/' + rid.slice(5)];
       const pm = out.mine;   // a deleted personal room takes its own key along
-      const rk = rid.slice(5), mineHere = !!(pm && !pm.d && pm.v && rkOf(pm.v).toLowerCase() === rk);
+      const rk = rid.slice(5), mineHere = !!(pm && !pm.d && pm.v && keyId(rkOf(pm.v)) === rk);
       const cut = !!(pr && pr.d) || !!(pm && pm.d && pm.rk === rk) || (!mineHere && [a, b].some((x) => x && x.d && x.cut === 1));
       const gone = [a, b].filter((x) => x && x.d).sort((x, y) => (later(x, y) ? -1 : 1))[0];
       const there = [a, b].filter((x) => x && !x.d).sort((x, y) => (later(x, y) ? -1 : 1))[0];

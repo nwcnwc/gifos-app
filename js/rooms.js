@@ -342,7 +342,7 @@
       '<label for="del-type">Type the room name to confirm</label><input id="del-type" autocomplete="off" placeholder="' + esc(m.room) + '">',
       '<button type="button" id="del-keep">Keep</button><button type="button" class="danger" id="del-go" disabled>Delete</button>');
     $('del-keep').onclick = closeSheet;
-    $('del-type').oninput = () => { $('del-go').disabled = $('del-type').value.trim().toLowerCase() !== m.room; };
+    $('del-type').oninput = () => { $('del-go').disabled = (GifOS.link.roomName($('del-type').value) !== m.room); };
     $('del-go').onclick = () => { M.dropMine(); closeSheet(); paint(); };
   }
 

@@ -156,7 +156,7 @@
   // retained frame from an earlier share of the same sid (old key) can never
   // capture the verifier.
   function makeVerifier(sid, ownerPk) {
-    const dot = String(sid || '').indexOf('.');
+    const dot = String(sid || '').lastIndexOf('.');
     const sidTail = dot >= 0 ? String(sid).slice(dot + 1) : null;
     const boundable = !!(sidTail && /^[0-9a-f]{8,}$/.test(sidTail));
     let pinned = (typeof ownerPk === 'string' && /^[0-9a-f]{16,}$/.test(ownerPk)) ? ownerPk : null;

@@ -1032,7 +1032,7 @@
             show: () => !!(show && __C.amAdmin && (0, /*()*/__C.hasAdminRoom)()),
             admin: () => !!(__C.amAdmin && (0, /*()*/__C.hasAdminRoom)()),
             inMeeting: () => !!(0, /*()*/__C.inMeetingNow)(),
-            room: () => String((0, /*()*/__C.roomKey)() || '').split('.')[0],
+            room: () => GifOS.link.nameOfKey((0, /*()*/__C.roomKey)() || ''),
             roomKey: () => (0, /*()*/__C.roomKey)(),
             sign: (act, extra) => (0, /*()*/__C.admSigned)(act, extra).then((w) => { if (!w) throw new Error('no host key'); return w; }),
             text: (k, en) => (0, /*()*/__C.uiText)(k, en),
@@ -6780,7 +6780,7 @@
         let code = (0, /*()*/__C.shortCode)();
         const named = document.getElementById('lob-open-name');
         const raw = named ? (named.value || '') : '';
-        if (/[A-Za-z0-9]/.test(raw)) { const chosen = (0, /*()*/__C.slugRoom)(raw, ''); if (chosen) code = chosen; }
+        { const chosen = (0, /*()*/__C.slugRoom)(raw, ''); if (chosen) code = chosen; }
         { const f = document.getElementById('lob-open-pass'); __C.act.lobbyPw('open', code, '', f && f.value); if (f) f.value = ''; }
         enterMeeting('#' + GifOS.link.hash({ room: code }));
       };
@@ -6897,10 +6897,7 @@
         let rawName = document.getElementById('lob-admin-name').value || '';
         // A broadcast's name is optional: a blank one is "broadcast" (the
         // host key makes the room its own). A call still needs a name.
-        if (__C.model.consts.BC_INTENT() && !/[A-Za-z0-9]/.test(rawName)) rawName = 'broadcast';
-        // slugRoom turns a blank into "room", so the empty check has to
-        // happen on what was typed. A name with no letter or digit is blank.
-        if (!/[A-Za-z0-9]/.test(rawName)) { err.textContent = (0, /*()*/__C.uiText)('needName', 'Give your room a name.'); return; }
+        if (__C.model.consts.BC_INTENT() && !GifOS.link.roomName(rawName)) rawName = 'broadcast';
         const chosen = (0, /*()*/__C.slugRoom)(rawName, '');
         const pass = (document.getElementById('lob-admin-pass').value || '').trim();
         if (!chosen) { err.textContent = (0, /*()*/__C.uiText)('needName', 'Give your room a name.'); return; }
@@ -11144,7 +11141,7 @@
             (others
               ? '<p>' + (0, /*()*/__C.uiText)('invWarnHere', 'The {n} people here stay in this room. Leave the box ticked to drop the new link in chat so they can follow.').replace('{n}', others) + '</p>'
               : '<p>' + (0, /*()*/__C.uiText)('invWarnSolo', 'You will switch to it now.') + '</p>') +
-            '<input id="inv-adm-room" maxlength="40" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + (0, /*()*/__C.esc)(__C.model.room.room()) + '">' +
+            '<input id="inv-adm-room" maxlength="64" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + (0, /*()*/__C.esc)(__C.model.room.room()) + '">' +
             '<label class="lob-pwlab"><b>Host password</b><small>Only you. People who join do not need it.</small></label>' +
             '<input id="inv-adm-pass" type="password" maxlength="64" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invAdminPh', 'Host password')) + '" autocomplete="new-password">' +
             '<label class="lob-pwlab"><b>Room password</b><small>Optional.</small></label>' +

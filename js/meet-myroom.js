@@ -76,7 +76,13 @@
   const KEY = { mine: 'gifos_myroom', contacts: 'gifos_contacts', missed: 'gifos_myroom_missed', issued: 'gifos_myroom_cards', revoked: 'gifos_myroom_revoked', stay: 'gifos_myroom_stay', priv: 'gifos_private' };
   const MAX_TOKEN = 2048;
   const CAL_ICS_MAX = 65536;   // one calendar note, no bigger (a flood bound, before it is kept)
-  const ROOM_RE = /^[a-z0-9-]{1,64}$/i, VER_RE = /^[a-f0-9]{16,64}$/, TO_RE = /^[a-z0-9-]{1,64}(\.[a-f0-9]{16,64})?$/i;
+  const VER_RE = /^[a-f0-9]{16,64}$/;
+  // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it. RKX reads a room key
+  // "<name>.<verifier>" like the old pattern did ([text, name, verifier]), RKO the same with the verifier optional.
+  const LKX = () => GifOS.link || root.GifOSLink;
+  const RKO = { exec: (s) => { const L = LKX(), k = L && L.splitKey(String(s)); return k && k.room && L.roomName(k.room) === k.room ? [String(s), k.room, k.v || ''] : null; }, test(s) { return !!this.exec(s); } };
+  const RKX = { exec: (s) => { const m = RKO.exec(s); return m && m[2] ? m : null; }, test(s) { return !!this.exec(s); } };
+  const ROOM_RE = { test: (r) => { const L = LKX(); return !!L && typeof r === 'string' && r !== '' && L.roomName(r) === r; } }, TO_RE = RKO;
   const T = () => GifOS.timings || {};
 
   // ---- small helpers ----------------------------------------------------------------------------------------------
@@ -183,8 +189,9 @@
   function isMine(room, v) { const m = mine(); return !!m && m.room === room && m.v === String(v || '').toLowerCase(); }
   // create(name) -> {room, v}: a fresh hosted room with a random host secret (nothing to type or remember).
   async function create(name) {
-    const room = String(name || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-    if (!ROOM_RE.test(room)) throw new Error('Pick a name with letters or numbers.');
+    // the name as typed (NFC, trimmed): My Room keeps its name as the person wrote it, no lower-casing, no hyphens
+    const room = LKX().roomName(String(name || ''));
+    if (!room) throw new Error('Pick a name (1 to 64 characters, no / or &).');
     const K = randHex(32);
     const v = (await net().edKeysFromSeedHex(K)).verifier;
     try { store().setItem('gifos_vadm_' + roomKey(room, v), K); } catch (e) { throw new Error('This browser could not keep the room.'); }
@@ -194,7 +201,7 @@
   // createHosted(room) -> {room, v}: a fresh hosted room for a meeting (a random host secret kept on this device), which
   // is NOT My Room: nothing here names it as the personal room.
   async function createHosted(room) {
-    if (!ROOM_RE.test(room || '')) throw new Error('Pick a name with letters or numbers.');
+    if (!ROOM_RE.test(room || '')) throw new Error('Pick a name (1 to 64 characters, no / or &).');
     const K = randHex(32);
     const v = (await net().edKeysFromSeedHex(K)).verifier;
     try { store().setItem('gifos_vadm_' + roomKey(room, v), K); } catch (e) { throw new Error('This browser could not keep the room.'); }
@@ -211,7 +218,7 @@
   function hosted() {
     const out = [], s = store(); if (!s) return out;
     for (let i = 0; i < s.length; i++) {
-      const k = s.key(i), m = /^gifos_vadm_([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(k || '');
+      const k = s.key(i), m = /^gifos_vadm_/.test(k || '') ? RKX.exec(k.slice(11)) : null;
       if (m) out.push({ room: m[1], v: m[2].toLowerCase() });
     }
     return out;
@@ -623,7 +630,7 @@
     // A RING SESSION (a hidden page a call opens at the callee's bell tower): my ring goes to the door that holds me (the
     // bellman) and to any seat that proved the host key, again each tick until that page answers (signed). It names our
     // room of two only blinded, and proves it with my member key there.
-    function bringCall(now) { if (!call) { const at = inviteVia.split('.'), rec = privFor(at[0], at[1]); call = { label: (rec && rec.name) || 'them', state: 'waiting', at: now, invite, bring: true }; emit({ type: 'call', call }); } }
+    function bringCall(now) { if (!call) { const iv = RKX.exec(inviteVia) || [0, '', ''], at = [iv[1], iv[2]], rec = privFor(at[0], at[1]); call = { label: (rec && rec.name) || 'them', state: 'waiting', at: now, invite, bring: true }; emit({ type: 'call', call }); } }
     function bringTick(now) {
       bringCall(now);
       if (call.state !== 'waiting' && call.state !== 'ringing') return;
@@ -645,7 +652,7 @@
       const was = told.get(pid);
       if (was === 0 || (was && host.now() - was < (T().MYROOM_TICK_MS || 0))) return;
       told.set(pid, host.now());
-      const at = inviteVia.split('.'), rec = privFor(at[0], at[1]); if (!rec) return;
+      const iv = RKX.exec(inviteVia) || [0, '', ''], at = [iv[1], iv[2]], rec = privFor(at[0], at[1]); if (!rec) return;
       const k = await memberOf(rec); if (!k) return;
       const h = await blindTo(callId, inviteVia), other = invite && invite !== inviteVia;
       const w = await signWord(k.seed, 'bell|' + roomKey(room, v), host.myId(), host.now(), Object.assign({ c: callId, h }, other ? { to: invite } : {}, other && invitePv ? { pv: 1 } : {}));
@@ -850,7 +857,7 @@
       bellGive(pid, room, v, o.cpub, name, o.exp);
       let ck = '', to = '', pv = false, cc = ''; try { const ps = JSON.parse(m.p.sp); cc = String(ps.call || ''); ck = pid + '|' + cc; to = TO_RE.test(String(ps.to || '')) ? String(ps.to) : ''; pv = !!(to && ps.pv); } catch (e) { ck = pid + '|'; }
       // A call to our pair room: the ring names the private room I keep with this caller's own My Room key (bound card).
-      const tp = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(to), tr = tp && privFor(tp[1], tp[2]);
+      const tp = RKX.exec(to), tr = tp && privFor(tp[1], tp[2]);
       const pair = !!(tr && o.b && tr.pubs.length === 1 && tr.pubs[0] === o.cpub);
       if (ended.has(ck)) { const op = ended.get(ck); if (op) sendSigned(pid, op); return; }   // the answer was lost: say it again
       if (rings.has(pid)) { sendSigned(pid, 'ringing'); return; }
@@ -915,7 +922,7 @@
         endCall(r, 'acc'); rings.delete(pid);
         const said = sendSigned(pid, 'acc', r.c ? { c: r.c } : {});   // said before this page goes (a caller never told keeps ringing); c: this call only
         for (const [other, ro] of Array.from(rings)) { endCall(ro, 'dec'); rings.delete(other); sendSigned(other, 'dec'); }
-        const at = /^([a-z0-9-]{1,64})(?:\.([a-f0-9]{16,64}))?$/i.exec(r.to);
+        const at = RKO.exec(r.to);
         const g = { type: 'go', room: at[1], v: (at[2] || '').toLowerCase(), label: r.label, priv: false };
         if (r.pv && g.v && privFor(g.room, g.v)) g.priv = true;   // our pair room, or a private room I hold already
         else if (r.pv) { pendingGo = { pid, room: g.room, v: g.v, to: r.to, label: r.label, at: host.now(), by: r.by || '' }; return true; }   // its key comes next (gkey), only now that I signed 'acc'
@@ -981,7 +988,7 @@
       const ad = !!(host.owner() && isFresh(room, v) && hostSecret(room, v));
       const K = ad ? hostSecret(room, v) : randHex(32), pp = [k.pubB64, w.pub];
       const to = ad ? roomKey(room, v) : roomKey(await privName(K, pp), (await net().edKeysFromSeedHex(K)).verifier);
-      const at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(to);
+      const at = RKX.exec(to);
       const kw = await signWord(seed, to, host.myId(), host.now());
       let c = null; const m = opts.share ? mine() : null;
       if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, label, { bind: w.pub }); noteIssued(m.room, m.v, r.id, label, r.exp, w.pub); c = r.c; } }
@@ -1165,11 +1172,11 @@
           if (!GifOS.bell) return;
           if ((privFor(room, v) ? proved.has(pid) : host.isHost(pid))) await GifOS.bell.take(m, room, v);
           else if (privFor(room, v)) bellWait.set(pid, m);   // its key word may still be on the way: taken once it proves
-          else if (cardFrom.has(pid)) { const at = cardFrom.get(pid).split('.'); await GifOS.bell.take(m, at[0], at[1]); }
+          else if (cardFrom.has(pid)) { const at = RKX.exec(cardFrom.get(pid)) || [0, '', '']; await GifOS.bell.take(m, at[1], at[2]); }
           return;
         }
         if (m.op === 'keyask' && typeof m.r === 'string') {   // someone here is handing me a card: my room's key word, for that room only
-          const at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(m.r); if (!at) return;
+          const at = RKX.exec(m.r); if (!at) return;
           const pr = privFor(at[1], at[2]);
           if (pr) { if (m.r === roomKey(room, v)) { const w = await myWord(pr); if (w) host.send(pid, { op: 'key', w }); } return; }   // a private room's word, only inside it
           const w = await keyWord(at[1], at[2], host.myId(), host.now()); if (w) host.send(pid, { op: 'key', w });
@@ -1199,14 +1206,14 @@
         }
         if (m.op === 'sack' && swapWaits.has(m.sid)) { const f = swapWaits.get(m.sid); swapWaits.delete(m.sid); f(m.w); return; }
         if (m.op === 'sroom' && pendSw.has(m.sid) && pendSw.get(m.sid).pid === pid && PK_RE.test(String(m.pk || '')) && Array.isArray(m.pp) && m.pp.length === 2) {
-          const p = pendSw.get(m.sid), pp = m.pp.map(String), at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(String(m.to || ''));
+          const p = pendSw.get(m.sid), pp = m.pp.map(String), at = RKX.exec(String(m.to || ''));
           if (!at || pp.indexOf(p.pub) < 0 || pp.indexOf(p.pa) < 0 || p.pub === p.pa) return why(pid, 'swap-keys');
           // ad: the room we are both in becomes ours (its name is the room's, not one minted from K); else a minted room.
           const adOk = !!m.ad && at[1] === room && at[2].toLowerCase() === v;
           if ((!adOk && (await privName(m.pk, pp)) !== at[1]) || (await net().edKeysFromSeedHex(m.pk)).verifier !== at[2].toLowerCase()) return why(pid, 'swap-room');
           if (!m.w || m.w.pub !== p.pa || !(await wordOk(m.w, roomKey(at[1], at[2]), pid, host.now()))) return why(pid, 'swap-word');
           let card = null;
-          if (m.c) { try { const ca = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(JSON.parse(m.c.sp).room); const o = ca && (await check(m.c, ca[1], ca[2])); if (o && o.b && o.cpub === p.pub) card = { room: ca[1], v: ca[2].toLowerCase(), token: b64u(JSON.stringify([m.c.sp, m.c.sig, m.c.pub])), id: o.id, exp: o.exp, bound: true }; } catch (e) { card = null; } }
+          if (m.c) { try { const ca = RKX.exec(JSON.parse(m.c.sp).room); const o = ca && (await check(m.c, ca[1], ca[2])); if (o && o.b && o.cpub === p.pub) card = { room: ca[1], v: ca[2].toLowerCase(), token: b64u(JSON.stringify([m.c.sp, m.c.sig, m.c.pub])), id: o.id, exp: o.exp, bound: true }; } catch (e) { card = null; } }
           p.offer = { pk: m.pk, pp, to: m.to, card, go: !!m.go, ad: adOk, bt: btOk(m.bt) ? m.bt : null };
           if (p.auto) { const mc = myCard(); await swapSave(m.sid, (mc && mc.from) || p.n || 'Contact', false); return; }   // my invite: saved without asking again
           emit({ type: 'swap', pid, sid: m.sid, name: p.n || String(m.n || '').slice(0, 40) || 'Someone', shares: !!card });
@@ -1232,7 +1239,7 @@
         }
         if (m.op === 'pfound' && finds.has(m.n)) { const f = finds.get(m.n); finds.delete(m.n); f(m); return; }
         if (m.op === 'pask' && typeof m.to === 'string' && !m.pk && m.w) {   // our private room, asked by its member key word
-          const at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(m.to), rec = at && privFor(at[1], at[2]); if (!rec) return;
+          const at = RKX.exec(m.to), rec = at && privFor(at[1], at[2]); if (!rec) return;
           if (rec.pubs.indexOf(m.w.pub) < 0 || !(await wordOk(m.w, m.to, pid, host.now()))) return;
           pasks.set(pid, { to: m.to, mine: rec, n: String(m.n || '').slice(0, 40) });
           emit({ type: 'pask', pid, name: rec.name || String(m.n || '').slice(0, 40) || 'Someone' });
@@ -1240,7 +1247,7 @@
         }
         if (m.op === 'pask' && typeof m.to === 'string' && PK_RE.test(String(m.pk || '')) && Array.isArray(m.pp) && m.pp.length === 2) {
           const k = await myKey(); if (!k || m.pp.indexOf(k.pub) < 0) return;
-          const other = String(m.pp.find((x) => x !== k.pub) || ''), at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(m.to); if (!at || !other) return;
+          const other = String(m.pp.find((x) => x !== k.pub) || ''), at = RKX.exec(m.to); if (!at || !other) return;
           if (!m.w || m.w.pub !== other || !(await keyWordOk(m.w, at[1], at[2], pid, host.now()))) return;   // the asker holds that key, here, now
           if ((await privName(m.pk, m.pp.map(String))) !== at[1] || (await net().edKeysFromSeedHex(m.pk)).verifier !== at[2].toLowerCase()) return;
           pasks.set(pid, { to: m.to, pk: m.pk, pp: m.pp.map(String), other, n: String(m.n || '').slice(0, 40) });
@@ -1249,7 +1256,7 @@
         }
         if (m.op === 'pgo' && asking.get(pid) === m.to) {
           asking.delete(pid);
-          const at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(m.to); const rec = at && privFor(at[1], at[2]);
+          const at = RKX.exec(m.to); const rec = at && privFor(at[1], at[2]);
           if (rec) emit({ type: 'go', room: rec.room, v: rec.v, label: rec.name, priv: true });
           return;
         }
@@ -1268,7 +1275,7 @@
         if (m.op === 'card' && m.c && ((m.s && typeof m.s === 'string') || m.nb === 1)) {
           // A new card for me, for the room its signed statement names (this room's host hands out this room's cards; a
           // caller hands back a card to its own room). It checks itself; the person decides whether to keep it.
-          let at = null; try { at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(JSON.parse(m.c.sp).room); } catch (e) { at = null; }
+          let at = null; try { at = RKX.exec(JSON.parse(m.c.sp).room); } catch (e) { at = null; }
           if (!at || isMine(at[1], at[2])) return;
           const tok = b64u(JSON.stringify(m.s ? [m.c.sp, m.c.sig, m.c.pub, m.s] : [m.c.sp, m.c.sig, m.c.pub]));
           const f = await readCard(tok, at[1], at[2]); if (!f) return;
@@ -1301,11 +1308,11 @@
           if (m.op === 'ringing') call.ringSeen = true;
           emit({ type: 'call', call });
           if (m.op === 'acc' && !invite && TO_RE.test(String(o.go || '')) && /^[a-f0-9]{16}$/.test(String(o.tk || ''))) {   // a room made for this call
-            const at = String(o.go).split('.');
-            if (at.length === 2) { try { root.sessionStorage.setItem('gifos_mr_tk.' + o.go, o.tk); } catch (e) {} emit({ type: 'go', room: at[0], v: at[1].toLowerCase(), label: call.label, priv: false }); }
+            const at = RKO.exec(String(o.go));
+            if (at && at[2]) { try { root.sessionStorage.setItem('gifos_mr_tk.' + o.go, o.tk); } catch (e) {} emit({ type: 'go', room: at[1], v: at[2].toLowerCase(), label: call.label, priv: false }); }
           }
           if (m.op === 'acc' && invite) {
-            const at = /^([a-z0-9-]{1,64})\.([a-f0-9]{16,64})$/i.exec(invite), rec = at && privFor(at[1], at[2]);
+            const at = RKX.exec(invite), rec = at && privFor(at[1], at[2]);
             if (inviteGk && rec) {   // the owner's page has just signed 'acc' with its room key: now, and only now, the group's key
               const PK = hostSecret(rec.room, rec.v), meKey = rec.mepub || (mk && mk.pub);
               if (meKey && PK) host.send(pid, { op: 'gkey', to: invite, pk: PK, pp: membersOf(rec, meKey) });

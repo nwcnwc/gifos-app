@@ -189,7 +189,7 @@
     }
     if (c.invite && c.state === 'accepted') return n + ' is coming to your meeting.';
     if ((c.priv || (c.invite && /^p-/.test(c.invite))) && (c.state === 'waiting' || c.state === 'ringing')) return (c.state === 'ringing' ? 'Ringing ' : 'Calling ') + n + '…';
-    if (c.invite && (c.state === 'waiting' || c.state === 'ringing')) return 'Inviting ' + n + ' to ' + c.invite.split('.')[0] + '…';
+    if (c.invite && (c.state === 'waiting' || c.state === 'ringing')) return 'Inviting ' + n + ' to ' + GifOS.link.nameOfKey(c.invite) + '…';
     if (c.state === 'waiting') return 'Waiting for ' + n + '. ' + n + '’s devices ring when one of them has this room open.';
     if (c.state === 'ringing') return 'Ringing ' + n + '…';
     if (c.state === 'declined') return n + ' can’t answer right now.';
@@ -219,7 +219,7 @@
             return;
           }
           $('mr-decline').textContent = 'Decline';
-          const where = r.to && !r.pair ? (/^p-/.test(r.to) ? 'a private room' : r.to.split('.')[0]) : '';
+          const where = r.to && !r.pair ? (/^p-/.test(r.to) ? 'a private room' : GifOS.link.nameOfKey(r.to)) : '';
           $('mr-ring-title').textContent = where ? r.label + ' invites you to ' + where : r.label + ' is calling';
           $('mr-ring-note').textContent = r.pair ? 'Answer takes you to our private room. Your mic turns on there; your camera stays off.'
             : where ? 'Join takes you there with your mic on; your camera stays off.' : 'They have your card. Answer opens a room for this call, where they join you. Your mic turns on there; your camera stays off.';

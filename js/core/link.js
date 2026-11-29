@@ -5,7 +5,12 @@
  * guard link-grammar holds every other file to that). The same names everywhere: the link a person shares, the
  * meeting page's own address, history.replaceState, PiP and pop-outs, cast and embeds, app rooms, QR codes, bots.
  *
- *   room=<name>     the room. [a-z0-9-]{1,64}, case KEPT: the room name is the capability the keys derive from.
+ *   room=<name>     the room: 1-64 characters after Unicode NFC, trimmed, no "/" and no "&", no control characters;
+ *                   spaces and every other character allowed, case KEPT. The name is the capability the keys derive
+ *                   from, and the NFC name is what they derive from, exactly. THE ONE ROOM-NAME RULE is roomName()
+ *                   below; every validator in every repo uses it (the relay holds a copy its guard keeps equal).
+ *                   Links write the name percent-encoded (encodeURIComponent) in the fragment and in the path form;
+ *                   readers decode. A name may contain dots: the verifier is the LAST "." plus 16-64 hex.
  *   v=<verifier>    the host's verifier, [a-f0-9]{16,64}, lower case. With it the room is hosted (an admin room);
  *                   without it the room is open. Name + verifier is the room's identity.
  *   code=<code>     an app room's join secret, [a-z0-9]{1,64}: with room+v the owned app room, alone the app room
@@ -29,8 +34,37 @@
  */
 (function (root) {
   'use strict';
-  var ROOM = /^[a-z0-9-]{1,64}$/i, VER = /^[a-f0-9]{16,64}$/i, CODE = /^[a-z0-9]{1,64}$/i;
-  var PATH = /^\/(meet|cast|join)(?:\/([a-z0-9-]{1,64})(?:\/([a-f0-9]{16,64})(?:\/([a-z0-9]{1,64}))?)?)?\/?$/i;
+  var VER = /^[a-f0-9]{16,64}$/i, CODE = /^[a-z0-9]{1,64}$/i;
+  var PATH = /^\/(meet|cast|join)(?:\/([^\/]+)(?:\/([a-f0-9]{16,64})(?:\/([a-z0-9]{1,64}))?)?)?\/?$/i;
+  var ROOM_MAX = 64;
+
+  // THE ROOM-NAME RULE (Nathan 11-29: the only illegal characters are "/" and "&"): the NFC form of the text, trimmed,
+  // 1-64 characters (code points), no "/" or "&", no control characters. Returns the canonical name or ''. Case is kept.
+  // Everything that names a room (typed, linked, relayed) is passed through here, so look-alike spellings of one name
+  // (precomposed and decomposed accents) are one room.
+  function roomName(s) {
+    if (typeof s !== 'string') return '';
+    try { s = s.normalize('NFC'); } catch (e) { /* no String.normalize: the text as it is */ }
+    s = s.trim();
+    if (!s || /[\/&\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s)) return '';
+    var n = 0; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) i++; n++; }
+    return n > ROOM_MAX ? '' : s;
+  }
+  function ROOM_TEST(s) { return roomName(s) === s && s !== ''; }
+  var ROOM = { test: ROOM_TEST };   // kept for callers that asked ROOM.test(name)
+
+  // "<name>.<verifier>" (the room key, a session id): the verifier is the LAST "." plus 16-64 hex at the end, so a name
+  // may hold dots. -> { room, v } (v '' when the text carries none).
+  function splitKey(k) {
+    k = String(k || '');
+    var m = /^(.+)\.([a-f0-9]{16,64})$/i.exec(k);
+    return m ? { room: m[1], v: m[2].toLowerCase() } : { room: k, v: '' };
+  }
+  // The name part of a room key / session id.
+  function nameOfKey(k) { return splitKey(k).room; }
+  // The name as it goes into a link (path segment or fragment value).
+  function encodeRoom(name) { return encodeURIComponent(roomName(name) || String(name || '')); }
+  function decodePart(x) { try { return decodeURIComponent(x); } catch (e) { return null; } }
   var GRAMMAR = { room: 1, v: 1, code: 1 };
   var OLD = { av: 1, bc: 1, s: 1, j: 1, k: 1, cast: 1 };
 
@@ -49,7 +83,8 @@
     var m = PATH.exec(pathname);
     var out = { route: m ? m[1].toLowerCase() : '', room: '', v: '', code: '', cast: false, bad: false, rest: [] };
     if (m) {
-      out.room = m[2] || ''; out.v = (m[3] || '').toLowerCase(); out.code = m[4] || '';
+      out.room = m[2] ? decodePart(m[2]) : ''; out.v = (m[3] || '').toLowerCase(); out.code = m[4] || '';
+      if (out.room === null) { out.room = ''; out.bad = true; } else if (out.room) { var pn = roomName(out.room); if (!pn && out.route !== 'join') out.bad = true; else if (pn) out.room = pn; }
       if (out.route === 'join' && out.room && !out.v) { out.code = out.room; out.room = ''; }
       if (out.code && !CODE.test(out.code)) out.bad = true;
     }
@@ -63,7 +98,7 @@
       if (seen[k]) out.bad = true;   // a key named twice is no link: readers must never disagree on which one counts
       seen[k] = 1;
       if (fromPath) continue;   // the path names the room; a fragment cannot rename it
-      if (k === 'room') { out.room = val; out.bad = out.bad || !ROOM.test(val); }
+      if (k === 'room') { out.room = roomName(val); out.bad = out.bad || !out.room; }
       else if (k === 'v') { out.v = val.toLowerCase(); out.bad = out.bad || !VER.test(val); }
       else { out.code = val; out.bad = out.bad || !CODE.test(val); }
     }
@@ -81,7 +116,7 @@
   function hash(f) {
     f = f || {};
     var out = [];
-    if (f.room) out.push('room=' + f.room);
+    if (f.room) out.push('room=' + encodeRoom(f.room));
     if (f.v) out.push('v=' + String(f.v).toLowerCase());
     if (f.code) out.push('code=' + f.code);
     var rest = f.rest || [];
@@ -125,9 +160,12 @@
       }
     }
     if (!r) {
-      var m = /^([a-z0-9-]{1,64})(?:[\/.]([a-f0-9]{16,64}))?$/i.exec(s);
-      if (!m) return null;
-      r = { route: '', room: m[1], v: (m[2] || '').toLowerCase(), code: '', cast: false, bad: false, rest: [] };
+      // typed: "name", "name/verifier" or "name.verifier" (the last dot, so a name may hold dots)
+      var m = /^(.+?)\/([a-f0-9]{16,64})$/i.exec(s), nm, vv = '';
+      if (m) { nm = m[1]; vv = m[2]; } else { var sk = splitKey(s); nm = sk.room; vv = sk.v; }
+      nm = roomName(nm);
+      if (!nm) return null;
+      r = { route: '', room: nm, v: vv.toLowerCase(), code: '', cast: false, bad: false, rest: [] };
     }
     if (r.code) return null;
     return r;
@@ -183,7 +221,7 @@
   // The room key the device's stores use: "<room>" or "<room>.<verifier>".
   function roomKey(f) { return f && f.room ? f.room + (f.v ? '.' + String(f.v).toLowerCase() : '') : ''; }
 
-  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE };
+  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE, roomName: roomName, splitKey: splitKey, nameOfKey: nameOfKey, encodeRoom: encodeRoom, ROOM_MAX: ROOM_MAX };
   // A CommonJS host (the Node core host's own realm) takes the exports and nothing else; a page or a participant's
   // context gets GifOS.link (and GifOSLink for the channel loaders, which run before anything else defines GifOS).
   if (typeof module === 'object' && module && module.exports) { module.exports = api; return; }

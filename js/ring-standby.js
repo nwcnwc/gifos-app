@@ -195,7 +195,7 @@
     ringing = r;
     const title = r.test ? 'Test ring' : r.ask ? (r.label || 'Someone') + ' wants to be your contact' : r.label + ' is calling';
     const text = r.test ? 'This is how a call rings on this device.' : r.ask ? (r.for && r.for !== r.label ? 'From your invite for ' + r.for + '. ' : '') + (r.others ? (r.others + 1) + ' people opened this invite: accept only the one you sent it to. ' : '') + 'Accept makes our private room: only the two of you can use it, and it rings either of you.'
-      : r.to && !r.pair ? 'Answer takes you to ' + (/^p-/.test(r.to) ? 'your group room' : r.to.split('.')[0]) + '. Your mic turns on there; your camera stays off.'
+      : r.to && !r.pair ? 'Answer takes you to ' + (/^p-/.test(r.to) ? 'your group room' : (GifOS.link ? GifOS.link.nameOfKey(r.to) : r.to)) + '. Your mic turns on there; your camera stays off.'
       : r.pair ? 'Answer takes you to our private room. Your mic turns on there; your camera stays off.'
       : 'They have your card. Answer opens a room for this call, where they join you. Your mic turns on there; your camera stays off.';
     if (r.ask) sheet(title, text, 'Accept', 'Not now'); else sheet(title, text, r.test ? 'OK' : 'Answer');
