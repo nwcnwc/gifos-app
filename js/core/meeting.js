@@ -10170,22 +10170,20 @@
     // only a link both ends name carries one: a neighbour by the arithmetic, an E2 edge, an L14 uplink. A pc held for
     // a reason of my end alone carries none: a door or a call my seat dialled (seatAsked), a keep (L28), and my row's
     // standby (E3), whose far end holds no end of the edge while E2 is up.
-    // ...and a TURN link I hold (its pipe, its standby, a subroom of one): an ordinary mesh link, each end's own beat rides it
-    // (SUB.9.3, Nathan 11-19). Liveness only: what I forward (feeds, relay claims, playout) reads the seat's links, so a viewer
-    // that is a subroom of one carries nothing for anybody.
     function beatsHere(pid) {
       const s = meshSeat();
       if (!s || !s.hasCoord) return false;
-      if (turnHolds(pid)) return true;
       if (s.l14Served && s.l14Served().includes(pid)) return true;
       if (!s.linkPeers().has(pid)) return false;
       return !(s.u3Id === pid && !s.u2Hot && s.u2Id !== pid && s.l14Up !== pid);
     }
-    // THE BEAT LINKS: the peers whose beat reaches me first-hand, which are the peers mine reaches (both ends read one rule).
-    // Every status beat I send goes to each of them (broadcastStatus), and the holdover trusts the pair only for them (stHold).
+    // THE BEAT LINKS: every link my beat rides (broadcastStatus), the sim's rule (mesh_fhop.inc fhopTick: each beat goes to every
+    // open link, heard-from or not): the links both ends name (beatsHere) and every TURN link I hold, its pipe, its standby, a
+    // subroom of one (SUB.9.3: a TURN link is an ordinary mesh link; mesh_turn.inc turnPc opens it as a Link). Beat only: what I
+    // forward (feeds, relay claims, playout) reads the seat's links, so a viewer that is a subroom of one carries nothing.
     function beatLinks() {
       const out = new Set();
-      for (const pid of peers.keys()) if (beatsHere(pid)) out.add(pid);
+      for (const pid of peers.keys()) if (beatsHere(pid) || turnHolds(pid)) out.add(pid);
       return out;
     }
     // Peers the seat asked to dial (pc.ensure), for a while: the seat's dial is its reason.

@@ -129,7 +129,6 @@
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
     // room's captor, present). Not hosted: the card, no picture, no sound (the media plane gates the sound on the same
     // check); hosted again: the picture comes back by itself, muted until a tap.
-    function endedSaid() { try { return !!C.bcEndedInRoom(); } catch (e) { return false; } }
     function hostedNow() { try { return why === 'ok' && !!C.embedHosted(); } catch (e) { return false; } }
     // WHAT THE PLAYER MAY SAY. "Not live" and "isn't hosted" are the room's answer, said only once this page KNOWS it:
     // it is in (seated, and no relayed link still being made), and the host's signed state has had its beat to arrive, or
@@ -248,9 +247,7 @@
         : know === 'noconn' ? tr('msgNoConn', 'Couldn’t connect to the broadcast. Trying again…')
         // a broadcast that ended while this player watched says so plainly; one that is not on yet (or just ended
         // before this player came in) says it starts by itself
-        // "just ended" only on the host's own word (its signed off-air note, the end it beats: bcEndedInRoom); a host this page
-        // merely stopped hearing gets the plain off-air line, which never claims an end (TVVIEW: silence is no end)
-        : !hosted ? (hostedEver && endedSaid() ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
+        : !hosted ? (hostedEver ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
         : qtext ? qtext
         : (!picture && C.pwBlocked) ? tr('msgPw', 'This broadcast has a room password.')
         : !picture ? tr('msgNotLive', 'Not live right now.') : '';
