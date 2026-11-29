@@ -12,12 +12,15 @@
 <title>GifOS Broadcast</title>
 <link rel="icon" href="/favicon.ico" sizes="16x16">
 <link rel="stylesheet" href="css/meet-embed.css">
-<!-- RELEASE POINTER. A broadcast runs the live release: the root page moves to
+<!-- RELEASE POINTER. A broadcast runs the live release (the edge channel stays on the root): the root page moves to
      /versions/<latest>/embed (the same release's embed.html) with its hash. A snapshot
      stays; a host that is not gifos.app (local, preview) stays on what it serves. -->
 <script>
 (function () {
   if (location.pathname.indexOf('/versions/') !== -1 || !/(^|\.)gifos\.app$/.test(location.hostname)) return;
+  // A tester on the edge channel runs the edge build here as in a meeting (the channel loader's rule: chan === 'edge' stays
+  // on the root); without this the embed jumped to the live release and never showed what the edge build adds (Join the meeting).
+  try { if (localStorage.getItem('gifos_channel') === 'edge') return; } catch (e) {}
   var done = false;
   function stay() { done = true; }
   try {
