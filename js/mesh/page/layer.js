@@ -25,6 +25,7 @@
   const GifOS = root.GifOS = root.GifOS || {};
 
   // ---- ids -------------------------------------------------------------------------------------------------
+  const nameMax = () => (GifOS.link || (typeof require === 'function' ? require('../../core/link.js') : null)).NAME_MAX;   // trims, never refuses: an older page may send more
   const envIds = () => GifOS.meshPageEnv || (typeof require === 'function' ? require('./env.js') : null);
   function makeIds() {
     const n2p = new Map();
@@ -57,17 +58,18 @@
     if ('sf' in f) L.sf = Number.isInteger(f.sf) ? f.sf & 7 : 0;
     if ('app' in f) L.app = Number.isFinite(f.app) && f.app > 0 ? f.app : 0;
     if ('ad' in f) L.ad = f.ad && saneAd(f.ad) ? copyAd(f.ad) : null;
-    if ('nm' in f) L.nm = str(f.nm, 24);
+    if ('nm' in f) L.nm = str(f.nm, nameMax());   // THE ONE SCREEN-NAME CAP (js/core/link.js)
     if ('dv' in f) L.dv = str(f.dv, 16);
     if ('away' in f) L.away = !!f.away;
     if ('talk' in f) L.talk = !!f.talk;
     if ('muted' in f) L.muted = !!f.muted;     // SUB.11.1: my own status, as my status beat says it
     if ('camOff' in f) L.camOff = !!f.camOff;
+    if ('bot' in f) L.bot = !!f.bot;   // the seat's own voluntary bot declaration, as it says it
     if ('vup' in f) L.vup = tags(f.vup);
     if ('vdn' in f) L.vdn = tags(f.vdn);
     if ('vab' in f) L.vab = tags(f.vab);
   }
-  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, talk: false, muted: false, camOff: false, vup: [], vdn: [], vab: [] });
+  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, talk: false, muted: false, camOff: false, bot: false, vup: [], vdn: [], vab: [] });
 
   const GSP_RATE = 10, GSP_BURST = 200, GSP_SRC_RATE = 2, GSP_SRC_BURST = 80;
 
@@ -310,7 +312,7 @@
       s.refuses = refuses;
       s.handT = Math.floor(L.hand); s.stageT = Math.floor(L.stage); s.stageF = L.sf; s.appT = L.ad ? Math.floor(L.app) : 0;
       s.away = L.away || allAb;
-      s.pst = (L.muted ? 1 : 0) | (L.camOff ? 2 : 0);   // SUB.11.1: rides my own name entry of the fold (with the hand, handT)
+      s.pst = (L.muted ? 1 : 0) | (L.camOff ? 2 : 0) | (L.bot ? 4 : 0);   // SUB.11.1: rides my own name entry of the fold (with the hand, handT); bit 4 is my own bot declaration (entry byte 8)
       if (typeof s.talkSet === 'function') s.talkSet(L.talk);   // L6.2: the seat keeps its own start, hold and expiry (idempotent)
       for (const t of L.vup.concat(L.vdn)) learnTag(t, s.TICK); for (const t of ab) learnTag(t + AB, s.TICK);
       s.vup = L.vup.filter((t) => !ab.includes(t)).map(tagInt).concat(ab.map((t) => tagInt(t + AB)));
@@ -350,10 +352,10 @@
       if (pd && typeof pd === 'object') {
         const sn = sent.get(from); if (sn) for (const w of arr(pd.dw).slice(0, 32)) sn.delete(w);
         for (const e of arr(pd.x).slice(0, FACTS_MAX)) {
-          if (!Array.isArray(e) || !STR(e[0], 64) || !Number.isFinite(e[1]) || !STR(e[2], 24) || !STR(e[3], 16) || (e[4] !== undefined && !saneAd(e[4]))) continue;
+          if (!Array.isArray(e) || !STR(e[0], 64) || !Number.isFinite(e[1]) || typeof e[2] !== 'string' || !STR(e[3], 16) || (e[4] !== undefined && !saneAd(e[4]))) continue;
           const x = ids.nid(e[0]), c = facts.get(x); if (x < 0 || x === ids.nid(me) || (c && e[1] <= c.v && e[0] !== from)) continue;   // the newest of an author's changes; its own word always
           if (!c && facts.size >= FACTS_MAX) continue;
-          facts.set(x, { p: e[0], v: e[1], nm: e[2], dv: e[3], a: e[4] ? copyAd(e[4]) : null, seen: t });
+          facts.set(x, { p: e[0], v: e[1], nm: e[2].slice(0, nameMax()), dv: e[3], a: e[4] ? copyAd(e[4]) : null, seen: t });
         }
         for (const v of arr(pd.vt).slice(0, 64)) if (STR(v, 16 + AB.length) && (tags.size < FACTS_MAX || tags.has(tagInt(v)))) learnTag(v, t);
       }
@@ -383,12 +385,12 @@
       return Math.max(gone, down.size);
     }
     // meetingPeople(): SUB.11 the people of my room and of the other rooms of the meeting by name, read from the fold that counts them (one
-    // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
+    // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand, bot }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
     // facts are here). n - people.length people are a count only ("and N more").
     function meetingPeople() {
       const s = raw(); if (!s || s.state !== 3 || !s.hasCoord) return []; const d = s.rootDig; if (!d || d.at < 0) return [];
       const t = s.TICK, out = [];
-      const named = (k) => { const people = []; for (const p of d.ppl || []) { if (p.k !== k) continue; const f = facts.get(p.id); if (f && f.seen !== Infinity) f.seen = t; const id = P(p.id); people.push({ id: id != null ? id : (f ? f.p : null), nm: f ? f.nm : '', dv: f ? f.dv : '', muted: !!(p.f & 1), camOff: !!(p.f & 2), hand: !!(p.f & 4) }); } return people; };
+      const named = (k) => { const people = []; for (const p of d.ppl || []) { if (p.k !== k) continue; const f = facts.get(p.id); if (f && f.seen !== Infinity) f.seen = t; const id = P(p.id); people.push({ id: id != null ? id : (f ? f.p : null), nm: f ? f.nm : '', dv: f ? f.dv : '', muted: !!(p.f & 1), camOff: !!(p.f & 2), hand: !!(p.f & 4), bot: !!(p.f & 8) }); } return people; };
       // my own room first (here: true): the people past my own row have no tile on this page, and the fold is the one list that counts them
       { const own = named(-1); if (own.length) { const n = d.n < 0 ? 0 : d.n, seats = Math.max(0, n + d.leased); out.push({ door: s.sr | 0, here: true, n: seats, people: own }); } }
       for (const e of d.doors || []) { if (!(e.k > 0)) continue; out.push({ door: e.id, here: false, n: e.k, people: named(e.id) }); }

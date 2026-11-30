@@ -682,6 +682,7 @@
     // A pasted link or the session's own join moves LINK (and only LINK); every address and link this page writes is
     // built from it by GifOS.link.hash. `params` holds the address's OTHER keys (relay, at, mb, bot, app, id, ...).
     const LINKS = GifOS.link,
+      NAME_MAX = LINKS.NAME_MAX,   // THE ONE SCREEN-NAME CAP (js/core/link.js)
       params = new URLSearchParams(location.hash.slice(1)),
       LINK = (() => {
         // A meeting session (srcdoc, no address of its own): the host page stamps the link it opens before boot
@@ -1870,7 +1871,7 @@
       const ids = (a) => (Array.isArray(a) ? a.slice(0, 200).map(String) : []);
       for (const id of ids(w.admitted)) waitAdmitted.add(id);
       for (const id of ids(w.declined)) waitDeclined.add(id);
-      if (Array.isArray(w.queue)) for (const q of w.queue.slice(0, 200)) if (Array.isArray(q) && q[0]) waitQueue.set(String(q[0]), String(q[1] || '').slice(0, 40) || 'Someone waiting');
+      if (Array.isArray(w.queue)) for (const q of w.queue.slice(0, 200)) if (Array.isArray(q) && q[0]) waitQueue.set(String(q[0]), String(q[1] || '').slice(0, NAME_MAX) || 'Someone waiting');
     }
     yield 211;
     // The Worker sends a held knocker no 'wait' frame: the hold is a signed room order that every seated door obeys. So the
@@ -1896,19 +1897,19 @@
       const b = meetWait.blocks(id);
       if (!b || !id || id === myId) return b;
       if (myRoomPart && myRoomPart.quiet(id)) return true;   // a private room's unproved knocker: held, on no list, and told nothing (sayHeld)
-      const nm = String(said || '').trim().slice(0, 40) || rosterNames[id] || 'Someone waiting';   // said: the name another door heard from it (doorWordIn b 2)
+      const nm = String(said || '').trim().slice(0, NAME_MAX) || rosterNames[id] || 'Someone waiting';   // said: the name another door heard from it (doorWordIn b 2)
       if (amAdmin) { meetWait.note(id, nm, 'door'); return true; }
       const now = Date.now(), every = doorToldMs() || 30000, was = heldToldAt.get(id);
       if ((was && now - was.at < every && was.nm === nm) || !meshCoord()) return true;   // once a window, and again when the page has said its name
       heldToldAt.delete(id); heldToldAt.set(id, { at: now, nm }); if (heldToldAt.size > 64) heldToldAt.delete(heldToldAt.keys().next().value);
-      try { sendAll({ k: 'heldask', id, n: String(nm).slice(0, 40) }); } catch (e) {}
+      try { sendAll({ k: 'heldask', id, n: String(nm).slice(0, NAME_MAX) }); } catch (e) {}
       return true;
     }
     // A page my door holds says its name (a relay `name` frame: it has no channel to me). The name goes to the waiting
     // list at once: a name heard by the relay from a page that holds no seat here is forgotten at the next roster
     // sweep, long before that page's next ask. A host's door writes it on the row; a guest's door tells the hosts again.
     function doorNamed(id, nm) {
-      id = String(id || ''); nm = String(nm || '').trim().slice(0, 40);
+      id = String(id || ''); nm = String(nm || '').trim().slice(0, NAME_MAX);
       if (!id || !nm || id === myId || !meetWait.blocks(id) || (myRoomPart && myRoomPart.quiet(id))) return;
       if (amAdmin) { meetWait.note(id, nm, 'name'); return; }   // (a name alone lists nobody: note)
       const was = heldToldAt.get(id);
@@ -1937,7 +1938,7 @@
     // (doorWaits): a host can admit either of us first.
     function doorSpeaksFor(id) {
       id = String(id || ''); if (!id || id === myId || !heldNamed.size) return;
-      const p = peers.get(id); let nm = String(rosterNames[id] || (p && p.name) || '').trim().slice(0, 40);
+      const p = peers.get(id); let nm = String(rosterNames[id] || (p && p.name) || '').trim().slice(0, NAME_MAX);
       const now = Date.now(), every = doorToldMs() || 30000, was = heldToldAt.get(id);
       if (was && now - was.at < every && was.nm === nm) return;
       heldToldAt.delete(id); heldToldAt.set(id, { at: now, nm }); if (heldToldAt.size > 64) heldToldAt.delete(heldToldAt.keys().next().value);
@@ -2112,7 +2113,7 @@
       note(id, name, src) {
         id = String(id || '');
         if (!id || id === myId || waitDeclined.has(id) || waitAdmitted.has(id)) return false;
-        const nm = String(name || '').trim().slice(0, 40) || 'Someone waiting';
+        const nm = String(name || '').trim().slice(0, NAME_MAX) || 'Someone waiting';
         if (src === 'name' && !waitQueue.has(id)) return false;   // a name names a page that waits already; it puts nobody on the list
         if (waitQueue.has(id) && (waitQueue.get(id) === nm || nm === 'Someone waiting')) return true;   // listed already (a name once told is kept): nothing to paint
         if (src && waitQueue.has(id) && waitQueue.get(id) !== 'Someone waiting') return true;   // a door's own note never replaces a name the list already shows (a card's label says more than a screen name)
@@ -2620,12 +2621,12 @@
       if (!meshNode || typeof meshNode.setLeaf !== 'function') return;
       const a = myStatus.app;
       const leafSt = typeof carryStatusOut === 'function' ? carryStatusOut(myStatus) : myStatus;
-      meshNode.setLeaf({ nm: String(myName()).slice(0, 24), dv: myDevHash || '',
+      meshNode.setLeaf({ nm: String(myName()).slice(0, NAME_MAX), dv: myDevHash || '',
         hand: myStatus.hand || 0, stage: myStatus.stg || 0,
         sf: (myStatus.sing ? 1 : 0) | (myStatus.scr ? 2 : 0) | (a ? 4 : 0),
         app: a ? (a.ts || 0) : 0,
         ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio } : null,
-        muted: !!leafSt.muted, camOff: !!leafSt.camOff,   // SUB.11.1: what my status beat says, for the people my beat does not reach
+        muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
       if (typeof meshNode.setRefuses === 'function') meshNode.setRefuses(!consents(myStatus));
     }
@@ -6137,7 +6138,7 @@
     function hostRename(pid) {
       const m = (modTable[pid] || {}).rename;
       if (!m || !m.name) return '';
-      const nm = String(m.name).replace(/\s+/g, ' ').trim().slice(0, 40);
+      const nm = String(m.name).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
       if (!hasAdminRoom() && nm !== RENAME_RESET) return '';
       return nm;
     }
@@ -6230,7 +6231,7 @@
     }
     function renameGuest(id, name) {
       if (!mayHost() || !id || id === myId) return;
-      const nm = hasAdminRoom() ? String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40) : RENAME_RESET;   // an open room: reset only
+      const nm = hasAdminRoom() ? String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : RENAME_RESET;   // an open room: reset only
       if (!nm) return;
       const mine = modTable[id] = modTable[id] || {};
       mine.rename = { on: true, name: nm, by: myName(), byId: myId, at: Date.now() };
@@ -6553,7 +6554,7 @@
     // Returns the label the frame is counted under, or null to refuse. Never
     // add a type here; the list is the law.
     const RELAY_TYPES = new Set(net.RELAY_TYPES);
-    const RELAY_NAME_MAX = 40, RELAY_PW_MAX = 64;
+    const RELAY_PW_MAX = 64;
     const epOk = (ep) => Number.isInteger(ep) && ep >= 0;
     // The exact field set of each payload (the padding field `_` beside it).
     const RELAY_PAYLOAD_KEYS = { boot: 'k,t,u,w,s,v,dr', fp: 'k,v,fp', ice: 'k,c,end', name: 'k,n,dc', password: 'k,pw,ep,pr', pwsig: 'k,sig', pwpub: 'k,ep,ts,pub', pwby: 'k,ep,by', busy: 'k,g,i,n,ref,cool', tv: 'k,q,l,d,b,e,n,m,t,f' };   // tv: the fields of js/meet-turn.js TV_KEYS (relayKeysOf reads that list itself once the module is there). Its redirect to another end (t) and a forced ask (f) were missing here: both were dropped on arrival, and the asker asked the same end for good
@@ -6565,7 +6566,7 @@
       if (ty === 'boot') return net.bootOk(inner) && (inner.dr === undefined || inner.dr === 1) ? ty : null;   // dr: the sender stands at the door (doorWord)
       if (ty === 'fp') return net.fpOk(inner) ? ty : null;
       if (ty === 'ice') return (inner.end === 1 && !('c' in inner)) || (!('end' in inner) && !!net.candOfIce(inner)) ? ty : null;
-      if (ty === 'name') return typeof inner.n === 'string' && inner.n.length <= RELAY_NAME_MAX && (inner.dc === undefined || inner.dc === 1) ? ty : null;   // dc: the sender was called to the door for me (the door word)
+      if (ty === 'name') return typeof inner.n === 'string' && (inner.dc === undefined || inner.dc === 1) ? ty : null;   // dc: the sender was called to the door for me (the door word)
       if (ty === 'password') return typeof inner.pw === 'string' && inner.pw.length <= RELAY_PW_MAX && epOk(inner.ep) && (inner.pr === undefined || (typeof inner.pr === 'string' && inner.pr.length <= 64)) ? ty : null;
       if (ty === 'pwsig') return typeof inner.sig === 'string' && /^[A-Za-z0-9+/]{86}==$/.test(inner.sig) ? ty : null;
       if (ty === 'pwpub') return epOk(inner.ep) && Number.isInteger(inner.ts) && inner.ts > 0 && typeof inner.pub === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(inner.pub) ? ty : null;
@@ -7165,7 +7166,7 @@
         // only if the door lists it. The frame is a name like any other, so it is also that member's dial request.
         if (f.dc === 1 && meshNode && meshNode.penv && meshNode.penv.doorWordIn) { try { meshNode.penv.doorWordIn(from); } catch (e) {} }
         else if (meshNode && meshNode.penv && meshNode.penv.doorDialIn) { try { meshNode.penv.doorDialIn(from); } catch (e) {} }   // a dial request from a page my seat does not know: the door says who it is (one knock, bounded by the seat)
-        const nm = String(f.n || '').slice(0, RELAY_NAME_MAX);
+        const nm = String(f.n || '').slice(0, NAME_MAX);
         if (nm) { rosterNames[from] = nm; try { doorNamed(from, nm); } catch (e) {} }
         const p = peers.get(from);
         if (p && nm && p.name !== nm) {
@@ -9837,15 +9838,15 @@
     // only when it is the same name uncut.
     function foldName(nm, cached) {
       if (!nm) return cached || '\u2026';
-      return cached && cached.slice(0, 24) === nm ? cached : nm;
+      return cached && cached.slice(0, NAME_MAX) === nm ? cached : nm;
     }
     function handTotal(q) { const dg = digLists(); return Math.max(q.length, dg ? dg.handN : 0); }
     function learn(from, msg, p, adm) {
       if (msg.name && p) {
-        const nm = String(msg.name).slice(0, 40); p.name = nm; p.label.textContent = nm;
+        const nm = String(msg.name).slice(0, NAME_MAX); p.name = nm; p.label.textContent = nm;
         if (p.avatar) { const letter = nameInitial(nm); if (typeof __V.setTileLetter === 'function') (0, /*()*/__V.setTileLetter)(p.avatar, letter); else p.avatar.textContent = letter; }
       }
-      if (msg.name) rosterNames[from] = String(msg.name).slice(0, 40);
+      if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
       // An offer or answer proves nothing about who sent it (it may have come
       // over the relay, or through another participant), so it never writes
       // an address onto anyone's record: the Who list shows only addresses
@@ -10135,7 +10136,7 @@
         // that passed its key check. A relay frame or an unauthenticated
         // channel can carry anyone's id, and a status arriving that way
         // updates nothing but the name and last-heard time.
-        if (msg.name) rosterNames[from] = String(msg.name).slice(0, 40);
+        if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
         if (msg.ip && sigProven) ipsOf[from] = String(msg.ip).slice(0, 64);
         // A status gives its sender's own tag (votes, the fold and a ban key on it), never a tag somebody ELSE already holds: one device, one seat.
         if (typeof msg.dv === 'string' && msg.dv) {
@@ -10157,7 +10158,7 @@
           sp.lastHeard = Date.now();
           const said = hostRename(from) || msg.name;   // a name reset stands on my screen whatever their page says
           if (said && sp.name !== said) {
-            const nm = String(said).slice(0, 40); sp.name = nm; if (sp.label) sp.label.textContent = nm;
+            const nm = String(said).slice(0, NAME_MAX); sp.name = nm; if (sp.label) sp.label.textContent = nm;
             if (sp.avatar) { const letter = nameInitial(nm); if (typeof __V.setTileLetter === 'function') (0, /*()*/__V.setTileLetter)(sp.avatar, letter); else sp.avatar.textContent = letter; }
           }
           if ('sid' in msg && sidIsNews(sp, msg.sid)) { sp.ownSid = msg.sid; claimOwnStream(sp); }
@@ -10183,7 +10184,7 @@
           const sid = String(msg.s || ''); if (!sid) return;
           // Clamp the clock so a hostile 'at' can't tombstone all future re-shares.
           const at = Math.min(+atIn || Date.now(), Date.now() + MOD_AHEAD_MS);
-          const by = String(byIn || '').slice(0, 40);
+          const by = String(byIn || '').slice(0, NAME_MAX);
           const cur = appStops.get(sid);
           if (!cur || at > cur.at) appStops.set(sid, { at, by });
           if (appKey === sid && !(myStatus.app && myStatus.app.s === sid)) setStatus('🧩 ' + (by || 'Someone') + ' stopped the shared app.');
@@ -12274,7 +12275,7 @@
     function whoHeard(pid, msg, proven) {
       const e = whoEntry(pid); if (!e) return;
       e.last = Date.now();
-      if (msg && msg.name) e.name = String(msg.name).slice(0, 40);
+      if (msg && msg.name) e.name = String(msg.name).slice(0, NAME_MAX);
       if (devOf[pid]) e.dev = devOf[pid];
       if (!proven) return;
       if (msg && msg.ip) e.ip = String(msg.ip).slice(0, 64);
@@ -12790,8 +12791,8 @@
     const MOD_OPEN_FIELDS = ['mute', 'blur', 'rename'];
     const MOD_AHEAD_MS = GifOS.timings.MOD_AHEAD_MS;
     function modOpenSp(tgt, f, e) {
-      const o = { t: 'mod', room: roomKey(), tgt: String(tgt), f, on: !!e.on, at: +e.at || 0, by: String(e.byId || ''), nm: String(e.by || '').slice(0, 40) };
-      if (f === 'rename') o.name = String(e.name || '').slice(0, 40);
+      const o = { t: 'mod', room: roomKey(), tgt: String(tgt), f, on: !!e.on, at: +e.at || 0, by: String(e.byId || ''), nm: String(e.by || '').slice(0, NAME_MAX) };
+      if (f === 'rename') o.name = String(e.name || '').slice(0, NAME_MAX);
       return JSON.stringify(o);
     }
     // Sign every order of mine the table holds unsigned (or changed since it was signed). The one path for every writer.
@@ -17061,12 +17062,12 @@
       let reply;
       if (m.reply && typeof m.reply === 'object' && !Array.isArray(m.reply)) {
         const id = String(m.reply.id || '').slice(0, 80);
-        const by = String(m.reply.by || '').slice(0, 40);
+        const by = String(m.reply.by || '').slice(0, NAME_MAX);
         const text = String(m.reply.text || '').slice(0, 160);
         if (id && text) reply = { id: id, by: by, text: text };
       }
       // hs: when the line was said, on THIS page's clock (now less its age; unknown for an unaged replay). It never crosses the wire (chatWire).
-      chat.set(m.id, { id: m.id, by: String(m.by || '?').slice(0, 40), byId: m.byId, at: m.at || 0, text: String(m.text || '').slice(0, 2000), link, reply, prayer: m.prayer ? 1 : 0, hs: Number.isFinite(ageMs) ? Date.now() - ageMs : undefined });
+      chat.set(m.id, { id: m.id, by: String(m.by || '?').slice(0, NAME_MAX), byId: m.byId, at: m.at || 0, text: String(m.text || '').slice(0, 2000), link, reply, prayer: m.prayer ? 1 : 0, hs: Number.isFinite(ageMs) ? Date.now() - ageMs : undefined });
       trimMap(chat, CHAT_MAX);
       if (typeof carryHostTell === 'function') carryHostTell({ k: 'chat', m: chat.get(m.id) });   // a line I take, to the page I carry (docs/turn-carry.md)
       return true;
@@ -17259,7 +17260,7 @@
       const names = [];
       const seen = new Set();
       const add = (n) => {
-        const s = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        const s = String(n || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
         const key = s.toLowerCase();
         if (!s || seen.has(key)) return;
         seen.add(key);
@@ -17354,7 +17355,7 @@
       note: function (o) {
         const msg = {
           id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-          by: String((o && o.by) || 'Someone').slice(0, 40),
+          by: String((o && o.by) || 'Someone').slice(0, NAME_MAX),
           byId: 'qa-peer',
           at: (o && typeof o.at === 'number' && o.at > 0) ? o.at : Date.now(),
           text: String((o && o.text) || '').slice(0, 2000),
@@ -17380,7 +17381,7 @@
           name: String((o && o.name) || 'file').slice(0, 120),
           size: 24000,
           mime: 'application/pdf',
-          by: String((o && o.by) || 'Someone').slice(0, 40),
+          by: String((o && o.by) || 'Someone').slice(0, NAME_MAX),
           byId: 'qa-peer',
           at: Date.now(),
           bytes: new Uint8Array([1]),
@@ -21117,11 +21118,11 @@
     function capDoubts(l) { return !!(capTrust && l && l.byId && l.byId !== myId && l.w && capTrust.stateOf(l.byId, l.w) === 'distrusted'); }
     function capName(id) {
       if (id === myId) return myName();
-      try { const p = peers.get(id); return String((p && p.name) || rosterNames[id] || '…').slice(0, 40); } catch (e) { return '…'; }
+      try { const p = peers.get(id); return String((p && p.name) || rosterNames[id] || '…').slice(0, NAME_MAX); } catch (e) { return '…'; }
     }
     // The caption bar names the source after the speaker: their own engine (the name alone), this device's ears, or a writer.
     function capLabel(l) {
-      const name = l.byId === myId ? '' : (l.w !== l.byId ? String(l.by || capName(l.byId)).slice(0, 40) : '');
+      const name = l.byId === myId ? '' : (l.w !== l.byId ? String(l.by || capName(l.byId)).slice(0, NAME_MAX) : '');
       if (!l.w || l.w === l.byId || trGeneric(l.byId)) return name;
       if (l.w === myId) return name + ' · ' + uiText('capHeardHere', 'heard here');
       return name + ' · ' + uiText('capVia', 'via {name}').replace('{name}', capName(l.w));
@@ -21265,7 +21266,7 @@
       // down a whole row, and a single shared budget dropped real sentences.
       if (!backfill && w !== myId && !chatRateOk('tr:' + w + '>' + String(m.byId))) { if (typeof capTrace === 'function') capTrace(m, 'rate'); return false; }
       const src = m.src === 'mic' || m.src === 'ear' || m.src === 'mix' ? m.src : (w === String(m.byId) ? 'mic' : 'ear');
-      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, 40), at: m.at || 0, text: String(m.text || '').slice(0, 400), w, src, lang: trLangOf(m.lang) };
+      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, NAME_MAX), at: m.at || 0, text: String(m.text || '').slice(0, 400), w, src, lang: trLangOf(m.lang) };
       if (m.ld) line.ld = 1;
       if (m.tl) line.tl = 1; // a translation (its words are not the speaker's)
       if (m.lo) line.lo = 1; // kept on this page only: a 'hi' replay leaves it out (the room has my own words)
@@ -21369,7 +21370,7 @@
       if (!mine) {
         m.byId = forId;
         m.src = src === 'mix' || trGeneric(forId) ? 'mix' : 'ear';
-        m.by = String(label || rosterNames[forId] || (peers.get(forId) || {}).name || '…').slice(0, 40);
+        m.by = String(label || rosterNames[forId] || (peers.get(forId) || {}).name || '…').slice(0, NAME_MAX);
       }
       // My ears' verdict on that voice's own captions travels on the line (vt), as advice to pages that trust my ears.
       if (!mine && m.src === 'ear' && capTrust) { const vt = capTrust.verdict(forId); if (vt === 0 || vt === 1) m.vt = vt; }
@@ -21860,7 +21861,7 @@
       row.n += 1;
       // Who clapped, latest first, once each. The count stays the count.
       const mine = who === 'me' || (typeof myId !== 'undefined' && who === myId);
-      const name = mine ? 'You' : String(nameForPeer(who) || '').trim().slice(0, 40);
+      const name = mine ? 'You' : String(nameForPeer(who) || '').trim().slice(0, NAME_MAX);
       if (name) {
         row.who = (row.who || []).filter((x) => x.id !== who);
         row.who.unshift({ id: who, name });
@@ -23143,7 +23144,7 @@
     // statement names the app, the time, the stopper's id and name. Receivers take the name and time from it.
     async function appStopSign(sid, at) {
       if (!myIdentity || !myId) return undefined;
-      const sp = JSON.stringify({ t: 'appstop', room: roomKey(), s: String(sid), at, by: myId, nm: myName().slice(0, 40) });
+      const sp = JSON.stringify({ t: 'appstop', room: roomKey(), s: String(sid), at, by: myId, nm: myName().slice(0, NAME_MAX) });
       try { return { sp, sig: await net.edSign(myIdentity.priv, sp), pub: myIdentity.pubB64 }; } catch (e) { return undefined; }
     }
     async function appStopCheck(msg) {   // -> { at, by } proven, or null
@@ -23619,7 +23620,8 @@
       }
       // SUB.11: and everyone else the fold names: my own room past my section (here) and the other rooms of the meeting
       // (far: true). The People panel reads the same list (rosterRows), so the bot's list and the panel are one list.
-      for (const d of farPeople()) for (const x of d.people) { if (!x.id || seen.has(x.id)) continue; seen.add(x.id); const st = statusOf.get(x.id); people.push({ id: x.id, name: x.nm || rosterNames[x.id] || '', bot: !!(st && st.bot), me: false, far: !d.here }); }
+      for (const d of farPeople()) for (const x of d.people) { if (!x.id || seen.has(x.id)) continue; seen.add(x.id); const st = statusOf.get(x.id); people.push({ id: x.id, name: x.nm || rosterNames[x.id] || '', bot: st ? !!st.bot : !!x.bot,   // first-hand when heard, else the bot declaration the seat itself put in the fold
+          me: false, far: !d.here }); }
       return people;
     }
     function roomControls() {
@@ -23760,7 +23762,7 @@
             params.set('bot', '1');
             becomeAssistant(true);
           }
-          if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, 40);
+          if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, NAME_MAX);
           MR_LISTEN = !!(msg && msg.listen);
           NO_MEDIA = MR_LISTEN || !!(msg && msg.media === false);
           if (NO_MEDIA) {   // no call controls and no auto-float for a session that never holds a device
@@ -24277,17 +24279,17 @@
     function agentProfile(p) {
       const out = {};
       if (p.name != null) {
-        let n = String(p.name).replace(/\s+/g, ' ').trim().slice(0, 40);
+        let n = String(p.name).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
         if (!n) return agentFail('Give a name.');
         if (AGENT_FORCED && !/\([^()]*\S[^()]*\)\s*$/.test(n)) {
           const o = String(p.owner || '').trim();
           if (!o) return agentFail('An agent’s name must say whose agent it is, such as "Ada (Sam’s assistant)".');
-          n = (n + ' (' + o + '’s assistant)').slice(0, 40);
+          n = (n + ' (' + o + '’s assistant)').slice(0, NAME_MAX);
         }
         if (window.__gifosMeetName) window.__gifosMeetName = n; else GifOS.store.setName(n);
         out.name = n;
       }
-      if (p.owner != null) { myStatus.own = String(p.owner).slice(0, 40); out.owner = myStatus.own; }
+      if (p.owner != null) { myStatus.own = String(p.owner).slice(0, NAME_MAX); out.owner = myStatus.own; }
       if (p.notesTo != null) { myStatus.ntg = String(p.notesTo).slice(0, 80); out.notesTo = myStatus.ntg; }
       try { refreshAllTiles(); broadcastStatus(); if (typeof pushLeaf === 'function') pushLeaf(); } catch (e) {}
       return agentOk(out);
@@ -24671,7 +24673,7 @@
     function arriveGuestForTest(spec) {
       if (!DEBUG_ON) return { err: 'DEBUG=on not in URL' };
       spec = spec || {};
-      const name = String(spec.name || 'Sam Okonkwo').slice(0, 40);
+      const name = String(spec.name || 'Sam Okonkwo').slice(0, NAME_MAX);
       let n = 0;
       for (const p of peers.values()) if (p && p.qa) n++;
       const id = 'qa' + (n + 1);
@@ -24931,11 +24933,11 @@
       }
     }
     function carryHostText(c, m) {   // what the page I carry says: its name, its microphone's state, and its chat lines (nothing else is taken)
-      if (m.k === 'hello' && typeof m.name === 'string') { c.name = m.name.slice(0, 40); return; }
+      if (m.k === 'hello' && typeof m.name === 'string') { c.name = m.name.slice(0, NAME_MAX); return; }
       if (m.k === 'mic' && typeof m.on === 'boolean') { if (c.mic !== m.on) { c.mic = m.on; try { broadcastStatus(); } catch (e) {} } return; }
       if (m.k === 'chat' && m.m && typeof m.m.text === 'string' && m.m.text.trim()) {   // its line, as my word under its name
         // byId: its own peer id, which its key statement proved to me on this link: the room's per-author rules (slow mode, rate) see its own author
-        const line = { id: uid('m'), by: (c.name || 'Guest').slice(0, 40), byId: c.far, at: Date.now(), text: m.m.text.slice(0, 2000) };
+        const line = { id: uid('m'), by: (c.name || 'Guest').slice(0, NAME_MAX), byId: c.far, at: Date.now(), text: m.m.text.slice(0, 2000) };
         carryOwnLines.add(line.id);
         chat.set(line.id, line); sendAll({ k: 'chat', m: line }); (0, /*()*/__V.renderChat)();
       }
@@ -25127,7 +25129,7 @@
         const list = Array.isArray(people) ? people : [];
         for (const person of list) {
           const id = String(person && person.id || '').slice(0, 80);
-          const name = String(person && person.name || 'Someone').slice(0, 40);
+          const name = String(person && person.name || 'Someone').slice(0, NAME_MAX);
           if (!id || id === myId || id === 'me') continue;
           rosterNames[id] = name;
           if (!rosterIds.includes(id)) rosterIds.push(id);

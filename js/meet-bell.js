@@ -35,6 +35,7 @@
   const MR = () => GifOS.meetMyRoom;
   // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it.
   const LKX = () => GifOS.link || root.GifOSLink;
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const ROOM_RE = { test: (r) => { const L = LKX(); return !!L && typeof r === 'string' && r !== '' && L.roomName(r) === r; } }, VER_RE = /^[a-f0-9]{16,64}$/, PUB_RE = /^[A-Za-z0-9+/]{43}=$/;
 
   // ---- small helpers ------------------------------------------------------------------------------------------------
@@ -281,7 +282,7 @@
     pressed.add(h.r + '|' + c);
     const k = await getKey();
     const ts = now();
-    const n = await sealWith(unb64u(h.s), JSON.stringify({ c, ts, n: String(name || '').slice(0, 40) }), 'gifos-bell-note');
+    const n = await sealWith(unb64u(h.s), JSON.stringify({ c, ts, n: String(name || '').slice(0, NAME_MAX()) }), 'gifos-bell-note');
     const r = { h: h.h, ts, c, n };
     r.sig = await net().edSign((await net().edKeysFromSeedHex(seed)).priv, 'gifos-bell-ring|' + r.ts + '|' + r.c + '|' + r.h + '|' + r.n);
     const dev = (await sha256hex('gifos-bell-pow|' + r.sig)).slice(0, 32);

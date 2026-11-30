@@ -540,8 +540,8 @@
   // ---- L10: triggered state messages -----------------------------------------------------------------------
   Seat.unit('mesh_seat.inc L10', {
     // C++: mesh.cpp:Seat::pplOwnF
-    // SUB.11.1: the byte of my own name entry: 1 muted, 2 camera off (pst, as my page says it), 4 hand raised (handT).
-    pplOwnF() { return (this.pst & 3) | (this.handT ? 4 : 0); },
+    // SUB.11.1: the byte of my own name entry: 1 muted, 2 camera off (pst bits 1, 2, as my page says it), 4 hand raised (handT), 8 bot (pst bit 4: my own declaration).
+    pplOwnF() { return (this.pst & 3) | (this.handT ? 4 : 0) | (this.pst & 4 ? 8 : 0); },
     // C++: mesh_seat.inc:Seat::l10OwnNow
     l10OwnNow() {
       let h = H_INIT; const mix = (x) => { h = hmix64(h, x); };

@@ -80,6 +80,7 @@
   // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it. RKX reads a room key
   // "<name>.<verifier>" like the old pattern did ([text, name, verifier]), RKO the same with the verifier optional.
   const LKX = () => GifOS.link || root.GifOSLink;
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const RKO = { exec: (s) => { const L = LKX(), k = L && L.splitKey(String(s)); return k && k.room && L.roomName(k.room) === k.room ? [String(s), k.room, k.v || ''] : null; }, test(s) { return !!this.exec(s); } };
   const RKX = { exec: (s) => { const m = RKO.exec(s); return m && m[2] ? m : null; }, test(s) { return !!this.exec(s); } };
   const ROOM_RE = { test: (r) => { const L = LKX(); return !!L && typeof r === 'string' && r !== '' && L.roomName(r) === r; } }, TO_RE = RKO;
@@ -150,7 +151,7 @@
     const exp = now + (T().MYROOM_CARD_LIFE_MS || 0);
     // inv: an invite (js/rooms.js "Invite someone"): opening it connects us (the swap, once the owner accepts); n: the
     // giver's own name, shown to the person who opens it.
-    const sp = JSON.stringify(Object.assign({ act: 'card', room: roomKey(room, v), id, cpub, iat: now, exp, lab }, b ? { b: 1 } : {}, opts.inv ? { inv: 1, n: String(opts.n || '').slice(0, 40) } : {}));
+    const sp = JSON.stringify(Object.assign({ act: 'card', room: roomKey(room, v), id, cpub, iat: now, exp, lab }, b ? { b: 1 } : {}, opts.inv ? { inv: 1, n: String(opts.n || '').slice(0, NAME_MAX()) } : {}));
     const sig = await N.edSign(hk.priv, sp);
     const token = b64u(JSON.stringify(seed ? [sp, sig, hk.pubB64, seed] : [sp, sig, hk.pubB64]));
     return { token, id, exp, iat: now, cpub, lab, b, c: { sp, sig, pub: hk.pubB64 } };
@@ -279,7 +280,7 @@
     const list = contacts().filter((c) => roomKey(c.room, c.v) !== k);
     const was = contacts().find((c) => roomKey(c.room, c.v) === k) || {};
     const c = { room: f.room, v: String(f.v).toLowerCase(), token: f.token, id: f.id, exp: f.exp, bound: !!f.bound, name: String(f.name || was.name || f.room).slice(0, 40), at: was.at || Date.now(), last: f.last || was.last || 0 };
-    if (f.inv && PK_RE.test(String(f.ak || ''))) Object.assign(c, { inv: 1, ak: f.ak, from: String(f.from || '').slice(0, 40) });   // an invite I opened: pending until we are connected
+    if (f.inv && PK_RE.test(String(f.ak || ''))) Object.assign(c, { inv: 1, ak: f.ak, from: String(f.from || '').slice(0, NAME_MAX()) });   // an invite I opened: pending until we are connected
     list.unshift(c);
     writeJson(KEY.contacts, list.slice(0, 500));
     return c;
@@ -304,7 +305,7 @@
     if (!t.seed) return null;
     const k = await net().edKeysFromSeedHex(t.seed).catch(() => null);
     if (!k || k.pubB64 !== o.cpub) return null;   // the seed must be this card's own key
-    return Object.assign({ room, v: String(v).toLowerCase(), token, id: o.id, exp: o.exp }, o.inv ? { inv: 1, from: String(o.n || '').slice(0, 40) } : {});
+    return Object.assign({ room, v: String(v).toLowerCase(), token, id: o.id, exp: o.exp }, o.inv ? { inv: 1, from: String(o.n || '').slice(0, NAME_MAX()) } : {});
   }
 
   // ---- the owner's lists: cards issued, cards revoked, missed calls ------------------------------------------------
@@ -560,7 +561,7 @@
       // An invite: my asker key's word for it (the owner's page accepts one person per invite), and whether a person is
       // looking at this page (lv) or it is a hidden door knocking for them (then nobody is taken anywhere).
       const iv = mc.inv && PK_RE.test(String(mc.ak || '')) ? { ak: await signWord(mc.ak, 'inv|' + cid, host.myId(), host.now()), lv: hiddenDoor() ? 0 : 1 } : {};
-      host.send(pid, Object.assign({ op: 'card', c: mc.c, p, n: String(host.myName() || '').slice(0, 40) }, iv));
+      host.send(pid, Object.assign({ op: 'card', c: mc.c, p, n: String(host.myName() || '').slice(0, NAME_MAX()) }, iv));
       if (!call) { call = newCall(mc, host.now()); emit({ type: 'call', call }); }
     }
 
@@ -662,7 +663,7 @@
       const k = await memberOf(rec); if (!k) return;
       const h = await blindTo(callId, inviteVia), other = invite && invite !== inviteVia;
       const w = await signWord(k.seed, 'bell|' + roomKey(room, v), host.myId(), host.now(), Object.assign({ c: callId, h }, other ? { to: invite } : {}, other && invitePv ? { pv: 1 } : {}));
-      host.send(pid, { op: 'bring', h, w, n: String(host.myName() || '').slice(0, 40) });
+      host.send(pid, { op: 'bring', h, w, n: String(host.myName() || '').slice(0, NAME_MAX()) });
     }
     // A ROOM MADE FOR ONE CALL with a card holder who is no contact yet (the bellman's Answer): the caller carries the
     // one-time ticket its 'acc' named; the page that made the room lets that knocker in through the waiting room.
@@ -858,7 +859,7 @@
       why(pid, standby ? 'ok' : 'ok-live');
       // Caller ID: a bound card's ring is proved by the holder's own room key (✓); a bearer card says only that someone
       // holds the card.
-      const name = (await openLabel(K, o.lab)) || String(m.n || '').slice(0, 40) || 'Someone';
+      const name = (await openLabel(K, o.lab)) || String(m.n || '').slice(0, NAME_MAX()) || 'Someone';
       const label = name + (o.b ? ' ✓' : ' (card)');
       bellGive(pid, room, v, o.cpub, name, o.exp);
       let ck = '', to = '', pv = false, cc = ''; try { const ps = JSON.parse(m.p.sp); cc = String(ps.call || ''); ck = pid + '|' + cc; to = TO_RE.test(String(ps.to || '')) ? String(ps.to) : ''; pv = !!(to && ps.pv); } catch (e) { ck = pid + '|'; }
@@ -890,7 +891,7 @@
       const K = hostSecret(room, v); if (!K) return why(pid, 'nokey');
       const x = issued().find((y) => y.id === o.id && y.inv); if (!x) return why(pid, 'inv-unknown');   // honoured only by the device that made it
       if (!m.ak || !(await wordOk(m.ak, 'inv|' + o.id, pid, now))) return why(pid, 'inv-word');
-      const ak = m.ak.pub, claimed = String(m.n || '').slice(0, 40) || 'Someone';
+      const ak = m.ak.pub, claimed = String(m.n || '').slice(0, NAME_MAX()) || 'Someone';
       if (x.used) {
         sendSigned(pid, 'used');
         if (x.used.ak !== ak && !againSaid.has(ak)) { againSaid.add(ak); emit({ type: 'inv-again', name: x.used.name || '', claimed, label: x.label || '' }); }
@@ -986,7 +987,7 @@
       const aw = opts.inv ? await host.signAdm('mrsask', { to: String(pid), sid, card: String(opts.inv) }) : null;
       const w = await new Promise((resolve) => {
         swapWaits.set(sid, resolve);
-        host.send(pid, Object.assign({ op: 'sask', sid, pa: k.pubB64, n: String(host.myName() || '').slice(0, 40) }, aw ? { aw } : {}));
+        host.send(pid, Object.assign({ op: 'sask', sid, pa: k.pubB64, n: String(host.myName() || '').slice(0, NAME_MAX()) }, aw ? { aw } : {}));
         setTimeout(() => { if (swapWaits.get(sid) === resolve) { swapWaits.delete(sid); resolve(null); } }, 2 * (T().MYROOM_TICK_MS || 0));
       });
       if (!w || !(await wordOk(w, 'swap|' + sid, pid, host.now()))) return { err: 'noanswer' };
@@ -1000,7 +1001,7 @@
       if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, label, { bind: w.pub }); noteIssued(m.room, m.v, r.id, label, r.exp, w.pub); c = r.c; } }
       swaps.set(sid, { pid, label, K, seed, pp, pub: k.pubB64, go: !!opts.go && !ad, at, ad, inv: opts.inv || '', ak: opts.ak || '' });
       const bt = myBt();
-      host.send(pid, Object.assign({ op: 'sroom', sid, to, pk: K, pp, w: kw, n: String(host.myName() || '').slice(0, 40) }, bt ? { bt } : {}, c ? { c } : {}, opts.go && !ad ? { go: 1 } : {}, ad ? { ad: 1 } : {}));
+      host.send(pid, Object.assign({ op: 'sroom', sid, to, pk: K, pp, w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) }, bt ? { bt } : {}, c ? { c } : {}, opts.go && !ad ? { go: 1 } : {}, ad ? { ad: 1 } : {}));
       emit({ type: 'swapping', pid, name: label });
       return { sid, to };
     }
@@ -1023,7 +1024,7 @@
       const bt = myBt();
       host.send(p.pid, Object.assign({ op: 'sdone', sid }, bt ? { bt } : {}));   // first: the giver then keeps my card (below) under the name it gave me
       const m = share ? mine() : null;
-      if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, name, { bind: p.pa }); noteIssued(m.room, m.v, r.id, name, r.exp, p.pa); host.send(p.pid, { op: 'card', c: r.c, nb: 1, from: String(host.myName() || '').slice(0, 40) }); } }
+      if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, name, { bind: p.pa }); noteIssued(m.room, m.v, r.id, name, r.exp, p.pa); host.send(p.pid, { op: 'card', c: r.c, nb: 1, from: String(host.myName() || '').slice(0, NAME_MAX()) }); } }
       emit({ type: 'swap-saved', name, invite: !!p.auto });
       if (o.go) emit(Object.assign({ type: 'go', room: rec.room, v: rec.v, label: name, priv: true }, p.auto ? { quiet: true } : {}));   // by an invite: I arrive muted
       return true;
@@ -1065,7 +1066,7 @@
       if (known.length === 1) {
         const rec = known[0], to = roomKey(rec.room, rec.v), kw = await myWord(rec); if (!kw) return { err: 'nokey' };
         asking.set(pid, to);
-        host.send(pid, { op: 'pask', to, w: kw, n: String(host.myName() || '').slice(0, 40) });
+        host.send(pid, { op: 'pask', to, w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
         emit({ type: 'asking', pid, name, to });
         return { to };
       }
@@ -1079,7 +1080,7 @@
       const to = roomKey(rec.room, rec.v), PK = hostSecret(rec.room, rec.v);
       const kw = await keyWord(rec.room, rec.v, host.myId(), host.now()); if (!PK || !kw) return { err: 'nokey' };
       asking.set(pid, to);
-      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: String(host.myName() || '').slice(0, 40) });
+      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
       emit({ type: 'asking', pid, name, to });
       return { to };
     }
@@ -1200,7 +1201,7 @@
           const seed = randHex(32), k = await net().edKeysFromSeedHex(seed);
           let auto = '';   // the swap my invite asked for, from the page that holds this room's key (the invite's giver)
           if (m.aw && !host.owner()) { const o = await host.verifyAdm(m.aw, 'mrsask').catch(() => null), mc = myCard(); if (o && o.to === String(host.myId()) && o.sid === m.sid && mc && mc.inv && mc.inv === o.card) auto = mc.inv; }
-          pendSw.set(m.sid, { pid, seed, pub: k.pubB64, pa: m.pa, n: String(m.n || '').slice(0, 40), auto });
+          pendSw.set(m.sid, { pid, seed, pub: k.pubB64, pa: m.pa, n: String(m.n || '').slice(0, NAME_MAX()), auto });
           host.send(pid, { op: 'sack', sid: m.sid, w: await signWord(seed, 'swap|' + m.sid, host.myId(), host.now()) });
           return;
         }
@@ -1222,7 +1223,7 @@
           if (m.c) { try { const ca = RKX.exec(JSON.parse(m.c.sp).room); const o = ca && (await check(m.c, ca[1], ca[2])); if (o && o.b && o.cpub === p.pub) card = { room: ca[1], v: ca[2].toLowerCase(), token: b64u(JSON.stringify([m.c.sp, m.c.sig, m.c.pub])), id: o.id, exp: o.exp, bound: true }; } catch (e) { card = null; } }
           p.offer = { pk: m.pk, pp, to: m.to, card, go: !!m.go, ad: adOk, bt: btOk(m.bt) ? m.bt : null };
           if (p.auto) { const mc = myCard(); await swapSave(m.sid, (mc && mc.from) || p.n || 'Contact', false); return; }   // my invite: saved without asking again
-          emit({ type: 'swap', pid, sid: m.sid, name: p.n || String(m.n || '').slice(0, 40) || 'Someone', shares: !!card });
+          emit({ type: 'swap', pid, sid: m.sid, name: p.n || String(m.n || '').slice(0, NAME_MAX()) || 'Someone', shares: !!card });
           return;
         }
         if (m.op === 'sdone' && swaps.has(m.sid) && swaps.get(m.sid).pid === pid) {
@@ -1247,8 +1248,8 @@
         if (m.op === 'pask' && typeof m.to === 'string' && !m.pk && m.w) {   // our private room, asked by its member key word
           const at = RKX.exec(m.to), rec = at && privFor(at[1], at[2]); if (!rec) return;
           if (rec.pubs.indexOf(m.w.pub) < 0 || !(await wordOk(m.w, m.to, pid, host.now()))) return;
-          pasks.set(pid, { to: m.to, mine: rec, n: String(m.n || '').slice(0, 40) });
-          emit({ type: 'pask', pid, name: rec.name || String(m.n || '').slice(0, 40) || 'Someone' });
+          pasks.set(pid, { to: m.to, mine: rec, n: String(m.n || '').slice(0, NAME_MAX()) });
+          emit({ type: 'pask', pid, name: rec.name || String(m.n || '').slice(0, NAME_MAX()) || 'Someone' });
           return;
         }
         if (m.op === 'pask' && typeof m.to === 'string' && PK_RE.test(String(m.pk || '')) && Array.isArray(m.pp) && m.pp.length === 2) {
@@ -1256,8 +1257,8 @@
           const other = String(m.pp.find((x) => x !== k.pub) || ''), at = RKX.exec(m.to); if (!at || !other) return;
           if (!m.w || m.w.pub !== other || !(await keyWordOk(m.w, at[1], at[2], pid, host.now()))) return;   // the asker holds that key, here, now
           if ((await privName(m.pk, m.pp.map(String))) !== at[1] || (await net().edKeysFromSeedHex(m.pk)).verifier !== at[2].toLowerCase()) return;
-          pasks.set(pid, { to: m.to, pk: m.pk, pp: m.pp.map(String), other, n: String(m.n || '').slice(0, 40) });
-          emit({ type: 'pask', pid, name: String(m.n || '').slice(0, 40) || 'Someone' });
+          pasks.set(pid, { to: m.to, pk: m.pk, pp: m.pp.map(String), other, n: String(m.n || '').slice(0, NAME_MAX()) });
+          emit({ type: 'pask', pid, name: String(m.n || '').slice(0, NAME_MAX()) || 'Someone' });
           return;
         }
         if (m.op === 'pgo' && asking.get(pid) === m.to) {
@@ -1288,7 +1289,7 @@
           cardFrom.set(pid, roomKey(at[1], at[2]));   // its doorbell handle may follow
           if (f.bound && PK_RE.test(String(m.pk || '')) && Array.isArray(m.pp) && m.pp.length === 2) f.pair = { pk: m.pk, pp: m.pp.map(String) };   // our pair room, kept when the card is saved
           if (f.bound && swapNamed.has(pid)) { keep(Object.assign({}, f, { name: swapNamed.get(pid) })); emit({ type: 'card-kept', name: swapNamed.get(pid) }); return; }   // a swap's card back: the swap was the consent
-          emit({ type: 'offer', card: f, from: String(m.from || '').slice(0, 40), back: !(at[1] === room && at[2] === v) });
+          emit({ type: 'offer', card: f, from: String(m.from || '').slice(0, NAME_MAX()), back: !(at[1] === room && at[2] === v) });
           return;
         }
         // A renewal is its own proof: renew() takes only the same card with a later expiry, signed by this room's host key. Who

@@ -283,11 +283,11 @@
     function showJoinCard(on) {
       var c = $('emb-join-card');
       c.hidden = !on;
-      if (on) { var ni = $('emb-join-name'); ni.value = myName(); try { ni.focus(); ni.select(); } catch (e) {} }
+      if (on) { var ni = $('emb-join-name'); ni.maxLength = GifOS.link.NAME_MAX; ni.value = myName(); try { ni.focus(); ni.select(); } catch (e) {} }
       paint();
     }
     function joinNow() {
-      var n = $('emb-join-name').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      var n = $('emb-join-name').value.replace(/\s+/g, ' ').trim().slice(0, GifOS.link.NAME_MAX);
       if (!n) { try { $('emb-join-name').focus(); } catch (e) {} return; }
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
@@ -872,7 +872,7 @@
       lines.slice(-200).forEach(function (m) {
         var li = document.createElement('li');
         if (m.byId && m.byId === me) li.className = 'mine';
-        var who = document.createElement('b'); who.textContent = String(m.by || tr('someone', 'Someone')).slice(0, 40);
+        var who = document.createElement('b'); who.textContent = String(m.by || tr('someone', 'Someone')).slice(0, GifOS.link.NAME_MAX);
         var tx = document.createElement('span'); tx.textContent = String(m.text).slice(0, 2000);
         li.appendChild(who); li.appendChild(document.createTextNode(' ')); li.appendChild(tx);
         log.appendChild(li);
@@ -910,11 +910,11 @@
       var c = $('emb-name-card');
       c.hidden = !on;
       $('emb-chat-form').hidden = !!on;
-      if (on) { var ni = $('emb-name-in'); ni.value = myName(); try { ni.focus(); ni.select(); } catch (e) {} }
+      if (on) { var ni = $('emb-name-in'); ni.maxLength = GifOS.link.NAME_MAX; ni.value = myName(); try { ni.focus(); ni.select(); } catch (e) {} }
       else { try { $('emb-chat-in').focus(); } catch (e) {} }
     }
     function saveName() {
-      var n = $('emb-name-in').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      var n = $('emb-name-in').value.replace(/\s+/g, ' ').trim().slice(0, GifOS.link.NAME_MAX);
       if (!n) return;
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
@@ -999,7 +999,7 @@
           var img = document.createElement('img'); img.setAttribute('data-shot', l.shot.id); img.src = l.shot.url; img.width = l.shot.w; img.height = l.shot.h; img.alt = w; img.loading = 'lazy';
           li.appendChild(cap); li.appendChild(img);
         } else {
-          var who = document.createElement('b'); who.textContent = String(l.by || tr('someone', 'Someone')).slice(0, 40);
+          var who = document.createElement('b'); who.textContent = String(l.by || tr('someone', 'Someone')).slice(0, GifOS.link.NAME_MAX);
           var tx = document.createElement('span'); tx.textContent = String(C.trNote(l) + l.text).slice(0, 4000);
           li.appendChild(who); li.appendChild(tx);
           if (l.lang && l.lang !== mine) { var lg = document.createElement('small'); lg.textContent = ' (' + l.lang + ')'; li.appendChild(lg); }

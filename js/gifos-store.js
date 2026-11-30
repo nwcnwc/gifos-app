@@ -20,6 +20,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   // DO NOT BUMP. Every archived build under /versions/ opens THIS database at
   // THIS version on the same origin, and IndexedDB hard-fails (VersionError)
   // when a database is newer than the version requested — so a bump bricks
@@ -674,7 +675,7 @@
       return { id, name, avatar: a ? { mime: a.mime, hash: a.hash, url: a.url } : null };
     };
     store.setName = function (name) {
-      const n = String(name || '').trim().slice(0, 40);
+      const n = String(name || '').trim().slice(0, NAME_MAX());
       try { if (n) localStorage.setItem('gifos_name', n); else localStorage.removeItem('gifos_name'); } catch (e) {}
       const idn = store.identity();
       notifyIdentity(idn);
