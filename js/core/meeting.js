@@ -8338,6 +8338,9 @@
       const m = planMeasures.row, deaf = !!(m && m.deafOut != null && head != null && String(m.deafOut) === String(head));
       return (s.headOutView || deaf) ? (s.rowHeir() || head) : head;
     }
+    // L2.7.1: the head of Section-1 row q is out in my own seat's view (the Mesh contract's s1HeadOut: cell empty, dark or
+    // closed). The heir acts on this word for its row; a head that mixes row q's product takes the heir's product on it.
+    function rowHeadOut(q) { const s = meshSeat(); return !!(s && typeof s.s1HeadOut === 'function' && s.s1HeadOut(q)); }
     // ITS EDGES AND THE FAIL-BACK HOLD (L2.7, both planes): the out edge (gone, mute, or L49's deaf verdict) and the back
     // edge are noticed here once each; the plane gets the edge as an act (rowEdge: its dark rail, debug log, re-sweep). On
     // the back edge the heir keeps acting for MOS_SETTLE + 2 s, so its copy stays on while the row fails back (law, not
@@ -19073,8 +19076,13 @@
       else if (rk === 'sgs') co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 };      // the tree hop (my head, or a head's parent)
       else if (rk.indexOf('sdrow:') === 0) {
         const q = +rk.slice(6), head = occPid({ pc: 0, r: q, i: 0 });
+        // L2.7.1: my own seat reads that row's head out (its cell empty, dark or closed: the word its heir acts on). Its copies,
+        // direct or carried, are not the path; the heir's product is. With no heir copy live yet the head's copy stays (a word
+        // read on one side only never silences a copy that plays).
+        const out = rowHeadOut(q);
         // L49: while that row's mix does not arrive, the carrier is the copy. Byte flow on the head's picture must not win it back.
-        if ((0, /*()*/__M.rowMixHold)(q)) { const alt = cand.find((x) => x.live && head && x.from !== head); if (alt) return alt; }
+        // A carried copy of that head's own silent mix is no carrier.
+        if ((0, /*()*/__M.rowMixHold)(q)) { const alt = cand.find((x) => x.live && head && x.from !== head && !(x.ann && x.ann.src === head)); if (alt) return alt; }
         // The head's own copy is the path while it is live and not dark (bytes flat on a pipe that flowed: a frozen head
         // keeps its stream in `incoming` for the whole ICE timeout, and every copy of its product is the same stopped
         // picture). Otherwise, L2.7: the heir's product reaches me through my row-mate on the heir's column, one carry
@@ -19084,7 +19092,7 @@
         const cur = mosIn.get(rk), fbq = __M.mosFb.get(rk);
         const headCopy = head ? cand.find((x) => x.live && x.from === head) : null;
         const headDark = !!(fbq && fbq.dark && cur && cur.via === head);
-        if (headCopy && !headDark) return headCopy;
+        if (headCopy && !headDark && !out) return headCopy;
         const hopOf = (x) => (x.ann && typeof x.ann.h === 'number') ? x.ann.h : 999;
         const isCur = (x) => !!(cur && x.from === cur.via && x.sid === cur.streamId);
         let best = null;
@@ -19096,7 +19104,7 @@
           else if (!isCur(x) && !isCur(best) && String(x.from) < String(best.from)) best = x;
         }
         if (best) return best;
-        if (headDark) return null;
+        if (headDark && !out) return null;
         co = { pc: 0, r: q, i: 0 };
       }
       const pid = rk === 'sdm' ? rowHeadPid(c) : (co ? occPid(co) : null);
@@ -19220,6 +19228,10 @@
       const upPid = rk === 'sdn' ? sdnAnchorPid() : null;
       const upBack = !!(pri && std && upPid && fb.upLeftAt && std.via === upPid && pri.via !== upPid && anchorAnswers()
         && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.upLeftAt));
+      // L2.7.1: the playing sdrow is that row's head's own copy and my seat reads the head out: a failover, as a dark pipe is
+      // (wake and swap at once, never after the settle window). A frozen tab keeps its pc and its stream for the ICE window,
+      // so no byte rule sees it soon; the seat's word is the one the heir acts on.
+      if (sdHead && pri && pri.via === sdHead && !fb.dark && rowHeadOut(sdQ) && std && std.via !== sdHead) { fb.dark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
       const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
       if (wantSwap) {
         if (std && !std.el && std.stream) (0, /*()*/__M.bindClaim)(rk, std); // mint the decoder on wake, not while parked

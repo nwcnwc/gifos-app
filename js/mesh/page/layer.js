@@ -166,9 +166,17 @@
       // L2.7: my row's head is gone in my own view and I am the row's heir (its lowest live column): its duties are mine
       // until it returns or the cell is refilled. Deep rows: the seat's own headGone; Section 1: the cell empty, dark (the seat's darkMate) or closed.
       get headGoneView() {
-        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
-        const hk = tp.ckey({ pc: s.coord.pc, r: s.coord.r, i: 0 }), h = s.occGet(hk);
-        return s.coord.pc !== 0 ? s.headGone() : (h < 0 || h === s.id || s.darkMate(hk) || s.f.fabricLinkState(s.id, h) === GifOS.meshConsts.enums.LS_CLOSED);
+        const s = raw(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.i === 0) return false;
+        return s.coord.pc !== 0 ? s.headGone() : this.s1HeadOut(s.coord.r);
+      },
+      // L2.7.1: the head of Section-1 row q is out in my own view: its cell empty, dark (the seat's darkMate: unheard first-hand
+      // for 16 ticks, or its transport lost) or its pc closed. The same word for its row-mates (my row: headGoneView) and for the
+      // other rows' heads that mix its row's product: every rook mate of a frozen head reads it within a beat of the others.
+      s1HeadOut(q) {
+        const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.pc !== 0) return false;
+        const hk = tp.ckey({ pc: 0, r: q, i: 0 }), h = s.occGet(hk);
+        if (h === s.id) return q === s.coord.r && s.coord.i !== 0;   // a stale cell naming me while I sit elsewhere in the row
+        return h < 0 || s.darkMate(hk) || s.f.fabricLinkState(s.id, h) === GifOS.meshConsts.enums.LS_CLOSED;
       },
       // L29.5: my row's head is out in my own view: gone (headGoneView), or a deep head whose owed slot reads mute in my own
       // reading (the seat's headMute, fed by the core's duty watch). The core's actingHead reads it (read only).
