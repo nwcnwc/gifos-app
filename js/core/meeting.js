@@ -6788,6 +6788,7 @@
     // sponsorSend: carry envelope envl toward envl.to when the relay cannot
     // (§FWD). Returns true iff the frame was handed to SOME viable path.
     function sponsorSend(envl) {
+      if (envl.k === 'fsig' && !fsigShapeOk(envl)) { fsigStats.badShape++; return false; }   // §FWD LINK SEAL: never a clear body
       const to = envl.to;
       // L16.3.2: a reply starts back along the list its frame crossed. No such channel now: the rungs, the list dropped.
       if (Array.isArray(envl.rt)) {
@@ -6902,7 +6903,9 @@
       // a page that stamps a huge ttl cannot make its envelope walk further than an honest one.
       const ttl = Math.min(m.ttl == null ? 1 : m.ttl | 0, 12) - 1; // 12: the budget every sponsorSend stamps (FHOP_TTL). Legacy envelope (no ttl): one direct-channel hop only
       if (ttl < 0) return;
+      if (kind === 'fsig' && !fsigShapeOk(m)) { fsigStats.badShape++; return; }   // §FWD LINK SEAL: no hop carries a walked frame in the clear
       const envl = { k: kind, from: m.from, to: m.to, tc: m.tc, id: m.id, ttl, m: m.m };
+      if (kind === 'fsig') envl.c = m.c;
       // L16.3.2: an fsig carries the seats it crossed; no hop takes a seat on that list.
       const crossed = kind === 'fsig' && Array.isArray(m.p) ? m.p.slice(0, 13).map(String) : [];
       if (kind === 'fsig') envl.p = crossed.concat(myId);
@@ -6941,6 +6944,196 @@
         alts.sort();
         if (alts.length) handoff(peers.get(alts[0]));
       }
+    }
+    // ---- §FWD LINK SEAL: a walked negotiation is for its two ends only ------------------------------------------------
+    // A seat knows the network addresses of its own links and no one else's. An fsig walks through up to 12 seats, and
+    // every one of them holds the room and seat keys, so what it carries (an offer, an answer, ICE candidates, an app
+    // stop) is sealed for the target alone. Each page holds a link key (ECDH P-256, minted with the page, never stored);
+    // its public half travels in a CARD signed by the identity key the peer id is the hash of. The pair key is ECDH of
+    // the two ends' link keys through HKDF to AES-GCM, the web tunnel's agreement (js/meet-tunnel.js), used by net.seal.
+    //   Every fsig carries its sender's card in the clear (public keys only): the target opens it and seals back with it.
+    //   A hop sees from, to, tc, id, ttl, p, rt, the card and the kind; never the SDP or a candidate.
+    //   The sealed body names from, to and the envelope id: a hop can neither re-address nor re-label a body, and a body
+    //   that opens proves its sender holds the card's link key, so a walked frame is authenticated as well.
+    //   A sender with no card for its target holds the frames (REKEY_HOLD_MS, in order, newest kept) and walks a
+    //   card-only `kx`; the target answers with its own (`kx` a:1) and the held frames leave. A dialask carries the card
+    //   and nothing else: it is the key exchange in that direction, and the initiator's offer back is sealed at once.
+    // THERE IS NO CLEAR PATH. A frame I cannot seal is not sent, and sponsorSend, every hop and the target drop an fsig
+    // that is not of this shape (fsigShapeOk): a page from before the seal neither sends nor carries a walked
+    // negotiation (the meeting floor rises with it).
+    const FSIG_CARD = 'gifos-fsig-card-1', FSIG_PAIR = 'gifos-fsig-pair-1';
+    const FSIG_SEALED = new Set(['offer', 'answer', 'ice', 'appstop']);   // a body sealed for the target
+    const FSIG_CARD_ONLY = new Set(['dialask', 'kx']);                    // the sender's card and nothing else
+    const FSIG_HOLD_MAX = 64, FSIG_PIDS_MAX = 256;
+    const fsigStats = { sealed: 0, opened: 0, unread: 0, held: 0, dropped: 0, kxOut: 0, kxIn: 0, badCard: 0, badShape: 0, lost: 0 };
+    const fsigCards = new Map();    // pid -> { c, pub, key }: a card that proved itself, its link key, the pair key (a promise)
+    const fsigChecks = new Map();   // 'pid|x|s' -> promise of the card's link key, or null (each card is checked once)
+    const fsigHeld = new Map();     // pid -> [{ at, inner, rt }]: frames for a target whose card I wait for
+    const fsigKxAt = new Map();     // pid -> when I last walked my card to it unasked
+    const fsigTx = net.makeChain(), fsigRx = net.makeChain();   // one order out, one order in: an offer never trails its ICE
+    let fsigMine = null;            // { id, p: promise of { priv, card } }
+    const fsigB64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+    const fsigBytes = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    const fsigUtf8 = (s) => new TextEncoder().encode(s);
+    // The one shape a walked frame may have: a sealed body ({ kind, s }) or a card-only word ({ kind }, kx may add a:1),
+    // always with the sender's card. Anything else, a clear SDP or candidate above all, is refused wherever it is met.
+    function fsigShapeOk(e) {
+      const m = e && e.m, c = e && e.c;
+      if (!m || typeof m !== 'object' || !c || typeof c !== 'object') return false;
+      const ks = Object.keys(m);
+      if (FSIG_SEALED.has(m.kind)) return ks.length === 2 && net.isSealed(m.s) && Object.keys(m.s).length === 3;
+      if (FSIG_CARD_ONLY.has(m.kind)) return ks.every((k) => k === 'kind' || (k === 'a' && m.kind === 'kx' && m.a === 1));
+      return false;
+    }
+    // My card: minted once per identity (a new identity drops every pair key made with the old link key).
+    function fsigMyCard() {
+      const me = myIdentity;
+      if (!me) return Promise.resolve(null);
+      if (fsigMine && fsigMine.id === me.peerId) return fsigMine.p;
+      for (const e of fsigCards.values()) e.key = null;
+      const p = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']).then(async (kp) => {
+        const x = fsigB64(await crypto.subtle.exportKey('raw', kp.publicKey));
+        const s = await net.edSign(me.priv, FSIG_CARD + '|' + me.peerId + '|' + x);
+        return { priv: kp.privateKey, card: { p: me.pubB64, x, s } };
+      }).catch(() => null);
+      fsigMine = { id: me.peerId, p };
+      return p;
+    }
+    // A card from pid: its identity key hashes to pid and signed this link key. Resolves the entry, or null.
+    function fsigTakeCard(pid, c) {
+      if (!c || typeof c !== 'object' || typeof c.p !== 'string' || typeof c.x !== 'string' || typeof c.s !== 'string' || c.p.length > 64 || c.x.length > 96 || c.s.length > 96) { fsigStats.badCard++; return Promise.resolve(null); }
+      const have = fsigCards.get(pid);
+      if (have && have.c.x === c.x && have.c.p === c.p && have.c.s === c.s) return Promise.resolve(have);
+      const ck = pid + '|' + c.x + '|' + c.s;
+      let chk = fsigChecks.get(ck);
+      if (!chk) {
+        chk = (async () => {
+          if ((await GifOS.meshIdentity.peerIdOf(c.p)) !== pid) return null;
+          if (!(await net.edVerify(c.p, c.s, FSIG_CARD + '|' + pid + '|' + c.x))) return null;
+          return crypto.subtle.importKey('raw', fsigBytes(c.x), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+        })().catch(() => null);
+        fsigChecks.set(ck, chk);
+        while (fsigChecks.size > FSIG_PIDS_MAX) fsigChecks.delete(fsigChecks.keys().next().value);
+      }
+      return chk.then((pub) => {
+        if (!pub) { fsigStats.badCard++; return null; }
+        const cur = fsigCards.get(pid);
+        if (cur && cur.c.x === c.x && cur.c.p === c.p && cur.c.s === c.s) return cur;
+        const e = { c, pub, key: null };   // a newer card (the far page came back under its id) replaces the old one
+        fsigCards.delete(pid); fsigCards.set(pid, e);
+        while (fsigCards.size > FSIG_PIDS_MAX) fsigCards.delete(fsigCards.keys().next().value);
+        return e;
+      });
+    }
+    function fsigPairKey(pid, e) {
+      if (!e.key) {
+        const k = fsigMyCard().then(async (mine) => {
+          if (!mine) return null;
+          const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: e.pub }, mine.priv, 256);
+          const ikm = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+          const lo = myId < pid ? myId : pid, hi = myId < pid ? pid : myId;
+          return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: fsigUtf8(FSIG_PAIR + '|' + lo + '|' + hi), info: fsigUtf8(FSIG_PAIR) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        }).catch(() => null);
+        e.key = k;
+        k.then((v) => { if (!v && e.key === k) e.key = null; });
+      }
+      return e.key;
+    }
+    // Whether sponsorSend can start a walk now: it takes any open channel but the target's, last of all. The seal is
+    // async, so this is the caller's "it left"; a walk that finds no channel by the time it is sealed counts as lost.
+    function fsigWalkable(to) {
+      for (const [pid, p] of peers) if (pid !== to && pid !== myId && p && p.dc && p.dc.readyState === 'open') return true;
+      return false;
+    }
+    const fsigEnvelope = (to, card, m, rt) => Object.assign({ k: 'fsig', from: myId, to, tc: coordKeyOf(to), id: fwdId(), ttl: 12, c: card, m }, rt ? { rt } : {});
+    // fsigSend(to, inner, rt): THE way a walked negotiation frame (offer, answer, ice, appstop) leaves. True when a walk can start.
+    function fsigSend(to, inner, rt) {
+      if (!inner || !FSIG_SEALED.has(inner.kind) || !fsigWalkable(to)) return false;
+      const h = { at: Date.now(), inner, rt: rt || null };
+      fsigTx(() => fsigOut(to, h));
+      return true;
+    }
+    // fsigDialAsk(to): the walked dial request: my card, nothing else.
+    function fsigDialAsk(to) {
+      fsigTx(() => fsigMyCard().then((mine) => { if (mine) fsigCardTo(to, 'dialask', mine); }));
+    }
+    async function fsigOut(to, h) {
+      const mine = await fsigMyCard();
+      if (!mine) { fsigStats.dropped++; return; }
+      const e = fsigCards.get(to), q = fsigHeld.get(to);
+      if (e && !(q && q.length)) { await fsigSealSend(to, e, mine, h); return; }
+      let held = q;
+      if (!held) {
+        held = []; fsigHeld.set(to, held);
+        while (fsigHeld.size > FSIG_PIDS_MAX) { const k = fsigHeld.keys().next().value; fsigStats.dropped += fsigHeld.get(k).length; fsigHeld.delete(k); }
+      }
+      held.push(h); fsigStats.held++;
+      while (held.length > FSIG_HOLD_MAX) { held.shift(); fsigStats.dropped++; }
+      if (!e) fsigCardTo(to, 'kx', mine);
+    }
+    // A card-only word to `to`. An unasked kx is paced like a dial request; an answer (a:1) goes at once.
+    function fsigCardTo(to, kind, mine, a) {
+      if (kind === 'kx' && !a) {
+        const now = Date.now();
+        if (now - (fsigKxAt.get(to) || 0) < GifOS.timings.DIAL_ASK_GAP_MS) return false;
+        fsigKxAt.set(to, now);
+        if (fsigKxAt.size > FSIG_PIDS_MAX) fsigKxAt.delete(fsigKxAt.keys().next().value);
+      }
+      if (kind === 'kx') fsigStats.kxOut++;
+      return sponsorSend(fsigEnvelope(to, mine.card, a ? { kind, a: 1 } : { kind }, null));
+    }
+    async function fsigSealSend(to, e, mine, h) {
+      const key = await fsigPairKey(to, e);
+      if (!key) { fsigStats.dropped++; return; }
+      const envl = fsigEnvelope(to, mine.card, null, h.rt);
+      envl.m = { kind: h.inner.kind, s: await net.seal(key, { f: myId, t: to, i: envl.id, m: h.inner }) };
+      fsigStats.sealed++;
+      if (sponsorSend(envl)) txStats.fwdSig++; else fsigStats.lost++;
+    }
+    // A card I waited for came: what I held for its page leaves, in order (a frame older than the hold is dropped).
+    function fsigFlush(to) {
+      if (!fsigHeld.has(to)) return;
+      fsigTx(async () => {
+        const q = fsigHeld.get(to), e = fsigCards.get(to);
+        if (!q || !e) return;
+        const mine = await fsigMyCard();
+        if (!mine) return;
+        fsigHeld.delete(to);
+        const now = Date.now();
+        for (const h of q) { if (now - h.at > GifOS.timings.REKEY_HOLD_MS) { fsigStats.dropped++; continue; } await fsigSealSend(to, e, mine, h); }
+      });
+    }
+    // fsigIn(m): a well-shaped fsig that names me, deduplicated. Taken in arrival order; a body counts only if it opens
+    // under the pair key of the card it came with and names this envelope.
+    function fsigIn(m) {
+      const from = String(m.from), k3 = m.m.kind;
+      const cardBack = () => fsigMyCard().then((mine) => { if (mine) fsigTx(() => fsigCardTo(from, 'kx', mine, 1)); });
+      fsigRx(async () => {
+        const e = await fsigTakeCard(from, m.c);
+        if (!e) return;
+        fsigFlush(from);
+        if (k3 === 'kx') { fsigStats.kxIn++; if (m.m.a !== 1) cardBack(); return; }
+        if (k3 === 'dialask') {
+          // L16.3.2: a walked dial request, the relay's name frame for a seat the relay may not carry. The initiator offers back, over the ask's list.
+          noteRoute(from, m.p);
+          const pa = peers.get(from); if (pa) pa.altPath = true;
+          onDialRequest(pa || { id: from, dc: null });
+          return;
+        }
+        const key = await fsigPairKey(from, e);
+        const b = key ? await net.open(key, m.m.s) : null;
+        if (!b || b.f !== from || b.t !== myId || b.i !== m.id || !b.m || b.m.kind !== k3) {
+          // Sealed for a link key this page does not hold (it came back under its id since): my card goes back, paced, and the next try opens.
+          fsigStats.unread++;
+          const now = Date.now();
+          if (now - (fsigKxAt.get(from) || 0) >= GifOS.timings.DIAL_ASK_GAP_MS) { fsigKxAt.set(from, now); cardBack(); }
+          return;
+        }
+        fsigStats.opened++;
+        // An offer that REACHED me sponsored gets its answer sent back the same way: the direct relay leg may be exactly what's rotten.
+        if (k3 === 'offer') { sponsorReplyTo.add(from); noteRoute(from, m.p); }
+        onSignal(from, b.m);
+      });
     }
     // EJECTED FOR FORGERY. A peer caught forging its network address (the Who
     // list's FORGED verdict, whoHeard) is cut off by this page for the rest of
@@ -7007,7 +7200,7 @@
         // path over the mesh's channels. None of them is a relay type.
         if (msg.kind !== 'appstop') return;
         const m2 = sigSansIce(to, msg);
-        if (m2) { if (sponsorSend({ k: 'fsig', from: myId, to, tc: coordKeyOf(to), id: fwdId(), ttl: 12, m: m2 })) txStats.fwdSig++; }
+        if (m2) fsigSend(to, m2, null);   // sealed for the stop's target (§FWD LINK SEAL)
         return;
       }
       // POST-JOIN SIGNALING ON THE PAIR'S OWN CHANNEL (docs/meet-security.md §FWD):
@@ -7058,7 +7251,7 @@
         // every negotiation frame kept off the relay says why (a pair whose bootstrap never leaves is otherwise silent)
         if (typeof clog === 'function' && (msg.kind === 'offer' || msg.kind === 'answer')) clog('sig ' + msg.kind + ' to ' + String(to).slice(0, 6) + ' off the relay: ' + [relayDown ? 'relay-down' : '', notOnRelay ? 'nosock' : '', (peers.get(to) || {}).altPath ? 'altPath' : '', walked ? 'walked' : '', mediaDesc ? 'media' : '', !mayRelay ? 'not-relay-pair' : ''].filter(Boolean).join(','));
         const rt = (m2.kind === 'offer' || m2.kind === 'answer') ? takeRoute(to) : null;   // L16.3.2: the reply to a walked frame retraces it
-        if (sponsorSend(Object.assign({ k: 'fsig', from: myId, to, tc: coordKeyOf(to), id: fwdId(), ttl: 12, m: m2 }, rt ? { rt } : {}))) { txStats.fwdSig++; return; }
+        if (fsigSend(to, m2, rt)) return;   // sealed for the target alone (§FWD LINK SEAL); counted in txStats.fwdSig once it leaves
         if (mediaDesc) { txStats.relayUnfit++; return; } // no friend's channel either: the sweeper's next attempt rebuilds and bootstraps (sendOffer)
         if (!mayRelay) return;
       }
@@ -10418,7 +10611,7 @@
       const now = Date.now(); if (now - (p.dialReqAt || 0) < DIAL_ASK_GAP_MS) return;
       p.dialReqAt = now;
       // L16.3.2: the relay may not carry my ask (a deep seat): it walks. The polite side still only asks; an offer here would cross the initiator's at birth (e2e-sixth-audio).
-      if (!relayUp() || !relayMayCarry(pid)) { sponsorSend({ k: 'fsig', from: myId, to: pid, tc: coordKeyOf(pid), id: fwdId(), ttl: 12, m: { kind: 'dialask' } }); return; }
+      if (!relayUp() || !relayMayCarry(pid)) { fsigDialAsk(pid); return; }   // my card and nothing else (§FWD LINK SEAL)
       try { relayName(pid); } catch (e) {}
     }
     // onDialRequest(p): a member sent me its name over the relay with no live
@@ -11597,7 +11790,7 @@
     const SEAT_KEYS_MAX = 8, SEAT_HOLD_MAX = 64, SEAT_HOLD_CT = 65536, SEAT_TX_MAX = 128, SEAT_MINT_STEPS = 8;
     const SEAT_T_AHEAD = GifOS.timings.MOD_AHEAD_MS;   // how far past my own clock a key's mint time or a host's statement may be dated (the bound a signed order has)
     const seatStats = { minted: 0, given: 0, taken: 0, proved: 0, asked: 0, refused: 0, unread: 0, held: 0, doorDrop: {}, txHeld: 0, txDropped: 0 };
-    const SEAT_SIG_DOOR = new Set(['offer', 'answer', 'ice', 'dialask']);
+    const SEAT_SIG_DOOR = new Set(['offer', 'answer', 'ice', 'dialask', 'kx']);
     const SEAT_DOOR_KINDS = new Set(['roffer', 'ranswer', 'rz', 'rreq', 'rgo', 'rwait', 'pcmark', 'pcbye', 'pcfresh', 'bye', 'dcauth', 'held', 'doorwait', 'tv', 'pwreset', 'pwinfo', 'mr', 'sk', 'skq', 'ck', 'ck2', 'wping', 'wpong', 'dcall']);
     const seatMeshDoor = (m) => { const f = m ? (m.f || m) : null; return !!f && m.t !== 'GSP' && m.t !== 'GSPS' && f.t !== 'GSP' && f.t !== 'GSPS' && !(f.f && (f.f.t === 'GSP' || f.f.t === 'GSPS')); };   // the type the wire itself reads (m.t) decides first: a flood with a field added is still a flood   // a seat's own frame; a flood (GSP) carries what people say
     function seatDoorKind(msg) {
@@ -16399,22 +16592,15 @@
         // governance stop stall: 11 sends over 30s, the host heard none).
         // Authority is unchanged: the appstop handler admVerify's the signed
         // w in admin rooms; open rooms take anyone's word by design.
-        const k3 = m.m && m.m.kind;
-        if (!(k3 === 'offer' || k3 === 'answer' || k3 === 'ice' || k3 === 'appstop' || k3 === 'dialask')) return;
+        // §FWD LINK SEAL: the body is sealed for the target (offer, answer, ice, appstop) or is the sender's card alone
+        // (dialask, kx). A frame of any other shape is dropped here, by a hop and by the target alike.
+        if (!fsigShapeOk(m)) { fsigStats.badShape++; return; }
         noteCrumb(m.from, p && p.id); // the answer retraces this path
         if (m.to === myId) {
           // The same envelope id arrives once per door. Take the first copy.
           // An intermediate hop still records the id only on handoff, so a
           // door that cannot deliver does not poison a later path.
-          if (m.from && m.from !== myId && fwdDedup(m.id)) {
-            // An offer that REACHED me sponsored gets its answer sent back the
-            // same way — the direct relay leg may be exactly what's rotten.
-            if (k3 === 'offer') sponsorReplyTo.add(String(m.from));
-            if (k3 === 'offer' || k3 === 'dialask') noteRoute(m.from, m.p);
-            // L16.3.2: a walked dial request, the relay's name frame for a seat the relay may not carry. The initiator offers back, over the ask's list.
-            if (k3 === 'dialask') { const pa = peers.get(String(m.from)); if (pa) pa.altPath = true; onDialRequest(pa || { id: String(m.from), dc: null }); return; }
-            onSignal(String(m.from), m.m);
-          }
+          if (m.from && m.from !== myId && fwdDedup(m.id)) fsigIn(m);
           return;
         }
         fwdOnward('fsig', m, p.id);
@@ -25281,6 +25467,7 @@
       // use: a half-open pair passes liveLinks and carries nothing (pair-probe.js).
       liveDataLinks: () => Array.from(peers.values()).filter((p) => p.connected && p.dc && p.dc.readyState === 'open').length,
       txStats: () => Object.assign({}, txStats), // heartbeat transport split (relay vs DC vs sponsor hops)
+      fsigStats: () => Object.assign({}, fsigStats, { cards: fsigCards.size, waiting: Array.from(fsigHeld.values()).reduce((n, q) => n + q.length, 0) }), // §FWD LINK SEAL: walked frames sealed/opened/held, cards known, frames waiting for a card
       // REACH: the meeting-wide connectivity verdict (REACH_MSG): state id
       // ('udp-blocked' | 'cannot-reach-room' | 'outsiders-cannot-reach-me' |
       // 'partial' | null) with the live/dead pair counts, the people count
