@@ -19602,6 +19602,15 @@
           const xPid = (0, /*()*/__M.x2Target)({ pc: 0, r: dest, i: c.i });
           const xh = (x1.meta && typeof x1.meta.h === 'number' ? x1.meta.h : 0) + 1;
           emitFull('x2', xPid, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
+          // L2.7.1: a column mate that sends me its row's product as its maker (src is the sender: a heir acting for its stopped
+          // head, which ships its row's product to its column) gets my row's product back, born parked like every x2. The x2
+          // chain above reaches one diagonal seat per row, which a row with a stopped head may not hold; the acting heir mixes
+          // the room for its mates and needs every row's product.
+          for (const [mk, xf] of mosIn) {
+            if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
+            if (!xf.via || xf.via === xPid || String(xf.meta.src) !== String(xf.via)) continue;
+            emitFull('x2', xf.via, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
+          }
         }
         // plane 5632: sdrow of an x2 claim, born parked, not my own row
         if (c.pc === 0) for (const [mk, xf] of mosIn) {
