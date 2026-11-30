@@ -8338,9 +8338,6 @@
       const m = planMeasures.row, deaf = !!(m && m.deafOut != null && head != null && String(m.deafOut) === String(head));
       return (s.headOutView || deaf) ? (s.rowHeir() || head) : head;
     }
-    // L2.7.1: the head of Section-1 row q is out in my own seat's view (the Mesh contract's s1HeadOut: cell empty, dark or
-    // closed). The heir acts on this word for its row; a head that mixes row q's product takes the heir's product on it.
-    function rowHeadOut(q) { const s = meshSeat(); return !!(s && typeof s.s1HeadOut === 'function' && s.s1HeadOut(q)); }
     // ITS EDGES AND THE FAIL-BACK HOLD (L2.7, both planes): the out edge (gone, mute, or L49's deaf verdict) and the back
     // edge are noticed here once each; the plane gets the edge as an act (rowEdge: its dark rail, debug log, re-sweep). On
     // the back edge the heir keeps acting for MOS_SETTLE + 2 s, so its copy stays on while the row fails back (law, not
@@ -19079,7 +19076,7 @@
         // L2.7.1: my own seat reads that row's head out (its cell empty, dark or closed: the word its heir acts on). Its copies,
         // direct or carried, are not the path; the heir's product is. With no heir copy live yet the head's copy stays (a word
         // read on one side only never silences a copy that plays).
-        const out = rowHeadOut(q);
+        const sv1 = meshSeat(), out = !!(sv1 && typeof sv1.s1HeadOut === 'function' && sv1.s1HeadOut(q));   // the Mesh contract's word
         // L49: while that row's mix does not arrive, the carrier is the copy. Byte flow on the head's picture must not win it back.
         // A carried copy of that head's own silent mix is no carrier.
         if ((0, /*()*/__M.rowMixHold)(q)) { const alt = cand.find((x) => x.live && head && x.from !== head && !(x.ann && x.ann.src === head)); if (alt) return alt; }
@@ -19237,7 +19234,8 @@
       // L2.7.1: the playing sdrow is that row's head's own copy and my seat reads the head out: a failover, as a dark pipe is
       // (wake and swap at once, never after the settle window). A frozen tab keeps its pc and its stream for the ICE window,
       // so no byte rule sees it soon; the seat's word is the one the heir acts on.
-      if (sdHead && pri && pri.via === sdHead && !fb.dark && rowHeadOut(sdQ) && std && std.via !== sdHead) { fb.dark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
+      const sv2 = sdHead ? meshSeat() : null;
+      if (sdHead && pri && pri.via === sdHead && !fb.dark && sv2 && typeof sv2.s1HeadOut === 'function' && sv2.s1HeadOut(sdQ) && std && std.via !== sdHead) { fb.dark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
       const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
       if (wantSwap) {
         if (std && !std.el && std.stream) (0, /*()*/__M.bindClaim)(rk, std); // mint the decoder on wake, not while parked
