@@ -195,6 +195,7 @@
     let woken = false, dead = false, closeAt = -1;
     const bus = new Map();        // tick -> frames for my seat (synthesized: GREETERS, BUSY, deliveries the laws post)
     let inbox = [];               // frames off the dcs since the last tick, in arrival order: [m, arrivedAtTick]
+    let heardQ = new Set();       // seat ids the Core heard first-hand since the last tick (LAW M): one heardFab each
     const busAt = (t, m) => { let s = bus.get(t); if (!s) { s = []; bus.set(t, s); } s.push(m); };
     const inboxPush = (m, envl) => { inbox.push([m, w.TICK, !!envl]); if (inbox.length > st.inboxMax) st.inboxMax = inbox.length; };
 
@@ -636,10 +637,11 @@
         const ib = inbox; inbox = [];
         for (const m of due) recvOne(s, m);
         for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
+        if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
         if (woken) { woken = false; guard('seat.tick', () => s.tick())(); }
         noteLinks(s);
         if (lv.LG_ON) guard('lgFabric', () => lgFabric(s))();
-      } else { bus.clear(); inbox = []; }
+      } else { bus.clear(); inbox = []; heardQ.clear(); }
       for (const [g, t] of noSockAsk) if (w.TICK - t > NOSOCK_WIN) noSockAsk.delete(g);
       for (const [g, t] of noSockSeen) if (w.TICK - t > NOSOCK_WIN) noSockSeen.delete(g);
       for (const [x, r] of refPend) if (w.TICK - r.at > REF_STALE) refPend.delete(x);
@@ -803,6 +805,7 @@
       closeAt = -1; if (pcw.leaveAll) guard('pcw.leaveAll', pcw.leaveAll)();
     }
     function absence(n) { const s = seat(); if (s && !dead && n > 0) s.absence(n); }
+    function heard(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; heardQ.add(x); }   // coalesced: one stamp per seat per tick, applied with the inbox
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
@@ -819,6 +822,7 @@
       newSeat: () => new seatM.Seat(me, w),
       subGo, subGone, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
       drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
+      heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
     };
     if (dbg && typeof window !== 'undefined') window.__meshEnv = env;   // DEBUG: meet.js eval reaches the env (stats, traces, pcw.dump)
     if (dbg && typeof window !== 'undefined') window.__meshSeatRaw = seat;   // DEBUG: the ported seat, for a forced requeue in a repro

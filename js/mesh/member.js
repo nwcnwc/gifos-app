@@ -1,0 +1,151 @@
+/*
+ * member.js: LAW M, one member state (C++: mesh_member.inc). Methods only, added to the Seat.
+ * The cell verdict (occ, translost, the lease, D5) stays cell-keyed. The member state is id-keyed:
+ * live, late, or gone. The word tables live next to DEATH_WHY in seat.js, as they do in mesh.cpp.
+ *
+ * PROOF_IN("heard") is the taped input, the same shape as absence's PROOF_IN("absence"). The harness
+ * writes no per-seat tapes (frames.jsonl and hash.jsonl only). heardFab is the replay of that input,
+ * the way absence() is the replay of a frozen gap.
+ */
+(function (root) {
+  'use strict';
+  const GifOS = root.GifOS = root.GifOS || {};
+  const isNode = typeof require === 'function' && typeof module !== 'undefined' && module.exports;
+  const req = (f, g) => (isNode ? require(f) : GifOS[g]);
+  const seatM = req('./seat.js', 'meshSeat');
+  const C_ = req('./consts.js', 'meshConsts');
+  const topo = req('./topo.js', 'meshTopo');
+  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_CELL, MW_SILENT, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { unckey: unck } = topo;
+  const K = C_.consts;
+
+  Seat.unit('mesh_member.inc', {
+    // C++: mesh_member.inc:Seat::heardFab
+    heardFab(x) { if (this.dead) return; this.mHeardNote(x); },
+
+    // C++: mesh_member.inc:Seat::mHeardNote
+    mHeardNote(x) {
+      if (x < 0 || x === this.id) return;
+      this.mHeard.set(x, this.TICK);
+      if (this.mWhy.size && !(this.backAt >= 0 && this.TICK === this.backAt)) this.mVoidTry(x);   // a frame drained at my thaw voids nothing
+    },
+
+    // C++: mesh_member.inc:Seat::mVoidTry
+    mVoidTry(x) {
+      const w = this.mWhy.get(x); if (w === undefined || !mwVoidable(w)) return;
+      const h = this.mHeard.get(x); if (h === undefined) return;
+      if (!this.mSince.has(x)) this.mSince.set(x, 0);   // C++ mSince[x] inserts 0
+      const since = this.mSince.get(x); if (h < since + 2) return;
+      if (!this.mAt.has(x)) this.mAt.set(x, 0);
+      this.trace('MVOID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s since=%lld at=%lld heard=%lld', x, MWHY[w], since, this.mAt.get(x), h);
+      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x);
+    },
+
+    // C++: mesh_member.inc:Seat::mWord
+    mWord(x, code, since) {
+      if (x < 0 || x === this.id) return;
+      { const w = this.mWhy.get(x); if (w !== undefined && !mwVoidable(w) && mwVoidable(code)) return; }   // a positive word stands over a later silence word
+      if (this.mWhy.size >= 256 && !this.mWhy.has(x)) {
+        let o = -1, oa = 0; for (const [k, v] of this.mAt) if (o < 0 || v < oa) { o = k; oa = v; }
+        if (o >= 0) { this.mWhy.delete(o); this.mSince.delete(o); this.mAt.delete(o); }
+      }
+      this.mWhy.set(x, code); this.mSince.set(x, since); this.mAt.set(x, this.TICK);
+      if (mwVoidable(code)) this.mVoidTry(x);   // heard after the silence began, before the verdict: void at once (the 3a shape)
+    },
+
+    // C++: mesh_member.inc:Seat::mDrop
+    mDrop(k, why) {
+      const x = this.occGet(k); if (x < 0 || x === this.id) return;
+      let c = -1; for (let q = 0; q < 12; q++) if (DEATH_WHY[q] === why) { c = q; break; }
+      if (c < 0 || c === 8 || c === 9 || c === 10) return;   // not a death, or a cell word
+      let since;
+      if (c === 7) { const t = this.tlHard.get(k); if (t !== undefined && t === 1) c = MW_TLCLOSED; const a = this.translost.get(k); since = a !== undefined ? a : this.TICK; }
+      else { const l = this.live.get(k); since = l !== undefined ? l : this.TICK; }
+      this.mWord(x, c, since);
+    },
+
+    // C++: mesh_member.inc:Seat::mLift
+    mLift(x, heard) {
+      if (!this.mWhy.has(x)) this.mWhy.set(x, 0); if (!this.mAt.has(x)) this.mAt.set(x, 0);   // C++ mWhy[x], mAt[x]
+      this.trace('MLIFT', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s at=%lld heard=%lld', x, MWHY[this.mWhy.get(x)], this.mAt.get(x), heard);
+      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x);
+    },
+
+    // C++: mesh_member.inc:Seat::mAbsence
+    mAbsence(n) {
+      for (const [k, v] of this.mHeard) this.mHeard.set(k, v - n);
+      for (const [k, v] of this.mSince) this.mSince.set(k, v - n);
+      for (const [k, v] of this.mAt) this.mAt.set(k, v - n);
+      for (const [k, v] of this.mCellAt) this.mCellAt.set(k, v - n);
+      for (const [k, v] of this.mFold) this.mFold.set(k, v - n);
+    },
+
+    // C++: mesh_member.inc:Seat::mState
+    // The C++ out-parameter why is returned with the state.
+    mState(x, inOcc, k) {
+      let why = -1;
+      if (this.vban.size && this.kBanned(x)) { why = MW_KICK; return { st: MS_GONE, why }; }
+      { const w = this.mWhy.get(x); if (w !== undefined) { why = w; return { st: MS_GONE, why }; } }
+      if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) {   // a cell of my view I am not linked to: the fold vouches (M.3 fold[x])
+        const fold = this.mFoldAt(x, k);
+        if (!fold.ok) { why = MW_CELL; return { st: MS_LIVE, why }; }   // no table of mine carries k's report (a cross-section cell): its ledger and lease vouch, the cell verdict's to fix
+        let fa = fold.fa; { const f = this.mFold.get(x); if (f !== undefined && f > fa) fa = f; }   // the newest report of x I have read, kept while x stays in my view (a mover's old entry is forgotten before my view learns its new cell)
+        let hh = fa; { const h = this.mHeard.get(x); if (h !== undefined && h > hh) hh = h; } { const c = this.mCellAt.get(x); if (c !== undefined && c > hh) hh = c; }
+        let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
+        if (this.TICK - fl <= K.MEMBER_LIVE_T) { why = MW_CELL; return { st: MS_LIVE, why }; }
+        if (this.TICK - fl <= K.LEASE_T) return { st: MS_LATE, why };   // its report is stale in my table, still carried under the lease (L3.12 digHeld): a report path can stall while x lives
+        why = MW_SILENT; return { st: MS_GONE, why };   // the fold no longer carries x (no report of x for the lease): no chain of reports says x is there
+      }
+      const lk = inOcc ? this.live.get(k) : undefined;
+      const h = this.mHeard.get(x);
+      if (h === undefined && lk === undefined) return { st: 0, why };   // no evidence and no cell: not a member of my view
+      let hh = h !== undefined ? h : lk; if (lk !== undefined && lk > hh) hh = lk;
+      let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
+      if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why };
+      if (inOcc) return { st: MS_LATE, why };
+      why = MW_SILENT; return { st: MS_GONE, why };
+    },
+
+    // M.3 fold[x]: does a digest table of mine carry cell k's report (Section 1 cells in my S1 table when I sit in Section 1; my row-mates'
+    // subtree reports when I head a deep row or stand in for its head)? fa: the tick (my clock) of the newest such report x itself wrote, -1 if none.
+    // C++: mesh_member.inc:Seat::mFoldAt
+    // The C++ out-parameter fa is returned with the bool.
+    mFoldAt(x, k) {
+      let fa = -1; if (!this.hasCoord) return { ok: false, fa };
+      const c = unck(k); let t = null;
+      if (this.coord.pc === 0 && c.pc === 0) t = this.s1tab;
+      else if (this.coord.pc !== 0 && c.pc === this.coord.pc && c.r === this.coord.r) t = this.coord.i === 0 ? this.rowKids : this.siKids;
+      if (!t) return { ok: false, fa };
+      if (t === this.siKids && this.siKids.size === 0) return { ok: false, fa };   // I do not stand in for my head: my row-mates report to it, not to me
+      const it = t.get(k); if (it !== undefined && it.at >= 0 && it.by === x) fa = this.TICK - (this.LT() - it.rx);
+      return { ok: true, fa };
+    },
+
+    // C++: mesh_member.inc:Seat::memberTick
+    memberTick() {
+      if (!this.occ.size && !this.mSt.size) return;
+      if (!(this.hasCoord && this.state === 3)) return;   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
+      const at = new Map(); for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && !at.has(v)) at.set(v, k);
+      const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x);
+      xs.sort((a, b) => a - b);
+      const uniq = []; for (let i = 0; i < xs.length; i++) if (i === 0 || xs[i] !== xs[i - 1]) uniq.push(xs[i]);
+      for (const x of uniq) {
+        const inn = at.has(x); const cell = inn ? at.get(x) : 0;
+        { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
+        { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); } }   // a word outlives the lease only while my view still names x
+        if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
+        if (inn) { const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= 0) { const f = this.mFold.get(x); if (f === undefined || fr.fa > f) this.mFold.set(x, fr.fa); } }   // fold[x]: a cell first seen now has had no time to report
+        if (inn) { if (this.mWhy.has(x)) { const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0); if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l); } }   // a newer stay: x heard first-hand in a cell of my view after its word
+        const r = this.mState(x, inn, cell);
+        const was = this.mSt.has(x) ? this.mSt.get(x) : 0;
+        if (r.st === was) continue;
+        this.trace('MSTATE', this.id, this.hasCoord ? this.coord : null, 'x=%d %s->%s why=%s', x, MSN[was], MSN[r.st], r.why >= 0 ? MWHY[r.why] : '-');
+        if (r.st) this.mSt.set(x, r.st); else this.mSt.delete(x);
+      }
+      if (this.mHeard.size > 1024) { for (const [k, v] of this.mHeard) if (!this.mSt.has(k) && this.TICK - v > K.MEMBER_LIVE_T) this.mHeard.delete(k); }   // stamps of seats never placed in my view (a door's knockers)
+    },
+  });
+
+  GifOS.meshMember = Object.freeze({});
+  if (isNode) module.exports = GifOS.meshMember;
+})(typeof window !== 'undefined' ? window : globalThis);

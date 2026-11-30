@@ -382,6 +382,30 @@
       const down = new Set(); for (let q = 0; q < s.l13DownAt.length; q++) if (T - s.l13DownAt[q] <= L) down.add(q < s.l13DownPeer.length ? s.l13DownPeer[q] : -1 - q);
       return Math.max(gone, down.size);
     }
+    // members(): LAW M, the seat's id-keyed member state (mSt), as peer ids. why is the word the Seat would print
+    // (mWhy's name, or cell/silent/kick from mState); at is the tick of a stored word, only when the seat has one.
+    function members() {
+      const s = raw(); if (!s || !s.mSt || !s.mSt.size) return [];
+      const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
+      const MSN = SM && SM.MSN, MWHY = SM && SM.MWHY; if (!MSN || !MWHY) return [];
+      const cellOf = new Map();
+      if (s.occ) for (const [k, v] of s.occ) if (v >= 0 && v !== s.id && !cellOf.has(v)) cellOf.set(v, k);
+      const out = [];
+      for (const x of Array.from(s.mSt.keys()).sort((a, b) => a - b)) {
+        const st = s.mSt.get(x); if (!(st >= 1 && st <= 3)) continue;
+        const pid = P(x); if (pid == null) continue;
+        let why = '';
+        if (st === 1 || st === 3) {
+          const inn = cellOf.has(x);
+          const r = typeof s.mState === 'function' ? s.mState(x, inn, inn ? cellOf.get(x) : 0) : null;   // C++: mesh_member.inc:Seat::mState
+          if (r && r.why >= 0 && MWHY[r.why]) why = MWHY[r.why];
+        } else if (s.mWhy && s.mWhy.has(x) && MWHY[s.mWhy.get(x)]) why = MWHY[s.mWhy.get(x)];
+        const row = { pid, state: MSN[st], why };
+        if (s.mAt && s.mAt.has(x)) row.at = s.mAt.get(x);
+        out.push(row);
+      }
+      return out;
+    }
     // meetingPeople(): SUB.11 the people of my room and of the other rooms of the meeting by name, read from the fold that counts them (one
     // report, one clock): per door { door, here, n: its count, people: [{ id, nm, dv, muted, camOff, hand }] } (SUB.11.1: the person's own status, the byte of its name entry) (here: my own room) (id null, nm '' until that person's
     // facts are here). n - people.length people are a count only ("and N more").
@@ -502,7 +526,7 @@
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, massLeave, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, massLeave, members, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

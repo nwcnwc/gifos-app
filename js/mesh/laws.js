@@ -115,6 +115,7 @@
     LEASE_TTL: 40,               // law T: the forwarding tombstone's life after a confirmed move
     LEDGER_GRACE: 100,           // V7b: a new head's row ledger is generation 0 for this long
     LONE_GREET_AFTER: 16,        // two silent beats before a lone Section-1 seat greets the door
+    MEMBER_LIVE_T: 28,           // LAW M.3: a member heard first-hand within this many ticks is live, past it late (its cell held) or gone (no cell of my view): the slowest first-hand source, a hidden page beat (L30_SILENT, 12 s), plus one small beat of jitter (L30_BEAT); under L30_SILENT + EARLY_HOLD so late shows before a small-mode silence verdict
     NBR_GAP: 60,                 // S5: a neighbour silence this long resets freshness on return
     NOTMINE_ECHO: 240,           // L8.4: a Section-1 cell held only second-hand that no owner reported this long is held by nobody of my island
     NOTMINE_WAIT: 48,            // L8.4: an occupant of my owned link whose link has stayed none this long, dialled and never heard, is not of my island
