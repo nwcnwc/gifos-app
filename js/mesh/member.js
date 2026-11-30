@@ -38,7 +38,7 @@
       const since = this.mSince.get(x); if (h < since + 2) return;
       if (!this.mAt.has(x)) this.mAt.set(x, 0);
       this.trace('MVOID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s since=%lld at=%lld heard=%lld', x, MWHY[w], since, this.mAt.get(x), h);
-      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x);
+      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x);
     },
 
     // C++: mesh_member.inc:Seat::mWord
@@ -47,9 +47,10 @@
       { const w = this.mWhy.get(x); if (w !== undefined && !mwVoidable(w) && mwVoidable(code)) return; }   // a positive word stands over a later silence word
       if (this.mWhy.size >= 256 && !this.mWhy.has(x)) {
         let o = -1, oa = 0; for (const [k, v] of this.mAt) if (o < 0 || v < oa) { o = k; oa = v; }
-        if (o >= 0) { this.mWhy.delete(o); this.mSince.delete(o); this.mAt.delete(o); }
+        if (o >= 0) { this.mWhy.delete(o); this.mSince.delete(o); this.mAt.delete(o); this.mWordA.delete(o); }
       }
       this.mWhy.set(x, code); this.mSince.set(x, since); this.mAt.set(x, this.TICK);
+      { let aa = -1; const ck = this.mCellK.get(x); if (ck !== undefined) aa = this.mFoldAt(x, ck).aa; const o = this.mWordA.get(x); if (o === undefined || aa > o) this.mWordA.set(x, aa); }   // the newest report of x I hold now: a newer stay must be reported after it
       if (mwVoidable(code)) this.mVoidTry(x);   // heard after the silence began, before the verdict: void at once (the 3a shape)
     },
 
@@ -68,7 +69,7 @@
     mLift(x, heard) {
       if (!this.mWhy.has(x)) this.mWhy.set(x, 0); if (!this.mAt.has(x)) this.mAt.set(x, 0);   // C++ mWhy[x], mAt[x]
       this.trace('MLIFT', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s at=%lld heard=%lld', x, MWHY[this.mWhy.get(x)], this.mAt.get(x), heard);
-      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x);
+      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x);
     },
 
     // C++: mesh_member.inc:Seat::mAbsence
@@ -103,22 +104,23 @@
       let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
       if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why };
       if (inOcc) return { st: MS_LATE, why };
-      why = MW_SILENT; return { st: MS_GONE, why };
+      return { st: 0, why };   // in no cell of my view and not heard: not a member of my view. Losing sight of x is no silence of x (a heal move,
+                               // a leaver elsewhere, a mover between its old cell and its new one): only a word, or the fold running out on a cell of my view, makes it gone
     },
 
     // M.3 fold[x]: does a digest table of mine carry cell k's report (Section 1 cells in my S1 table when I sit in Section 1; my row-mates'
     // subtree reports when I head a deep row or stand in for its head)? fa: the tick (my clock) of the newest such report x itself wrote, -1 if none.
     // C++: mesh_member.inc:Seat::mFoldAt
-    // The C++ out-parameter fa is returned with the bool.
+    // The C++ out-parameters fa and aa (the report's author stamp, x's own clock) are returned with the bool.
     mFoldAt(x, k) {
-      let fa = -1; if (!this.hasCoord) return { ok: false, fa };
+      let fa = -1, aa = -1; if (!this.hasCoord) return { ok: false, fa, aa };
       const c = unck(k); let t = null;
       if (this.coord.pc === 0 && c.pc === 0) t = this.s1tab;
       else if (this.coord.pc !== 0 && c.pc === this.coord.pc && c.r === this.coord.r) t = this.coord.i === 0 ? this.rowKids : this.siKids;
-      if (!t) return { ok: false, fa };
-      if (t === this.siKids && this.siKids.size === 0) return { ok: false, fa };   // I do not stand in for my head: my row-mates report to it, not to me
-      const it = t.get(k); if (it !== undefined && it.at >= 0 && it.by === x) fa = this.TICK - (this.LT() - it.rx);
-      return { ok: true, fa };
+      if (!t) return { ok: false, fa, aa };
+      if (t === this.siKids && this.siKids.size === 0) return { ok: false, fa, aa };   // I do not stand in for my head: my row-mates report to it, not to me
+      const it = t.get(k); if (it !== undefined && it.at >= 0 && it.by === x) { fa = this.TICK - (this.LT() - it.rx); aa = it.at; }
+      return { ok: true, fa, aa };
     },
 
     // C++: mesh_member.inc:Seat::memberTick
@@ -132,10 +134,19 @@
       for (const x of uniq) {
         const inn = at.has(x); const cell = inn ? at.get(x) : 0;
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
-        { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); } }   // a word outlives the lease only while my view still names x
+        { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); } }   // a word outlives the lease only while my view still names x
         if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
         if (inn) { const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= 0) { const f = this.mFold.get(x); if (f === undefined || fr.fa > f) this.mFold.set(x, fr.fa); } }   // fold[x]: a cell first seen now has had no time to report
-        if (inn) { if (this.mWhy.has(x)) { const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0); if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l); } }   // a newer stay: x heard first-hand in a cell of my view after its word
+        if (inn) {
+          if (this.mWhy.has(x)) {
+            const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0);
+            if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l);   // a newer stay: x heard first-hand in a cell of my view after its word
+            else {   // or x's own report for its cell of my view, taken after its word and newer (x's own clock) than any report of x I held then
+              const wa = this.mWordA.get(x); const wa0 = wa !== undefined ? wa : -1;
+              const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= this.mAt.get(x) + 2 && fr.aa > wa0) this.mLift(x, fr.fa);
+            }
+          }
+        }
         const r = this.mState(x, inn, cell);
         const was = this.mSt.has(x) ? this.mSt.get(x) : 0;
         if (r.st === was) continue;

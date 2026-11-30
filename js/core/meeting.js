@@ -3408,7 +3408,9 @@
         memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
     }
-    const held = (pid) => memberState(pid) !== 'gone';
+    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). No row is no
+    // verdict: a host beyond my pipe or section has no row here and no status (its status stops at the pipe), only its signed beat.
+    const held = (pid) => memberState(pid) !== 'gone', rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -12374,16 +12376,16 @@
     const admSeen = new Map();       // pid -> last time a frame from them VERIFIED as admin
     function admSeenLive(pid, seenAt, now) {
       const age = now - seenAt;
-      return held(pid) && age < 30000;
+      return age < 30000 && !rowGone(pid);   // a signed proof under 30 s is presence unless the Seat says that member is gone
     }
     const adminsNow = () => {
       const now = Date.now(), out = [];
       for (const [pid, t] of admSeen) if (admSeenLive(pid, t, now)) out.push(pid);
       if (amAdmin && myId && !out.includes(myId)) out.push(myId);
       return out;
-    }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room, and a host other than me whose signed proof (admSeen, under av or the capture key) is live and whose seat still holds
+    }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room, and a host other than me whose signed proof (admSeen, under av or the capture key) is live and whose Seat row does not say gone
       if (!hasAdminRoom()) return false;
-      return adminsNow().some((id) => id !== myId && held(id));
+      return adminsNow().some((id) => id !== myId);   // adminsNow already vetoes a host whose Seat row says gone
     };
     // WHAT THE EMBED KNOWS (gifos.app/embed): the facts its line is judged on, so it never says "not live" before it knows.
     //   settled  the way in is done: seated, and not waiting on a relayed link (the join's own end, js/meet-progress.js), so the
