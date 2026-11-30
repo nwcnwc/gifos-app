@@ -19123,6 +19123,12 @@
         const st = (p && p.incoming) ? p.incoming.find((s) => s.id === a.ann.streamId && s.id !== p.ownSid) : null;
         cand.push({ from: a.from, key: a.key, sid: a.ann.streamId, ann: a.ann, st, live: !!st && !stgLoopsBack(rk, a.ann) });
       }
+      // L2.7.1: while my row's head is out (my seat reads it out, its heir acts), its own copy of the room's sound and every
+      // mate's copy of that mix carry a stopped mix: none of them is a path or a standby. The acting head's own copy is.
+      if (rk === 'sdm') {
+        const c0 = meshCoord(), hd = c0 && c0.i !== 0 ? occPid({ pc: c0.pc, r: c0.r, i: 0 }) : null, act = hd ? rowHeadPid(c0) : null;
+        if (hd && act && act !== hd) for (const x of cand) if (x.from === hd || (x.ann && x.ann.src === hd)) x.live = false;
+      }
       const inCand = (e) => e && cand.some((x) => x.from === e.via && x.sid === e.streamId && x.live);
       const mkEnt = (pick) => ({ via: pick.from, key: pick.key, streamId: pick.sid, stream: pick.st, el: null, meta: annMeta(pick.ann), deadAt: 0 });
       // "FLOWING" = the standby's decoder has produced frames. A parked pipe
@@ -19628,7 +19634,7 @@
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
           if (!mate || mate === sdmH.via) continue;
           const mq = peers.get(mate); if (!mq || !mq.connected) continue;
-          emitFull('sdm', mate, null, blockMeta(sdmH), 'sdm', sdmH.stream, false);
+          emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(sdmH)), 'sdm', sdmH.stream, false);   // src: whose mix this copy carries
         }
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
