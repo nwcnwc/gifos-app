@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.97",
+ "build": "0.9.28.98",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "daf1f9876dbc45c33210f88b59a173cb9b02fcd5ca3acf513046250eefa49da5",
@@ -10,7 +10,7 @@
   "js/core/link.js": "0d928ae1c27c73f8cd7b094a9c7f9459247452a428d18cebb21f2c5ac7f02b2f",
   "js/core/media/nones.json": "7d2eb896463019791353607f70ee9fd01d0666f2325e4978d5f6c7ebd2da3ae7",
   "js/core/media/plane-node.js": "8e526192fb110eff76f1cd329ba37c322dc04a593c8833613482ba50183f73f9",
-  "js/core/meeting.js": "8df4a1cde2153a1bc4bc799e6ee67c88db8536043afd521cd13f5c5ac40eca5a",
+  "js/core/meeting.js": "a4c302eb0b170229eb7090ca4218ea41590f5e6b0a1895ef16cce2d4326e45f5",
   "js/core/node.js": "af4011b07bb93bea8e6e1e4f501fa3772bf7e7dd98e2dfd0fe54347f17c1fc8d",
   "js/core/platform.json": "ff63aab6f5c875f1206fbcfa080d47e7e2af32b636700eb2fe9deb154287a20d",
   "js/core/ports/vp8.js": "22fae340bb175dcb1c35319ab28066644fe59a7867cc2dddeb4a51f9b534d803",
@@ -46,7 +46,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "bba83a967f951a3a5929188540489be6782e41bf8a79780a2dfe8b0131feae8b",
+  "js/mesh-wire.js": "2e67b7b58e99a58def01e7b401a0ed6f3a879b631e600b42d801023a5df3d6ec",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -110,5 +110,5 @@
   "js/runtime.js": "8f36cbb12509f0f7bc1ffa7bdf9d7bdab74edd0c38530a5018af52a6cb7f4de6",
   "js/timings.js": "206ee8de27055bfd9cbb4db153f0492e2297bcecf204c3151e9197a5c2cadb27"
  },
- "sig": "aCtAVSQaDfH8qOrjExTcM3O3Hf5qcp47euYolpd4wpPrFEHqEUU9scGhffodQzWTH3M1+ktLKTWpSgDJU33JBw=="
+ "sig": "5NGs+83ABUOWxsFavXnCJXC45TMa74RYrmdlNipyLov6dFOJvv31FBkHF66ggfNR/IqN3KGtgH3XeDtrzG49Dw=="
 }
