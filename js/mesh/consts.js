@@ -71,6 +71,7 @@
     L30_DISC_DEAD: 170,   // C++: mesh.cpp:L30_DISC_DEAD  (LAW_L30_DISC_DEAD)
     L30_SILENT: 24,   // C++: mesh.cpp:L30_SILENT  (LAW_L30_SILENT)
     L30_FRESH: 12,   // C++: mesh.cpp:L30_FRESH  (LAW_L30_FRESH)
+    MEMBER_LIVE_T: 28,   // C++: mesh.cpp:MEMBER_LIVE_T  (LAW_MEMBER_LIVE_T)
     L30_BEAT: 4,   // C++: mesh.cpp:L30_BEAT  (LAW_L30_BEAT)
     L30_ENTER: 64,   // C++: mesh.cpp:L30_ENTER  (LAW_L30_ENTER)
     L30_QUIET: 240,   // C++: mesh.cpp:L30_QUIET  (LAW_L30_QUIET)
@@ -692,6 +693,15 @@
     H_HOLE_: 32,   // C++: mesh.cpp:H_HOLE_
     H_MEDIA_: 128,   // C++: mesh.cpp:H_MEDIA_
     H_PIPELIE_: 65536,   // C++: mesh.cpp:H_PIPELIE_
+    MW_TLCLOSED: 12,   // C++: mesh.cpp:MW_TLCLOSED
+    MW_BYE: 13,   // C++: mesh.cpp:MW_BYE
+    MW_KICK: 14,   // C++: mesh.cpp:MW_KICK
+    MW_RELOAD: 15,   // C++: mesh.cpp:MW_RELOAD
+    MW_SILENT: 16,   // C++: mesh.cpp:MW_SILENT
+    MW_CELL: 17,   // C++: mesh.cpp:MW_CELL
+    MS_LIVE: 1,   // C++: mesh.cpp:MS_LIVE
+    MS_LATE: 2,   // C++: mesh.cpp:MS_LATE
+    MS_GONE: 3,   // C++: mesh.cpp:MS_GONE
     LR_OWNED: 1,   // C++: mesh.cpp:LR_OWNED
     LR_E2: 2,   // C++: mesh.cpp:LR_E2
     LR_L4: 4,   // C++: mesh.cpp:LR_L4
