@@ -1699,22 +1699,16 @@
       } } catch (e) {}   // read before the plane's tables exist: no door yet
       return out;
     };
-    // A person's own word that they are on stage, while it counts: mine at once, a peer's for as
-    // long as its status holds (stHold, below).
+    // A person's own word that they are on stage, while the Seat still holds them.
     const stageClaimOf = (id) => {
       if (id === myId) return myStatus.stg || 0;
       const st = statusOf.get(id);
-      if (!st || !stHold(id)) return 0;
+      if (!st || !held(id)) return 0;
       return st.stg || 0;
     };
     const stageRead = () => {
-      // A stage seat needs a LIVE status — the same stHold rule as consent and
-      // the roster: fresh within 15s, or held for HOLDOVER_MS while the peer
-      // honestly said away or transport still vouches for it. A departed
-      // stager's lingering stg flag must not hold a seat (everyone would keep
-      // painting a strip whose feed is gone — a big black tile); a stager
-      // whose hidden-tab beat merely landed late must not be torn out of
-      // every phone's strip and rebuilt on the next beat.
+      // A stage seat needs the Seat to still hold that member. A departed stager's lingering stg flag must not hold a
+      // seat (everyone would keep painting a strip whose feed is gone).
       const out = [];
       // A declared bot is a person to the stage: the same rules, no refusal and no privilege.
       // Receiver-side vote enforcement: a device the room has majority-voted
@@ -1739,7 +1733,7 @@
       if (dg) {
         const have = new Set(out.map((x) => x[0]));
         for (const e of dg.stage) {
-          if (!e.id || have.has(e.id) || e.id === myId || stHold(e.id) || !notTomb(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
+          if (!e.id || have.has(e.id) || e.id === myId || held(e.id) || !notTomb(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
           if (vt) { const dv = e.dv || devFor(e.id); if (dv && (vt.down[dv] || 0) >= stageNeed(vt, dv)) continue; }
           out.push([e.id, e.k]);
         }
@@ -1780,7 +1774,7 @@
       for (const id of doorStage()) {
         if (out.some((x) => x[0] === id) || meshGone.has(id) || isEjected(id) === true) continue;
         const said = statusOf.get(id);
-        if (said && stHold(id) && !said.stg) continue;
+        if (said && held(id) && !said.stg) continue;
         if (vt) { const dv = devFor(id); if (dv && (vt.down[dv] || 0) >= stageNeed(vt, dv)) continue; }
         out.push([id, Number.MAX_SAFE_INTEGER]);
       }
@@ -2327,10 +2321,8 @@
       if (!sitsOut(myStatus)) { take(myDevHash, myStatus); if (myDevHash) engagedDevs.add(myDevHash); }
       else if (myDevHash) awayDevs.add(myDevHash);
       for (const [pid, st] of statusOf) {
-        // Freshness before away. A dead phone's old away pulse used to sit
-        // its device out of the bar for as long as the occ echo kept the
-        // status. stHold is the 15s / holdover rule the vote itself uses.
-        if (!stHold(pid)) continue;
+        // A dead phone's old away pulse must not sit its device out of the bar. The Seat's member state is who still votes.
+        if (!held(pid)) continue;
         if (sitsOut(st)) { if (devOf[pid]) awayDevs.add(devOf[pid]); continue; }
         take(devOf[pid], st);
         if (devOf[pid]) engagedDevs.add(devOf[pid]);
@@ -2363,7 +2355,7 @@
       for (const pid of Object.keys(devOf)) {
         const dv = devOf[pid];
         if (!dv || dv === myDevHash) continue;
-        if (rosterKnown > 0 && !stHold(pid)) continue;
+        if (rosterKnown > 0 && !held(pid)) continue;
         pop.add(dv);
       }
       for (const d of awayDevs) pop.delete(d); // away devices leave the bar they can't vote against
@@ -2653,9 +2645,8 @@
     // timers into 25-60s chunks — long past every 15s freshness rule — but
     // worker messages are not timer-aligned, so a one-line Worker metronome
     // keeps the true cadence while the page merely answers it. A fully FROZEN
-    // renderer stops message delivery too; that terminal case is what the
-    // receiver-side holdover (stHold) and the mesh's own death detection are
-    // for. Fallback to setInterval where Workers are unavailable.
+    // renderer stops message delivery too; the Seat's member state is who is still here.
+    // Fallback to setInterval where Workers are unavailable.
     let hbVia = 'interval';
     // The worker is the freeze detector and the sentinel is the starve-debt
     // clock, so both arm at load (a block during boot is the case they exist
@@ -3235,8 +3226,7 @@
     yield 354;
     // HIDDEN-VIEWER DORMANCY (media-plane's demand law, applied to mains): a
     // hidden tab still made every row-mate run a full camera encoder AT it —
-    // N pocketed phones = N invisible encoders burning on every sender, and
-    // G1's holdover keeps those pockets in the room for the duration. While
+    // N pocketed phones = N invisible encoders burning on every sender. While
     // hidden, ask each mate to PARK the main video it sends me — except the
     // one the PiP float is showing. Audio never parks: the call goes on.
     // Deltas only, self-pruning, and recording keeps everything live (a
@@ -3290,24 +3280,6 @@
       const p = peers.get(pid);
       return !!st.away || !!(p && p.lastHeard && Date.now() - Math.max(p.lastHeard, p.meshRxAt || 0, p.dcRxAt || 0) > (ms || 13000));
     };
-    // G1 HOLDOVER: freshness ≠ liveness. The 15s rule assumed the hidden-tab
-    // heartbeat (12s) always lands inside it, but a locked phone's DOM timers
-    // stretch to 25-60s chunks — every pulse gap evicted the phone from
-    // roster/consent, blinking tiles and re-blurring password rooms. A peer
-    // whose pulses have merely gone SLOW stays a participant for HOLDOVER_MS
-    // when either they honestly said away (the visibilitychange pulse fires
-    // before the freeze) or transport still vouches for them (p.connected).
-    // A tombstoned/left peer has no statusOf entry at all (it is deleted on
-    // departure — "a stale status must not haunt the room") so holdover can
-    // never revive a confirmed departure. HOLDOVER_MS stays well under the
-    // mesh E-timers: real death is still the mesh's call, not this one.
-    const HOLDOVER_MS = GifOS.timings.HOLDOVER_MS;
-    // Why each status past its first 15 s was held or dropped, last verdict per peer (debugDump heldWhy). Bounded.
-    const heldWhy = new Map();
-    function heldWhyNote(pid, why, age, debt) {
-      heldWhy.set(pid, { why, age: Math.round(age), debt: Math.round(debt), at: Date.now() });
-      if (heldWhy.size > 256) heldWhy.delete(heldWhy.keys().next().value);
-    }
     // The roster rebuild (renderFromOcc): when it last finished, how many times, which ids came from the seat's cells,
     // and how many rebuilds threw before the roster was assigned (debugDump rosterBuild).
     const rosterBuild = { at: 0, n: 0, throws: 0, err: '', fromOcc: new Set() };
@@ -3338,8 +3310,7 @@
     // Worker messages are handled on this same thread, so each one proves the
     // thread was awake. loopRanAt is the last time EITHER clock ran here; a block
     // is only the gap since then. Measured from the sentinel's own last fire, a
-    // page whose ticks kept running read 40 s of timer lag as blocked time, and the
-    // holdover kept a 45 s-old status of a departed seat as fresh.
+    // page whose ticks kept running read 40 s of timer lag as blocked time.
     let loopRanAt = Date.now();
     function loopRan(now) {
       const gap = now - loopRanAt - 250;
@@ -3377,56 +3348,41 @@
       if (pending > 1000) d += (t0 <= loopRanAt ? pending : Math.min(pending, Date.now() - t0));
       return d;
     };
-    // THE HOLDOVER COUNTS ONLY THE BLOCK IT IS WAKING FROM. A pulse that lands
-    // while this page is blocked is not lost: it waits in the queue and is
-    // stamped when the queue drains. So once a block has drained, the silence
-    // it covered is real (no pulse came) or already credited (the late stamp
-    // reads younger than the truth). Subtracting every past block as well
-    // stretched the 60 s backstop by the judge's whole blocked history: on a
-    // slow device the room stayed clear seconds to minutes past a pocketed
-    // phone's holdover. Only the block still draining can inflate the gap a
-    // judgment sees, so the holdover clock pauses for that one alone.
-    const DRAIN_MS = GifOS.timings.DRAIN_MS;
-    const holdDebtSince = (t0) => {
-      const now = Date.now();
-      let d = 0;
-      for (const b of loopBlocks) if (b.at > t0 && now - b.at < DRAIN_MS) d += Math.min(b.ms, b.at - t0);
-      const pending = now - loopRanAt - 250;
-      if (pending > 1000) d += (t0 <= loopRanAt ? pending : Math.min(pending, now - t0));
-      return d;
-    };
-    // The seat's death verdicts the d5 display guard (roomStillNames) is still holding off, pid -> first time held
-    // (d5Verdict, d5Recheck). Every entry is a POSITIVE verdict drained from the seat (fabricVerdict, DEATH_WHY);
-    // the page's own silence never puts one here.
-    const d5Guarded = new Map();
-    const stHold = (pid) => {
-      const st = statusOf.get(pid);
-      if (!st) return false;
-      const seen = stSeen(st), debt = holdDebtSince(seen), age = Date.now() - seen - debt;
-      const note = (why) => { if (typeof heldWhyNote === 'function') heldWhyNote(pid, why, age, debt); };
-      if (age < 15000) { if (age + debt >= 15000) note('fresh-by-debt'); return true; }
-      // THE SEAT'S DEATH VERDICT ENDS THE HOLDOVER (Nathan 2026-11-07). The away and link holdovers carry a member
-      // the page merely has not heard from. Once the seat has POSITIVELY confirmed them dead (its own D5 verdict,
-      // drained into d5Guarded), only their own word holds them: the same predicate the display guard reads, so the
-      // sweep that lets the guard confirm them gone is the sweep the roster, the count and the tile let go. Silence
-      // alone never ends a holdover here: a frozen or away phone with no verdict keeps it.
-      if (typeof d5Guarded === 'object' && d5Guarded && d5Guarded.has(pid)) {
-        const heard = typeof roomStillNames === 'function' && roomStillNames(pid) === true;
-        note(heard ? 'seat-dead-heard' : 'seat-dead'); return heard;
+    // LAW M. One members() read per mesh tick (readMembers, from the departure sweep). A pid the Seat names keeps
+    // that row's state. A pid with no row (past a TURN pipe, or not seated yet) is live only while its status is fresh.
+    const memberRows = new Map(); // pid -> { state, why, at }, pid strings as members() gives them
+    const memberPrev = new Map(); // pid -> last row state, so a gone edge fires once (at most 512)
+    function readMembers() {
+      memberRows.clear();
+      let rows = null;
+      try { rows = meshNode && typeof meshNode.members === 'function' ? meshNode.members() : null; } catch (e) { rows = null; }
+      if (!Array.isArray(rows)) return;
+      for (const r of rows) {
+        if (!r || r.pid == null || r.pid === myId) continue;
+        const st = r.state;
+        if (st !== 'live' && st !== 'late' && st !== 'gone') continue;
+        memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
-      if (age >= HOLDOVER_MS) { note('past-holdover'); return false; }
-      const p = peers.get(pid);
-      // A PAIR THAT CARRIES NO BEAT DOES NOT HOLD A STATUS OPEN. Transport
-      // vouches for a quiet peer only when that peer's beat rides this pair
-      // (beatsHere): a neighbour both ends name. A door, or a pc my seat
-      // holds for a reason of my end alone (my dial, my keep, my row's
-      // standby), stays "connected" while the far end never beats on it, so
-      // its status would stand stale for the full HOLDOVER_MS. Past 15s it
-      // falls through to the fold, same as any other far seat's status.
-      const held = (p && !beatsHere(pid)) ? !!st.away : (!!st.away || !!(p && p.connected));
-      note(!held ? 'quiet' : st.away ? 'away' : 'link');
-      return held;
-    };
+    }
+    const held = (pid) => memberState(pid) !== 'gone';
+    // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
+    // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
+    function memberDeaths() {
+      const whyOf = (w) => w === 'bye' ? 'left' : w === 'reload' ? 'reload' : w === 'kick' ? 'kick' : 'd5';
+      const coreHolds = (pid) => { for (let i = 0; i < rosterIds.length; i++) if (rosterIds[i] === pid) return true; return statusOf.has(pid) || peers.has(pid); };
+      for (const [pid, row] of memberRows) {
+        const prev = memberPrev.get(pid);
+        if (row.state === 'gone' && (prev === 'live' || prev === 'late' || (prev == null && coreHolds(pid)))) confirmGone(pid, whyOf(row.why));
+        else if (prev === 'gone' && row.state !== 'gone') {
+          meshGone.delete(pid); meshGoneTick.delete(pid);
+          if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); }
+          if (typeof saidGone === 'object' && saidGone) saidGone.delete(pid);
+        }
+        if (memberPrev.has(pid)) memberPrev.delete(pid);
+        memberPrev.set(pid, row.state);
+        while (memberPrev.size > 512) memberPrev.delete(memberPrev.keys().next().value);
+      }
+    }
     function mergeMod(incoming) {
       let changed = false;
       for (const target in incoming || {}) {
@@ -3691,11 +3647,10 @@
       return all.filter((pid) => !pcOf.has(pid) || pcOf.get(pid) === c.pc);
     };
     // G1 + Nathan's call (2026-07-25): an away phone's PRIOR deliberate
-    // consent stands while it is still provably present (stHold) — a pocketed
-    // phone must not flap the whole room between clear and blurred. A ghost
-    // still counts as NOT consenting (stHold is false once its status entry
-    // is deleted or the holdover expires); leaving/votekick still revokes.
-    const freshConsent = (pid) => { const st = statusOf.get(pid); return !!st && stHold(pid) && consents(st); };
+    // consent stands while the Seat still holds them — a pocketed
+    // phone must not flap the whole room between clear and blurred. A member
+    // the Seat calls gone does not consent; leaving or a vote-off still revokes.
+    const freshConsent = (pid) => { const st = statusOf.get(pid); return !!st && held(pid) && consents(st); };
     // CLEAR VIDEO NEEDS EVERYONE IN THE ROOM (Nathan, 2026-09-29: the rule is
     // the rule at every size). Past one section "everyone" has two halves: my
     // section-mates, heard first-hand — and the rest of the room, whose
@@ -4097,12 +4052,6 @@
       try { jsA = joinState(); } catch (e) {}
       if (jsA && jsA.state === 'connecting') { adminCloseOff(); return; }
       if (admins.length > 0) { adminCloseOff(); return; }
-      // A slow pulse is not a departure. stHold is the seat liveness rule.
-      // stHold vouches for the seat, not the role: admSeen is pruned only on
-      // departure, so a demoted admin who stays would hold the close forever.
-      // The admin proof must still be inside HOLDOVER_MS, admSeenLive's cap.
-      const now = Date.now();
-      for (const [pid, t] of admSeen) if (now - t < HOLDOVER_MS && stHold(pid)) { adminCloseOff(); return; }
       if (admGraceT || admTickT) return;       // already in grace or counting
       admGraceT = setTimeout(startAdminCountdown, ADMIN_GRACE_MS); // silent 10s grace
     }
@@ -5532,11 +5481,13 @@
     }
     yield 806;
     function headerCount() { const h = (meshNode && meshNode.byesHeld) ? meshNode.byesHeld() : 0; return Math.max(displayCount() - h, typeof __M.facesOnScreen === 'function' ? (0, /*()*/__M.facesOnScreen)() : 1); } // ...less the goodbyes held, never fewer than the faces on screen
-    // THE MEMBER STATE (migration step 2, docs/architecture-layers.md): what a View or the Media plane may know about who is in
-    // the room, read through model.members only. Views and the Media plane keep no clock, count or verdict of their own; step 3
-    // moves the source of state() to the Seat laws and the readers do not change.
-    //   state(id): 'live' (heard within the fresh window) | 'late' (not fresh, still held: away, link holdover) | 'gone'
-    function memberState(pid) { return freshSt(pid) ? 'live' : stHold(pid) ? 'late' : 'gone'; }
+    // THE MEMBER STATE (LAW M): the Seat's row, or freshness when the Seat does not name the pid.
+    //   state(id): 'live' | 'late' | 'gone'. No row: 'live' while the status is fresh, otherwise 'gone'.
+    function memberState(pid) {
+      const row = memberRows.get(pid);
+      if (row) return row.state;
+      return freshSt(pid) ? 'live' : 'gone';
+    }
     // the members other than me this page holds a status for (the app-wait card: "N other people are waiting here")
     function othersHere() { let n = 0; for (const pid of statusOf.keys()) if (String(pid) !== String(myId)) n++; return n; }
     // MASS LEAVE (L13): many seats went at once. On once the seat's armed mass-leave sense names MASS_MANY gone within a lease,
@@ -9046,8 +8997,7 @@
     let doorUnreachAt = 0;   // when a door I knocked closed without ever connecting (the knocker's own veil reads it)
     // THE TILE FOLLOWS THE ROSTER, AS THE COUNT DOES (Nathan 2026-11-07). A row-mate's pair can drop while the member
     // is still here (stillHere): a door retired, a pc that failed under a frozen phone. The count keeps them while the
-    // roster names them (stHold's holdover), so the face stays too, as "Reconnecting…" with their letter, until the
-    // roster lets them go (the holdover ends, or the seat's confirmed death does, through stHold and confirmGone).
+    // roster names them, so the face stays as "Reconnecting…" until the roster lets them go (confirmGone).
     // A new pair to them takes the place of the held tile (makePeer). Tile and count read one input: rosterIds.
     const rosterTiles = new Map();   // pid -> the held tile of a member whose pair dropped while the roster named them
     function holdRosterTile(pid, p) {
@@ -9679,8 +9629,7 @@
       // but NOTHING guarded the map it had just emptied. The departing tab's
       // final status pulse, already in flight over a longer gossip hop, walked
       // straight back in here and re-created the entry ~650ms after the burial.
-      // Nothing SHOWED, because every consumer ages the stale entry out
-      // (stHold, 15s) — but the entry itself was now unreachable by BOTH delete
+      // Nothing showed it, because every consumer reads the Seat, but the entry itself was unreachable by both delete
       // sites: no peers record for dropPeer, and confirmGone early-returns on
       // its own tombstone. Measured on the gate: the status outlived its peer by
       // 71.2s, freed only when the 60s tombstone GC let the seat be re-dialled
@@ -9771,20 +9720,15 @@
       for (const pid of rosterIds) {
         if (pid === myId) continue;
         const st = statusOf.get(pid) || {};
-        // LIVENESS: a hand needs a status the stHold rule accepts — the same
-        // one stageIds/consent/roster use (15s fresh, or the away/transport
-        // holdover). A vanished peer's raised hand must not linger in the
-        // banner until the roster machinery drops them; a hidden tab whose
-        // 12s beat was lost once must not drop out of the line and re-enter
-        // at the back.
-        if (st.hand && stHold(pid)) q.set(pid, { i: pid, t: st.hand, n: (peers.get(pid) || {}).name || rosterNames[pid] || '…' });
+        // A hand needs a member the Seat still holds. A vanished peer's raised hand must not linger.
+        if (st.hand && held(pid)) q.set(pid, { i: pid, t: st.hand, n: (peers.get(pid) || {}).name || rosterNames[pid] || '…' });
       }
       if (myStatus.hand) q.set(myId, { i: myId, t: myStatus.hand, n: myName() });
       // Beyond my section the room's hands arrive folded — the K earliest (G9).
       // A section-mate's own fresh status wins over a fold about it.
       const dg = digLists();
       if (dg) for (const e of dg.hands) {
-        if (!e.id || e.id === myId || q.has(e.id) || stHold(e.id) || !notTomb(e.id)) continue;
+        if (!e.id || e.id === myId || q.has(e.id) || held(e.id) || !notTomb(e.id)) continue;
         q.set(e.id, { i: e.id, t: e.k, n: foldName(e.nm, (peers.get(e.id) || {}).name || rosterNames[e.id]) });
       }
       const out = Array.from(q.values()).sort((a, b) => (a.t - b.t) || (a.i < b.i ? -1 : 1));
@@ -10619,30 +10563,10 @@
         if (p.avatar) { const letter = nameInitial(name); if (typeof __V.setTileLetter === 'function') (0, /*()*/__V.setTileLetter)(p.avatar, letter); else p.avatar.textContent = letter; }
       }
     }
-    // ---- EVENT-DRIVEN DEPARTURES (healing-laws D2/D5) ----------------------
-    // The mesh already NOTICES a vanished peer fast — a LEAVE frees the seat
-    // instantly (D2), a probe-confirmed transport death frees it in ~7s (D5).
-    // The human-visible view (tile, count, roster, hands) must FOLLOW those
-    // signals within a beat, not re-serve an independent grace sentence sized
-    // for the old 30-40s detection era. So: diff my own occ view tick-over-
-    // tick; a seat freed WITH evidence of departure is confirmed gone NOW.
-    // Evidence, and nothing less:
-    //   'd5'   — the seat still holds a STANDING translost for the freed cell
-    //            (tlSweep deletes occ only on a probe-confirmed death and
-    //            deliberately keeps the observation; a LEAVE tlForgets it) —
-    //            first-hand confirmed death, remove immediately.
-    //   'left' — a LINKED peer's seat freed (their LEAVE reached me) and their
-    //            transport to me is down too; confirmed one beat later so a
-    //            seat MOVE (promotion/scooch re-seats within a tick) never
-    //            reads as a departure.
-    //   'bye'  — the leaver's own farewell gossip (sendMeshLeave) — reaches
-    //            the section-mates the LEAVE never visits (room-wide for a
-    //            stager or without the digest; byeScope).
-    // PROTECTED, scrupulously: an AWAY peer (locked phone, app-switched) keeps
-    // an OPEN DataChannel, so 'left' refuses them; a transport BLIP keeps the
-    // seat (the D5 probe travels the mesh and an alive peer answers), so no
-    // vanish ever shows in occ. The ABSENT_GRACE sweep stays as the BACKSTOP
-    // for deaths with no signal (far peers, lost frames) — never the main path.
+    // ---- DEPARTURES -----------------------------------------------------------
+    // The Seat's member row is the death (memberDeaths): a row that turned gone, or a first sight of gone while this
+    // page still holds the pid. The occ diff below is only the closed-channel 'left' fast path (a seat that moved off
+    // a link and said goodbye). A translost is the Seat's own word, not a second verdict here.
     const meshGone = new Map();   // pid -> Date.now() of the confirmed departure (tombstone)
     // THE ONE window both halves of the tombstone rule read (see takeStatus and
     // notTomb). Inside it a status is the departure's own echo and is REFUSED;
@@ -10679,31 +10603,6 @@
       devReplaced.set(old, { by: nw, dv }); if (devReplaced.size > 256) devReplaced.delete(devReplaced.keys().next().value);
       return true;
     };
-    // Display guard for the d5 verdict: while the member's own presence is fresh, the page does not show them as gone
-    // (the seat's own occ verdict is untouched). One predicate for the occ-diff and the drained-deaths paths.
-    // FRESH IS THE MEMBER'S OWN WORD inside the count's window (PEER_SILENT_MS, the same clock that marks a tile
-    // "Reconnecting…"): a status (only its author says one) or a frame on a pair. A status this page merely keeps
-    // (the away/transport holdover, and the roster built from it) is not the room naming them: a frozen phone that
-    // last said "away" held the header one above the faces for half a minute after its tile went.
-    function roomStillNames(pid) {
-      const st = statusOf.get(pid), p = peers.get(pid);
-      const at = Math.max(stSeen(st), p ? peerHeardAt(p) : 0);
-      return at > 0 && Date.now() - at - holdDebtSince(at) < PEER_SILENT_MS;
-    }
-    // A drained death the guard skipped is kept (pid -> first skip time) and judged again each sweep: once the room stops naming
-    // the member (their presence past the window) it is confirmed gone d5, once. Back in the seat's occ, or already confirmed: forgotten.
-    // (d5Guarded is declared beside stHold, which reads it: a guarded member is one the seat has confirmed dead.)
-    function d5Verdict(pid) {
-      if (!pid || pid === myId) return;
-      if (!roomStillNames(pid)) { d5Guarded.delete(pid); confirmGone(pid, 'd5'); }
-      else if (!d5Guarded.has(pid)) { d5Guarded.set(pid, Date.now()); if (d5Guarded.size > 512) d5Guarded.delete(d5Guarded.keys().next().value); }
-    }
-    function d5Recheck(inOcc) {
-      for (const pid of Array.from(d5Guarded.keys())) {
-        if (inOcc(pid) || meshGone.has(pid)) d5Guarded.delete(pid);
-        else if (!roomStillNames(pid)) { d5Guarded.delete(pid); confirmGone(pid, 'd5'); }
-      }
-    }
     function confirmGone(pid, why) {
       if (!pid || pid === myId || meshGone.has(pid)) return;
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
@@ -10815,53 +10714,8 @@
       }
     }
     function departSweep(s) {
-      // D5 verdicts as FACTS first (drained consume-once from the mesh): the
-      // occ diff below is blind to a death whose heal rebuilt the view in the
-      // same tick — the sole survivor promotes into the freed head seat, the
-      // "my seat changed" rule rightly suppresses every diff, and the corpse
-      // evaporates without ever confirming. The ledger delivers the verdict
-      // regardless of what the heal did to the view.
-      if (meshNode && meshNode.drainDeaths) {
-        for (const [, pid] of meshNode.drainDeaths()) d5Verdict(pid); // display only: a member the room still names is not pulled yet, but kept to re-check
-      }
-      d5Recheck((pid) => { for (const v of s.occ.values()) if (v === pid) return true; return false; });
-      mshadow();   // debug only: the Seat's member state beside this page's, every 2 s of this sweep. Reads nothing into a decision.
-      // SHADOW (migration step 3b). Every fourth pass is 2 s (the mesh tick is 500 ms). For each pid in rosterIds ∪
-      // members(), compare model.members.state (absent reads gone) with members().state. A change of the pair emits one
-      // mesh trace. The map lives on departSweep (the inner function is new each pass) and holds at most 512. A throw is swallowed.
-      function mshadow() {
-        try {
-          if (!DEBUG_ON || !meshNode || typeof meshNode.members !== 'function') return;
-          const box = departSweep.box || (departSweep.box = { pair: new Map(), n: 0 });
-          if ((++box.n & 3) !== 1) return;
-          const rows = meshNode.members();
-          if (!Array.isArray(rows)) return;
-          const byPid = new Map();
-          for (const r of rows) if (r && r.pid != null && String(r.pid) !== String(myId)) byPid.set(String(r.pid), r);
-          const ids = new Set(byPid.keys());
-          for (const id of rosterIds) if (id != null && String(id) !== String(myId)) ids.add(String(id));
-          const list = Array.from(ids);
-          if (list.length > 512) list.length = 512;
-          const now = Date.now();
-          for (const pid of list) {
-            const row = byPid.get(pid);
-            let core = 'gone';
-            const c = model.members.state(pid);
-            if (c === 'live' || c === 'late' || c === 'gone') core = c;
-            const mesh = row && (row.state === 'live' || row.state === 'late' || row.state === 'gone') ? row.state : '-';
-            const pair = core + '/' + mesh;
-            if (box.pair.get(pid) === pair) continue;
-            if (box.pair.has(pid)) box.pair.delete(pid);
-            box.pair.set(pid, pair);
-            while (box.pair.size > 512) box.pair.delete(box.pair.keys().next().value);
-            const why = row && typeof row.why === 'string' && row.why ? row.why.replace(/["\\]/g, '').slice(0, 24) : '-';
-            const st = statusOf.get(pid);
-            const stAge = st && st.at ? Math.round((now - st.at) / 1000) : -1;
-            const rxAge = st && st.rx ? Math.round((now - st.rx) / 1000) : -1;
-            meshTraceSink('{"t":' + Math.floor(now / 500) + ',"s":-1,"e":"MSHADOW","c":null,"d":"pid=' + String(pid).slice(0, 12) + ' core=' + core + ' mesh=' + mesh + ' why=' + why + ' stAge=' + stAge + ' rxAge=' + rxAge + '"}');
-          }
-        } catch (e) {}
-      }
+      readMembers();
+      memberDeaths();
       const occNow = new Map();
       for (const [k, v] of s.occ) if (v && v !== myId) occNow.set(v, k);
       const nowMs = Date.now();
@@ -10873,16 +10727,8 @@
         // diff this tick is my own structural event, never a departure.
         occVanish.clear();
       } else {
-        for (const [pid, k] of occPrevIds) {
+        for (const [pid] of occPrevIds) {
           if (occNow.has(pid) || meshGone.has(pid)) continue;
-          // Translost on the vacated cell is not a death while the room still
-          // names that member (roster/status/relay). Quiet-door: starve-dead
-          // plus a one-tick occ blink confirmed a live survivor gone as d5
-          // even when the census still seated them (edc4392 a1 P3→P5).
-          if (s.translost.has(k)) {
-            if (roomStillNames(pid)) continue;   // display only: the seat's own D5 owns its translost (no write into the seat)
-            confirmGone(pid, 'd5'); continue;
-          }
           if (peers.has(pid) && !occVanish.has(pid)) occVanish.set(pid, Date.now());
         }
         for (const [pid, at] of occVanish) {
@@ -10894,11 +10740,7 @@
           // no channel yet) churning seats during the join must never be
           // fast-dropped mid-handshake; the backstop owns any real death there.
           const dcClosed = p && p.dc && (p.dc.readyState === 'closed' || p.dc.readyState === 'closing');
-          // A close on a RECENTLY REBUILT transport (<60s) is the fragile
-          // post-heal pair dying again — transport loss, not a goodbye: the
-          // 'left' fast-path here read it as a LEAVE and evicted a mid-
-          // dropout member in ~1s (behavior 11a, sequential dropouts). Let
-          // the probe-gated D5 path own it.
+          // A close on a recently rebuilt transport is the fragile post-heal pair dying again, not a goodbye. The Seat owns a silent close.
           const recentRebuild = p && p.rebuiltAt && (Date.now() - p.rebuiltAt < 60000);
           if (!dcClosed || recentRebuild) { occVanish.delete(pid); continue; }
           if (Date.now() - at < 900) continue;
@@ -11271,7 +11113,7 @@
       // throttle gap (worker beats hold 12s hidden), ≪ the zombie hours.
       const VOUCH_MS = GifOS.timings.VOUCH_MS;
       const alive = (v) => {
-        if (stHold(v)) return true; // 15s fresh + the G1 away/transport holdover (60s-bounded)
+        if (held(v)) return true; // the Seat holds them, or (no row) their status is fresh
         const p = peers.get(v);
         if (p && p.connected && Date.now() - (p.lastHeard || 0) < VOUCH_MS && !pairOnly(p)) return true;
         return fhLive(v);
@@ -11304,7 +11146,7 @@
         if (linkTo(v)) ensureLink(v, rosterNames[v] || null);
       }
       const fromOcc = new Set(ids);
-      for (const [pid] of statusOf) if (pid !== myId && stHold(pid) && notTomb(pid)) ids.add(pid);
+      for (const [pid] of statusOf) if (pid !== myId && held(pid) && notTomb(pid)) ids.add(pid);
       rosterIds = Array.from(ids);
       if (typeof sweepRosterTiles === 'function') sweepRosterTiles(); // a held tile leaves with its roster entry, in the same pass as the count (typeof: lifted renderFromOcc)
       rosterBuild.at = Date.now(); rosterBuild.n++; rosterBuild.fromOcc = fromOcc;
@@ -12488,11 +12330,7 @@
     const admSeen = new Map();       // pid -> last time a frame from them VERIFIED as admin
     function admSeenLive(pid, seenAt, now) {
       const age = now - seenAt;
-      if (age < 30000) return true;
-      if (age >= HOLDOVER_MS) return false;
-      const st = statusOf.get(pid);
-      const p = peers.get(pid);
-      return !!(st && st.away) || !!(p && p.connected);
+      return held(pid) && age < 30000;
     }
     const adminsNow = () => {
       const now = Date.now(), out = [];
@@ -12501,7 +12339,7 @@
       return out;
     }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room, and a host other than me whose signed proof (admSeen, under av or the capture key) is live and whose seat still holds
       if (!hasAdminRoom()) return false;
-      return adminsNow().some((id) => id !== myId && stHold(id));
+      return adminsNow().some((id) => id !== myId && held(id));
     };
     // WHAT THE EMBED KNOWS (gifos.app/embed): the facts its line is judged on, so it never says "not live" before it knows.
     //   settled  the way in is done: seated, and not waiting on a relayed link (the join's own end, js/meet-progress.js), so the
@@ -14120,30 +13958,14 @@
       }
       expireTombs(now);
       pruneModParked(now);
-      // NO STATUS OUTLIVES ITS PEER — the STRUCTURAL floor (scale audit V2).
-      // Both delete sites are EVENT-driven: dropPeer needs a peers record,
-      // confirmGone needs a departure verdict aimed at this id. An entry that
-      // has neither — no link, no seat anywhere in my occ, and total silence
-      // past the holdover — is reachable by neither, so it stayed in the map
-      // for the life of the page and the map accumulated the room instead of
-      // tracking it. The tombstone guard in takeStatus closes the one race we
-      // measured; this closes the CLASS, so the property holds even when a
-      // verdict is missed entirely (a far peer I only ever heard over the
-      // flood has no verdict to miss in the first place).
-      // It changes nothing anyone can see: stHold already reads such an entry
-      // as absent at 15s, 60s at the outside, so every consumer — roster,
-      // count, consent, hands, app ads — has long since stopped counting it.
-      // A LIVE far peer re-arms this every HB (4s); 60s of silence is four
-      // times the roster's own freshness rule and exactly the holdover a
-      // pocketed phone is already given.
+      // A status the Seat calls gone, with no pair and no cell, is not a member. Drop it so the map tracks the room.
       {
         const seatOcc = meshSeat();
         const occLive = new Set();
         if (seatOcc && seatOcc.occ) for (const v of seatOcc.occ.values()) if (v) occLive.add(v);
-        for (const [pid, st] of statusOf) {
+        for (const [pid] of statusOf) {
           if (pid === myId || peers.has(pid) || occLive.has(pid)) continue;
-          const seen = stSeen(st);
-          if (now - seen - holdDebtSince(seen) > HOLDOVER_MS) { if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); }
+          if (memberState(pid) === 'gone') { if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); }
         }
       }
       // No page dial here: the seat dials every pc it needs and re-dials on
@@ -14459,7 +14281,7 @@
     function learnFoldedNames() {
       const dg = digLists();
       if (!dg) return;
-      const teach = (e) => { if (e && e.id && e.nm && e.id !== myId && !stHold(e.id)) paintFoldedName(e.id, e.nm); };
+      const teach = (e) => { if (e && e.id && e.nm && e.id !== myId && !held(e.id)) paintFoldedName(e.id, e.nm); };
       for (const e of dg.hands || []) teach(e);
       for (const e of dg.stage || []) teach(e);
     }
@@ -15656,7 +15478,7 @@
       try { (0, /*()*/__V.applyRoomAudio)(); (0, /*()*/__V.refreshAudioBtn)(); } catch (e) {}
       if (!myStatus.camOff || !myStatus.muted) { if (!callOn) { callOn = true; (0, /*()*/__V.paintCallOn)(); } return; }
       let live = 0;
-      for (const pid of roomConsentIds()) { const st = statusOf.get(pid); if (st && stHold(pid) && (!st.camOff || !st.muted)) live++; }
+      for (const pid of roomConsentIds()) { const st = statusOf.get(pid); if (st && held(pid) && (!st.camOff || !st.muted)) live++; }
       (0, /*()*/__V.paintCallBanner)(!callOn && live > 0 ? live : 0);
     };
     yield 1736;
@@ -19585,7 +19407,7 @@
       return out;
     }
     // Mix rows only. One call per sweep, after the packs exist; the early loop ships passthrough and never sees this list.
-    // The f parts copy today's sound loop: stageIds and a waiting pid drop a voice. The picture loop's stHold
+    // The f parts copy today's sound loop: stageIds and a waiting pid drop a voice. The picture loop's member-state
     // seat veto is not in that sound loop, so it is not here either. ra asks rowMixViaPeek, never rowMixVia,
     // so this list does not stamp the 15 s x2 memory. The sweep stamps once, then reads it.
     function mixIn(c) {
@@ -19855,7 +19677,7 @@
         const prod = [];
         for (let j = 0; j < Cn; j++) {
           let pid0 = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
-          if (pid0 && pid0 !== myId && stHold(pid0)) {
+          if (pid0 && pid0 !== myId && held(pid0)) {
             const ss = (statusOf.get(pid0) || {}).seat;
             if (ss && !(ss.pc === c.pc && ss.r === c.r && ss.i === j)) pid0 = null;
           }
@@ -20254,10 +20076,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && stHold(pid) && !meshGone.has(pid)) take(pid, st.app, st.app && st.app.ts);
+      for (const [pid, st] of statusOf) if (st && held(pid) && !meshGone.has(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || meshGone.has(e.id) || stHold(e.id)) continue;
+        if (!e.id || e.id === myId || meshGone.has(e.id) || held(e.id)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -20417,7 +20239,7 @@
       const stop = appStops.get(sid);
       const live = (ad) => !!(ad && ad.s === sid && !(stop && (ad.ts || 0) <= stop.at));
       if (live(myStatus.app)) return true;
-      for (const [pid, st] of statusOf) if (st && live(st.app) && stHold(pid) && !meshGone.has(pid)) return true;
+      for (const [pid, st] of statusOf) if (st && live(st.app) && held(pid) && !meshGone.has(pid)) return true;
       const dg = digLists();
       if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && !meshGone.has(e.id) && live(e.a)) return true;
       return false;
@@ -20692,7 +20514,7 @@
         // sharingScreen applies the grant, so a claimed share that this room
         // does not allow is not a sharer on any device.
         if (!sharingScreen(id)) continue;
-        if (id !== myId && !stHold(id)) continue;
+        if (id !== myId && !held(id)) continue;
         out.push(id);
       }
       // A sharer is a stager; beyond my section it arrives as a folded stage claim (G9).
@@ -23162,16 +22984,13 @@
         if (!best || (ad.ts || 0) > (best.ts || 0) || ((ad.ts || 0) === (best.ts || 0) && String(pid) < bestPid)) { best = ad; bestPid = String(pid); }
       };
       if (myStatus.app && myId) consider(myId, myStatus.app);
-      // A dead owner's ad must not haunt the room: only FRESH-or-held statuses
-      // carry a live ad (stHold = 15s fresh + the away holdover). Without this
-      // a closed tab's ad sat in statusOf forever and owner-away never fired
-      // (found by the one-runtime succession probe, 2026-08-01).
-      // (stHold keeps a pocketed phone's app alive through the away-holdover —
-      // G1 doctrine; a CONFIRMED departure (meshGone) kills the ad instantly.)
-      for (const [pid, st] of statusOf) if (st && st.app && stHold(pid) && !meshGone.has(pid)) consider(pid, st.app);
+      // A dead owner's ad must not haunt the room: only a member the Seat still holds
+      // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
+      // A confirmed departure (meshGone) kills the ad at once.
+      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !meshGone.has(pid)) consider(pid, st.app);
       // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || meshGone.has(e.id) || stHold(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || meshGone.has(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
@@ -23244,22 +23063,15 @@
     // succession fires "when the owner's seat is CONFIRMED GONE (the mesh's own
     // departure detection + a grace period)" — and healing-laws D: only a peer
     // unreachable on EVERY path for the settled window is confirmed dead. The
-    // ad vanishing proves none of that: it proves the STATUS path went quiet
-    // (stHold expiring), and this room's own presence plane can be saying "2 in
-    // the meeting" at that same instant — measured on a real phone whose direct
-    // edge to the host never formed: the guest seized a PRESENT host's app 45s
-    // in, mid-firefight, and its competing ad then churned the true host too.
-    // Confirmed gone is what confirmGone() leaves behind: the owner's statusOf
-    // entry DELETED (it is removed only on a confirmed departure — "a stale
-    // status must not haunt the room"), or a standing meshGone tombstone.
+    // ad vanishing proves none of that: the status path went quiet while the
+    // room can still be saying "2 in the meeting". Confirmed gone is what confirmGone() leaves behind.
     // How long an ABSENT statusOf entry must stay absent, on an AWAKE clock,
     // before absence alone counts as departure. This is only the fallback for
     // deaths that never earned a verdict: a REAL departure gets confirmGone's
     // meshGone tombstone within seconds and seizes promptly through the
     // tombstone door above. The fallback must outlast the worst HONEST
     // transport blip (sweeper detect 12s + 30s kick throttle + renegotiation
-    // + a status beat ≈ 45-50s), so it borrows the status plane's own
-    // holdover horizon: the same 60s the room already grants a silent peer.
+    // + a status beat), so a blip is re-proven before this fires.
     const SEAT_GONE_MS = GifOS.timings.SEAT_GONE_MS;
     const ownerSeatGone = () => {
       const pid = appOwnerPid;
@@ -23276,11 +23088,7 @@
       return Date.now() - appOwnerSeenAt - starveDebtSince(appOwnerSeenAt) > SEAT_GONE_MS;
     };
     // How long a live contradiction (stale status path, seated owner) may hold
-    // the room frozen before we seize anyway. A DELIBERATE number, not an
-    // accident: past every healing horizon in this file (stHold 15s, holdover
-    // 60s, mesh E-timers) — a status path that can heal has healed well before
-    // this; one that cannot leaves a permanently split room, and the app should
-    // eventually survive that too.
+    // the room frozen before we seize anyway. Past the Seat's own death and the transport blip this file already waits out.
     const SUCC_CONTRADICTION_MS = GifOS.timings.SUCC_CONTRADICTION_MS;
     let succBusy = false;
     function ownerAway() {
@@ -23293,7 +23101,7 @@
       if (ROOM.join && ROOM.join.owned) return; // owned room: freeze is the whole story
       if (succT || succBusy || myStatus.app) return;
       const cands = [String(myId)];
-      for (const pid of roomConsentIds()) if (pid !== myId && stHold(pid)) cands.push(String(pid));
+      for (const pid of roomConsentIds()) if (pid !== myId && held(pid)) cands.push(String(pid));
       cands.sort();
       if (cands[0] !== String(myId)) return; // someone else is the deterministic successor
       succT = setTimeout(function reprobe() {
@@ -23447,8 +23255,7 @@
     // gifos.room (js/app-room.js): the people an app's session may seat are this page's own roster, nothing else.
     // Each person is named by the room id their OWN status carries (rk): a person whose status this page does not
     // hold, or whose status names no room id, is nobody the app can seat. The runtime hands this page the room id of
-    // its own person key; it rides this page's status from then on. here = heard within the fresh window; away =
-    // still on the roster (the away and link holdovers, the seat's lease) but quiet: the seat waits exactly as long.
+    // its own person key; it rides this page's status from then on. here = the Seat says live; away = late.
     window.__gifosRoom = (op, args) => {
       if (op !== 'roster') return { on: false };
       const k = args && typeof args.k === 'string' && /^[0-9a-f]{16}$/.test(args.k) ? args.k : '';
@@ -25411,7 +25218,7 @@
         return out;
       },
       stgBeatAgesForTest: () => { const o = {}, n = Date.now(); for (const [k, e] of stgBeats) o[k.slice(4, 12)] = n - e.at; return o; },
-      stageWhyForTest: (id) => { const st = statusOf.get(id), d = digLists(), e = d ? d.stage.find((x) => x.id === id) : null; let f = null; try { f = mosIn.get('stg:' + id); } catch (x) {} return { on: stageIds().includes(id), fold: !!e, foldAge: d ? d.age : null, stAge: st ? Date.now() - stSeen(st) : null, stStg: st ? st.stg || 0 : null, stHold: stHold(id), tomb: !notTomb(id), gone: meshGone.has(id), held: typeof stageHeldAt !== 'undefined' && stageHeldAt.has(id), claim: f ? { via: String(f.via).slice(0, 8), dead: f.deadAt ? Date.now() - f.deadAt : 0 } : null }; },
+      stageWhyForTest: (id) => { const st = statusOf.get(id), d = digLists(), e = d ? d.stage.find((x) => x.id === id) : null; let f = null; try { f = mosIn.get('stg:' + id); } catch (x) {} return { on: stageIds().includes(id), fold: !!e, foldAge: d ? d.age : null, stAge: st ? Date.now() - stSeen(st) : null, stStg: st ? st.stg || 0 : null, member: memberState(id), tomb: !notTomb(id), gone: meshGone.has(id), held: typeof stageHeldAt !== 'undefined' && stageHeldAt.has(id), claim: f ? { via: String(f.via).slice(0, 8), dead: f.deadAt ? Date.now() - f.deadAt : 0 } : null }; },
       stgPathForTest: () => { const six = (x) => String(x || '').slice(0, 8); const o = {}; for (const [k, f] of mosIn) { if (k.indexOf('stg:') !== 0) continue; const d = mosStandby.get(k); const m = (e) => (e ? { via: six(e.via), key: e.key || null, h: e.meta ? e.meta.h : null, ao: !!(e.meta && e.meta.ao), vp: (e.meta && e.meta.vp) || [] } : null); const hot = []; for (const j of mosJobs.values()) if (j.upKey === k && j.active) hot.push(six(j.to)); o[six(k.slice(4))] = { pri: m(f), std: m(d), dead: f.deadAt ? Date.now() - f.deadAt : 0, hot }; } const jobs = []; for (const [jk, j] of mosJobs) if (j.key.indexOf('stg:') === 0) jobs.push({ k: six(j.key.slice(4)), to: six(j.to), up: j.upKey ? six(j.upKey.slice(4)) : null, active: !!j.active, off: !!j.carryOff, src: (j.srcTracks || []).map((t) => t.kind[0] + (t.readyState === 'live' ? (t.muted ? 'm' : 'L') : 'E')).join(''), sending: j.senders.map((sd) => sd.track ? 1 : 0).join(''), tl: j.tracklessAt ? Date.now() - j.tracklessAt : 0 }); const ann = []; for (const [ak, a] of mosAnn) if (ak.indexOf('|stg:') > 0) ann.push({ from: six(ak.slice(0, ak.indexOf('|'))), k: six(ak.slice(ak.indexOf('|') + 5)), age: Date.now() - (a.at || 0), h: a.h }); return { me: six(myId), coord: meshCoord(), o, jobs, ann }; },
       // MUTE-LEAK PROBE (DEBUG only, test-only): every stage copy this page holds or ships, with the audio level on each hop at
       // this instant, so a voice heard after its stager muted names the copy and the hop that carries it. lvl: inbound audioLevel
@@ -25735,14 +25542,8 @@
           // e2e-vanish lesson, browser edition).
           rowsFh: (() => { if (!c || !s) return []; const g = []; for (let r = 0; r < SCALE.C; r++) { const row = []; for (let i = 0; i < SCALE.C; i++) { const co = { pc: c.pc, r, i }; const pid = meshOccAt(co); let fh = false; try { const at = s.live.get(net.topo.ckey(co)); fh = at !== undefined && (s.env.TICK - at) <= 60; } catch (e) {} row.push(pid && fh ? String(pid).slice(0, 8) : null); } g.push(row); } return g; })(),
           ghosts: ghosts.map((p) => String(p).slice(0, 12)), dups,
-          // Why a ghost is still listed: the path it entered by (a seat cell or a held status), its status age and the
-          // stHold verdict with the judge's own blockage subtracted (debtMs), and the roster rebuild's last run.
-          heldWhy: ghosts.slice(0, 32).map((pid) => { const st = statusOf.get(pid), h = heldWhy.get(pid);
-            return { peer: String(pid).slice(0, 12), via: rosterBuild.fromOcc.has(pid) ? 'cell' : 'status', ageS: st ? Math.round((now - stSeen(st)) / 1000) : null,
-              why: h ? h.why : null, holdAgeS: h ? Math.round(h.age / 1000) : null, debtMs: h ? h.debt : null, noteAgoS: h ? Math.round((now - h.at) / 1000) : null }; }),
           rosterBuild: { agoMs: rosterBuild.at ? now - rosterBuild.at : null, n: rosterBuild.n, throws: rosterBuild.throws, err: rosterBuild.err || null },
           rosterTiles: Array.from(rosterTiles.keys()).slice(0, 16).map((pid) => String(pid).slice(0, 12)),   // held "Reconnecting…" faces (rostered, pair dropped)
-          d5Guarded: Array.from(d5Guarded.keys()).slice(0, 16).map((pid) => String(pid).slice(0, 12)),   // the seat's death verdicts the display guard still holds off
           // tl-chain base.clean forensics (DEBUG dump only, bounded): the room fold this page shows (n, part, age in ticks, leased seats)
           // and, on a Section-1 seat, each section report it folds from (cell, author, age in ticks, n, leased, who sits there now),
           // so a count that flaps names the cell whose report dropped out and for how long.
@@ -26271,7 +26072,7 @@
           rx: st ? Date.now() - (st.rx || 0) : null,
           connected: !!(p && p.connected),
           dcOpen: !!(p && p.dc && p.dc.readyState === 'open'),
-          held: stHold(id),
+          held: held(id),
           gone: meshGone.has(id),
         };
       },
@@ -26320,12 +26121,8 @@
           res({ took: !!took, afterMs: Date.now() - buriedAt, held: statusOf.has(id), grace: TOMB_GRACE });
         }, delayMs | 0));
       },
-      // A GHOST WITH A CHOSEN AGE (e2e-status-map leg 7). The sweeper's
-      // structural floor deletes an entry with no peers record, no seat in occ
-      // and total silence past HOLDOVER_MS — the class of leak that has no
-      // departure verdict to miss. Nothing in a 4-browser room can age an entry
-      // past the holdover on demand, so hand the sweep exactly the shape it
-      // exists for, plus a FRESH one it must leave alone.
+      // A status with no pair, no cell and a member state of gone is dropped by the sweep. Nothing in a
+      // 4-browser room can age an entry on demand, so hand the sweep that shape, plus a fresh one it must leave alone.
       _ghostStatus: (id, ageMs, extra) => {
         const t = Date.now() - (ageMs | 0);
         const st = { muted: true, camOff: true, blur: 0, at: t, rx: t };
@@ -26905,7 +26702,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 1889, exports: {"AI_SPARK_SVG":0,"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"LATE_ASK_MS":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_MS":0,"STG_BEAT_SEEN":0,"STG_BEAT_STALE_MS":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"battNow":0,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCovered":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"chatOpen":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctPaintAgendaClock":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"ctTurnPaint":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgMeterAsked":0,"dbgMeterKit":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceDrawnHere":1,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateAsk":0,"lateGen":0,"lateJoinerSeesHistory":0,"lateTimer":0,"lateWant":0,"lateWon":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micGrabbing":0,"micLockWords":1,"micMode":0,"micPeer":0,"micPickPrev":0,"micUnmuteAfter":0,"micWant":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myIdentity":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRateOk":1,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"recStructSig":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixTalkAt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"saveVcrops":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendFaceFrame":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stadFaceIdAt":1,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatCost":0,"stgBeats":0,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twIdOf":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvKeepOn":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"stagedSelfWas":0,"refreshTrBtn":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"stgBeatIn":1,"holdMainVideo":1,"kickMainVideo":1,"kickMainAudio":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"kickStageMic":1,"closeCamChooser":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"gdOverride":0,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"shownPeerCount":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"camChooserOpen":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":0,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":0,"parkSender":1,"jobVideoAt":0,"unbindClaim":1,"stgFoNote":1,"rowMixHold":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":0,"x2Target":1,"mySelfStream":0,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"rowMixOpen":1,"rowMixViaPeek":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPaintBar":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"comfyStadMeta":1,"comfyStadRoster":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"openTileWin":1,"applyViewerCrops":1,"openStageAdjust":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"pauseNote":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"takeFaceReact":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"audioDump":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"dbgMeters":1,"lgNote":1}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 1884, exports: {"AI_SPARK_SVG":0,"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"LATE_ASK_MS":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_MS":0,"STG_BEAT_SEEN":0,"STG_BEAT_STALE_MS":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"battNow":0,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCovered":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"chatOpen":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctPaintAgendaClock":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"ctTurnPaint":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgMeterAsked":0,"dbgMeterKit":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceDrawnHere":1,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateAsk":0,"lateGen":0,"lateJoinerSeesHistory":0,"lateTimer":0,"lateWant":0,"lateWon":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micGrabbing":0,"micLockWords":1,"micMode":0,"micPeer":0,"micPickPrev":0,"micUnmuteAfter":0,"micWant":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myIdentity":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRateOk":1,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"recStructSig":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixTalkAt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"saveVcrops":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendFaceFrame":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stadFaceIdAt":1,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatCost":0,"stgBeats":0,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twIdOf":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvKeepOn":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"stagedSelfWas":0,"refreshTrBtn":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"stgBeatIn":1,"holdMainVideo":1,"kickMainVideo":1,"kickMainAudio":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"kickStageMic":1,"closeCamChooser":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"gdOverride":0,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"shownPeerCount":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"camChooserOpen":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":0,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":0,"parkSender":1,"jobVideoAt":0,"unbindClaim":1,"stgFoNote":1,"rowMixHold":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":0,"x2Target":1,"mySelfStream":0,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"rowMixOpen":1,"rowMixViaPeek":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPaintBar":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"comfyStadMeta":1,"comfyStadRoster":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"openTileWin":1,"applyViewerCrops":1,"openStageAdjust":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"pauseNote":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"takeFaceReact":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"audioDump":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"dbgMeters":1,"lgNote":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -92,7 +92,6 @@
     DOOR_PONG_WAIT_MS: 5100,   // ms
     DOOR_REDIAL_CAP: 40000,   // ms
     DOOR_SHUT_MS: 30000,   // ms
-    DRAIN_MS: 2000,   // ms
     EMBED_HOSTED_MS: 1000,   // ms
     EMBED_MEDIA_WAIT_MS: 20000,   // ms
     EMBED_STUCK_MS: 90000,   // ms
@@ -136,7 +135,6 @@
     GSP_SRC_RATE: 2,   // count
     HEAR_STATS_WAIT_MS: 1000,   // ms
     HEAR_WIN_MS: 543,   // ms
-    HOLDOVER_MS: 60000,   // ms
     HOLD_MAX_MS: 5000,   // ms
     HOLD_SECONDS: 60,   // s
     HOME_HOLD_MS: 500,   // ms
