@@ -8342,16 +8342,21 @@
     // edge are noticed here once each; the plane gets the edge as an act (rowEdge: its dark rail, debug log, re-sweep). On
     // the back edge the heir keeps acting for MOS_SETTLE + 2 s, so its copy stays on while the row fails back (law, not
     // plane: a Node heir and a browser heir hold alike).
-    var rowAct = { wasOut: false, holdUntil: 0 };
+    // L2.7.1: the out edge darkens a copy of the out head's mix only; a copy the acting head already sends me is the path.
+    // A heir that heals into the head cell keeps its stand-in copies (x2) for the same fail-back hold, so the rows that took
+    // them stay fed until its direct copies flow.
+    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0 };
     function rowActing(c) {
       const a = actingHead(c);
-      if (!c || c.i === 0) { rowAct.wasOut = false; return a; }
+      if (!c || c.i === 0) { if (c && rowAct.wasOut && rowAct.actMe) rowAct.healUntil = Date.now() + GifOS.timings.MOS_SETTLE + 2000; rowAct.wasOut = false; rowAct.actMe = false; return a; }
       const head = occPid({ pc: c.pc, r: c.r, i: 0 }), out = a !== head, now = Date.now();
+      if (out) rowAct.actMe = a === myId;
       if (out && !rowAct.wasOut) {
         const s = meshSeat(), m = planMeasures.row;
         const why = s && s.headGoneView ? 'out:gone' : m && m.deafOut != null && String(m.deafOut) === String(head) ? 'out:deaf' : 'out:mute';
         if (typeof clog === 'function') clog('row-head ' + why + ' ' + String(head).slice(0, 6) + ' acting ' + String(a).slice(0, 6));
-        rowAct.wasOut = out; (0, /*()*/__M.rowEdge)(why);
+        const cur = mosIn.get('sdm'), keep = !!(cur && cur.via === a && !(cur.meta && cur.meta.src && cur.meta.src !== a));
+        rowAct.wasOut = out; (0, /*()*/__M.rowEdge)(why, keep);
       } else if (!out && rowAct.wasOut) {
         if (typeof clog === 'function') clog('row-head back ' + String(head).slice(0, 6));
         rowAct.holdUntil = now + GifOS.timings.MOS_SETTLE + 2000; rowAct.wasOut = out; (0, /*()*/__M.rowEdge)('back');
@@ -19124,7 +19129,7 @@
       // mate's copy of that mix carry a stopped mix: none of them is a path or a standby. The acting head's own copy is.
       if (rk === 'sdm') {
         const c0 = meshCoord(), hd = c0 && c0.i !== 0 ? occPid({ pc: c0.pc, r: c0.r, i: 0 }) : null, act = hd ? rowHeadPid(c0) : null;
-        if (hd && act && act !== hd) for (const x of cand) if (x.from === hd || (x.ann && x.ann.src === hd)) x.live = false;
+        if (hd && act && act !== hd && cand.some((x) => x.live && x.from === act && !(x.ann && x.ann.src && x.ann.src !== act))) for (const x of cand) if (x.from === hd || (x.ann && x.ann.src === hd)) x.live = false;   // only once the acting head's own copy is live (prefer, never ban)
       }
       const inCand = (e) => e && cand.some((x) => x.from === e.via && x.sid === e.streamId && x.live);
       const mkEnt = (pick) => ({ via: pick.from, key: pick.key, streamId: pick.sid, stream: pick.st, el: null, meta: annMeta(pick.ann), deadAt: 0 });
@@ -19235,8 +19240,15 @@
       // (wake and swap at once, never after the settle window). A frozen tab keeps its pc and its stream for the ICE window,
       // so no byte rule sees it soon; the seat's word is the one the heir acts on.
       const sv2 = sdHead ? meshSeat() : null;
-      if (sdHead && pri && pri.via === sdHead && !fb.dark && sv2 && typeof sv2.s1HeadOut === 'function' && sv2.s1HeadOut(sdQ) && std && std.via !== sdHead) { fb.dark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
-      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
+      const sdOut = !!(sdHead && sv2 && typeof sv2.s1HeadOut === 'function' && sv2.s1HeadOut(sdQ));
+      if (sdOut && pri && pri.via === sdHead && !fb.dark && stdIsPref && !priIsPref) { fb.dark = true; fb.outDark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
+      // L2.7.1, the way back: the row left its head's copy on the seat's word and the seat now reads the head back. The head's
+      // copy is the path again at once (woken, taken once it flows), not held by the mark the leave put on it (fbTried).
+      const headBack = !!(pri && std && sdHead && fb.outLeftAt && !sdOut && std.via === sdHead && pri.via !== sdHead
+        && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.outLeftAt));
+      // two copies of one producer's mix (a carried copy and its maker's own, after a heir healed into the head cell): no flap to guard
+      const sameMix = !!(pri && std && sdHead && std.via === sdHead && pri.meta && pri.meta.src === sdHead);
+      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
       if (wantSwap) {
         if (std && !std.el && std.stream) (0, /*()*/__M.bindClaim)(rk, std); // mint the decoder on wake, not while parked
         if (!fb.wakeAt) { fb.wakeAt = now; fb.f0 = (0, /*()*/__M.picRead)(std).frames; if (DEBUG_ON && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'wake', 'wantSwap priLive=' + (priLive ? 1 : 0) + ' dark=' + (fb.dark ? 1 : 0) + ' picDead=' + (fb.picDead ? 1 : 0)); }
@@ -19305,7 +19317,7 @@
         // Coming back to the copy just left, or leaving one preference for another,
         // still waits. The timer itself is unchanged.
         const firstPref = !!(stdIsPref && !priIsPref && !fb.hadPref && (!pref || fb.left !== pref.from));
-        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
+        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
         if (DEBUG_ON && !(flowing && settled) && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'hold', 'flowing=' + (flowing ? 1 : 0) + ' settled=' + (settled ? 1 : 0) + ' f0=' + fb.f0 + ' stdAdv=' + (stdAdvanced ? 1 : 0) + (keepPic ? ' keepPic=1' : ''));
         if (flowing && settled) {
           const old = pri;
@@ -19319,6 +19331,7 @@
           if (rk.indexOf('stg:') === 0 && pri.stream && pri.stream.getVideoTracks().length) { try { kfNeed(rk); } catch (e) {} }
           pri.deadAt = 0; fb.lastSwitch = now; fb.wakeAt = 0; fb.prefSince = 0; fb.pvB = -1; fb.pvAt = 0;
           fb.mixLeftAt = mixDeaf ? now : 0; // L49: this row left its head's pipe for a silent mix (mixBack)
+          fb.outLeftAt = fb.outDark ? now : 0; fb.outDark = false; // L2.7.1: this row left its head's copy on the seat's word (headBack)
           fb.upLeftAt = (upPid && old.via === upPid && !anchorAnswers()) ? now : 0; // L50.4.2: this head left its silent anchor's copy for a stand-in's (upBack)
           fb.left = old.via; fb.hadPref = !!stdIsPref; // the copy just installed is the anchor; the one left is not a fresh preference
           fb.picDead = false; fb.picStdOk = false; fb.picStd0 = null; fb.picRef = null;
@@ -19604,7 +19617,7 @@
           // head, which ships its row's product to its column) gets my row's product back, born parked like every x2. The x2
           // chain above reaches one diagonal seat per row, which a row with a stopped head may not hold; the acting heir mixes
           // the room for its mates and needs every row's product.
-          for (const [mk, xf] of mosIn) {
+          if (!iActAsHead()) for (const [mk, xf] of mosIn) {
             if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
             if (!xf.via || xf.via === xPid || String(xf.meta.src) !== String(xf.via)) continue;
             emitFull('x2', xf.via, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
@@ -19985,7 +19998,7 @@
             const sv = meshSeat();
             const bridges = sv && sv.s1Bridges ? sv.s1Bridges() : [];
             for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), { pack: 'prod' }, null);
-            if (actHead) for (const cm of T.colMates(c)) push('x2', occPid(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) push('x2', occPid(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
             for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), { pack: 'prod' }, null);
           }
           return;

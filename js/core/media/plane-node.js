@@ -169,8 +169,8 @@
     function picRead(claim) { return { w: 0, frames: 0 }; }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
-    function rowEdge(why) {
-      if (why !== 'back') { const fb = mosFb.get('sdm'); if (fb) fb.dark = true; }
+    function rowEdge(why, keep) {
+      if (why !== 'back' && !keep) { const fb = mosFb.get('sdm'); if (fb) fb.dark = true; }
       schedReconcile();
     }
     // PLI upstream. True only when this claim's video receiver is allowed to send one; a refusal lets kfNeed fall through.

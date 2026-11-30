@@ -4237,15 +4237,10 @@
     let rowActed = false, rowDeaf = null;
     // The core's rowActing noticed an edge of my row's acting head: log it, set the dark rail on the head's copy when it goes
     // out, and re-sweep (the fail-back hold itself is the core's).
-    function rowEdge(why) {
+    // keep: the core's word that the copy I play is the acting head's own (L2.7.1): it is the path, not dark.
+    function rowEdge(why, keep) {
       dbgRowHead(why);
-      // the dark rail goes on a copy of the out head's mix only: a copy the acting head (the heir) already sends is the path
-      if (why !== 'back') {
-        const fb = mosFb.get('sdm'), cur = __C.mosIn && __C.mosIn.get('sdm'), c = (0, /*()*/__C.meshCoord)();
-        const head = c ? (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: 0 }) : null, act = c ? (0, /*()*/__C.rowHeadPid)(c) : null;
-        const actCopy = !!(cur && act && act !== head && cur.via === act && !(cur.meta && cur.meta.src && cur.meta.src !== act));
-        if (fb && !actCopy) fb.dark = true;
-      }
+      if (why !== 'back' && !keep) { const fb = mosFb.get('sdm'); if (fb) fb.dark = true; }
       schedReconcile();
     }
     // L49's verdict, up to the core (actingHead reads it): the head whose row mix I hold deaf, or nobody.
