@@ -907,7 +907,7 @@
         (viewerJoin ? '<p id="appear-note">You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.</p>' : '') +
         '<div class="appear-face" id="appear-face"></div>' +
         '<div class="appear-name" id="appear-name"></div>' +
-        '<input id="nm" data-agent="name-input" name="nickname" maxlength="40" autocomplete="nickname" aria-label="Your name">' +
+        '<input id="nm" data-agent="name-input" name="nickname" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="nickname" aria-label="Your name">' +
         '<label class="appear-file">' + (0, /*()*/__C.uiText)('changePic', 'Change picture') + '<input id="appear-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden></label>' +
         '<p class="appear-warn" id="appear-warn">' + (0, /*()*/__C.uiText)('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.') + '</p>' +
         '<div class="appear-actions"><button id="nmcancel" type="button" class="appear-secondary">' + (0, /*()*/__C.uiText)('appearClear', 'Clear') + '</button>' +
@@ -5322,7 +5322,7 @@
         if (r.roomMute) flags.push((0, /*()*/__C.uiText)('forEveryone', 'For all'));
         else if (r.muted) flags.push((0, /*()*/__C.uiText)('muted', 'Muted'));
         if (r.camOff) flags.push((0, /*()*/__C.uiText)('camOffChip', 'Camera off'));
-        if (!r.me && !(0, /*()*/__C.hasAdminRoom)() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push((0, /*()*/__C.uiText)('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, 40))); }   // attributed, like every open-room order
+        if (!r.me && !(0, /*()*/__C.hasAdminRoom)() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push((0, /*()*/__C.uiText)('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -6684,7 +6684,7 @@
       const bg = document.createElement('div'); bg.className = 'name-modal';
       bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
       bg.innerHTML = '<div class="name-box"><h3>' + (0, /*()*/__C.uiText)('screenNameTitle', 'Your screen name') + '</h3><p>' + (0, /*()*/__C.uiText)('screenNameNote', 'Other people in the meeting see this.') + '</p>' +
-        '<input id="nm2" maxlength="40" autocomplete="off"><button id="nm2cancel" type="button">' + (0, /*()*/__C.uiText)('lobCancel', 'Cancel') + '</button><button id="nm2ok">' + (0, /*()*/__C.uiText)('save', 'Save') + '</button></div>';
+        '<input id="nm2" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="off"><button id="nm2cancel" type="button">' + (0, /*()*/__C.uiText)('lobCancel', 'Cancel') + '</button><button id="nm2ok">' + (0, /*()*/__C.uiText)('save', 'Save') + '</button></div>';
       document.body.appendChild(bg);
       const input = bg.querySelector('#nm2'); input.value = cur; input.focus();
       const done = () => { const v = input.value.trim(); if (v) GifOS.store.setName(v); bg.remove(); if (typeof paintLobbyAppear === 'function') paintLobbyAppear(); if (after) after(); };
@@ -6935,6 +6935,7 @@
         selectLob('lob-join-btn');
       };
       const nameIn = document.getElementById('lob-name-in');
+      if (nameIn) nameIn.maxLength = GifOS.link.NAME_MAX;   // the one screen-name cap (the page carries no number of its own)
       if (nameIn) nameIn.addEventListener('change', () => {
         const v = nameIn.value.trim();
         if (v) GifOS.store.setName(v);
@@ -7361,7 +7362,7 @@
       }
     }
     function countClosedChat(m) {
-      if (m) { lastChatLine = { by: String(m.by || 'Someone').slice(0, 40), text: String(m.text || '').slice(0, 160) }; }
+      if (m) { lastChatLine = { by: String(m.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(m.text || '').slice(0, 160) }; }
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
       // A mention of this person stays on the call until they open chat.
       // A later line must not hide it. Naming someone else is an ordinary preview.
@@ -7626,7 +7627,7 @@
         const id = replyBtn.getAttribute('data-reply');
         const src = id ? __C.model.chat.lines().get(id) : null;
         if (!src) return;
-        pendingReply = { id: String(src.id).slice(0, 80), by: String(src.by || '').slice(0, 40), text: String(src.text || '').slice(0, 160) };
+        pendingReply = { id: String(src.id).slice(0, 80), by: String(src.by || '').slice(0, GifOS.link.NAME_MAX), text: String(src.text || '').slice(0, 160) };
         paintReply();
         const inp = document.getElementById('chat-in');
         if (inp && inp.focus) inp.focus();
@@ -12742,7 +12743,7 @@
       avatarSeatForTest: (opts) => {
         opts = opts || {};
         const id = String(opts.id || 'avatar_seat');
-        const name = String(opts.name || 'Ada').slice(0, 40);
+        const name = String(opts.name || 'Ada').slice(0, GifOS.link.NAME_MAX);
         let p = __C.model.roster.peers().get(id);
         if (!p) {
           const tile = makeTile(id, name, false);

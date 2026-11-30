@@ -20,6 +20,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const gif = GifOS.gif;
   const store = GifOS.store;
 
@@ -5071,7 +5072,7 @@
       else if (d.type === 'setName') {
         // An app that may not see your name must not learn it by guessing: "already that name" answers without a
         // sheet only for an app that may see it. A Yes is you giving this app your name, so it may see it from then on.
-        const want = String(d.name == null ? '' : d.name).trim().slice(0, 40);
+        const want = String(d.name == null ? '' : d.name).trim().slice(0, NAME_MAX());
         const have = identity().name || '';
         const answer = () => appIdentity(manifest).then((r) => reply({ ok: true, result: r }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
         if (want === have && idShared(manifest)) answer();

@@ -4086,7 +4086,7 @@
         '<section data-page="you" hidden>' +
           '<p class="add-help">' + escapeHtml(ST('settings.you.intro')) + '</p>' +
           '<label class="set-label" for="set-name">' + escapeHtml(ST('settings.you.name')) + scopeTag(true) + '</label>' +
-          '<input id="set-name" maxlength="40" aria-label="' + escapeHtml(ST('settings.you.name')) + '" placeholder="' + escapeHtml(ST('settings.you.namePh')) + '" value="' + escapeHtml(store.identity().name) + '">' +
+          '<input id="set-name" maxlength="' + GifOS.link.NAME_MAX + '" aria-label="' + escapeHtml(ST('settings.you.name')) + '" placeholder="' + escapeHtml(ST('settings.you.namePh')) + '" value="' + escapeHtml(store.identity().name) + '">' +
           '<label class="set-label" for="set-avatar-file">' + escapeHtml(ST('settings.you.picture')) + scopeTag(true) + '</label>' +
           '<p class="add-help">' + escapeHtml(ST('settings.you.pictureHelp')) + '</p>' +
           '<div class="set-avatar-row">' +

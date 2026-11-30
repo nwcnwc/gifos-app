@@ -37,6 +37,10 @@
   var VER = /^[a-f0-9]{16,64}$/i, CODE = /^[a-z0-9]{1,64}$/i;
   var PATH = /^\/(meet|cast|join)(?:\/([^\/]+)(?:\/([a-f0-9]{16,64})(?:\/([a-z0-9]{1,64}))?)?)?\/?$/i;
   var ROOM_MAX = 64;
+  // THE ONE SCREEN-NAME CAP (Nathan 11-29: 24, one cap everywhere): the name input's maxlength, every trim of a name, the
+  // relay name word and the mesh fold's leaf read this and nothing else. Names a peer sends longer (older pages sent up to 40)
+  // are trimmed to it by the receiver, never refused.
+  var NAME_MAX = 24;
 
   // THE ROOM-NAME RULE (Nathan 11-29: the only illegal characters are "/" and "&"): the NFC form of the text, trimmed,
   // 1-64 characters (code points), no "/" or "&", no control characters. Returns the canonical name or ''. Case is kept.
@@ -221,7 +225,7 @@
   // The room key the device's stores use: "<room>" or "<room>.<verifier>".
   function roomKey(f) { return f && f.room ? f.room + (f.v ? '.' + String(f.v).toLowerCase() : '') : ''; }
 
-  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE, roomName: roomName, splitKey: splitKey, nameOfKey: nameOfKey, encodeRoom: encodeRoom, ROOM_MAX: ROOM_MAX };
+  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE, roomName: roomName, splitKey: splitKey, nameOfKey: nameOfKey, encodeRoom: encodeRoom, ROOM_MAX: ROOM_MAX, NAME_MAX: NAME_MAX };
   // A CommonJS host (the Node core host's own realm) takes the exports and nothing else; a page or a participant's
   // context gets GifOS.link (and GifOSLink for the channel loaders, which run before anything else defines GifOS).
   if (typeof module === 'object' && module && module.exports) { module.exports = api; return; }

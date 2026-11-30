@@ -147,10 +147,10 @@
   // C++: mesh.cpp:doorsK
   function doorsK(doors, r) { for (const e of doors) if (e.id === r) return e.k; return -1; }
   // C++: mesh.cpp:pplN
-  // SUB.11.1: a name entry's byte is its person's own status: 1 muted, 2 camera off, 4 hand raised. The seat stamps its own
+  // SUB.11.1: a name entry's byte is its person's own status: 1 muted, 2 camera off, 4 hand raised, 8 bot (its own declaration). The seat stamps its own
   // entry (pplOwnF); the byte folds, crosses and ages with the name. A person named twice in one fold shows every mark
   // either report holds until the older one ages out.
-  const PPL_F = 7;
+  const PPL_F = 15;
   function pplN(ppl, k) { let n = 0; for (const e of ppl) if (e.k === k) n++; return n; }
   const pplLess = (a, b) => (a.k !== b.k ? a.k < b.k : a.id < b.id);
   // C++: mesh.cpp:pplTrim

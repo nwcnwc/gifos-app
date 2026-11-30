@@ -41,6 +41,7 @@
   'use strict';
   const GifOS = (root.GifOS = root.GifOS || {});
   const TM = GifOS.timings || require('./timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
 
   // ---- WebRTC availability + ICE --------------------------------------------
   // THE PATH LADDER (0.9.26, gifos docs/turn-0926.md): direct first, then a
@@ -1070,7 +1071,7 @@
   // A screen name cut to what a name frame can carry (40 characters at most,
   // fewer when they are wide): the frame always fits.
   function relayNameFit(name) {
-    let n = String(name || '').slice(0, 40);
+    let n = String(name || '').slice(0, NAME_MAX());
     while (n.length && !fitsFixed({ k: 'name', n })) n = n.slice(0, -1);
     return n;
   }

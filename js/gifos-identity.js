@@ -85,6 +85,7 @@
   // THE ROOM-NAME RULE is js/core/link.js (GifOS.link.roomName / splitKey); nothing here restates it. RK: a room key
   // "<name>.<verifier>" (the verifier is the last dot + 16-64 hex, so a name may hold dots).
   const LKX = () => root.GifOS && root.GifOS.link || root.GifOSLink;
+  const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const RK = { test: (k) => { const L = LKX(), x = L && L.splitKey(String(k)); return !!(x && x.v && L.roomName(x.room) === x.room); } };
   const readJson = (k, d) => { try { const s = store(); const v = s ? JSON.parse(s.getItem(k) || 'null') : null; return v == null ? d : v; } catch (e) { return d; } };
   const rkOf = (x) => (x && x.room && x.v ? String(x.room) + '.' + String(x.v).toLowerCase() : '');
@@ -709,7 +710,7 @@
           return;
         }
         if (!give || give.state !== 'shown') return;
-        give.state = 'copying'; give.sid = m.sid; give.pid = pid; give.name = String(m.n || '').slice(0, 40);
+        give.state = 'copying'; give.sid = m.sid; give.pid = pid; give.name = String(m.n || '').slice(0, NAME_MAX());
         emit({ type: 'give', state: 'copying', name: give.name });
         host.send(pid, { op: 'idok', sid: m.sid, p: await proofOf(give.keys, 'ok', m.sid, me, pid) });
         await sendCopy(pid, give.keys, m.sid, 'give');

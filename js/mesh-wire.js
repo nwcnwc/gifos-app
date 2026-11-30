@@ -72,7 +72,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.96';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.97';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -105,7 +105,7 @@
   // WIRE SKEW (SUB.11, 0.9.27). Dig.ppl (the names beside a door's count) is a field no 0.9.26 page knows, and it has no
   // place inside a field they read: an entry more in Dig.doors is a door to them (their SUB.3 would miss it when it left).
   // So the names leave the frame: toWire takes Dig.ppl out of every digest and the envelope carries them beside f
-  // (`pp`: { <digest key>: [[door, id, f, id, f, ...], ...] }, digs by index; f (SUB.11.1): the person's status byte, 1 muted, 2 camera off, 4 hand raised), a part of the envelope an older page never
+  // (`pp`: { <digest key>: [[door, id, f, id, f, ...], ...] }, digs by index; f (SUB.11.1): the person's status byte, 1 muted, 2 camera off, 4 hand raised, 8 bot), a part of the envelope an older page never
   // reads; fromWire(f, pp) puts them back, so the seat's Msg and the sim keep Dig.ppl. Like the display digest `pd`
   // they are outside f and its signature (coreOf leaves them out): a page that does not know them verifies the same
   // core. An older page in the path sends its fold on without names: the far side shows the count and "and N more".
@@ -115,7 +115,7 @@
     let pp = null;
     const take = (d, key) => {
       if (!d || d.ppl === undefined) return; const by = new Map();
-      for (const e of d.ppl) { if (!e) continue; let a = by.get(e.k); if (!a) by.set(e.k, a = [e.k]); a.push(e.id, (e.f | 0) & 7); }
+      for (const e of d.ppl) { if (!e) continue; let a = by.get(e.k); if (!a) by.set(e.k, a = [e.k]); a.push(e.id, (e.f | 0) & 15); }
       delete d.ppl; if (by.size) (pp = pp || {})[key] = Array.from(by.values());
     };
     for (const k of DIG_KEYS) take(o[k], k);
@@ -125,7 +125,7 @@
   function pplIn(o, pp) {
     const put = (d, key) => {
       const v = pp[key]; if (!d || !Array.isArray(v) || v.length > PP_MAX) return; const out = [];
-      for (const a of v) { if (!Array.isArray(a) || a.length < 3 || a.length > 129 || !(a.length & 1) || !a.every(Number.isFinite)) return; for (let i = 1; i < a.length; i += 2) out.push({ id: a[i], k: a[0], f: (a[i + 1] | 0) & 7 }); }   // pairs: a name and its status byte
+      for (const a of v) { if (!Array.isArray(a) || a.length < 3 || a.length > 129 || !(a.length & 1) || !a.every(Number.isFinite)) return; for (let i = 1; i < a.length; i += 2) out.push({ id: a[i], k: a[0], f: (a[i + 1] | 0) & 15 }); }   // pairs: a name and its status byte
       if (out.length) d.ppl = out;
     };
     for (const k of DIG_KEYS) put(o[k], k);
