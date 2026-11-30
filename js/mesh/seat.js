@@ -132,6 +132,16 @@
   const DEATH_WHY = Object.freeze(['ack-horizon', 'child-silent', 'drain-sweep', 'head-early', 'owner-early', 'ring-dead', 'ring-dead-left', 'tlsweep', 'phantomclr', 'phantomclr-deep', 'sit-ttl-ghost', 'vac-word']);
   // C++: mesh.cpp:deathWhy
   function deathWhy(why) { return DEATH_WHY.includes(why); }
+  // C++: mesh.cpp:MW_TLCLOSED
+  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17;
+  // C++: mesh.cpp:MWHY
+  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell']));
+  // C++: mesh.cpp:MS_LIVE
+  const MS_LIVE = 1, MS_LATE = 2, MS_GONE = 3;
+  // C++: mesh.cpp:MSN
+  const MSN = Object.freeze(['-', 'live', 'late', 'gone']);
+  // C++: mesh.cpp:mwVoidable
+  function mwVoidable(c) { return c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10; }   // the silence words (DEATH_WHY order)
   // C++: mesh_ring.inc:islandStand
   function islandStand(s, law) { return FREE.islandStandM(!!s && (law === E.IS_L164 ? s.l1612Keep() : s.mergeCalc()), law, s ? s.w.lv : WORLD.lv); }
   // C++: mesh_roomterm.inc:roomTerm
@@ -292,6 +302,7 @@
       if (this.occ.has(k) && deathWhy(why)) { const x = this.occGet(k); if (x >= 0 && x !== this.id && this.liveBy.get(k) === x) this.memo.set(k, { id: x, tok: this.pinned.has(x) ? ins(this.pinned, x, () => 0) : 0, at: this.TICK }); }
       if (this.occ.has(k) && deathWhy(why)) { const kf = this.kidful.get(k); if (kf !== undefined && kf) { this.kidMemo.set(k, this.TICK); if (this.kidMemo.size > 64) eraseFirst(this.kidMemo); } }
       if ((why === 'hint-move' || why === 'moved-by-gossip' || why === 'moved-confirmed') && this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0) { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && st.by === this.occGet(k)) this.digForget(k); }   // the occupant moved to another cell: its report here is not a second person
+      if (this.occ.has(k)) this.mDrop(k, why);   // LAW M: the cell verdict, read for its member effect
       this.occ.delete(k);
     },
     // C++: mesh.cpp:Seat::tlAnswered
@@ -303,6 +314,7 @@
     // C++: mesh.cpp:Seat::absence
     absence(n) {
       if (n <= 0) return;
+      this.mAbsence(n);   // LAW M: the stamps age like my clocks
       if (n >= K.L30_SILENT && this.hasCoord && this.state === 3) { this.rmBornAt = this.TICK; this.tn = ++this.w.lv.TN_SEQ; }   // L30.5.1: back from a gap of L30_SILENT or more, a new tenancy at the cell I still hold (as take() does): my claim is as old as my thaw
       { if (this.l30) { this.l30 = false; this.l30At = this.TICK; this.l30Flips++; } this.l30Since = -1; }
       for (const [k, v] of this.live) this.live.set(k, v - n);
@@ -345,7 +357,7 @@
     noteBye(x) {
       if (x < 0 || x === this.id) return;
       if (this.byeIds.size >= 256) { for (const [k, v] of this.byeIds) if (this.TICK - v > K.DIG_LOSS_H) this.byeIds.delete(k); if (this.byeIds.size >= 256) eraseFirst(this.byeIds); }
-      this.byeIds.set(x, this.TICK);
+      this.byeIds.set(x, this.TICK); this.mWord(x, MW_BYE, this.TICK);   // LAW M: a goodbye is a positive word
     },
     // C++: mesh.cpp:Seat::liveMark
     liveMark(k) {
@@ -943,7 +955,7 @@
 
   Seat.free = (fns) => { for (const k of Object.keys(fns)) { if (k in FREE) throw new Error('mesh seat: free function ' + k + ' defined twice'); FREE[k] = fns[k]; } };
 
-  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
+  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
   GifOS.meshSeat = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -52,6 +52,7 @@
   "js/mesh/linkset.js",
   "js/mesh/roles.js",
   "js/mesh/live.js",
+  "js/mesh/member.js",
   "js/mesh/mltail.js",
   "js/mesh/pclaws.js",
   "js/mesh/rcdead.js",
