@@ -15,7 +15,7 @@
   const seatM = req('./seat.js', 'meshSeat');
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
-  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_CELL, MW_SILENT, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MS_LIVE, MS_LATE, MS_GONE } = seatM;
   const { unckey: unck } = topo;
   const K = C_.consts;
 
@@ -54,6 +54,12 @@
       if (mwVoidable(code)) this.mVoidTry(x);   // heard after the silence began, before the verdict: void at once (the 3a shape)
     },
 
+    // C++: mesh_member.inc:Seat::mWordStamp
+    mWordStamp(x, st) {   // a word x authored (its goodbye, its reload mark): a newer stay is reported after the word's own signing stamp
+      if (st < 0 || !this.mWhy.has(x)) return;
+      const f = st + this.w.lv.NET_SKEW; const o = this.mWordA.get(x); if (o === undefined || f > o) this.mWordA.set(x, f);
+    },
+
     // C++: mesh_member.inc:Seat::mDrop
     mDrop(k, why) {
       const x = this.occGet(k); if (x < 0 || x === this.id) return;
@@ -86,7 +92,10 @@
     mState(x, inOcc, k) {
       let why = -1;
       if (this.vban.size && this.kBanned(x)) { why = MW_KICK; return { st: MS_GONE, why }; }
-      { const w = this.mWhy.get(x); if (w !== undefined) { why = w; return { st: MS_GONE, why }; } }
+      { const w = this.mWhy.get(x); if (w !== undefined) {   // out of my view the word is told (gone) and then no row: it stays only to guard my view
+        why = w; if (!inOcc && this.TICK - (this.mAt.has(x) ? this.mAt.get(x) : 0) > K.MEMBER_LIVE_T) return { st: 0, why };
+        return { st: MS_GONE, why };
+      } }
       if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) {   // a cell of my view I am not linked to: the fold vouches (M.3 fold[x])
         const fold = this.mFoldAt(x, k);
         if (!fold.ok) { why = MW_CELL; return { st: MS_LIVE, why }; }   // no table of mine carries k's report (a cross-section cell): its ledger and lease vouch, the cell verdict's to fix
@@ -143,7 +152,10 @@
             if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l);   // a newer stay: x heard first-hand in a cell of my view after its word
             else {   // or x's own report for its cell of my view, taken after its word and newer (x's own clock) than any report of x I held then
               const wa = this.mWordA.get(x); const wa0 = wa !== undefined ? wa : -1;
-              const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= this.mAt.get(x) + 2 && fr.aa > wa0) this.mLift(x, fr.fa);
+              const fr = this.mFoldAt(x, cell); let ok = fr.ok && fr.fa >= this.mAt.get(x) + 2 && fr.aa > wa0;
+              const w = this.mWhy.get(x);
+              if (ok && (wa0 < 0 || (w !== MW_BYE && w !== MW_RELOAD))) { const c = this.mCellAt.get(x); ok = c !== undefined && c >= this.mAt.get(x) + 2 && fr.fa >= c; }   // no floor from x's own word: the stay must also be new in my view and reported since
+              if (ok) this.mLift(x, fr.fa);
             }
           }
         }
