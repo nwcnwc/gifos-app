@@ -93,6 +93,7 @@
   let reviews = null;          // reviews.json — stars + comments, merged by PR
   let installedByAppId = {};   // appId -> fileId, so a listing can say "Open"
   let activeCat = 'All';
+  let offline = false;         // no network reached the store: installs wait, everything installed still opens
   let legacyDesktop = null;    // set to the release name when this visitor's
                                // Home Screen predates the store (see below)
   let ownerRel = null;         // the release snapshot that will run it, or null for the root build
@@ -219,12 +220,15 @@
     const v = await versionJson();
     ownerBuild = Number(v && v.builds && v.builds[rel]) || null;
     ownerName = ownerBuild ? T('store.owner.releaseBuild', { version: rel, build: String(ownerBuild) }) : T('store.owner.release', { version: rel });
-    let has = false;
+    // Only an ANSWER says the build has no store. With no network there is no answer: the store is offline (it lists
+    // what is installed and opens it; installing waits for the internet), not a build too old to install into.
+    let has = false, answered = false;
     try {
       const r = await fetch('/versions/' + encodeURIComponent(rel) + '/store.html', { method: 'HEAD' });
+      answered = true;
       has = !!(r && r.ok);
-    } catch (e) { /* offline: treat as "no", and say so rather than half-install */ }
-    if (!has) legacyDesktop = rel;
+    } catch (e) { offline = true; }
+    if (answered && !has) legacyDesktop = rel;
   }
 
   // ---------- what to say when the save is refused ----------------
@@ -930,7 +934,7 @@
         bytes = new Uint8Array(await r.arrayBuffer());
         prog.firstChild.style.width = '100%';
       }
-    } catch (e) { return fail(T('store.err.download', { msg: e.message || e })); }
+    } catch (e) { return fail(root.navigator.onLine === false ? T('store.offline.install') : T('store.err.download', { msg: e.message || e })); }
 
     note.textContent = T('store.install.checking');
 
@@ -1121,6 +1125,7 @@
     // Say it once at the top too, so nobody browses the whole catalog before
     // discovering their computer can't take an install yet.
     if (legacyDesktop) $('cats').insertAdjacentHTML('beforebegin', legacyNotice());
+    else if (offline || root.navigator.onLine === false) $('cats').insertAdjacentHTML('beforebegin', '<p class="note offline-note" role="status">' + esc(T('store.offline.notice')) + '</p>');
 
     $('q').addEventListener('input', renderGrid);
     $('cats').addEventListener('click', (e) => {

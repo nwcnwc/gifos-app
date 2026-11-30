@@ -199,7 +199,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('message', function (e) {
   var data = e.data || {};
   if (data.type === 'gifos-apply-update') { self.skipWaiting(); return; }
-  if (data.type === 'gifos-prefetch-release' && typeof data.version === 'string') { e.waitUntil(prefetchRelease(data.version)); return; }
+  if (data.type === 'gifos-prefetch-release' && typeof data.version === 'string') { e.waitUntil(prefetchRelease(data.version).then(function () { return installRelease(data.version); })); return; }
   if (data.type === 'gifos-refresh-shell') {
     e.waitUntil((async function () {
       var cache = await caches.open(CACHE);
@@ -276,6 +276,132 @@ async function prefetchRelease(v) {
   // finished (or failed and cleared): a tab asking again continues, skipping what is held
 }
 
+// ---- THE LOCAL OS: A RELEASE IS INSTALLED WHOLE. GifOS runs from /versions/<v>/, and the worker used to keep only
+// the files a page had already loaded there. A device that had shown the Home Screen of a release but never opened
+// an app on it then held run.html (the Home Screen reads it) without the scripts that run an app, so on a plane
+// every app opened to a dead page. Now, while online, the worker installs each release this device runs or is about
+// to run: every page that works without other people (the Home Screen, the app runner, the store, Rooms, receipts,
+// boot, sign, about) and every script, style and word file those pages load, found by reading them. Only when all of
+// them are held is the release marked installed (/versions/<v>/.gifos-installed). Offline, the device runs the
+// newest INSTALLED release: version.json answers with it, and a page of a release that is not installed moves to the
+// same page of that one. Online nothing changes (the live release, the Settings pin, cache-first snapshots).
+// Meetings and calls are not part of it: they need other people, and say so (needsNetwork).
+var INSTALL_PAGES = ['', 'run.html', 'store.html', 'rooms.html', 'receipt.html', 'boot.html', 'sign.html', 'about.html'];
+var INSTALL_MAX = 800;   // files per release, a bound on a page that names more than it loads
+var VER_RE = /^\d+\.\d+\.\d+(\.\d+)?$/;
+var installing = {};
+function vcmp(a, b) {
+  var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (var k = 0; k < 4; k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) - (y[k] || 0); }
+  return 0;
+}
+function installedKey(v) { return '/versions/' + v + '/.gifos-installed'; }
+// Every release this device has installed, newest first.
+async function installedReleases(cache) {
+  var out = [];
+  var keys = await cache.keys();
+  for (var i = 0; i < keys.length; i++) {
+    var m = /^\/versions\/([0-9.]+)\/\.gifos-installed$/.exec(new URL(keys[i].url).pathname);
+    if (m && VER_RE.test(m[1])) out.push(m[1]);
+  }
+  return out.sort(function (a, b) { return vcmp(b, a); });
+}
+async function isInstalled(cache, v) { return !!(await cache.match(installedKey(v))); }
+// The files a page or script names, relative to the release folder: tags (src/href), the page loaders' strings
+// (js/meet.bundle.js?h=..), path literals ('js/x.js', 'css/y.css') and a script's own siblings ('app-owner.js',
+// loaded next to the script that names it).
+function namedFiles(text, at) {
+  var out = [], m, re;
+  re = /["'`(]((?:js|css|i18n|themes)\/[\w.\/-]+\.(?:js|css|json|html))(?:[?#][^"'`)]*)?["'`)]/g;
+  while ((m = re.exec(text))) out.push(m[1]);
+  re = /(?:src|href)=["']((?:js|css)\/[^"'?#]+)/g;
+  while ((m = re.exec(text))) out.push(m[1]);
+  if (/\.js$/.test(at)) {
+    var dir = at.replace(/[^/]*$/, '');
+    re = /["'`]([a-z0-9][\w-]*\.js)["'`]/gi;
+    while ((m = re.exec(text))) out.push(dir + m[1]);
+  }
+  return out.filter(function (f) { return !/\.map$/.test(f) && f.indexOf('..') < 0; });
+}
+// The word files a release needs: every catalog the shell holds in English, in English and in this device's language.
+function wordFiles() {
+  var langs = ['en'];
+  try { (self.navigator.languages || [self.navigator.language]).forEach(function (l) { var b = String(l || '').toLowerCase().split('-')[0]; if (/^[a-z]{2,3}$/.test(b) && langs.indexOf(b) < 0) langs.push(b); }); } catch (e) {}
+  var out = [];
+  CORE.forEach(function (p) {
+    var m = /^\/i18n\/en\/(.+\.json)$/.exec(p);
+    if (m) langs.forEach(function (l) { out.push('i18n/' + l + '/' + m[1]); });
+  });
+  return out;
+}
+async function installRelease(v) {
+  if (!VER_RE.test(v) || installing[v]) return installing[v];
+  installing[v] = (async function () {
+    var cache = await caches.open(CACHE);
+    if (await isInstalled(cache, v)) return true;
+    var base = '/versions/' + v + '/', seen = {}, queue = [], broken = 0, lost = [];
+    var add = function (rel) { if (!seen[rel] && queue.length < INSTALL_MAX) { seen[rel] = 1; queue.push(rel); } };
+    INSTALL_PAGES.forEach(add);
+    ['themes/theme.js', 'themes/icons.js', 'themes/eggs.js'].forEach(add);
+    themeOverride().forEach(function (p) { add(p.replace(/^\//, '')); });
+    wordFiles().forEach(add);
+    // One file: held, or fetched in a lull at low priority and kept plain (a page under its clean address too).
+    var one = async function (rel) {
+      var u = base + rel, key = new URL(u, self.location.href).pathname;
+      var hit = await cache.match(key);
+      if (!hit && rel && /\.html$/.test(rel)) hit = await cache.match(cleanOf(key));
+      if (hit) return fromCache(cache, key, hit);
+      await quiet();
+      var res = await fetch(new Request(u, { priority: 'low' })).catch(function () { return null; });
+      if (!res) { broken++; return null; }
+      if (res.status === 404) { lost.push(rel); return null; }   // the release does not have it: nothing to hold
+      if (!res.ok) { broken++; return null; }
+      var at = ''; try { at = new URL(res.url).pathname; } catch (e) { at = ''; }
+      await keep(cache, key, res.clone());
+      if (at && at !== key) await keep(cache, at, res.clone());
+      if (rel === '') await keep(cache, base + 'index.html', res.clone());
+      return res;
+    };
+    for (var i = 0; i < queue.length; i++) {
+      var rel = queue[i], res = await one(rel).catch(function () { broken++; return null; });
+      if (!res || !/(^|\.html|\.js)$/.test(rel)) continue;
+      var text = ''; try { text = await res.clone().text(); } catch (e) { text = ''; }
+      namedFiles(text, rel).forEach(add);
+    }
+    if (broken) return false;   // the network went away: the next visit continues, skipping what is held
+    await cache.put(installedKey(v), new Response(JSON.stringify({ v: v, at: Date.now(), files: queue.length, absent: lost.length }), { headers: { 'Content-Type': 'application/json' } }));
+    await pruneReleases(cache, v);
+    return true;
+  })().catch(function () { return false; }).then(function (ok) { delete installing[v]; return ok; });
+  return installing[v];
+}
+// A device keeps the release it just installed, every newer one it holds (a release being fetched), the newest
+// installed one before it (so a step back still works offline) and every release a page of its own is running.
+// The rest of /versions/ is dropped, so a phone does not collect every hotfix ever shipped.
+async function pruneReleases(cache, v) {
+  var keepV = {}; keepV[v] = 1;
+  var older = (await installedReleases(cache)).filter(function (x) { return vcmp(x, v) < 0; });
+  if (older.length) keepV[older[0]] = 1;
+  var wins = []; try { wins = await self.clients.matchAll({ includeUncontrolled: true }); } catch (e) { wins = []; }
+  wins.forEach(function (c) {
+    var m = /\/versions\/([0-9.]+)\//.exec(String(c.url || ''));
+    if (m) keepV[m[1]] = 1;
+  });
+  var keys = await cache.keys();
+  await Promise.all(keys.map(function (r) {
+    var m = /^\/versions\/([0-9.]+)\//.exec(new URL(r.url).pathname);
+    if (!m || keepV[m[1]] || vcmp(m[1], v) > 0) return null;
+    return cache.delete(r);
+  }));
+}
+// Offline, the release this device can run: the live one when it is installed, else the newest installed one.
+async function offlineRelease(cache, latest) {
+  if (latest && await isInstalled(cache, latest)) return latest;
+  return (await installedReleases(cache))[0] || '';
+}
+// navigator.onLine false is a definite answer (no network at all): the worker does not wait for a socket then.
+function surelyOffline() { try { return self.navigator.onLine === false; } catch (e) { return false; } }
+
 // Resolve a fetch, but never hang: if the network hasn't answered in `ms`, give
 // up and resolve null (a stalled airplane-mode socket must not block a parser-
 // blocking <script> request forever). Successful responses are cached; failures
@@ -351,12 +477,22 @@ function revalidate(req, cache, ms, passRouted, key) {
 
 // The honest answer when a PINNED build is not on this device and the network
 // cannot supply it. It is deliberately NOT the edge shell (see degrade).
-function notInstalled(v) {
+// Both pages reload themselves the moment the network is back, so nobody has to know to press anything.
+var BACK_ONLINE = '<script>addEventListener("online",function(){location.reload()});</script>';
+function plainPage(title, body) {
   return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>Offline</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:12vh auto;max-width:34rem;padding:0 1.5rem}</style>'
-    + '<h1>This computer is offline</h1><p>It is pinned to build <b>' + v + '</b>, and that build is not saved on this device yet.</p>'
-    + '<p>Connect once and reopen — after that it works with no connection at all.</p>',
-    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    + '<title>' + title + '</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:12vh auto;max-width:34rem;padding:0 1.5rem;color:#e8e8ee;background:#0a0a0f}a{color:#9db4ff}</style>'
+    + body + BACK_ONLINE,
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+function notInstalled(v) {
+  return plainPage('Offline', '<h1>You are offline</h1><p>GifOS build <b>' + v + '</b> is not saved on this device yet, so it cannot open without the internet.</p>'
+    + '<p>This page opens by itself when you are back online. <a href="/">Go to your Home Screen</a>.</p>');
+}
+// A meeting, a call or a broadcast needs other people, so it needs the internet.
+function needsNetwork() {
+  return plainPage('Offline', '<h1>You are offline</h1><p>Meetings and calls need the internet. Everything else on your Home Screen works without it.</p>'
+    + '<p>This page joins by itself when you are back online. <a href="/">Go to your Home Screen</a>.</p>');
 }
 
 // Last-resort response when nothing is cached AND the network didn't answer
@@ -400,6 +536,9 @@ function cleanOf(path) {
 // upgrade fixes it); serving it to the WRONG CHANNEL was the bug.
 async function degrade(req, url, cache) {
   if (req.mode === 'navigate') {
+    // A release's meeting page that is not on this device. (At the root a pretty /meet/<room> link is routed by the
+    // shell below, which lands here for the release.)
+    if (/^\/versions\/[0-9.]+\/(meet|cast|embed|join)(\.html)?(\/|$)/.test(url.pathname)) return needsNetwork();
     var pin = url.pathname.match(/^\/versions\/([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\//);   // x.y.z or x.y.z.w
     // The Home Screen's clean address (the build's directory) first, then its
     // .html name; either copy is served plain.
@@ -580,11 +719,29 @@ self.addEventListener('fetch', function (e) {
   // network so a reconnected device can SEE that a new release (and its notes)
   // exist; fall back to cache offline. These are data the desktop reads to decide
   // whether to OFFER an update — they never change the running shell themselves.
+  //
+  // version.json also names the release this device is about to run: a good answer installs it (in the background,
+  // see installRelease). Offline, the answer is the last one seen with `latest` set to the release this device can
+  // run (offlineRelease), so no page moves to a release it does not hold, and none loops trying to.
   if (url.pathname === '/version.json' || url.pathname === '/changelog.json') {
-    e.respondWith(fetch(req).then(function (r) {
-      if (r && r.ok) { var c = r.clone(); caches.open(CACHE).then(function (ch) { ch.put(url.pathname, c); }); }
+    var vj = url.pathname === '/version.json';
+    var liveP = null;   // the live release named by a good answer, read from a copy taken before the page reads it
+    var net = fetch(req).then(function (r) {
+      if (vj && r && r.ok) liveP = r.clone().json().then(function (j) { return j && VER_RE.test(String(j.latest || '')) ? j.latest : ''; }, function () { return ''; });
       return r;
-    }).catch(function () { return caches.match(url.pathname); }));
+    }, function () { return null; });
+    e.respondWith(net.then(async function (r) {
+      if (r && r.ok) { var c = r.clone(); caches.open(CACHE).then(function (ch) { ch.put(url.pathname, c); }); return r; }
+      if (r) return r;
+      var cache = await caches.open(CACHE), hit = await cache.match(url.pathname);
+      if (!vj || !hit) return hit || Response.error();
+      var j = null; try { j = await hit.clone().json(); } catch (err) { return hit; }
+      var run = await offlineRelease(cache, j && j.latest);
+      if (!run || run === j.latest) return hit;
+      j.latest = run;
+      return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    if (vj) e.waitUntil(net.then(function () { return liveP; }).then(function (v) { return v ? installRelease(v) : null; }));
     return;
   }
 
@@ -621,9 +778,21 @@ self.addEventListener('fetch', function (e) {
   // (Settings → Advanced → Version) is the only thing that moves it. (Only a build
   // never cached before — e.g. an archived version opened for the first time —
   // reaches the network here, and gets cached for offline.)
+  //
+  // A page of a release this device has not installed yet (the local OS above) is not trusted from the cache alone:
+  // its scripts may be missing. Online it comes from the network as any first visit does, and the release is
+  // installed behind it; offline it moves to the same page of the release this device can run.
   if (url.pathname.lastIndexOf('/versions/', 0) === 0) {
+    var rv = /^\/versions\/([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\//.exec(url.pathname);
+    if (rv && req.mode === 'navigate') e.waitUntil(installRelease(rv[1]));
     e.respondWith((async function () {
       var cache = await caches.open(CACHE);
+      if (rv && req.mode === 'navigate' && !(await isInstalled(cache, rv[1]))) {
+        var live = surelyOffline() ? null : await raceNetwork(req, cache, 4000, keyOf(url));
+        if (live && (live.ok || live.type === 'opaqueredirect' || live.status === 404)) return live;
+        var run = await offlineRelease(cache, '');
+        if (run && run !== rv[1]) return Response.redirect(url.origin + '/versions/' + run + url.pathname.slice(rv[0].length - 1) + url.search, 302);
+      }
       var cached = await fromCache(cache, keyOf(url), await cache.match(keyOf(url)));
       if (cached) return cached;                   // immutable snapshot wins; no silent refresh
       // A page load still gives up after 4 s, so an offline device sees the
