@@ -77,6 +77,7 @@
       for (const [k, v] of this.mSince) this.mSince.set(k, v - n);
       for (const [k, v] of this.mAt) this.mAt.set(k, v - n);
       for (const [k, v] of this.mCellAt) this.mCellAt.set(k, v - n);
+      for (const [k, v] of this.mFold) this.mFold.set(k, v - n);
     },
 
     // C++: mesh_member.inc:Seat::mState
@@ -88,11 +89,12 @@
       if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) {   // a cell of my view I am not linked to: the fold vouches (M.3 fold[x])
         const fold = this.mFoldAt(x, k);
         if (!fold.ok) { why = MW_CELL; return { st: MS_LIVE, why }; }   // no table of mine carries k's report (a cross-section cell): its ledger and lease vouch, the cell verdict's to fix
-        let hh = fold.fa; { const h = this.mHeard.get(x); if (h !== undefined && h > hh) hh = h; } { const c = this.mCellAt.get(x); if (c !== undefined && c > hh) hh = c; }
+        let fa = fold.fa; { const f = this.mFold.get(x); if (f !== undefined && f > fa) fa = f; }   // the newest report of x I have read, kept while x stays in my view (a mover's old entry is forgotten before my view learns its new cell)
+        let hh = fa; { const h = this.mHeard.get(x); if (h !== undefined && h > hh) hh = h; } { const c = this.mCellAt.get(x); if (c !== undefined && c > hh) hh = c; }
         let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
         if (this.TICK - fl <= K.MEMBER_LIVE_T) { why = MW_CELL; return { st: MS_LIVE, why }; }
-        if (this.TICK - fl <= K.DIG_TTL) return { st: MS_LATE, why };   // its report is late in my table
-        why = MW_SILENT; return { st: MS_GONE, why };   // the fold no longer carries x (its report is past DIG_TTL): no chain of reports says x is there
+        if (this.TICK - fl <= K.LEASE_T) return { st: MS_LATE, why };   // its report is stale in my table, still carried under the lease (L3.12 digHeld): a report path can stall while x lives
+        why = MW_SILENT; return { st: MS_GONE, why };   // the fold no longer carries x (no report of x for the lease): no chain of reports says x is there
       }
       const lk = inOcc ? this.live.get(k) : undefined;
       const h = this.mHeard.get(x);
@@ -122,6 +124,7 @@
     // C++: mesh_member.inc:Seat::memberTick
     memberTick() {
       if (!this.occ.size && !this.mSt.size) return;
+      if (!(this.hasCoord && this.state === 3)) return;   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
       const at = new Map(); for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && !at.has(v)) at.set(v, k);
       const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x);
       xs.sort((a, b) => a - b);
@@ -130,7 +133,8 @@
         const inn = at.has(x); const cell = inn ? at.get(x) : 0;
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
         { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); } }   // a word outlives the lease only while my view still names x
-        if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); }   // fold[x]: a cell first seen now has had no time to report
+        if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
+        if (inn) { const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= 0) { const f = this.mFold.get(x); if (f === undefined || fr.fa > f) this.mFold.set(x, fr.fa); } }   // fold[x]: a cell first seen now has had no time to report
         if (inn) { if (this.mWhy.has(x)) { const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0); if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l); } }   // a newer stay: x heard first-hand in a cell of my view after its word
         const r = this.mState(x, inn, cell);
         const was = this.mSt.has(x) ? this.mSt.get(x) : 0;

@@ -562,6 +562,7 @@
     ["mSt", "{i32:i32}"],   // OMap<int,int>  (line 1400)
     ["mCellAt", "{i32:i64}"],   // OMap<int,long long>  (line 1401)
     ["mCellK", "{i32:u64}"],   // OMap<int,uint64_t>  (line 1401)
+    ["mFold", "{i32:i64}"],   // OMap<int,long long>  (line 1401)
     ["liveBy", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1410)
     ["linkedBy", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1410)
     ["pairAt", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1410)
