@@ -6959,7 +6959,9 @@
     //   card's link key can do. A card that proves my outstanding r is taken whatever its t says (a page whose clock went
     //   back across a reload gets in). A card that proves nothing is taken only if I hold none for its pid or its t is
     //   newer than every card I held for it: t is a hint. Otherwise I keep the card I hold and walk one paced kx; the
-    //   live page answers it. An old card replayed costs one paced kx and never moves the link.
+    //   live page answers it. Any card taken ends my ask. An old card replayed while I hold a card for its pid costs one
+    //   paced kx and does not move the link; replayed to a page that holds none for it, it is taken until the live page
+    //   is heard (its frames then do not open and its card comes back).
     //   Every fsig carries its sender's card in the clear (public keys only): the target opens it and seals back with it.
     //   A hop sees from, to, tc, id, ttl, p, rt, the card and the kind; never the SDP or a candidate.
     //   The sealed body names from, to, the envelope id and the sender page's count n: a hop can neither re-address nor
@@ -6967,10 +6969,10 @@
     //   and a count is taken once (a window of FSIG_SEEN_MAX), so a body replayed after every dedup forgot its id is refused.
     //   A sender with no card for its target holds the frames (REKEY_HOLD_MS, in order) and walks a card-only `kx`, again
     //   every DIAL_ASK_GAP_MS while frames wait; the target answers with its own (`kx` a:1, paced at half that gap per
-    //   ask, so a new or re-sent kx is always answered, and FSIG_ANS_BURST per gap over all askers, so fresh ids cannot make a
-    //   seat spend without bound) before what it held for the asker, and the held frames leave. A frame dropped from a
-    //   hold leaves a debug crumb. Every gap and age here is on the monotonic clock (performance.now): a wall clock
-    //   stepping back never mutes a kx or an answer.
+    //   card, so a reload or a re-sent kx is always answered, and FSIG_ANS_BURST per gap over all askers I do not know, so
+    //   fresh ids cannot make a seat spend without bound) before what it held for the asker, and the held frames leave.
+    //   A frame dropped from a hold leaves a debug crumb. Every gap and age here is on the monotonic clock
+    //   (performance.now): a wall clock stepping back never mutes a kx or an answer.
     //   An a:1 that brings a newer card (the far page came back under its id and could not read me) has the frames I
     //   sealed for the old card in the last REKEY_HOLD_MS sealed again for the new one and re-sent, in order.
     //   A dialask carries the card and nothing else: it is the key exchange in that direction, and the initiator's offer
@@ -6993,7 +6995,7 @@
     const fsigSent = new Map();     // pid -> [{ h, x }]: frames I sealed for it in the last REKEY_HOLD_MS, and the link key they were sealed for
     const fsigWait = new Map();     // pid -> the timer that walks my kx again while frames wait for its card
     const fsigKxAt = new Map();     // pid -> when I last walked my card to it unasked (monotonic)
-    const fsigAnsAt = new Map();    // pid|nonce -> when I last answered that ask with my card (kx a:1) (monotonic)
+    const fsigAnsAt = new Map();    // pid|card|ask-or-back -> when I last answered that card with mine (kx a:1) (monotonic)
     const fsigTx = net.makeChain(), fsigRx = net.makeChain();   // one order out, one order in: an offer never trails its ICE
     let fsigMine = null;            // { id, room, p: promise of { priv, card } }
     let fsigN = 0;                  // this page's count of sealed bodies
@@ -7080,6 +7082,7 @@
         }
         const e = { c, id, pub, key: null, was: cur ? cur.c.x : null, seen: null, hi: Math.max(c.t, cur ? cur.hi : 0) };   // the far page came back under its id
         fsigCards.delete(pid); fsigCards.set(pid, e); fsigCap(fsigCards, true);
+        fsigAsk.delete(pid);   // any card taken ends my ask: a proof recorded earlier can never be spent later
         return e;
       });
     }
@@ -7234,22 +7237,24 @@
     // under the pair key of the card it came with, names this envelope and carries a count not taken before.
     function fsigIn(m) {
       const from = String(m.from), k3 = m.m.kind;
-      // my card back (kx a:1), paced per ask at half the sender's kx gap (a new ask is answered at once, a re-sent kx is
-      // always answered, a replayed one at most once per half gap) and by the budget over all askers; it leaves before
-      // anything I held for the asker
-      const cardBack = (r) => {
-        const now = fsigMono(), b = fsigAnsB, gap = GifOS.timings.DIAL_ASK_GAP_MS, ak = from + '|' + (r || '');
+      // my card back (kx a:1), paced per card at half the sender's kx gap, asks and card-backs apart (a reload's new card
+      // is answered at once, a re-sent kx is always answered, a replayed one or one with a fresh r at most once per half
+      // gap), and for a pid I do not know by the budget over all askers; it leaves before anything I held for the asker
+      const cardBack = (e, r) => {
+        const now = fsigMono(), b = fsigAnsB, gap = GifOS.timings.DIAL_ASK_GAP_MS, ak = from + '|' + e.id + (r ? '|ask' : '|back');
         if (fsigSince(fsigAnsAt, ak, now) < gap / 2) return;
-        b.n = b.at === null ? b.n : Math.min(FSIG_ANS_BURST, b.n + (now - b.at) * FSIG_ANS_BURST / gap); b.at = now;
-        if (b.n < 1) { fsigStats.ansPaced++; return; }
-        b.n -= 1;
+        if (!peers.has(from) && !meshKnows(from)) {
+          b.n = b.at === null ? b.n : Math.min(FSIG_ANS_BURST, b.n + (now - b.at) * FSIG_ANS_BURST / gap); b.at = now;
+          if (b.n < 1) { fsigStats.ansPaced++; return; }
+          b.n -= 1;
+        }
         fsigAnsAt.set(ak, now); fsigCap(fsigAnsAt);
         fsigTx(() => fsigMyCard().then((mine) => { if (mine) return fsigCardTo(from, 'kx', mine, { r: r || null }); }));
       };
       fsigRx(async () => {
         const e = await fsigTakeCard(from, m.c, k3 === 'kx' && m.m.a === 1 && m.m.s ? m.m.s : null);
         if (!e) return;
-        if (k3 === 'kx' && m.m.a !== 1) cardBack(m.m.r);   // the asker's card proof first, then what I held for it
+        if (k3 === 'kx' && m.m.a !== 1) cardBack(e, m.m.r);   // the asker's card proof first, then what I held for it
         if (k3 === 'kx' && m.m.a === 1 && e.was) fsigResend(from, e);
         fsigFlush(from);
         if (k3 === 'kx') { fsigStats.kxIn++; return; }
@@ -7265,7 +7270,7 @@
         if (!b || b.f !== from || b.t !== myId || b.i !== m.id || !Number.isSafeInteger(b.n) || !b.m || b.m.kind !== k3) {
           // Sealed for a link key this page does not hold (it came back under its id since): my card goes back, paced, and the frames come again.
           fsigStats.unread++;
-          cardBack(null);
+          cardBack(e, null);
           return;
         }
         if (!fsigFresh(e, b.n)) { fsigStats.replay++; return; }   // a body taken before, replayed after the dedup forgot its id
