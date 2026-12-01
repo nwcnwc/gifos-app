@@ -4411,15 +4411,20 @@
       if (m.elect === 1 || m.elect === 0) {
         const c = (0, /*()*/__C.meshCoord)(), s = (0, /*()*/__C.meshSeat)();
         const mine = c && s && c.pc === pc && c.r === row && s.rowHeir && s.rowHeir() === __C.myId;
+        // L49.3: an elect names the deaf head (deaf). It is that head's: when another seat holds the head cell now (an exchange
+        // moved the deaf head out, maybe into my heir column), it is stale and stands nobody in; its stand-down ends only a
+        // stand-in for that head. An elect with no name (an older page) keeps the row's old reading.
+        const named = m.deaf != null ? String(m.deaf) : null;
         if (mine) {
-          if (m.elect === 0) { if (rowDeaf) { rowMixDeaf = false; setRowDeaf(null); dbgRowHead('heard:level'); schedReconcile(); } return; }
+          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; setRowDeaf(null); dbgRowHead('heard:level'); schedReconcile(); } return; }
           const headPid = (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: 0 });
+          if (named != null && String(headPid) !== named) { dbgRowHead('elect-stale:' + named.slice(0, 6)); return; }
           rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0;
           if (!rowDeaf) { setRowDeaf(headPid); (0, /*()*/__C.rowActing)(c); }   // the out edge ('out:deaf') is rowActing's
           return;
         }
         if ((m.hop | 0) !== 0) return; // one hop: the listener is not a peer of the heir
-        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 };
+        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named;
         for (const [id, q] of __C.peers) { if (id === head || id === p.id) continue; (0, /*()*/__C.dcSend)(q, msg); }
         return;
       }
@@ -4516,7 +4521,7 @@
           const moved = rowSdHold.has(q) && rowSdHold.get(q) !== head;   // L49.3: the deaf head left the cell
           if (moved) dbgRowHead('sdrow-unhold:' + q + ' head moved');
           if (headLv === 1 || moved) {
-            if (rowSdHold.has(q) || rowSdLv.get('el' + q)) { for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0 }); } }
+            if (rowSdHold.has(q) || rowSdLv.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was }); } }
             rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdLv.delete('el' + q); rowSdLv.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound
             if (moved) schedReconcile();
           } else if (level === 1) rowSdLv.set('arm' + q, 1);
@@ -4539,7 +4544,7 @@
             rowSdDead.set('e' + q, en);
             if (en >= ROW_MIX_ELECT && now - (rowSdLv.get('el' + q) || 0) > 2000) {
               rowSdLv.set('el' + q, now);
-              for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 1, row: q, pc: 0, hop: 0 }); }
+              for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 1, row: q, pc: 0, hop: 0, deaf: head }); }
               dbgRowHead('ask-elect:' + q);
             }
           }

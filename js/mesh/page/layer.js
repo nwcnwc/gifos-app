@@ -176,7 +176,11 @@
         const s = raw(), tp = TP(); if (!s || !s.hasCoord || s.state !== 3 || s.coord.pc !== 0) return false;
         const hk = tp.ckey({ pc: 0, r: q, i: 0 }), h = s.occGet(hk);
         if (h === s.id) return q === s.coord.r && s.coord.i !== 0;   // a stale cell naming me while I sit elsewhere in the row
-        return h < 0 || s.darkMate(hk) || s.f.fabricLinkState(s.id, h) === GifOS.meshConsts.enums.LS_CLOSED;
+        // ...or a holder my member law (LAW M) rules gone: an arbiter's YIELD can hand the cell back to a frozen head my view
+        // already ruled gone (the heal raced a column arbiter that still held it fresh), and its stale hearing must not stand
+        // the heir down while the heal is retried (tl fix3: the heir shipped nothing for 18 s).
+        const E = GifOS.meshConsts.enums;
+        return h < 0 || s.darkMate(hk) || s.f.fabricLinkState(s.id, h) === E.LS_CLOSED || (!!s.mSt && s.mSt.get(h) === E.MS_GONE);
       },
       // L29.5: my row's head is out in my own view: gone (headGoneView), or a deep head whose owed slot reads mute in my own
       // reading (the seat's headMute, fed by the core's duty watch). The core's actingHead reads it (read only).

@@ -20009,12 +20009,12 @@
               const inRow = []; for (let j = 0; j < Cn; j++) { const p = occPid({ pc: 0, r: cm.r, i: j }); if (p && p !== myId && linked(p)) inRow.push(p); }
               return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || null;
             };
-            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) push('x2', carrier(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
-            // L2.7.1: a row's product that its maker sends me itself, off my column and bridges (an acting heir's x2 that
-            // reached a head), gets my row's product back: the heir mixes the room for its mates and needs every row.
             const sentTo = new Set(T.colMates(hc).map((hm) => occPid(hm)).concat(bridges));
+            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) { const to = carrier(cm); if (to) sentTo.add(to); push('x2', to, Object.assign({}, direct, base), { pack: 'prod' }, null); }
+            // L2.7.1: a row's product that its maker sends me itself, off my column, bridges and carriers (an acting heir's x2
+            // that reached a head), gets my row's product back: the heir mixes the room for its mates and needs every row.
             for (const [mk, f] of mosIn) {
-              if (mk.indexOf('sdrow:') !== 0 || !f || f.deadAt || !f.via || !f.meta || String(f.meta.src) !== String(f.via) || sentTo.has(f.via)) continue;
+              if (mk.indexOf('sdrow:') !== 0 || mk === 'sdrow:' + c.r || !f || f.deadAt || !f.via || !f.meta || String(f.meta.src) !== String(f.via) || sentTo.has(f.via)) continue;
               sentTo.add(f.via); push('sdrow:' + c.r, f.via, Object.assign({}, direct, base), { pack: 'prod' }, null);
             }
             for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), { pack: 'prod' }, null);
