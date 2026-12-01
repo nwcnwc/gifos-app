@@ -19998,7 +19998,25 @@
             const sv = meshSeat();
             const bridges = sv && sv.s1Bridges ? sv.s1Bridges() : [];
             for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), { pack: 'prod' }, null);
-            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) push('x2', occPid(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            // L2.7.1: a heir acting for its stopped head sends its row's product to one seat of every other row: its column mate
+            // there; where that cell is empty, the seat of that row its L2.15 bridge stands in with (else any seat of that row it
+            // holds a pc to). That seat carries it to its head and sends its own row's product back (x2 carry-back), as a
+            // column mate does. The heir holds no pc to the other rows' heads (they are off its rook), so an empty column
+            // cell left those rows and the heir deaf to each other until a seat moved (tl fix3: 41 s).
+            const linked = (p) => { const q = p ? peers.get(p) : null; return !!(q && q.connected); };
+            const carrier = (cm) => {
+              const own = occPid(cm); if (own) return own;
+              const inRow = []; for (let j = 0; j < Cn; j++) { const p = occPid({ pc: 0, r: cm.r, i: j }); if (p && p !== myId && linked(p)) inRow.push(p); }
+              return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || null;
+            };
+            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) push('x2', carrier(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            // L2.7.1: a row's product that its maker sends me itself, off my column and bridges (an acting heir's x2 that
+            // reached a head), gets my row's product back: the heir mixes the room for its mates and needs every row.
+            const sentTo = new Set(T.colMates(hc).map((hm) => occPid(hm)).concat(bridges));
+            for (const [mk, f] of mosIn) {
+              if (mk.indexOf('sdrow:') !== 0 || !f || f.deadAt || !f.via || !f.meta || String(f.meta.src) !== String(f.via) || sentTo.has(f.via)) continue;
+              sentTo.add(f.via); push('sdrow:' + c.r, f.via, Object.assign({}, direct, base), { pack: 'prod' }, null);
+            }
             for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), { pack: 'prod' }, null);
           }
           return;

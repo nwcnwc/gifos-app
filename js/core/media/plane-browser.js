@@ -4373,7 +4373,10 @@
       for (const v of vtalkSeen.values()) { if (v.row === row && v.pc === pc && now - v.at <= ROW_MIX_TTL) return true; }
       return false;
     }
-    function rowMixHold(q) { return rowSdHold.get(q) === 1; }
+    // L49.3: the hold is the deaf head's, not the row's. It names the seat whose own pipe proved its sound gone; when another
+    // seat holds that head cell (a tier or load-guard exchange moved the deaf head out, L4.3 / L29.5), the hold is over: the
+    // new head's copy is the path, and a carried copy of the old head's mix is none (tl fix3 / base1: 46-48 s deaf).
+    function rowMixHold(q) { const h = rowSdHold.get(q); return h != null && h === (0, /*()*/__C.occPid)({ pc: 0, r: q, i: 0 }); }
     function rowMixVia() {
       const c = (0, /*()*/__C.meshCoord)(); if (!c || c.pc !== 0) return null;
       const dest = (c.i === c.r) ? 0 : c.i;
@@ -4510,19 +4513,22 @@
           const hot = level === 1 && (!carried || (!!cs.hotAt && now - cs.hotAt <= ROW_MIX_TALK));
           slot.hot = hot;
           const headLv = rowMixHeadArrives(q);
-          if (headLv === 1) {
-            if (rowSdHold.get(q) === 1 || rowSdLv.get('el' + q)) { for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0 }); } }
-            rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdLv.delete('el' + q); rowSdLv.set('arm' + q, 1);
+          const moved = rowSdHold.has(q) && rowSdHold.get(q) !== head;   // L49.3: the deaf head left the cell
+          if (moved) dbgRowHead('sdrow-unhold:' + q + ' head moved');
+          if (headLv === 1 || moved) {
+            if (rowSdHold.has(q) || rowSdLv.get('el' + q)) { for (const [id, p] of __C.peers) { if (id === head) continue; (0, /*()*/__C.dcSend)(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0 }); } }
+            rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdLv.delete('el' + q); rowSdLv.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound
+            if (moved) schedReconcile();
           } else if (level === 1) rowSdLv.set('arm' + q, 1);
           const armed = rowSdLv.get('arm' + q) === 1;
           // level 0 holds the picture still arriving: the head's renderer is running. A freeze stops it, and that is not this pull.
           const quiet = armed && level === 0 && rowMixFresh(q, 0) && f && f.via === head;
           const n = quiet ? (rowSdDead.get(q) || 0) + 1 : 0;
           rowSdDead.set(q, n);
-          if (n >= ROW_MIX_PULL && !rowSdHold.get(q)) { rowSdHold.set(q, 1); dbgRowHead('sdrow-hold:' + q); schedReconcile(); }
+          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); dbgRowHead('sdrow-hold:' + q); schedReconcile(); }
           // x1 at the heir is born parked, so the listener is who hears the mix die. Ask the talker for the mic now,
           // and the heir to stand in if the playing copy stays quiet.
-          if (rowSdHold.get(q) === 1 && !hot) {
+          if (rowMixHold(q) && !hot) {
             let pn = 0;
             for (const [src, v] of vtalkSeen) {
               if (v.pc !== 0 || v.row !== q || now - v.at > ROW_MIX_TTL) continue;
