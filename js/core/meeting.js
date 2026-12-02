@@ -7905,6 +7905,7 @@
       }
       if (!p.ownSid) { updateTile(p.id); return; } // wait for gossip to prove identity
       if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) { // held until the relay's statement of them checks out
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('hold', p.id, {}); } catch (e) {}
         // Any picture, not only the stream this claim attached. A track that
         // unmutes later can seat a stream on the element without going through
         // p.stream, and the hold would then leave it playing under the label.
@@ -7923,6 +7924,7 @@
       const metered = (st) => { const at = st.getAudioTracks()[0], m = meters.get(p.id); return !at || !!(m && m.track === at); };
       if (own && p.stream !== own) {
         p.stream = own;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('claim', p.id, { a: own.getAudioTracks().length, v: own.getVideoTracks().length, relayed: !!p.relayed }); } catch (e) {}
         // the voice plays as the stream is claimed (its bus is set now), not at the next row beat
         if (!p.relayed) { (0, /*()*/__M.playTileVideo)(p.video, own); meterFor(p.id, own); try { (0, /*()*/__M.applyBuses)(); } catch (e) {} }
       } else if (own && !p.relayed && p.video && (typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, own)) && (p.video.paused || p.video.readyState === 0)) {
@@ -10225,6 +10227,7 @@
     function onSignal(from, msg, adm) {
       if (isSevered(from) && !(sigProven && !isEjected(from))) return; // DEBUG sever cuts the pair's own transport (severPair); its author's gossip carried by a third page still lands, as through a real block. An ejected forger never does.
       if (!msg || !msg.kind) return;
+      try { if (DEBUG_ON && window.__beatTap && msg.kind === 'status') { const q = peers.get(from); window.__beatTap('status', from, { via: sigVia, proven: sigProven, linked: !!(q && q.dc && q.dc.readyState === 'open'), keys: Object.keys(msg) }); } } catch (e) {}   // DEBUG: which fields a status carried, by which path
       msg = sigSansIce(from, msg); // fault injection: a blocked pair yields nothing
       if (!msg) return;
       if (msg.sdp) noteGecko(peers.get(from), msg.sdp);
@@ -12493,7 +12496,7 @@
     // or a DataChannel that passed §DCAUTH; a relay frame or an unproven
     // channel can carry someone else's name, so nothing it says may be
     // written on their record, let alone make them a forger.
-    let sigProven = false;
+    let sigProven = false, sigVia = '';   // sigVia (DEBUG window.__beatTap): the path the signal in hand came by, 'dc' (the pair's own channel) or 'gossip'
     let gossipVouched = false;   // the flood frame in hand came over a member's proven channel (onGossip)
     function whoHeard(pid, msg, proven) {
       const e = whoEntry(pid); if (!e) return;
@@ -12513,6 +12516,7 @@
           ? 'reports ' + String(msg.ip).slice(0, 64) + ' but the relay saw it connect from ' + v.ip : '';
         if (!v.forged) {
           const was = !!e2.att; e2.att = v;
+          if (!was) try { if (DEBUG_ON && window.__beatTap) window.__beatTap('verified', pid, {}); } catch (e) {}
           if (!was && !e2.forged) { const pp = peers.get(pid); if (pp) claimOwnStream(pp); try { claimRelayStreams(); } catch (err) {} } // verified: their held media may now show
         }
         if (v.forged || lie) { if (!e2.forged) e2.forged = { why: v.forged || lie, at: Date.now() }; ejectForger(pid, e2.forged.why); }
@@ -13735,11 +13739,11 @@
           // replayed pulse never reads as newly said.
           gossipAgeMs = ageMs > 0 ? ageMs : 0;
           sigProven = true; // gossip's author is S4-verified (verifyGossip)
-          gossipVouched = vouched;
+          gossipVouched = vouched; sigVia = 'gossip';
           try {
             if (g.msg.kind) onSignal(src, g.msg);
             else if (g.msg.k) onRemote(src, g.msg);
-          } finally { gossipAgeMs = 0; sigProven = false; gossipVouched = false; }
+          } finally { gossipAgeMs = 0; sigProven = false; gossipVouched = false; sigVia = ''; }
         },
         // R6 — "not one of the greeter blobs opens", which the wire also fires
         // for the door's own 'password required'. THAT SENTENCE HAS TWO CAUSES
@@ -16263,6 +16267,7 @@
           }
         } catch (e) {}
         clearTimeout(p.hiLate); p.hiLate = null;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('dcopen', p.id, { turn: turnHolds(p.id) }); } catch (e) {}
         dcAuthSend(p, dc);
         // THE CHANNEL IS OPEN: everything the relay did not carry crosses it
         // now. My status (name, address, seat, conns) and, as an admin, the
@@ -16589,7 +16594,8 @@
           // status is the sender's own pulse (sendSig/statusPayload carry no other author, onSignal files it under p.id); another
           // member's status reaches me only as mesh gossip ('g', its author named and signed), which never calls heard().
           if (sigProven && k2 === 'status' && meshNode && meshNode.heard) meshNode.heard(p.id);
-          try { onSignal(p.id, m.msg); } finally { sigProven = false; }
+          sigVia = 'dc';
+          try { onSignal(p.id, m.msg); } finally { sigProven = false; sigVia = ''; }
         }
       } else if (m.k === 'fsig') {
         // Sponsor-forwarded signaling (§FWD): if it names me, take it as if it
@@ -16649,7 +16655,7 @@
         ref[p.id] = Date.now();
         relayRefusal.set(m.target, ref);
       } else if (m.k === 'relay-stream') {
-        if ((typeof mediaOk === 'function' && mediaOk(String(m.target || '')) === false) || (typeof mediaOk === 'function' && mediaOk(p.id) === false)) return; // relayed: only a verified person's stream, from a verified relayer
+        if ((typeof mediaOk === 'function' && mediaOk(String(m.target || '')) === false) || (typeof mediaOk === 'function' && mediaOk(p.id) === false)) { try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayheld', String(m.target || ''), { via: p.id }); } catch (e) {} return; } // relayed: only a verified person's stream, from a verified relayer
         relayVia.set(String(m.target || ''), { via: p.id, streamId: m.streamId, stream: null });
         claimRelayStreams();
       } else if (m.k === 'relay-stop') {
@@ -16665,7 +16671,8 @@
         const annNew = !prevAnn || prevAnn.streamId !== m.streamId;
         const annIds = mxIds(m.ids, m.key === 'sgs' ? SCALE.C : MX_IDS_MAX); // a stadium composite names up to MX_IDS_MAX cells (STADIUM-FACES); the stage strip at most C
         if ((typeof mosHasEjected === 'function' && mosHasEjected(m.key, annIds) === true)) return; // a feed carrying a forger's picture: refused
-        if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) return; // a feed from a forwarder this page has not verified: refused
+        if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) { try { if (DEBUG_ON && window.__beatTap) window.__beatTap('mxheld', p.id, { key: m.key }); } catch (e) {} return; } // a feed from a forwarder this page has not verified: refused
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('mx', p.id, { key: m.key }); } catch (e) {}
         // STAGE-FACES: the strip's cell order (or count, or grid) changed under
         // the same container. A relay must pass the new order on within one
         // beat, not at the 2s sweep: the re-packed frames are already flowing
@@ -17831,6 +17838,7 @@
         const found = viaP.incoming.find((st) => st.id === r.streamId && st.id !== viaP.ownSid);
         if (!found) continue;
         r.stream = found;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayclaim', target, { via: r.via }); } catch (e) {}
         const t = peers.get(target);
         if (t) {
           t.relayed = r.via;
