@@ -18630,7 +18630,7 @@
         if (meta && meta.col != null) return iAmHead ? 'sub:' + meta.col : null;
         return iAmHead ? 'sub:' + c.i : 'subraw'; // my own down-child's product (a head is column 0)
       }
-      if (key === 'x1') return iAmHead ? null : 'x1';
+      if (key === 'x1') { if (iAmHead) return null; const ah = actingHead(c); return ah == null || String(from) === String(ah) ? 'x1' : null; } // my acting head's product (L2.7.2): an x1 from a seat that no longer heads my row is not it
       if (key === 'x2' && iAmHead) return !BROADCAST && meta && meta.row != null && meta.row !== c.r ? 'sdrow:' + meta.row : null; // a head (an heir standing in, or a mate just moved into the head's cell) uses the other rows' products its column still carries, until the direct copy lands
       // x2 is per-origin-row now (W7): one carrier delivers several rows'
       // products through the same column, so the slots must not collide.
@@ -19465,9 +19465,20 @@
       // claimRedun (with zero candidates) so its claim-linger grace expires —
       // otherwise an orphaned claim would paint a dead frame forever.
       for (const rk of new Set([...mosIn.keys(), ...mosStandby.keys()])) if (isRedun(rk)) redun.set(rk, []);
+      // A STRUCTURAL CLAIM HOLDS WHILE ITS OWN SOURCE STILL RESOLVES TO THE SLOT (L2.7.2). The x1 a mate relays is its acting
+      // head's product; when the head cell changes hands (L29.5 exchange, a heal) the old holder may go on announcing x1 with a
+      // dead mix, and the sticky claim kept it: the x2 to the other rows then stopped (its relay reads x1 from the acting head
+      // only) and a stand-in row was deaf to the talker's row for 16 s after the exchange (tl fix4: 26 s in all). A source that
+      // still announces but whose announces no longer resolve to the slot gives it up at once; one that went quiet keeps the
+      // grace below.
+      const annRes = [], structBy = new Set(), annFrom = new Set();
       for (const [ak, ann] of mosAnn) {
         const from = ak.slice(0, ak.indexOf('|')), key = ak.slice(ak.indexOf('|') + 1);
         const rk = mosResolve(key, ann, from);
+        annRes.push([from, key, ann, rk]); annFrom.add(from);
+        if (rk && !isRedun(rk)) structBy.add(from + '|' + rk);
+      }
+      for (const [from, key, ann, rk] of annRes) {
         // A feed that ends at a broadcast seat unused is asked to rest (the demand law: zero media, the line kept). Only
         // the copies a head would take and never pass on; a duty slot and a copy this seat relays are never asked to rest.
         if (!rk) { if (BROADCAST && (key === 'sdn' || key.indexOf('sdrow') === 0) && !isPipePeer(from)) demand(from, key, ann.streamId, false); continue; }
@@ -19478,7 +19489,7 @@
         // only its own announcer refreshes meta. Same corpse-rebind rule as
         // claimRedun: a constant sid can resolve to a NEW object after a
         // transport rebuild — follow the object, keep the claim.
-        if (cur && mosLive(cur.via, cur.streamId)) {
+        if (cur && mosLive(cur.via, cur.streamId) && (structBy.has(cur.via + '|' + rk) || !annFrom.has(cur.via))) {
           if (cur.via === from && cur.streamId === ann.streamId) {
             cur.meta = annMeta(ann);
             const vp2 = peers.get(cur.via);
