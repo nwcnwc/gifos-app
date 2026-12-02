@@ -586,6 +586,8 @@
     l167Stand(rival, rivalBorn) { if (!(this.f.fabricDoors()) || rival < 0 || rival === this.id || rivalBorn < 0 || this.rmBornAt < 0) return false; return placeBefore(this.id, this.rmBornAt, rival, rivalBorn); },
     // C++: mesh.cpp:Seat::claimBorn
     claimBorn(m) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, m.ck); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
+    // C++: mesh.cpp:Seat::memberLate   (L16.7.2: a cell's holder stands against a claimant only while my member law reads it live)
+    memberLate(x) { const p = this.mSt.get(x); return p !== undefined && p !== MS_LIVE; },
     // C++: mesh.cpp:Seat::holdsCell
     holdsCell(k, win) {
       const o = this.occ.get(k); if (o === undefined || o < 0 || this.translost.has(k)) return false;

@@ -216,7 +216,7 @@
       let l810 = false;   // L8.10: this phone is the other ring.
       { // E2 at the ARBITER
         const k0 = ckey(m.coord), p0 = this.occGet(k0);
-        let held = p0 >= 0 && p0 !== m.id && (this.holdsCell(k0, 40) || this.heldRedial(k0, p0, 40));   // L16.7
+        let held = p0 >= 0 && p0 !== m.id && (this.holdsCell(k0, 40) || this.heldRedial(k0, p0, 40)) && !this.memberLate(p0);   // L16.7; L16.7.2: a late member is not
         // L8.36 A HOLDER LAST HEARD BEFORE THE CLAIMANT ARRIVED IS NO REASON TO YIELD IT.
         if (held && roomTerm(this, 1) && m.arr >= 0 && this.l836Merging()) { const lvv = this.live.get(k0); if (lvv === undefined || lvv < TICK - m.arr) held = false; }
         if (held && roomTerm(this, 1) && m.c7Min >= 0 && m.c7Min !== this.ringName()) { const xs = this.xrOk.get(m.id); if (xs !== undefined && TICK - xs <= 2 * K.RELAY_TTL) l810 = true; }   // L8.10

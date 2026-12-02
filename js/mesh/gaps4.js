@@ -66,6 +66,7 @@
     },
     l40Go(rival, why) {
       if (rival >= 0 && rival !== this.id && this.hasCoord && this.state === 3) { const r = this.l828RingOf(rival); const rn = this.ringName(); if (r >= 0 && rn >= 0 && r !== rn && this.ringOlder(r, this.lineAtOf(rival), rn, this.lineAt)) this.l851Note(r + 1, this.lineAtOf(rival)); }   // L8.5.1: I leave my cell to a lower ring
+      if (this.l1151Home(rival)) return;   // L11.5.1 (heal.js): a filler judged out of the cell it filled steps back to the cell it left
       this.l40To = rival; this.requeue(why); this.l40To = -1;
     },
 
