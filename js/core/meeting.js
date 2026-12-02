@@ -6209,7 +6209,7 @@
       const push = (row) => { if (!row || !row.id || seen.has(row.id)) return; seen.add(row.id); rows.push(row); };
       let mineStage = false;
       try { mineStage = !!(myStatus.stg && (amAdmin || (myId && stageIds().includes(myId)))); } catch (e) {}
-      push({ id: myId || 'me', name: myName(), me: true, muted: !!myStatus.muted, camOff: !!myStatus.camOff, hand: !!myStatus.hand, stage: mineStage });
+      push({ id: myId || 'me', name: myName(), me: true, bot: !!myStatus.bot, muted: !!myStatus.muted, camOff: !!myStatus.camOff, hand: !!myStatus.hand, stage: mineStage });
       for (const p of peers.values()) {
         if (!p || p.headless || isHeld(p.id)) continue;
         if (!p.tile || !p.tile.isConnected || p.tile.style.display === 'none') continue;
@@ -6218,7 +6218,7 @@
         try { onStage = stageIds().includes(p.id); } catch (e2) {}
         let roomMute = false;
         try { const m = modOf(p.id).mute; roomMute = !!(m && m.on); } catch (e3) {}
-        push({ id: p.id, name: hostRename(p.id) || p.name || rosterNames[p.id] || 'Guest', me: false, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: onStage || hostSpot(p.id), roomMute: roomMute });
+        push({ id: p.id, name: hostRename(p.id) || p.name || rosterNames[p.id] || 'Guest', me: false, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: onStage || hostSpot(p.id), roomMute: roomMute });
       }
       // SUB.11: the people the fold names and this page shows no tile of: the other rooms of the meeting, and my own room
       // past my row (the header's own source): a row a name, and the ones the fold counts without a name as one
@@ -6226,7 +6226,7 @@
       let more = 0;
       for (const d of farPeople()) {
         let named = 0;
-        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = statusOf.get(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name
+        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = statusOf.get(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name
         more += Math.max(0, d.n - named);
       }
       rows.sort((a, b) => {
