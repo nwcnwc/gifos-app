@@ -273,6 +273,7 @@
     let sealedSoloRuns = 0; // consecutive sealed-only door replies while a fragment suspect (key-divergence evidence)
     let everPopulated = false; // this PAGE-LIFE saw a room of >=2 — a reseat/requeue cannot launder it
     let everLinked = false, cutSince = 0; // a seated seat that held links and now holds none (wall clock of the cut, 0 = not cut)
+    let lastListN = -1;   // how many others the door's last answer named (-1: none yet)
     let shrankSolo = false; // armed while everPopulated && solo; disarmed by a door reply proving we are truly alone, or by repopulation
     // Greeter-list forensics (fragment founding): every greeters reply we
     // handle is stamped here — list length, how many blobs opened under our
@@ -865,6 +866,7 @@
             try { if (typeof window !== 'undefined') { const t = (window.__mwRx = window.__mwRx || {}); const k = 'relay-refused:' + String(m.ty == null ? 'untyped' : m.ty).slice(0, 16); t[k] = (t[k] || 0) + 1; } } catch (e) {} // DEBUG-TREE
             return;
           }
+          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
           if (opts.onRelayMsg) opts.onRelayMsg(m);
           return;
         }
@@ -951,7 +953,8 @@
       if (raw && Number.isInteger(raw.lineAt) && raw.lineAt >= 0 && raw.lineAt < 1e15) w.ep = String(raw.lineAt);
       return w;
     }
-    function KNOCK_FOR_THE_GREETER_LIST(gk) { sendRaw({ t: 'knock', gk: gk || myKey }); }
+    let lastKnockReg = false;   // my last knock carried my greeter blob: its answer says whether my registration stands
+    function KNOCK_FOR_THE_GREETER_LIST(gk) { lastKnockReg = false; sendRaw({ t: 'knock', gk: gk || myKey }); }
 
     // (2) REGISTER — I am a seated Section-1 seat, so I AM a door; E3 keeps my
     // sealed address in the pool so newcomers can still find one. The address is
@@ -977,8 +980,8 @@
       lastRegWord = netWord();
       net.sealFixed(roomKey, net.fitsFixed(blob1) ? blob1 : blob0)
         // a greeter's sealed address is one fixed-size sealed part, like every sealed thing on the relay
-        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
-        .catch(() => sendRaw({ t: 'knock', gk: k }));
+        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
+        .catch(() => { lastKnockReg = false; sendRaw({ t: 'knock', gk: k }); });
     }
     // (2b) RE-REGISTER on a wire event — same door function as (2), fired when
     // the TRANSPORT (not the E3 timer) says the pool entry may be gone: the
@@ -1169,7 +1172,10 @@
       // signal I get. Re-register (throttled; a reply chain can't loop).
       // NB: after reregister()'s own 8s throttle, a solo greeter settles at
       // E3/keepalive cadence — this adds no steady-state relay traffic.
-      if (!ids.length && preState === 3 && iAmAGreeter()) reregister('empty-pool');
+      // A reply to my own registration that admitted it is no bare pool: my entry is in it (the relay never hands me my own),
+      // and registering again would only ask the same question on the throttle's clock, a wake every 8 s for a room of one.
+      if (!ids.length && preState === 3 && iAmAGreeter() && !(lastKnockReg && m.admitted === true)) reregister('empty-pool');
+      lastListN = ids.length;
     }
 
     // THE NETWORK EDGE (see tick's SELF-PARTITION HOLD): dark-era silence is
@@ -1334,7 +1340,7 @@
             // pipe; the greeters reply doubles as proof the socket is alive.
             reregister('keepalive');
           } else if (seat.state === 3 && seat.occ.size <= 1
-              && (shrankSolo || (env.TICK - (seat.seatedAt || 0)) > 90)
+              && (shrankSolo || ((env.TICK - (seat.seatedAt || 0)) > 90 && lastListN !== 0))
               && nowMs - lastRegAt > (shrankSolo ? 3000 : 30000)) {
             // SOLO-ROOM DOOR PROBE (fragment self-rescue's trigger): a seated
             // room-of-one asks the door every 30s whether it is truly alone —

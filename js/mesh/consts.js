@@ -247,6 +247,9 @@
     TURN_HELD_TTL: 1000,   // C++: mesh.cpp:TURN_HELD_TTL  (LAW_TURN_HELD_TTL)
     H_RINGLIE_BIT: 8192,   // C++: mesh.cpp:H_RINGLIE_BIT
     RINGLIE_LINE: 1048576,   // C++: mesh.cpp:RINGLIE_LINE  (1<<20)
+    REG_SOCKET: 1000000000000000,   // C++: mesh.cpp:REG_SOCKET  (1000000000000000LL)
+    DOOR_LATE_T: 11,   // C++: mesh.cpp:DOOR_LATE_T
+    DOOR_GONE_T: 220,   // C++: mesh.cpp:DOOR_GONE_T  (LAW_LEASE_T)
     DESC_SNAP: 25,   // C++: mesh.cpp:DESC_SNAP
     L18_HOLD: 120,   // C++: mesh.cpp:L18_HOLD
     LINK_DIAL_DESK_MIN: 2,   // C++: mesh_link.inc:LINK_DIAL_DESK_MIN

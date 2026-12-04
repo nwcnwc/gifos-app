@@ -226,6 +226,20 @@
 
     // C++: mesh_seat.inc:Seat::tickSection1
     // tick steps of a Section-1 seat (this.coord.pc==0)
+    // C++: mesh_seat.inc:Seat::e3Known  (E3.R / E3.A: a registration lives with its socket; the audit knock runs only while
+    // a merge law wants a listing: a stranger on my last list, a Section-1 mate gone by a death verdict, a stranger's dial at
+    // my door socket, or E3-SELF's silent rook while my list names others)
+    e3Known(g) { for (const [k, v] of this.occ) { if (v !== g) continue; const ew = this.elsewhere.get(g); if (ew !== undefined && this.TICK - ew <= K.RELAY_TTL && !this.firstHandLive(k)) continue; return true; } return false; },   // C7's KNOWN
+    // C++: mesh_seat.inc:Seat::e3Note
+    e3Note(list) { if (this.state !== 3 || !this.hasCoord || this.coord.pc !== 0) return; for (const g of list) if (g >= 0 && g !== this.id && !this.e3Known(g)) { this.e3Work = true; return; } },
+    // C++: mesh_seat.inc:Seat::e3Due
+    e3Due() {
+      if (!this.f.l164Of(this)) return true;   // registrations keep the TTL here: the knock keeps its clock
+      { const d = this.f.fabricE3Dialled(this.id); for (const x of d) if (x !== this.id && !this.e3Known(x)) { this.e3Work = true; break; } }
+      if (this.e3Work) return true;
+      if (this.TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !this.l850Lone()) { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) return true; }   // E3-SELF
+      return false;
+    },
     tickSection1() {
       const TICK = this.TICK, id = this.id;
       this.l4Tick(); if (!this.hasCoord) { this.f.wake(id); return; }   // L4.3
@@ -285,7 +299,7 @@
       this.rmRetry();   // L11: a home hole that waited for a witness
       if (TICK >= this.xlinkAt) { this.xlinkAt = TICK + 150 + Math.trunc(this.rng() * 100); const cm = colMates(this.coord); for (let q = 0; q < C - 1; q++) if (this.occGet(ckey(cm[q])) < 0) this.routeTo(cm[q], 1); }   // W7: keep column links live
       if (this.s1CheckAt < 0) this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD);
-      if (TICK >= this.s1CheckAt) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD); this.emitRelay(this.genKey); }   // E3: re-knock each ~E3_PERIOD
+      if (TICK >= this.s1CheckAt) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD); if (this.e3Due()) { this.e3Work = false; this.trace('E3-AUDIT', id, this.coord, '-'); this.emitRelay(this.genKey); } }   // E3.A: the audit knock, each ~E3_PERIOD, only while a merge law wants a listing (E3.R: my registration lives with my socket)
       this.f.wake(id); return;
     },
 
