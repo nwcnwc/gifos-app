@@ -11100,6 +11100,7 @@
         if (now - at <= 60000) continue;
         if (silent && now - (meshGoneNamedAt.get(pid) || at) <= 60000) continue;
         meshGone.delete(pid); meshGoneTick.delete(pid); meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid);
+        { const t = admTombTs.get(pid); if (t !== undefined) { admTombTs.delete(pid); const p = admTs.get(pid); if (p === undefined || t > p) admTs.set(pid, t); } }   // HOSTGONE: a claim signed before the death and refused under the tombstone stays spent
       }
     }
     function departSweep(s) {
@@ -12724,9 +12725,13 @@
     // its newest claim, unless the Seat says that member is gone (rowGone: first-hand, or the fold that counts the room, LAW M.5).
     const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS,   // the admin's re-signing period (the freshness bucket of its signed table)
       admSeen = new Map(), admTs = new Map(),   // pid -> when its newest claim arrived; pid -> that claim's signed ts (kept past a death verdict, at most 512)
+      admTombTs = new Map(),   // pid -> the newest claim refused under its tombstone: it becomes admTs when the tombstone expires (no proof of life came), so its replay credits nothing
       admCredit = (o) => {
-        if (!o || !o.by || !notTomb(o.by)) return;
-        const ts = +o.ts || 0, prev = admTs.get(o.by);
+        if (!o || !o.by) return;
+        const ts = +o.ts || 0;
+        if (!notTomb(o.by)) { const t = admTombTs.get(o.by); if (t === undefined || ts > t) { admTombTs.delete(o.by); admTombTs.set(o.by, ts); if (admTombTs.size > 512) admTombTs.delete(admTombTs.keys().next().value); } return; }
+        admTombTs.delete(o.by);   // the tombstone was lifted by a proof of life: what it refused is no evidence either way
+        const prev = admTs.get(o.by);
         if (prev !== undefined && ts <= prev) return;   // a copy of a claim already credited, or an older one: no proof of life
         admTs.delete(o.by); admTs.set(o.by, ts); if (admTs.size > 512) admTs.delete(admTs.keys().next().value);
         admSeen.set(o.by, Date.now());
