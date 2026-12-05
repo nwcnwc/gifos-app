@@ -64,6 +64,7 @@
     lineAdopt(l, at, why) {
       if (l < 0 || l === this.line) return;
       this.trace('LINEAGE', this.id, this.hasCoord ? this.coord : null, 'from=%d to=%d why=%s', this.line, l, why); this.line = l; this.mergeTick = -1;
+      if (at !== this.lineAt && this.state === 3 && this.hasCoord && this.coord.pc === 0) this.e3Work = true;   // E3.A: a new founding epoch is a real change to my registration
       { this.lineAt = at; }
     },
 

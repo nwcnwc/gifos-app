@@ -51,7 +51,7 @@
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn',
+    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -302,6 +302,7 @@
       if (this.occ.has(k) && deathWhy(why)) { const x = this.occGet(k); if (x >= 0 && x !== this.id && this.liveBy.get(k) === x) this.memo.set(k, { id: x, tok: this.pinned.has(x) ? ins(this.pinned, x, () => 0) : 0, at: this.TICK }); }
       if (this.occ.has(k) && deathWhy(why)) { const kf = this.kidful.get(k); if (kf !== undefined && kf) { this.kidMemo.set(k, this.TICK); if (this.kidMemo.size > 64) eraseFirst(this.kidMemo); } }
       if ((why === 'hint-move' || why === 'moved-by-gossip' || why === 'moved-confirmed') && this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0) { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && st.by === this.occGet(k)) this.digForget(k); }   // the occupant moved to another cell: its report here is not a second person
+      if (this.occ.has(k) && deathWhy(why) && ckPc(k) === 0 && this.hasCoord && this.coord.pc === 0 && this.occGet(k) >= 0 && this.occGet(k) !== this.id) this.e3Work = true;   // E3.A: a Section-1 mate gone without a goodbye
       if (this.occ.has(k)) this.mDrop(k, why);   // LAW M: the cell verdict, read for its member effect
       this.occ.delete(k);
     },
@@ -625,7 +626,8 @@
     loneGreet() {
       if (this.state !== 3 || !this.hasCoord || this.coord.pc !== 0 || this.hearRook() || this.TICK - this.rookSeenAt <= K.LONE_GREET_AFTER) return;
       for (const [k, v] of this.occ) if (v !== this.id && this.firstHandLive(k)) return;
-      if (!this.lastGreeters.length || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return;
+      if (!this.lastGreeters.length) return;   // nobody to greet: a room of one
+      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) { if (this.TICK - this.e3AskAt >= K.NOTMINE_WAIT && (!this.e3Work || this.s1CheckAt > this.TICK)) { this.e3Work = true; if (this.s1CheckAt > this.TICK) this.s1CheckAt = this.TICK; } return; }   // E3.A: a lone seat with no fresh list asks the door now
       for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(g, h); }
     },
     // C++: mesh.cpp:Seat::carryLinked

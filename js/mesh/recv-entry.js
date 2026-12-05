@@ -50,6 +50,7 @@
       if ((this.state === 0 || this.state === 1) && this.joinStart >= 0 && TICK - this.joinStart > K.STRAND_TTL && (this.lastReach < 0 || TICK - this.lastReach > K.STRAND_TTL) && !this.l16Saw && !this.evilDoor) { this.stranded = true; this.strandedAt = TICK; return; }   // R6
       for (const g of m.list) this.dials.heard(g);   // L17
       this.lastGreeters = m.list.slice(); this.lastGreetersAt = m.listAt.slice(); this.greetersAt = TICK;
+      this.e3Note(m.list);   // E3.A: a stranger on the list wants the next audit listing
       this.ddKnockAt = -1;   // TURN.5.4: the list is here
       this.l8511Note();   // L8.54.11 (mesh_roomterm.inc): a word with no kind yet
       if (this.doorWordList(m)) return;   // FHOP.8.2 (mesh_island.inc): the friend whose door word I heard is listed: asked now
