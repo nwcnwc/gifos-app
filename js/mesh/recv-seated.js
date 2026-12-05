@@ -287,7 +287,7 @@
       { const lh = this.l20Hold.get(m.ck); if (lh !== undefined && lh.x === m.id && !lh.bye) { lh.bye = true; const hc = unck(m.ck); this.trace('L20-BYE', id, hc, 'mate=%d held=%d', m.id, TICK - lh.at); } }   // L20
       { if (this.l152Bye.size >= 256) this.l152Bye.clear(); this.l152Bye.set(m.id, [m.ck, TICK]); }   // L15.2
       if (this.l4ExecAt >= 0 && m.id === this.l4Partner) { this.l4ExecAt = -1; this.f.fabricNoteSwap(id, 3); this.trace('SWAP-ABORT', id, this.coord, 'partner=%d left', m.id); }   // L4.3
-      if (m.rel) { this.relMark.set(m.id, TICK); this.mWord(m.id, seatM.MW_RELOAD, TICK); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
+      if (m.rel) { this.relWord(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
       // C++: mesh_seat.inc:Seat::onLeave
       this.f.l23GreetRelease(id, m.id);   // the seat that greeted me has left: the greeting it had started here ends with it (a reload is not a goodbye)
       if (m.bye && !m.mvd) { this.noteBye(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); if (m.id !== id) this.dials.holdGone(m.id, TICK + K.GONE_DIAL); }

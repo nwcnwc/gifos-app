@@ -373,13 +373,15 @@
     // people(): M.6 ONE COUNT, the head count a person is shown and the people named beside it, one read of my seat's member
     // state (C++: mesh_member.inc:Seat::headCount): { n: the count, me included; ids: the page ids of the named people other than
     // me; more: the ones counted without a name here (n - 1 - ids.length); part: the count is the fold's and it is short or old
-    // (shown "25+"); deep: my first-hand view cannot cover the room }. The Core's header, People list, the Media plane and the
+    // (shown "25+"); deep: my first-hand view cannot cover the room; near: me and the members I hold first-hand, the part of
+    // the same read a decision may use (am I alone, is this room small): the fold's n is a label (G2) and never decides }. The Core's header, People list, the Media plane and the
     // Views read this and nothing else, so the count and the list can never disagree. null before my seat exists.
     function people() {
       const s = raw(); if (!s || typeof s.headCount !== 'function') return null;
       const h = s.headCount(), out = [];
       for (const x of h.named) { const pid = P(x); if (pid != null) out.push(pid); }
-      return { n: h.n, ids: out, more: Math.max(0, h.n - 1 - out.length), part: !!h.part, deep: s.cntDeep() };
+      let near = 1; for (const r of members()) if ((r.state === 'live' || r.state === 'late') && r.why !== 'named') near++;   // me and the members my seat holds first-hand (not only by the fold's word)
+      return { n: h.n, ids: out, more: Math.max(0, h.n - 1 - out.length), part: !!h.part, deep: s.cntDeep(), near };
     }
     // meetingFar(): the people in the OTHER rooms of the meeting joined to mine (SUB.4 far form, per door), as my seat's fold
     // counts them: 0 with no joined room or no fold yet. Every seat of my room reads it, not only a pipe's end.

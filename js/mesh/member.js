@@ -21,6 +21,9 @@
   const K = C_.consts;
 
   Seat.unit('mesh_member.inc', {
+    // C++: mesh_member.inc:Seat::relWord
+    relWord(x) { this.relMark.set(x, this.TICK); this.mWord(x, MW_RELOAD, this.TICK); },   // L3.11 + M.2: a reload mark holds the cell and is the member's positive word at once
+
     // C++: mesh_member.inc:Seat::heardFab
     heardFab(x) { if (this.dead) return; this.mHeardNote(x); },
 
@@ -221,8 +224,8 @@
       if (this.coord.pc !== 0) return true;
       for (const [k, v] of this.occ) if (v >= 0 && k >= 65536) return true;
       { const R = this.cntDig(); if (R.at >= 0 && dig.digFar(R) > 0) return true; }
-      if (this.state !== 3 || this.rootDig.at < 0) return false;
-      for (const d of this.s1tab.values()) if (d.at >= 0 && this.LT() - d.rx <= K.DIG_TTL && d.n + d.leased > 1) return true;   // a Section-1 report that counts more than its own seat: someone sits below that cell
+      if (this.state !== 3 || this.cntDig().at < 0) return false;
+      for (const d of this.s1tab.values()) if (d.at >= 0 && this.LT() - d.rx <= 2 * K.DIG_TTL && d.n + d.leased > 1) return true;   // the same age bound as the room fold (cntAged)   // a Section-1 report that counts more than its own seat: someone sits below that cell
       return false;
     },
 

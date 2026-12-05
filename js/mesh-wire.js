@@ -669,7 +669,7 @@
       const k = String(via);
       if (m.rh && direct === true && f.t === 'LEAVE' && f.bye && !f.rel) {
         // Its channel's close can reach the seat before the mark clears its signature: a close read as hard would heal over the cell. Its own word about its own seat, on its own channel.
-        if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relMark.set(f.id, raw.TICK);
+        if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relWord(f.id);   // the seat's reload word at once: the cell is held, the member is gone until it is back (the count drops with the tile)
         armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; ingest(g, via, direct); });
         return true;
       }
