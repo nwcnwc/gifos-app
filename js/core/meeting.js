@@ -18632,13 +18632,16 @@
     // vtalkSeen: fresh talk flags by talker. rowSdHold: row -> the deaf head (L49.3). rowSdDead: the listener's counts per row.
     // rowSdSt: per row, the listener's own marks ('arm', 'el', 'pl' the talkers it pulls now, the carried copy's last loud
     // sample, the last reading). rowMixPulls: at a talker, the pulls that stand on its mic (by the seat that asked: { row,
-    // pc, deaf }). rowMixPullSent: at the heir, the talkers it pulls now.
-    // A PULL IS STATE, NOT A STREAM: it is sent once when a talker is wanted (pull 1) and once when it is no longer wanted
-    // (pull 0), never every tick. The talker keeps its mic window open while a pull stands, and drops it at pull 0, at a
-    // stand-down (elect 0) for its row, when the deaf head it names leaves the head cell, or when the talker leaves the row.
-    const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map(), rowMixPulls = new Map(), rowMixPullSent = new Set();
+    // pc, deaf, at }). rowMixPullSent: at the heir, the talkers it pulls now (src -> when sent). rowMixPullSeen: the last
+    // pull number taken from each asker (frames reach the talker by more than one forward: an older one is dropped).
+    // A PULL IS STATE, NOT A STREAM: it is sent when a talker becomes wanted (pull 1) and when it is no longer wanted
+    // (pull 0), not every tick. The talker keeps its mic window open while a pull stands, and drops it at pull 0, at its
+    // asker's stand-down (elect 0), when the deaf head it names leaves the head cell, or when the talker leaves the row.
+    // A standing pull is said again every ROW_MIX_PULL ticks and lapses after ROW_MIX_ELECT ticks unsaid, so a lost
+    // frame or an asker that went away (a crash, a reload) neither keeps a mic open nor leaves one closed for long.
+    const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map(), rowMixPulls = new Map(), rowMixPullSent = new Map(), rowMixPullSeen = new Map();
     // var: a plan or an acting-head reading made before this step runs reads them unset (at rest), as planMeasures.
-    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixPullRow = { row: 0, pc: 0 };
+    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixPullRow = { row: 0, pc: 0 }, rowMixPullN = 0, rowDeafElect = false;
     // WHAT THE PLANE IS ASKED TO MEASURE NOW, as data: x1 (the heir: my head's own copy of the row mix, while it is that), and
     // for a Section-1 head every other row q: the copy it plays (rx: does its sound arrive), that copy's level when it is a
     // carried one (lv), and the row head's own pipe (head). The plane answers { x1, rows: [[q, { rx, lv, renew, head }]] }:
@@ -18676,7 +18679,10 @@
         if (rowMixDeaf && ROW_MIX_TTL > 0 && ROW_MIX_MS > 0) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
         rowDeaf = { pid: head };
       }
-      if (rowDeaf && !rowMixDeaf) rowDeaf = null;
+      // A verdict the listener's elect gave stands until its stand-down or until that head leaves the cell: this host's own
+      // reading (its row view's packets) is not the row mix the listener judged.
+      if (rowDeafElect && rowDeaf && String(rowDeaf.pid) !== String(head)) { rowDeafElect = false; rowDeaf = null; }
+      if (rowDeaf && !rowMixDeaf && !rowDeafElect) rowDeaf = null;
     }
     // THE ELECTION'S STATE AS DATA (debug, tests, the plane's __rowMix note): the Laws' `rowmix` fields and the listener's.
     function rowMixRecord() {
@@ -18725,29 +18731,31 @@
         // stand-in for that head. An elect with no name (an older page) keeps the row's old reading.
         const named = m.deaf != null ? String(m.deaf) : null;
         // a stand-down ends the pulls on my mic for that head (or for any head, when it names none)
-        if (m.elect === 0) for (const [by, w] of rowMixPulls) if (w.row === row && w.pc === pc && (named == null || w.deaf == null || w.deaf === named)) rowMixPulls.delete(by);
+        if (m.elect === 0) { if (m.by != null) rowMixPulls.delete(String(m.by)); else for (const [by, w] of rowMixPulls) if (w.row === row && w.pc === pc && (named == null || w.deaf == null || w.deaf === named)) rowMixPulls.delete(by); }
         if (mine) {
-          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; setRowDeaf(null); dbgRowHead('heard:level'); (0, /*()*/__M.schedReconcile)(); } return; }
+          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; rowDeafElect = false; setRowDeaf(null); dbgRowHead('heard:level'); (0, /*()*/__M.schedReconcile)(); } return; }
           const headPid = occPid({ pc: c.pc, r: c.r, i: 0 });
           if (named != null && String(headPid) !== named) { dbgRowHead('elect-stale:' + named.slice(0, 6)); return; }
-          rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0; rowMixPulls.clear();
+          rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0; rowMixPulls.clear(); rowDeafElect = true;
           if (!rowDeaf) { setRowDeaf(headPid); rowActing(c); }   // the out edge ('out:deaf') is rowActing's
           return;
         }
         if ((m.hop | 0) !== 0) return; // one hop: the listener is not a peer of the heir
-        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named;
+        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named; if (m.by != null) msg.by = String(m.by);
         for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
         return;
       }
       if (m.pull === 1 || m.pull === 0) {
-        const by = String(m.by != null ? m.by : p.id);
+        const by = String(m.by != null ? m.by : p.id), n = +m.n || 0;
         if (m.src === myId) {
-          if (m.pull === 1) { rowMixPulls.set(by, { row, pc, deaf: m.deaf != null ? String(m.deaf) : null }); rowMixPull = true; rowMixHeard = true; rowMixShipUntil = Date.now() + ROW_MIX_TTL + ROW_MIX_MS; }
+          if (n && n <= (rowMixPullSeen.get(by) || 0)) return;   // an older frame of that asker, by a slower forward
+          if (n) rowMixPullSeen.set(by, n);
+          if (m.pull === 1) { rowMixPulls.set(by, { row, pc, deaf: m.deaf != null ? String(m.deaf) : null, at: Date.now() }); rowMixPull = true; rowMixHeard = true; rowMixShipUntil = Date.now() + ROW_MIX_TTL + ROW_MIX_MS; }
           else rowMixPulls.delete(by);
           (0, /*()*/__M.schedReconcile)(); return;
         }
         if ((m.hop | 0) !== 0) return;
-        const msg = { k: 'vtalk', pull: m.pull, src: m.src, row, pc, hop: 1, by }; if (m.deaf != null) msg.deaf = String(m.deaf);
+        const msg = { k: 'vtalk', pull: m.pull, src: m.src, row, pc, hop: 1, by }; if (m.deaf != null) msg.deaf = String(m.deaf); if (n) msg.n = n;
         // src is the talker. The hop that reaches them is a peer of src, so this forward includes src.
         for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
         return;
@@ -18770,15 +18778,18 @@
       }
       // The edges between the pulls sent and the pulls wanted: send(src, true) once for a talker newly wanted (a pull starts,
       // a talker flags again, the carried copy went quiet), send(src, false) once for one no longer wanted.
+      // A standing pull is said again every ROW_MIX_PULL ticks (the talker lets it lapse after ROW_MIX_ELECT unsaid).
       function rowMixPullEdges(sent, want, send) {
-        for (const src of want) if (!sent.has(src)) { sent.add(src); send(src, true); }
-        for (const src of Array.from(sent)) if (want.indexOf(src) < 0) { sent.delete(src); send(src, false); }
+        for (const src of want) if (!sent.has(src) || now - sent.get(src) >= ROW_MIX_PULL * ROW_MIX_MS) { sent.set(src, now); send(src, true); }
+        for (const src of Array.from(sent.keys())) if (want.indexOf(src) < 0) { sent.delete(src); send(src, false); }
       }
+      // each pull frame I send carries a number that only grows (a clock reading, so a reload never restarts it)
+      const pullN = () => (rowMixPullN = Math.max(rowMixPullN + 1, now));
       for (const [src, v] of vtalkSeen) if (now - v.at > ROW_MIX_TTL) vtalkSeen.delete(src);
       const c = meshCoord(), s = meshSeat();
       // My mic window stays open while a pull on it stands (it was sent once): a pull whose head left the head cell, or
       // that names another row than mine, is over.
-      for (const [by, w] of rowMixPulls) if (!c || w.row !== c.r || w.pc !== c.pc || (w.deaf != null && String(occPid({ pc: w.pc, r: w.row, i: 0 })) !== w.deaf)) rowMixPulls.delete(by);
+      for (const [by, w] of rowMixPulls) if (!c || w.row !== c.r || w.pc !== c.pc || (w.deaf != null && String(occPid({ pc: w.pc, r: w.row, i: 0 })) !== w.deaf) || now - w.at > ROW_MIX_ELECT * ROW_MIX_MS) rowMixPulls.delete(by);
       if (rowMixPulls.size) rowMixShipUntil = Math.max(rowMixShipUntil, now + ROW_MIX_TTL + ROW_MIX_MS);
       // One 180 ms sample misses a breath inside an utterance (over a second, under the 4 s pull).
       // Refresh the flag while a recent hot sample still says this seat is talking. Silence stays silent.
@@ -18806,8 +18817,8 @@
           const want = rowMixPull && !rowMixElected && rowMixDeaf ? rowMixTalkers(c.r, c.pc, now) : [];
           rowMixPullRow = { row: c.r, pc: c.pc };
           rowMixPullEdges(rowMixPullSent, want, (src, on) => {
-            if (src === myId) { if (on) rowMixPulls.set(String(myId), { row: c.r, pc: c.pc, deaf: String(head) }); else rowMixPulls.delete(String(myId)); }
-            else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: c.r, pc: c.pc, by: myId, deaf: head }); }
+            if (src === myId) { if (on) rowMixPulls.set(String(myId), { row: c.r, pc: c.pc, deaf: String(head), at: now }); else rowMixPulls.delete(String(myId)); }
+            else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: c.r, pc: c.pc, by: myId, deaf: head, n: pullN() }); }
           });
         }
         if (rowMixDeadN >= ROW_MIX_ELECT && rowMixHeard && !rowMixElected && rowMixPull && rowMixVia() && flagged && level === 0) {
@@ -18818,11 +18829,11 @@
       }
       // A seat that no longer plays the role it pulled in (an exchange moved it) withdraws its pulls once.
       const heirNow = !!(c && s && c.i !== 0 && c.pc === 0 && s.rowHeir && s.rowHeir() === myId);
-      if (!heirNow && rowMixPullSent.size) rowMixPullEdges(rowMixPullSent, [], (src) => { if (src === myId) rowMixPulls.delete(String(myId)); else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: 0, src, row: rowMixPullRow.row, pc: rowMixPullRow.pc, by: myId }); } });
+      if (!heirNow && rowMixPullSent.size) rowMixPullEdges(rowMixPullSent, [], (src) => { if (src === myId) rowMixPulls.delete(String(myId)); else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: 0, src, row: rowMixPullRow.row, pc: rowMixPullRow.pc, by: myId, n: pullN() }); } });
       if (!(c && c.i === 0 && c.pc === 0)) for (const [key, sent] of rowSdSt) {
-        if (key.indexOf('pl') !== 0 || !(sent instanceof Set)) continue;
-        const q = +key.slice(2);
-        rowMixPullEdges(sent, [], (src) => { for (const [, p] of peers) dcSend(p, { k: 'vtalk', pull: 0, src, row: q, pc: 0, hop: 0, by: myId }); });
+        if (key.indexOf('pl') !== 0 || !(sent instanceof Map)) continue;
+        const q = +key.slice(2), n = pullN();
+        rowMixPullEdges(sent, [], (src) => { for (const [, p] of peers) dcSend(p, { k: 'vtalk', pull: 0, src, row: q, pc: 0, hop: 0, by: myId, n }); });
         rowSdSt.delete(key);
       }
       if (c && c.i === 0 && c.pc === 0) {
@@ -18852,7 +18863,7 @@
           const moved = rowSdHold.has(q) && rowSdHold.get(q) !== head;   // L49.3: the deaf head left the cell
           if (moved) dbgRowHead('sdrow-unhold:' + q + ' head moved');
           if (headLv === 1 || moved) {
-            if (rowSdHold.has(q) || rowSdSt.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was }); } }
+            if (rowSdHold.has(q) || rowSdSt.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was, by: myId }); } }
             rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdSt.delete('el' + q); rowSdSt.delete('pl' + q); rowSdSt.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound (the stand-down ends my pulls)
             if (moved) (0, /*()*/__M.schedReconcile)();
           } else if (level === 1) rowSdSt.set('arm' + q, 1);
@@ -18862,13 +18873,14 @@
           const n = quiet ? (rowSdDead.get(q) || 0) + 1 : 0;
           rowSdDead.set(q, n);
           // The elect counts on from the hold's own count, as the law's one counter does (pull at ROW_MIX_PULL, stand-in at
-          // ROW_MIX_ELECT, both from the first quiet flagged tick): the hold tick itself reads ROW_MIX_PULL below.
-          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); rowSdDead.set('e' + q, n - 1); dbgRowHead('sdrow-hold:' + q); (0, /*()*/__M.schedReconcile)(); }
+          // ROW_MIX_ELECT, both from the first quiet flagged tick): the hold tick itself reads ROW_MIX_PULL below, also on a re-hold.
+          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); rowSdDead.set('e' + q, ROW_MIX_PULL - 1); dbgRowHead('sdrow-hold:' + q); (0, /*()*/__M.schedReconcile)(); }
           // x1 at the heir is born parked, so the listener is who hears the mix die. Ask the talker for the mic now,
           // and the heir to stand in if the playing copy stays quiet.
-          if (!rowSdSt.get('pl' + q)) rowSdSt.set('pl' + q, new Set());
+          if (!rowSdSt.get('pl' + q)) rowSdSt.set('pl' + q, new Map());
           rowMixPullEdges(rowSdSt.get('pl' + q), rowMixHold(q) && !hot ? rowMixTalkers(q, 0, now) : [], (src, on) => {
-            for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: q, pc: 0, hop: 0, by: myId, deaf: head }); }
+            const n = pullN();
+            for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: q, pc: 0, hop: 0, by: myId, deaf: head, n }); }
           });
           if (rowMixHold(q) && !hot) {
             const en = (rowSdDead.get('e' + q) || 0) + 1;
