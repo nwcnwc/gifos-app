@@ -3409,9 +3409,13 @@
         memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
     }
-    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). No row is no
-    // verdict: a host beyond my pipe or section has no row here and no status (its status stops at the pipe), only its signed beat.
-    const held = (pid) => memberState(pid) !== 'gone', rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
+    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). A host beyond
+    // my pipe or section has a row through the fold that counts the room (LAW M.5, why 'named') while the fold names everyone it counts;
+    // no row (a door past K_NAMED, an older page) is no verdict: only its newest signed claim speaks for it (admCredit).
+    // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
+    // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
+    // and the fold's own lists speak for it. Its gone row is a death all the same (rowGone, memberDeaths).
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -11096,6 +11100,7 @@
         if (now - at <= 60000) continue;
         if (silent && now - (meshGoneNamedAt.get(pid) || at) <= 60000) continue;
         meshGone.delete(pid); meshGoneTick.delete(pid); meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid);
+        { const t = admTombTs.get(pid); if (t !== undefined) { admTombTs.delete(pid); const p = admTs.get(pid); if (p === undefined || t > p) admTs.set(pid, t); } }   // HOSTGONE: a claim signed before the death and refused under the tombstone stays spent
       }
     }
     function departSweep(s) {
@@ -12712,10 +12717,27 @@
     // stamp is gone, and K never leaves this device (the old scheme put K
     // itself in the socket URL).
     let admKeys = null;              // { priv, pub, pubB64, verifier } — set on sign-in / load
-    const admSeen = new Map();       // pid -> last time a frame from them VERIFIED as admin
+    // PRESENCE IS A NEW SIGNATURE (HOSTGONE). Every member re-gossips the admin's signed table on every beat, so the arrival of a
+    // copy proves nothing about the signer: a host killed with no goodbye stayed "present" for the table's whole 300 s replay
+    // window at every guest whose Seat held no row for it. A claim credits presence only when it is NEWER (by its own signed ts)
+    // than every claim of that admin credited before; the signer's clock orders its own claims and is never compared with mine.
+    // The admin re-signs once a signing period (refreshModSig), so presence lasts one period and a quarter from the arrival of
+    // its newest claim, unless the Seat says that member is gone (rowGone: first-hand, or the fold that counts the room, LAW M.5).
+    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS,   // the admin's re-signing period (the freshness bucket of its signed table)
+      admSeen = new Map(), admTs = new Map(),   // pid -> when its newest claim arrived; pid -> that claim's signed ts (kept past a death verdict, at most 512)
+      admTombTs = new Map(),   // pid -> the newest claim refused under its tombstone: it becomes admTs when the tombstone expires (no proof of life came), so its replay credits nothing
+      admCredit = (o) => {
+        if (!o || !o.by) return;
+        const ts = +o.ts || 0;
+        if (!notTomb(o.by)) { const t = admTombTs.get(o.by); if (t === undefined || ts > t) { admTombTs.delete(o.by); admTombTs.set(o.by, ts); if (admTombTs.size > 512) admTombTs.delete(admTombTs.keys().next().value); } return; }
+        admTombTs.delete(o.by);   // the tombstone was lifted by a proof of life: what it refused is no evidence either way
+        const prev = admTs.get(o.by);
+        if (prev !== undefined && ts <= prev) return;   // a copy of a claim already credited, or an older one: no proof of life
+        admTs.delete(o.by); admTs.set(o.by, ts); if (admTs.size > 512) admTs.delete(admTs.keys().next().value);
+        admSeen.set(o.by, Date.now());
+      };
     function admSeenLive(pid, seenAt, now) {
-      const age = now - seenAt;
-      return age < 30000 && !rowGone(pid);   // a signed proof under 30 s is presence unless the Seat says that member is gone
+      return now - seenAt < MOD_SIGN_MS + MOD_SIGN_MS / 4 && !rowGone(pid);   // the newest claim within one signing period and a quarter, unless the Seat says gone
     }
     const adminsNow = () => {
       const now = Date.now(), out = [];
@@ -12979,7 +13001,7 @@
       // 2-minute bucket. myId is part of the fingerprint so the first beat
       // after identity arrives re-mints.
       if (!admKeys || !hasAdminRoom() || !myId) return;
-      const src = JSON.stringify(modTable) + '|' + myId + '|' + Math.floor(Date.now() / 120000);
+      const src = JSON.stringify(modTable) + '|' + myId + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
       if (src === modSigSrc) return modSigP;
       modSigSrc = src;
       modSigP = admSigned('mod', { mod: modTable }).then((w) => { modSigW = w; return w; });
@@ -13098,7 +13120,7 @@
       const key = named ? '' : String(msg.modw.pub) + '|' + String(msg.modw.sig) + '|' + String(msg.modw.sp);
       const seen = named || modVer.get(key);
       if (seen) {
-        if (Math.abs(Date.now() - (+seen.ts || 0)) <= 300000 && seen.by && notTomb(seen.by)) admSeen.set(seen.by, Date.now());
+        if (Math.abs(Date.now() - (+seen.ts || 0)) <= 300000) admCredit(seen);   // inside admVerify's window; a copy already credited proves nothing
         return;
       }
       admVerify(msg.modw, 'mod').then((o) => {
@@ -13119,7 +13141,7 @@
         // (a guest stares at a hostless room with no countdown). notTomb is
         // the one proof-of-life law: a post-verdict status or live connection
         // lifts the tombstone, and only then does presence credit again.
-        if (o.by && notTomb(o.by)) admSeen.set(o.by, Date.now());
+        admCredit(o);
         if (o.ts > modWSeenTs) { modWSeen = msg.modw; modWSeenTs = o.ts; }
         mergeMod(o.mod);
         if (newlyAdmin) {
