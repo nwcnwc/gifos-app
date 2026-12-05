@@ -543,7 +543,7 @@
       if (this.coord.pc !== 0) {
         const oc = this.ownerCoord(); const fromOwner = this.coord.i === 0 && !!oc && ckey(oc) === pk, fromHead = this.coord.i !== 0 && pk === ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 });   // L2
         if (fromOwner || fromHead) { this.bkId = m.bkId; this.bkCk = m.bkCk; this.sbId = m.u3Id; this.sbCk = m.u3Ck; }
-        if (fromHead) { this.headAckAt = TICK; this.headEver = true; this.headE1Dn = m.e1dn; this.headE1At = m.e1At; if (m.dgPub.at >= 0) { this.u2RowDig = dig.cloneDig(m.dgPub); this.u2RowDig.rx = this.LT() - this.u2RowDig.ag; } }   // L48: held with its age, so the copy over E2 ages on
+        if (fromHead) { this.headAckAt = TICK; this.headEver = true; this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.l292Take(m); if (m.dgPub.at >= 0) { this.u2RowDig = dig.cloneDig(m.dgPub); this.u2RowDig.rx = this.LT() - this.u2RowDig.ag; } }   // L48: held with its age, so the copy over E2 ages on
       }
       if (m.coord.pc === 0) { this.setOcc(pk, pid); this.liveMark(pk); this.noteS1(pk); }   // FIRST-HAND
       if (this.pendYBy === pid && TICK - this.pendYAt <= 8 && this.hasCoord && this.state === 3 && this.pendYCk === ckey(this.coord) && this.arbOk(pid)) {
@@ -613,6 +613,7 @@
           if (ok2 === ckey(this.coord) || (o2 >= 0 && !this.translost.has(ok2) && (this.firstHandLive(ok2) || this.f.fabricLinkState(id, o2) === E.LS_OPEN))) { a.e1dn = true; a.oCk = ok2; a.owner = (ok2 === ckey(this.coord)) ? id : o2; }
           else if (ok2 !== ckey(this.coord) && ((this.translost.has(ok2) && this.tlHard.has(ok2) && this.tlHard.get(ok2) && this.translostConfirmed(ok2)) || (o2 < 0 && this.memo.has(ok2) && TICK - this.memo.get(ok2).at <= K.LEASE_T))) { a.hard = true; a.oCk = ok2; a.owner = (o2 >= 0) ? o2 : ins(this.memo, ok2, () => state.newStruct('Memo')).id; this.trace('HARD-ANS', id, oc2, 'to=%d o2=%d tl=%d memo=%d', m.id, o2, this.translost.has(ok2) ? 1 : 0, this.memo.has(ok2) ? 1 : 0); }   // memo[ok2]: inserts a default Memo when the hard loss came by the transport arm
           else if (ok2 !== ckey(this.coord) && o2 < 0 && this.byeAt.has(ok2) && TICK - this.byeAt.get(ok2) <= K.LEASE_T) { a.hard = true; a.oCk = ok2; a.owner = this.byeId.has(ok2) ? this.byeId.get(ok2) : -1; this.trace('BYE-REPORT', id, oc2, 'to=%d', m.id); }
+          else if (ok2 !== ckey(this.coord) && o2 < 0 && this.cellGoneRec(ok2) !== undefined) { a.hard = true; a.oCk = ok2; a.owner = this.cellGoneRec(ok2); this.trace('L2.9.1-STAND', id, oc2, 'to=%d owner=%d', m.id, a.owner); }   // L2.9.1: my word on the owner cell stands while it stays empty in my view and I hold my own record of emptying it (C++: onU2)
         }
       }   // L1.4 (I10): ...and its GOODBYE, the same way
       if (m.e1dn) { const oc4 = roles.ownerOf(row); const ok4 = oc4 ? ckey(oc4) : 0; const memo4 = (ok4 && this.memo.has(ok4)) ? 1 : 0, conf4 = (ok4 && this.translostConfirmed(ok4)) ? 1 : 0, tlh4 = (ok4 && this.tlHard.has(ok4) && this.tlHard.get(ok4)) ? 1 : 0, tl4 = (ok4 && this.translost.has(ok4)) ? 1 : 0;   // the arguments in the order the C++ binary runs them (right to left: translostConfirmed may drop the loss before tl is read)
@@ -697,7 +698,7 @@
         return;
       }
       if (m.tag === 1) { if (this.hasCoord && this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && this.occGet(ckey(m.coord)) === m.id) { this.hdE2Dn = m.e1dn; this.hdE2Id = m.id; } return; }   // L2.8
-      if (this.hasCoord && this.coord.pc !== 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && m.coord.i === 0 && this.occGet(ckey(m.coord)) === m.id) { this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.up2Tick(); }   // L2.7
+      if (this.hasCoord && this.coord.pc !== 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && m.coord.i === 0 && this.occGet(ckey(m.coord)) === m.id) { this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.l292Take(m); this.up2Tick(); }   // L2.7
     },
 
     // C++: mesh_seat.inc:Seat::byeRelay
