@@ -171,6 +171,7 @@
       "currentAppHelpMd": { get: function () { return currentAppHelpMd; }, enumerable: true, configurable: true },
       "dbgMeterAsked": { get: function () { return dbgMeterAsked; }, enumerable: true, configurable: true },
       "dbgMeterKit": { get: function () { return dbgMeterKit; }, set: function (v) { dbgMeterKit = v; }, enumerable: true, configurable: true },
+      "dbgRowHead": { get: function () { return dbgRowHead; }, enumerable: true, configurable: true },
       "dcSend": { get: function () { return dcSend; }, enumerable: true, configurable: true },
       "demand": { get: function () { return demand; }, enumerable: true, configurable: true },
       "digLists": { get: function () { return digLists; }, enumerable: true, configurable: true },
@@ -389,7 +390,11 @@
       "rowFaceDark": { get: function () { return rowFaceDark; }, enumerable: true, configurable: true },
       "rowHeadPid": { get: function () { return rowHeadPid; }, enumerable: true, configurable: true },
       "rowMates": { get: function () { return rowMates; }, enumerable: true, configurable: true },
-      "rowMixTalkAt": { get: function () { return rowMixTalkAt; }, set: function (v) { rowMixTalkAt = v; }, enumerable: true, configurable: true },
+      "rowMixAsks": { get: function () { return rowMixAsks; }, enumerable: true, configurable: true },
+      "rowMixOpen": { get: function () { return rowMixOpen; }, enumerable: true, configurable: true },
+      "rowMixRecord": { get: function () { return rowMixRecord; }, enumerable: true, configurable: true },
+      "rowMixVia": { get: function () { return rowMixVia; }, enumerable: true, configurable: true },
+      "rowSdSt": { get: function () { return rowSdSt; }, enumerable: true, configurable: true },
       "runApp": { get: function () { return runApp; }, enumerable: true, configurable: true },
       "runChoices": { get: function () { return runChoices; }, enumerable: true, configurable: true },
       "runLinkTarget": { get: function () { return runLinkTarget; }, enumerable: true, configurable: true },
@@ -7917,6 +7922,7 @@
         for (const slot of ['sdm', 'sub', 'sgs']) d[slot] = { source: owed.get(to).has(slot) ? 'duty' : 'none', kind: slot === 'sgs' ? 'video' : 'av', park: owed.get(to).has(slot) ? (leased ? 'leased' : rests(slot) ? 'rest' : null) : null };
         return [to, d];
       });
+      plan.rowmix = rowMixSlot();   // L49's outcome (the election's), as data
       planNote(plan);
       // My avatar still follows my blur: sendAvatarTo sends again only when the picture or the level changed.
       for (const p of peers.values()) { try { sendAvatarTo(p); } catch (e) {} }
@@ -8108,6 +8114,8 @@
     var planMeasures = {};   // var, as planLast
     function planMeasured(kind, m) {
       planMeasures[kind] = m;
+      // 'rowmix': one sample of the copies L49 asked about (rowMixAsks). The election steps on it, here in the core.
+      if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else { rowMixFull = true; rowMixStep(m); } return; }
       if (kind !== 'owed' || !Array.isArray(m)) return;
       const t = owedTick(); owedAt.report = t;
       for (const r of m) if (r && r[2]) {
@@ -8219,23 +8227,28 @@
       c = c || meshCoord(); if (!c) return null;
       const s = meshSeat(), head = occPid({ pc: c.pc, r: c.r, i: 0 });
       if (c.i === 0 || !s || !s.rowHeir) return head;
-      const m = planMeasures.row, deaf = !!(m && m.deafOut != null && head != null && String(m.deafOut) === String(head));
+      const deaf = !!(rowDeaf && head != null && String(rowDeaf.pid) === String(head));   // L49's verdict (the election, below)
       return (s.headOutView || deaf) ? (s.rowHeir() || head) : head;
     }
     // ITS EDGES AND THE FAIL-BACK HOLD (L2.7, both planes): the out edge (gone, mute, or L49's deaf verdict) and the back
     // edge are noticed here once each; the plane gets the edge as an act (rowEdge: its dark rail, debug log, re-sweep). On
     // the back edge the heir keeps acting for MOS_SETTLE + 2 s, so its copy stays on while the row fails back (law, not
     // plane: a Node heir and a browser heir hold alike).
-    var rowAct = { wasOut: false, holdUntil: 0 };
+    // L2.7.1: the out edge darkens a copy of the out head's mix only; a copy the acting head already sends me is the path.
+    // A heir that heals into the head cell keeps its stand-in copies (x2) for the same fail-back hold, so the rows that took
+    // them stay fed until its direct copies flow.
+    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0 };
     function rowActing(c) {
       const a = actingHead(c);
-      if (!c || c.i === 0) { rowAct.wasOut = false; return a; }
+      if (!c || c.i === 0) { if (c && rowAct.wasOut && rowAct.actMe) rowAct.healUntil = Date.now() + GifOS.timings.MOS_SETTLE + 2000; rowAct.wasOut = false; rowAct.actMe = false; return a; }
       const head = occPid({ pc: c.pc, r: c.r, i: 0 }), out = a !== head, now = Date.now();
+      if (out) rowAct.actMe = a === myId;
       if (out && !rowAct.wasOut) {
-        const s = meshSeat(), m = planMeasures.row;
-        const why = s && s.headGoneView ? 'out:gone' : m && m.deafOut != null && String(m.deafOut) === String(head) ? 'out:deaf' : 'out:mute';
+        const s = meshSeat();
+        const why = s && s.headGoneView ? 'out:gone' : rowDeaf && String(rowDeaf.pid) === String(head) ? 'out:deaf' : 'out:mute';
         if (typeof clog === 'function') clog('row-head ' + why + ' ' + String(head).slice(0, 6) + ' acting ' + String(a).slice(0, 6));
-        rowAct.wasOut = out; (0, /*()*/__M.rowEdge)(why);
+        const cur = mosIn.get('sdm'), keep = !!(cur && cur.via === a && !(cur.meta && cur.meta.src && cur.meta.src !== a));
+        rowAct.wasOut = out; (0, /*()*/__M.rowEdge)(why, keep);
       } else if (!out && rowAct.wasOut) {
         if (typeof clog === 'function') clog('row-head back ' + String(head).slice(0, 6));
         rowAct.holdUntil = now + GifOS.timings.MOS_SETTLE + 2000; rowAct.wasOut = out; (0, /*()*/__M.rowEdge)('back');
@@ -16487,7 +16500,7 @@
           (0, /*()*/__V.paintTxMark)();
           // not gossiped onward (see chat): a caption line is one flood
         } else if (capChosen(m.m)) (0, /*()*/__V.showCaption)(m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
-      } else if (m.k === 'vtalk') { if (window.__rowMixOn) window.__rowMixOn(p, m);
+      } else if (m.k === 'vtalk') { rowMixOnVtalk(p, m);
       } else if (m.k === 'pres') { if (typeof pipeResAsk === 'function') pipeResAsk(p, m);   // SUB.7: a row-mate's pipe or standby: keep its send back down reserved
       } else if (m.k === 'sig') {
         // Pair-local signaling on the pair's own DataChannel (see sendSig,
@@ -18534,6 +18547,259 @@
       mosStandby.delete(rk);
       (0, /*()*/__M.unbindClaim)(rk, c);
     }
+    yield 2215;
+    // L49's verdict (actingHead reads it): the head whose row mix this seat holds deaf, or nobody.
+    function setRowDeaf(pid) { rowDeaf = pid == null ? null : { pid }; }
+    yield 2219;
+    // L49: the mix's sound is not arriving. A live head still sends picture bytes, so heard:feed must not clear this out.
+    var rowMixDeaf = false;
+    yield 2221;
+    // A carrier whose target just moved up to its row's head cell keeps handing it the row's product (L28 at both ends), so the
+    // new head's view does not go dark between the carried copy and the direct one.
+    function x2Target(cell) {
+      const pid = occPid(cell), now = Date.now(), ck = net.topo.ckey(cell);
+      if (pid) { rowX2To = { pid, ck, at: now }; return pid; }
+      const kept = x2Kept(ck, now); if (!kept) return null;
+      const s = meshSeat(); if (s && s.keepAdd) s.keepAdd(kept, 16);
+      return kept;
+    }
+    // The remembered carrier target for cell key ck, still connected, or null (read only: x2Target and rowMixViaPeek).
+    function x2Kept(ck, now) {
+      if (!rowX2To || rowX2To.ck !== ck || now - rowX2To.at > GifOS.timings.X2_KEEP_MS) return null;
+      const p = peers.get(rowX2To.pid); return p && p.connected ? rowX2To.pid : null;
+    }
+    const dbgRowHead = (e) => { const l = (window.__rowViewLog = window.__rowViewLog || []); l.push({ t: Date.now(), e }); if (l.length > 100) l.shift(); };
+    // ---- L49 THE ROW-MIX ELECTION: a law of the media plan, decided here in the Core ---------------------------------
+    // One tick is ROW_MIX_MS (500 ms). The seat that PLAYS a row mix (a Section-1 head) counts while that
+    // mix's SOUND IS NOT ARRIVING though its picture is (packets, never a level), after it has arrived, and a seat in the
+    // row flags its own mic on a path that does not go through the row head. A quiet mix arrives all the same (a live mixer
+    // sends 50 packets a second of silence), so a quiet row, a pause or a short word is never a dead head. The heir's x1
+    // copy of the same product is born parked: no picture, so nothing to judge. 8 ticks: the listener asks the talker to
+    // ship the mic, audio only. 16 ticks: the heir stands in. Section 1 only.
+    // THE SPLIT: the Media plane measures and nothing more (does this copy's sound arrive, how loud is a carried copy), every
+    // ROW_MIX_MS, for the copies rowMixAsks names, and reports them as data (planMeasured 'rowmix'). Every count, hold, pull,
+    // elect, verdict and frame is decided here, so a page and any other host decide alike; the plan carries the outcome
+    // (outboundPlan().rowmix) and the plane ships what the plan says.
+    const ROW_MIX_MS = GifOS.timings.ROW_MIX_MS, ROW_MIX_PULL = GifOS.timings.ROW_MIX_PULL, ROW_MIX_ELECT = GifOS.timings.ROW_MIX_ELECT, ROW_MIX_TTL = GifOS.timings.ROW_MIX_TTL,
+      ROW_MIX_TALK = GifOS.timings.ROW_MIX_TALK,   // a breath inside one utterance, shorter than the pull window
+      ROW_MIX_LOUD = 5;   // a carried copy at this level holds a voice (the listener: never used to judge a head)
+    // vtalkSeen: fresh talk flags by talker. rowSdHold: row -> the deaf head (L49.3). rowSdDead: the listener's counts per row.
+    // rowSdSt: per row, the listener's own marks ('arm', 'el', the carried copy's last loud sample, the last reading).
+    const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map();
+    // var: a plan or an acting-head reading made before this step runs reads them unset (at rest), as planMeasures.
+    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixFull = false;
+    // WHAT THE PLANE IS ASKED TO MEASURE NOW, as data: x1 (the heir: my head's own copy of the row mix, while it is that), and
+    // for a Section-1 head every other row q: the copy it plays (rx: does its sound arrive), that copy's level when it is a
+    // carried one (lv), and the row head's own pipe (head). The plane answers { x1, rows: [[q, { rx, lv, renew, head }]] }:
+    // 1 arrives, 0 the picture comes and the sound does not, -1 nothing to judge; renew: the level meter sits on a new track.
+    function rowMixAsks() {
+      const c = meshCoord(), s = meshSeat(), asks = { x1: false, rows: [] };
+      if (c && s && c.i !== 0 && c.pc === 0 && s.rowHeir && s.rowHeir() === myId) {
+        const head = occPid({ pc: c.pc, r: c.r, i: 0 }), x1 = mosIn.get('x1');
+        asks.x1 = !!(x1 && !x1.deadAt && x1.via === head && x1.stream);
+      }
+      if (c && c.i === 0 && c.pc === 0) {
+        for (let q = 0; q < SCALE.C; q++) {
+          if (q === c.r) continue;
+          const f = mosIn.get('sdrow:' + q), head = occPid({ pc: 0, r: q, i: 0 });
+          asks.rows.push([q, { carried: !!(f && f.stream && (!head || f.via !== head)) }]);
+        }
+      }
+      return asks;
+    }
+    // A HOST WHOSE PLANE MEASURES ONLY ITS ROW VIEW (the Node port: no talk flags, no level meter): it reports { sdm } for
+    // the head's own copy of my row view, and the verdict is the count alone: armed once the sound has arrived,
+    // ROW_MIX_PULL samples with the picture still moving and the sound still name the head deaf and open the mic window.
+    function rowMixStepSdm(level, measured) {
+      const c = meshCoord(), now = Date.now();
+      if (!measured || !c || c.i === 0) {
+        rowMixDeadN = 0;
+        if (c && c.i === 0 && (rowMixDeaf || rowDeaf)) { rowMixDeaf = false; rowDeaf = null; }
+        return;
+      }
+      const head = occPid({ pc: c.pc, r: c.r, i: 0 });
+      if (level === 1) { rowMixArmed = true; rowMixDeaf = false; rowMixDeadN = 0; }
+      else if (rowMixArmed && level === 0) { rowMixDeadN++; rowMixDeaf = true; }
+      else rowMixDeadN = 0;
+      if (ROW_MIX_PULL > 0 && rowMixDeadN >= ROW_MIX_PULL && head) {
+        if (rowMixDeaf && ROW_MIX_TTL > 0 && ROW_MIX_MS > 0) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
+        rowDeaf = { pid: head };
+      }
+      if (rowDeaf && !rowMixDeaf) rowDeaf = null;
+    }
+    // THE ELECTION'S STATE AS DATA (debug, tests, the plane's __rowMix note): the Laws' `rowmix` fields and the listener's.
+    function rowMixRecord() {
+      const rx = {}, hot = [];
+      for (let q = 0; q < SCALE.C; q++) { const v = rowSdSt.get('rx' + q); if (typeof v === 'number') rx[q] = v; if (rowSdSt.get('hot' + q)) hot.push(q); }
+      return { dead: rowMixDeadN, pulls: rowMixPull ? 1 : 0, heard: rowMixHeard ? 1 : 0, elected: rowMixElected ? 1 : 0, deaf: rowMixDeaf ? 1 : 0, ship: rowMixShipUntil > Date.now() ? 1 : 0,
+        hold: Array.from(rowSdHold.keys()), arm: rowMixArmed ? 1 : 0, why: rowMixWhy, rx, hot, deafOut: rowDeaf ? String(rowDeaf.pid) : null, shipVia: rowMixLast ? String(rowMixLast) : '' };
+    }
+    // THE PLAN'S L49 SLOT (outboundPlan().rowmix), the outcome as data: deaf, the head whose row mix this seat holds deaf (its
+    // heir acts for the row); ship, the carrier my own mic rides to while a pull is open ('ra'); hold, the rows whose mix a
+    // Section-1 head holds deaf (it plays a carried copy). At rest: { deaf: null, ship: null, hold: [] }.
+    function rowMixSlot() {
+      try {
+        const via = rowMixOpen() ? rowMixViaPeek() : null, hold = [];
+        for (const q of rowSdHold.keys()) if (rowMixHold(q)) hold.push(q);
+        return { deaf: rowDeaf ? String(rowDeaf.pid) : null, ship: via ? String(via) : null, hold: hold.sort((a, b) => a - b) };
+      } catch (e) { return { deaf: null, ship: null, hold: [] }; }   // a plan made before the seat's helpers exist: at rest
+    }
+    yield 2235;
+    function rowMixFresh(row, pc) {
+      const now = Date.now();
+      for (const v of vtalkSeen.values()) { if (v.row === row && v.pc === pc && now - v.at <= ROW_MIX_TTL) return true; }
+      return false;
+    }
+    // L49.3: the hold is the deaf head's, not the row's. It names the seat whose own pipe proved its sound gone; when another
+    // seat holds that head cell (a tier or load-guard exchange moved the deaf head out, L4.3 / L29.5), the hold is over: the
+    // new head's copy is the path, and a carried copy of the old head's mix is none (tl fix3 / base1: 46-48 s deaf).
+    function rowMixHold(q) { const h = rowSdHold.get(q); return h != null && h === occPid({ pc: 0, r: q, i: 0 }); }
+    function rowMixVia() {
+      const c = meshCoord(); if (!c || c.pc !== 0) return null;
+      const dest = (c.i === c.r) ? 0 : c.i;
+      return x2Target({ pc: 0, r: dest, i: c.i });
+    }
+    yield 2239;
+    function rowMixOnVtalk(p, m) {
+      if (!rowMixFull) return;   // a host whose plane cannot measure the copies (rowMixStepSdm) takes no part in flags, pulls or elects
+      if (!p || !m || m.row == null) return;
+      const row = m.row | 0, pc = m.pc | 0, head = occPid({ pc, r: row, i: 0 });
+      if (p.id === head) return;
+      if (m.elect === 1 || m.elect === 0) {
+        const c = meshCoord(), s = meshSeat();
+        const mine = c && s && c.pc === pc && c.r === row && s.rowHeir && s.rowHeir() === myId;
+        // L49.3: an elect names the deaf head (deaf). It is that head's: when another seat holds the head cell now (an exchange
+        // moved the deaf head out, maybe into my heir column), it is stale and stands nobody in; its stand-down ends only a
+        // stand-in for that head. An elect with no name (an older page) keeps the row's old reading.
+        const named = m.deaf != null ? String(m.deaf) : null;
+        if (mine) {
+          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; setRowDeaf(null); dbgRowHead('heard:level'); (0, /*()*/__M.schedReconcile)(); } return; }
+          const headPid = occPid({ pc: c.pc, r: c.r, i: 0 });
+          if (named != null && String(headPid) !== named) { dbgRowHead('elect-stale:' + named.slice(0, 6)); return; }
+          rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0;
+          if (!rowDeaf) { setRowDeaf(headPid); rowActing(c); }   // the out edge ('out:deaf') is rowActing's
+          return;
+        }
+        if ((m.hop | 0) !== 0) return; // one hop: the listener is not a peer of the heir
+        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named;
+        for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
+        return;
+      }
+      if (m.pull === 1) {
+        if (m.src === myId) { rowMixPull = true; rowMixHeard = true; rowMixShipUntil = Date.now() + ROW_MIX_TTL + ROW_MIX_MS; (0, /*()*/__M.schedReconcile)(); return; }
+        if ((m.hop | 0) !== 0) return;
+        const msg = { k: 'vtalk', pull: 1, src: m.src, row, pc, hop: 1 };
+        // src is the talker. The hop that reaches them is a peer of src, so this forward includes src.
+        for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
+        return;
+      }
+      if (m.src == null || m.src === head) return;
+      const hop = m.hop === 0 ? 0 : 1, src = String(m.src);
+      vtalkSeen.set(src, { at: Date.now(), hop, via: p.id, row, pc });
+      if (hop !== 0) return;
+      const msg = { k: 'vtalk', on: 1, src, hop: 1, row, pc };
+      for (const [id, q] of peers) { if (id === head || id === src || id === p.id) continue; dcSend(q, msg); }
+    }
+    yield 2242;
+    function rowMixStep(m) {
+      const now = Date.now(), rows = new Map((m && m.rows) || []);
+      for (const [src, v] of vtalkSeen) if (now - v.at > ROW_MIX_TTL) vtalkSeen.delete(src);
+      const c = meshCoord(), s = meshSeat();
+      // One 180 ms sample misses a breath inside an utterance (over a second, under the 4 s pull).
+      // Refresh the flag while a recent hot sample still says this seat is talking. Silence stays silent.
+      if (c && (speakingOf.get('me') || (rowMixTalkAt && now - rowMixTalkAt <= ROW_MIX_TALK))) {
+        const head = occPid({ pc: c.pc, r: c.r, i: 0 });
+        vtalkSeen.set(myId, { at: now, hop: 0, via: myId, row: c.r, pc: c.pc });
+        const msg = { k: 'vtalk', on: 1, src: myId, hop: 0, row: c.r, pc: c.pc };
+        for (const [id, p] of peers) { if (id === head) continue; dcSend(p, msg); }
+      }
+      if (c && s && c.i !== 0 && c.pc === 0 && s.rowHeir && s.rowHeir() === myId) {
+        const head = occPid({ pc: c.pc, r: c.r, i: 0 });
+        const x1 = mosIn.get('x1');
+        const level = (x1 && !x1.deadAt && x1.via === head && x1.stream) ? (m ? m.x1 : -1) : -1;   // 1 arrives, 0 the picture comes and the sound does not, -1 nothing to judge
+        const flagged = rowMixFresh(c.r, c.pc);
+        rowMixWhy = (x1 ? (x1.deadAt ? 'xdead' : (x1.via === head ? 'xhead' : 'xvia')) : 'nox1') + ' rx=' + level + (rowMixArmed ? ' arm' : ' warm') + (flagged ? ' flag' : ' noflag');
+        if (level === 1) rowMixArmed = true; // a mix that has arrived: its sound stopping later is this fault, not "not connected yet"
+        if (level === 1) { rowMixDeaf = false; rowMixDeadN = 0; }
+        else if (rowMixArmed && level === 0 && flagged) { rowMixDeadN++; rowMixDeaf = true; }
+        else rowMixDeadN = 0;
+        if (rowMixDeadN >= ROW_MIX_PULL && !rowMixPull) {
+          const via = rowMixVia();
+          if (via) { rowMixPull = true; rowMixHeard = true; dbgRowHead('pull'); (0, /*()*/__M.schedReconcile)(); }
+        }
+        if (rowMixPull && !rowMixElected && rowMixDeaf) {
+          let n = 0;
+          for (const [src, v] of vtalkSeen) {
+            if (v.pc !== c.pc || v.row !== c.r || now - v.at > ROW_MIX_TTL) continue;
+            if (n >= 2) break; n++;
+            if (src === myId) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
+            else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: 1, src, row: c.r, pc: c.pc }); }
+          }
+        }
+        if (rowMixDeadN >= ROW_MIX_ELECT && rowMixHeard && !rowMixElected && rowMixPull && rowMixVia() && flagged && level === 0) {
+          rowMixElected = true; rowMixShipUntil = 0;
+          setRowDeaf(head); rowActing(c);   // the out edge ('out:deaf') is rowActing's
+        }
+        if (rowDeaf && !rowMixDeaf) { setRowDeaf(null); dbgRowHead('heard:level'); rowActing(c); }
+      }
+      if (c && c.i === 0 && c.pc === 0) {
+        const nC = SCALE.C;
+        for (let q = 0; q < nC; q++) {
+          if (q === c.r) continue;
+          const f = mosIn.get('sdrow:' + q);
+          const mq = rows.get(q) || { rx: -1, lv: null, renew: false, head: -1 };
+          const level = (f && f.stream) ? mq.rx : -1;
+          const head = occPid({ pc: 0, r: q, i: 0 });
+          // A CARRIED COPY'S PACKETS ARE NOT ITS SOUND. Arrival is evidence on the mixer's own pipe only: a seat that
+          // carries a copy encodes what it received, silence included, so the copy of a stopped mix arrives at 50
+          // packets a second with nothing in it. Read as "arrives", it ended the pull, dropped the pulled mic and
+          // never asked the heir, and the row was silent to this seat until it failed back. Whether a carried copy
+          // holds the row's voice is its level, kept for one breath. That is asked only under a hold (the head's own
+          // pipe proved its sound gone) while a talker flags, so a quiet row is still never a dead head.
+          const carried = !!(f && f.stream && (!head || f.via !== head));   // no head known: whatever plays is not the head's own pipe
+          const cs = rowSdSt.get('c' + q) || {}; rowSdSt.set('c' + q, cs);
+          if (carried) {
+            const lv = mq.lv == null ? -1 : mq.lv;
+            if (mq.renew) cs.hotAt = 0;   // the meter sits on another track now: its last loud sample was the old copy's
+            if (lv >= ROW_MIX_LOUD) cs.hotAt = now;
+          }
+          const hot = level === 1 && (!carried || (!!cs.hotAt && now - cs.hotAt <= ROW_MIX_TALK));
+          rowSdSt.set('rx' + q, level); rowSdSt.set('hot' + q, hot);
+          const headLv = mq.head;
+          const moved = rowSdHold.has(q) && rowSdHold.get(q) !== head;   // L49.3: the deaf head left the cell
+          if (moved) dbgRowHead('sdrow-unhold:' + q + ' head moved');
+          if (headLv === 1 || moved) {
+            if (rowSdHold.has(q) || rowSdSt.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was }); } }
+            rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdSt.delete('el' + q); rowSdSt.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound
+            if (moved) (0, /*()*/__M.schedReconcile)();
+          } else if (level === 1) rowSdSt.set('arm' + q, 1);
+          const armed = rowSdSt.get('arm' + q) === 1;
+          // level 0 holds the picture still arriving: the head's renderer is running. A freeze stops it, and that is not this pull.
+          const quiet = armed && level === 0 && rowMixFresh(q, 0) && f && f.via === head;
+          const n = quiet ? (rowSdDead.get(q) || 0) + 1 : 0;
+          rowSdDead.set(q, n);
+          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); dbgRowHead('sdrow-hold:' + q); (0, /*()*/__M.schedReconcile)(); }
+          // x1 at the heir is born parked, so the listener is who hears the mix die. Ask the talker for the mic now,
+          // and the heir to stand in if the playing copy stays quiet.
+          if (rowMixHold(q) && !hot) {
+            let pn = 0;
+            for (const [src, v] of vtalkSeen) {
+              if (v.pc !== 0 || v.row !== q || now - v.at > ROW_MIX_TTL) continue;
+              if (pn >= 2) break; pn++;
+              for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', pull: 1, src, row: q, pc: 0, hop: 0 }); }
+            }
+            const en = (rowSdDead.get('e' + q) || 0) + 1;
+            rowSdDead.set('e' + q, en);
+            if (en >= ROW_MIX_ELECT && now - (rowSdSt.get('el' + q) || 0) > 2000) {
+              rowSdSt.set('el' + q, now);
+              for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 1, row: q, pc: 0, hop: 0, deaf: head }); }
+              dbgRowHead('ask-elect:' + q);
+            }
+          }
+        }
+      }
+      rowMixLast = rowMixVia();   // the carrier stamp, once a tick (x2Target: the kept target, the seat's keepAdd)
+    }
     yield 2247;
     function mosResolve(key, meta, from) {
       const c = meshCoord();
@@ -18551,7 +18817,7 @@
         if (meta && meta.col != null) return iAmHead ? 'sub:' + meta.col : null;
         return iAmHead ? 'sub:' + c.i : 'subraw'; // my own down-child's product (a head is column 0)
       }
-      if (key === 'x1') return iAmHead ? null : 'x1';
+      if (key === 'x1') { if (iAmHead) return null; const ah = actingHead(c); return ah == null || String(from) === String(ah) ? 'x1' : null; } // my acting head's product (L2.7.2): an x1 from a seat that no longer heads my row is not it
       if (key === 'x2' && iAmHead) return !BROADCAST && meta && meta.row != null && meta.row !== c.r ? 'sdrow:' + meta.row : null; // a head (an heir standing in, or a mate just moved into the head's cell) uses the other rows' products its column still carries, until the direct copy lands
       // x2 is per-origin-row now (W7): one carrier delivers several rows'
       // products through the same column, so the slots must not collide.
@@ -18999,8 +19265,13 @@
       else if (rk === 'sgs') co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 };      // the tree hop (my head, or a head's parent)
       else if (rk.indexOf('sdrow:') === 0) {
         const q = +rk.slice(6), head = occPid({ pc: 0, r: q, i: 0 });
+        // L2.7.1: my own seat reads that row's head out (its cell empty, dark or closed: the word its heir acts on). Its copies,
+        // direct or carried, are not the path; the heir's product is. With no heir copy live yet the head's copy stays (a word
+        // read on one side only never silences a copy that plays).
+        const sv1 = meshSeat(), out = !!(sv1 && typeof sv1.s1HeadOut === 'function' && sv1.s1HeadOut(q));   // the Mesh contract's word
         // L49: while that row's mix does not arrive, the carrier is the copy. Byte flow on the head's picture must not win it back.
-        if ((0, /*()*/__M.rowMixHold)(q)) { const alt = cand.find((x) => x.live && head && x.from !== head); if (alt) return alt; }
+        // A carried copy of that head's own silent mix is no carrier.
+        if (rowMixHold(q)) { const alt = cand.find((x) => x.live && head && x.from !== head && !(x.ann && x.ann.src === head)); if (alt) return alt; }
         // The head's own copy is the path while it is live and not dark (bytes flat on a pipe that flowed: a frozen head
         // keeps its stream in `incoming` for the whole ICE timeout, and every copy of its product is the same stopped
         // picture). Otherwise, L2.7: the heir's product reaches me through my row-mate on the heir's column, one carry
@@ -19010,7 +19281,7 @@
         const cur = mosIn.get(rk), fbq = __M.mosFb.get(rk);
         const headCopy = head ? cand.find((x) => x.live && x.from === head) : null;
         const headDark = !!(fbq && fbq.dark && cur && cur.via === head);
-        if (headCopy && !headDark) return headCopy;
+        if (headCopy && !headDark && !out) return headCopy;
         const hopOf = (x) => (x.ann && typeof x.ann.h === 'number') ? x.ann.h : 999;
         const isCur = (x) => !!(cur && x.from === cur.via && x.sid === cur.streamId);
         let best = null;
@@ -19022,7 +19293,7 @@
           else if (!isCur(x) && !isCur(best) && String(x.from) < String(best.from)) best = x;
         }
         if (best) return best;
-        if (headDark) return null;
+        if (headDark && !out) return null;
         co = { pc: 0, r: q, i: 0 };
       }
       const pid = rk === 'sdm' ? rowHeadPid(c) : (co ? occPid(co) : null);
@@ -19040,6 +19311,12 @@
         const p = peers.get(a.from);
         const st = (p && p.incoming) ? p.incoming.find((s) => s.id === a.ann.streamId && s.id !== p.ownSid) : null;
         cand.push({ from: a.from, key: a.key, sid: a.ann.streamId, ann: a.ann, st, live: !!st && !stgLoopsBack(rk, a.ann) });
+      }
+      // L2.7.1: while my row's head is out (my seat reads it out, its heir acts), its own copy of the room's sound and every
+      // mate's copy of that mix carry a stopped mix: none of them is a path or a standby. The acting head's own copy is.
+      if (rk === 'sdm') {
+        const c0 = meshCoord(), hd = c0 && c0.i !== 0 ? occPid({ pc: c0.pc, r: c0.r, i: 0 }) : null, act = hd ? rowHeadPid(c0) : null;
+        if (hd && act && act !== hd && cand.some((x) => x.live && x.from === act && !(x.ann && x.ann.src && x.ann.src !== act))) for (const x of cand) if (x.from === hd || (x.ann && x.ann.src === hd)) x.live = false;   // only once the acting head's own copy is live (prefer, never ban)
       }
       const inCand = (e) => e && cand.some((x) => x.from === e.via && x.sid === e.streamId && x.live);
       const mkEnt = (pick) => ({ via: pick.from, key: pick.key, streamId: pick.sid, stream: pick.st, el: null, meta: annMeta(pick.ann), deadAt: 0 });
@@ -19127,7 +19404,7 @@
       // until the window lapses (fbTried); a failover (primary gone or dark) is not held by it.
       const stdFbOk = !!std && !stdTried(fb, std.via + '|' + std.streamId, now, 'fbTried');
       // L49: the playing sdrow is the row head and its sound does not arrive. Not fb.dark — picture bytes are still moving, and the watchdog would clear that.
-      const mixDeaf = !!(pri && rk.indexOf('sdrow:') === 0 && (0, /*()*/__M.rowMixHold)(+rk.slice(6)) && pri.via === occPid({ pc: 0, r: +rk.slice(6), i: 0 }));
+      const mixDeaf = !!(pri && rk.indexOf('sdrow:') === 0 && rowMixHold(+rk.slice(6)) && pri.via === occPid({ pc: 0, r: +rk.slice(6), i: 0 }));
       // L49, the way back. The hold moved this row off its head's pipe onto a carried copy. The hold ends on the head's
       // own evidence (its sound arrives again, rowMixHeadArrives), and the carried copy is then only a stand-in: its
       // chain may hold nothing (a parked copy, a heir that stood down). So the row goes back to the head at once: not
@@ -19135,7 +19412,7 @@
       // the sound that now arrives. One try per hold: a wake of the head that fails after the row left it is remembered
       // as any other.
       const sdQ = rk.indexOf('sdrow:') === 0 ? +rk.slice(6) : -1, sdHead = sdQ >= 0 ? occPid({ pc: 0, r: sdQ, i: 0 }) : null;
-      const mixBack = !!(pri && std && sdHead && fb.mixLeftAt && !(0, /*()*/__M.rowMixHold)(sdQ) && std.via === sdHead && pri.via !== sdHead && (0, /*()*/__M.rowMixHeadArrives)(sdQ) === 1
+      const mixBack = !!(pri && std && sdHead && fb.mixLeftAt && !rowMixHold(sdQ) && std.via === sdHead && pri.via !== sdHead && (0, /*()*/__M.rowMixHeadArrives)(sdQ) === 1
         && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.mixLeftAt));
       // L50.4.2, the way back for a branch. While its anchor was silent this head left the anchor's copy of the room's
       // sound for a stand-in's (its uplink). A stand-in fills its copy only while it stands in: afterwards the copy may
@@ -19146,7 +19423,19 @@
       const upPid = rk === 'sdn' ? sdnAnchorPid() : null;
       const upBack = !!(pri && std && upPid && fb.upLeftAt && std.via === upPid && pri.via !== upPid && anchorAnswers()
         && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.upLeftAt));
-      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
+      // L2.7.1: the playing sdrow is that row's head's own copy and my seat reads the head out: a failover, as a dark pipe is
+      // (wake and swap at once, never after the settle window). A frozen tab keeps its pc and its stream for the ICE window,
+      // so no byte rule sees it soon; the seat's word is the one the heir acts on.
+      const sv2 = sdHead ? meshSeat() : null;
+      const sdOut = !!(sdHead && sv2 && typeof sv2.s1HeadOut === 'function' && sv2.s1HeadOut(sdQ));
+      if (sdOut && pri && pri.via === sdHead && !fb.dark && stdIsPref && !priIsPref) { fb.dark = true; fb.outDark = true; (0, /*()*/__M.stgFoNote)(rk, 'dark', std.via, 'head out (seat)'); if (std.key) demand(std.via, std.key, std.streamId, true, true); }
+      // L2.7.1, the way back: the row left its head's copy on the seat's word and the seat now reads the head back. The head's
+      // copy is the path again at once (woken, taken once it flows), not held by the mark the leave put on it (fbTried).
+      const headBack = !!(pri && std && sdHead && fb.outLeftAt && !sdOut && std.via === sdHead && pri.via !== sdHead
+        && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.outLeftAt));
+      // two copies of one producer's mix (a carried copy and its maker's own, after a heir healed into the head cell): no flap to guard
+      const sameMix = !!(pri && std && sdHead && std.via === sdHead && pri.meta && pri.meta.src === sdHead);
+      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
       if (wantSwap) {
         if (std && !std.el && std.stream) (0, /*()*/__M.bindClaim)(rk, std); // mint the decoder on wake, not while parked
         if (!fb.wakeAt) { fb.wakeAt = now; fb.f0 = (0, /*()*/__M.picRead)(std).frames; if (DEBUG_ON && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'wake', 'wantSwap priLive=' + (priLive ? 1 : 0) + ' dark=' + (fb.dark ? 1 : 0) + ' picDead=' + (fb.picDead ? 1 : 0)); }
@@ -19215,7 +19504,7 @@
         // Coming back to the copy just left, or leaving one preference for another,
         // still waits. The timer itself is unchanged.
         const firstPref = !!(stdIsPref && !priIsPref && !fb.hadPref && (!pref || fb.left !== pref.from));
-        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
+        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
         if (DEBUG_ON && !(flowing && settled) && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'hold', 'flowing=' + (flowing ? 1 : 0) + ' settled=' + (settled ? 1 : 0) + ' f0=' + fb.f0 + ' stdAdv=' + (stdAdvanced ? 1 : 0) + (keepPic ? ' keepPic=1' : ''));
         if (flowing && settled) {
           const old = pri;
@@ -19229,6 +19518,7 @@
           if (rk.indexOf('stg:') === 0 && pri.stream && pri.stream.getVideoTracks().length) { try { kfNeed(rk); } catch (e) {} }
           pri.deadAt = 0; fb.lastSwitch = now; fb.wakeAt = 0; fb.prefSince = 0; fb.pvB = -1; fb.pvAt = 0;
           fb.mixLeftAt = mixDeaf ? now : 0; // L49: this row left its head's pipe for a silent mix (mixBack)
+          fb.outLeftAt = fb.outDark ? now : 0; fb.outDark = false; // L2.7.1: this row left its head's copy on the seat's word (headBack)
           fb.upLeftAt = (upPid && old.via === upPid && !anchorAnswers()) ? now : 0; // L50.4.2: this head left its silent anchor's copy for a stand-in's (upBack)
           fb.left = old.via; fb.hadPref = !!stdIsPref; // the copy just installed is the anchor; the one left is not a fresh preference
           fb.picDead = false; fb.picStdOk = false; fb.picStd0 = null; fb.picRef = null;
@@ -19362,9 +19652,20 @@
       // claimRedun (with zero candidates) so its claim-linger grace expires —
       // otherwise an orphaned claim would paint a dead frame forever.
       for (const rk of new Set([...mosIn.keys(), ...mosStandby.keys()])) if (isRedun(rk)) redun.set(rk, []);
+      // A STRUCTURAL CLAIM HOLDS WHILE ITS OWN SOURCE STILL RESOLVES TO THE SLOT (L2.7.2). The x1 a mate relays is its acting
+      // head's product; when the head cell changes hands (L29.5 exchange, a heal) the old holder may go on announcing x1 with a
+      // dead mix, and the sticky claim kept it: the x2 to the other rows then stopped (its relay reads x1 from the acting head
+      // only) and a stand-in row was deaf to the talker's row for 16 s after the exchange (tl fix4: 26 s in all). A source that
+      // still announces but whose announces no longer resolve to the slot gives it up at once; one that went quiet keeps the
+      // grace below.
+      const annRes = [], structBy = new Set(), annFrom = new Set();
       for (const [ak, ann] of mosAnn) {
         const from = ak.slice(0, ak.indexOf('|')), key = ak.slice(ak.indexOf('|') + 1);
         const rk = mosResolve(key, ann, from);
+        annRes.push([from, key, ann, rk]); annFrom.add(from);
+        if (rk && !isRedun(rk)) structBy.add(from + '|' + rk);
+      }
+      for (const [from, key, ann, rk] of annRes) {
         // A feed that ends at a broadcast seat unused is asked to rest (the demand law: zero media, the line kept). Only
         // the copies a head would take and never pass on; a duty slot and a copy this seat relays are never asked to rest.
         if (!rk) { if (BROADCAST && (key === 'sdn' || key.indexOf('sdrow') === 0) && !isPipePeer(from)) demand(from, key, ann.streamId, false); continue; }
@@ -19375,7 +19676,7 @@
         // only its own announcer refreshes meta. Same corpse-rebind rule as
         // claimRedun: a constant sid can resolve to a NEW object after a
         // transport rebuild — follow the object, keep the claim.
-        if (cur && mosLive(cur.via, cur.streamId)) {
+        if (cur && mosLive(cur.via, cur.streamId) && (structBy.has(cur.via + '|' + rk) || !annFrom.has(cur.via))) {
           if (cur.via === from && cur.streamId === ann.streamId) {
             cur.meta = annMeta(ann);
             const vp2 = peers.get(cur.via);
@@ -19507,9 +19808,18 @@
         const x1 = mosIn.get('x1');
         if (x1 && c.pc === 0 && !x1.deadAt && x1.via === headPid) {
           const dest = (c.i === c.r) ? 0 : c.i;
-          const xPid = (0, /*()*/__M.x2Target)({ pc: 0, r: dest, i: c.i });
+          const xPid = x2Target({ pc: 0, r: dest, i: c.i });
           const xh = (x1.meta && typeof x1.meta.h === 'number' ? x1.meta.h : 0) + 1;
           emitFull('x2', xPid, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
+          // L2.7.1: a column mate that sends me its row's product as its maker (src is the sender: a heir acting for its stopped
+          // head, which ships its row's product to its column) gets my row's product back, born parked like every x2. The x2
+          // chain above reaches one diagonal seat per row, which a row with a stopped head may not hold; the acting heir mixes
+          // the room for its mates and needs every row's product.
+          if (!iActAsHead()) for (const [mk, xf] of mosIn) {
+            if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
+            if (!xf.via || xf.via === xPid || String(xf.meta.src) !== String(xf.via)) continue;
+            emitFull('x2', xf.via, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
+          }
         }
         // plane 5632: sdrow of an x2 claim, born parked, not my own row
         if (c.pc === 0) for (const [mk, xf] of mosIn) {
@@ -19542,7 +19852,7 @@
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
           if (!mate || mate === sdmH.via) continue;
           const mq = peers.get(mate); if (!mq || !mq.connected) continue;
-          emitFull('sdm', mate, null, blockMeta(sdmH), 'sdm', sdmH.stream, false);
+          emitFull('sdm', mate, null, Object.assign({ src: String(sdmH.via) }, blockMeta(sdmH)), 'sdm', sdmH.stream, false);   // src: whose mix this copy carries
         }
       }
       // L53: a newcomer is one no longer once a link of its own cell feeds it (a claim that plays, from a seat my cell names)
@@ -19853,11 +20163,11 @@
           if (video || parts.length || ready) push('sdxu:' + h, uf.via, meta, video, { mix: 'r' + h, parts: parts });
         }
       }
-      if (c.pc === 0 && (0, /*()*/__M.rowMixOpen)()) {
+      if (c.pc === 0 && rowMixOpen()) {
         const mic = (0, /*()*/__M.partStream)({ own: 'mic' });
         const tr = mic && mic.getAudioTracks ? mic.getAudioTracks()[0] : null;
         if (tr && tr.readyState !== 'ended') {
-          const via = (0, /*()*/__M.rowMixViaPeek)();
+          const via = rowMixViaPeek();
           if (via) push('ra', via, { row: c.r, src: myId }, null, { own: 'mic' });
         }
       }
@@ -19886,7 +20196,25 @@
             const sv = meshSeat();
             const bridges = sv && sv.s1Bridges ? sv.s1Bridges() : [];
             for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), { pack: 'prod' }, null);
-            if (actHead) for (const cm of T.colMates(c)) push('x2', occPid(cm), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            // L2.7.1: a heir acting for its stopped head sends its row's product to one seat of every other row: its column mate
+            // there; where that cell is empty, the seat of that row its L2.15 bridge stands in with (else any seat of that row it
+            // holds a pc to). That seat carries it to its head and sends its own row's product back (x2 carry-back), as a
+            // column mate does. The heir holds no pc to the other rows' heads (they are off its rook), so an empty column
+            // cell left those rows and the heir deaf to each other until a seat moved (tl fix3: 41 s).
+            const linked = (p) => { const q = p ? peers.get(p) : null; return !!(q && q.connected); };
+            const carrier = (cm) => {
+              const own = occPid(cm); if (own) return own;
+              const inRow = []; for (let j = 0; j < Cn; j++) { const p = occPid({ pc: 0, r: cm.r, i: j }); if (p && p !== myId && linked(p)) inRow.push(p); }
+              return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || null;
+            };
+            const sentTo = new Set(T.colMates(hc).map((hm) => occPid(hm)).concat(bridges));
+            if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) { const to = carrier(cm); if (to) sentTo.add(to); push('x2', to, Object.assign({}, direct, base), { pack: 'prod' }, null); }
+            // L2.7.1: a row's product that its maker sends me itself, off my column, bridges and carriers (an acting heir's x2
+            // that reached a head), gets my row's product back: the heir mixes the room for its mates and needs every row.
+            for (const [mk, f] of mosIn) {
+              if (mk.indexOf('sdrow:') !== 0 || mk === 'sdrow:' + c.r || !f || f.deadAt || !f.via || !f.meta || String(f.meta.src) !== String(f.via) || sentTo.has(f.via)) continue;
+              sentTo.add(f.via); push('sdrow:' + c.r, f.via, Object.assign({}, direct, base), { pack: 'prod' }, null);
+            }
             for (let j = 1; j < Cn; j++) push('x1', occPid({ pc: 0, r: c.r, i: j }), Object.assign({}, direct, base), { pack: 'prod' }, null);
           }
           return;
@@ -20055,6 +20383,16 @@
         if (!job.unwantedAt) job.unwantedAt = nowU;
         else if (nowU - job.unwantedAt > __M.MOS_GRACE) unshipJob(jk, true);
       }
+    }
+    yield 2355;
+    function rowMixOpen() { return rowMixShipUntil > Date.now(); }
+    yield 2357;
+    // The same answer as rowMixVia, without writing rowX2To and without keepAdd.
+    function rowMixViaPeek() {
+      const c = meshCoord(); if (!c || c.pc !== 0) return null;
+      const dest = (c.i === c.r) ? 0 : c.i, cell = { pc: 0, r: dest, i: c.i };
+      const pid = occPid(cell); if (pid) return pid;
+      return x2Kept(net.topo.ckey(cell), Date.now());
     }
     yield 2363;
 
@@ -25109,7 +25447,7 @@
     window.__gifosVideo = {
       carryForTest: () => carryForTest(),
       carrySendForTest: (env) => { if (!DEBUG_ON) return null; const q = carryG ? carryG.q : (Array.from(carryHosts.values())[0] || {}).q; return !!(q && env && env.e === 1 && q.carry.sendText(env)); },   // DEBUG=on only: an envelope the test sealed itself (sealForTest: under the DOOR key), said on the carried link; the far end must drop what is no door kind
-      mediaPlanForTest: () => ({ plan: outboundPlan(), report: planReport, measures: planMeasures, names: Array.from(peers.keys()).sort().map((id) => [String(id), displayName(id)]), me: [String(myId), myName()] }),   // the media plan as plain data (media port v1)
+      mediaPlanForTest: () => ({ plan: outboundPlan(), report: planReport, measures: planMeasures, rowmix: Object.assign(rowMixRecord(), { via: rowMixViaPeek(), x2: (cell) => x2Target(cell) }), names: Array.from(peers.keys()).sort().map((id) => [String(id), displayName(id)]), me: [String(myId), myName()] }),   // the media plan as plain data (media port v1)
       statusMutedForTest: (id) => { const st = statusOf.get(String(id)); return st ? !!st.muted : null; },   // what this page reads of a peer's mute (the carrier's status, CARRY)
       statusOfForTest: (id) => { const st = id === 'me' ? carryStatusOut(myStatus) : statusOf.get(String(id)); return st ? { muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, at: st.at || 0, rxAge: st.rx ? Date.now() - st.rx : null } : null; },   // a peer's held status, or 'me': what my beat says (a carrier's mute speaks for its carried page): the status-cross rooms
       seedGalleryForTest: (spec) => seedGalleryForTest(spec),
@@ -27004,7 +27342,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 1932, exports: {"AI_SPARK_SVG":0,"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"LATE_ASK_MS":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_MS":0,"STG_BEAT_SEEN":0,"STG_BEAT_STALE_MS":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"battNow":0,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCovered":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"chatOpen":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctPaintAgendaClock":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"ctTurnPaint":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgMeterAsked":0,"dbgMeterKit":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceDrawnHere":1,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateAsk":0,"lateGen":0,"lateJoinerSeesHistory":0,"lateTimer":0,"lateWant":0,"lateWon":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micGrabbing":0,"micLockWords":1,"micMode":0,"micPeer":0,"micPickPrev":0,"micUnmuteAfter":0,"micWant":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myIdentity":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRateOk":1,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"recStructSig":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixTalkAt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"saveVcrops":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendFaceFrame":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stadFaceIdAt":1,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatCost":0,"stgBeats":0,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twIdOf":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvKeepOn":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"stagedSelfWas":0,"refreshTrBtn":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"stgBeatIn":1,"holdMainVideo":1,"kickMainVideo":1,"kickMainAudio":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"kickStageMic":1,"closeCamChooser":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"gdOverride":0,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"camChooserOpen":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":0,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":0,"parkSender":1,"jobVideoAt":0,"unbindClaim":1,"stgFoNote":1,"rowMixHold":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":0,"x2Target":1,"mySelfStream":0,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"rowMixOpen":1,"rowMixViaPeek":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPaintBar":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"comfyStadMeta":1,"comfyStadRoster":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"openTileWin":1,"applyViewerCrops":1,"openStageAdjust":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"pauseNote":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"takeFaceReact":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"audioDump":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"dbgMeters":1,"lgNote":1}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 1951, exports: {"AI_SPARK_SVG":0,"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"LATE_ASK_MS":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_MS":0,"STG_BEAT_SEEN":0,"STG_BEAT_STALE_MS":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"battNow":0,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCovered":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"chatOpen":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctPaintAgendaClock":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"ctTurnPaint":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgMeterAsked":0,"dbgMeterKit":0,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceDrawnHere":1,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateAsk":0,"lateGen":0,"lateJoinerSeesHistory":0,"lateTimer":0,"lateWant":0,"lateWon":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micGrabbing":0,"micLockWords":1,"micMode":0,"micPeer":0,"micPickPrev":0,"micUnmuteAfter":0,"micWant":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myIdentity":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRateOk":1,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"recStructSig":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"saveVcrops":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendFaceFrame":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stadFaceIdAt":1,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatCost":0,"stgBeats":0,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twIdOf":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvKeepOn":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"stagedSelfWas":0,"refreshTrBtn":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"stgBeatIn":1,"holdMainVideo":1,"kickMainVideo":1,"kickMainAudio":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"kickStageMic":1,"closeCamChooser":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"gdOverride":0,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"camChooserOpen":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":0,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":0,"parkSender":1,"jobVideoAt":0,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":0,"mySelfStream":0,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPaintBar":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"comfyStadMeta":1,"comfyStadRoster":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"openTileWin":1,"applyViewerCrops":1,"openStageAdjust":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"pauseNote":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"takeFaceReact":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"audioDump":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"dbgMeters":1,"lgNote":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

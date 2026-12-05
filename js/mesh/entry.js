@@ -73,6 +73,7 @@
       this.l13Past = this.hasCoord || this.l13ReqN > 0;   // (before the new coord is set)
       this.rmBornAt = TICK; this.rmLedgerHead = -1; this.rmNewHeadAt = -1000;   // L11
       { this.rmHistAt = -1000; for (const kv of nbrs) if (kv.k === ckey(down(c))) { this.rmHistAt = TICK; break; } }
+      if (this.hasCoord && ckey(this.coord) !== ckey(c)) this.live.delete(ckey(this.coord));   // L4.3.6: my stamp of the cell I leave is from before I held it: kept, its new holder reads dark at once (C++: take)
       this.coord = co(c); this.hasCoord = true; this.state = 3; if (c.pc !== 0) this.f.relayUnlist(id); /* L16.4 */ this.l16GwClosed = false; this.joinStart = -1; this.stranded = false; this.reAsk = false; this.reJoin = false; this.noroomSeen = 0; this.rowLedgerAt = -1;
       // A: self-confirm sitting-down -> seated (only the joiner upgrades).
       this.confirmSeated(ckey(c), id);
