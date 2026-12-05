@@ -5631,6 +5631,9 @@
         joinVeilEl.dataset.flow = w.flow; joinVeilEl.dataset.step = w.step; joinVeilEl.dataset.x = String(w.x); joinVeilEl.dataset.y = String(w.y);
       }
       joinVeilEl.dataset.refused = refusal ? String(refusal.code) : '';
+      // GifOS out of reach: the offline words sit over every card (the appearance card too), so the person reads them
+      const off = !!(vw && vw.offline);
+      if (joinVeilEl.classList.contains('jv-offline') !== off) joinVeilEl.classList.toggle('jv-offline', off);
       const spin = joinVeilEl.querySelector('.jv-spin');
       if (spin && spin.hidden !== !vw.spin) spin.hidden = !vw.spin;
       // A page too old for this meeting (2026-11-27): "Reload the page to update" left a computer pinned to an
