@@ -21350,7 +21350,7 @@
     const DLOG = GifOS.debugLog || null;
     let dlogStore = null, dlogRec = null;
     function dlogStoreGet() {
-      if (!dlogStore && DLOG) { try { dlogStore = DLOG.makeStore(window.indexedDB ? DLOG.idbBackend(window.indexedDB) : DLOG.memoryBackend()); } catch (e) { dlogStore = null; } }
+      if (!dlogStore && DLOG) { try { dlogStore = DLOG.makeStore(DLOG.autoBackend(window)); } catch (e) { dlogStore = null; } }
       return dlogStore;
     }
     function dlogRecStart() {
@@ -21463,8 +21463,9 @@
       const dm = inp === 'rx' ? null : (DLOG && DLOG.capDevMatch ? DLOG.capDevMatch({ dev: dev }, call, __M.ccDefGroup) : null);
       return { eng: eng, inp: inp, dev: dev, cdev: call.dev, dm: dm };
     }
-    const dlogOut = () => { if (dlogRec && dlogRec.live()) dlogRec.flush(true); };
+    const dlogOut = () => { if (dlogRec && dlogRec.live()) dlogRec.flush(true).then(() => dlogStore && dlogStore.sync && dlogStore.sync()).catch(() => {}); };
     window.addEventListener('pagehide', dlogOut);
+    GifOS.debugLogOut = dlogOut;   // a Node host writes the log out as it leaves (js/core/node.js end())
     yield 2579;
     (0, /*()*/__V.paintMyAvatarPreview)();
     yield 2591;

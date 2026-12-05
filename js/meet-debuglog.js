@@ -31,6 +31,14 @@
   // A ring in this process's own memory (a Node seat, a page with no IndexedDB) is gone when the process ends, and
   // on a small board every MB of it is the seat's: 50 MB there was a debug seat growing ~1 MB a minute for an hour.
   const MEMORY_CAP = 4 * 1024 * 1024;
+  // A Node seat with a folder of its own to write in keeps its ring there instead (NODELOG): segment files, 10 MB in all,
+  // the oldest segment dropped first, and only a small write buffer in memory. A Node seat with no writable folder
+  // falls back to the memory ring above.
+  const DISK_CAP = 10 * 1024 * 1024;
+  const DISK_SEGMENT = 1024 * 1024;            // one segment file; the ring drops whole segments
+  const DISK_BUFFER = 256 * 1024;              // bytes waiting to be written, at most
+  const DISK_FLUSH_MS = 2000;                  // the longest a batch waits in memory (a crash loses at most this much)
+  const DISK_LINE_OVERHEAD = 160;              // the record's own fields around its batch, so the running estimate counts what the disk holds
   const URL_ON = /(?:^|[#&?])debug=(?:on|1|true)/i;
 
   // ---- the setting ------------------------------------------------------------
@@ -136,13 +144,15 @@
       get cap() { return cap; },
       // Tighten this store's ring (the embedded players do, before they record).
       limit: (o) => serial(async () => { o = o || {}; if (o.cap) cap = o.cap; if (o.keepSessions >= 0) keep = o.keepSessions | 0; if (o.surface != null) surface = String(o.surface); known = -1; seen.clear(); }),
+      // Write out what a disk backend still holds in memory (the way out of a seat that is leaving).
+      sync: () => serial(async () => { if (backend.sync) await backend.sync(); }),
       append: (rec) => serial(async () => {
         const data = typeof rec.data === 'string' ? rec.data : JSON.stringify(rec.data);
         const bytes = byteLen(data);
         const sid = String(rec.sid || '');
         await backend.put({ sid: sid, room: rec.room == null ? '' : String(rec.room), t: rec.t || Date.now(), bytes: bytes, data: data, surface: surface });
         if (keep && !seen.has(sid)) { seen.add(sid); await keepNewest(); }
-        return trim(bytes);
+        return trim(bytes + (backend.overhead || 0));
       }),
       bytes: () => serial(async () => { let n = 0; for (const s of await backend.sizes()) n += s[1]; return n; }),
       sessions: () => serial(async () => {
@@ -187,6 +197,143 @@
       all: async () => Array.from(rows.values()),
       clear: async () => { rows.clear(); },
     };
+  }
+
+  // A folder of segment files, for a Node seat. io is the host's door to ONE folder (the core itself holds no file system):
+  //   list() -> [{ name, size }]   read(name) -> text   append(name, text)   remove(name)
+  // A segment is seg-<first record id>.ndjson, one record per line: {"id":..,"sid":..,"room":..,"t":..,"bytes":..,"surface":..,"data":<batch>}.
+  // The ring works in whole segments (sizes() lists segments, del() drops them), so the folder holds between
+  // DISK_CAP - DISK_SEGMENT and DISK_CAP bytes. put() waits in a buffer of at most DISK_BUFFER bytes that is written when it
+  // is full, DISK_FLUSH_MS after its first batch, before a read and on sync(). A line cut by a crash is skipped; a restart
+  // opens the newest segment only to find the next id and goes on in a new segment. If the folder stops answering, the
+  // backend turns into a memory ring of MEMORY_CAP (the seat's memory never grows past it).
+  function diskBackend(io, o) {
+    o = o || {};
+    const segBytes = o.segment || DISK_SEGMENT, bufMax = o.buffer || DISK_BUFFER, flushMs = o.flushMs || DISK_FLUSH_MS;
+    const setT = o.setTimeout || ((f, ms) => setTimeout(f, ms)), clrT = o.clearTimeout || ((h) => clearTimeout(h));
+    const NAME = /^seg-(\d{10})\.ndjson$/;
+    const nameOf = (first) => 'seg-' + String(first).padStart(10, '0') + '.ndjson';
+    const META = /^\{"id":(\d+),"sid":("(?:[^"\\]|\\.)*"),"room":("(?:[^"\\]|\\.)*"),"t":(\d+),"bytes":(\d+),"surface":("(?:[^"\\]|\\.)*"),"data":/;
+    let segs = null, next = 1, active = null, buf = [], bufBytes = 0, timer = null, opening = null, mem = null, dropped = 0;
+    let chain = Promise.resolve();
+    const io1 = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };   // the folder's own order
+    function fall(e) {                        // the folder failed: from here on the ring lives in memory
+      if (mem) return;
+      mem = memoryBackend(); segs = []; active = null; buf = []; bufBytes = 0;
+      if (timer != null) { clrT(timer); timer = null; }
+      dropped++;
+    }
+    function parse(line) {
+      const m = META.exec(line); if (!m || line.charCodeAt(line.length - 1) !== 125) return null;
+      let data = line.slice(m[0].length, -1);
+      try { JSON.parse(data); return { id: +m[1], sid: JSON.parse(m[2]), room: JSON.parse(m[3]), t: +m[4], bytes: +m[5], surface: JSON.parse(m[6]), data: data }; } catch (e) { return null; }
+    }
+    function open() {
+      if (opening) return opening;
+      return opening = (async () => {
+        try {
+          const found = [];
+          for (const f of await io.list()) { const m = NAME.exec(f.name); if (m) found.push({ first: +m[1], name: f.name, bytes: f.size | 0 }); }
+          found.sort((a, b) => a.first - b.first);
+          segs = found;
+          const last = found[found.length - 1];
+          next = last ? last.first : 1;
+          if (last && last.bytes) {
+            const lines = String(await io.read(last.name)).split('\n');
+            for (let i = lines.length - 1; i >= 0; i--) { const m = /^\{"id":(\d+),/.exec(lines[i]); if (m && parse(lines[i])) { next = +m[1] + 1; break; } }
+          }
+          active = null;                    // a restart writes in a segment of its own: the old tail may end in a cut line
+        } catch (e) { fall(e); }
+      })();
+    }
+    async function flushNow() {
+      if (timer != null) { clrT(timer); timer = null; }
+      if (!buf.length || !active) { buf = []; bufBytes = 0; return; }
+      const text = buf.join(''), seg = active; buf = []; bufBytes = 0;
+      try { await io.append(seg.name, text); } catch (e) { fall(e); }
+    }
+    const flush = () => io1(flushNow);
+    // the memory ring after a failure: it keeps itself under MEMORY_CAP (the store's cap is the disk's)
+    async function memPut(r) {
+      const id = await mem.put(r);
+      const plan = dropPlan(await mem.sizes(), MEMORY_CAP);
+      if (plan.drop.length) await mem.del(plan.drop);
+      return id;
+    }
+    return {
+      cap: DISK_CAP,
+      overhead: DISK_LINE_OVERHEAD,
+      get degraded() { return !!mem; },
+      get dropped() { return dropped; },
+      put: async (r) => {
+        await open();
+        if (mem) return memPut(r);
+        return io1(async () => {
+          if (mem) return memPut(r);
+          const id = next++;
+          const line = '{"id":' + id + ',"sid":' + JSON.stringify(r.sid) + ',"room":' + JSON.stringify(r.room) + ',"t":' + (+r.t) + ',"bytes":' + (+r.bytes) + ',"surface":' + JSON.stringify(r.surface || '') + ',"data":' + r.data + '}\n';
+          const n = byteLen(line);
+          if (!active || (active.bytes > 0 && active.bytes + n > segBytes)) {
+            await flushNow();
+            if (mem) return memPut(r);
+            active = { first: id, name: nameOf(id), bytes: 0 }; segs.push(active);
+          }
+          active.bytes += n; buf.push(line); bufBytes += n;
+          if (bufBytes >= bufMax) await flushNow();
+          else if (timer == null) timer = setT(() => { timer = null; flush(); }, flushMs);
+          return id;
+        });
+      },
+      sizes: async () => { await open(); if (mem) return mem.sizes(); return segs.map((s) => [s.first, s.bytes]); },
+      del: async (ids) => {
+        await open();
+        if (mem) return mem.del(ids);
+        return io1(async () => {
+          const gone = new Set(ids);
+          for (const s of segs.slice()) {
+            if (!gone.has(s.first)) continue;
+            if (s === active) { active = null; buf = []; bufBytes = 0; if (timer != null) { clrT(timer); timer = null; } }
+            try { await io.remove(s.name); } catch (e) { fall(e); return; }
+            segs.splice(segs.indexOf(s), 1);
+          }
+        });
+      },
+      all: async () => {
+        await open();
+        if (mem) return mem.all();
+        return io1(async () => {
+          await flushNow();
+          if (mem) return mem.all();
+          const out = [];
+          for (const s of segs) {
+            let text = '';
+            try { text = String(await io.read(s.name)); } catch (e) { fall(e); return mem.all(); }
+            for (const line of text.split('\n')) { if (!line) continue; const r = parse(line); if (r) out.push(r); }
+          }
+          return out;
+        });
+      },
+      clear: async () => {
+        await open();
+        if (mem) return mem.clear();
+        return io1(async () => {
+          active = null; buf = []; bufBytes = 0; if (timer != null) { clrT(timer); timer = null; }
+          for (const s of segs.splice(0)) { try { await io.remove(s.name); } catch (e) { fall(e); return; } }
+        });
+      },
+      sync: async () => { await open(); if (!mem) await flush(); },
+      // what is held in memory right now (the unit tests read it)
+      held: () => bufBytes,
+    };
+  }
+
+  // The backend for this environment: the browser's IndexedDB, else the folder a Node host handed over
+  // (GifOS.debugDisk, see js/core/node.js), else this process's memory.
+  function autoBackend(env) {
+    env = env || root;
+    try { if (env.indexedDB) return idbBackend(env.indexedDB); } catch (e) {}
+    try { const io = env.GifOS && env.GifOS.debugDisk; if (io && typeof io.list === 'function') return diskBackend(io); } catch (e) {}
+    return memoryBackend();
   }
 
   // IndexedDB: one database, one store of batches with an index on their size,
@@ -370,10 +517,10 @@
   }
 
   const api = {
-    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
+    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, DISK_CAP: DISK_CAP, DISK_SEGMENT: DISK_SEGMENT, DISK_BUFFER: DISK_BUFFER, DISK_FLUSH_MS: DISK_FLUSH_MS, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
     readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, turnOff: turnOff,
     byteLen: byteLen, fmtSize: fmtSize, dropPlan: dropPlan,
-    makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend,
+    makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend, diskBackend: diskBackend, autoBackend: autoBackend,
     createRecorder: createRecorder, fileName: fileName, exportBlob: exportBlob,
     CAP_LINE_KEYS: CAP_LINE_KEYS, CAP_PEER_KEYS: CAP_PEER_KEYS, CAP_RING_MAX: CAP_RING_MAX,
     capLineRec: capLineRec, capPeerRec: capPeerRec, capPeerMoved: capPeerMoved, capPush: capPush, capDevMatch: capDevMatch,
