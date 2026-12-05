@@ -744,7 +744,7 @@
       const regs = dirty ? regionsOf(cand, cols, rows, w, h, P) : [];
       if (dirty && budgetPx >= 0) { let a = 0; for (const r of regs) a += r.w * r.h; if (a > budgetPx) { dirty = false; deferred = true; } }
       if (dirty) { // analyse only where some cell could newly clear; a static, already shown frame costs fingerprints only
-        const done = new Uint8Array(n), a0 = clock();
+        const done = new Uint8Array(n), a0 = clock(); let blank = []; const bbg = new Map();
         for (const r of regs) {
           const whole = r.w === w && r.h === h, src = whole ? rgba : crop(rgba, w, r);
           const A = analyze(src, r.w, r.h, P); regions++; px += r.w * r.h;
@@ -758,8 +758,27 @@
             if (A.clear[a] && !soft) {
               st.shown[c] = 1; st.fpSnap.set(fp.subarray(c * 16, c * 16 + 16), c * 16); newly.push(c);
               st.bg[c * 3] = A.par[a * 8]; st.bg[c * 3 + 1] = A.par[a * 8 + 1]; st.bg[c * 3 + 2] = A.par[a * 8 + 2];
-            }
+            } else if (A.kind[a] === 2) { blank.push(c); bbg.set(c, [A.par[a * 8], A.par[a * 8 + 1], A.par[a * 8 + 2]]); }
           }
+        }
+        // THE PAGE AROUND SHOWN TEXT SHOWS (the blankReach rule across a region's edge): a region is analysed alone, so
+        // empty page whose text lies outside it (shown already) found no text to reach from and stayed blurred for as
+        // long as the page held still (a picture that left a page). Blank cells (no ink at all) also reach from cells
+        // already shown (not small pictures) with the same background, as far as blankReach, as on a whole-frame look.
+        for (let it = 0; it < P.blankReach && blank.length; it++) {
+          const add = [];
+          for (const c of blank) {
+            const cx = c % cols, cy = (c / cols) | 0; let hit = false;
+            for (let dy = -1; dy <= 1 && !hit; dy++) for (let dx = -1; dx <= 1; dx++) {
+              const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= cols || y >= rows) continue; const k = y * cols + x;
+              if (!st.shown[k] || st.small[k]) continue;
+              const g = bbg.get(c); if (Math.abs(st.bg[k * 3] - g[0]) <= P.bgJoin && Math.abs(st.bg[k * 3 + 1] - g[1]) <= P.bgJoin && Math.abs(st.bg[k * 3 + 2] - g[2]) <= P.bgJoin) { hit = true; break; }
+            }
+            if (hit) add.push(c);
+          }
+          if (!add.length) break;
+          for (const c of add) { const g = bbg.get(c); st.shown[c] = 1; st.fpSnap.set(fp.subarray(c * 16, c * 16 + 16), c * 16); newly.push(c); st.bg[c * 3] = g[0]; st.bg[c * 3 + 1] = g[1]; st.bg[c * 3 + 2] = g[2]; }
+          blank = blank.filter((c) => !st.shown[c]);
         }
         aMs = clock() - a0;
       }
@@ -989,6 +1008,7 @@
         if (!views.has(v) && !v.__tcOv) return;
         views.delete(v); v.classList.remove('tcx');
         if (v.__tcOv) { try { v.__tcOv.remove(); } catch (e) {} v.__tcOv = null; }
+        if (!loopT) loopT = W.setTimeout(loop);   // the next turn: an engine whose last view went is stopped
         return;
       }
       if (!views.has(v)) { views.add(v); v.classList.add('tcx'); }
@@ -997,7 +1017,11 @@
     }
     function trackOf(v) { const s = v.srcObject; const t = s && typeof s.getVideoTracks === 'function' ? s.getVideoTracks()[0] : null; return t && t.readyState !== 'ended' ? t : null; }
     // Draw an engine's overlay over one video element, where its picture lies (object-fit), at the element's size.
+    // Only a video that still wears the overlay, by its own track's engine: an analysis that answers after view(v, false)
+    // (a Blur for all, a blur level without text) or after the track changed must not draw text over the full blur.
     function paintView(v, eng) {
+      if (!views.has(v)) { if (v.__tcOv) { try { v.__tcOv.remove(); } catch (e) {} v.__tcOv = null; } return; }
+      if (!eng || engineOf(v) !== eng) return;
       const cv = overlayOf(v);
       const bw = v.offsetWidth, bh = v.offsetHeight, vw = v.videoWidth, vh = v.videoHeight;
       let vis = 'visible'; try { vis = W.getComputedStyle(v).visibility; } catch (e) {}
