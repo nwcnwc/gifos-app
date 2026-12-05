@@ -24,7 +24,9 @@
  *   GifOS.explicit.tracker(opts)       the video rule for one tile: feed(result) → { tripped, changed, burst }.
  *                                      Trips on k of the last n frames over the line (a single frame never acts);
  *                                      lifts by itself after `clean` frames in a row under it.
- *   GifOS.explicit.blockOn(room)       is the video blocker on for this room (the one scope rule, below)
+ *   GifOS.explicit.blockOn(room)       is the check of what people SEND on for this room (the host rule, below)
+ *   GifOS.explicit.receiveOn(o)        is this viewer's check of the video they RECEIVE on (their own setting, below)
+ *   GifOS.explicit.mosaicCheckable(o)  is a received mosaic's per-person picture big enough to check (below)
  *   GifOS.explicit.MODEL, VERSION      the model id and the rule version a verdict names
  *
  * LIVE VIDEO (the blocker) uses stronger models on ONNX Runtime Web, pinned in js/safeguard/video.json, in a worker of
@@ -258,14 +260,44 @@
     };
   }
 
-  // ---- where the video blocker is on (docs: Nathan's scope rule) -------------------------------
-  // room = { open, password, listed, hostBlock }. Always on in an open room (password or not), in a hosted room with no
-  // password, and in any room listed on gifos.tv; in a hosted room with a password it follows the host's setting
-  // "Block explicit content", which is on unless the host turned it off (hostBlock === false).
+  // ---- where the video blocker is on (docs: Nathan's scope rule; XBLOCK2 2026-12-04) ------------
+  // TWO HALVES. OUTGOING (blockOn): what each page sends from its own device (camera, share, rebroadcast) and, on a head
+  // seat, the per-person pictures it rolls into the Stage/row/Stadium packs. The HOST decides it. INCOMING (receiveOn):
+  // what each viewer is shown. The VIEWER decides it. Neither depends on the other.
+  // blockOn(room), room = { open, password, listed, hostBlock }: always on in an open room (password or not), in a hosted
+  // room with no password, and in any room listed on gifos.tv; in a hosted room with a password it follows the host's
+  // "Block explicit content", on unless the host turned it off (hostBlock === false). The caller passes hostBlock false
+  // ONLY for an off it verified: a host whose credential carries explicitBlockOff signed it (GifOS.sub.xblkOffRight).
   function blockOn(room) {
     room = room || {};
     if (room.open || room.listed || !room.password) return true;
     return room.hostBlock !== false;
+  }
+  // receiveOn({ off, permitted }): this viewer's check of received video (tiles, the Stage, small mosaics). On by default,
+  // in every room whatever its host chose; off only when the viewer turned it off (off: their saved choice on this device)
+  // AND holds the explicitBlockOff line item now (permitted). A plan running out turns it back on by itself.
+  function receiveOn(o) {
+    o = o || {};
+    return !(o.off === true && o.permitted === true);
+  }
+  // mosaicCheckable({ cols, frameW, frameH, shownW, dpr, modelEdge, faceMin }) -> whether a received mosaic's
+  // per-person pictures are big enough to judge (Nathan 2026-12-04: "ONLY for small stadiums: once a mosaic's per-person
+  // tiles are small enough that faces are fuzzy anyway, skip"). Two sizes, both from tile pixels:
+  //   shown  each person as the viewer sees them: shownW * dpr / cols device px;
+  //   model  each person as the first model sees them: the model takes the whole frame at its input edge (modelEdge,
+  //          video.json chain[0].size), so a cell of frameW/cols px reaches it at modelEdge * (frameW/cols) / max(frameW, frameH).
+  // faceMin is the page's own smallest face (STAGE_FACE_PX: the size it cuts a face out of a strip at): a person smaller
+  // than that on screen is a crowd, not a face. The model side needs modelEdge / MOSAIC_GRID_MAX px: no denser than the
+  // Stadium's own five-wide grid (mesh-media STAD_COLS) squeezed into one model frame, the scale of a person in a camera
+  // frame shared five ways. Anything unknown (no frame yet, no grid) is not checkable: the picture is not shown clear.
+  const MOSAIC_GRID_MAX = 5;   // = mesh-media STAD_COLS (the Stadium's normal width): see above
+  function mosaicCheckable(o) {
+    o = o || {};
+    const cols = o.cols | 0, fw = +o.frameW || 0, fh = +o.frameH || 0;
+    if (cols < 1 || !(fw > 0) || !(fh > 0) || !(o.modelEdge > 0) || !(o.faceMin > 0)) return false;
+    const shown = ((+o.shownW || 0) * (+o.dpr || 1)) / cols;
+    const model = (o.modelEdge * (fw / cols)) / Math.max(fw, fh);   // a tall grid (rows grow downward) shrinks every cell
+    return shown >= o.faceMin && model >= o.modelEdge / MOSAIC_GRID_MAX;
   }
 
   // ---- live video: the blocker's models (docs: safeguard S6) -----------------------------------
@@ -708,7 +740,7 @@
           const r = rec(src.id), t = now();
           if (r.fresh) {
             r.fresh = false;
-            if (gate && !r.kind) { r.pend = true; r.pendAt = t; emit(src.id, r, 'new'); }   // held while the models still download too (the tile says how far along)
+            if (gate && !r.kind && !src.slow) { r.pend = true; r.pendAt = t; emit(src.id, r, 'new'); }   // held while the models still download too (the tile says how far along)
             r.changed = true; kick = true;
           }
           const l = luma(el);
@@ -786,10 +818,14 @@
         if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
+        // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
+        // held back as new (no blur while it waits), never chased by a change burst, and looked at no more often than the loop's
+        // longest regular gap, unless it is hot (a suspect or a trip, which needs its looks to decide or lift).
+        if (src.slow && !hot && r.at && t - r.at < (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS)) continue;
         let cls = 3, k = r.at, job = 'frame';
         if (r.pend && !r.sus && !r.tripped) { cls = 0; k = r.pendAt; job = 'burst'; }
         else if (hot || t - r.at >= due) cls = 1;
-        else if (r.changed) { cls = 2; job = 'burst'; }
+        else if (r.changed && !src.slow) { cls = 2; job = 'burst'; }
         if (cls < bc || (cls === bc && k < bk)) { bc = cls; bk = k; best = { src, el, r, job }; }
       }
       return best;
@@ -986,7 +1022,7 @@
   const guard = { opts: undefined /* tools only: { base } for a local model host */, check: guardCheck, refusal, blurredUrl, words: say, uploadWarning, FRAMES: GUARD_FRAMES, HITS: GUARD_HITS,
     seen: (h) => verdicts.get(h), _verdicts: verdicts, isMedia: (m) => isPictureMime(m) || isVideoMime(m) };
 
-  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, _score: score,
+  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
     video: {
       RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa,
       // Download progress of what the first check needs: { pct (0-100, or null until the catalog is known), ready }.

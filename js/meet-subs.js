@@ -1415,19 +1415,35 @@
   // clearWithoutPassword / clearStageInAdminRoom (and a subscription that does not) rides instead.
   const clearRank = (g) => { const x = g && SUB.grantsOk(g); return !x ? 0 : x.clearWithoutPassword ? 2 : x.clearStageInAdminRoom ? 1 : 0; };
   const beatsPass = (grants, pass) => !!grants && !!pass && clearRank(grants) >= clearRank(pass.grants) && (clearRank(grants) > clearRank(pass.grants) || SUB.rank(SUB.ticketRights({ grants, exp: 1 })) >= SUB.rank(SUB.passRights(Object.assign({}, pass, { end: 1 }))));   // line items against line items (equal: the subscription's ticket rides)
-  async function roomOrder(room) {
+  // opts.xoff: this person, holding explicitBlockOff, turned the room's "Block explicit content" off: the order also
+  // carries their key's signed off word (SUB.xoffNonce), which every page checks (SUB.xblkOffRight). Signed only when the
+  // credential that rides carries the item, so the word never rides on a ticket that cannot back it.
+  async function roomOrder(room, opts) {
+    const wantOff = !!(opts && opts.xoff);
+    const offOk = (t) => { try { const o = JSON.parse(t.ticketJson); const x = SUB.grantsOk(o && o.grants); return !!x && x.explicitBlockOff === true; } catch (e) { return false; } };
     const ticket = await currentTicket(room);
     const lp = ticket && meet ? await livePass().catch(() => null) : null;
     if (!(ticket && meet && beatsPass(meet.grants, lp && lp.o))) {
       const pt = await currentPassTicket(room);
       if (pt) {
         const at = Date.now();
-        return { on: true, at, ticket: pt, proof: await passSign(SUB.proofMessage(SUB.roomContext(room), 'at:' + at)) };
+        const o = { on: true, at, ticket: pt, proof: await passSign(SUB.proofMessage(SUB.roomContext(room), 'at:' + at)) };
+        if (wantOff && offOk(pt)) o.xoff = await passSign(SUB.proofMessage(SUB.roomContext(room), SUB.xoffNonce(at)));
+        return o;
       }
     }
     if (!ticket) return null;
     const at = Date.now();
-    return { on: true, at, ticket, proof: await signText(SUB.proofMessage(SUB.roomContext(room), 'at:' + at)) };
+    const o = { on: true, at, ticket, proof: await signText(SUB.proofMessage(SUB.roomContext(room), 'at:' + at)) };
+    if (wantOff && offOk(ticket)) o.xoff = await signText(SUB.proofMessage(SUB.roomContext(room), SUB.xoffNonce(at)));
+    return o;
+  }
+  // xblkOffHeld() -> whether this device holds explicitBlockOff now (its plan, a live pass, or a ticket of the meeting
+  // it is in): the one test for turning off its own check of received video (and for the host's switch in Host settings).
+  async function xblkOffHeld() {
+    const has = (g) => { const x = g && SUB.grantsOk(g); return !!x && x.explicitBlockOff === true; };
+    if ((meet && meet.ticket && has(meet.grants)) || (pmeet && pmeet.ticket && has(pmeet.grants))) return true;
+    try { const r = await rights(); return !!(r && r.signed && has(r.grants)); } catch (e) { return false; }
   }
   // THE ROOM ACL: this browser's own meeting right for the meeting, as the
   // meeting service reads it ({ticketJson, sig}), or null. The service keeps
@@ -1618,7 +1634,7 @@
     // what the view reads (words and state, no cards): tx, nowS, rail, verifiedLicense, readState, wallet, b64, fromB64
     tx, nowS, rail: RAIL, verifiedLicense, readState, wallet, b64, fromB64,
     rights, planRights, refresh, keepFresh, subscribe, cancel, buyPass, claimPass, passes, livePass, credentialsNow, subSelection, mayCreateAdminRoom, fullOffers, hostOffer, doorRight,
-    roomOrder, roomTier, meetingRight, proveAtDoor, checkShown, newNonce,
+    roomOrder, roomTier, meetingRight, proveAtDoor, checkShown, newNonce, xblkOffHeld,
     appNow, joinMeeting, leaveMeeting, currentTicket, canCapture, captureTicket, captureCurrent, captureOrder, captureKeys, fileBytes, downloadFile, useFile, installCreds, movePackage, heldMeetings, credential, librarySigner, restoreInApp,
     keepReceipt, subReceiptFiles,
     pendingCheckout, checkPending, dismissPending, continueCheckout, receiptSets, purchases, hidePurchase, continuePurchase,
