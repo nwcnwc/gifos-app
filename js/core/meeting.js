@@ -3921,7 +3921,7 @@
     // action moves the room to the live release. (A room born from a solo app
     // by Invite keeps the entry's answer: its address is still #id=.)
     const ENTRY_IS_ROOM = !ROOM.solo;
-    if (window.GifOS && GifOS.update) GifOS.update.watch({ delay: 1000, room: () => ENTRY_IS_ROOM, reload: (t) => (0, /*()*/__V.updateReload)(t), hold: () => updateHold() });
+    if (window.GifOS && GifOS.update) GifOS.update.watch({ delay: 1000, every: ENTRY_IS_ROOM && GifOS.timings ? GifOS.timings.UPDATE_CHECK_MEETING_MS : undefined, room: () => ENTRY_IS_ROOM, reload: (t) => (0, /*()*/__V.updateReload)(t), hold: () => updateHold() });
     // A MEETING THAT MUST NOT BE INTERRUPTED: no release moves it by itself.
     // That is a broadcast host on the air, or any meeting running on a paid
     // plan (this page holds its subscription's meeting ticket, or the room

@@ -29,7 +29,7 @@
  * (localStorage gifos_tv:<room>); until the admin presses Publish, and after they stop listing, this file makes no
  * request of any kind. While the admin of a listed room is in it, the page sends:
  *   - an "on air" note when it joins (signed, with proof of work);
- *   - a signed keep-alive every period gifos.tv names in its answer (3 minutes): a listing shows live only while its
+ *   - a signed keep-alive every period gifos.tv names in its answer (5 minutes): a listing shows live only while its
  *     keep-alive is fresh, so a page that crashes drops off by itself within minutes;
  *   - an "off air" note when it leaves (signed in advance with each keep-alive, so it can go out as the page closes).
  * Passwords, the room key, chat and media never go to gifos.tv: only the room's name and verifier (which the listing

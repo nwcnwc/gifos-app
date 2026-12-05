@@ -248,7 +248,8 @@
     const lg = (l) => { try { (opts.log || ((x) => { if (root.console && root.__gifosSyncDebug) root.console.log(x); }))(l); } catch (e) {} };
     const listeners = [];
     let run = null;   // { id, el, room, v, at, gone }
-    let backoff = 0, nextAt = 0, timer = 0, lock = null, standing = false, status = { here: 0, waiting: false, others: 0, at: 0 }, lastDirty = 0, lastDg = '';
+    let backoff = 0, nextAt = 0, timer = 0, lock = null, standing = false, status = { here: 0, waiting: false, others: 0, at: 0 }, lastDirty = 0, lastDg = '', lastOthers = -1;
+    const seen = () => { try { return !doc || !doc.hidden; } catch (e) { return true; } };   // a hidden tab never looks: nobody is waiting for the answer
     const emit = () => { for (const f of listeners.slice()) { try { f(status); } catch (e) {} } };
     const set = (st) => { const same = JSON.stringify(st) === JSON.stringify(status); status = st; if (!same) { writeStatus(st); emit(); } };
     const sk = () => { try { return ID().syncState(); } catch (e) { return { on: false }; } };
@@ -289,8 +290,10 @@
       if (!standing) return;
       const vw = ID().syncView() || { devices: [], dev: '' };
       const others = vw.devices.filter((d) => d !== vw.dev).length;
+      if (lastOthers >= 0 && others > lastOthers) { backoff = 0; nextAt = 0; }   // a device was added: look at once
+      lastOthers = others;
       if (!run) {
-        if (Date.now() >= nextAt) await open();
+        if (Date.now() >= nextAt && seen()) await open();
         set({ here: 0, waiting: true, others, at: status.at || 0, on: true });
         return;
       }
@@ -309,7 +312,7 @@
           later(); quiet(true, 'synced with ' + here + ' device(s)');
         }
         else if (!here && now - run.at > T().SYNC_ALONE_MS) { later(); quiet(true, 'nobody else here'); }
-      } else if (st.peers.length < run.peersAtQuiet || (st.dirty && now - lastDirty > T().SYNC_QUIET_MS) || now >= nextAt) {
+      } else if (st.peers.length < run.peersAtQuiet || (st.dirty && now - lastDirty > T().SYNC_QUIET_MS) || (now >= nextAt && seen())) {
         const why = st.peers.length < run.peersAtQuiet ? 'a device was lost' : st.dirty ? 'a change is not heard' : 'looking for new devices';
         quiet(false, why); run.look = why === 'looking for new devices';
       }
