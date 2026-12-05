@@ -749,6 +749,16 @@
       const nb = [{ k: m.ck, v: m.id }]; this.doMove(old, -1, nb, -1, -1, -1);
     },
 
+    // C++: mesh_heal.inc:Seat::l1151Home   (L11.5.1: a filler the rook judged out of the cell it filled steps back to the cell it left, if my view holds it free)
+    l1151Home(rival) {
+      if (!this.hasCoord || this.state !== 3 || this.moving || this.l115Ck !== ckey(this.coord) || !this.l115Old || this.l115At < 0 || this.TICK - this.l115At > K.RELAY_TTL) return false;
+      if (this.occGet(this.l115Old) >= 0) return false;
+      const old = unck(this.l115Old); const here = ckey(this.coord); this.trace('L11.5.1-HOME', this.id, this.coord, 'rival=%d to=%s', rival, FREE.coordStr(old));
+      this.l115X = -1; this.l115Ck = 0; const nb = []; if (rival >= 0 && rival !== this.id) nb.push({ k: here, v: rival });
+      this.doMove(old, -1, nb, -1, -1, -1);
+      return this.moving;
+    },
+
     // C++: mesh_heal.inc:Seat::moveEvidence
     moveEvidence(m) {
       if (m.t === 'PONG') return m.tag !== 7 && this.linkIs(m, m.id >= 0 ? m.id : m.lk);

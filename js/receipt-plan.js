@@ -48,9 +48,9 @@
   function fmtUsd(units) {
     try {
       const n = BigInt(units);
-      if (n % 10000n !== 0n) return '$' + (n / 1000000n) + '.' + String(n % 1000000n).padStart(6, '0').replace(/0+$/, '');
-      const c = n / 10000n;
-      return '$' + (c / 100n) + '.' + String(c % 100n).padStart(2, '0');
+      if (n % BigInt(10000) !== BigInt(0)) return '$' + (n / BigInt(1000000)) + '.' + String(n % BigInt(1000000)).padStart(6, '0').replace(/0+$/, '');
+      const c = n / BigInt(10000);
+      return '$' + (c / BigInt(100)) + '.' + String(c % BigInt(100)).padStart(2, '0');
     } catch (e) { return ''; }
   }
   function fmtTime(ms) {

@@ -27,7 +27,10 @@
     TALK_HOLD: 10,   // C++: mesh.cpp:TALK_HOLD  (LAW_TALK_HOLD)
     get K_TALK() { return byC([2,3,4,5]); },   // C++: mesh.cpp:K_TALK  (STAGE_CAP)
     K_NAMED: 12,   // C++: mesh.cpp:K_NAMED  (LAW_K_NAMED)
-    PPL_F: 15,   // C++: mesh.cpp:PPL_F
+    PPL_F: 31,   // C++: mesh.cpp:PPL_F
+    PPL_ROLE: 16,   // C++: mesh.cpp:PPL_ROLE
+    ROLE_SIGN_T: 240,   // C++: mesh.cpp:ROLE_SIGN_T
+    ROLE_PROOF_T: 600,   // C++: mesh.cpp:ROLE_PROOF_T
     GA_TAG: 41,   // C++: mesh.cpp:GA_TAG
     L10_NEW_WAIT: 16,   // C++: mesh.cpp:L10_NEW_WAIT  (LAW_L10_NEW_WAIT)
     L10_EARLY_GAP: 2,   // C++: mesh.cpp:L10_EARLY_GAP  (LAW_L10_EARLY_GAP)

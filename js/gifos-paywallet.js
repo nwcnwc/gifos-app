@@ -81,7 +81,7 @@
     if (t.network !== chain.caip) throw new Error('payWallet: refusing network "' + t.network + '" — this build signs for ' + chain.name + ' only');
     if (!isAddress(t.to)) throw new Error('payWallet: transfer.to is not an address');
     if (!isAddress(from)) throw new Error('payWallet: payer is not an address');
-    if (typeof t.amount !== 'string' || !/^[0-9]+$/.test(t.amount) || BigInt(t.amount) <= 0n) {
+    if (typeof t.amount !== 'string' || !/^[0-9]+$/.test(t.amount) || BigInt(t.amount) <= BigInt(0)) {
       throw new Error('payWallet: amount must be a positive decimal integer string of base units');
     }
     if (!(nonceBytes instanceof Uint8Array) || nonceBytes.length !== 32) throw new Error('payWallet: nonce must be 32 bytes');

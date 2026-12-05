@@ -92,7 +92,7 @@
       return store.keys().filter((k) => k.startsWith(pre)).sort().map((k) => g(k));
     }
     function spentTotal(appId) {
-      return history(appId).reduce((t, e) => t + big(e && e.amount), 0n);
+      return history(appId).reduce((t, e) => t + big(e && e.amount), BigInt(0));
     }
 
     // ---- spend permissions (subscriptions) ----------------------------------
@@ -100,7 +100,7 @@
     // window the cap applies to; `expiresAt` is when the whole agreement dies.
     function grantPermission(appId, p) {
       const cap = big(p && p.cap);
-      if (cap <= 0n) throw new Error('gifos-purse: a permission needs a positive cap');
+      if (cap <= BigInt(0)) throw new Error('gifos-purse: a permission needs a positive cap');
       if (!p.periodMs || p.periodMs <= 0) throw new Error('gifos-purse: a permission needs a period');
       if (!p.expiresAt) throw new Error('gifos-purse: a permission must expire — an endless one is a blank cheque');
       const perm = {
@@ -124,14 +124,14 @@
       if (!perm) return { allowed: false, reason: 'no spend permission was granted for this app' };
       if (nowMs >= perm.expiresAt) return { allowed: false, reason: 'the spend permission expired', permission: perm };
       const amt = big(amount);
-      if (amt <= 0n) return { allowed: false, reason: 'amount must be positive', permission: perm };
+      if (amt <= BigInt(0)) return { allowed: false, reason: 'amount must be positive', permission: perm };
       // Roll the window forward if we are past it: a monthly cap is per month,
       // not for all time.
       let windowStart = perm.windowStart, spent = big(perm.spent);
       if (nowMs - windowStart >= perm.periodMs) {
         const skipped = Math.floor((nowMs - windowStart) / perm.periodMs);
         windowStart = windowStart + skipped * perm.periodMs;
-        spent = 0n;
+        spent = BigInt(0);
       }
       if (spent + amt > big(perm.cap)) {
         return { allowed: false, reason: 'this renewal would exceed the ' + perm.cap + ' the user agreed to for this period', permission: perm };

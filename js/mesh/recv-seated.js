@@ -122,7 +122,7 @@
       }
       if (!this.l25Stand(m.id) && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id && !prov && !(ppn && m.pp === this.occGet(m.ck)) && !this.l2521First(m, sure)) {
         const la = this.lkAt.get(m.ck); const bi = this.byeId.get(m.ck);
-        if (la !== undefined && TICK - la <= K.L25_BEAT && !(this.byeAt.has(m.ck) && bi !== undefined && bi === this.occGet(m.ck))) {
+        if (la !== undefined && TICK - la <= K.L25_BEAT && (!this.translost.has(m.ck) || this.heldRedial(m.ck, this.occGet(m.ck), K.L25_BEAT)) /* L25.24: a channel I read lost carries no beats */ && !(this.byeAt.has(m.ck) && bi !== undefined && bi === this.occGet(m.ck))) {
           lv.L25_TWICE++;
           if (sure) { const yt = this.l25YieldTo.get(m.id); if (yt === undefined || TICK - yt >= 16) { if (this.l25YieldTo.size > 64) this.l25YieldTo.clear(); this.l25YieldTo.set(m.id, TICK); const y = newMsg('YIELD'); y.ck = m.ck; y.id = id; y.nc = this.occGet(m.ck); if (this.byeFloor(y.nc, m.ck) >= 0) this.l167Attach(y, m.ck, y.nc);   /* L25.19.1 */ this.emit(m.id, y); } }
           return;
@@ -132,7 +132,7 @@
       let prev = this.occGet(m.ck);
       // E2: yield only between FIRST-HAND-LIVE claimants.
       if (prev >= 0 && prev !== m.id && m.pp === prev) { this.occDrop(m.ck, 'handed'); this.live.delete(m.ck); prev = -1; }   // L3.10.4
-      let prevFresh = prev >= 0 && prev !== m.id && (this.holdsCell(m.ck, 60) || this.heldRedial(m.ck, prev, 60));   // L16.7
+      let prevFresh = prev >= 0 && prev !== m.id && (this.holdsCell(m.ck, 60) || this.heldRedial(m.ck, prev, 60)) && !this.memberLate(prev);   // L16.7; L16.7.2: a late member is not
       let l165Dec = false, l165MWins = false;
       if (this.f.fabricDoors() && ckPc(m.ck) === 0 && prev >= 0 && prev !== m.id && prevFresh) { const r51 = this.l51Rooms(m.id, prev);   // L8.51 (mesh_island.inc): a contest between two rooms is the merge's
         if (r51 === 1) { const c = unck(m.ck); this.trace('L8.51-HOLD', id, c, 'mine=%d other=%d', prev, m.id); return; }
@@ -287,7 +287,7 @@
       { const lh = this.l20Hold.get(m.ck); if (lh !== undefined && lh.x === m.id && !lh.bye) { lh.bye = true; const hc = unck(m.ck); this.trace('L20-BYE', id, hc, 'mate=%d held=%d', m.id, TICK - lh.at); } }   // L20
       { if (this.l152Bye.size >= 256) this.l152Bye.clear(); this.l152Bye.set(m.id, [m.ck, TICK]); }   // L15.2
       if (this.l4ExecAt >= 0 && m.id === this.l4Partner) { this.l4ExecAt = -1; this.f.fabricNoteSwap(id, 3); this.trace('SWAP-ABORT', id, this.coord, 'partner=%d left', m.id); }   // L4.3
-      if (m.rel) { this.relMark.set(m.id, TICK); this.mWord(m.id, seatM.MW_RELOAD, TICK); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
+      if (m.rel) { this.relWord(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
       // C++: mesh_seat.inc:Seat::onLeave
       this.f.l23GreetRelease(id, m.id);   // the seat that greeted me has left: the greeting it had started here ends with it (a reload is not a goodbye)
       if (m.bye && !m.mvd) { this.noteBye(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); if (m.id !== id) this.dials.holdGone(m.id, TICK + K.GONE_DIAL); }
@@ -543,7 +543,7 @@
       if (this.coord.pc !== 0) {
         const oc = this.ownerCoord(); const fromOwner = this.coord.i === 0 && !!oc && ckey(oc) === pk, fromHead = this.coord.i !== 0 && pk === ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 });   // L2
         if (fromOwner || fromHead) { this.bkId = m.bkId; this.bkCk = m.bkCk; this.sbId = m.u3Id; this.sbCk = m.u3Ck; }
-        if (fromHead) { this.headAckAt = TICK; this.headEver = true; this.headE1Dn = m.e1dn; this.headE1At = m.e1At; if (m.dgPub.at >= 0) { this.u2RowDig = dig.cloneDig(m.dgPub); this.u2RowDig.rx = this.LT() - this.u2RowDig.ag; } }   // L48: held with its age, so the copy over E2 ages on
+        if (fromHead) { this.headAckAt = TICK; this.headEver = true; this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.l292Take(m); if (m.dgPub.at >= 0) { this.u2RowDig = dig.cloneDig(m.dgPub); this.u2RowDig.rx = this.LT() - this.u2RowDig.ag; } }   // L48: held with its age, so the copy over E2 ages on
       }
       if (m.coord.pc === 0) { this.setOcc(pk, pid); this.liveMark(pk); this.noteS1(pk); }   // FIRST-HAND
       if (this.pendYBy === pid && TICK - this.pendYAt <= 8 && this.hasCoord && this.state === 3 && this.pendYCk === ckey(this.coord) && this.arbOk(pid)) {
@@ -613,6 +613,7 @@
           if (ok2 === ckey(this.coord) || (o2 >= 0 && !this.translost.has(ok2) && (this.firstHandLive(ok2) || this.f.fabricLinkState(id, o2) === E.LS_OPEN))) { a.e1dn = true; a.oCk = ok2; a.owner = (ok2 === ckey(this.coord)) ? id : o2; }
           else if (ok2 !== ckey(this.coord) && ((this.translost.has(ok2) && this.tlHard.has(ok2) && this.tlHard.get(ok2) && this.translostConfirmed(ok2)) || (o2 < 0 && this.memo.has(ok2) && TICK - this.memo.get(ok2).at <= K.LEASE_T))) { a.hard = true; a.oCk = ok2; a.owner = (o2 >= 0) ? o2 : ins(this.memo, ok2, () => state.newStruct('Memo')).id; this.trace('HARD-ANS', id, oc2, 'to=%d o2=%d tl=%d memo=%d', m.id, o2, this.translost.has(ok2) ? 1 : 0, this.memo.has(ok2) ? 1 : 0); }   // memo[ok2]: inserts a default Memo when the hard loss came by the transport arm
           else if (ok2 !== ckey(this.coord) && o2 < 0 && this.byeAt.has(ok2) && TICK - this.byeAt.get(ok2) <= K.LEASE_T) { a.hard = true; a.oCk = ok2; a.owner = this.byeId.has(ok2) ? this.byeId.get(ok2) : -1; this.trace('BYE-REPORT', id, oc2, 'to=%d', m.id); }
+          else if (ok2 !== ckey(this.coord) && o2 < 0 && this.cellGoneRec(ok2) !== undefined) { a.hard = true; a.oCk = ok2; a.owner = this.cellGoneRec(ok2); this.trace('L2.9.1-STAND', id, oc2, 'to=%d owner=%d', m.id, a.owner); }   // L2.9.1: my word on the owner cell stands while it stays empty in my view and I hold my own record of emptying it (C++: onU2)
         }
       }   // L1.4 (I10): ...and its GOODBYE, the same way
       if (m.e1dn) { const oc4 = roles.ownerOf(row); const ok4 = oc4 ? ckey(oc4) : 0; const memo4 = (ok4 && this.memo.has(ok4)) ? 1 : 0, conf4 = (ok4 && this.translostConfirmed(ok4)) ? 1 : 0, tlh4 = (ok4 && this.tlHard.has(ok4) && this.tlHard.get(ok4)) ? 1 : 0, tl4 = (ok4 && this.translost.has(ok4)) ? 1 : 0;   // the arguments in the order the C++ binary runs them (right to left: translostConfirmed may drop the loss before tl is read)
@@ -697,7 +698,7 @@
         return;
       }
       if (m.tag === 1) { if (this.hasCoord && this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && this.occGet(ckey(m.coord)) === m.id) { this.hdE2Dn = m.e1dn; this.hdE2Id = m.id; } return; }   // L2.8
-      if (this.hasCoord && this.coord.pc !== 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && m.coord.i === 0 && this.occGet(ckey(m.coord)) === m.id) { this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.up2Tick(); }   // L2.7
+      if (this.hasCoord && this.coord.pc !== 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && m.coord.i === 0 && this.occGet(ckey(m.coord)) === m.id) { this.headE1Dn = m.e1dn; this.headE1At = m.e1At; this.l292Take(m); this.up2Tick(); }   // L2.7
     },
 
     // C++: mesh_seat.inc:Seat::byeRelay

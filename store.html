@@ -84,7 +84,7 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
   .card { border: 1px solid var(--border, #2a2a3f); border-radius: .9rem; overflow: hidden; cursor: pointer;
           background: var(--surface, #14141f); text-align: left; font: inherit; color: inherit; padding: 0; display: flex; flex-direction: column; }
-  .card:hover, .card:focus-visible { border-color: var(--accent, #7b5cff); outline: none; }
+  .card:hover { border-color: var(--accent, #7b5cff); outline: none; } .card:focus-visible { border-color: var(--accent, #7b5cff); outline: none; }
   /* The action lives in the title row, top-right of the card body — not on its
      own line at the bottom, where it read as a loose end under the pills. */
   .card .cardhead { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }

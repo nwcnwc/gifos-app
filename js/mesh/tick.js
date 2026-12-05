@@ -644,7 +644,7 @@
       if (this.coord.i === 0) {   // the head judges its own E1 and tells the E2 source at once
         const dn = this.e1Down() || (lv.LG_ON && this.l295Mu.has(this.ownerId()));   // L29.5: my owner's down feed to me reads mute in my own reading: my source is out
         if (dn !== this.e1Dn) { this.e1Dn = dn; this.e1DnAt = TICK; if (!dn) this.hdE2Dn = false; this.trace(dn ? 'E1-DOWN' : 'E1-UP', id, this.coord, 'owner=%d', this.ownerId()); this.u2Told = -1; }
-        if (haveSrc && !amSrc) { const h = this.occGet(ckey(src)); if (h >= 0 && h !== id && h !== this.u2Told) { this.u2Told = h; const m = newMsg('E1STATE'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.e1Dn; m.e1At = this.e1DnAt; this.emit(h, m); } }
+        if (haveSrc && !amSrc) { const h = this.occGet(ckey(src)); if (h >= 0 && h !== id && h !== this.u2Told) { this.u2Told = h; const m = newMsg('E1STATE'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.e1Dn; m.e1At = this.e1DnAt; this.l292Word(m); this.emit(h, m); } }
       }   // on every change, and to a new E2 source at once
       if (!amSrc) { if (this.u2Hot) { this.u2Hot = false; this.trace('UP2-PARK', id, this.coord, 'why=not-source'); } this.u2Id = -1; this.u3Id = -1; this.u2SrcAt = -1; return; }
       this.u2Id = this.bkId; this.u2Ck = this.bkCk; this.u3Id = this.sbId; this.u3Ck = this.sbCk;   /* variant A holds no E3 end */ if (this.u2SrcAt < 0) this.u2SrcAt = TICK;
