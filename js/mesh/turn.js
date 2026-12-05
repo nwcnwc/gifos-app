@@ -17,6 +17,8 @@
  *   vouchHold              a connection that loses its vouch keeps video for a grace time
  *   pathBetter             the spare path is the better one: the two change places
  *   endHolds, pipeLost     who may hold an end, and when an end is lost
+ *   standbyEnd, standbyPair, standbyStands   the sweep: which pair of seats of the two rooms holds the spare path
+ *   takeoverOk             may the spare path take a lost pipe over
  */
 (function (root) {
   'use strict';
@@ -140,7 +142,35 @@
     return false;
   }
 
+  // ---- THE SWEEP (TURN.7, TURN.9, SUB.7, SUB.8): which pair should stand by ------------------------------------------
+  // C++: mesh_turn.inc:subStandbyEnd   (SUB.7 the spare path's end on e's side: another capable Section-1 row head of e's room, the least loaded;
+  // a room with one row head: the next seat of e's row, then the rest of Section 1; a room of one seat: e itself.
+  // cands: the other Section-1 seats of e's room as e's own view holds them, in that order (the row heads by row, the seats of e's row, the rest by
+  // row and column), each { id, head, capable, pipes, standbys }: a row head's device and the paths the seat already ends)
+  function standbyEnd(e, notX, cands) {
+    let best = null, bn = 0;
+    for (const c of cands) { if (!c.head || c.id === e || c.id === notX || !c.capable || c.standbys >= 2) continue; const n = c.pipes + c.standbys; if (best === null || n < bn) { best = c.id; bn = n; } }
+    if (best !== null) return best;
+    for (const c of cands) if (!c.head && c.id !== e && c.id !== notX && c.standbys < 2) return c.id;
+    return e;
+  }
+  // C++: mesh_turn.inc:turnTick (the sweep's pick)   (B: the pipe { a, b, direct }; A, Z: the Section-1 seats of its two sides, each end first;
+  // f.known(x, y): a try found that pair reaches without a relay; f.endA(), f.endB(): standbyEnd for each side.
+  // (1) a pair known to reach, sharing the fewest seats with the pipe; (2) with none, or beside a direct pipe when that pair shares a seat with it:
+  // the pair that shares the fewest seats, direct before relayed. → { a, b, sh, dir } (sh: the seats it shares with the pipe; dir: a direct pair), or null: none)
+  function standbyPair(B, A, Z, f) {
+    let a2 = null, b2 = null, sh = 3, dir = false;
+    for (const x of A) for (const y of Z) if ((x !== B.a || y !== B.b) && f.known(x, y)) { const s = (x === B.a ? 1 : 0) + (y === B.b ? 1 : 0); if (s < sh) { a2 = x; b2 = y; sh = s; dir = true; } }
+    if (!dir || (B.direct && sh > 0)) { const ta = f.endA(), tb = f.endB(), ts = (ta === B.a ? 1 : 0) + (tb === B.b ? 1 : 0); if (ts < 2 && ta !== tb && (!dir || ts < sh)) { a2 = ta; b2 = tb; sh = ts; dir = false; } }
+    return a2 === null ? null : { a: a2, b: b2, sh, dir };
+  }
+  // C++: mesh_turn.inc:turnTick (the sweep, "the standby stands where it should")   (S: the spare path { a, b, direct }; want: standbyPair's answer.
+  // One that shares an end with its pipe is stood again on other seats once there are some.)
+  function standbyStands(S, B, want) { return !!want && !!S.direct === !!want.dir && (S.a === B.a ? 1 : 0) + (S.b === B.b ? 1 : 0) <= want.sh; }
+  // C++: mesh_turn.inc:turnClose (TURN.8, SUB.7)   (a pipe is lost: its spare path is the pipe in that tick when it is up and both its seats hold a Section-1 cell; else it closes with the pipe)
+  function takeoverOk(S, s1a, s1b) { return !!S.up && !!s1a && !!s1b; }
+
   const api = Object.freeze({ turnClients, turnSessionBytes, turnVideoBytes, turnVouchOrder,
-    waitNew, waitSpan, waitDue, waitRefused, waitJitter, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost });
+    waitNew, waitSpan, waitDue, waitRefused, waitJitter, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost, standbyEnd, standbyPair, standbyStands, takeoverOk });
   if (isNode) module.exports = api; else GifOS.meshTurn = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
