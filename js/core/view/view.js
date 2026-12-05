@@ -6528,6 +6528,7 @@
           + '<li>Chat has a <b>Turn chat off</b> switch (your messages still land) and per-message delete. Ban lives on each tile’s controls.</li>'
           + '<li>A broadcast lives while its host is present. <b>End</b> it, and everyone watching sees a five-minute countdown, then the room closes.</li>'
           + '</ul>'
+          + '<h4>Explicit content is blocked</h4><p>GifOS pages check video on your own device and blur sexually explicit pictures. Nothing is sent to GifOS or anyone else. It is always on, with one exception: the host of a private meeting that has a room password and isn’t listed on GifOS.tv can turn it off in Host settings.</p>'
           + '<p>Underneath it is the same thing as a GifOS Meeting: everything goes straight between the people here, no accounts, no company keeping your video.</p>';
       } else if (__C.ROOM.kind === 'app') {
         h3.textContent = 'How this app room works';
@@ -7612,8 +7613,8 @@
       const listed = !!(GifOS.tvPublish && typeof GifOS.tvPublish.listedHere === 'function' && GifOS.tvPublish.listedHere());
       xb.checked = !pw || listed || (0, /*()*/__C.modStarOn)('xblk', true);
       xb.disabled = !pw || listed;
-      if (sub) sub.textContent = !pw ? (0, /*()*/__C.uiText)('admXblkNoPw', 'Always on in a room with no password.')
-        : listed ? (0, /*()*/__C.uiText)('admXblkListed', 'Always on while this room is listed on GifOS.tv.')
+      if (sub) sub.textContent = !pw ? (0, /*()*/__C.uiText)('admXblkNoPw', 'Always on in a room with no password. Only the host of a private meeting that has a room password and isn’t listed on GifOS.tv can turn it off.')
+        : listed ? (0, /*()*/__C.uiText)('admXblkListed', 'Always on while this room is listed on GifOS.tv. Only the host of a private meeting that has a room password and isn’t listed on GifOS.tv can turn it off.')
         : (0, /*()*/__C.uiText)('admXblkSub', 'GifOS pages check video on your device and hide sexually explicit pictures. Nothing is sent to GifOS or anyone else. GifOS cannot see your meetings.');
     }
     document.getElementById('adm-xblk').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'xblk', !!e.target.checked); paintExplicitOption(); };
