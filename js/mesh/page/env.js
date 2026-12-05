@@ -44,7 +44,7 @@
  *   fabricReloadBye      A1     as fabricLeft, pcs closed RELOAD_CLOSE_LAG ticks later, o.onLeft(true)
  *   fabricSend           A1     the sim's path choice from the sender's view (FARVIEW); link step -> A2.send
  *   fabricUnreachable    A1     the sim's typing: FH_ICE_N of my dials failed and both NAT kinds (mine, its status beat's) cannot meet
- *   fabricVerdict        A1     the seat's death verdicts (DEATH_WHY), drained by the page's departure intake
+ *   fabricVerdict        A1     no-op on the page: a death is the member row (LAW M, members()), the page keeps no queue
  *   fhopActive           A1     true where the page gave a friend-hop face (o.fhop), as the sim's LINKMODEL (friend-hop has no off switch)
  *   fhopFriendFor        A1     sponsorSend's friend rung would carry it (o.fhop.friendFor)
  *   fabricSubProbe       A1     JOIN.2, my first ask stalled: o.sub.probe() (true: the page now dials the heads of the other doors the relay lists)
@@ -146,18 +146,6 @@
     if (typeof location === 'undefined') return false;
     if (/(?:^|[#&?])debug=(?:on|1|true)/i.test(String(location.hash) + String(location.search))) return true;
     try { return sessionStorage.getItem('gifos_debug') === '1'; } catch (e) { return false; }
-  }
-
-  // The seat's own death verdicts, for the page's departure intake. A death is what the seat calls one: an occupant
-  // dropped with a DEATH_WHY reason (a probe unanswered on every path, a lease horizon, a ghost). A cell that only
-  // leaves the view (a goodbye, a move, a link the seat no longer holds) is not a death, so the page never reads one
-  // from the view. Consume-once: a stale verdict must not take a returned member out again.
-  function deathLedger(me) {
-    let out = [];
-    return {
-      verdict(by, k, x, why) { if (by !== me || x < 0 || x === me || !seatM.deathWhy(why)) return; out.push([k, x]); if (out.length > 64) out.shift(); },
-      drain() { const d = out; out = []; return d; },
-    };
   }
 
   // ---- the env -------------------------------------------------------------------------------------------------
@@ -582,10 +570,9 @@
     function knownSub(r) { const s = seat(); return !!s && s.knownSub(r); }
 
     const noop = () => {};
-    const deaths = deathLedger(me);   // fabricVerdict: the seat's death verdicts, drained by the page (drainDeaths)
     const OWN = {
       fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff: noop, fabricNoteReseat: noop, fabricNoteRollback: noop,
-      fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
+      fabricNoteSwap: noop, fabricVerdict: noop,   /* a death is the member row (LAW M, members()): the page keeps no queue of verdicts */ l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor,
       fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
@@ -829,7 +816,6 @@
       // the seat's construction is the caller's (A3): new Seat(env.me, env.world)
       newSeat: () => new seatM.Seat(me, w),
       subGo, subGone, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
-      drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
       said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back
     };
@@ -838,7 +824,7 @@
     return env;
   }
 
-  const api = Object.freeze({ create, ids, nidOf, ID_BITS, deathLedger });
+  const api = Object.freeze({ create, ids, nidOf, ID_BITS });
   GifOS.meshPageEnv = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

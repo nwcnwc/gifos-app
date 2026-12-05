@@ -1505,7 +1505,7 @@
       // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
       // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
       // next frame voids it). unsaid takes a refuse or a view word back. members() tells the row: gone, why 'bye' | 'refused' | 'view'.
-      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
+      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.learn(pid); if (x >= 0) penv.said(x, w); },   // learn: the Core may hold a peer the seat was never told (its status came by gossip); its row needs the id to name it
       unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
       beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
@@ -1612,16 +1612,6 @@
       // Fork-heal wire state (forensics): is the fragment suspicion armed,
       // how stale is the last registration, and the recent door replies.
       fragState() { return { shrank: shrankSolo, everPop: everPopulated, occ: seat ? seat.occ.size : -1, lastRegAgoMs: lastRegAt ? Date.now() - lastRegAt : null, trace: greeterTrace.slice(-4) }; },
-      // Probe-confirmed deaths since the last drain (consume-once). The app's
-      // departure intake reads these as facts — diffing occ misses a death
-      // whose heal rebuilt the view in the same tick (sole-survivor promotion).
-      drainDeaths() {   // [cellKey, peer]: the seat's own death verdicts since the last drain (env.js deathLedger), never a cell that only left my view
-        if (!seat || !penv || !penv.drainDeaths) return [];
-        const named = new Set(seat.occ.values()), out = [];
-        // a verdict is on a cell: a member my view still seats at another cell moved, and is not gone
-        for (const [k, x] of penv.drainDeaths()) { const p = layer.ids.pid(x); if (p && !named.has(p)) out.push([k, p]); }
-        return out;
-      },
       // D5-observation forensics: the seat's standing translosts, its recent
       // forgotten ones (tlLog carries WHY each was dropped), and the occ view —
       // so a stalled departure confirm is attributable to ONE law from a test.

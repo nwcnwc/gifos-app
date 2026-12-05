@@ -1783,7 +1783,7 @@
       if (dg) {
         const have = new Set(out.map((x) => x[0]));
         for (const e of dg.stage) {
-          if (!e.id || have.has(e.id) || e.id === myId || held(e.id) || !notTomb(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
+          if (!e.id || have.has(e.id) || e.id === myId || held(e.id) || memberGone(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
           if (vt) { const dv = e.dv || devFor(e.id); if (dv && (vt.down[dv] || 0) >= stageNeed(vt, dv)) continue; }
           out.push([e.id, e.k]);
         }
@@ -1813,16 +1813,16 @@
         // A beat in date says the stager is there, whatever the fold says: a reload moves its seat, and the
         // fold takes half a minute to list it again (room v8ring, 36 s off stage with its beat never late).
         let beating = false; try { beating = stgBeats.has('stg:' + id) && !stgStale('stg:' + id); } catch (e) {}
-        if (beating && id !== myId && !(fresh && !said.stg)) { if (!meshGone.has(id)) out.push([id, h.k]); continue; }
+        if (beating && id !== myId && !(fresh && !said.stg)) { if (!memberGone(id)) out.push([id, h.k]); continue; }
         // No fold in date says nothing about who is on stage: a fold that aged out on a row cut off from it must not stop a feed still arriving. Only a fold in date can leave a stager out (stageRecord renews every hold then).
-        if ((dg && nowH - h.at > STAGE_FOLD_HOLD_MS) || id === myId || !held || meshGone.has(id) || (fresh && !said.stg)) { heldDrop.push(id); continue; }
+        if ((dg && nowH - h.at > STAGE_FOLD_HOLD_MS) || id === myId || !held || memberGone(id) || (fresh && !said.stg)) { heldDrop.push(id); continue; }
         out.push([id, h.k]);
       }
       // L53: a stager my door ships me is on stage for me while that door stands: the status and the fold travel my cell's
       // links, which a seat with no cell (or a new one among seats that are away) does not have yet. My own knowledge still
       // wins: a status in date that says they stepped down, a known death, a forger.
       for (const id of doorStage()) {
-        if (out.some((x) => x[0] === id) || meshGone.has(id) || isEjected(id) === true) continue;
+        if (out.some((x) => x[0] === id) || memberGone(id) || isEjected(id) === true) continue;
         const said = statusOf.get(id);
         if (said && held(id) && !said.stg) continue;
         if (vt) { const dv = devFor(id); if (dv && (vt.down[dv] || 0) >= stageNeed(vt, dv)) continue; }
@@ -3336,6 +3336,7 @@
     const memberRows = new Map(); // pid -> { state, why, at }, pid strings as members() gives them
     const memberPrev = new Map(); // pid -> last row state, so a gone edge fires once (at most 512)
     function readMembers() {
+      const mine = []; for (const [pid, r] of memberRows) if (r.said) mine.push([pid, r]);   // rows this page said (sayGone)
       memberRows.clear();
       let rows = null;
       try { rows = meshNode && typeof meshNode.members === 'function' ? meshNode.members() : null; } catch (e) { rows = null; }
@@ -3346,24 +3347,33 @@
         if (st !== 'live' && st !== 'late' && st !== 'gone') continue;
         memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
+      // A word said since the Seat's last tick is not in its rows yet (its row for that member is the one from before the
+      // word): the row said here stands until the Seat has ticked past it. A goodbye said while I hold no seat waits for
+      // my seat in the Seat (M.4, M.7.6): the row said here stands over the Seat's standing row until then.
+      if (mine.length) {
+        const s = meshSeat(), t = seatTickNow(), seated = !!(s && s.hasCoord && s.state === 3);
+        for (const [pid, r] of mine) { if (t < 0 || r.at == null || memberGone(pid)) continue; if (t <= r.at || (r.why === 'bye' && !seated)) memberRows.set(pid, r); }
+      }
     }
     // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
     // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
     // and the fold's own lists speak for it. Its gone row is a death all the same (memberDeaths).
     const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
-    // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
+    // A row that comes back live or late is an ordinary member again (rowLifted). A gone row that left (the Seat tells a word
+    // out of my view for a while, then no row) is forgotten here too: the pid is judged by its status like any member with no row.
+    // THE CORE'S REFUSALS STAND ACROSS MY OWN SEATS: a word dies with the Seat that held it, so a pid this page still bars
+    // (pwBarred) or has ejected as a forger and whose row does not say gone is told to the Seat again (a new mesh node).
     function memberDeaths() {
       const whyOf = (w) => w === 'bye' ? 'left' : w === 'reload' ? 'reload' : w === 'kick' ? 'kick' : 'd5';
       const coreHolds = (pid) => { for (let i = 0; i < rosterIds.length; i++) if (rosterIds[i] === pid) return true; return statusOf.has(pid) || peers.has(pid); };
+      if (typeof pwBarred === 'object' && pwBarred && pwBarred.size) for (const pid of pwBarred.keys()) if (!memberGone(pid)) { memberPrev.delete(pid); sayGone(pid, 'refuse'); }
+      if (typeof ejected === 'object' && ejected && ejected.size) for (const pid of ejected.keys()) if (!memberGone(pid) && !peers.has(pid)) { memberPrev.delete(pid); sayGone(pid, 'refuse'); }   /* a pair still up: the ejection's own drop says it */
+      for (const [pid, st] of Array.from(memberPrev)) if (st === 'gone' && !memberRows.has(pid)) memberPrev.delete(pid);   // gone -> no row
       for (const [pid, row] of memberRows) {
         const prev = memberPrev.get(pid);
         if (row.state === 'gone' && (prev === 'live' || prev === 'late' || (prev == null && coreHolds(pid)))) confirmGone(pid, whyOf(row.why));
-        else if (prev === 'gone' && row.state !== 'gone') {
-          meshGone.delete(pid); meshGoneTick.delete(pid);
-          if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); }
-          if (typeof saidGone === 'object' && saidGone) saidGone.delete(pid);
-        }
+        else if (prev === 'gone' && row.state !== 'gone') rowLifted(pid);
         if (memberPrev.has(pid)) memberPrev.delete(pid);
         memberPrev.set(pid, row.state);
         while (memberPrev.size > 512) memberPrev.delete(memberPrev.keys().next().value);
@@ -3378,14 +3388,15 @@
         if ((target in Object.prototype) || !incoming[target] || typeof incoming[target] !== 'object') continue;
         // A BURIED TARGET STAYS BURIED: confirmGone deleted their orders with
         // them, and a carrier's older copy of the table must not dig them back
-        // up while the tombstone stands (it lifts on proof of life — notTomb).
-        // But the burial has a CLOCK (meshGone's Date.now()), and an order
+        // up while the member row says gone. But the burial has a CLOCK (when the
+        // row's word was said, rowAtMs; a gone row with no word buries every
+        // order signed up to now), and an order
         // SIGNED AFTER it is not the old history coming back — it is the
         // admin acting on someone who just left (a grant made a moment after
         // a member left never reached a bystander: it was buried the instant
         // that bystander confirmed the member gone). Only a field no
         // newer than the burial stays buried; a fresher one still lands.
-        const goneAt = target !== '*' ? meshGone.get(target) : undefined;
+        const goneRow = target !== '*' ? memberRows.get(target) : undefined, goneAt = goneRow && goneRow.state === 'gone' ? (rowAtMs(goneRow) || Date.now()) : undefined;
         const mine = modTable[target] = modTable[target] || {};
         // 'chat' lives under the pseudo-target '*' — the one ROOM-WIDE mod
         // field (the admin's chat on/off switch). It rides the same signed
@@ -5360,7 +5371,7 @@
     // its socket closes, so a frozen browser (sockets open, nothing sent) keeps
     // its tile until dropPeer; meanwhile the tile says it is reconnecting. Who
     // is counted is the Seat's member state (THE ONE COUNT below), never a tile.
-    const PEER_SILENT_MS = GifOS.timings.PEER_SILENT_MS; // a tile reads "reconnecting" past this silence
+    // The tile reads the same state: Reconnecting is the Seat's `late` (peerReconnecting), no clock of this page's own.
     // When this peer itself last sent anything: any sealed frame, a mesh
     // frame, or a status (statuses come only from their author). Only real
     // frames move it, so silence is a steady verdict, not a gossip flap.
@@ -5370,7 +5381,9 @@
     }
     function peerReconnecting(pid) {
       const p = peers.get(pid);
-      return !!(p && !p.headless && Date.now() - peerHeardAt(p) > PEER_SILENT_MS);
+      if (!p || p.headless) return false;
+      const r = memberRows.get(pid);   // LAW M: the Seat's `late` is the fact. No row (past a pipe, not seated yet): a status it holds went stale
+      return r ? r.state === 'late' : (statusOf.has(pid) && !freshSt(pid));
     }
     // Repaint a tile whose reconnecting verdict changed (rides the sweep).
     function presenceSweep() {
@@ -8327,7 +8340,7 @@
     //    a dead or frozen peer answers no ICE restart and no consent check, so
     //    Chromium can park our pc in 'disconnected' for good with the
     //    DataChannel 'open' and silent. 'disconnected' for a whole silence
-    //    window (PEER_SILENT_MS) with NOTHING heard from the peer in it is not
+    //    window (DISCONNECTED_DEAD_MS) with NOTHING heard from the peer in it is not
     //    a blip. Without it a forgotten observation was never re-armed: a
     //    crashed deep seat's late frame cancelled the parent's only D5
     //    observation, the corpse kept its cell ~150 s and every page's room
@@ -8609,7 +8622,7 @@
           // the mesh's word decides: a seat it saw leave is gone, a seat it holds is here; the door's last greeter list
           // (read only now and then) speaks only for a greeter the mesh holds no word of. The relay's greeter-gone (a door's
           // socket closed with no unlist: a page that left or whose renderer died) is that seat's goodbye, before any verdict.
-          if (meshGone.has(pid) || relayGone.has(pid)) return false;
+          if (memberGone(pid) || relayGone.has(pid)) return false;
           if (meshKnows(pid)) return true;
           const r = turnRaw(); if (r && (r.lastGreeters || []).indexOf(meshNode.nidOf(pid)) >= 0) return true;
           const p = peers.get(pid); return !!(p && p.connected);
@@ -8661,7 +8674,7 @@
         s1Seats: () => {
           if (!meshNode || !myId) return [];
           const c = meshCoord(); if (!c || c.pc !== 0) return [];
-          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !meshGone.has(x.pid) && !relayGone.has(x.pid)).map((x) => x.pid));
+          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !memberGone(x.pid) && !relayGone.has(x.pid)).map((x) => x.pid));
         },
         // SUB.8.1 a probe's dial is DIRECT ONLY, and a miss ends it: the connection the probe made is closed and forgotten
         // (never one the seat links to, never a TURN link's). A probe that lingered was a pair with no path, and the
@@ -8691,7 +8704,7 @@
           const load = (pid, sb) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) n++; return n; };
           // a device word not heard yet ('') is no phone: capable, as the sim reads it (the seat names its own device to the far side)
           // never a seat the mesh saw leave or the relay saw go: the view can hold its cell for a tick after its goodbye
-          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !meshGone.has(c.pid) && !relayGone.has(c.pid) && load(c.pid, true) < 2);
+          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !memberGone(c.pid) && !relayGone.has(c.pid) && load(c.pid, true) < 2);
           let best = null;
           for (const c of cs) if (c.head) { const n = load(c.pid, false) + load(c.pid, true); if (!best || n < best.n) best = { c, n }; }
           if (best) return { pid: best.c.pid, dev: best.c.dev };
@@ -9245,7 +9258,7 @@
     yield 1165;
     function restoreDoorTile(p) {
       if (!p || !doorOffGrid.has(p.id)) return;
-      if (meshGone.has(p.id) && typeof meshGoneSilent === 'object' && meshGoneSilent && meshGoneSilent.has(p.id)) return;   // a view verdict ('replaced', 'pipe-moved') lifts only on the seat's own word (notTomb)
+      { const r = memberRows.get(p.id); if (r && r.state === 'gone' && r.why === 'view') return; }   // a view verdict ('replaced', 'pipe-moved') lifts only on the member's own word (the row leaves: rowLifted)
       doorOffGrid.delete(p.id);
       if (p.headless || !p.tile || p.tile.parentNode) return;
       if (typeof dropRosterTile === 'function') dropRosterTile(p.id, 'own-tile');   // one tile per member: their own replaces the held one
@@ -9922,24 +9935,18 @@
     // heals within a heartbeat.
     function takeStatus(from, st) {
       if (!st) return false;
-      // THE CORPSE'S LAST BREATH (2026-08-07). A confirmed departure stays dead
-      // for TOMB_GRACE. confirmGone empties this peer's entry and then its
-      // tombstone guards the roster, the count, the dial set and the app ads —
-      // but NOTHING guarded the map it had just emptied. The departing tab's
-      // final status pulse, already in flight over a longer gossip hop, walked
-      // straight back in here and re-created the entry ~650ms after the burial.
-      // Nothing showed it, because every consumer reads the Seat, but the entry itself was unreachable by both delete
-      // sites: no peers record for dropPeer, and confirmGone early-returns on
-      // its own tombstone. Measured on the gate: the status outlived its peer by
-      // 71.2s, freed only when the 60s tombstone GC let the seat be re-dialled
-      // and a SECOND death verdict landed — and had the healed tree not named
-      // that seat again, forever. That is exactly the leak e2e-status-map
-      // guards, and it is why leg 3 red at the 0.9.5 gate.
-      // PAST the grace the same frame is genuine proof of life: notTomb lifts
-      // the tombstone on the identical test (st.rx > g + TOMB_GRACE), so the two
-      // halves of the rule can no longer disagree about the same fact.
-      const tomb = meshGone.get(from);
-      if (tomb !== undefined && Date.now() - tomb <= TOMB_GRACE) return false;
+      // THE CORPSE'S LAST BREATH (2026-08-07). confirmGone empties a departed
+      // peer's entry, and the member row guards the roster, the count, the dial
+      // set and the app ads. This is the guard of the map it just emptied: the
+      // departing tab's final status pulse, already in flight over a longer
+      // gossip hop, walked straight back in here and re-created the entry
+      // ~650ms after the burial, and the status then outlived its peer by more
+      // than a minute. While the row says gone
+      // a status is refused unless the member said it at least two ticks after
+      // the row's word (goneAnswered: the echo is refused by when it was SAID,
+      // on my clock, however late it lands; the member's own later word is
+      // kept, and answers a view verdict).
+      { const gr = memberRows.get(from); if (gr && gr.state === 'gone' && !goneAnswered(from, gr, Date.now() - gossipAgeMs)) return false; }
       const cur = statusOf.get(from);
       if (cur && (cur.at || 0) > (st.at || 0)) return false; // stale gossip loses (st.at orders ONE sender's own pulses — the only thing a sender's clock is ever used for)
       // THE SAME PULSE AGAIN. A section mate's beat reaches me twice over one
@@ -9960,7 +9967,7 @@
       // SENDER's wall clock, and a phone 15 s slow was never fresh to anyone:
       // never counted, never on the Stage, and a permanent blur on everyone
       // who heard it. A second copy of the same pulse keeps the first stamp.
-      st.rx = Date.now() - gossipAgeMs; // the departure tombstone (notTomb) trusts only statuses that arrived after its verdict
+      st.rx = Date.now() - gossipAgeMs; // a gone row is answered only by a status said after its word (goneAnswered)
       if (cur && (cur.at || 0) === (st.at || 0) && (cur.rx || 0) > st.rx) st.rx = cur.rx;
       Object.defineProperty(st, 'raw', { value: raw });
       const shareBit = !!(cur && cur.scr) !== !!st.scr;
@@ -9972,7 +9979,7 @@
       // 12 s out. Without the answer a returner listed the room one beat at a
       // time (0a07b6-room-six: Ivo saw a slowed row-mate 6 s after the rest).
       if (!cur && from !== myId) scheduleNewPeerBeat(); // the first status from a person I held none for: answer with my own beat, whatever path carried theirs
-      else if (cur && from !== myId && st.rx - (cur.rx || 0) > 30000 && !(typeof saidGone === 'object' && saidGone && saidGone.has(from)) && !(typeof bannedSeat === 'object' && bannedSeat && bannedSeat.has(from))) scheduleNewPeerBeat(); // 30 s: past a pocketed phone's 12-16 s beat; never for a member that said goodbye or was banned
+      else if (cur && from !== myId && st.rx - (cur.rx || 0) > 30000 && !rowSaidBye(from) && !(typeof bannedSeat === 'object' && bannedSeat && bannedSeat.has(from))) scheduleNewPeerBeat(); // 30 s: past a pocketed phone's 12-16 s beat; never for a member that said goodbye or was banned
       statusOf.set(from, st);
       if (DEBUG_ON && window.__capTrace && DLOG && DLOG.capPeerMoved && DLOG.capPeerMoved(cur, st)) { try { DLOG.capPush(window.__capTrace, DLOG.capPeerRec(from, st)); } catch (e) {} }
       if (DEBUG_ON && (!cur || !!cur.bcend !== !!st.bcend || !!cur.bce !== !!st.bce || !!cur.rec !== !!st.rec || !!cur.stg !== !!st.stg)) { try { ((L) => { L.push({ t: Date.now(), ev: 'st', from: String(from).slice(0, 8), bcend: st.bcend || 0, bce: st.bce || 0, rec: !!st.rec, stg: st.stg || 0, cam: !st.camOff }); if (L.length > 400) L.shift(); })(window.__bcTrace = window.__bcTrace || []); } catch (e) {} }
@@ -9993,9 +10000,9 @@
         try { applyHostOrders(); updateTile(from); (0, /*()*/__V.layout)(); updateStatus(); } catch (e) {}
       }
       // Proof of life past a departure verdict: the orders confirmGone parked
-      // for this peer come back (unparkMod). notTomb lifts the tombstone on
-      // this same frame, so mergeMod treats them as an ordinary target again.
-      if (typeof unparkMod === 'function' && notTomb(from)) unparkMod(from);
+      // for this peer come back (unparkMod) once its row no longer says gone,
+      // so mergeMod treats them as an ordinary target again.
+      if (typeof unparkMod === 'function' && !memberGone(from)) unparkMod(from);
       // §LOCK EPOCH FLOOR: a member whose sealed frames I can OPEN is speaking
       // my key generation — so its epoch number is mine too, and adopting the
       // NUMBER (never a password) re-arms the replay guard on a fresh page.
@@ -10027,7 +10034,7 @@
       // A section-mate's own fresh status wins over a fold about it.
       const dg = digLists();
       if (dg) for (const e of dg.hands) {
-        if (!e.id || e.id === myId || q.has(e.id) || held(e.id) || !notTomb(e.id)) continue;
+        if (!e.id || e.id === myId || q.has(e.id) || held(e.id) || memberGone(e.id)) continue;
         q.set(e.id, { i: e.id, t: e.k, n: foldName(e.nm, (peers.get(e.id) || {}).name || rosterNames[e.id]) });
       }
       const out = Array.from(q.values()).sort((a, b) => (a.t - b.t) || (a.i < b.i ? -1 : 1));
@@ -10350,10 +10357,10 @@
           if (!devFirstAt.has(from)) { devFirstAt.set(from, Date.now()); if (devFirstAt.size > 512) devFirstAt.delete(devFirstAt.keys().next().value); }
           if (!taken) for (const k of Object.keys(devOf)) {
             if (k === from || devOf[k] !== dv) continue;
-            if (meshGone.has(k)) { delete devOf[k]; continue; }
+            if (memberGone(k)) { delete devOf[k]; continue; }
             if (!(sigProven && devReplace(k, from, dv))) taken = true;
           }
-          if (!taken && !meshGone.has(from)) devOf[from] = dv;
+          if (!taken && !memberGone(from)) devOf[from] = dv;
         }
         whoHeard(from, msg, sigProven);
         const sp = peers.get(from);
@@ -10867,48 +10874,35 @@
     // The Seat's member row is the death (memberDeaths): a row that turned gone, or a first sight of gone while this
     // page still holds the pid. The occ diff below is only the closed-channel 'left' fast path (a seat that moved off
     // a link and said goodbye). A translost is the Seat's own word, not a second verdict here.
-    const meshGone = new Map();   // pid -> Date.now() of the confirmed departure (tombstone)
-    // THE ONE window both halves of the tombstone rule read (see takeStatus and
-    // notTomb). Inside it a status is the departure's own echo and is REFUSED;
-    // outside it the same frame is first-hand proof of life and LIFTS the
-    // tombstone. One constant, so the write path and the read path cannot
-    // disagree about whether a peer is dead.
-    const TOMB_GRACE = GifOS.timings.TOMB_GRACE;
     const occVanish = new Map();  // pid -> Date.now() first seen freed ('left' one-beat confirm)
     let occPrevIds = new Map();   // pid -> ckey, my occ view one mesh tick ago
     let occPrevMyCk = null;       // my own seat then (a move rebuilds occ wholesale)
-    // Ids confirmed gone by anything but a transport death (D5): a goodbye
-    // ('left', 'bye'), a silence reap, a ban, a forger. The page never
-    // re-dials them, however long the mesh keeps greeting the id (a door list
-    // can name a leaver for a while). Kept past the tombstone's 60 s.
     // ONE DEVICE, ONE FACE (GHOSTSEAT, bot resilience): a device that comes back under a new id (a crash and restart, a
     // bot's process restarting, a Leave and straight back) replaces its old seat on this screen at once; Away and
     // Reconnecting are only for a seat that may really come back. The old id goes when it has said nothing since the new
-    // id was first heard here. The tag is the sender's word, so this is a VIEW verdict only (no pc closed, no word to the
-    // seat, which judges the old cell by its own laws), and it lifts like a silence verdict: only on the old id's own word
-    // or the mesh hearing it first-hand. A forger naming a live device's tag costs that device one flicker: its next status
+    // id was first heard here. The tag is the sender's word, so this is a VIEW verdict only (no pc closed; the Seat is told
+    // the word `view`, LAW M.7.3, and judges the old cell by its own laws), and it lifts like a silence verdict: only on the
+    // old id's own word or the mesh hearing it first-hand. A forger naming a live device's tag costs that device one flicker: its next status
     // lifts the verdict and takes its tag back, and from then the forger's tag is refused (the old id was heard).
-    // (One statement with saidGone: the part's step layout.)
     // devFirstAt: when this page first heard each id's tag (its own map: the Who log is capped and filled later).
-    const saidGone = new Set(), devReplaced = new Map(), devFirstAt = new Map(), devReplace = (old, nw, dv) => {   // devReplaced: old pid -> { by: new pid, dv }
+    const devReplaced = new Map(), devFirstAt = new Map(), devReplace = (old, nw, dv) => {   // devReplaced: old pid -> { by: new pid, dv }
       const st = statusOf.get(old), p = peers.get(old), now = Date.now();
       const oldLast = Math.max(stSeen(st), p ? peerHeardAt(p) : 0), newFirst = devFirstAt.get(nw) || now;
       // both sessions speak (two tabs, or a forger beside a live device): nobody is replaced. Quiet for a whole beat at least,
       // so a live device between two beats is never taken for the old session of a newcomer naming its tag.
       if (oldLast >= newFirst || now - oldLast <= SCALE.HB) return false;
-      confirmGone(old, 'replaced');
-      if (!meshGone.has(old)) return false;
+      sayGone(old, 'view'); confirmGone(old, 'replaced');
+      if (!memberGone(old)) return false;
       delete devOf[old];
       devReplaced.set(old, { by: nw, dv }); if (devReplaced.size > 256) devReplaced.delete(devReplaced.keys().next().value);
       return true;
     };
     function confirmGone(pid, why) {
-      if (!pid || pid === myId || meshGone.has(pid)) return;
+      // THE CORE'S CLEANUP OF ONE DEATH, once per death: the member row is the record (a verdict of this page's own is said
+      // to the Seat first, sayGone), and memberPrev holds the edge, so the cleanup of a row already seen gone is not run again.
+      if (!pid || pid === myId || memberPrev.get(pid) === 'gone') return;
+      memberPrev.delete(pid); memberPrev.set(pid, 'gone'); while (memberPrev.size > 512) memberPrev.delete(memberPrev.keys().next().value);
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
-      meshGone.set(pid, Date.now());
-      if (why !== 'd5' && why !== 'replaced' && why !== 'pipe-moved' && typeof saidGone === 'object' && saidGone && typeof saidGone.add === 'function') { saidGone.add(pid); if (saidGone.size > 512) saidGone.delete(saidGone.values().next().value); } // memberDial never re-dials these (typeof: as meshGoneSilent above)
-      { const s = meshSeat(); meshGoneTick.set(pid, s && typeof s.TICK === 'number' ? s.TICK : -1); }
-      if (typeof meshGoneSilent === 'object' && meshGoneSilent) { if (why === 'vouch-reap' || why === 'replaced' || why === 'pipe-moved') meshGoneSilent.add(pid); else meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } // typeof: as dropStatus below
       occVanish.delete(pid);
       if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); forgetConns(pid); delete rosterNames[pid]; delete ipsOf[pid]; delete devOf[pid];
       pidFirstSeen.delete(pid); meshRxByPid.delete(pid); tlFiredPid.delete(pid); speakingOf.delete(pid);
@@ -10917,7 +10911,7 @@
       // the beat grow for the life of the room (it had no delete site at all).
       // A confirmed departure takes its orders with it; the room-wide '*'
       // orders have no target and stay. mergeMod keeps the entry out while
-      // the tombstone stands; a returning peer re-proves life and is an
+      // the row says gone; a returning peer is an
       // ordinary target again — and its orders come back with it (parkMod).
       if (typeof parkMod === 'function') parkMod(pid);
       delete modTable[pid];
@@ -10931,79 +10925,10 @@
       updateStatus();
       if (typeof clog === 'function') clog('gone ' + String(pid).slice(0, 6) + ' ' + why);
     }
-    // A tombstoned peer is EXCLUDED from the room view until they prove life
-    // AGAIN: a status received clearly after the verdict (statuses come only
-    // from the peer itself, never third-hand — takeStatus stamps receipt), or
-    // a live connection. Then the tombstone lifts — a wrong verdict costs one
-    // tile flicker, never an eviction (the mesh's own E2/tenure is untouched).
-    // THE MESH'S OWN HEARING LIFTS A TOMBSTONE TOO. A sealed HELLO from the
-    // peer at a cell, received at a mesh tick strictly after the verdict, is
-    // first-hand proof of life of the same class as a status frame — and it
-    // arrives sooner: a status rides the peer's heartbeat (16 s apart on a
-    // throttled phone), the mesh re-hears a returned row-mate within a beat
-    // of the path reopening. Without this, two members a sever had made
-    // confirm each other gone were re-named by gossip in 4 s and re-heard by
-    // the mesh in 4 s, and the dial still waited for the next status
-    // heartbeat (chaos seed 14 #1: 14.1 s; seed 12 #5: 11.7 s; seed 10 #5:
-    // 13.7 s). Strict '>' on the tick: the verdict's own tick may still hold
-    // the dead peer's frame tail (mesh.js translostConfirmed, same rule).
-    // A ROW-MATE'S WORD COUNTS THE SAME WAY: in a 3-person room the two
-    // severed members share no path a HELLO could take, but the third hears
-    // both first-hand and its S1SYNC re-seats each at the other within a
-    // beat, stamped with the end-to-end sighting age (s1seen = TICK - age; a
-    // hop can only age an entry, never freshen it, so a stamp past the
-    // verdict is a sighting past the verdict).
-    // A SILENT PEER'S TOMBSTONE NEEDS FIRST-HAND PROOF. The S1 word is a
-    // routing hint, and it can be refreshed for a seat nobody hears: while a
-    // row head still lists the cell in its PONG row, every row-mate re-stamps
-    // it, and their S1SYNC hands it back fresh. That is exactly the shape
-    // after this page's own silence verdict (the vouch-reap), which fires
-    // while the mesh still names the seat; reading the echo as a sighting
-    // lifted the tombstone within seconds and re-dialled the silent peer as
-    // a nameless tile. So a vouch-reap tombstone (meshGoneSilent) lifts only
-    // on a status from the peer, a live connection, or the mesh hearing it
-    // first-hand, and it does not expire until the mesh has stopped naming
-    // the id for the whole settle window (one sweep without it is occ churn,
-    // and the next echo would re-dial the silent peer as a newcomer).
-    const meshGoneTick = new Map();   // pid -> seat.TICK at the verdict
-    const meshGoneSilent = new Set(); // pids whose tombstone is this page's own silence verdict
-    const meshGoneNamedAt = new Map(); // silent pid -> when the sweep last saw the mesh name it
+    // A departed member is EXCLUDED from the room view while its member row says gone (memberGone): the Seat's laws say when a
+    // word is void (the member heard first-hand after a silence began), lifted (a newer stay) or forgotten, and this page
+    // keeps no tombstone, no grace window and no expiry of its own. A wrong verdict costs one tile flicker, never an eviction.
     const meshNames = (pid) => { const s = meshSeat(); if (!s || !s.occ) return false; for (const v of s.occ.values()) if (v === pid) return true; return false; };
-    const meshHeardSince = (pid) => {
-      const gt = meshGoneTick.get(pid); const s = meshSeat();
-      if (gt === undefined || !s || !s.occ) return false;
-      const silent = meshGoneSilent.has(pid);
-      for (const [k, v] of s.occ) {
-        if (v !== pid) continue;
-        const t = s.live ? s.live.get(k) : undefined; if (t !== undefined && t > gt) return true;
-        if (silent) continue;
-        const g = s.s1seen ? s.s1seen.get(k) : undefined; if (g !== undefined && g > gt) return true;
-      }
-      return false;
-    };
-    const notTomb = (pid) => {
-      if (typeof bannedSeat !== 'undefined' && bannedSeat.has(pid)) return false; // a ban sticks: a late status or mesh hearing must not lift this seat
-      if ((typeof isEjected === 'function' && isEjected(pid) === true)) return false; // ejected: gone for good, whatever it says
-      const g = meshGone.get(pid); if (g === undefined) return true;
-      const st = statusOf.get(pid); const p = peers.get(pid);
-      const rp = typeof devReplaced === 'object' && devReplaced ? devReplaced.get(pid) : undefined;   // replaced by its own device's new id (devReplace)
-      const viewFold = !!rp || (typeof pipeFarSeen === 'object' && !!pipeFarSeen && pipeFarSeen.has(pid));   // a view fold: a pc that still reads connected is no word
-      if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
-      return false;
-    };
-    // Departure tombstones expire once every occ echo of the freed seat has
-    // settled — after that a same-id RE-JOIN is an ordinary newcomer. A
-    // silent peer's tombstone waits until the mesh has not named it for the
-    // same 60 s.
-    function expireTombs(now) {
-      for (const [pid, at] of meshGone) {
-        const silent = meshGoneSilent.has(pid);
-        if (silent && meshNames(pid)) meshGoneNamedAt.set(pid, now);
-        if (now - at <= 60000) continue;
-        if (silent && now - (meshGoneNamedAt.get(pid) || at) <= 60000) continue;
-        meshGone.delete(pid); meshGoneTick.delete(pid); meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid);
-      }
-    }
     function departSweep(s) {
       readMembers();
       memberDeaths();
@@ -11017,7 +10942,7 @@
         occVanish.clear();
       } else {
         for (const [pid] of occPrevIds) {
-          if (occNow.has(pid) || meshGone.has(pid)) continue;
+          if (occNow.has(pid) || memberGone(pid)) continue;
           if (peers.has(pid) && !occVanish.has(pid)) occVanish.set(pid, Date.now());
         }
         for (const [pid, at] of occVanish) {
@@ -11048,7 +10973,7 @@
           // member keeps its status; a real departure is still judged by its own links.
           const stillHere = (p && p.boot && !linkTo(pid)) || !(p && p.byeWhy === 'leave');
           if (stillHere) { if (typeof clog === 'function') clog('pair-closed ' + String(pid).slice(0, 6) + ' (still here, not a goodbye)'); dropPeer(pid, true); continue; }
-          confirmGone(pid, 'left');
+          sayGone(pid, 'bye'); confirmGone(pid, 'left');   // a goodbye heard on the pair: the Seat is told (LAW M.7.1)
         }
       }
       occPrevIds = occNow; occPrevMyCk = myCk;
@@ -11410,7 +11335,7 @@
         if (p && p.connected && Date.now() - (p.lastHeard || 0) < VOUCH_MS && !pairOnly(p)) return true;
         return fhLive(v);
       };
-      for (const v of s.occ.values()) if (v && v !== myId && notTomb(v) && alive(v)) ids.add(v);
+      for (const v of s.occ.values()) if (v && v !== myId && !memberGone(v) && alive(v)) ids.add(v);
       // DIAL EVERY NEIGHBOUR THE MESH NAMES — never only the ones already
       // talking to us. `alive()` below asks "have I heard from this peer
       // lately?", which is the right question for DRAWING a tile and the wrong
@@ -11424,7 +11349,7 @@
       // is the authority on who our neighbours are; if linkTo() says a seat is
       // ours, we dial it, heard-from or not.
       for (const v of s.occ.values()) {
-        if (!v || v === myId || !notTomb(v)) continue;
+        if (!v || v === myId || memberGone(v)) continue;
         if (devOf[v] && devOf[v] === myDevHash) continue;   // a stale session of my own device
         // A pair object can exist with nothing negotiating it: made when the
         // peer's status arrived, or by my own half of an id-order wait. The
@@ -11438,7 +11363,7 @@
         if (linkTo(v)) ensureLink(v, rosterNames[v] || null);
       }
       const fromOcc = new Set(ids);
-      for (const [pid] of statusOf) if (pid !== myId && held(pid) && notTomb(pid)) ids.add(pid);
+      for (const [pid] of statusOf) if (pid !== myId && held(pid) && !memberGone(pid)) ids.add(pid);
       rosterIds = Array.from(ids);
       if (typeof sweepRosterTiles === 'function') sweepRosterTiles(); // a held tile leaves with its roster entry, in the same pass as the count (typeof: lifted renderFromOcc)
       rosterBuild.at = Date.now(); rosterBuild.n++; rosterBuild.fromOcc = fromOcc;
@@ -12101,7 +12026,7 @@
         if (id === myId) continue;
         if (!pwBarred.has(id)) pwBarred.set(id, Date.now());
         bannedSeat.add(id);
-        confirmGone(id, 'd5');   // d5: no tile now, the pair stays for PW_BYE_MS (renderFromOcc closes it)
+        sayGone(id, 'refuse'); confirmGone(id, 'd5');   // refused (LAW M.7.2) until pwBarLift. d5: no tile now, the pair stays for PW_BYE_MS (renderFromOcc closes it)
       }
     }
     // A SEAT SENT TO THE DOOR IS OUT OF THE ROOM. The change order sends every other page to the prompt, and that page's own
@@ -12140,7 +12065,7 @@
       const at = pwBarred.get(id);
       if (at === undefined || rekeysPending || rekeyAt < at) return;   // until my key has moved, an old-key frame still opens: no proof of anything
       pwBarred.delete(id); pwByeSaid.delete(id);
-      bannedSeat.delete(id); meshGone.delete(id); meshGoneTick.delete(id);
+      bannedSeat.delete(id); unsayGone(id);
       if (typeof clog === 'function') clog('ban-lift ' + String(id).slice(0, 6) + ' (speaks the current key)');
     }
     const pwNoKey = () => 'gifos_vpwno_' + roomKey();   // the admin's own memory of `no`: a reload holds no grant
@@ -12472,7 +12397,7 @@
       // path). The connection itself stays open just long enough to read the
       // address and port it runs over, for the record, then closes.
       const drop = () => {
-        try { confirmGone(pid, 'forged'); } catch (err) {}
+        try { sayGone(pid, 'refuse'); confirmGone(pid, 'forged'); } catch (err) {}
         try { if (peers.has(pid)) dropPeer(pid); } catch (err) {}
         // Free every cell my view holds them at, now, and heal as for a
         // goodbye — not after a silence verdict their own frames would keep
@@ -13390,7 +13315,7 @@
     // rides a targeted relay envelope, which the relay routes only to
     // CONNECTED sockets: a lingering corpse blob never answers (its stray
     // peer record self-cleans via the 15s unlinked sweep); a live fork half
-    // answers, the pc connects, the tombstone lifts (notTomb's own rule),
+    // answers, the pc connects, the Seat hears it and its row lifts,
     // mesh HELLOs ride the fresh DC and E2 YIELD resolves the duplicate
     // seat, and the 'hi' exchange merges chat/files/tombstones. ~3-6s.
     // No-glare: only the id-order initiator dials; the other side sends a
@@ -13807,7 +13732,7 @@
           // the human makes). The pairwise 08a mash stays gated: its door
           // evidence is ONE corpse id.
           const all = Array.isArray(ids) ? ids : [];
-          const live = all.filter((id) => !meshGone.has(id));
+          const live = all.filter((id) => !memberGone(id));
           // SHRANK + exactly ONE door id = the 2-person fork shape, whatever
           // the local tombstone says (the confirm may or may not have landed
           // yet) — and the DIAL beats the reload every time it can work: it
@@ -13860,7 +13785,7 @@
         onBusy: relayBusy, // the relay's spend breaker: new joins wait, live meetings go on
         prevTree: readTreeMem(),
         oldCell: seatMemNow ? seatMemNow.ck : -1,
-        onByeHold: (pid) => { try { confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
+        onByeHold: (pid) => { try { sayGone(pid, 'bye'); confirmGone(pid, 'bye'); } catch (e) {} },   // a page gone: its tile leaves at once, a reload brings it back
       });
       updateStatus(); (0, /*()*/__V.applyAdminUi)();
       turnStart();   // this node's TURN links (js/meet-turn.js)
@@ -14301,7 +14226,6 @@
         if (pwProbe === 'probing' && !roomPw) { pwProbe = 'open'; forgetPw('this room is open and populated'); }
         else if (roomPw) touchPw();
       }
-      expireTombs(now);
       pruneModParked(now);
       // A status the Seat calls gone, with no pair and no cell, is not a member. Drop it so the map tracks the room.
       {
@@ -16788,8 +16712,8 @@
         // ANNOUNCED departure — remove them from the human view now. Sealed
         // room gossip, same trust as every status frame (it names only its
         // sender); a wrong/forged bye self-heals — the victim's next status
-        // pulse lifts the tombstone (notTomb) and re-seats their tile.
-        confirmGone(p.id, 'bye');
+        // frames lift the word in the Seat (a newer stay) and re-seat their tile.
+        sayGone(p.id, 'bye'); confirmGone(p.id, 'bye');   // LAW M.7.1 (where the channel is the leaver's own, the Seat's goodbye below holds the word and this changes nothing)
         // ...and over the leaver's own authenticated channel it is the mesh's
         // departure too (mesh.js goodbye): the LEAVE behind it is lost when
         // the page dies first (chaos seed 10 #1: 10.5 s against 4.2 s).
@@ -20508,13 +20432,13 @@
       for (const e of ends) { pipeFarSeen.add(e); if (pipeFarSeen.size > 64) pipeFarSeen.delete(pipeFarSeen.values().next().value); }
       if (!ends.length) return;
       for (const pid of Array.from(pipeFarSeen)) {
-        if (ends.indexOf(pid) >= 0 || meshGone.has(pid)) continue;
+        if (ends.indexOf(pid) >= 0 || memberGone(pid)) continue;
         // A former end I still hold a live link to is reachable: its own beat keeps crossing that link (the pipe moved to
         // another end and this one stayed as my warm standby, SUB.7). Gone it is not; burying it buried each beat 0.1 s
         // after it landed (EXPANDUX2: the welcome bot's status flapped, its tag blinked and its face left the row).
         { const q = peers.get(pid); if (q && q.connected) continue; }
         if (meshNames(pid)) { pipeFarSeen.delete(pid); continue; }   // a seat of my own room now (the rooms met): the seat's laws own it
-        if (statusOf.has(pid) || peers.has(pid) || rosterIds.includes(pid)) confirmGone(pid, 'pipe-moved');
+        if (statusOf.has(pid) || peers.has(pid) || rosterIds.includes(pid)) { sayGone(pid, 'view'); confirmGone(pid, 'pipe-moved'); }   // said once: the gone row is the guard above
         else pipeFarSeen.delete(pid);
       }
     };
@@ -20705,9 +20629,9 @@
     // The owner pk the room's ad names for this sid, if any ad does.
     function sgaAdPk(sid) {
       if (myStatus.app && myStatus.app.s === sid) return myStatus.app.pk || null;
-      for (const [pid, st] of statusOf) if (st && st.app && st.app.s === sid && st.app.pk && !meshGone.has(pid)) return st.app.pk;
+      for (const [pid, st] of statusOf) if (st && st.app && st.app.s === sid && st.app.pk && !memberGone(pid)) return st.app.pk;
       const dg = digLists();
-      if (dg) for (const e of dg.apps) if (e.id && e.a && e.a.s === sid && e.a.pk && !meshGone.has(e.id)) return e.a.pk;
+      if (dg) for (const e of dg.apps) if (e.id && e.a && e.a.s === sid && e.a.pk && !memberGone(e.id)) return e.a.pk;
       return null;
     }
     const sgaAppInFlight = new Set(); // sid|sig being verified: a widened ask is answered by several holders with the SAME frame
@@ -20760,10 +20684,10 @@
         if (!bestPid || t > bestTs || (t === bestTs && String(pid) < bestPid)) { bestPid = String(pid); bestTs = t; }
       };
       if (myId) take(myId, myStatus.app, myStatus.app && myStatus.app.ts);
-      for (const [pid, st] of statusOf) if (st && held(pid) && !meshGone.has(pid)) take(pid, st.app, st.app && st.app.ts);
+      for (const [pid, st] of statusOf) if (st && held(pid) && !memberGone(pid)) take(pid, st.app, st.app && st.app.ts);
       const dg = typeof digLists === 'function' ? digLists() : null;
       if (dg) for (const e of dg.apps) {
-        if (!e.id || e.id === myId || meshGone.has(e.id) || held(e.id)) continue;
+        if (!e.id || e.id === myId || memberGone(e.id) || held(e.id)) continue;
         take(e.id, e.a, e.a && (e.a.ts || e.k));
       }
       return bestPid;
@@ -20923,9 +20847,9 @@
       const stop = appStops.get(sid);
       const live = (ad) => !!(ad && ad.s === sid && !(stop && (ad.ts || 0) <= stop.at));
       if (live(myStatus.app)) return true;
-      for (const [pid, st] of statusOf) if (st && live(st.app) && held(pid) && !meshGone.has(pid)) return true;
+      for (const [pid, st] of statusOf) if (st && live(st.app) && held(pid) && !memberGone(pid)) return true;
       const dg = digLists();
-      if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && !meshGone.has(e.id) && live(e.a)) return true;
+      if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && !memberGone(e.id) && live(e.a)) return true;
       return false;
     }
     function sgaAskTargets(sid, tries) {
@@ -21203,7 +21127,7 @@
       }
       // A sharer is a stager; beyond my section it arrives as a folded stage claim (G9).
       const dg = digLists();
-      if (dg) for (const e of dg.stage) if (e.id && sharingScreen(e.id) && out.indexOf(e.id) < 0 && e.id !== myId && !freshSt(e.id) && notTomb(e.id)) out.push(e.id);
+      if (dg) for (const e of dg.stage) if (e.id && sharingScreen(e.id) && out.indexOf(e.id) < 0 && e.id !== myId && !freshSt(e.id) && !memberGone(e.id)) out.push(e.id);
       return out;
     };
     yield 2465;
@@ -22560,7 +22484,7 @@
           if (!meshNode.kicked(q.id)) continue;
           const at = kickSaid.get(q.id);
           if (at === undefined) { if (q.dc && q.dc.readyState === 'open') { kickSaid.set(q.id, Date.now()); try { dcSend(q, { k: 'pcbye', why: 'kick' }); } catch (e) {} if (typeof clog === 'function') clog('kick-say ' + String(q.id).slice(0, 6)); } }
-          else if (Date.now() - at > 1500) { bannedSeat.add(q.id); confirmGone(q.id, 'ban'); dropPeer(q.id); }
+          else if (Date.now() - at > 1500) { bannedSeat.add(q.id); sayGone(q.id, 'kick'); confirmGone(q.id, 'ban'); dropPeer(q.id); }
         }
         for (const pid of Array.from(kickSaid.keys())) if (!meshNode.kicked(pid)) { kickSaid.delete(pid); bannedSeat.delete(pid); }
         voteRekey();
@@ -23620,9 +23544,9 @@
       // newest at); an admin room's signed w re-sends verbatim.
       const adCarriers = () => {
         const out = [];
-        for (const [pid, st] of statusOf) if (pid !== myId && st && st.app && st.app.s === ad.s && (st.app.ts || 0) <= at && !meshGone.has(pid)) out.push(pid);
+        for (const [pid, st] of statusOf) if (pid !== myId && st && st.app && st.app.s === ad.s && (st.app.ts || 0) <= at && !memberGone(pid)) out.push(pid);
         const dg = digLists();
-        if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && e.a && e.a.s === ad.s && (e.a.ts || e.k) <= at && !meshGone.has(e.id) && out.indexOf(e.id) < 0) out.push(e.id);
+        if (dg) for (const e of dg.apps) if (e.id && e.id !== myId && e.a && e.a.s === ad.s && (e.a.ts || e.k) <= at && !memberGone(e.id) && out.indexOf(e.id) < 0) out.push(e.id);
         return out;
       };
       let flooded = false;
@@ -23676,11 +23600,11 @@
       if (myStatus.app && myId) consider(myId, myStatus.app);
       // A dead owner's ad must not haunt the room: only a member the Seat still holds
       // carries a live ad. Without this a closed tab's ad sat in statusOf forever and owner-away never fired.
-      // A confirmed departure (meshGone) kills the ad at once.
-      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !meshGone.has(pid)) consider(pid, st.app);
+      // A confirmed departure (a gone member row) kills the ad at once.
+      for (const [pid, st] of statusOf) if (st && st.app && held(pid) && !memberGone(pid)) consider(pid, st.app);
       // Beyond my section the room's app ads arrive folded — the newest K (G9).
       const dgA = digLists();
-      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || meshGone.has(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
+      if (dgA) for (const e of dgA.apps) { if (!e.id || !e.a || e.id === myId || memberGone(e.id) || held(e.id)) continue; consider(e.id, Object.assign({}, e.a, { ts: e.a.ts || e.k })); }
       // Remember WHOSE ad won — and WHEN — retained across null returns: when
       // the ad later vanishes, ownerAway() must ask whether that owner's SEAT
       // is gone or only their STATUS PATH, and by then the ad that named them
@@ -23757,16 +23681,16 @@
     // room can still be saying "2 in the meeting". Confirmed gone is what confirmGone() leaves behind.
     // How long an ABSENT statusOf entry must stay absent, on an AWAKE clock,
     // before absence alone counts as departure. This is only the fallback for
-    // deaths that never earned a verdict: a REAL departure gets confirmGone's
-    // meshGone tombstone within seconds and seizes promptly through the
-    // tombstone door above. The fallback must outlast the worst HONEST
+    // deaths that never earned a verdict: a REAL departure gets a gone member
+    // row within seconds and seizes promptly through the row's door
+    // above. The fallback must outlast the worst HONEST
     // transport blip (sweeper detect 12s + 30s kick throttle + renegotiation
     // + a status beat), so a blip is re-proven before this fires.
     const SEAT_GONE_MS = GifOS.timings.SEAT_GONE_MS;
     const ownerSeatGone = () => {
       const pid = appOwnerPid;
       if (!pid || pid === String(myId)) return true;  // no known owner to defer to
-      if (!notTomb(pid)) return true;                 // tombstoned, not re-proven
+      if (memberGone(pid)) return true;                  // the member row says gone
       if (statusOf.has(pid)) return false;            // seated: presence still vouches
       // ABSENCE OF THE ENTRY IS NOT CONFIRMATION. confirmGone() deletes it —
       // but so does dropPeer() on ANY transport teardown, rebuilds included
@@ -23816,7 +23740,7 @@
         } else {
           // Say WHICH door confirmed the seat gone — a wrong verdict here is
           // a different bug depending on the door, and the guard reads this.
-          appEv('seat-gone', { door: !notTomb(appOwnerPid) ? 'tombstone' : (!appOwnerPid || appOwnerPid === String(myId)) ? 'no-owner' : 'absence' });
+          appEv('seat-gone', { door: memberGone(appOwnerPid) ? 'tombstone' : (!appOwnerPid || appOwnerPid === String(myId)) ? 'no-owner' : 'absence' });
         }
         succSince = 0;
         const ctl = appClientCtl;
@@ -25024,7 +24948,7 @@
         hostLive: () => hostIds().some((id) => !quiet(statusOf.get(id))),
         isHere: (id) => rosterIds.includes(id),
         asksMedia: (id) => { const st = statusOf.get(id); return !!st && (st.muted === false || st.camOff === false || !!st.stg); },   // a seat whose mic, camera or Stage seat is on is a person's seat, whatever it claims
-        left: (id) => { try { return meshGone.has(id); } catch (e) { return false; } },   // a goodbye heard (or a confirmed departure): a caller who hung up
+        left: (id) => { try { return memberGone(id); } catch (e) { return false; } },   // a goodbye heard (or a confirmed departure): a caller who hung up
         seated: () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); },
         others: () => rosterIds.filter((id) => id !== myId).length,
         held: (id) => waitQueue.has(id), waitIds: () => Array.from(waitQueue.keys()), reach: (id) => !!openPeer(id), chan: (id) => { const q = openPeer(id); return q ? q.dc : null; }, admit: (id) => meetWait.admit(id), member: (id) => meetWait.member(id), label: (id, name) => { if (waitQueue.has(id)) meetWait.note(id, name); },
@@ -25776,7 +25700,7 @@
       rxStats: () => JSON.parse(JSON.stringify(rxStats)), // reception mirror (offers/answers/ice arrived, offers refused)
       relayUp: () => relayUp(), // does my mesh node hold a live relay socket right now?
       // Event-driven departures (D2/D5 → UI): the confirmed-gone tombstones.
-      departed: () => Array.from(meshGone, ([pid, at]) => ({ id: String(pid).slice(0, 8), at })),
+      departed: () => Array.from(memberRows).filter(([, r]) => r.state === 'gone').map(([pid, r]) => ({ id: String(pid).slice(0, 8), at: rowAtMs(r), why: r.why })),   // the gone member rows (at: when the word was said, ms; null: no word)
       // Per-pair transport forensics (meet.js CLI + e2e): the raw WebRTC state.
       pairs: () => Array.from(peers.values()).map((p) => ({ id: String(p.id).slice(0, 8), boot: !!p.boot, neverUp: p.neverUp === true,
         pc: p.pc ? p.pc.connectionState : null, ice: p.pc ? p.pc.iceConnectionState : null,
@@ -25900,7 +25824,7 @@
         return out;
       },
       stgBeatAgesForTest: () => { const o = {}, n = Date.now(); for (const [k, e] of stgBeats) o[k.slice(4, 12)] = n - e.at; return o; },
-      stageWhyForTest: (id) => { const st = statusOf.get(id), d = digLists(), e = d ? d.stage.find((x) => x.id === id) : null; let f = null; try { f = mosIn.get('stg:' + id); } catch (x) {} return { on: stageIds().includes(id), fold: !!e, foldAge: d ? d.age : null, stAge: st ? Date.now() - stSeen(st) : null, stStg: st ? st.stg || 0 : null, member: memberState(id), tomb: !notTomb(id), gone: meshGone.has(id), held: typeof stageHeldAt !== 'undefined' && stageHeldAt.has(id), claim: f ? { via: String(f.via).slice(0, 8), dead: f.deadAt ? Date.now() - f.deadAt : 0 } : null }; },
+      stageWhyForTest: (id) => { const st = statusOf.get(id), d = digLists(), e = d ? d.stage.find((x) => x.id === id) : null; let f = null; try { f = mosIn.get('stg:' + id); } catch (x) {} return { on: stageIds().includes(id), fold: !!e, foldAge: d ? d.age : null, stAge: st ? Date.now() - stSeen(st) : null, stStg: st ? st.stg || 0 : null, member: memberState(id), gone: memberGone(id), why: (memberRows.get(id) || {}).why || '', held: typeof stageHeldAt !== 'undefined' && stageHeldAt.has(id), claim: f ? { via: String(f.via).slice(0, 8), dead: f.deadAt ? Date.now() - f.deadAt : 0 } : null }; },
       stgPathForTest: () => { const six = (x) => String(x || '').slice(0, 8); const o = {}; for (const [k, f] of mosIn) { if (k.indexOf('stg:') !== 0) continue; const d = mosStandby.get(k); const m = (e) => (e ? { via: six(e.via), key: e.key || null, h: e.meta ? e.meta.h : null, ao: !!(e.meta && e.meta.ao), vp: (e.meta && e.meta.vp) || [] } : null); const hot = []; for (const j of mosJobs.values()) if (j.upKey === k && j.active) hot.push(six(j.to)); o[six(k.slice(4))] = { pri: m(f), std: m(d), dead: f.deadAt ? Date.now() - f.deadAt : 0, hot }; } const jobs = []; for (const [jk, j] of mosJobs) if (j.key.indexOf('stg:') === 0) jobs.push({ k: six(j.key.slice(4)), to: six(j.to), up: j.upKey ? six(j.upKey.slice(4)) : null, active: !!j.active, off: !!j.carryOff, src: (j.srcTracks || []).map((t) => t.kind[0] + (t.readyState === 'live' ? (t.muted ? 'm' : 'L') : 'E')).join(''), sending: j.senders.map((sd) => sd.track ? 1 : 0).join(''), tl: j.tracklessAt ? Date.now() - j.tracklessAt : 0 }); const ann = []; for (const [ak, a] of mosAnn) if (ak.indexOf('|stg:') > 0) ann.push({ from: six(ak.slice(0, ak.indexOf('|'))), k: six(ak.slice(ak.indexOf('|') + 5)), age: Date.now() - (a.at || 0), h: a.h }); return { me: six(myId), coord: meshCoord(), o, jobs, ann }; },
       // MUTE-LEAK PROBE (DEBUG only, test-only): every stage copy this page holds or ships, with the audio level on each hop at
       // this instant, so a voice heard after its stager muted names the copy and the hop that carries it. lvl: inbound audioLevel
@@ -26110,7 +26034,7 @@
         let occHas = 0; if (s) for (const v of s.occ.values()) if (v === vp) occHas++;
         let tab = null, forg = null, lt = null; try { const s = meshNode && meshNode.raw; if (s && s.s1tab) { tab = []; for (const [k, d] of s.s1tab) tab.push([String(k), String(d.by), d.at, Math.round(s.LT() - d.rx), d.n, d.leased || 0, String(s.occGet(k))]); } if (s && s.digForgot) forg = [...s.digForgot].map(([k, v]) => [String(k), String(v[0]), v[1]]); lt = s.LT(); } catch (e) { tab = String(e); }
         return { tab, forg, lt, vp: String(vp), count: headCount(), people: peopleNow(), dn: d ? d.n : null, part: d ? !!d.part : null, faces: typeof __M.facesOnScreen === 'function' ? (0, /*()*/__M.facesOnScreen)() : null, past: roomPastSection(), deep: deepInView(),
-          v: { roster: rosterIds.includes(vp), peer: p ? { conn: !!p.connected, heard: Math.round((now - Math.max(p.lastHeard || 0, p.meshRxAt || 0)) / 1000) } : null, st: st ? Math.round((now - stSeen(st)) / 1000) : null, occ: occHas, gone: meshGone.has(vp) ? Math.round((now - meshGone.get(vp)) / 1000) : null } }; },
+          v: { roster: rosterIds.includes(vp), peer: p ? { conn: !!p.connected, heard: Math.round((now - Math.max(p.lastHeard || 0, p.meshRxAt || 0)) / 1000) } : null, st: st ? Math.round((now - stSeen(st)) / 1000) : null, occ: occHas, gone: memberGone(vp) ? (memberRows.get(vp).why || 'gone') : null } }; },
       memSamples: () => (window.__memSamples ? window.__memSamples.slice() : []),
       meshTraceDump: () => { const G = window.__meshTraceRing; return G ? G.ring.map((e) => e[1]) : []; },
       // SUB.11 (test read): the People panel's rows, the header count beside them, the connector's list and the fold's far names
@@ -26663,7 +26587,7 @@
       admState: () => ({
         admins: admins.map((x) => String(x).slice(0, 6)),
         seen: (() => { try { return (meshNode.hosts() || []).map((h) => String(h.pid).slice(0, 6) + ':' + (h.state || '-') + ':' + (h.proof ? 'proof' : 'noproof')); } catch (e) { return []; } })(),
-        gone: Array.from(meshGone.entries()).map(([p, t]) => String(p).slice(0, 6) + ':' + (Date.now() - t) + 'ms'),
+        gone: Array.from(memberRows).filter(([, r]) => r.state === 'gone').map(([p, r]) => String(p).slice(0, 6) + ':' + (r.why || '-')),
         grace: !!admGraceT, closing: !!admTickT,
         mesh: (meshNode && meshNode.tlState) ? meshNode.tlState() : null,
       }),
@@ -26753,7 +26677,7 @@
           connected: !!(p && p.connected),
           dcOpen: !!(p && p.dc && p.dc.readyState === 'open'),
           held: held(id),
-          gone: meshGone.has(id),
+          gone: memberGone(id),
         };
       },
       icePairFor: (id) => {
@@ -26790,15 +26714,18 @@
       // drives the same two code paths deterministically, on a SYNTHETIC id
       // that was never a peer, so the live room is untouched: bury it, then
       // deliver a status for it at a chosen delay and report whether the write
-      // path took it. Inside TOMB_GRACE it must be refused (the entry stays
-      // buried); past it, it must be taken (proof of life still works, so the
-      // guard is a rule and not a blanket).
-      _lastBreath: (id, delayMs) => {
-        confirmGone(id, 'test-last-breath');
+      // path took it. A status said before the goodbye, or within two ticks of
+      // it, must be refused (the entry stays buried) however late it lands; one
+      // said later must be taken (the member's own later word still works, so the
+      // guard is a rule and not a blanket). saidAgoMs: how long before its
+      // delivery the status was said (0: said as it is delivered).
+      _lastBreath: (id, delayMs, saidAgoMs) => {
+        sayGone(id, 'bye'); confirmGone(id, 'test-last-breath');
         const buriedAt = Date.now();
         return new Promise((res) => setTimeout(() => {
-          const took = takeStatus(id, { muted: false, camOff: false, blur: 0, at: Date.now() });
-          res({ took: !!took, afterMs: Date.now() - buriedAt, held: statusOf.has(id), grace: TOMB_GRACE });
+          const keep = gossipAgeMs; gossipAgeMs = saidAgoMs | 0;
+          let took = false; try { took = takeStatus(id, { muted: false, camOff: false, blur: 0, at: Date.now() }); } finally { gossipAgeMs = keep; }
+          res({ took: !!took, afterMs: Date.now() - buriedAt, held: statusOf.has(id), grace: 2 * seatTickMs(), row: memberRows.get(id) || null });
         }, delayMs | 0));
       },
       // A status with no pair, no cell and a member state of gone is dropped by the sweep. Nothing in a
@@ -27379,6 +27306,66 @@
         if (sig) payload.mh = sig.slice(0, 24);
       } catch (e) {}
       return payload;
+    }
+    // ---- LAW M in the Core: the member row is the only record of who is gone (functions: hoisted, read from every step) ----
+    // THE ONE DEPARTED READ: the member row says gone. Nothing else in the Core records who is gone.
+    function memberGone(pid) { const r = memberRows.get(pid); return !!r && r.state === 'gone'; }
+    // A goodbye, a vote-off or the Core's own refusal: this page does not answer that member's return with a beat of its own.
+    function rowSaidBye(pid) { const r = memberRows.get(pid); return !!r && r.state === 'gone' && (r.why === 'bye' || r.why === 'reload' || r.why === 'kick' || r.why === 'refused'); }
+    function seatTickNow() { const s = meshSeat(); return s && typeof s.TICK === 'number' ? s.TICK : -1; }
+    function seatTickMs() { let ms = 0; try { ms = meshNode && typeof meshNode.tickMs === 'function' ? meshNode.tickMs() : 0; } catch (e) { ms = 0; } return ms > 0 ? ms : 500; }
+    // When a gone row's word was said, on my wall clock: the row's own `at` (the Seat's tick of the word) read through the
+    // Seat clock. null: the row carries no word (the fold ran out on it, a vote-off), so no time of its own.
+    function rowAtMs(r) {
+      if (!r || r.state !== 'gone') return null;
+      if (r.ms != null) return r.ms;   // a row this page said in this task (sayGone): the Seat tells it at its next tick
+      const t = seatTickNow();
+      if (r.at == null || t < 0) return null;
+      return Date.now() - (t - r.at) * seatTickMs();
+    }
+    // THE FABRIC'S WORDS (LAW M.7). A verdict only this page can make (a goodbye on a pair, its own refusal, "replaced by
+    // its own device", "no pipe end now") is SAID to the Seat, and the Seat's member row is its only record. The Seat tells
+    // the row at its next tick; the row is written here in the same statement, so every read in this task and until that
+    // tick already sees it (readMembers keeps a row said here until the Seat has ticked past it). w: 'bye' | 'refuse' |
+    // 'view', or 'kick' for the Seat's own vote-off (nothing is said: the row only follows the Seat's verdict at once).
+    // A view word is said ONCE, at the verdict (said again it starts over, and the member's frames then never void it): never
+    // for a row that is already gone.
+    function sayGone(pid, w) {
+      if (!pid || pid === myId) return;
+      const cur = memberRows.get(pid), gone = !!cur && cur.state === 'gone';
+      if (gone && (w === 'view' || w === 'kick' || cur.why === 'refused' || cur.why === 'kick' || (w === 'bye' && (cur.why === 'bye' || cur.why === 'reload')))) { if (w === 'refuse' && cur.why !== 'refused') { try { if (meshNode && typeof meshNode.said === 'function') meshNode.said(pid, w); } catch (e) {} } return; }
+      if (w !== 'kick') { try { if (meshNode && typeof meshNode.said === 'function') meshNode.said(pid, w); } catch (e) {} }
+      const t = seatTickNow();
+      memberRows.set(pid, { state: 'gone', why: w === 'refuse' ? 'refused' : w, at: t >= 0 ? t : undefined, ms: Date.now(), said: true });
+    }
+    // A refusal lifted (pwBarLift), or a view verdict answered by the member's own word (takeStatus): the word is taken back
+    // (M.7.4) and the row leaves with it at once; the Seat tells its own row again at its next tick.
+    function unsayGone(pid) {
+      try { if (meshNode && typeof meshNode.unsaid === 'function') meshNode.unsaid(pid); } catch (e) {}
+      const r = memberRows.get(pid);
+      if (r && r.state === 'gone' && (r.why === 'refused' || r.why === 'view')) { memberRows.delete(pid); memberPrev.delete(pid); rowLifted(pid); }
+    }
+    // A gone row lifted (the Seat voided or lifted its word, or unsayGone): the tile a view or silence verdict took off the
+    // grid comes back, a device tag that went to a newer id of the same device (devReplace) goes back to this id, and the
+    // orders the verdict parked come back (the lift is the proof of life: no waiting for the member's next status).
+    function rowLifted(pid) {
+      if (typeof unparkMod === 'function') unparkMod(pid);
+      const p = peers.get(pid); if (p && typeof restoreDoorTile === 'function') restoreDoorTile(p);
+      const rp = typeof devReplaced === 'object' && devReplaced ? devReplaced.get(pid) : undefined;
+      if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; }
+    }
+    // A GONE ROW AND THE MEMBER'S OWN STATUS (takeStatus). A status said before the word, or within two ticks of it, is the
+    // departure's own echo (the leaving tab's last pulse, still in flight over a longer gossip hop): refused, for as long as
+    // the row stands. One said at least two ticks after the word is the member's own later word: it answers a view verdict
+    // (the word is taken back, M.7.4) and is kept under any other word of a member that may return (the Seat lifts its own
+    // word on the stay, and the status is here when it does). A refusal or a vote-off is answered by nothing, and a row with
+    // no word time (the fold ran out on it) waits for the Seat to hear the member.
+    function goneAnswered(pid, r, rx) {
+      if (r.why === 'refused' || r.why === 'kick') return false;
+      const at = rowAtMs(r);
+      if (at == null || rx < at + 2 * seatTickMs()) return false;
+      if (r.why === 'view') unsayGone(pid);
+      return true;
     }
     return __L.END;
   }

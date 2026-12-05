@@ -207,7 +207,6 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
-    PEER_SILENT_MS: 30000,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
     PIN_HOLD_MS: 2000,   // ms
@@ -341,7 +340,6 @@
     TICKET_S: 300,   // s
     TICK_CATCHUP: 4,   // count
     TICK_FREEZE_MS: 10000,   // ms
-    TOMB_GRACE: 1500,   // ms
     TRANSCRIPT_DL_REVOKE_MS: 5000,   // ms
     TREE_MEM_MS: 120000,   // ms
     TUNNEL_KEY_ASK_MS: 250,   // ms
