@@ -11161,7 +11161,7 @@
       if (turn && turn !== 'up' && !progNAtRelay) progNAtRelay = Math.max(1, n);
       // the browser saying the network is gone (an offline event, or the page's own dark beat) outranks a socket
       // that has not noticed yet: nothing reaches the server through a dark network
-      const offline = !!netDarkAt || navigator.onLine === false;
+      const offline = !!netDarkAt || navigator.onLine === false || reachDown;   // reachDown: GifOS proved out of reach (relayConnectFailed)
       return { dp: directPath, relay: relayUp() && !offline, list, greeters, pw: (0, /*()*/__V.atPwPrompt)(),
         wait: atWaitDoor || (typeof iAmWaiting === 'function' && iAmWaiting()),
         doorUp, st, coord, turn, web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
@@ -11267,12 +11267,15 @@
     }
     function relaySaidNo() { return relayRefusalOf(meshNode && meshNode.relayRejected ? meshNode.relayRejected() : 0); }
     // joinVeilWords(o): what the join veil says this second. o = { w: progress words or null, waited, now, busyAt,
-    // busyShowMs, unreachAt, relayUp, refusal: relaySaidNo() } -> { step, title, body, spin }. The step and what it
+    // busyShowMs, unreachAt, relayUp, refusal: relaySaidNo(), offline: GifOS out of reach } -> { step, title, body, spin, offline }. The step and what it
     // waits for; the reason under it. Past the 210 s reap bound the reason says the wait has run long; a door that
     // closed without ever connecting names the network as the likely cause. A refusal is no wait: its words, no spinner.
     function joinVeilWords(o) {
       const w = o.w, waited = o.waited, now = o.now;
       if (o.refusal) return { step: '', title: o.refusal.words, body: '', spin: false };
+      // GifOS is out of reach (reachDown): the words of the offline page a meeting gets when it is not stored on this device,
+      // and that the meeting comes in by itself. The step count says nothing while nothing can move; the spinner stays (it keeps trying).
+      if (o.offline) return { step: '', title: uiText('meetOfflineTitle', 'You are offline'), body: uiText('meetOfflineBody', 'Meetings and calls need the internet. Everything else on your Home Screen works without it.') + ' ' + uiText('meetOfflineBack', 'This meeting joins by itself when you are back online.'), spin: true, offline: true };
       let why = w ? w.hint : '';
       if (now - o.busyAt < o.busyShowMs) why = uiText('pgHintBusy', 'GifOS is very busy right now. We keep trying, and you will be in the moment it lets new people in.');
       else if (o.unreachAt && now - o.unreachAt < 60000 && waited > 8000) why = uiText('pgHintUnreach', 'Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.');
@@ -11296,12 +11299,12 @@
       try { const js = joinState(); watchingNow = !seated && js.viewer && js.state === 'watching'; } catch (e) {}
       if (seated || watchingNow || leftDialogUp()) { unseatedSince = 0; veilCeilLogged = false; if (joinVeilUp) { joinVeilUp = false; (0, /*()*/__V.paintJoinVeil)(null); } return; }   // a page that left (or was turned away) is not connecting
       if (!unseatedSince) { unseatedSince = now; return; }
-      if (now - unseatedSince < 4000) return; // fast joins never see it
+      if (now - unseatedSince < GifOS.timings.JOIN_VEIL_QUIET_MS && !reachDown) return; // fast joins never see it; out of reach is said at once
       joinVeilUp = true;
       const waited = now - unseatedSince;
       if (waited > 8000 && !veilCeilLogged) { veilCeilLogged = true; try { console.debug('seat ceiling 210s'); } catch (e) {} }
       const refusal = relaySaidNo();
-      const vw = joinVeilWords({ w, waited, now, busyAt: relayBusyAt, busyShowMs: GifOS.timings.RELAY_BUSY_SHOW_MS, unreachAt: doorUnreachAt, relayUp: relayUp(), refusal });
+      const vw = joinVeilWords({ w, waited, now, busyAt: relayBusyAt, busyShowMs: GifOS.timings.RELAY_BUSY_SHOW_MS, unreachAt: doorUnreachAt, relayUp: relayUp(), offline: reachDown && !relayUp(), refusal });
       (0, /*()*/__V.paintJoinVeil)({ w, vw, refusal });
     }, 1000);
     yield 1300;
@@ -11626,7 +11629,7 @@
     // GIFOS_storedRelay: on gifos.app only an address Settings wrote counts), else the standard one. A relay other than
     // the standard one that never answered (GIFOS_RELAY_FALLBACK_FAILS connects, none opened) is left for the standard
     // one with a one-line note; one that answered once is kept for the life of the page.
-    let relayFellBack = false, relayEverUp = false, relayFails = 0;
+    let relayFellBack = false, relayEverUp = false, relayFails = 0, reachDown = false, reachAsk = null, reachSeen = false;   // reach*: GifOS out of reach, from evidence (relayConnectFailed)
     function relayUrl() {
       const std = window.GIFOS_RELAY || null;
       if (relayFellBack) return std;
@@ -11634,8 +11637,28 @@
       try { u = window.GIFOS_storedRelay ? window.GIFOS_storedRelay() : localStorage.getItem('gifos_relay'); } catch (e) {}
       return params.get('relay') || u || std;
     }
-    function relayConnectOpened() { relayEverUp = true; relayFails = 0; }
+    // GIFOS OUT OF REACH, from evidence: a relay connect that never opened, and a plain request to the relay's own
+    // address that failed (or was still unanswered when the next connect failed too). navigator.onLine is no evidence: a
+    // phone with Wi-Fi and data off keeps its carrier's call link, and a VPN keeps a link in airplane mode, so it reads
+    // online with no way out. Any answer from the relay's address (even an error page), or a socket that opens, ends it.
+    // One request per failed connect at most, and none while an earlier one is out; a working network that only finds the
+    // relay closed stops asking until the socket opens again.
+    function relayConnectOpened() { relayEverUp = true; relayFails = 0; reachDown = false; reachSeen = false; reachAsk = null; }
     function relayConnectFailed() {
+      if (reachAsk) reachDown = true;   // the last request has had a whole connect to answer and has not
+      else if (!reachSeen) {
+        let u = '';
+        try { u = String(relayUrl() || '').replace(/^ws/i, 'http').replace(/^(https?:\/\/[^/?#]+).*$/i, '$1/'); } catch (e) {}
+        if (/^https?:\/\//i.test(u) && typeof fetch === 'function') {
+          const ask = reachAsk = fetch(u, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(() => true, () => false);
+          ask.then((ok) => {
+            if (reachAsk !== ask) return;
+            reachAsk = null;
+            if (ok) { reachSeen = true; reachDown = false; } else reachDown = true;
+            if (typeof clog === 'function') clog('reach ' + u + ' ' + (ok ? 'answered' : 'failed') + ' after a relay connect failed');
+          });
+        }
+      }
       if (relayEverUp || relayFellBack) return;
       const std = window.GIFOS_RELAY, cur = relayUrl();
       if (!std || !cur || String(cur).replace(/\/+$/, '') === String(std).replace(/\/+$/, '')) return;

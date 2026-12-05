@@ -153,6 +153,7 @@
     IDENTITY_SCAN_MS: 5000,   // ms
     IDLE_MS: 180000,   // ms
     ID_WAIT_MS: 10000,   // ms
+    JOIN_VEIL_QUIET_MS: 4000,   // ms
     KEY_FLIP_MS: 150,   // ms
     KEY_FLIP_MS_W: 150,   // ms
     LATE_ASK_MS: 15000,   // ms

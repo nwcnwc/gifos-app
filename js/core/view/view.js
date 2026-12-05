@@ -5651,6 +5651,13 @@
       if (go) { const t = ow && ow.action ? ow.action : ''; if (go.textContent !== t) go.textContent = t; go.hidden = !t; }
       if (ow) veilSay('', ow.title, ow.body);
       else veilSay(vw.step, vw.title, vw.body);
+      // GifOS out of reach: the offline words sit over every card (the appearance card too), so the person reads them
+      const off = !!(vw && vw.offline);
+      if (joinVeilEl.classList.contains('jv-offline') !== off) joinVeilEl.classList.toggle('jv-offline', off);
+      // that sheet covers the header, so it carries the build label itself (the version stays readable on every screen)
+      let jb = joinVeilEl.querySelector('.jv-build');
+      if (off && !jb) { jb = document.createElement('p'); jb.className = 'jv-build'; joinVeilEl.querySelector('.jv-box').appendChild(jb); }
+      if (jb) { const bb = document.getElementById('build-badge') || document.getElementById('gifos-build-float'); const t = off && bb ? bb.textContent : ''; if (jb.textContent !== t) jb.textContent = t; }
     }
     yield 1297;
     // The step line in the places a wait shows that are not the status line:

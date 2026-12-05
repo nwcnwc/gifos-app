@@ -2734,6 +2734,10 @@ body.names-off #stagefeed .stgnames { display: none; }
   #joinveil h3 { color: var(--c-white); }
   #joinveil p { color: var(--c-paper); }
   #joinveil p:empty { display: none; }
+  /* GifOS out of reach (the veil's offline words): the one thing to read, over every card and sheet, the appearance
+     card included; that card is back as it was once the meeting can be reached. */
+  #joinveil.jv-offline { z-index: 9100; background: var(--c-scrim); pointer-events: auto; align-items: center; padding-top: 0; }
+  #joinveil .jv-build { margin-top: .9rem; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .6; }
   /* Update GifOS on a page the meeting turned away as too old (GifOS.update.now): one full-size button. */
   #joinveil .jv-go { display: block; width: 100%; min-height: 44px; margin-top: .9rem; padding: .55rem 1rem; border: 0; border-radius: 22px;
     background: var(--accent, #7b5cff); color: #fff; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
