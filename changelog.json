@@ -2,6 +2,23 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.101",
+      "date": "2026-12-05",
+      "headline": "Sound comes back after a pause",
+      "features": [
+        "Bots and cameras that run without a browser can now send H.264 video."
+      ],
+      "fixes": [
+        "When a frozen or paused tab wakes up, everyone hears it again, and it hears everyone.",
+        "Coming back from the floating window no longer drops your sound for half a second on phones.",
+        "When you are offline, the meeting page now says so instead of spinning.",
+        "Text on a shared screen stays clear more often, and clears again after a picture leaves.",
+        "The home page works on older Safari (12.1).",
+        "Offices joining together show the right status in the People list.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.100",
       "date": "2026-12-04",
       "headline": "Your address stays with the people you link to",
