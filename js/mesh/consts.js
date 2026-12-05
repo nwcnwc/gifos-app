@@ -703,6 +703,8 @@
     MW_SILENT: 16,   // C++: mesh.cpp:MW_SILENT
     MW_CELL: 17,   // C++: mesh.cpp:MW_CELL
     MW_NAMED: 18,   // C++: mesh.cpp:MW_NAMED
+    MW_REFUSE: 19,   // C++: mesh.cpp:MW_REFUSE
+    MW_VIEW: 20,   // C++: mesh.cpp:MW_VIEW
     MS_LIVE: 1,   // C++: mesh.cpp:MS_LIVE
     MS_LATE: 2,   // C++: mesh.cpp:MS_LATE
     MS_GONE: 3,   // C++: mesh.cpp:MS_GONE

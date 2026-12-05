@@ -5,7 +5,8 @@
  *
  * PROOF_IN("heard") is the taped input, the same shape as absence's PROOF_IN("absence"). The harness
  * writes no per-seat tapes (frames.jsonl and hash.jsonl only). heardFab is the replay of that input,
- * the way absence() is the replay of a frozen gap.
+ * the way absence() is the replay of a frozen gap. PROOF_IN("said") / PROOF_IN("unsaid") (M.7, the Fabric's
+ * words) are the same: saidFab / unsaidFab replay them.
  */
 (function (root) {
   'use strict';
@@ -15,7 +16,7 @@
   const seatM = req('./seat.js', 'meshSeat');
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
-  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MW_REFUSE, MW_VIEW, MS_LIVE, MS_LATE, MS_GONE } = seatM;
   const { unckey: unck, C } = topo;
   const dig = req('./dig.js', 'meshDig');
   const K = C_.consts;
@@ -26,6 +27,38 @@
 
     // C++: mesh_member.inc:Seat::heardFab
     heardFab(x) { if (this.dead) return; this.mHeardNote(x); },
+
+    // C++: mesh_member.inc:Seat::saidFab
+    // M.7 the Fabric's words. w is the member word itself (MW_BYE, MW_REFUSE, MW_VIEW); any other value says nothing.
+    saidFab(x, w) {
+      if (this.dead) return;
+      if (x < 0 || x === this.id || (w !== MW_BYE && w !== MW_REFUSE && w !== MW_VIEW)) return;
+      this.trace('MSAID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s', x, MWHY[w]);
+      if (w === MW_BYE) { const o = this.mWhy.get(x); if (o !== undefined && (o === MW_BYE || o === MW_RELOAD)) return; }   // my Seat holds x's own goodbye or reload mark already: its stamp and its floor stand
+      this.mWord(x, w, this.TICK);
+      if (w === MW_BYE) { const o = this.mWhy.get(x); if (o !== undefined && o === MW_BYE) this.mWordA.set(x, -1); }   // no signing stamp: no floor, so it lifts through the fold only on a stay new in my view (M.3)
+    },
+
+    // C++: mesh_member.inc:Seat::unsaidFab
+    unsaidFab(x) {
+      if (this.dead) return;
+      const w = this.mWhy.get(x); if (w === undefined || (w !== MW_REFUSE && w !== MW_VIEW)) return;   // only the Fabric's own words: never a word of my Seat, never a goodbye
+      if (!this.mAt.has(x)) this.mAt.set(x, 0);
+      this.trace('MUNSAID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s at=%lld', x, MWHY[w], this.mAt.get(x));
+      this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x);
+      if (!(this.hasCoord && this.state === 3)) { const p = this.mSt.get(x); if (p !== undefined && p === MS_GONE && !(this.vban.size && this.kBanned(x))) { this.trace('MSTATE', this.id, this.hasCoord ? this.coord : null, 'x=%d %s->%s why=%s', x, MSN[MS_GONE], MSN[0], '-'); this.mSt.delete(x); } }   // no seat: the row the word made leaves with it
+    },
+
+    // C++: mesh_member.inc:Seat::mSaidTick
+    mSaidTick() {   // M.7 + M.4: I hold no seat and judge nobody, but a refusal or a view word is the Fabric's verdict, not my view's
+      for (const [x, c] of this.mWhy) {
+        if (c !== MW_REFUSE && c !== MW_VIEW) continue;
+        const p = this.mSt.get(x); if (p !== undefined && p === MS_GONE) continue;
+        const r = this.mState(x, false, 0); if (r.st !== MS_GONE) continue;
+        this.trace('MSTATE', this.id, this.hasCoord ? this.coord : null, 'x=%d %s->%s why=%s', x, MSN[p !== undefined ? p : 0], MSN[MS_GONE], r.why >= 0 ? MWHY[r.why] : '-');
+        this.mSt.set(x, MS_GONE); this.mDown.set(x, this.TICK);
+      }
+    },
 
     // C++: mesh_member.inc:Seat::mHeardNote
     mHeardNote(x) {
@@ -49,8 +82,10 @@
     mWord(x, code, since) {
       if (x < 0 || x === this.id) return;
       { const w = this.mWhy.get(x); if (w !== undefined && !mwVoidable(w) && mwVoidable(code)) return; }   // a positive word stands over a later silence word
+      { const w = this.mWhy.get(x); if (w !== undefined) { if (w === MW_REFUSE) return;   // M.7: a refusal stands over every word until it is unsaid
+        if (w === MW_VIEW && code !== MW_VIEW && mwVoidable(code)) { if (!this.mSince.has(x)) this.mSince.set(x, 0); if (since <= this.mSince.get(x)) return; } } }   // M.7: a silence that began before the view word answers nothing the view word did not already ask
       if (this.mWhy.size >= 256 && !this.mWhy.has(x)) {
-        let o = -1, oa = 0; for (const [k, v] of this.mAt) if (o < 0 || v < oa) { o = k; oa = v; }
+        let o = -1, oa = 0; for (let pass = 0; pass < 2 && o < 0; pass++) for (const [k, v] of this.mAt) if ((pass || this.mWhy.get(k) !== MW_REFUSE) && (o < 0 || v < oa)) { o = k; oa = v; }   // M.7: the oldest word that is no refusal goes first
         if (o >= 0) { this.mWhy.delete(o); this.mSince.delete(o); this.mAt.delete(o); this.mWordA.delete(o); }
       }
       this.mWhy.set(x, code); this.mSince.set(x, since); this.mAt.set(x, this.TICK);
@@ -98,7 +133,7 @@
       let why = -1;
       if (this.vban.size && this.kBanned(x)) { why = MW_KICK; return { st: MS_GONE, why }; }
       { const w = this.mWhy.get(x); if (w !== undefined) {   // out of my view the word is told (gone) and then no row: it stays only to guard my view
-        why = w; if (!inOcc && this.TICK - (this.mAt.has(x) ? this.mAt.get(x) : 0) > K.MEMBER_LIVE_T) return { st: 0, why };
+        why = w; if (!inOcc && why !== MW_REFUSE && this.TICK - (this.mAt.has(x) ? this.mAt.get(x) : 0) > K.MEMBER_LIVE_T) return { st: 0, why };   // (M.7: a refusal stands in and out of my view)
         return { st: MS_GONE, why };
       } }
       if (inOcc && !(this.hasCoord && this.state === 3 && this.ownedLinkCell(k))) {   // a cell of my view I am not linked to: the fold vouches (M.3 fold[x])
@@ -205,14 +240,14 @@
 
     // C++: mesh_member.inc:Seat::memberTick
     memberTick() {
-      if (!this.occ.size && !this.mSt.size && !this.mNamed.size && !this.rootDig.ppl.length) return;
-      if (!(this.hasCoord && this.state === 3)) return;   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
+      if (!this.occ.size && !this.mSt.size && !this.mNamed.size && !this.rootDig.ppl.length && !this.mWhy.size) return;
+      if (!(this.hasCoord && this.state === 3)) { if (this.mWhy.size) this.mSaidTick(); return; }   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
       { const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;   // M.5: who my fresh room fold names, and since when it has been whole
         if (fresh && this.mFoldWhole(this.rootDig)) { if (this.mWholeAt < 0) this.mWholeAt = this.TICK; } else this.mWholeAt = -1;
         if (fresh && this.mFoldHostWhole(this.rootDig)) { if (this.mHostWholeAt < 0) this.mHostWholeAt = this.TICK; } else this.mHostWholeAt = -1;   // H.2
         if (fresh) for (const e of this.rootDig.ppl) if (e.id >= 0 && e.id !== this.id) { this.mNamed.set(e.id, this.TICK); this.mNamedK.set(e.id, e.k < 0 ? -1 : e.k); this.mNamedF.set(e.id, e.f); } }
       const at = new Map(); for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && !at.has(v)) at.set(v, k);
-      const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x); for (const x of this.mNamed.keys()) xs.push(x);
+      const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x); for (const x of this.mNamed.keys()) xs.push(x); for (const x of this.mWhy.keys()) xs.push(x);   // M.7: a word about an id with no row gives it one
       xs.sort((a, b) => a - b);
       const uniq = []; for (let i = 0; i < xs.length; i++) if (i === 0 || xs[i] !== xs[i - 1]) uniq.push(xs[i]);
       for (const x of uniq) {
@@ -220,11 +255,11 @@
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
         { const nm = this.mNamed.get(x); if (nm !== undefined && !inn && this.TICK - nm > K.LEASE_T) { this.mNamed.delete(x); this.mNamedK.delete(x); this.mNamedF.delete(x); } }   // M.5: forgotten a lease after the last naming
         { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d > K.LEASE_T) this.mDown.delete(x); }
-        { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); } }   // a word outlives the lease only while my view still names x
+        { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T && this.mWhy.get(x) !== MW_REFUSE) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); } }   // a word outlives the lease only while my view still names x
         if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
         if (inn) { const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= 0) { const f = this.mFold.get(x); if (f === undefined || fr.fa > f) this.mFold.set(x, fr.fa); } }   // fold[x]: a cell first seen now has had no time to report
         if (inn) {
-          if (this.mWhy.has(x)) {
+          if (this.mWhy.has(x) && this.mWhy.get(x) !== MW_REFUSE) {
             const l = this.live.get(cell); if (!this.mAt.has(x)) this.mAt.set(x, 0);
             if (l !== undefined && l >= this.mAt.get(x) + 2) this.mLift(x, l);   // a newer stay: x heard first-hand in a cell of my view after its word
             else {   // or x's own report for its cell of my view, taken after its word and newer (x's own clock) than any report of x I held then
