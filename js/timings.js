@@ -143,6 +143,7 @@
     HOSTBOT_ACK_MS: 700,   // ms
     HOSTBOT_NOTE_MS: 120000,   // ms
     HOST_KNOCK_REFRESH_MS: 150000,   // ms
+    HOST_PROOF_MS: 300000,   // ms
     HOT_VOID_MS: 12000,   // ms
     ICE_BATCH_MS: 50,   // ms
     ICE_FINISH_MS: 12000,   // ms

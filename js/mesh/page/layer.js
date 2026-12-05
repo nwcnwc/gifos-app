@@ -65,11 +65,16 @@
     if ('muted' in f) L.muted = !!f.muted;     // SUB.11.1: my own status, as my status beat says it
     if ('camOff' in f) L.camOff = !!f.camOff;
     if ('bot' in f) L.bot = !!f.bot;   // the seat's own voluntary bot declaration, as it says it
+    if ('host' in f) L.host = !!f.host;   // LAW H.1: my own role claim (a host); it names me first in every cut of the fold's names
+    if ('r' in f) L.r = saneRole(f.r) ? copyRole(f.r) : null;   // the signed statement that proves the claim; it rides beside my name
     if ('vup' in f) L.vup = tags(f.vup);
     if ('vdn' in f) L.vdn = tags(f.vdn);
     if ('vab' in f) L.vab = tags(f.vab);
   }
-  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, talk: false, muted: false, camOff: false, bot: false, vup: [], vdn: [], vab: [] });
+  const newLeaf = () => ({ hand: 0, stage: 0, sf: 0, app: 0, ad: null, nm: '', dv: '', away: false, talk: false, muted: false, camOff: false, bot: false, host: false, r: null, vup: [], vdn: [], vab: [] });
+  // A role proof is a signed statement { sp, sig, pub }: the page checks it, this layer only carries it (bounded sizes).
+  const saneRole = (r) => !!r && typeof r === 'object' && typeof r.sp === 'string' && r.sp.length > 0 && r.sp.length <= 512 && typeof r.sig === 'string' && r.sig.length > 0 && r.sig.length <= 128 && typeof r.pub === 'string' && r.pub.length > 0 && r.pub.length <= 128;
+  const copyRole = (r) => ({ sp: r.sp, sig: r.sig, pub: r.pub });
 
   const GSP_RATE = 10, GSP_BURST = 200, GSP_SRC_RATE = 2, GSP_SRC_BURST = 80;
 
@@ -312,7 +317,7 @@
       s.refuses = refuses;
       s.handT = Math.floor(L.hand); s.stageT = Math.floor(L.stage); s.stageF = L.sf; s.appT = L.ad ? Math.floor(L.app) : 0;
       s.away = L.away || allAb;
-      s.pst = (L.muted ? 1 : 0) | (L.camOff ? 2 : 0) | (L.bot ? 4 : 0);   // SUB.11.1: rides my own name entry of the fold (with the hand, handT); bit 4 is my own bot declaration (entry byte 8)
+      s.pst = (L.muted ? 1 : 0) | (L.camOff ? 2 : 0) | (L.bot ? 4 : 0) | (L.host ? 8 : 0);   // LAW H.1: bit 8 is my role claim (entry byte 16)   // SUB.11.1: rides my own name entry of the fold (with the hand, handT); bit 4 is my own bot declaration (entry byte 8)
       if (typeof s.talkSet === 'function') s.talkSet(L.talk);   // L6.2: the seat keeps its own start, hold and expiry (idempotent)
       for (const t of L.vup.concat(L.vdn)) learnTag(t, s.TICK); for (const t of ab) learnTag(t + AB, s.TICK);
       s.vup = L.vup.filter((t) => !ab.includes(t)).map(tagInt).concat(ab.map((t) => tagInt(t + AB)));
@@ -320,8 +325,8 @@
     }
     function setLeaf(f) {
       cleanLeaf(leaf, f); leafGen++;
-      const my = ids.nid(me), c = facts.get(my), nm = leaf.nm, dv = leaf.dv, a = leaf.ad;
-      if (!c || c.nm !== nm || c.dv !== dv || JSON.stringify(c.a) !== JSON.stringify(a)) facts.set(my, { p: me, v: Math.max(c ? c.v + 1 : 0, Date.now()), nm, dv, a, seen: Infinity });
+      const my = ids.nid(me), c = facts.get(my), nm = leaf.nm, dv = leaf.dv, a = leaf.ad, r = leaf.host ? leaf.r : null;
+      if (!c || c.nm !== nm || c.dv !== dv || JSON.stringify(c.a) !== JSON.stringify(a) || (c.r ? c.r.sig : '') !== (r ? r.sig : '')) facts.set(my, { p: me, v: Math.max(c ? c.v + 1 : 0, Date.now()), nm, dv, a, r, seen: Infinity });
       feed(raw());
     }
     function setRefuses(b) { refuses = !!b; leafGen++; feed(raw()); }
@@ -337,7 +342,7 @@
       };
       for (const d of framesDigs(m)) eachName(d, (x) => {
         const f = facts.get(x); if (!f) return; if (f.seen !== Infinity) f.seen = t;
-        if (fresh(x, f.v)) { pd = pd || {}; (pd.x = pd.x || []).push(f.a ? [f.p, f.v, f.nm, f.dv, f.a] : [f.p, f.v, f.nm, f.dv]); }
+        if (fresh(x, f.v)) { pd = pd || {}; (pd.x = pd.x || []).push(f.r ? [f.p, f.v, f.nm, f.dv, f.a || null, f.r] : f.a ? [f.p, f.v, f.nm, f.dv, f.a] : [f.p, f.v, f.nm, f.dv]); }   // a role proof rides sixth, beside the name it speaks for
       }, (x) => {
         const g = tags.get(x); if (!g) return; g.seen = t;
         if (fresh('t' + x, 1)) { pd = pd || {}; (pd.vt = pd.vt || []).push(g.t); }
@@ -352,10 +357,10 @@
       if (pd && typeof pd === 'object') {
         const sn = sent.get(from); if (sn) for (const w of arr(pd.dw).slice(0, 32)) sn.delete(w);
         for (const e of arr(pd.x).slice(0, FACTS_MAX)) {
-          if (!Array.isArray(e) || !STR(e[0], 64) || !Number.isFinite(e[1]) || typeof e[2] !== 'string' || !STR(e[3], 16) || (e[4] !== undefined && !saneAd(e[4]))) continue;
+          if (!Array.isArray(e) || !STR(e[0], 64) || !Number.isFinite(e[1]) || typeof e[2] !== 'string' || !STR(e[3], 16) || (e[4] != null && !saneAd(e[4])) || (e[5] != null && !saneRole(e[5]))) continue;
           const x = ids.nid(e[0]), c = facts.get(x); if (x < 0 || x === ids.nid(me) || (c && e[1] <= c.v && e[0] !== from)) continue;   // the newest of an author's changes; its own word always
           if (!c && facts.size >= FACTS_MAX) continue;
-          facts.set(x, { p: e[0], v: e[1], nm: e[2].slice(0, nameMax()), dv: e[3], a: e[4] ? copyAd(e[4]) : null, seen: t });
+          facts.set(x, { p: e[0], v: e[1], nm: e[2].slice(0, nameMax()), dv: e[3], a: e[4] ? copyAd(e[4]) : null, r: e[5] ? copyRole(e[5]) : null, seen: t });
         }
         for (const v of arr(pd.vt).slice(0, 64)) if (STR(v, 16 + AB.length) && (tags.size < FACTS_MAX || tags.has(tagInt(v)))) learnTag(v, t);
       }
@@ -405,6 +410,22 @@
         const row = { pid, state: MSN[st], why };
         if (s.mAt && s.mAt.has(x)) row.at = s.mAt.get(x);
         out.push(row);
+      }
+      return out;
+    }
+    // hosts(): LAW H.3, the members who hold the host role by the fold's own names (the claim on their name entry, named first in
+    // every cut), each with its member state (LAW M: live | late | gone, '' while the seat holds no row) and the signed statement
+    // that rode beside its name (proof: null until it is here). The claim proves nothing: the page checks the proof. Whether a host
+    // is present is its member state and nothing else.
+    function hosts() {
+      const s = raw(); if (!s || s.state !== 3 || !s.hasCoord || typeof s.hosts !== 'function') return [];
+      const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
+      const MSN = SM && SM.MSN; const out = [];
+      for (const x of s.hosts()) {   // C++: mesh_member.inc:Seat::hosts
+        const f = facts.get(x); if (f && f.seen !== Infinity) f.seen = s.TICK;
+        const pid = P(x) != null ? P(x) : (f ? f.p : null); if (pid == null) continue;
+        const st = s.mSt ? s.mSt.get(x) : undefined;
+        out.push({ pid, state: st >= 1 && st <= 3 && MSN ? MSN[st] : '', proof: f && f.r ? copyRole(f.r) : null });
       }
       return out;
     }
@@ -528,7 +549,7 @@
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, roomDigest, meetingCount, meetingFar, meetingPeople, massLeave, members, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, meetingCount, meetingFar, meetingPeople, massLeave, members, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });
