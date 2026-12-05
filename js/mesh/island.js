@@ -355,17 +355,18 @@
       if (this.forkAt >= 0 || !this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || this.TICK - this.seatedAt <= 80) return;
       if (this.l30 && this.TICK - this.l30At <= K.L30_SILENT + 1) return;   // L8.7: a seat just in small mode: L30.5 has the first word on a silent mate (a fork here turned small mode off and a young room waited 110 s on a dark head)
       if (this.earShut()) return;   // L8.48: a shut ear cannot call a mate silent
-      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL || this.lastGreeters.length === 0) return;
+      const stale = this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL || this.lastGreeters.length === 0;   // E3.A: a settled room holds no fresh list; the silence below asks the door for one
       const ol = ownedLinks(this.coord), n = ol.length;
       for (let q = 0; q < n; q++) {
         if (ol[q].pc !== 0) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id) continue;
-        let listed = false; for (const g of this.lastGreeters) if (g === x) { listed = true; break; } if (!listed) continue;
+        let listed = false; if (!stale) for (const g of this.lastGreeters) if (g === x) { listed = true; break; } if (!stale && !listed) continue;
         const lb = this.liveBy.get(k); if (lb === undefined || lb !== x) continue;
         if (this.f.fabricLinkCarries(this.id, x)) continue;   // L8.48: a link that still carries is not silence. A half-open cut does not carry
         { const fh = this.fhdIn.get(k); if (fh !== undefined && fh[0] === x && fh[1] >= this.seatedAt && this.TICK - fh[1] < K.NOTMINE_WAIT) continue; }   // L8.7.1: a row-mate heard x first-hand at this cell inside the window: in my room, carried by a friend (C++: mesh_island.inc islandForkLive)
         const it = this.live.get(k); if (it === undefined || it < this.seatedAt) continue;
         let since = it; if (this.deafFloor >= 0 && this.deafFloor > since) since = this.deafFloor;
         if (this.TICK - since < K.NOTMINE_WAIT) continue;
+        if (stale) { if (this.TICK - this.e3AskAt >= K.NOTMINE_WAIT && (!this.e3Work || this.s1CheckAt > this.TICK)) { this.e3Work = true; if (this.s1CheckAt > this.TICK) this.s1CheckAt = this.TICK; this.trace('E3-SILENT', this.id, this.coord, 'mate=%d', x); } return; }   // E3.A: the audit now, and L8.7 reads its list
         this.forkAt = this.TICK; this.forkSilent = true; this.trace('FORK', this.id, this.coord, 'silent=%d age=%d', x, this.TICK - since); return;
       }
     },

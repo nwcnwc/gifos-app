@@ -299,7 +299,7 @@
       this.rmRetry();   // L11: a home hole that waited for a witness
       if (TICK >= this.xlinkAt) { this.xlinkAt = TICK + 150 + Math.trunc(this.rng() * 100); const cm = colMates(this.coord); for (let q = 0; q < C - 1; q++) if (this.occGet(ckey(cm[q])) < 0) this.routeTo(cm[q], 1); }   // W7: keep column links live
       if (this.s1CheckAt < 0) this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD);
-      if (TICK >= this.s1CheckAt) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD); if (this.e3Due()) { this.e3Work = false; this.trace('E3-AUDIT', id, this.coord, '-'); this.emitRelay(this.genKey); } }   // E3.A: the audit knock, each ~E3_PERIOD, only while a merge law wants a listing (E3.R: my registration lives with my socket)
+      if (TICK >= this.s1CheckAt) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.trunc(this.rng() * K.E3_PERIOD); if (this.e3Due()) { this.e3Work = false; this.e3AskAt = TICK; this.trace('E3-AUDIT', id, this.coord, '-'); this.emitRelay(this.genKey); } }   // E3.A: the audit knock, each ~E3_PERIOD, only while a merge law wants a listing (E3.R: my registration lives with my socket)
       this.f.wake(id); return;
     },
 
