@@ -2,6 +2,20 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.100",
+      "date": "2026-12-04",
+      "headline": "Your address stays with the people you link to",
+      "features": [
+        "On a computer, the People list now marks a seat that says it is a bot."
+      ],
+      "fixes": [
+        "Your network address now goes only to the people your device links to directly, not the whole room.",
+        "When a host's device drops out without saying goodbye, every guest now sees the host leave, not only the guests next to them.",
+        "Viewers can use Record again, and a channel playing a recording no longer shows the red Live bar.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.99",
       "date": "2026-11-30",
       "headline": "One rule for who is still here",

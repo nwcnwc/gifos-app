@@ -15,8 +15,9 @@
   const seatM = req('./seat.js', 'meshSeat');
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
-  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MS_LIVE, MS_LATE, MS_GONE } = seatM;
   const { unckey: unck } = topo;
+  const dig = req('./dig.js', 'meshDig');
   const K = C_.consts;
 
   Seat.unit('mesh_member.inc', {
@@ -85,6 +86,7 @@
       for (const [k, v] of this.mAt) this.mAt.set(k, v - n);
       for (const [k, v] of this.mCellAt) this.mCellAt.set(k, v - n);
       for (const [k, v] of this.mFold) this.mFold.set(k, v - n);
+      for (const [k, v] of this.mNamed) this.mNamed.set(k, v - n); for (const [k, v] of this.mDown) this.mDown.set(k, v - n); if (this.mWholeAt >= 0) this.mWholeAt -= n;
     },
 
     // C++: mesh_member.inc:Seat::mState
@@ -108,7 +110,23 @@
       }
       const lk = inOcc ? this.live.get(k) : undefined;
       const h = this.mHeard.get(x);
-      if (h === undefined && lk === undefined) return { st: 0, why };   // no evidence and no cell: not a member of my view
+      if (!inOcc) {   // M.5: out of my view, the fold that counts the room names its people
+        const nm = this.mNamed.get(x);
+        if (nm !== undefined) {
+          why = MW_NAMED;   // out of my view, known through the fold (heard first-hand or not): no word of mine
+          if (h !== undefined) { let hf = h; if (this.backAt > hf) hf = this.backAt; if (this.seatedAt > hf) hf = this.seatedAt; if (this.deafFloor > hf) hf = this.deafFloor; if (this.TICK - hf <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why }; }   // heard first-hand: M.3's own live
+          let up = MS_LIVE; { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d <= K.LEASE_T) up = MS_LATE; }   // a silence I saw is lifted by no name: the fold may still carry x's report under its lease (L3.12), at most LEASE_T
+          if (this.mNamedNow(x)) return { st: up, why };
+          let fl = nm; if (h !== undefined && h > fl) fl = h; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
+          if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: up, why };
+          const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;
+          if (!fresh) return { st: MS_LATE, why };   // no fresh fold: a report path can stall while x lives (L3.12)
+          const dk = this.mNamedK.get(x); const door = dk !== undefined ? dk : -1;
+          if (this.mWholeAt >= 0 && (door < 0 || dig.doorsK(this.rootDig.doors, door) > 0) && this.TICK - (fl > this.mWholeAt ? fl : this.mWholeAt) > K.MEMBER_LIVE_T) { why = MW_SILENT; return { st: MS_GONE, why }; }   // the whole fold has not named x for MEMBER_LIVE_T: unreachable is gone
+          why = -1; return { st: 0, why };   // a fold that is not whole says nothing about a person it does not name
+        }
+      }
+      if (h === undefined && lk === undefined) { if (inOcc && this.mNamedNow(x)) { why = MW_NAMED; return { st: MS_LIVE, why }; } return { st: 0, why }; }   // no evidence and no cell: not a member of my view (M.5: a cell of my view not heard yet whose member my fold names is live)
       let hh = h !== undefined ? h : lk; if (lk !== undefined && lk > hh) hh = lk;
       let fl = hh; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
       if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why };
@@ -132,17 +150,38 @@
       return { ok: true, fa, aa };
     },
 
+    // C++: mesh_member.inc:Seat::mFoldWhole
+    // M.5: the fold is whole when it names every person it counts, door by door (names = count: at most K_NAMED a door), with no part missing
+    mFoldWhole(d) {
+      if (d.at < 0 || d.part) return false;
+      if (dig.pplN(d.ppl, -1) !== dig.digSeats(d)) return false;
+      for (const e of d.doors) if (e.k > 0 && dig.pplN(d.ppl, e.id) !== e.k) return false;
+      return true;
+    },
+
+    // C++: mesh_member.inc:Seat::mNamedNow
+    mNamedNow(x) {
+      if (this.rootDig.at < 0 || this.LT() - this.rootDig.rx > K.DIG_TTL) return false;
+      for (const e of this.rootDig.ppl) if (e.id === x) return true;
+      return false;
+    },
+
     // C++: mesh_member.inc:Seat::memberTick
     memberTick() {
-      if (!this.occ.size && !this.mSt.size) return;
+      if (!this.occ.size && !this.mSt.size && !this.mNamed.size && !this.rootDig.ppl.length) return;
       if (!(this.hasCoord && this.state === 3)) return;   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
+      { const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;   // M.5: who my fresh room fold names, and since when it has been whole
+        if (fresh && this.mFoldWhole(this.rootDig)) { if (this.mWholeAt < 0) this.mWholeAt = this.TICK; } else this.mWholeAt = -1;
+        if (fresh) for (const e of this.rootDig.ppl) if (e.id >= 0 && e.id !== this.id) { this.mNamed.set(e.id, this.TICK); this.mNamedK.set(e.id, e.k < 0 ? -1 : e.k); } }
       const at = new Map(); for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && !at.has(v)) at.set(v, k);
-      const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x);
+      const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x); for (const x of this.mNamed.keys()) xs.push(x);
       xs.sort((a, b) => a - b);
       const uniq = []; for (let i = 0; i < xs.length; i++) if (i === 0 || xs[i] !== xs[i - 1]) uniq.push(xs[i]);
       for (const x of uniq) {
         const inn = at.has(x); const cell = inn ? at.get(x) : 0;
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
+        { const nm = this.mNamed.get(x); if (nm !== undefined && !inn && this.TICK - nm > K.LEASE_T) { this.mNamed.delete(x); this.mNamedK.delete(x); } }   // M.5: forgotten a lease after the last naming
+        { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d > K.LEASE_T) this.mDown.delete(x); }
         { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); } }   // a word outlives the lease only while my view still names x
         if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
         if (inn) { const fr = this.mFoldAt(x, cell); if (fr.ok && fr.fa >= 0) { const f = this.mFold.get(x); if (f === undefined || fr.fa > f) this.mFold.set(x, fr.fa); } }   // fold[x]: a cell first seen now has had no time to report
@@ -164,6 +203,7 @@
         if (r.st === was) continue;
         this.trace('MSTATE', this.id, this.hasCoord ? this.coord : null, 'x=%d %s->%s why=%s', x, MSN[was], MSN[r.st], r.why >= 0 ? MWHY[r.why] : '-');
         if (r.st) this.mSt.set(x, r.st); else this.mSt.delete(x);
+        if (r.st === MS_LATE || r.st === MS_GONE) this.mDown.set(x, this.TICK); else if (r.st === MS_LIVE) this.mDown.delete(x);   // M.5: when my row last went silent
       }
       if (this.mHeard.size > 1024) { for (const [k, v] of this.mHeard) if (!this.mSt.has(k) && this.TICK - v > K.MEMBER_LIVE_T) this.mHeard.delete(k); }   // stamps of seats never placed in my view (a door's knockers)
     },

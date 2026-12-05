@@ -409,7 +409,7 @@
         const st = s.mSt.get(x); if (!(st >= 1 && st <= 3)) continue;
         const pid = P(x); if (pid == null) continue;
         let why = '';
-        if (st === 1 || st === 3) {
+        if (st === 1 || st === 2 || st === 3) {   // M.5: a late row known through the fold says so ('named')
           const inn = cellOf.has(x);
           const r = typeof s.mState === 'function' ? s.mState(x, inn, inn ? cellOf.get(x) : 0) : null;   // C++: mesh_member.inc:Seat::mState
           if (r && r.why >= 0 && MWHY[r.why]) why = MWHY[r.why];
