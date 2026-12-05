@@ -990,7 +990,9 @@
       else if (alone || document.body.classList.contains('bc-quiet')) { state = 'off'; label = 'OFF AIR'; aria = 'The broadcast is off air'; }
       else if (linkDown || kind === 'door') { state = 'reconnecting'; label = 'RECONNECTING'; aria = 'Reconnecting'; }
       else { state = 'watching'; label = 'WATCHING'; aria = 'You are watching'; }
+      const was = b.dataset.state;
       b.dataset.state = state;
+      if (was !== state) { try { paintCallState(); } catch (e) {} }   // the bottom bar's Live follows the state painted at the top
       const t = document.getElementById('livebadge-txt');
       if (t && t.textContent !== label) t.textContent = label;
       if (b.getAttribute('aria-label') !== aria) b.setAttribute('aria-label', aria);
@@ -5117,7 +5119,7 @@
       const rEl = document.getElementById('roster');
       if (rEl && rEl.classList.contains('open')) {
         const all = (0, /*()*/__C.rosterRows)();
-        const sig = all.map((x) => x.id + '\t' + x.name + '\t' + (x.muted ? 1 : 0) + (x.camOff ? 1 : 0) + (x.hand ? 1 : 0)).join('\n') + '\n' + (all.more || 0);
+        const sig = all.map((x) => x.id + '\t' + x.name + '\t' + (x.muted ? 1 : 0) + (x.camOff ? 1 : 0) + (x.hand ? 1 : 0) + (x.bot ? 1 : 0)).join('\n') + '\n' + (all.more || 0);
         if (sig !== __C.updateStatus.peopleSig) { __C.updateStatus.peopleSig = sig; (0, /*()*/__C.paintRosterSoon)(); }
       } else __C.updateStatus.peopleSig = null;
     }
@@ -5314,6 +5316,8 @@
         nm.className = 'nm';
         nm.textContent = r.name + (r.me ? ' (' + (0, /*()*/__C.uiText)('you', 'you') + ')' : '');
         row.appendChild(nm);
+        // The voluntary bot declaration the seat made (the same bit the phone list tags): a plain label, nothing more.
+        if (r.bot) { const bt = document.createElement('span'); bt.className = 'bot-tag'; bt.textContent = (0, /*()*/__C.uiText)('peopleBot', 'bot'); row.appendChild(bt); }
         const flags = [];
         if (r.stage) flags.push((0, /*()*/__C.uiText)('onAir', 'On air'));
         if (r.hand) flags.push((0, /*()*/__C.uiText)('hand', 'Hand'));
@@ -9421,6 +9425,10 @@
         document.documentElement.style.setProperty('--stateh', stateH + 'px');
       }
       if (!inCall) return;
+      // A PRERECORDED channel already says so at the top: no second, red "Live" bar under it (Nathan 11-29). The view only reads
+      // the state the top badge was painted with (the Core's join state); it decides nothing of its own.
+      const liveBar = document.getElementById('call-live'), topState = document.getElementById('livebadge');
+      if (liveBar) { const hide = !!(topState && topState.dataset.state === 'pre'); if (liveBar.hidden !== hide) liveBar.hidden = hide; }
       const recOn = recBtn.classList.contains('on') || (recBtn.textContent || '').indexOf('Stop') === 0;
       rec.classList.toggle('on', recOn);
       rec.setAttribute('aria-pressed', recOn ? 'true' : 'false');

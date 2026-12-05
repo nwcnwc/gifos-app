@@ -133,9 +133,9 @@
   // C++: mesh.cpp:deathWhy
   function deathWhy(why) { return DEATH_WHY.includes(why); }
   // C++: mesh.cpp:MW_TLCLOSED
-  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17;
+  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
   // C++: mesh.cpp:MWHY
-  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell']));
+  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named']));
   // C++: mesh.cpp:MS_LIVE
   const MS_LIVE = 1, MS_LATE = 2, MS_GONE = 3;
   // C++: mesh.cpp:MSN
@@ -956,7 +956,7 @@
 
   Seat.free = (fns) => { for (const k of Object.keys(fns)) { if (k in FREE) throw new Error('mesh seat: free function ' + k + ' defined twice'); FREE[k] = fns[k]; } };
 
-  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
+  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
   GifOS.meshSeat = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

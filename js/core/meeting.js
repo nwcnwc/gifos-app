@@ -2564,22 +2564,25 @@
       // blurred-forever while the rest went clear.
       // Identity rides the SEALED status pulse (and sealed offers/answers) —
       // never a relay query param or the relay-authored roster. The display
-      // name AND my own network address (learned privately via whoami) go out
-      // encrypted under the room key, so the relay routes opaque peer ids over
-      // a roster whose identity fields it cannot read.
+      // name goes out encrypted under the room key, so the relay routes opaque
+      // peer ids over a roster whose identity fields it cannot read.
+      // MY ADDRESS GOES ONLY TO MY DIRECT LINKS. The beat's direct copy (my open pairs) carries my address, the relay's signed
+      // statement of it, and my network facts; the section's copy carries none of them (sectionBeat). Friend-hop reads those
+      // facts only of seats it holds a link to, as the mesh laws do: a beat lands only on its own channel there.
       const payload = typeof modBeatThin === 'function' ? modBeatThin(statusPayload()) : statusPayload();
-      // The relay-signed address never changes, so it rides the first three
-      // beats, the next beat after ANYONE new appears (so a newcomer can check
-      // me at once, and a forger is caught by everyone it meets before they
-      // accept anything from it), and one every 30 s: about 300 bytes, kept
-      // off the other beats.
-      if (myIpAtt && typeof myIpAtt === 'object') {
-        let fresh = false;
-        for (const pid of rosterIds) if (!ipaShownTo.has(pid)) { fresh = true; ipaShownTo.add(pid); }
-        for (const pid of peers.keys()) if (!ipaShownTo.has(pid)) { fresh = true; ipaShownTo.add(pid); }
-        if (ipaShownTo.size > 4096) ipaShownTo.clear();
-        if (fresh || ipaSends < 3 || Date.now() - ipaSentAt >= 30000) { payload.ipa = myIpAtt; ipaSends++; ipaSentAt = Date.now(); }
-      }
+      // The relay-signed address never changes, so it rides the first beats of every channel of mine (and the channel's own
+      // proof frame, dcAuthSend: a page takes it the moment the channel proves whose it is, so media on a new link is never
+      // held waiting for it), my first three beats, and one every 30 s: about 300 bytes, kept off the other beats.
+      const ipaDue = !!myIpAtt && typeof myIpAtt === 'object' && (ipaSends < 3 || Date.now() - ipaSentAt >= 30000);
+      if (ipaDue) { ipaSends++; ipaSentAt = Date.now(); }
+      let withIpa = null;
+      const directCopy = (p) => {
+        if (!myIpAtt || typeof myIpAtt !== 'object') return payload;
+        if (p.dc.__ipaOf !== myIpAtt) { p.dc.__ipaOf = myIpAtt; p.dc.__ipaN = 0; }
+        if (!ipaDue && p.dc.__ipaN >= IPA_LINK_BEATS) return payload;
+        p.dc.__ipaN++;
+        return withIpa || (withIpa = Object.assign({}, payload, { ipa: myIpAtt }));
+      };
       // The mod table's authority is its SIGNATURE now (§9) — an admin's
       // heartbeat rides the same free DC path as everyone else's; receivers
       // verify the proof, not the transport.
@@ -2588,11 +2591,11 @@
       // targets) names every pair I hold open, heard-from or not, the same for a viewer as for anyone. A link both ends name,
       // a door while its knocker is outside, a carry, and a joining connection (relayed, or moved to a direct path in place)
       // keep it; a pair my page stops holding keeps it for the law's grace, then the beat stops riding it. Each gets one copy.
-      if (scoped) for (const pid of meshNode.beatTargets(beatIo())) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: payload }); } }
+      if (scoped) for (const pid of meshNode.beatTargets(beatIo())) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: directCopy(p) }); } }
       // The section hears my beat by the mesh's own gossip (the status plane: section-scoped, ephemeral). A BROADCAST VIEWER
       // floods nothing (Q79): nobody shows a viewer's tile, what the room needs from a viewer rides the fold, and a flood made
       // every seat of the section, the host's included, pass on every viewer's beat.
-      if (!(scoped && bcViewerBeat())) fanOut(payload, null, { scope: 'section', ephemeral: true });
+      if (!(scoped && bcViewerBeat())) fanOut(sectionBeat(payload), null, { scope: 'section', ephemeral: true });
       // AN ADMIN IS PRESENT FOR THE WHOLE ROOM. Its status is its section's like
       // anyone's; what the room needs is the SIGNED proof that an admin is here
       // (takeMod credits presence from the signature, whoever carries it). That
@@ -3409,9 +3412,13 @@
         memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
     }
-    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). No row is no
-    // verdict: a host beyond my pipe or section has no row here and no status (its status stops at the pipe), only its signed beat.
-    const held = (pid) => memberState(pid) !== 'gone', rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
+    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). A host beyond
+    // my pipe or section has a row through the fold that counts the room (LAW M.5, why 'named') while the fold names everyone it counts;
+    // no row (a door past K_NAMED, an older page) is no verdict: only its newest signed claim speaks for it (admCredit).
+    // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
+    // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
+    // and the fold's own lists speak for it. Its gone row is a death all the same (rowGone, memberDeaths).
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -4462,7 +4469,8 @@
       // Not verified myself: everyone holds my media.
       if (isMe && (typeof keysTrusted === 'function' && keysTrusted() === true) && !myIpAttV) chips.push(txChip('warn long', '\u26a0', 'the relay has not verified you yet \u2014 others cannot see or hear you until it does. If this stays, update GifOS.'));
       if ((typeof attestOn === 'function' && attestOn() === true) && !isMe && !(typeof isEjected === 'function' && isEjected(id) === true)) {
-        if (!(typeof isVerified === 'function' && isVerified(id) === true)) {
+        const carried = !!t.relayed && typeof isVerified === 'function' && isVerified(t.relayed) === true;   // a verified friend carries them: it checked them on its own link
+        if (!(typeof isVerified === 'function' && isVerified(id) === true) && !carried && (t.connected || t.relayed)) {
           const e = whoLog.get(id), young = e && Date.now() - e.first < 15000;
           chips.push(txChip('warn long', '\ud83d\udd12', young ? 'verifying who they are\u2026 video and sound held' : 'not verified \u2014 video and sound held. They need to update GifOS.'));
           // The words change with time alone: repaint when the 15 s are up, not
@@ -6209,7 +6217,7 @@
       const push = (row) => { if (!row || !row.id || seen.has(row.id)) return; seen.add(row.id); rows.push(row); };
       let mineStage = false;
       try { mineStage = !!(myStatus.stg && (amAdmin || (myId && stageIds().includes(myId)))); } catch (e) {}
-      push({ id: myId || 'me', name: myName(), me: true, muted: !!myStatus.muted, camOff: !!myStatus.camOff, hand: !!myStatus.hand, stage: mineStage });
+      push({ id: myId || 'me', name: myName(), me: true, bot: !!myStatus.bot, muted: !!myStatus.muted, camOff: !!myStatus.camOff, hand: !!myStatus.hand, stage: mineStage });
       for (const p of peers.values()) {
         if (!p || p.headless || isHeld(p.id)) continue;
         if (!p.tile || !p.tile.isConnected || p.tile.style.display === 'none') continue;
@@ -6218,7 +6226,7 @@
         try { onStage = stageIds().includes(p.id); } catch (e2) {}
         let roomMute = false;
         try { const m = modOf(p.id).mute; roomMute = !!(m && m.on); } catch (e3) {}
-        push({ id: p.id, name: hostRename(p.id) || p.name || rosterNames[p.id] || 'Guest', me: false, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: onStage || hostSpot(p.id), roomMute: roomMute });
+        push({ id: p.id, name: hostRename(p.id) || p.name || rosterNames[p.id] || 'Guest', me: false, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: onStage || hostSpot(p.id), roomMute: roomMute });
       }
       // SUB.11: the people the fold names and this page shows no tile of: the other rooms of the meeting, and my own room
       // past my row (the header's own source): a row a name, and the ones the fold counts without a name as one
@@ -6226,7 +6234,7 @@
       let more = 0;
       for (const d of farPeople()) {
         let named = 0;
-        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = statusOf.get(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name
+        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = statusOf.get(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name
         more += Math.max(0, d.n - named);
       }
       rows.sort((a, b) => {
@@ -7905,6 +7913,7 @@
       }
       if (!p.ownSid) { updateTile(p.id); return; } // wait for gossip to prove identity
       if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) { // held until the relay's statement of them checks out
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('hold', p.id, {}); } catch (e) {}
         // Any picture, not only the stream this claim attached. A track that
         // unmutes later can seat a stream on the element without going through
         // p.stream, and the hold would then leave it playing under the label.
@@ -7923,6 +7932,7 @@
       const metered = (st) => { const at = st.getAudioTracks()[0], m = meters.get(p.id); return !at || !!(m && m.track === at); };
       if (own && p.stream !== own) {
         p.stream = own;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('claim', p.id, { a: own.getAudioTracks().length, v: own.getVideoTracks().length, relayed: !!p.relayed }); } catch (e) {}
         // the voice plays as the stream is claimed (its bus is set now), not at the next row beat
         if (!p.relayed) { (0, /*()*/__M.playTileVideo)(p.video, own); meterFor(p.id, own); try { (0, /*()*/__M.applyBuses)(); } catch (e) {} }
       } else if (own && !p.relayed && p.video && (typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, own)) && (p.video.paused || p.video.readyState === 0)) {
@@ -9714,7 +9724,7 @@
     // makes the offer at some doors and the answer at the others. On an offer the far end's gate reads the word (an
     // unseated dialler is not a stale member); on either, a seated far end starts that door's clock (onRelayPeer).
     const doorWord = () => { const ms = meshSeat(); return ms && ms.hasCoord && ms.state === 3 && ms.seatTick - ms.seatedAt > 40 ? 0 : 1; };
-    const sigMeta = (to) => (!seatTells(to) ? (seatNames(to) ? { sid: mySid(), name: myName() } : { sid: mySid() }) : { name: myName(), ip: myIp, st: (typeof carryStatusOut === 'function' ? carryStatusOut(myStatus) : myStatus), mod: modTable, modw: gossipModW(), conns: myConns(), tc: myTc(), sid: mySid() });   // §SEAT: a page that is no member gets my stream id alone   // st: the status my beat says (carryStatusOut), or an offer undoes it
+    const sigMeta = (to) => (!seatTells(to) ? (seatNames(to) ? { sid: mySid(), name: myName() } : { sid: mySid() }) : { name: myName(), st: (typeof carryStatusOut === 'function' ? carryStatusOut(myStatus) : myStatus), mod: modTable, modw: gossipModW(), sid: mySid() });   // §SEAT: a page that is no member gets my stream id alone   // st: the status my beat says (carryStatusOut), or an offer undoes it
     // THE RULES THAT REBUILD BEFORE AN OFFER LANDS, first match wins. After a rebuild none of the later ones can
     // hold: a fresh pc has no death, no remote description, no connection and no media.
     const offerFpOf = (sdp) => { const m = /\r?\na=fingerprint:([^\r\n]+)/.exec(String(sdp && sdp.sdp || sdp || '')); return m ? m[1] : ''; };
@@ -10225,6 +10235,7 @@
     function onSignal(from, msg, adm) {
       if (isSevered(from) && !(sigProven && !isEjected(from))) return; // DEBUG sever cuts the pair's own transport (severPair); its author's gossip carried by a third page still lands, as through a real block. An ejected forger never does.
       if (!msg || !msg.kind) return;
+      try { if (DEBUG_ON && window.__beatTap && msg.kind === 'status') { const q = peers.get(from); window.__beatTap('status', from, { via: sigVia, proven: sigProven, linked: !!(q && q.dc && q.dc.readyState === 'open'), keys: Object.keys(msg) }); } } catch (e) {}   // DEBUG: which fields a status carried, by which path
       msg = sigSansIce(from, msg); // fault injection: a blocked pair yields nothing
       if (!msg) return;
       if (msg.sdp) noteGecko(peers.get(from), msg.sdp);
@@ -11096,6 +11107,7 @@
         if (now - at <= 60000) continue;
         if (silent && now - (meshGoneNamedAt.get(pid) || at) <= 60000) continue;
         meshGone.delete(pid); meshGoneTick.delete(pid); meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid);
+        { const t = admTombTs.get(pid); if (t !== undefined) { admTombTs.delete(pid); const p = admTs.get(pid); if (p === undefined || t > p) admTs.set(pid, t); } }   // HOSTGONE: a claim signed before the death and refused under the tombstone stays spent
       }
     }
     function departSweep(s) {
@@ -12036,7 +12048,11 @@
       if (!p || !dc || dc.__greeted || p.dc !== dc || dc.readyState !== 'open') return;
       if (!seatCur || !seatIn(p, dc)) return;
       dc.__greeted = true;
-      try { dcSend(p, { k: 'sig', msg: statusPayload() }); txStats.dcStatus++; } catch (e) {}
+      try {
+        const st = statusPayload();
+        if (myIpAtt && typeof myIpAtt === 'object') { st.ipa = myIpAtt; if (dc.__ipaOf !== myIpAtt) { dc.__ipaOf = myIpAtt; dc.__ipaN = 0; } dc.__ipaN++; }   // the first beat of a new direct link carries my statement
+        dcSend(p, { k: 'sig', msg: st }); txStats.dcStatus++;
+      } catch (e) {}
       try { sendAvatarTo(p); } catch (e) {}
       if (amAdmin) { try { dcSend(p, { k: 'sig', msg: { kind: 'mod', mod: modTable, modw: gossipModW() } }); } catch (e) {} }
       dcSend(p, historyHi());
@@ -12461,7 +12477,13 @@
     let myIp = '';                           // my own address — the relay tells me privately (whoami); I seal it to peers
     let myIpAtt = null, myIpAttV = null;     // the relay's SIGNED statement of my address (whoami.att) and its verified reading
     let ipaSentAt = 0, ipaSends = 0;         // it rides my status on the first beats, then every 30 s (it never changes)
-    const ipaShownTo = new Set();            // peers present at a beat that carried it
+    // What rides my beat to my DIRECT links only, never the section's copy: my address (ip), the relay's signed statement of it
+    // (ipa), my network tag and my links' tags (nt, ft: keyed hashes of networks), my NAT kind and link class (nat, cls), and
+    // my links (conns, tc). A seat's address and the statement of it go only to its direct links, never the whole section;
+    // friend-hop reads the rest only of seats it holds a link to (the mesh laws' beat lands only on its own channel). IPA_LINK_BEATS: the first
+    // beats of each new channel that carry the statement, beside the channel's proof frame.
+    const BEAT_DIRECT_ONLY = ['ip', 'ipa', 'nt', 'ft', 'nat', 'cls', 'conns', 'tc'], IPA_LINK_BEATS = 2,
+      sectionBeat = (payload) => { const o = Object.assign({}, payload); for (const k of BEAT_DIRECT_ONLY) delete o[k]; return o; };
     // THE WHO LOG (the "Who" panel). Everyone
     // this page has heard from in this meeting, KEPT AFTER THEY LEAVE, so the
     // list someone downloads to report abuse still names whoever left first.
@@ -12493,7 +12515,7 @@
     // or a DataChannel that passed §DCAUTH; a relay frame or an unproven
     // channel can carry someone else's name, so nothing it says may be
     // written on their record, let alone make them a forger.
-    let sigProven = false;
+    let sigProven = false, sigVia = '';   // sigVia (DEBUG window.__beatTap): the path the signal in hand came by, 'dc' (the pair's own channel) or 'gossip'
     let gossipVouched = false;   // the flood frame in hand came over a member's proven channel (onGossip)
     function whoHeard(pid, msg, proven) {
       const e = whoEntry(pid); if (!e) return;
@@ -12513,6 +12535,7 @@
           ? 'reports ' + String(msg.ip).slice(0, 64) + ' but the relay saw it connect from ' + v.ip : '';
         if (!v.forged) {
           const was = !!e2.att; e2.att = v;
+          if (!was) try { if (DEBUG_ON && window.__beatTap) window.__beatTap('verified', pid, {}); } catch (e) {}
           if (!was && !e2.forged) { const pp = peers.get(pid); if (pp) claimOwnStream(pp); try { claimRelayStreams(); } catch (err) {} } // verified: their held media may now show
         }
         if (v.forged || lie) { if (!e2.forged) e2.forged = { why: v.forged || lie, at: Date.now() }; ejectForger(pid, e2.forged.why); }
@@ -12712,10 +12735,27 @@
     // stamp is gone, and K never leaves this device (the old scheme put K
     // itself in the socket URL).
     let admKeys = null;              // { priv, pub, pubB64, verifier } — set on sign-in / load
-    const admSeen = new Map();       // pid -> last time a frame from them VERIFIED as admin
+    // PRESENCE IS A NEW SIGNATURE (HOSTGONE). Every member re-gossips the admin's signed table on every beat, so the arrival of a
+    // copy proves nothing about the signer: a host killed with no goodbye stayed "present" for the table's whole 300 s replay
+    // window at every guest whose Seat held no row for it. A claim credits presence only when it is NEWER (by its own signed ts)
+    // than every claim of that admin credited before; the signer's clock orders its own claims and is never compared with mine.
+    // The admin re-signs once a signing period (refreshModSig), so presence lasts one period and a quarter from the arrival of
+    // its newest claim, unless the Seat says that member is gone (rowGone: first-hand, or the fold that counts the room, LAW M.5).
+    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS,   // the admin's re-signing period (the freshness bucket of its signed table)
+      admSeen = new Map(), admTs = new Map(),   // pid -> when its newest claim arrived; pid -> that claim's signed ts (kept past a death verdict, at most 512)
+      admTombTs = new Map(),   // pid -> the newest claim refused under its tombstone: it becomes admTs when the tombstone expires (no proof of life came), so its replay credits nothing
+      admCredit = (o) => {
+        if (!o || !o.by) return;
+        const ts = +o.ts || 0;
+        if (!notTomb(o.by)) { const t = admTombTs.get(o.by); if (t === undefined || ts > t) { admTombTs.delete(o.by); admTombTs.set(o.by, ts); if (admTombTs.size > 512) admTombTs.delete(admTombTs.keys().next().value); } return; }
+        admTombTs.delete(o.by);   // the tombstone was lifted by a proof of life: what it refused is no evidence either way
+        const prev = admTs.get(o.by);
+        if (prev !== undefined && ts <= prev) return;   // a copy of a claim already credited, or an older one: no proof of life
+        admTs.delete(o.by); admTs.set(o.by, ts); if (admTs.size > 512) admTs.delete(admTs.keys().next().value);
+        admSeen.set(o.by, Date.now());
+      };
     function admSeenLive(pid, seenAt, now) {
-      const age = now - seenAt;
-      return age < 30000 && !rowGone(pid);   // a signed proof under 30 s is presence unless the Seat says that member is gone
+      return now - seenAt < MOD_SIGN_MS + MOD_SIGN_MS / 4 && !rowGone(pid);   // the newest claim within one signing period and a quarter, unless the Seat says gone
     }
     const adminsNow = () => {
       const now = Date.now(), out = [];
@@ -12979,7 +13019,7 @@
       // 2-minute bucket. myId is part of the fingerprint so the first beat
       // after identity arrives re-mints.
       if (!admKeys || !hasAdminRoom() || !myId) return;
-      const src = JSON.stringify(modTable) + '|' + myId + '|' + Math.floor(Date.now() / 120000);
+      const src = JSON.stringify(modTable) + '|' + myId + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
       if (src === modSigSrc) return modSigP;
       modSigSrc = src;
       modSigP = admSigned('mod', { mod: modTable }).then((w) => { modSigW = w; return w; });
@@ -13098,7 +13138,7 @@
       const key = named ? '' : String(msg.modw.pub) + '|' + String(msg.modw.sig) + '|' + String(msg.modw.sp);
       const seen = named || modVer.get(key);
       if (seen) {
-        if (Math.abs(Date.now() - (+seen.ts || 0)) <= 300000 && seen.by && notTomb(seen.by)) admSeen.set(seen.by, Date.now());
+        if (Math.abs(Date.now() - (+seen.ts || 0)) <= 300000) admCredit(seen);   // inside admVerify's window; a copy already credited proves nothing
         return;
       }
       admVerify(msg.modw, 'mod').then((o) => {
@@ -13119,7 +13159,7 @@
         // (a guest stares at a hostless room with no countdown). notTomb is
         // the one proof-of-life law: a post-verdict status or live connection
         // lifts the tombstone, and only then does presence credit again.
-        if (o.by && notTomb(o.by)) admSeen.set(o.by, Date.now());
+        admCredit(o);
         if (o.ts > modWSeenTs) { modWSeen = msg.modw; modWSeenTs = o.ts; }
         mergeMod(o.mod);
         if (newlyAdmin) {
@@ -13735,11 +13775,11 @@
           // replayed pulse never reads as newly said.
           gossipAgeMs = ageMs > 0 ? ageMs : 0;
           sigProven = true; // gossip's author is S4-verified (verifyGossip)
-          gossipVouched = vouched;
+          gossipVouched = vouched; sigVia = 'gossip';
           try {
             if (g.msg.kind) onSignal(src, g.msg);
             else if (g.msg.k) onRemote(src, g.msg);
-          } finally { gossipAgeMs = 0; sigProven = false; gossipVouched = false; }
+          } finally { gossipAgeMs = 0; sigProven = false; gossipVouched = false; sigVia = ''; }
         },
         // R6 — "not one of the greeter blobs opens", which the wire also fires
         // for the door's own 'password required'. THAT SENTENCE HAS TWO CAUSES
@@ -14018,7 +14058,7 @@
         if (!attOk) { myIpAtt = null; myIpAttV = null; }
         else {
           const a = { sp: m.att.sp, sig: m.att.sig }; // never cut: a cut statement no longer verifies, and reads as forged
-          myIpAtt = a; ipaSends = 0; ipaShownTo.clear();
+          myIpAtt = a; ipaSends = 0;
           verifyIpAtt(myId, a).then((v) => {
             if (myIpAtt !== a) return;
             myIpAttV = v && !v.forged ? v : null;
@@ -14590,7 +14630,7 @@
             for (const r of cands) readLinkStats(r);
             const rp = peers.get(ranked[0]);
             fhTrace('FH-CARRIER', 'target=' + String(pid).slice(0, 8) + ' via=' + String(ranked[0]).slice(0, 8) + ' ' + ranked.map((r) => String(r).slice(0, 8) + ':' + carrierScore(r) + ':c' + (clsOf.get(r) || 0)).join(','));
-            if (rp) dcSend(rp, { k: 'relay-req', target: pid });
+            if (rp) { (p.relayAsked || (p.relayAsked = new Set())).add(ranked[0]); dcSend(rp, { k: 'relay-req', target: pid }); }   // a carry is taken only from a friend I asked
           }
         }
         // Be honest about a pair that can't form: present in the room but no
@@ -16229,7 +16269,11 @@
       if (!fp || !myIdentity || !myId || !p.id) return;
       const sp = JSON.stringify({ v: 1, t: 'dcauth', from: myId, to: p.id, fp, rfp, ts: Date.now() });
       net.edSign(myIdentity.priv, sp).then((sig) => {
-        if (p.dc === dc && dc.readyState === 'open') dcSend(p, { k: 'dcauth', sp, sig, pub: myIdentity.pubB64 });
+        if (p.dc !== dc || dc.readyState !== 'open') return;
+        // My address and the relay's statement of it ride the proof: the first frame of a new direct link that the far end
+        // can take as mine (a status that lands before its proof is read as unproven), so its media is never held for it.
+        const att = myIpAtt && typeof myIpAtt === 'object' && seatTells(p.id) ? { ip: myIp, ipa: myIpAtt } : {};   // a seated page tells a member only
+        dcSend(p, Object.assign({ k: 'dcauth', sp, sig, pub: myIdentity.pubB64 }, att));
       }).catch(() => {});
     }
     function dcAuthRecv(p, dc, m) {
@@ -16244,6 +16288,9 @@
         .then((ok) => {
           if (!ok || p.dc !== dc) return;
           dc.__authBy = p.id;
+          const held = m.ipa && typeof m.ipa === 'object' ? { ip: typeof m.ip === 'string' ? m.ip : '', ipa: m.ipa } : dc.__ipaHeld;
+          dc.__ipaHeld = null;
+          if (held) whoHeard(p.id, held, true);   // its address and statement, on the channel just proved its own (sent with the proof, or held from an earlier frame)
           try { seatGive(p, dc); } catch (e) {}   // §SEAT: a member's channel just proved whose it is: the seat key and the greeting go now
           // frames from now on are the peer's own word: re-announce so my
           // HELLO reaches it as a first-hand claim, not a hint (and greet
@@ -16263,6 +16310,7 @@
           }
         } catch (e) {}
         clearTimeout(p.hiLate); p.hiLate = null;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('dcopen', p.id, { turn: turnHolds(p.id) }); } catch (e) {}
         dcAuthSend(p, dc);
         // THE CHANNEL IS OPEN: everything the relay did not carry crosses it
         // now. My status (name, address, seat, conns) and, as an admin, the
@@ -16585,11 +16633,13 @@
         const k2 = m.msg && m.msg.kind;
         if (k2 === 'status' || k2 === 'offer' || k2 === 'answer' || k2 === 'ice' || k2 === 'appstop' || k2 === 'mod') {
           sigProven = !!dc && dc.__authBy === p.id; // §DCAUTH: this channel proved who is on it
+          if (!sigProven && dc && k2 === 'status' && m.msg.ipa && typeof m.msg.ipa === 'object') dc.__ipaHeld = { ip: typeof m.msg.ip === 'string' ? m.msg.ip : '', ipa: m.msg.ipa };   // a statement before the proof: held for it (dcAuthRecv)
           // LAW M.1: this peer's status beat on its own channel (never gossip, a sponsor envelope, or pc state). AUTHORED by p: a 'sig'
           // status is the sender's own pulse (sendSig/statusPayload carry no other author, onSignal files it under p.id); another
           // member's status reaches me only as mesh gossip ('g', its author named and signed), which never calls heard().
           if (sigProven && k2 === 'status' && meshNode && meshNode.heard) meshNode.heard(p.id);
-          try { onSignal(p.id, m.msg); } finally { sigProven = false; }
+          sigVia = 'dc';
+          try { onSignal(p.id, m.msg); } finally { sigProven = false; sigVia = ''; }
         }
       } else if (m.k === 'fsig') {
         // Sponsor-forwarded signaling (§FWD): if it names me, take it as if it
@@ -16649,7 +16699,13 @@
         ref[p.id] = Date.now();
         relayRefusal.set(m.target, ref);
       } else if (m.k === 'relay-stream') {
-        if ((typeof mediaOk === 'function' && mediaOk(String(m.target || '')) === false) || (typeof mediaOk === 'function' && mediaOk(p.id) === false)) return; // relayed: only a verified person's stream, from a verified relayer
+        // Relayed: only from a verified relayer, never a forger's stream. The target is no link of mine, so its statement never
+        // reaches me; my relayer holds the direct link to it and forwards only a person it verified (its claim holds an
+        // unverified stream back: startRelayJob refuses 'nostream'), as a forwarder does for a composite. Taken only from a friend I
+        // asked to carry that person, and never past my own hold on a link of mine.
+        const tq = peers.get(String(m.target || '')), asked = !!(tq && tq.relayAsked && tq.relayAsked.has(p.id));
+        const ownHold = !!(tq && tq.dc && tq.dc.readyState === 'open' && typeof mediaOk === 'function' && mediaOk(tq.id) === false);   // a link of mine whose statement I have not checked yet: my own hold stands
+        if (!asked || ownHold || (typeof isEjected === 'function' && isEjected(String(m.target || '')) === true) || (typeof mediaOk === 'function' && mediaOk(p.id) === false)) { try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayheld', String(m.target || ''), { via: p.id }); } catch (e) {} return; }
         relayVia.set(String(m.target || ''), { via: p.id, streamId: m.streamId, stream: null });
         claimRelayStreams();
       } else if (m.k === 'relay-stop') {
@@ -16665,7 +16721,8 @@
         const annNew = !prevAnn || prevAnn.streamId !== m.streamId;
         const annIds = mxIds(m.ids, m.key === 'sgs' ? SCALE.C : MX_IDS_MAX); // a stadium composite names up to MX_IDS_MAX cells (STADIUM-FACES); the stage strip at most C
         if ((typeof mosHasEjected === 'function' && mosHasEjected(m.key, annIds) === true)) return; // a feed carrying a forger's picture: refused
-        if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) return; // a feed from a forwarder this page has not verified: refused
+        if ((typeof mediaOk === 'function' && mediaOk(p.id) === false)) { try { if (DEBUG_ON && window.__beatTap) window.__beatTap('mxheld', p.id, { key: m.key }); } catch (e) {} return; } // a feed from a forwarder this page has not verified: refused
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('mx', p.id, { key: m.key }); } catch (e) {}
         // STAGE-FACES: the strip's cell order (or count, or grid) changed under
         // the same container. A relay must pass the new order on within one
         // beat, not at the 2s sweep: the re-packed frames are already flowing
@@ -17831,6 +17888,7 @@
         const found = viaP.incoming.find((st) => st.id === r.streamId && st.id !== viaP.ownSid);
         if (!found) continue;
         r.stream = found;
+        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayclaim', target, { via: r.via }); } catch (e) {}
         const t = peers.get(target);
         if (t) {
           t.relayed = r.via;
@@ -18046,6 +18104,7 @@
       const tp = peers.get(target);
       const refuse = (why) => { fhTrace('FH-REFUSE', 'target=' + String(target).slice(0, 8) + ' req=' + String(reqP.id).slice(0, 8) + ' ' + (why || '')); dcSend(reqP, { k: 'relay-no', target }); };
       if ((typeof isEjected === 'function' && isEjected(target) === true)) { refuse(); return; }
+      if ((typeof mediaOk === 'function' && mediaOk(target) === false)) { refuse('unverified'); return; }   // I carry only a person I verified on my own link: the asker cannot check it
       if (!tp || !tp.connected || !tp.stream || !reqP.connected || relayJobs.size >= FH_K().FHOP_CARRY_MAX) { refuse(!tp ? 'nopeer' : !tp.connected ? 'down' : !tp.stream ? 'nostream' : !reqP.connected ? 'reqdown' : 'full'); return; }
       // A friend-relay re-sends the target's RECEIVED tracks: still refused on WebKit.
       // The mesh's own forwards (mosAttach) run there through wkFwdSrc;
