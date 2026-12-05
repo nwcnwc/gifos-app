@@ -404,26 +404,8 @@
     // No tiles: the dark rail records itself on mosFb. Nothing else to note.
     function swapPicNote() {}
     function stgFoNote() {}
-    // No row mix: there is no hold map.
-    function rowMixHold() { return false; }
     // No row mix: there is no arrival sample.
     function rowMixHeadArrives() { return -1; }
-    // A carrier whose target just moved up keeps handing it the row's product for X2_KEEP_MS (the browser's rowX2To /
-    // x2Kept, L28 at both ends), so the new head's view does not go dark between the carried copy and the direct one.
-    let rowX2To = null;
-    function x2Kept(ck, now) {
-      if (!rowX2To || rowX2To.ck !== ck || now - rowX2To.at > GifOS.timings.X2_KEEP_MS) return null;
-      const p = C.peers && C.peers.get(rowX2To.pid); return p && p.connected ? rowX2To.pid : null;
-    }
-    function x2Target(cell) {
-      try {
-        const pid = typeof C.occPid === 'function' ? C.occPid(cell) : null, now = Date.now(), ck = C.net.topo.ckey(cell);
-        if (pid) { rowX2To = { pid, ck, at: now }; return pid; }
-        const kept = x2Kept(ck, now); if (!kept) return null;
-        const s = typeof C.meshSeat === 'function' ? C.meshSeat() : null; if (s && s.keepAdd) s.keepAdd(kept, 16);
-        return kept;
-      } catch (e) { return null; }
-    }
     // Mix-minus questions. A throw inside carryIn drops the whole plan, so each answer stays inside its own try.
     // MY MIC AS A FOLD SOURCE. Cached by track identity: a fresh stream id would re-fold every sweep. Waiting
     // still asks iAmWaiting, and answers null until the voice exists.
@@ -856,7 +838,6 @@
         return !!tiny(n);
       } catch (e) { return false; }
     }
-    function rowMixOpen() { try { return rowMixShipUntil > Date.now(); } catch (e) { return false; } }
     // The meeting context, already open. Asking here must not create one: a fold that needs a context calls ensureAc.
     function mixReady() {
       try { return !!(C.ac && C.ac.state !== 'closed'); } catch (e) { return false; }
@@ -979,26 +960,17 @@
       for (let i = 0; i < ts.length; i++) if (live(ts[i])) return ts[i];
       return null;
     }
-    function rowMixViaPeek() {
-      try {
-        const c = typeof C.meshCoord === 'function' ? C.meshCoord() : null;
-        if (!c || c.pc !== 0) return null;
-        const dest = (c.i === c.r) ? 0 : c.i;
-        const cell = { pc: 0, r: dest, i: c.i }, pid = typeof C.occPid === 'function' ? C.occPid(cell) : null;
-        return pid || x2Kept(C.net.topo.ckey(cell), Date.now());   // the same answer as x2Target, with no memory write or keepAdd
-      } catch (e) { return null; }
-    }
     // No elements: a claim never carries a hold on a tile.
     function mosHeld(e) { return !!(e && e.el && e.el._mosHold); }
     // THE ROW MEASURE AND THE DARK RAIL. Both read the port's per-track RTP count (rtpCount), the same arrival signal
     // the owed sample uses. Thresholds are the named timings. The browser's dog cadence (300/900/3000) and its
     // false-fire decay stay in that file: copying them here would be a new bare wait.
-    const ROW_MIX_MS = GifOS.timings.ROW_MIX_MS, ROW_MIX_PULL = GifOS.timings.ROW_MIX_PULL, ROW_MIX_TTL = GifOS.timings.ROW_MIX_TTL;
+    const ROW_MIX_MS = GifOS.timings.ROW_MIX_MS;
     const MOS_DARK_MS = GifOS.timings.MOS_DARK_MS, MOS_FLOWED_RECENT = GifOS.timings.MOS_FLOWED_RECENT, MOS_QUALIFY = GifOS.timings.MOS_QUALIFY;
     const HOT_VOID_MS = GifOS.timings.HOT_VOID_MS;
     const rowStall = () => (ROW_MIX_MS > 0 ? (2 * ROW_MIX_MS + ROW_MIX_MS / 2) : 0);
     const carriedSeen = new Map();
-    let rowLv = null, rowDeaf = null, rowMixDeaf = false, rowMixDeadN = 0, rowMixArmed = false, rowMixShipUntil = 0;
+    let rowLv = null;
     function kindCount(stream, kind) {
       if (!stream || typeof stream.getTracks !== 'function') return -1;
       let n = -1;
@@ -1028,32 +1000,21 @@
       const fb = mosFb.get('sdm'), str = (v) => (v == null ? null : String(v));
       return {
         sdm: pri ? { via: str(pri.via), sid: str(pri.streamId), dead: !!pri.deadAt } : null,
-        deaf: !!rowMixDeaf, dark: !!(fb && fb.dark), deafOut: rowDeaf ? str(rowDeaf.pid) : null,
+        dark: !!(fb && fb.dark),
       };
     }
-    // L49 on the owed clock: a non-head who holds the head's sdm. Armed once the audio has arrived. ROW_MIX_PULL
-    // samples with the picture still moving and the audio still are the verdict (deafOut) and the mic-pull window.
-    function judgeRow(now) {
+    // L49, this plane's half: it measures and decides nothing. One sample on the owed clock of the head's own copy of my
+    // row view (sdm), up to the core as data ({ sdm: 1 | 0 | -1 }, null when I hold no row view to measure: no seat, or a
+    // head). The count, the verdict and the mic window are the core's (rowMixStepSdm).
+    function sampleRow() {
       let c = null;
       try { c = typeof C.meshCoord === 'function' ? C.meshCoord() : null; } catch (e) { c = null; }
-      if (!c || c.i === 0) {
-        rowMixDeadN = 0;
-        if (c && c.i === 0 && (rowMixDeaf || rowDeaf)) { rowMixDeaf = false; rowDeaf = null; }
-        return;
-      }
+      if (!c || c.i === 0) { C.planMeasured('rowmix', { sdm: null }); return; }
       let head = null, ent = null;
       try { head = typeof C.occPid === 'function' ? C.occPid({ pc: c.pc, r: c.r, i: 0 }) : null; } catch (e) { head = null; }
       try { ent = C.mosIn && C.mosIn.get('sdm'); } catch (e) { ent = null; }
       const fromHead = !!(ent && !ent.deadAt && head && String(ent.via) === String(head));
-      const level = rowLevel(ent, fromHead);
-      if (level === 1) { rowMixArmed = true; rowMixDeaf = false; rowMixDeadN = 0; }
-      else if (rowMixArmed && level === 0) { rowMixDeadN++; rowMixDeaf = true; }
-      else rowMixDeadN = 0;
-      if (ROW_MIX_PULL > 0 && rowMixDeadN >= ROW_MIX_PULL && head) {
-        if (rowMixDeaf && ROW_MIX_TTL > 0 && ROW_MIX_MS > 0) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
-        rowDeaf = { pid: head };
-      }
-      if (rowDeaf && !rowMixDeaf) rowDeaf = null;
+      C.planMeasured('rowmix', { sdm: rowLevel(ent, fromHead) });
     }
     function pipeCount(ent, voice) {
       try {
@@ -1169,7 +1130,7 @@
     function rowAndWatch() {
       const now = Date.now();
       try { watchClaims(now); } catch (e) {}
-      try { judgeRow(now); } catch (e) {}
+      try { if (typeof C.planMeasured === 'function') sampleRow(); } catch (e) {}
       try { if (typeof C.planMeasured === 'function') C.planMeasured('row', rowMeasure()); } catch (e) {}
       try {
         if (typeof C.rowActing === 'function' && typeof C.meshCoord === 'function') C.rowActing(C.meshCoord());
@@ -1383,9 +1344,7 @@
     def('repaintRedun', repaintRedun);
     def('swapPicNote', swapPicNote);
     def('stgFoNote', stgFoNote);
-    def('rowMixHold', rowMixHold);
     def('rowMixHeadArrives', rowMixHeadArrives);
-    def('x2Target', x2Target);
     def('partStream', partStream);
     def('slotDark', slotDark);
     def('carriedHot', carriedHot);
@@ -1396,16 +1355,14 @@
     def('blockPicture', blockPicture);
     def('blockLive', blockLive);
     def('overlayTiny', overlayTiny);
-    def('rowMixOpen', rowMixOpen);
     def('mixReady', mixReady);
-    def('rowMixViaPeek', rowMixViaPeek);
     def('mosHeld', mosHeld);
     def('downStreams', downStreams);
     // The browser's mosaic sweep is workerClock(2000): FHOP_SWEEP ticks times tickMs. Announces refresh on that beat.
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHold', 'rowMixHeadArrives', 'x2Target', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'rowMixOpen', 'mixReady', 'rowMixViaPeek', 'mosHeld', 'downStreams'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams'] };
   }
 
   GifOS.planeNode = { install };
