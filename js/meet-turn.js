@@ -1070,8 +1070,8 @@
       for (const L of links.values()) {
         if (L.state !== 'up' || L.sb || L.direct) continue;   // a standby carries keep-alives only; a direct pipe needs no vouch
         const yes = want.has(L.id);
-        if (yes) { L.vouched = true; L.lostAt = -1; L.payer = payers.get(L.id).key; }
-        else if (L.vouched) { if (L.lostAt < 0) L.lostAt = now; if (now - L.lostAt >= GRACE_MS) { L.vouched = false; L.lostAt = -1; } }
+        { const h = T.vouchHold(L.vouched, L.lostAt, yes, now, GRACE_MS); L.vouched = h.video; L.lostAt = h.lostAt; }   // TURN.11/12
+        if (yes) L.payer = payers.get(L.id).key;
         // A vouched client end moves to the paid pool; an end back on free leaves it.
         const cl = L.client || L.web;   // on the web path each end holds its own credential (TURN.18)
         if (L.vouched && cl && !L.paid) { L.paid = credFor(L, 'paid'); L.paid.start(); }
@@ -1098,18 +1098,15 @@
     // the oldest room keeps door 0. TURN.4.3: the wait is kept per greeter; TURN.18: a greeter the door's list tags with a
     // network mine cannot meet is a verdict at once.
     const head = { since: -1, seen: new Map(), want: false, held: new Map() };   // held (TURN.5.2): pid -> when my view last held it, as a Section-1 seat of door 0
-    function turnWaited(now, F) {
-      if (F.length && io.doorNet && io.probed && io.probed() && !(io.friends ? io.friends() : true) && (io.judged ? io.judged() : false) && F.every((g) => io.doorNet(g) === 0)) return true;
-      if (!io.blocked()) return now - head.since >= WAIT_MS;
+    function turnWaited(now, F) {   // the decision is js/mesh/turn.js headWaited; this hands it what my page holds
       const friends = io.friends ? !!io.friends() : true;
-      const judged = !friends && !!io.askedAt && (io.judged ? !!io.judged() : true);
-      for (const g of Array.from(head.seen.keys())) if (F.indexOf(g) < 0) head.seen.delete(g);
-      const due = (g) => { let d = head.seen.get(g) + WAIT_MS; if (judged) { const a = io.askedAt(g); if (a > 0 && now - a <= MERGE_MS) d = Math.min(d, a + ASK_MS); if (io.doorNet && io.doorNet(g) === 0) d = head.seen.get(g); } return d; };
-      const epOf = (g) => { const e = io.epoch ? io.epoch(g) : -1; return Number.isInteger(e) ? e : -1; };
-      let ok = true; const ep = new Set();
-      for (const g of F) { if (!head.seen.has(g)) head.seen.set(g, now); if (now < due(g)) ok = false; else { const e = epOf(g); if (e >= 0) ep.add(e); } }
-      if (!ok) { ok = true; for (const g of F) { const e = epOf(g); if (e >= 0 && ep.has(e)) continue; if (now < due(g)) { ok = false; break; } } }
-      return ok;
+      const judged = io.judged ? !!io.judged() : false;
+      const net0 = (g) => !!io.doorNet && io.doorNet(g) === 0;
+      return T.headWaited(head, F, { now, wait: WAIT_MS, ask: ASK_MS, merge: MERGE_MS, own: !!io.blocked(), friends,
+        all18: F.length > 0 && !!io.doorNet && !!io.probed && !!io.probed() && !friends && judged && F.every(net0),
+        judged: !!io.askedAt && (io.judged ? judged : true),
+        askedAt: (g) => { const a = io.askedAt(g); return a > 0 ? a : undefined; }, doorNet0: net0,
+        epOf: (g) => { const e = io.epoch ? io.epoch(g) : -1; return Number.isInteger(e) ? e : -1; } });
     }
     function headWants(now) {
       const s = io.seat();
@@ -1295,27 +1292,19 @@
       if ((L.direct && L.sbUp && L.sbDirect) || L.go != null) { L.pr = null; return; }   // two direct paths: nothing left to find (SUB.10: nor while the subroom walks)
       const A = s1List(), Z = L.farS1 || []; if (!A.length || !Z.length) return;
       const sees = A.join() + '|' + Z.join();
-      let P = L.pr; if (!P || P.sees !== sees) P = L.pr = { sees, nextAt: now, x: 1, fails: 0, n: 0, seat: P ? P.seat : 0, turn: new Map(), q: null, y: null, sentAt: 0, ok: P ? P.ok : new Set(), held: new Map() };
+      let P = L.pr; if (!P || P.sees !== sees) { const old = P; P = L.pr = T.probeNew(); P.sees = sees; P.nextAt = now; P.seat = old ? old.seat : 0; P.ok = old ? old.ok : new Set(); P.held = new Map(); }
       if (P.q) { if (now - P.sentAt < ASK_MS + 2 * RESEND_MS) return; P.q = null; P.fails++; }   // no word back: a miss
-      if (now < P.nextAt) return;
-      let open = 0, pq = null, py = null, ps = -1;
-      // TURN.7.2: a pair that holds a path of this link on TURN (my pipe's own, my standby's) is tried in place: a look. In
-      // the first turns after a change (one a seat of the bigger side) the pairs that hold no path go first, so a seat that
-      // reaches the far side is found as fast as ever; where no such pair is left the looks take those turns.
-      const holds = (q, y) => (q === io.me() && y === L.far) || (!!L.sbSeat && q === L.sbSeat && !!L.farSb && y === L.farSb);
-      const pick = (freeOnly, turn) => { let op = 0, xq = null, xy = null, xs = -1;
-        for (let k = 0; k < A.length; k++) {
-          const si = (P.seat + k) % A.length, q = A[si], t0 = turn.get(q) || 0;
-          for (let j = 0; j < Z.length; j++) { const y = Z[(si + t0 + j) % Z.length], key = q + '|' + y; if (P.ok.has(key) || (P.held.has(key) && now - P.held.get(key) < RETRY_MS)) continue; if (holds(q, y) && (freeOnly || (q === io.me() && y === L.far ? !lookable(L) : !(L.sbUp && !L.sbDirect)))) continue; op++; if (!xq) { xq = q; xy = y; xs = si; turn.set(q, t0 + j + 1); } }
-        }
-        return { op, xq, xy, xs }; };
-      { const T = new Map(P.turn), r = pick(false, T); open = r.op; pq = r.xq; py = r.xy; ps = r.xs; let freeFirst = false;
-        if (pq && P.n < Math.max(A.length, Z.length)) { const F = new Map(P.turn), f = pick(true, F); if (f.xq) { P.turn = F; pq = f.xq; py = f.xy; ps = f.xs; freeFirst = true; } }
-        if (!freeFirst) P.turn = T; }
-      if (!pq) return;
-      if (P.fails >= open) { P.x = Math.min(2 * P.x, K.TURN_RETRY_MAX_X); P.fails = 0; }
-      P.q = pq; P.y = py; P.sentAt = now; P.seat = (ps + 1) % A.length; P.n++;
-      P.nextAt = now + (P.n < Math.max(A.length, Z.length) ? ASK_MS : RETRY_MS * P.x);
+      // The next try is js/mesh/turn.js probeNext: each seat of my side in turn, each walking the far seats; a pair that holds
+      // a path of this link on TURN (my pipe's own, my standby's) is tried in place (TURN.7.2: a look), and in the first turns
+      // after a change the pairs that hold no path go first. One try per direct verdict until every seat of the bigger side
+      // had a turn, then one per TURN_RETRY, doubling once every pair left has failed (TURN.10's wait).
+      const mine = (q, y) => q === io.me() && y === L.far;
+      const nx = T.probeNext(P, A, Z, { now, ask: ASK_MS, retry: RETRY_MS,
+        known: (q, y) => { const key = q + '|' + y; return P.ok.has(key) || (P.held.has(key) && now - P.held.get(key) < RETRY_MS); },
+        holds: (q, y) => mine(q, y) || (!!L.sbSeat && q === L.sbSeat && !!L.farSb && y === L.farSb),
+        looks: (q, y) => (mine(q, y) ? lookable(L) : (L.sbUp && !L.sbDirect)) });
+      if (!nx) return;
+      const pq = nx.q, py = nx.y;
       const sl = 's' + pipeNo(L.l);
       log('turn-probe ask ' + short(pq) + ' -> ' + short(py) + ' n=' + P.n + ' x=' + P.x);
       if (pq === io.me()) probeAsk(io.me(), sl, py); else tvSend(pq, { k: 'tv', q: 'o', l: sl, m: py });
@@ -1705,7 +1694,7 @@
         if (L.state === 'up' && !L.sb && L.sbUp && (farGone || !io.pcUp(L.far))) { handOver(L, farGone ? 'its far end left' : 'the connection died'); continue; }
         // SUB.8, the same path: ...or whose standby is on a better path (direct, beside my pipe on TURN): the two change places
         // (my pipe carries on until the standby has taken it)
-        if (L.state === 'up' && !L.sb && L.sbUp && L.sbDirect && !L.direct) { handOver(L, 'healed'); if (L.sb) continue; }
+        if (L.state === 'up' && !L.sb && T.pathBetter({ up: true, direct: L.direct }, { up: L.sbUp, direct: L.sbDirect })) { handOver(L, 'healed'); if (L.sb) continue; }
         if (farGone) { if (L.state === 'up') close(L, 'gone', true); else neverUp(L, 'gone', true); continue; }
         // SUB.5: a direct standby that finds no path within a dial's direct verdict was no direct pair after all: forgotten,
         // and warmed again on TURN (one that is up is the pipe when its live end, on TURN, hands over: SUB.8 above)

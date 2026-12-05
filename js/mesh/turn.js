@@ -8,6 +8,14 @@
  *   turnSessionBytes  what one relayed connection may carry per tick and direction
  *   turnVideoBytes    the video a vouched connection carries when the server is busy (0: paused)
  *   turnVouchOrder    which connection gets video first when subscribers vouch for fewer than there are
+ * The life of such a connection is decided here too, from facts the caller hands in (a clock in its own unit, what one
+ * end knows), so each decision is written once:
+ *   waitSpan, waitDue, waitRefused   a refused ask waits longer each time while nothing it named has changed
+ *   headWaited             has the head of a room waited out every direct and friend path to another room
+ *   probeNext              which pair of seats of the two rooms tries a direct connection next, and when the next try is
+ *   vouchHold              a connection that loses its vouch keeps video for a grace time
+ *   pathBetter             the spare path is the better one: the two change places
+ *   endHolds, pipeLost     who may hold an end, and when an end is lost
  */
 (function (root) {
   'use strict';
@@ -34,6 +42,101 @@
   // C++: mesh_turn.inc:turnVouchOrder   (does x come before y: on the stage first, then the lower seat, then the older connection)
   function turnVouchOrder(stageX, cellX, serialX, stageY, cellY, serialY) { if (stageX !== stageY) return stageX; if (cellX !== cellY) return cellX < cellY; return serialX < serialY; }
 
-  const api = Object.freeze({ turnClients, turnSessionBytes, turnVideoBytes, turnVouchOrder });
+  // ---- the life of a relayed connection (a pipe) and its spare path (its standby) --------------------------------
+  // Times are in the caller's unit (the room's ticks, or milliseconds): every span is handed in.
+
+  // C++: mesh_turn.inc:SubWait   (at: when the ask was last refused, -1: never; x: the wait it set, in retries; why: the answer's kind; sees: what the asker saw then)
+  function waitNew() { return { at: -1, x: 0, why: 0, sees: 0 }; }
+  // C++: mesh_turn.inc:subDue   (a first ask never waits; a refused one waits `retry` x its count while the asker sees nothing change, else `retry`, from the refusal it holds)
+  function waitSpan(W, sees, retry) { return retry * (sees === W.sees ? W.x : 1); }
+  function waitDue(W, sees, now, retry) { return W.at < 0 || now >= W.at + waitSpan(W, sees, retry); }
+  // C++: mesh_turn.inc:subRefused   (refused again with nothing changed and the same kind of answer: twice the wait, up to TURN_RETRY_MAX_X)
+  function waitRefused(W, sees, why, now) { W.x = (W.at >= 0 && sees === W.sees && why === W.why) ? Math.min(2 * W.x, K.TURN_RETRY_MAX_X) : 1; W.at = now; W.why = why; W.sees = sees; }
+
+  // C++: mesh_turn.inc:turnWaited   (H: { since, seen: Map greeter -> first held as foreign }; F: the foreign greeters nothing reaches)
+  // f: now; wait, ask, merge (spans: the whole wait, one dial's direct verdict, how long an entry ask's verdict holds);
+  //    all18: every greeter of F is on a network mine cannot meet, and the door has answered my own seating knock;
+  //    own: my network blocks direct connections and my own probe says so (the wait is then kept per greeter);
+  //    friends: I hold a connection to a peer on another network (its probe needs the whole wait);
+  //    judged: the list I judge is the door's answer to my own seating knock;
+  //    askedAt(g): when my entry's door ask to g went out (undefined: never); doorNet0(g): the door says g's network and mine never meet;
+  //    epOf(g): the founding time of g's room as the door lists it (-1: not said).
+  function headWaited(H, F, f) {
+    if (f.all18) return true;
+    if (!f.own) return f.now - H.since >= f.wait;
+    for (const g of Array.from(H.seen.keys())) if (F.indexOf(g) < 0) H.seen.delete(g);
+    const credit = !f.friends && f.judged;
+    const due = (g) => { let d = H.seen.get(g) + f.wait; if (credit) { const a = f.askedAt(g); if (a !== undefined && a !== null && f.now - a <= f.merge) d = Math.min(d, a + f.ask); if (f.doorNet0(g)) d = H.seen.get(g); } return d; };
+    let ok = true; const ep = new Set();
+    for (const g of F) { if (!H.seen.has(g)) H.seen.set(g, f.now); if (f.now < due(g)) ok = false; else { const e = f.epOf(g); if (e >= 0) ep.add(e); } }
+    if (!ok) { ok = true; for (const g of F) { const e = f.epOf(g); if (e >= 0 && ep.has(e)) continue; if (f.now < due(g)) { ok = false; break; } } }   // one verdict per room: a room one of whose greeters has its verdict is not held back by another of its greeters
+    return ok;
+  }
+
+  // C++: mesh_turn.inc:SubPr   (one pipe's rounds. q, y: the try in flight, null: none; seat: whose turn is next; turn: seat -> its turns so far;
+  // n: tries since the last change; fails: failed since then; x: the wait in retries; first: a seat to try first, null: none)
+  function probeNew() { return { nextAt: -1, sentAt: -1, x: 1, q: null, y: null, seat: 0, fails: 0, n: 0, first: null, sees: 0, turn: new Map() }; }
+  // C++: mesh_turn.inc:subProbeTick (pick)   (A, Z: the seats of my side and of the far side. f.known(q, y): the pair is known to reach, or is passed over;
+  // f.holds(q, y): the pair holds a path of this pipe; f.looks(q, y): that path can be tried in place. freeOnly: only pairs that hold no path)
+  function probePick(P, A, Z, f, freeOnly, turn) {
+    let op = 0, xq = null, xy = null, xs = -1;
+    for (let k = 0; k < A.length; k++) {
+      const si = (P.seat + k) % A.length, q = A[si], t0 = turn.has(q) ? turn.get(q) : 0;
+      for (let j = 0; j < Z.length; j++) {
+        const y = Z[(si + t0 + j) % Z.length]; if (q === y || f.known(q, y)) continue; if (f.holds(q, y) && (freeOnly || !f.looks(q, y))) continue; op++;
+        if (xq === null || (P.first !== null && xq !== P.first && xy !== P.first && (q === P.first || y === P.first))) { if (xq !== null) turn.set(xq, turn.get(xq) - 1); xq = q; xy = y; xs = si; turn.set(q, t0 + j + 1); }
+      }
+    }
+    return { op, xq, xy, xs };
+  }
+  // C++: mesh_turn.inc:subProbeTick (the next try)   (f also: now; ask, retry: the spans of one direct verdict and of one retry.)
+  // Each seat of my side in turn, each walking the far seats. In the first turns after a change (one a seat of the bigger side) the pairs that hold
+  // no path go first. After those turns one try a retry, and the wait doubles once every pair left has failed. Returns { q, y } to try now, or null.
+  function probeNext(P, A, Z, f) {
+    if (f.now < P.nextAt || !A.length || !Z.length) return null;
+    let open = 0, pq = null, py = null, ps = -1;
+    { const T = new Map(P.turn), r = probePick(P, A, Z, f, false, T); open = r.op; pq = r.xq; py = r.xy; ps = r.xs; let freeFirst = false;
+      if (pq !== null && P.n < Math.max(A.length, Z.length)) { const F = new Map(P.turn), g = probePick(P, A, Z, f, true, F); if (g.xq !== null) { P.turn = F; pq = g.xq; py = g.xy; ps = g.xs; freeFirst = true; } }
+      if (!freeFirst) P.turn = T; }
+    P.first = null;
+    if (pq === null) return null;
+    if (P.fails >= open) { P.x = Math.min(2 * P.x, K.TURN_RETRY_MAX_X); P.fails = 0; }
+    P.q = pq; P.y = py; P.sentAt = f.now; P.seat = (ps + 1) % A.length; P.n++;
+    P.nextAt = f.now + (P.n < Math.max(A.length, Z.length) ? f.ask : f.retry * P.x);
+    return { q: pq, y: py };
+  }
+
+  // C++: mesh_turn.inc:turnVouch (one connection)   (served: the pool reaches this connection; has, lostAt: it has video now, and since when without a vouch, -1: vouched)
+  // → { video, lostAt, fell }: a connection that loses its vouch keeps video for `grace`, then falls back to none.
+  function vouchHold(has, lostAt, served, now, grace) {
+    if (served) return { video: true, lostAt: -1, fell: false };
+    if (!has) return { video: false, lostAt, fell: false };
+    if (lostAt < 0) lostAt = now;
+    if (now - lostAt >= grace) return { video: false, lostAt: -1, fell: true };
+    return { video: true, lostAt, fell: false };
+  }
+
+  // C++: mesh_turn.inc:turnTick (the sweep's first rule)   (B the pipe's path, S its spare: { up, direct }. A path that is up before one that is not, direct before relayed)
+  function pathBetter(B, S) { return !!S.up && (!B.up || (!B.direct && !!S.direct)); }
+
+  // C++: mesh_turn.inc:subEndOk   (who holds an end: a seat of Section 1; the opener of a room still opening is on its way to that room's first seat)
+  // e: { s1, there (its page runs), seated }; opening: it opened this pipe (no spare) for a room that is still opening
+  function endHolds(e, opening) { return !!e.s1 || (!!opening && !!e.there && !e.seated); }
+  // C++: mesh_turn.inc:subLost   (when an end is lost. No page knows a death: an end that is there and may hold the end no more gives the pipe up;
+  // an end that left or stopped is lost when the other end's connection to it is no longer up, or when the spare path's seat on its side no longer holds it in its view)
+  // f(k), k 0 or 1: there(k) end k's page runs; holds(k) it may hold the end; pc(k) the other end's connection to it is up;
+  //    seen(k) the spare path's seat on its side still holds it (true with no such seat)
+  function pipeLost(B, f) {
+    if (B.standby || !B.up) return !f.holds(0) || !f.holds(1);
+    for (let k = 0; k < 2; k++) {
+      if (f.there(k)) { if (!f.holds(k)) return true; continue; }
+      if (f.holds(1 - k) && !f.pc(k)) return true;
+      if (!f.seen(k)) return true;
+    }
+    return false;
+  }
+
+  const api = Object.freeze({ turnClients, turnSessionBytes, turnVideoBytes, turnVouchOrder,
+    waitNew, waitSpan, waitDue, waitRefused, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost });
   if (isNode) module.exports = api; else GifOS.meshTurn = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
