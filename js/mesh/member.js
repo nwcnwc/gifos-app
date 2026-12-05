@@ -245,8 +245,9 @@
       const nm = new Set(); for (const [x, st] of this.mSt) if (x !== this.id && (st === MS_LIVE || st === MS_LATE)) nm.add(x);
       const fold = this.cntFold(), R = this.cntDig(); let n;
       if (fold) {
-        for (const p of R.ppl) { if (p.id < 0 || p.id === this.id) continue; if (this.mSt.get(p.id) === MS_GONE) continue; nm.add(p.id); }
-        n = Math.max(1 + nm.size, dig.digPop(R));
+        let out = 0;   // named by the fold, gone in my member state: out of the count now, not at the fold's next round
+        for (const p of R.ppl) { if (p.id < 0 || p.id === this.id) continue; if (this.mSt.get(p.id) === MS_GONE) { out++; continue; } nm.add(p.id); }
+        n = Math.max(1 + nm.size, dig.digPop(R) - out);
       } else n = 1 + nm.size;
       return { n, named: Array.from(nm).sort((a, b) => a - b), part: fold && (!!R.part || this.cntAged()) };
     },
