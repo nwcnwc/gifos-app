@@ -3420,10 +3420,10 @@
     // and the fold's own lists speak for it. Its gone row is a death all the same (rowGone, memberDeaths).
     // SUB.9.3: OF ANOTHER ROOM ONLY A SEAT I HOLD A LINK TO SPEAKS FIRST-HAND (my pipe's end, my warm standby's: only an end's own beat
     // crosses); the rest of that room is its fold. So a seat the fold names at another door (row.door) is held only while I hold a link
-    // to it: once my pipe sits on another seat no word of the old end can reach me, and it is the fold's like everyone else there (a
-    // device that restarted never shows beside its new self). A link whose connection is down and not yet judged still holds it
-    // ("Reconnecting"). The row itself turns only a naming window after the name left the fold: it is the fold's clock, not the tile's.
-    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid) && !(r.door >= 0 && (() => { try { return !turnHolds(pid); } catch (e) { return false; } })()); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
+    // to it whose connection is up: once my pipe sits on another seat no word of the old end can reach me, and it is the fold's like
+    // everyone else there (a device that restarted never shows beside its new self). My only end, its connection down and not yet
+    // judged, still holds it ("Reconnecting": the far room is cut off, nobody else speaks for it). The row itself turns only a naming window after the name left the fold: it is the fold's clock, not the tile's.
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid) && !(r.door >= 0 && (() => { try { const q = peers.get(pid); return !(q && q.connected) && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); } catch (e) { return false; } })()); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -11489,6 +11489,8 @@
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
+      // SUB.9.3 (held() above): a seat of another room that speaks first-hand no more keeps no tile of its own either (the fold shows that room); its tile is back when it is my pipe's end again
+      try { const hid = held.apart || (held.apart = new Set()); for (const [pid, r] of memberRows) { if (r.why !== 'named' || !(r.door >= 0)) continue; const q = peers.get(pid); if (!q) continue; const apart = !q.connected && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); if (apart && !hid.has(pid)) { hid.add(pid); if (hid.size > 64) hid.delete(hid.values().next().value); doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (!apart && hid.has(pid) && q.connected) { hid.delete(pid); restoreDoorTile(q); } } } catch (e) {}
       const ids = new Set();
       // An occ id is a PARTICIPANT only with a liveness signal: a fresh status
       // (15s — the one rule everywhere) or a live connection. A DEPARTED seat
