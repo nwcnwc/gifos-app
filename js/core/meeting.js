@@ -14786,9 +14786,10 @@
     // three kinds of address the Who log keeps (see whoLog).
     function whoRows() {
       const now = Date.now();
-      const here = new Set(rosterIds);
+      const pp = peopleNow();   // who is here: the one count's people (THE ONE COUNT); the log adds the ones who left
+      const here = new Set(pp.ids);
       const rows = [{ pid: myId || '', name: myName() + ' (you)', me: true, here: true, ip: myIp, att: myIpAttV, seen: [], first: whoStartedAt, last: now, dev: myDevHash || '' }];
-      const ids = new Set(rosterIds);
+      const ids = new Set(pp.ids);
       for (const pid of whoLog.keys()) ids.add(pid);
       for (const pid of ids) {
         if (!pid || pid === myId) continue;
@@ -14803,6 +14804,7 @@
           ip: e.ip || '', att: e.att || null, seen: e.seen || [], forged: whoForgery(e), ejected: !!(e.ejected || ejected.has(pid)),
           first: e.first || 0, last: on ? now : (e.last || 0), dev: devOf[pid] || e.dev || '' });
       }
+      rows.more = pp.more;   // here, counted without a name on this page: the list says "and N more" so it adds up to the header
       return rows;
     }
     // The panel's groups, in order: me; people my device talks to directly

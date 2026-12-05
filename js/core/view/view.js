@@ -6362,6 +6362,11 @@
           try { state.textContent = (0, /*()*/__C.whoFaceState)(r); } catch (e) { state.textContent = ''; }
           row.appendChild(nm); row.appendChild(state); list.appendChild(row);
         }
+        if (rows.more > 0) {   // the people counted without a name here: the list adds up to the header
+          const row = document.createElement('div'); row.className = 'brow';
+          const nm = document.createElement('span'); nm.className = 'who-name'; nm.textContent = (0, /*()*/__C.uiText)('rosterAndMore', 'and {n} more').replace('{n}', String(rows.more));
+          row.appendChild(nm); list.appendChild(row);
+        }
         whoModal.style.display = 'flex';
         if (opening) (0, /*()*/__C.whoObserve)().then(() => whoRepaint());
         return;
