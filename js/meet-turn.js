@@ -1231,7 +1231,10 @@
       // the rest come only from a seat of my subroom in its role (else: a frame of a standby link not yet keyed by its peer id)
       const P = livePipe(r);
       if ((f.q === 'r' || f.q === 'x') && P && P.sbSeat === from) { P.sbUp = f.q === 'r'; P.sbDirect = f.q === 'r' && f.b === 1; if (!P.sbDirect && P.pr && P.farSb) P.pr.ok.delete(from + '|' + P.farSb);   /* (a standby off its direct path: that pair's verdict is taken back) */ if (f.q === 'x') P.sbAt = 0; return true; }
-      // my standby seat holds the pipe now. Healed (b 1, SUB.8): my pipe on TURN is its standby from now on; else my part ends
+      // my standby seat holds the pipe now. Healed (b 1, SUB.8): my pipe on TURN is its standby from now on; else my part ends.
+      // Only a standby that came up can have taken it (takeoverOk): a 't' from my standby seat while its standby is not up is a
+      // stale word (a page frozen while it ended the pipe, back without its seat, handing over a link it no longer holds).
+      if (f.q === 't' && P && P.sbSeat === from && !P.sbUp) { log('turn-standby ' + f.l + ': a takeover word from ' + short(from) + ' whose standby is not up: stale, my pipe stays'); return true; }
       if (f.q === 't' && P && P.sbSeat === from) { if (f.b !== 1) close(P, 'standby-took-over', true); else if (!P.direct) demote(P, from); return true; }
       if (f.q === 't') { const mine = Array.from(links.values()).filter((M) => M.sb && M.l === f.l && M.liveEnd === from); for (const M of mine) takeover(M, f.b === 1 ? 'healed' : 'my live end lost the pipe'); return mine.length > 0; }
       return false;
