@@ -562,9 +562,10 @@
   //   doorNet(pid), probed(), friends(), judged(), askedAt(pid): the TURN.4.3 / TURN.18 verdict inputs (optional)
   //   blocked() → my network blocks direct connections (the page's own probe)
   //   pcUp(pid) → the pair's connection is up
-  //   THE INPUT OF TURN.8 beside it (an end is lost on these two and on nothing else; never on a verdict the page keeps for
+  //   THE TWO INPUTS OF TURN.8 beside it (an end is lost on these and on nothing else; never on a verdict the page keeps for
   //     its own screen): left(pid) → when that seat's own goodbye reached me (its word, or the relay's for a door socket that
-  //     closed with no leave), 0: none, or it was heard again since
+  //     closed with no leave), 0: none, or it was heard again since; inView(pid) → my Seat still holds it (asked only about
+  //     seats of my own subroom): false only once the Seat's own member verdict says gone (LAW M; the mesh layer's holds())
   //   sendTv(addr, frame): addr a peer id, or a device tag (a pipe's far end before it answers; the relay routes both)
   //   askVouch(farDev, l); ask(body) → Promise<json> (/v1/ice); askSub(body) → Promise<json> (/v1/sub)
   //   THE SUBROOM ASK: asker() → null | 'joiner' (about to found a room on silence at my door) | 'head' (the head of a
@@ -652,7 +653,7 @@
       if (L.sb && L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) P.sbUp = false; }
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
-      if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
+      if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
       try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {}   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}
@@ -1480,10 +1481,10 @@
       const sl = M.l, r = pipeNo(sl);
       const healed = why === 'healed', t = healed ? { k: 'tv', q: 't', l: sl, b: 1 } : { k: 'tv', q: 't', l: sl };
       if (healed && !M.direct) return;   // SUB.8: healed names a direct path; a standby on TURN is no better path than the pipe's
-      // TURN.8, SUB.7 (js/mesh/turn.js takeoverOk): a spare path takes a lost pipe over only when it is up; one that is
-      // not closes with the pipe, and the end that is left asks for the pipe again (SUB.3 a). (The Laws also ask that its seats
-      // hold Section-1 cells: open, as the seat reads above.)
-      { if (!healed && !T.takeoverOk({ up: M.state === 'up' }, true, true)) { log('turn-standby ' + sl + ' cannot take the pipe over (not up): it closes with the pipe'); close(M, 'gone'); if ((io.sub ? io.sub() : 0) === r) sub.repipe = true; return; } }
+      // TURN.8, SUB.7 (js/mesh/turn.js takeoverOk): a spare path takes a lost pipe over only when it is up and its seat holds a
+      // Section-1 cell (the far seat's own word says the same of its end); one that is not closes with the pipe, and the end
+      // that is left asks for the pipe again (SUB.3 a).
+      { const s = io.seat(); if (!healed && !T.takeoverOk({ up: M.state === 'up' }, !!(s && s.greeter), true)) { log('turn-standby ' + sl + ' cannot take the pipe over (not up): it closes with the pipe'); close(M, 'gone'); if ((io.sub ? io.sub() : 0) === r) sub.repipe = true; return; } }
       const old = livePipe(r), was = M.liveEnd && M.liveEnd !== io.me() ? M.liveEnd : null;
       if (old && old !== M) { if (healed && !old.direct) demote(old, io.me()); else close(old, 'standby-took-over', true); }
       try { tvSend(M.far, t); } catch (e) {}
@@ -1728,21 +1729,29 @@
       } else if (L.opener && why === 'dialfail' && !across) sub.pipeRetryAt = io.now() + RETRY_MS;   // (a seated end's wait, see pipeRetryAt)
       close(L, why, quiet);
     }
-    // A seat of my own subroom (the pipe's end on my side, a standby seat I named) is there no more: its own goodbye reached me.
-    // OPEN (TURN.8 c, and a: "an end whose seat leaves Section 1 gives the pipe up"): the Laws also read my seat's view here and my
-    // own seat's cell. Both were tried and taken out: on real pages a seat is between two cells for a moment at every heal move,
-    // and each such moment moved a healthy pipe or dropped a warm standby (an 8-page kill room: a second takeover 9 s after a
-    // crash, a standby re-dialled just before the next kill, the new end's voice 7 s late where it was 3.5 s). Until the page's
-    // seat and view hold through a move as the Laws' do, only the goodbye is read.
-    const sideGone = (pid) => io.left(pid) > 0;
+    // A seat of my own subroom (the pipe's end on my side, a standby seat I named) is there no more: its own goodbye
+    // reached me, or my Seat's own verdict says it is gone (its subroom's own verdict). TURN.8 reads nothing else. Not the
+    // instant cells: a live end that moves between two cells is in none for a moment (the Laws read the view only for an
+    // end that is gone, which the sim knows and a page does not), and that moment once moved a healthy pipe 9 s after a crash.
+    const sideGone = (pid) => io.left(pid) > 0 || !io.inView(pid);
+    // TURN.8 (a): my seat may hold this end no more (it left Section 1). A pipe with its standby up hands over; any
+    // other path of mine ends, and its far end is told.
+    function giveUp(L) {
+      log('turn-link gave up ' + short(L.far) + ' ' + L.l + ': my seat holds no Section-1 cell');
+      if (L.state === 'up' && !L.sb && L.sbUp) handOver(L, 'my seat left Section 1'); else close(L, 'gave-up');
+    }
     function step() {
-      const now = io.now();
+      const now = io.now(), s0 = io.seat(), s1 = !!(s0 && s0.greeter);
       for (const L of Array.from(links.values())) {
-        // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js pipeLost). No page knows a death. An end is lost when the other end's
-        // connection to it is no longer up, and its own goodbye closes that connection at once; an end that gives the pipe
-        // up says so ('x', or its standby seat's 't'). Never a verdict this page keeps about a far seat for its own screen.
+        // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
+        // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
+        // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
+        // longer up (its own goodbye closes it at once); (c) the spare path's seat on its side no longer holds it in its
+        // own view (the standby's own read, below). Never a verdict this page keeps about a far seat for its own screen.
+        const mine = T.endHolds({ s1, there: true, seated: !!s0 }, !!L.opener && !L.sb && now - L.askAt <= RETRY_MS);   // the opener of a room still opening is on its way to that room's first seat, wherever it sat before (a head that leaves the first door for the room it was granted); the service holds a room open that long
         const farLeft = !!L.farPid && io.left(L.far) > L.bornAt, up = L.state === 'up';
-        if (T.pipeLost({ standby: L.sb, up }, { there: (k) => k === 0, holds: (k) => (k === 0 ? true : !farLeft), pc: () => !farLeft && io.pcUp(L.far), seen: () => true })) {
+        if (T.pipeLost({ standby: L.sb, up }, { there: (k) => k === 0, holds: (k) => (k === 0 ? mine : !farLeft), pc: () => !farLeft && io.pcUp(L.far), seen: () => true })) {
+          if (!mine) { giveUp(L); continue; }
           // SUB.7, ONE PROMOTION PATH: a live pipe whose far end left or whose connection died while its warm standby is
           // up: the standby IS the pipe now, whichever end sees it first
           if (up && !L.sb && L.sbUp) { handOver(L, farLeft ? 'its far end left' : 'the connection died'); continue; }
@@ -1758,7 +1767,7 @@
         if (L.direct && L.opener && !L.dEcho && now - (L.dSentAt || 0) > RESEND_MS) { L.dSentAt = now; tvSend(L.far, { k: 'tv', q: 'd', l: L.l }); }   // a lost 'd' is said again
         if (L.direct && L.state !== 'up' && now - L.directAt > ASK_MS) { if (io.directForget) io.directForget(L.far); close(L, 'dialfail'); continue; }
         if (L.state !== 'up' && now - L.askAt > DIAL_BUDGET_MS) { neverUp(L, 'dialfail'); continue; }
-        if (L.sb && L.liveEnd && L.liveEnd !== io.me() && sideGone(L.liveEnd)) { takeover(L, 'my live end left'); }   // the pipe's end on my side said goodbye
+        if (L.sb && L.liveEnd && L.liveEnd !== io.me() && sideGone(L.liveEnd)) { takeover(L, 'my live end left'); }   // TURN.8 (c): the pipe's end on my side is gone by my Seat's verdict, or said goodbye
         // A LINK THAT DID NOT SURVIVE MY ABSENCE. My page came back from a gap no connection outlives unanswered (io.woke():
         // a frozen renderer, a device asleep, a network gone dark) and probed its pairs. A link that was up before that
         // return and whose connection is still not up when the wake's own settle time has run is lost first-hand: it is

@@ -478,6 +478,16 @@
       for (let r = 0; r < tp.C; r++) for (let i = 1; i < tp.C; i++) add({ pc: 0, r, i }, false);
       return out;
     }
+    // holds(pid): TURN.8 (c), the spare path's seat still holds that seat of its own room. The Laws read the view's cells (C++:
+    // mesh_turn.inc:turnInView) only for an end that is gone (the fabric knows it); a page cannot know that, and a live seat that
+    // moves between two cells is in no cell for a moment. So the page reads the Seat's own verdict on it (LAW M): held until its
+    // member row says gone; a seat with no row is no verdict.
+    function holds(pid) {
+      const s = raw(); if (!s || !s.mSt) return true;
+      const x = ids.nid(pid); if (x < 0 || x === s.id) return true;
+      const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
+      return !(SM && s.mSt.get(x) === SM.MS_GONE);
+    }
     // The seat's room fold, as the page reads it: its counts as they are, its lists with the people's names on.
     function roomDigest() {
       const s = raw(); if (!s || s.state !== 3 || !s.hasCoord) return null;
@@ -574,7 +584,7 @@
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

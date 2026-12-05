@@ -8610,10 +8610,13 @@
         friends: () => { if (directPath === 'blocked') return false;   /* a blocked page's direct peers are on its own network by definition: none of them can probe a greeter it cannot reach (a colleague's door connected one tick after the founding read as a friend and the link waited TURN_WAIT: no hold, the office formed its own room) */ for (const p of peers.values()) if (p && p.connected && !(turnLinks && turnLinks.isLink(p.id))) return true; return false; },   // a connected peer of my own: its probe of the greeter needs TURN_WAIT
         judged: () => { const r = turnRaw(); return !!r && r.greetersAt > r.seatedAt; },
         sat: () => { const r = turnRaw(); return r ? r.seatedAt : -1; },   // TURN.4.6: which seating the door's answer belongs to   // the door has answered my own seating knock (L8.1.3)
-        // TURN.8's input beside the pc. left: when that seat's OWN goodbye reached me (its word, the Seat's row for it
+        // TURN.8's two inputs beside the pc. left: when that seat's OWN goodbye reached me (its word, the Seat's row for it
         // gone by its own word, or the relay's greeter-gone: a door socket that closed with no leave, a page that left or
-        // whose renderer died); 0 when none, or it was heard again since. No verdict this page keeps for its own screen is read here.
+        // whose renderer died); 0 when none, or it was heard again since. inView: my Seat still holds it (its own member
+        // verdict, LAW M: a seat moving between two cells stays held; js/mesh/page/layer.js holds). No verdict this page keeps
+        // for its own screen is read here.
         left: (pid) => Math.max(relayGone.get(pid) || 0, (confirmGone.bye && confirmGone.bye.get(pid)) || 0),
+        inView: (pid) => { try { return !meshNode || typeof meshNode.holds !== 'function' || meshNode.holds(pid); } catch (e) { return true; } },
         pcUp: (pid) => { const p = peers.get(pid); return !!(p && p.connected); },
         directSeen: (pid) => turnDirect.has(pid),
         directForget: (pid) => { turnDirect.delete(pid); },
