@@ -443,7 +443,7 @@
       }
       if (now - appWaitSince < GifOS.timings.APP_WAIT_SAY_MS) return;
       var spin = appWaitEl.querySelector('.jv-spin'); if (spin) spin.remove();
-      var others = C.model.members.others();
+      var others = Math.max(0, C.model.members.count() - 1);   // the one count, me left out
       if (appWaitEl.dataset.said === String(others)) return;
       appWaitEl.dataset.said = String(others);
       if (others > 0) {

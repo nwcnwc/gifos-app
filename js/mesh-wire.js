@@ -1475,7 +1475,7 @@
       roomDigest() { return layer ? layer.roomDigest() : null; },
       // ROOMS JOINED BY RELAYED CONNECTIONS. sub: my door's number (0: the first room). door(): { sr, sg } for a door
       // other than the first (sg: the grant handed to subGo, or null), else null. subGo(r, sg): the answer to the page's
-      // ask (opts.sub.ask): my door is r. With r my own door and a grant: a fresh grant for it, and I register again. meetingCount(): the people in the whole meeting, null while unknown.
+      // ask (opts.sub.ask): my door is r. With r my own door and a grant: a fresh grant for it, and I register again. people(): the one head count and the people named beside it (js/mesh/page/layer.js), null while unknown.
       // knownSub(r): room r's people are in my count. standbyCands(): see js/mesh/page/layer.js.
       get sub() { return raw ? raw.sr : 0; },
       door() { return raw && raw.sr > 0 ? { sr: raw.sr, sg: subGrant } : null; },
@@ -1496,7 +1496,7 @@
       // relay said that door is empty: room r is gone. My seat leaves it and joins the meeting again at the first door, as
       // any joiner does (true when it left).
       subGone(r) { if (stopped || !penv || !raw || raw.sr !== r) return false; const left = penv.subGone(r); if (left) subGrant = null; return left; },
-      meetingCount() { return layer ? layer.meetingCount() : null; },
+      people() { return layer ? layer.people() : null; },   // M.6: the one head count and the people named beside it
       meetingFar() { return layer ? layer.meetingFar() : 0; },
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
@@ -1633,7 +1633,6 @@
       // reload: the page may be coming back with this identity (L3.11). Its plain goodbye goes first, for the far end to hold.
       // None pre-signed for what I would say now: then it is a plain leave, or a closed tab would hold its cell for a whole lease.
       byeIsHeld(pid) { return byeHeld.has(String(pid)); },
-      byesHeld() { return byeHeld.size; },   // pages gone whose cell is held: no face, no head in the count
       leave(reload, final) { if (final) reload = false; else if (reload && !sendHeldByes()) reload = false; try { if (raw) { if (penv && penv.leave) penv.leave(!!reload); else raw.leave(!!reload); } } catch (e) {} try { if (sock) sendRaw({ t: 'unlist' }); } catch (e) {} node.stop(); },   // goodbye to the peers, then off the greeter list, then the socket closes: no greeter-gone for a page leaving in order
       // Transport events from the page's pc/dc callbacks and watchdogs (env.js maps hard/quiet and debounces).
       remeasure() { netWordChanged(); /* L4.1.1: the page env's tick reads the verdict itself (js/mesh/page/env.js tick: nat, cnat, l411Verdict), so a verdict that lands after the join is acted on at the next tick; nothing to do here */ },   // a network verdict that lands after the join (seat.join reads it once)
