@@ -96,8 +96,8 @@
       if (typeof req.payTo !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(req.payTo)) { reasons.push('payTo is not an address'); continue; }
       let amount;
       try { amount = amountOf(req); } catch (e) { reasons.push(e.message); continue; }
-      if (amount <= 0n) { reasons.push('amount must be positive'); continue; }
-      if (cap <= 0n) { reasons.push('no spending ceiling is set for this app — nothing may be paid'); continue; }
+      if (amount <= BigInt(0)) { reasons.push('amount must be positive'); continue; }
+      if (cap <= BigInt(0)) { reasons.push('no spending ceiling is set for this app — nothing may be paid'); continue; }
       if (amount > cap) { reasons.push('quote ' + amount + ' exceeds the ceiling ' + cap + ' set for this app'); continue; }
       return { requirement: req, amount };
     }

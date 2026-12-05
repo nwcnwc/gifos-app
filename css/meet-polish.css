@@ -20,7 +20,7 @@
 .bar > #reactbtn, .bar > #chatbtn, .bar > #ccdock, .bar > #bartoggle, .bar > #sharebtn, .bar > #stagebtn, .bar > #hand, .bar > #bargrip, .bar > #bargrip2 {
   background: var(--dock-btn); color: var(--dock-fg); }
 @media (hover: hover) {
-  .bar > :is(#reactbtn, #chatbtn, #ccdock, #bartoggle, #sharebtn, #stagebtn, #hand, #bargrip, #bargrip2):not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover {
+  .bar > #reactbtn:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #chatbtn:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #ccdock:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #bartoggle:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #sharebtn:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #stagebtn:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #hand:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #bargrip:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover, .bar > #bargrip2:not(.on):not([aria-expanded="true"]):not(.idle):not([aria-disabled="true"]):hover {
     background: var(--dock-btn-hover); }
 }
 /* A short window draws the hand as a bare icon (no fill): light on the dark bar, the "on" hand in light blue. */
@@ -54,7 +54,7 @@
   background: var(--c-paper); color: var(--c-ink); text-decoration: none; font-weight: 600;
   border-radius: var(--r-md); margin: 0 0 8px; }
 @media (hover: hover) {
-  #lobby.show :is(#lob-admin-btn, #lob-join-btn).lob-link:hover { background: var(--c-line); }
+  #lobby.show #lob-admin-btn.lob-link:hover, #lobby.show #lob-join-btn.lob-link:hover { background: var(--c-line); }
 }
 /* ---- the Broadcast lobby -----------------------------------------------------------------------------------------
    Name, an optional room password, Schedule, and Go live. A blank room password leaves the link open. The host
@@ -74,17 +74,13 @@ body.broadcast #votebtn, body.broadcast #appbtn, body.broadcast #waitbtn { displ
    over one short word, no boxes, no fills, no borders. State is drawn on the icon: off is the red slash through the
    white glyph (the word changes too), and Leave is the one red word. Red is the only accent outside the video, a light red that reads on the dark bar. */
 .bar { box-shadow: none; }
-html body .bar > :is(#cam, #mic, #reactbtn, #chatbtn, #ccdock, #sharebtn, #stagebtn, #hand, #bartoggle, #bargrip, #bargrip2, #leavebtn),
-html body .bar > :is(#mic, #cam).iconbtn.off,
-html body .bar > :is(#mic, #cam).iconbtn:not(.off),
-html body .bar > #cam.iconbtn.cam-max:not(.off),
-html body .bar > #cam.iconbtn.cam-min:not(.off) {
+html body .bar > #cam, html body .bar > #mic, html body .bar > #reactbtn, html body .bar > #chatbtn, html body .bar > #ccdock, html body .bar > #sharebtn, html body .bar > #stagebtn, html body .bar > #hand, html body .bar > #bartoggle, html body .bar > #bargrip, html body .bar > #bargrip2, html body .bar > #leavebtn, html body .bar > #mic.iconbtn.off, html body .bar > #cam.iconbtn.off, html body .bar > #mic.iconbtn:not(.off), html body .bar > #cam.iconbtn:not(.off), html body .bar > #cam.iconbtn.cam-max:not(.off), html body .bar > #cam.iconbtn.cam-min:not(.off) {
   background: transparent; border-color: transparent; box-shadow: none; color: var(--dock-fg); }
-html body .bar > :is(#mic, #cam).iconbtn.off .slash:not(.slashedge) { stroke: #ff4a4a; }
+html body .bar > #mic.iconbtn.off .slash:not(.slashedge), html body .bar > #cam.iconbtn.off .slash:not(.slashedge) { stroke: #ff4a4a; }
 html body .bar > #leavebtn { color: #ff5c5c; }
 html body .bar > #leavebtn .docklab { color: #ff5c5c; }
 @media (hover: hover) and (pointer: fine) {
-  html body .bar > :is(#cam, #mic, #reactbtn, #chatbtn, #ccdock, #sharebtn, #stagebtn, #hand, #bartoggle, #leavebtn):hover { background: var(--dock-btn); }
+  html body .bar > #cam:hover, html body .bar > #mic:hover, html body .bar > #reactbtn:hover, html body .bar > #chatbtn:hover, html body .bar > #ccdock:hover, html body .bar > #sharebtn:hover, html body .bar > #stagebtn:hover, html body .bar > #hand:hover, html body .bar > #bartoggle:hover, html body .bar > #leavebtn:hover { background: var(--dock-btn); }
 }
 /* A face: a rounded rectangle with no border, no ring and no shadow; its name is one white line on a dark pill. */
 .tile { border-color: transparent; box-shadow: none; }
@@ -124,12 +120,12 @@ html body .bar > #leavebtn .docklab { color: #ff5c5c; }
 @media (hover: hover) and (pointer: fine) {
   #lobby .lob-segs .seg:hover { background: transparent; color: var(--c-ink); }
   #lobby .lob-segs .seg.sel:hover { background: transparent; color: var(--c-blue); }
-  #lobby .lob-segs .seg.seg-mine:hover, #lobby .lob-segs .seg.seg-mine.sel:hover { background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); }
+  #lobby .lob-segs .seg.seg-mine:hover, #lobby .lob-segs .seg.seg-mine.sel:hover { background: var(--c-paper); background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); }
 }
 /* The second group, after a divider: Rooms and Contacts are what is yours, not a way to start. Its own colour says so. */
 #lobby .lob-segs .lob-seg-gap { flex: 0 0 1px; align-self: stretch; margin: 0; background: var(--c-gray); opacity: .55; }
-#lobby .lob-segs .seg.seg-mine { background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); }
-#lobby .lob-segs .seg.seg-mine.sel { background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); box-shadow: inset 0 -3px 0 var(--c-teal); }
+#lobby .lob-segs .seg.seg-mine { background: var(--c-paper); background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); }
+#lobby .lob-segs .seg.seg-mine.sel { background: var(--c-paper); background: color-mix(in srgb, var(--c-teal) 9%, var(--c-paper)); color: var(--c-teal); box-shadow: inset 0 -3px 0 var(--c-teal); }
 /* A dot, not a number: it sits above the word's last letter and never widens the row. Red: a missed call. Teal: a note inside. */
 #lobby .lob-segs .seg .seg-badge { position: absolute; z-index: 1; top: 7px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-red); }
 #lobby .lob-segs .seg .seg-badge[hidden] { display: none; }

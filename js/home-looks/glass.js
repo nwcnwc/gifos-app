@@ -37,9 +37,9 @@
   body[data-hv="glass"] .menubar .pin-head-t { color: #ffb37a; }
   body[data-hv="glass"] #gifos-build-float { color: #fff; }
   body[data-hv="glass"] .menubar .brand { -webkit-text-fill-color: #fff; } }
-.hv-glass::before, .hv-glass::after { content: ''; position: absolute; width: 70cqmax; height: 70cqmax; border-radius: 50%; filter: blur(5rem); opacity: .75; pointer-events: none; }
-.hv-glass::before { left: -20cqmax; top: -30cqmax; background: radial-gradient(circle, #b9b4ff, transparent 65%); animation: hv-drift 26s ease-in-out infinite alternate; }
-.hv-glass::after { right: -25cqmax; bottom: -30cqmax; background: radial-gradient(circle, #ffc2dc, #ffe6b8 40%, transparent 68%); animation: hv-drift 32s ease-in-out infinite alternate-reverse; }
+.hv-glass::before, .hv-glass::after { content: ''; position: absolute; width: 70vmax; width: 70cqmax; height: 70vmax; height: 70cqmax; border-radius: 50%; filter: blur(5rem); opacity: .75; pointer-events: none; }
+.hv-glass::before { left: -20vmax; left: -20cqmax; top: -30vmax; top: -30cqmax; background: radial-gradient(circle, #b9b4ff, transparent 65%); animation: hv-drift 26s ease-in-out infinite alternate; }
+.hv-glass::after { right: -25vmax; right: -25cqmax; bottom: -30vmax; bottom: -30cqmax; background: radial-gradient(circle, #ffc2dc, #ffe6b8 40%, transparent 68%); animation: hv-drift 32s ease-in-out infinite alternate-reverse; }
 @media (prefers-color-scheme: dark) {
   .hv-glass::before { background: radial-gradient(circle, #4338ca, transparent 65%); opacity: .6; }
   .hv-glass::after { background: radial-gradient(circle, #be185d, #7c2d12 45%, transparent 68%); opacity: .5; } }
@@ -57,7 +57,7 @@
 /* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */
 .hv-editing .g-dock { display: none; }
 .g-dock { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2; display: flex; gap: .1rem; padding: .55rem .5rem .4rem; border-radius: 1.8rem; max-width: calc(100% - 1.2rem);
-  background: color-mix(in srgb, var(--h-solid) 90%, transparent); border: 1px solid var(--h-line); box-shadow: var(--h-shadow); backdrop-filter: blur(1.6rem) saturate(1.6); -webkit-backdrop-filter: blur(1.6rem) saturate(1.6); animation: hv-up .6s .2s cubic-bezier(.2,1.1,.3,1) both; }
+  background: var(--h-solid); background: color-mix(in srgb, var(--h-solid) 90%, transparent); border: 1px solid var(--h-line); box-shadow: var(--h-shadow); backdrop-filter: blur(1.6rem) saturate(1.6); -webkit-backdrop-filter: blur(1.6rem) saturate(1.6); animation: hv-up .6s .2s cubic-bezier(.2,1.1,.3,1) both; }
 #home-view .hv-app.dock, .hv-prev .hv-app.dock { width: 4.1rem; }
 @media (max-height: 480px) { .g-dock { bottom: .4rem; padding: .3rem .4rem; } .hv-app.dock { width: 3.2rem; } .hv-app.dock .hv-app-n { display: none; } .hv-app.dock .hv-app-pic { width: 2.4rem; height: 2.4rem; } #home-view .hv-scroll { padding-bottom: 4.6rem; } }
 .hv-app.dock .hv-app-pic { width: 3rem; height: 3rem; background: var(--h-solid); }
