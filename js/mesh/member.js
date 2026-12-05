@@ -16,11 +16,14 @@
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
   const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MS_LIVE, MS_LATE, MS_GONE } = seatM;
-  const { unckey: unck } = topo;
+  const { unckey: unck, C } = topo;
   const dig = req('./dig.js', 'meshDig');
   const K = C_.consts;
 
   Seat.unit('mesh_member.inc', {
+    // C++: mesh_member.inc:Seat::relWord
+    relWord(x) { this.relMark.set(x, this.TICK); this.mWord(x, MW_RELOAD, this.TICK); },   // L3.11 + M.2: a reload mark holds the cell and is the member's positive word at once
+
     // C++: mesh_member.inc:Seat::heardFab
     heardFab(x) { if (this.dead) return; this.mHeardNote(x); },
 
@@ -236,11 +239,52 @@
         const r = this.mState(x, inn, cell);
         const was = this.mSt.has(x) ? this.mSt.get(x) : 0;
         if (r.st === was) continue;
+        if (!r.st && (was === MS_LIVE || was === MS_LATE) && this.TICK - this.seatedAt <= K.MEMBER_LIVE_T) continue;   // M.4.1: my own move (a new cell) takes nobody out of my members while my new view is learned
         this.trace('MSTATE', this.id, this.hasCoord ? this.coord : null, 'x=%d %s->%s why=%s', x, MSN[was], MSN[r.st], r.why >= 0 ? MWHY[r.why] : '-');
         if (r.st) this.mSt.set(x, r.st); else this.mSt.delete(x);
         if (r.st === MS_LATE || r.st === MS_GONE) this.mDown.set(x, this.TICK); else if (r.st === MS_LIVE) this.mDown.delete(x);   // M.5: when my row last went silent
       }
       if (this.mHeard.size > 1024) { for (const [k, v] of this.mHeard) if (!this.mSt.has(k) && this.TICK - v > K.MEMBER_LIVE_T) this.mHeard.delete(k); }   // stamps of seats never placed in my view (a door's knockers)
+    },
+
+    // M.6 ONE COUNT: the head count a person is shown and the people named beside it are one read of the member state.
+    // First-hand (me and every member my state holds live or late, M.5 'named' rows too) below C*C; the fold's count where my
+    // first-hand view cannot cover the room. A label (G2): no law reads it.
+    // C++: mesh_member.inc:Seat::cntDig
+    cntDig() { return (this.rootDig.at < 0 && this.rootKeep.at >= 0 && this.TICK - this.seatedAt <= K.MEMBER_LIVE_T) ? this.rootKeep : this.rootDig; },   // my own move clears my folds: until my first fold at the new cell the room is the one I was showing (L3.12.3)
+
+    // C++: mesh_member.inc:Seat::cntDeep
+    cntDeep() {
+      if (!this.hasCoord) return false;
+      if (this.coord.pc !== 0) return true;
+      for (const [k, v] of this.occ) if (v >= 0 && k >= 65536) return true;
+      { const R = this.cntDig(); if (R.at >= 0 && dig.digFar(R) > 0) return true; }
+      if (this.state !== 3 || this.cntDig().at < 0) return false;
+      for (const d of this.s1tab.values()) if (d.at >= 0 && this.LT() - d.rx <= 2 * K.DIG_TTL && d.n + d.leased > 1) return true;   // the same age bound as the room fold (cntAged)   // a Section-1 report that counts more than its own seat: someone sits below that cell
+      return false;
+    },
+
+    // C++: mesh_member.inc:Seat::cntFold
+    cntFold() {
+      const R = this.cntDig(); if (!(this.hasCoord && this.state === 3) || R.at < 0) return false;
+      if (this.cntDeep()) return true;   // my first-hand view cannot cover the room: the fold is the count even when old (cntAged: the person reads "+")
+      return !this.cntAged() && dig.digPop(R) >= C * C;
+    },
+
+    // C++: mesh_member.inc:Seat::cntAged
+    cntAged() { const R = this.cntDig(); if (R.at < 0) return true; const st = R.rx >= 0 ? R.rx : R.at; return this.LT() - st > 2 * K.DIG_TTL; },   // an older fold is not the room
+
+    // C++: mesh_member.inc:Seat::headCount
+    // The C++ out-parameters named (sorted ids) and part are returned with the count.
+    headCount() {
+      const nm = new Set(); for (const [x, st] of this.mSt) if (x !== this.id && (st === MS_LIVE || st === MS_LATE)) nm.add(x);
+      const fold = this.cntFold(), R = this.cntDig(); let n;
+      if (fold) {
+        let out = 0;   // named by the fold, gone in my member state: out of the count now, not at the fold's next round
+        for (const p of R.ppl) { if (p.id < 0 || p.id === this.id) continue; if (this.mSt.get(p.id) === MS_GONE) { out++; continue; } nm.add(p.id); }
+        n = Math.max(1 + nm.size, dig.digPop(R) - out);
+      } else n = 1 + nm.size;
+      return { n, named: Array.from(nm).sort((a, b) => a - b), part: fold && (!!R.part || this.cntAged()) };
     },
   });
 
