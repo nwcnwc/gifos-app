@@ -1182,6 +1182,17 @@
   let meet = null;
   let hooks = {};
   function stopTimer() { if (meet && meet.timer) { clearTimeout(meet.timer); meet.timer = null; } }
+  // renewAfterS(j) -> seconds until this ticket's renewal: the service's period (renewEvery), but never later than the
+  // same margin before the ticket's own end that a full-length ticket keeps (TICKET_S - RENEW_EVERY_S), measured on the
+  // ticket's own clock (exp - issued), so a ticket cut short by its plan's or pass's end is renewed in time to carry a
+  // right bought since, and one too short for that margin is renewed as it ends.
+  function renewAfterS(j) {
+    const every = j.renewEvery || SUB.RENEW_EVERY_S;
+    let life = NaN; try { const o = JSON.parse(j.ticketJson); life = o.exp - o.issued; } catch (e) {}
+    const lead = SUB.TICKET_S - SUB.RENEW_EVERY_S;
+    if (!(life > 0)) return every;
+    return Math.max(1, Math.min(every, life > lead ? life - lead : life));
+  }
   function schedule(ms) { stopTimer(); if (meet) meet.timer = setTimeout(renewNow, ms); }
   // ---- this browser's memory of the meetings its rights power -------------------------------
   // The payment service knows only meeting tags (never a room's name), so the question "move your plan here?" names the
@@ -1232,7 +1243,7 @@
     meet.ticket = { ticketJson: j.ticketJson, sig: j.sig }; meet.exp = j.exp; meet.gen = j.gen; meet.tier = j.tier || meet.tier;
     noteMeeting(meet.tag);
     meet.grants = SUB.ownTicketGrants(j.ticketJson);   // what this ticket grants in this meeting (its signed line items)
-    schedule((j.renewEvery || SUB.RENEW_EVERY_S) * 1000);
+    schedule(renewAfterS(j) * 1000);
     try { if (hooks.onTicket) hooks.onTicket(meet.ticket); } catch (e) {}
   }
   function lose(why) {
@@ -1333,7 +1344,7 @@
   // credential: the pass is never shown to a room, a door or the TURN Worker
   // itself. Joining a meeting shows the held passes to the payment service,
   // which keeps the pass key's newest meeting and signs a pass meeting ticket
-  // for it, renewed every RENEW_EVERY_S; a join anywhere else moves it there
+  // for it, renewed every RENEW_EVERY_S (renewAfterS); a join anywhere else moves it there
   // and this meeting's renewal is refused (moved), exactly as a subscription.
   // pmeet: {room, tag, ticket:{ticketJson,sig}, exp, gen, until, timer, moved, joining, pending}
   let pmeet = null;
@@ -1348,7 +1359,7 @@
     m.ticket = { ticketJson: j.ticketJson, sig: j.sig }; m.exp = j.exp; m.gen = j.gen; m.until = j.until || m.until; m.moved = null;
     noteMeeting(m.tag);
     m.grants = SUB.ownTicketGrants(j.ticketJson);   // what this pass grants in this meeting (its signed line items)
-    passSchedule(m, (j.renewEvery || SUB.RENEW_EVERY_S) * 1000);
+    passSchedule(m, renewAfterS(j) * 1000);
     passChanged();
   }
   function passLose(m, why) {

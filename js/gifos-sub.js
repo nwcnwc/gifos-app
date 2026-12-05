@@ -542,9 +542,15 @@
   // RENEW_EVERY_S, and a renewal for a meeting dropped from that list is
   // refused, so a dropped meeting loses the subscription within TICKET_S. Payment is checked when the meeting is JOINED, never on a
   // renewal: a meeting that started paid runs to its end.
+  // TICKET_S is the longest a present-only right may outlive its holder: a TURN video vouch lapses within about ten minutes
+  // of the voucher leaving (a paid TURN credential lasts PAID_TTL_S and never past the ticket it was issued on), so the
+  // ticket lasts that long. RENEW_EVERY_S leaves the same three minutes of an unreachable service as before (nine retries).
+  // A renewal costs the payment service a request and its meeting record a wake, so it comes no more often than that.
+  // What must lapse sooner than the ticket rides its own short clock, signed by the holder's own key with no request to
+  // anyone: SAY_EVERY_S in the timings table (the TURN vouch restated, the host's explicit-content off word re-signed).
   const TICKET_KIND = 'gifos-sub-ticket';
-  const TICKET_S = 300;
-  const RENEW_EVERY_S = 120;
+  const TICKET_S = 600;
+  const RENEW_EVERY_S = 420;
   const MEETING_RE = /^[0-9a-f]{32}$/;
   async function meetingTag(room) {
     const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', utf8('gifos-sub-meeting:' + String(room))));
@@ -599,18 +605,27 @@
     // only the holder's device can sign it, so a co-host or a hacked page cannot borrow the holder's ticket to turn it off.
     const xoff = typeof order.xoff === 'string' && await verifyProof(t, roomContext(room), xoffNonce(order.at), order.xoff, verifyKey);
     const out = t.pass ? { tier: t.tier, grants: t.grants, exp: t.exp, pass: true, cred } : { tier: t.tier, grants: t.grants, exp: t.exp, cred };
-    if (xoff) out.xoff = true;
+    if (xoff) { out.xoff = true; out.xoffAt = order.at; }   // the off word's own time: it lapses on its own clock (xblkOffRight)
     return out;
   }
   // THE HOST'S "BLOCK EXPLICIT CONTENT" OFF (Nathan 2026-12-04: the host may be a child). xoffNonce(at): what the holder's
   // key signs, with this room's context, beside the order's own 'at:' proof. xblkOffRight(tier, nowS) -> true only when the
   // room's VERIFIED plan (roomTierOf's answer) is current, its line items say explicitBlockOff, and its order carried the
-  // holder's signed off word. The holder's page re-signs it with every renewal (RENEW_EVERY_S), so the off lasts only
-  // while a permission holder keeps it there: their ticket running out (they left, lapsed, moved, revoked) brings the
-  // check back on within TICKET_S; a co-host's or a forged off is never honored. Anything else is false: the check stays on.
+  // holder's signed off word. The holder's page re-signs it every SAY_EVERY_S (its own key, no server asked), and a word
+  // counts only while it is younger than XOFF_LIFE_S - XOFF_SKEW_S by this page's clock (and at most XOFF_SKEW_S ahead of
+  // it), so the off lasts only while a permission holder keeps it there: they leave, lapse, move or are revoked, their
+  // page stops signing, and the check is back on within XOFF_LIFE_S of their last word, a signer's clock up to XOFF_SKEW_S
+  // fast included. That bound does not follow the ticket's life: the ticket must also be current. The two waits come
+  // from the timings table (js/timings.js); without it no off counts (fails closed). A co-host's or a forged off is never
+  // honored. Anything else is false: the check stays on.
+  const tableS = (k) => { const t = GifOS.timings; const v = t && t[k]; return Number.isFinite(v) && v > 0 ? v : NaN; };
   const xoffNonce = (at) => 'xoff:' + String(at);
   function xblkOffRight(tier, nowS) {
     if (!tier || typeof tier !== 'object' || tier.xoff !== true || !Number.isFinite(tier.exp) || !(nowS < tier.exp)) return false;
+    const life = tableS('XOFF_LIFE_S'), skew = tableS('XOFF_SKEW_S');
+    if (!(life > skew)) return false;
+    const age = nowS * 1000 - tier.xoffAt;   // ms since the holder signed the word (xoffAt: the order's own 'at', ms)
+    if (!Number.isFinite(age) || age < -skew * 1000 || age >= (life - skew) * 1000) return false;
     const x = grantsOk(tier.grants);
     return !!x && x.explicitBlockOff === true;
   }

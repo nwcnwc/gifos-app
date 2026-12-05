@@ -266,7 +266,7 @@
     RELAY_TOKEN_SLACK_MS: 20000,   // ms
     RELOAD_HOLD_MS: 15000,   // ms
     REMIX_DOC_TIMEOUT: 8000,   // ms
-    RENEW_EVERY_S: 120,   // s
+    RENEW_EVERY_S: 420,   // s
     REPLAY_MS: 30000,   // ms
     ROW_HOLD_MS: 5000,   // ms
     ROW_MIX_ELECT: 16,   // tick
@@ -276,6 +276,7 @@
     ROW_MIX_TTL: 1000,   // ms
     ROW_STEP: 4,   // count
     RZ_DEBOUNCE_MS: 120,   // ms
+    SAY_EVERY_S: 120,   // s
     "SCALE.HB": 4000,   // ms
     SEAT_GONE_MS: 60000,   // ms
     SEAT_LOCK_MAX_MS: 1500,   // ms
@@ -338,7 +339,7 @@
     TEXTCLEAR_MAX_TICK_MS: 2000,   // ms
     TEXTCLEAR_SMALL_PICTURE_PX: 32,   // count
     TEXTCLEAR_TICK_MS: 500,   // ms
-    TICKET_S: 300,   // s
+    TICKET_S: 600,   // s
     TICK_CATCHUP: 4,   // count
     TICK_FREEZE_MS: 10000,   // ms
     TOMB_GRACE: 1500,   // ms
@@ -392,6 +393,8 @@
     X2_KEEP_MS: 15000,   // ms
     X402_RESUME_MS: 6000,   // ms
     X402_RESUME_TRIES: 3,   // count
+    XOFF_LIFE_S: 300,   // s
+    XOFF_SKEW_S: 60,   // s
     XV_BENIGN_MARGIN: 0.1,   // ratio
     XV_BENIGN_MIN_MS: 180000,   // ms
     XV_BENIGN_MS: 900000,   // ms
