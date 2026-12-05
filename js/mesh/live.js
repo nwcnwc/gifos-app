@@ -336,7 +336,7 @@
           if (this.coord.pc !== 0) { if (n < 2 && this.bkId >= 0 && this.bkId !== id) { wck[n] = this.bkCk; wid[n] = this.bkId; n++; } if (n < 2 && this.sbId >= 0 && this.sbId !== id) { wck[n] = this.sbCk; wid[n] = this.sbId; n++; } }   /* L2.2b: where my own row runs out, the walk passes up: my row's backup owner and standby, as my owner named them */
           if (n > 0) { p.bkCk = wck[0]; p.bkId = wid[0]; } if (n > 1) { p.u3Ck = wck[1]; p.u3Id = wid[1]; }
         }
-        else if (this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r) { p.bkId = this.bkId; p.bkCk = this.bkCk; if ((this.bkId < 0 || this.bkId === id) && this.l9BkId >= 0 && TICK - this.l9BkAt <= K.LEASE_T) { p.bkId = this.l9BkId; p.bkCk = this.l9BkCk; } p.u3Id = this.sbId; p.u3Ck = this.sbCk; p.e1dn = this.e1Dn; p.e1At = this.e1DnAt; }   // ...relayed to my row, with my E1's state
+        else if (this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r) { p.bkId = this.bkId; p.bkCk = this.bkCk; if ((this.bkId < 0 || this.bkId === id) && this.l9BkId >= 0 && TICK - this.l9BkAt <= K.LEASE_T) { p.bkId = this.l9BkId; p.bkCk = this.l9BkCk; } p.u3Id = this.sbId; p.u3Ck = this.sbCk; p.e1dn = this.e1Dn; p.e1At = this.e1DnAt; this.l292Word(p); }   // ...relayed to my row, with my E1's state
       }
       // § G DOWN-LEG (rides the PONG I already send)
       if (m.hard && m.t === 'PHONE' && this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r) { this.ownDeadAt = TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadSeen = this.occGet(m.oCk); }

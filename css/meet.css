@@ -1932,7 +1932,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   #call-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-white); margin-right: 8px; }
   /* LIVE is the Broadcast skin (one host live on the Stage). A regular
      meeting does not wear it. Record stays on the call. */
-  body:not(.broadcast) #call-live { display: none !important; }
+  body:not(.broadcast) #call-live, #call-live[hidden] { display: none !important; }
   /* Record is a small, quiet control: a hollow dot and the word, no
      outline, the tap target still 44px. It turns red only while recording. */
   #call-rec {
@@ -2900,6 +2900,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   .roster-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 14px;
     border-top: 1px solid var(--c-line); font: 600 16px/1.3 system-ui, sans-serif; flex-wrap: wrap; }
   .roster-row .nm { flex: 1; min-width: 0; }
+  .roster-row .bot-tag { flex: 0 0 auto; color: var(--c-ink-2); font-size: 12px; }
   .roster-row .flags { flex: 0 0 auto; color: var(--c-ink-2); font-weight: 650; font-size: 14px; }
   .roster-row .mutebtn, .roster-row .acts button, .roster-row .admitbtn {
     flex: 0 0 auto; min-height: 40px; min-width: 64px; border-radius: var(--r-md);

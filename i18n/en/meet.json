@@ -539,6 +539,7 @@
   "meet.mutedLc": "muted",
   "meet.camOffChipLc": "camera off",
   "meet.rosterPersonOne": "person",
+  "meet.peopleBot": "bot",
   "meet.showMeApp": "Show me the app",
   "meet.runAppInstead": "Run app instead",
   "meet.appDeniedTip": "Only this room’s hosts — or people they allow — can run an app here",
