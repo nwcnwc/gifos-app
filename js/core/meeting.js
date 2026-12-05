@@ -4208,7 +4208,7 @@
         }
         if (s.where === 'row' && s.pic === 'cam') {
           if (isMe) return { bl: 0, text: false };
-          const bl = blurLevelFor(id) | 0, st = statusOf.get(id) || (typeof foldStatusOf === 'function' ? foldStatusOf(id) : null) || {};
+          const bl = blurLevelFor(id) | 0, st = (typeof shownStatus === 'function' ? shownStatus(id) : statusOf.get(id)) || {};
           return { bl, text: !!(bl && !s.dark && st.scr && !shareOnlyStage(id) && !modBlurOn(id)) };
         }
       } catch (e) {}
@@ -4446,7 +4446,7 @@
           }
         }
       }
-      const st = (isMe ? myStatus : (statusOf.get(id) || (typeof foldStatusOf === 'function' ? foldStatusOf(id) : null))) || {};
+      const st = (isMe ? myStatus : (typeof shownStatus === 'function' ? shownStatus(id) : statusOf.get(id))) || {};
       // Camera-off art: an avatar URL when one is already on the status or
       // peer, otherwise the initials painted just above. After the myStatus
       // read so a source test can still stop on that name.
@@ -5193,7 +5193,7 @@
     // nothing of the person into it.
     const fitFor = (pid) => (sharingScreen(pid) ? 'contain' : null), cardFor = (pid) => {
       if (pid === myId) { try { return mainVideoChoice().src === 'card'; } catch (e) { return false; } }
-      const st = statusOf.get(pid) || foldStatusOf(pid);
+      const st = shownStatus(pid);
       return !!(st && st.camOff && !st.rb && !sharingScreen(pid));
     };
     // The marks a packer burns onto a face: a raised hand, the talking frame, a reaction. NEVER THE NAME: names are drawn
@@ -6221,7 +6221,7 @@
       for (const p of peers.values()) {
         if (!p || p.headless || isHeld(p.id)) continue;
         if (!p.tile || !p.tile.isConnected || p.tile.style.display === 'none') continue;
-        const st = statusOf.get(p.id) || {};
+        const st = shownStatus(p.id) || {};
         let onStage = false;
         try { onStage = stageIds().includes(p.id); } catch (e2) {}
         let roomMute = false;
@@ -6234,7 +6234,7 @@
       let more = 0;
       for (const d of farPeople()) {
         let named = 0;
-        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = statusOf.get(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name
+        for (const x of d.people) { if (!x.id) continue; named++; if (x.id === myId) continue; const st = shownStatus(x.id) || x; push({ id: x.id, name: hostRename(x.id) || x.nm || rosterNames[x.id] || 'Guest', me: false, far: !d.here, fold: true, bot: !!st.bot, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, stage: false }); }   // SUB.11.1: the status I hear first-hand, else the one the fold tells with the name (shownStatus)
         more += Math.max(0, d.n - named);
       }
       rows.sort((a, b) => {
@@ -6246,9 +6246,22 @@
       return rows;
     }
     // The people the fold names, per door (js/mesh/page/layer.js meetingPeople): my own room (here) and the other rooms of the meeting.
-    // SUB.11.1: the status the fold tells of a person (null: the fold does not name them). A tile or row with no status
-    // heard first-hand reads it: the people of a joined room past the connection's two ends.
-    function foldStatusOf(id) { for (const d of farPeople()) for (const x of d.people) if (x.id === id) return { muted: x.muted, camOff: x.camOff, hand: x.hand, fold: true }; return null; }
+    // SUB.11.1 WHOSE WORD A TILE OR A ROW SHOWS (mute, camera, hand). A person of my own room: the status I hold (its beat reaches
+    // me by my section's gossip or our link), else the fold's. A person of ANOTHER room speaks to me first-hand only over a pipe
+    // I end (SUB.9.3: the beat crosses that link and goes no further). A warm standby carries no beat (TURN.9, SUB.9.4): the
+    // status its channel handed over when it opened is never renewed, and a former pipe end's stops with the pipe; so of a far
+    // person the fold speaks unless I end their pipe. The rest of what I hold of them (name, picture, share) stays as held.
+    // null: nobody told me of them. (OFFICESTAT: the standby's far end showed its first status at the other end for the whole meeting.)
+    function shownStatus(id) {
+      const st = statusOf.get(id);
+      for (const d of farPeople()) for (const x of d.people) if (x.id === id) {
+        let pipe = false; try { pipe = !d.here && turnHolds(id) && !turnSb(id); } catch (e) {}
+        if (st && (d.here || pipe)) return st;
+        const f = { muted: !!x.muted, camOff: !!x.camOff, hand: !!x.hand, fold: true };
+        return st ? Object.assign({}, st, f) : f;
+      }
+      return st || null;
+    }
     function farPeople() { try { return meshNode && typeof meshNode.meetingPeople === 'function' ? (meshNode.meetingPeople() || []) : []; } catch (e) { return []; } }
     function waitingRows() {
       const rows = [];
