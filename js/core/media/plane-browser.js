@@ -2022,52 +2022,71 @@
       }, GifOS.timings.MIC_REOPEN_GAP_MS);
       return true;
     }
-    // Is this held capture silenced? Android hands a capture it silenced all-zero samples for as long as it stays open; a
-    // working microphone always carries the room's noise floor, so its samples are never all exactly zero over a window. Read
-    // through a clone switched on (the person's own track may be muted), on the meeting context, over the last
-    // MIC_SILENT_WIN_MS; nothing leaves the page and the clone is stopped at once. true: silenced or ended; false: it hears;
-    // null: this page cannot tell (no running context, or its clock did not cover the window).
-    function captureSilenced(t) {
-      if (!t) return Promise.resolve(null);
-      if (t.readyState !== 'live') return Promise.resolve(true);
-      let ctx = null; try { ctx = (0, /*()*/__C.ensureAc)(); } catch (e) { ctx = null; }
-      if (!ctx || ctx.state === 'closed' || typeof t.clone !== 'function') return Promise.resolve(null);
-      if (ctx.state !== 'running') { try { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
-      let c = null, src = null, an = null;
+    // WAS THE HELD CAPTURE SILENCED WHILE AWAY? Android hands a capture it silenced (a phone call, another app holding the
+    // microphone) all-zero samples; a working microphone always carries the room's noise floor, so its samples are never all
+    // exactly zero over a window. Chrome may start the capture again by itself after the call, so a read at the return alone
+    // misses it, while the call has already re-created the meeting's playback on the call path. So while the page is out of
+    // sight a clone of the held microphone, switched on (the person's own track may be muted), is read on the meeting context
+    // every MIC_SILENT_WIN_MS (the last window each time). Nothing leaves the page, and the clone is stopped on the return.
+    let capWatch = null;
+    function capWatchRead(w) {   // true: the last window was all zero; false: it heard; null: the clock has not covered a window yet
       try {
-        c = t.clone(); c.enabled = true;
-        src = ctx.createMediaStreamSource(new MediaStream([c]));
-        an = ctx.createAnalyser(); an.fftSize = 16384;   // the window, in samples: 0.34 s at 48 kHz, 0.37 s at 44.1 kHz
-        src.connect(an);
-      } catch (e) { try { if (c) c.stop(); } catch (x) {} return Promise.resolve(null); }
-      const t0 = ctx.currentTime;
-      return new Promise((done) => setTimeout(() => {
-        let out = null;
-        try {
-          if (ctx.currentTime - t0 >= an.fftSize / ctx.sampleRate) {
-            const buf = new Float32Array(an.fftSize); an.getFloatTimeDomainData(buf);
-            out = true; for (let i = 0; i < buf.length; i++) if (buf[i] !== 0) { out = false; break; }
-          }
-        } catch (e) { out = null; }
-        try { src.disconnect(); } catch (e) {}
-        try { c.stop(); } catch (e) {}
-        done(out);
-      }, GifOS.timings.MIC_SILENT_WIN_MS));
+        if (w.ctx.currentTime - w.t0 < w.an.fftSize / w.ctx.sampleRate) return null;
+        w.an.getFloatTimeDomainData(w.buf);
+        for (let i = 0; i < w.buf.length; i++) if (w.buf[i] !== 0) return false;
+        return true;
+      } catch (e) { return null; }
     }
-    // Shown again: reopen only a capture the time away silenced or ended. A window the context's clock did not cover (it was
-    // still starting again) is read once more; a page that still cannot tell keeps its microphone: the meeting's sound goes first.
-    function micBackInSight(again) {
-      if (!micLetsGo() || !__C.localStream || __C.micGrabbing || micOpening || document.hidden) return;
+    function capWatchStop() {
+      const w = capWatch; capWatch = null;
+      if (!w) return null;
+      clearInterval(w.iv);
+      try { w.src.disconnect(); } catch (e) {}
+      try { w.c.stop(); } catch (e) {}
+      return w;
+    }
+    function capWatchStart() {
+      if (capWatch || !micLetsGo() || !__C.localStream) return;
       const t = __C.localStream.getAudioTracks()[0];
-      if (!t || isQuietMic(t)) return;
-      captureSilenced(t).then((silenced) => {
-        if (__C.clog) (0, /*()*/__C.clog)('mic-back', 'silenced=' + silenced, 'track=' + String(t.id).slice(0, 6));
-        if (document.hidden || !__C.localStream || __C.localStream.getAudioTracks()[0] !== t) return;
-        if (silenced === null && !again) { micBackInSight(true); return; }
-        if (silenced === true) micReopen();
-      });
+      if (!t || isQuietMic(t) || typeof t.clone !== 'function') return;
+      let ctx = null; try { ctx = (0, /*()*/__C.ensureAc)(); } catch (e) { ctx = null; }
+      if (!ctx || ctx.state === 'closed') return;
+      try {
+        const c = t.clone(); c.enabled = true;
+        const src = ctx.createMediaStreamSource(new MediaStream([c]));
+        const an = ctx.createAnalyser(); an.fftSize = 16384;   // the window, in samples: 0.34 s at 48 kHz, 0.37 s at 44.1 kHz
+        src.connect(an);
+        capWatch = { t, c, src, an, ctx, t0: ctx.currentTime, buf: new Float32Array(an.fftSize), silenced: false, iv: 0 };
+        capWatch.iv = setInterval(capWatchTick, GifOS.timings.MIC_SILENT_WIN_MS);
+      } catch (e) { capWatchStop(); }
     }
-    if (micLetsGo()) document.addEventListener('visibilitychange', () => { if (!document.hidden) micBackInSight(); });
+    function capWatchTick() {
+      const w = capWatch; if (!w) return;
+      const t = __C.localStream && __C.localStream.getAudioTracks()[0];
+      if (t !== w.t) {   // a new microphone while away (an unmute from the float), or the stand-in (let go): watch what is held now
+        capWatchStop(); capWatchStart();
+        if (capWatch && w.silenced) capWatch.silenced = true;
+        return;
+      }
+      if (t.readyState !== 'live' || capWatchRead(w) === true) w.silenced = true;
+    }
+    // Back in sight: reopen only a capture that was silenced (or ended) while away, read once more now. A working microphone is
+    // kept and the meeting's sound plays on.
+    function micBackInSight() {
+      const w = capWatch;
+      if (!w) return;
+      const fin = () => {
+        if (capWatch !== w) return;
+        capWatchTick();
+        const silenced = w.silenced;
+        capWatchStop();
+        if (__C.clog) (0, /*()*/__C.clog)('mic-back', 'silenced=' + silenced, 'track=' + String(w.t.id).slice(0, 6));
+        if (!silenced || document.hidden || !__C.localStream || __C.localStream.getAudioTracks()[0] !== w.t || __C.micGrabbing || micOpening) return;
+        micReopen();
+      };
+      if (capWatchRead(w) === null) setTimeout(fin, GifOS.timings.MIC_SILENT_WIN_MS); else fin();   // away shorter than a window: let it fill
+    }
+    if (micLetsGo()) document.addEventListener('visibilitychange', () => { if (document.hidden) capWatchStart(); else micBackInSight(); });
     function setMicMode(mode, force) {
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (!__C.localStream) return;
