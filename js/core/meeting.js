@@ -12703,7 +12703,8 @@
     // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
     // age is the limit of what a replayed name can claim, nothing more.
     const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS,
-      roleVer = new Map(), ROLE_VER_MAX = 64,   // a statement (pub|sig|sp) -> what it proves ({ by, ts }), null while it is checked or when it proves nothing
+      roleVer = new Map(), ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
+      roleBy = new Map(),   // member -> when its newest proven statement was signed
       roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
       hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
     // My own statement: signed once I am a host and have my id, and again once a signing period.
@@ -12715,24 +12716,27 @@
       roleSig.p = admSigned('host', {}).then((w) => { if (src !== roleSig.src) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
       return roleSig.p;
     }
-    // Is the statement beside host h's name good now? The first sight of a statement starts its check; the answer is taken
-    // on the next read. A host newly proven joins `admins` at once, so its shared app and its orders are not a beat late.
+    // Has host h proven its role? The first sight of a statement starts its check, and a good one stamps that member with
+    // the time it was signed. The member's newest proven statement answers, so the host stays proven while its next
+    // statement is being checked. A host newly proven joins `admins` at once, so its shared app and its orders are not a beat late.
     const roleProven = (h, now) => {
       const w = h && h.proof; if (!w || typeof w.sig !== 'string') return false;
       const key = String(w.pub) + '|' + w.sig + '|' + String(w.sp);
       const v = roleVer.get(key);
       if (v === undefined) {
         if (roleVer.size >= ROLE_VER_MAX) roleVer.delete(roleVer.keys().next().value);
-        roleVer.set(key, null);
+        roleVer.set(key, 1);
+        const pid = h.pid;
         admVerify(w, 'host', HOST_PROOF_MS).then((o) => {
-          if (!o || !o.by || !roleVer.has(key)) return;
-          roleVer.set(key, { by: String(o.by), ts: +o.ts || 0 });
+          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) return;   // a statement proves the member it names, beside that member's name only
+          const ts = +o.ts || 0, was = roleBy.get(pid);
+          if (was === undefined || ts > was) { roleBy.delete(pid); roleBy.set(pid, ts); if (roleBy.size > ROLE_VER_MAX) roleBy.delete(roleBy.keys().next().value); }
           const had = admins.slice(); admins = adminsNow();
           if (admins.some((id) => !had.includes(id))) { try { adminWatch(); } catch (e) {} if (typeof reconcileApp === 'function') reconcileApp(); try { updateStatus(); } catch (e) {} }
         }, () => {});
-        return false;
       }
-      return !!v && v.by === h.pid && Math.abs(now - v.ts) <= HOST_PROOF_MS;
+      const ts = roleBy.get(h.pid);
+      return ts !== undefined && Math.abs(now - ts) <= HOST_PROOF_MS;
     }, adminsNow = () => {
       const now = Date.now(), out = [];
       let hs = null;
@@ -12876,6 +12880,7 @@
       const fresh = capKey !== t.buyerKey;
       if (!fresh && t.exp * 1000 <= capExp) return;
       capKey = t.buyerKey; capExp = t.exp * 1000; capTk = c.tk;
+      if (fresh) { roleVer.clear(); roleBy.clear(); }   // a host statement read before this key was known is checked again under it
       let mine = false; try { mine = !EMBED && (await GifOS.meetSubs.captureKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
       if (mine && !amAdmin) { try { admKeys = await GifOS.meetSubs.captureKeys(capKey); amAdmin = true; } catch (e) {} }
       if (!mine && amAdmin) capDemote();
@@ -12918,7 +12923,7 @@
       capKey = null; capExp = 0; capTk = null; capSaidKey = null; capAcl = null; capProveSig = '';
       if (amAdmin) capDemote();
       // The room is open again: the captor's admin presence and its signed table stop counting.
-      roleVer.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
+      roleVer.clear(); roleBy.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
       capRole();
       if (hadPw) {
         // Every page clears at the same moment (the ticket's expiry, or the server's word), so nobody hands it on.
