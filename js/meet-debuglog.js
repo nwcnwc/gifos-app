@@ -37,7 +37,6 @@
   const DISK_CAP = 10 * 1024 * 1024;
   const DISK_SEGMENT = 1024 * 1024;            // one segment file; the ring drops whole segments
   const DISK_BUFFER = 256 * 1024;              // bytes waiting to be written, at most
-  const DISK_FLUSH_MS = 2000;                  // the longest a batch waits in memory (a crash loses at most this much)
   const DISK_LINE_OVERHEAD = 160;              // the record's own fields around its batch, so the running estimate counts what the disk holds
   const URL_ON = /(?:^|[#&?])debug=(?:on|1|true)/i;
 
@@ -204,12 +203,12 @@
   // A segment is seg-<first record id>.ndjson, one record per line: {"id":..,"sid":..,"room":..,"t":..,"bytes":..,"surface":..,"data":<batch>}.
   // The ring works in whole segments (sizes() lists segments, del() drops them), so the folder holds between
   // DISK_CAP - DISK_SEGMENT and DISK_CAP bytes. put() waits in a buffer of at most DISK_BUFFER bytes that is written when it
-  // is full, DISK_FLUSH_MS after its first batch, before a read and on sync(). A line cut by a crash is skipped; a restart
+  // is full, DEBUG_LOG_FLUSH_MS (timings.json) after its first batch, before a read and on sync(). A line cut by a crash is skipped; a restart
   // opens the newest segment only to find the next id and goes on in a new segment. If the folder stops answering, the
   // backend turns into a memory ring of MEMORY_CAP (the seat's memory never grows past it).
   function diskBackend(io, o) {
     o = o || {};
-    const segBytes = o.segment || DISK_SEGMENT, bufMax = o.buffer || DISK_BUFFER, flushMs = o.flushMs || DISK_FLUSH_MS;
+    const segBytes = o.segment || DISK_SEGMENT, bufMax = o.buffer || DISK_BUFFER, flushMs = o.flushMs != null ? o.flushMs : ((GifOS.timings && GifOS.timings.DEBUG_LOG_FLUSH_MS) || 0);   // the longest a batch waits in memory (timings.json); 0 = write at once
     const setT = o.setTimeout || ((f, ms) => setTimeout(f, ms)), clrT = o.clearTimeout || ((h) => clearTimeout(h));
     const NAME = /^seg-(\d{10})\.ndjson$/;
     const nameOf = (first) => 'seg-' + String(first).padStart(10, '0') + '.ndjson';
@@ -280,6 +279,7 @@
           }
           active.bytes += n; buf.push(line); bufBytes += n;
           if (bufBytes >= bufMax) await flushNow();
+          else if (flushMs <= 0) await flushNow();
           else if (timer == null) timer = setT(() => { timer = null; flush(); }, flushMs);
           return id;
         });
@@ -517,7 +517,7 @@
   }
 
   const api = {
-    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, DISK_CAP: DISK_CAP, DISK_SEGMENT: DISK_SEGMENT, DISK_BUFFER: DISK_BUFFER, DISK_FLUSH_MS: DISK_FLUSH_MS, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
+    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, DISK_CAP: DISK_CAP, DISK_SEGMENT: DISK_SEGMENT, DISK_BUFFER: DISK_BUFFER, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
     readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, turnOff: turnOff,
     byteLen: byteLen, fmtSize: fmtSize, dropPlan: dropPlan,
     makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend, diskBackend: diskBackend, autoBackend: autoBackend,
