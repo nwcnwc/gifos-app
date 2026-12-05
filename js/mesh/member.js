@@ -114,10 +114,16 @@
         const nm = this.mNamed.get(x);
         if (nm !== undefined) {
           why = MW_NAMED;   // out of my view, known through the fold (heard first-hand or not): no word of mine
+          if (this.mSt.get(x) === MS_GONE) {   // M.5.1: a verdict stands until x is heard after it, or named by a fold I took after my own last move or thaw
+            const d = this.mDown.get(x); const g = d !== undefined ? d : -1;
+            const heardSince = h !== undefined && h > g;   // the raw stamp: a floor is no hearing
+            let mv = this.backAt; if (this.seatedAt > mv) mv = this.seatedAt; if (this.deafFloor > mv) mv = this.deafFloor;
+            const namedSince = this.mNamedNow(x) && this.TICK - mv > K.MEMBER_LIVE_T;   // the fold I carried through a move may be older than the verdict
+            if (!heardSince && !namedSince) { why = MW_SILENT; return { st: MS_GONE, why }; }
+          }
           if (h !== undefined) { let hf = h; if (this.backAt > hf) hf = this.backAt; if (this.seatedAt > hf) hf = this.seatedAt; if (this.deafFloor > hf) hf = this.deafFloor; if (this.TICK - hf <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why }; }   // heard first-hand: M.3's own live
           let up = MS_LIVE; { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d <= K.LEASE_T) up = MS_LATE; }   // a silence I saw is lifted by no name: the fold may still carry x's report under its lease (L3.12), at most LEASE_T
           if (this.mNamedNow(x)) return { st: up, why };
-          if (this.mSt.get(x) === MS_GONE) { why = MW_SILENT; return { st: MS_GONE, why }; }   // M.5.1: a verdict stands until x is named again or heard: my own move or thaw (the floors below) judges nobody back
           let fl = nm; if (h !== undefined && h > fl) fl = h; if (this.backAt > fl) fl = this.backAt; if (this.seatedAt > fl) fl = this.seatedAt; if (this.deafFloor > fl) fl = this.deafFloor;
           if (this.TICK - fl <= K.MEMBER_LIVE_T) return { st: up, why };
           const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;
