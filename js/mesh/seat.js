@@ -614,7 +614,8 @@
     loneGreet() {
       if (this.state !== 3 || !this.hasCoord || this.coord.pc !== 0 || this.hearRook() || this.TICK - this.rookSeenAt <= K.LONE_GREET_AFTER) return;
       for (const [k, v] of this.occ) if (v !== this.id && this.firstHandLive(k)) return;
-      if (!this.lastGreeters.length || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) { if (this.TICK - this.e3AskAt >= K.NOTMINE_WAIT && (!this.e3Work || this.s1CheckAt > this.TICK)) { this.e3Work = true; if (this.s1CheckAt > this.TICK) this.s1CheckAt = this.TICK; } return; }   // E3.A: a lone seat with no fresh list asks the door now
+      if (!this.lastGreeters.length) return;   // nobody to greet: a room of one
+      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) { if (this.TICK - this.e3AskAt >= K.NOTMINE_WAIT && (!this.e3Work || this.s1CheckAt > this.TICK)) { this.e3Work = true; if (this.s1CheckAt > this.TICK) this.s1CheckAt = this.TICK; } return; }   // E3.A: a lone seat with no fresh list asks the door now
       for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(g, h); }
     },
     // C++: mesh.cpp:Seat::carryLinked
