@@ -629,7 +629,7 @@
     function newLink(far, l, opener, farDev, farR) {
       const L = { far, l, opener, id: linkId(io.me(), far), farDev: farDev || null, farR: farR == null ? Number(l.slice(1)) : farR, farPid: opener ? null : far, own: null,
         farBlocked: false, client: false, mine: null, peer: null,
-        state: 'ask', askAt: io.now(), bornAt: io.now(), sat: false, sentAt: 0, vAskAt: 0, readyMe: false, readyFar: false, dialAt: 0, upAt: -1, downSince: 0,
+        state: 'ask', askAt: io.now(), bornAt: io.now(), sentAt: 0, vAskAt: 0, readyMe: false, readyFar: false, dialAt: 0, upAt: -1, downSince: 0,
         cred: null, paid: null, paidMe: false, paidFar: false, paidSaid: false, paidAt: 0, mvWant: false, mvAt: 0, mvN: 0, mvWhy: '', video: false, vouched: false, lostAt: -1, side: [],
         thr: null, busy: false, farBusy: false, capAt: 0, upOkSince: 0, standbyAt: 0, standbyN: 0,
         web: false, webHost: '', webOpen: false, webSaidAt: 0, sb: l[0] === 's', liveEnd: null, sbUp: false, sbAt: 0, sbSeat: null, farSb: null, direct: false, directAt: 0, look: false, lookAt: 0, lookN: 0, mineRelay: null, farRelay: null, inPlace: false, nSentAt: 0 };
@@ -1746,8 +1746,7 @@
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
         // longer up (its own goodbye closes it at once); (c) the spare path's seat on its side no longer holds it in its
         // own view (the standby's own read, below). Never a verdict this page keeps about a far seat for its own screen.
-        if (s1) L.sat = true;
-        const mine = T.endHolds({ s1, there: true, seated: !!s0 }, !!L.opener && !L.sb && !L.sat && now - L.askAt <= RETRY_MS);   // the opener of a room still opening is on its way to that room's first seat
+        const mine = T.endHolds({ s1, there: true, seated: !!s0 }, !!L.opener && !L.sb && now - L.askAt <= RETRY_MS);   // the opener of a room still opening is on its way to that room's first seat, wherever it sat before (a head that leaves the first door for the room it was granted); the service holds a room open that long
         const farLeft = !!L.farPid && io.left(L.far) > L.bornAt, up = L.state === 'up';
         if (T.pipeLost({ standby: L.sb, up }, { there: (k) => k === 0, holds: (k) => (k === 0 ? mine : !farLeft), pc: () => !farLeft && io.pcUp(L.far), seen: () => true })) {
           if (!mine) { giveUp(L); continue; }
