@@ -3697,7 +3697,8 @@
     //   unsafe     this page's explicit-content check found the picture sexually explicit (xvHeld): blurred at Max with
     //              no tap, ahead of every other reason, until it lifts by itself after clean frames
     //   cantcheck  this picture must be checked and this device cannot check (xvHeld, xvCant): blurred at Max with no tap
-    // where: 'stage' when the picture is a Stage view (a Stage face box), else a grid, row or stadium picture.
+    // where: 'stage' when the picture is a Stage view (a Stage face box), 'stadium' for a face read for the Stadium picture,
+    // else a grid or row picture.
     function blurHold(id, where, noXv) {
       if (!noXv && (xvTrip.size || xvCant)) { const xh = xvHeld(id, where); if (xh) return xh; }
       const m = modOf(id).blur;
@@ -3818,7 +3819,7 @@
         if (xvTrip.has('stadium') || (xvCant && xvHeld('stadium'))) return 2;
         let lv = 0, n = 0;
         try {
-          for (const x of stadiumFaceIds()) { if (x === null) return 2; if (x === myId) continue; n++; let b = blurLevelFor(x) | 0; if (modBlurOn(x)) b = Math.max(1, b); lv = Math.max(lv, b); }
+          for (const x of stadiumFaceIds()) { if (x === null) return 2; if (x === myId) continue; n++; let b = blurLevelFor(x, false, false, 'stadium') | 0; if (modBlurOn(x)) b = Math.max(1, b); lv = Math.max(lv, b); }
         } catch (e) { return 2; }
         return n ? lv : 2;
       }
@@ -27146,7 +27147,7 @@
       if (!me && !xvInOn()) return '';   // my incoming check is off: a trip found for my outgoing duty blurs the pack I send, not my view
       const trip = me ? xvTrip.has('me') : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
       if (trip && !xvSoft.has(id)) return 'unsafe';
-      if (xvCant && (me ? xvOutOn() : !(id === 'stadium' && xvSdBig))) return 'cantcheck';
+      if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig))) return 'cantcheck';   // a face seen only in a Stadium too small to check is no check required
       return trip ? 'checking' : '';
     }
     function xvRemoteTripped() { if (!xvInOn()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && String(id).indexOf('pk:') !== 0) return true; return false; }
