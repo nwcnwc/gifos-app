@@ -400,7 +400,7 @@
         if (!(L.outside & (1 << mine(x))) || !pc.l15Seated(me)) continue;
         if ((L.outside & (1 << theirs(x))) && !pc.doorHeard(L, me, x)) continue;
         if (pc.l15Names(me, x) || pc.l15NamedBy(me, x)) continue;
-        { let other = false; for (const [p, O] of LINKS) if (p !== x && O.state === LK_OPEN && (!O.outside || pc.l15Names(me, p) || pc.l15NamedBy(me, p))) { other = true; break; } if (!other) continue; }   // my only channel carries the setup of my first link
+        { let other = false; for (const [p, O] of LINKS) if (p !== x && O.state === LK_OPEN && (pc.l15Names(me, p) || pc.l15NamedBy(me, p))) { other = true; break; } if (!other) continue; }   // my only channel carries the setup of my first link (L15.5.1: a pc my view does not name is no link of the cell I sit in)
         if (L.backAt[mine(x)] >= 0 && T() - L.backAt[mine(x)] < K.L15_BACK_HOLD) continue;
         if (pc.l157Swept(me, x)) continue;   // L15.7: a seat I swept without its goodbye is back: its door is how it hears its fate (L11.5)
         L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; L.view[mine(x)] = LK_CLOSED;
@@ -631,9 +631,9 @@
       trace('PC-PAGECLOSE', me, null, 'peer=%d', x);
     }
     // C++: mesh_link.inc:linkApply EV_DIAL failure   [my end]
-    function dialFailed(x) {
+    function dialFailed(x, bounced) {
       const L = LINKS.get(x); if (!L || L.state !== LK_DIALING) return;
-      const s = mySeat(); if (s) { if (L.dialBy === me) s.dials.holdLost(x, s.TICK); s.dials.failed(x, s.TICK, true); }
+      const s = mySeat(); if (s) { if (L.dialBy === me && !bounced) s.dials.holdLost(x, s.TICK);   /* L17.5: a relay bounce (nosock) is no dial that went nowhere: no hold */ s.dials.failed(x, s.TICK, true); }
       L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; doorEndCount(L);
       if (L.view[mine(x)] === LK_DIALING || L.view[mine(x)] === LK_NONE) L.view[mine(x)] = LK_CLOSED;
       trace('PC-DIALFAIL', me, null, 'peer=%d', x);
