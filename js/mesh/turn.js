@@ -11,6 +11,7 @@
  * The life of such a connection is decided here too, from facts the caller hands in (a clock in its own unit, what one
  * end knows), so each decision is written once:
  *   waitSpan, waitDue, waitRefused   a refused ask waits longer each time while nothing it named has changed
+ *   waitJitter             a newcomer's wait is longer by a share fixed per seat and refusal
  *   headWaited             has the head of a room waited out every direct and friend path to another room
  *   probeNext              which pair of seats of the two rooms tries a direct connection next, and when the next try is
  *   vouchHold              a connection that loses its vouch keeps video for a grace time
@@ -23,6 +24,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined' && module.exports;
   const C_ = isNode ? require('./consts.js') : GifOS.meshConsts;
   const K = C_.consts;
+  const H = isNode ? require('./hash.js') : GifOS.meshHash;
   const { GT_BLOCKED } = C_.enums;
 
   // C++: mesh_turn.inc:turnClients   (1 the opener, 2 the target, 3 both: the blocked end is the client)
@@ -51,6 +53,8 @@
   function waitSpan(W, sees, retry) { return retry * (sees === W.sees ? W.x : 1); }
   function waitDue(W, sees, now, retry) { return W.at < 0 || now >= W.at + waitSpan(W, sees, retry); }
   // C++: mesh_turn.inc:subRefused   (refused again with nothing changed and the same kind of answer: twice the wait, up to TURN_RETRY_MAX_X)
+  // C++: mesh_turn.inc:subDueJ   (SUB.2.5: a newcomer's wait is longer by up to a quarter of it, fixed per seat and refusal, so pages refused in one burst do not ask again in one beat. key: the seat's number; at: the refusal)
+  function waitJitter(key, at, span) { return H.fmix32(H.hmixId(H.hmixId(H.H_INIT, key), at)) % (Math.trunc(span / 4) + 1); }
   function waitRefused(W, sees, why, now) { W.x = (W.at >= 0 && sees === W.sees && why === W.why) ? Math.min(2 * W.x, K.TURN_RETRY_MAX_X) : 1; W.at = now; W.why = why; W.sees = sees; }
 
   // C++: mesh_turn.inc:turnWaited   (H: { since, seen: Map greeter -> first held as foreign }; F: the foreign greeters nothing reaches)
@@ -137,6 +141,6 @@
   }
 
   const api = Object.freeze({ turnClients, turnSessionBytes, turnVideoBytes, turnVouchOrder,
-    waitNew, waitSpan, waitDue, waitRefused, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost });
+    waitNew, waitSpan, waitDue, waitRefused, waitJitter, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost });
   if (isNode) module.exports = api; else GifOS.meshTurn = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

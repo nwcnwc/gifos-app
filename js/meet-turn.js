@@ -286,6 +286,10 @@
   //                                         the direct verdict, 2 I hold a path of this link to it already (not tried)
   //   {k:'tv', q:'o', l:'l<r>', m, b:1}    the opener end to the far end: stand your side's standby end on your seat m (a
   //                                         seat of mine reaches it directly)
+  //   {k:'tv', q:'o', l:'s<r>', m, b:3}    a Section-1 seat to the seats of its own subroom: MY OWN network changed (m: itself;
+  //                                         its page's `online` event). A seat that ends a pipe takes it for that pipe's rounds
+  //   {k:'tv', q:'o', l:'l<r>', m, b:3}    ...and the far end passes it to the opener end, which runs the rounds: that seat is
+  //                                         tried first, now (SUB.8.1: the seat whose network changed may reach the other room)
   //   {k:'tv', q:'w', l, m}       TURN.18: this link runs over the web path; m (the opener's word) names its host
   //   {k:'tv', q:'b', l, b}       busy: my end paused its video because the server throttles (b 1), or sends again (b 0)
   const TV_KEYS = 'k,q,l,d,b,e,n,m';
@@ -303,7 +307,7 @@
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
     if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e)));
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
-    if (f.q === 'o') return typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2);
+    if (f.q === 'o') return typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3);
     if (f.q === 'c') return f.b === undefined || f.b === 1;   // TURN.5.3: a cut probe's question, and its answer (b 1)
     return false;
   }
@@ -602,7 +606,7 @@
     //   { found: r, sg, far, link }        a new subroom (or a re-pipe, r unchanged): found it with sg; the pipe is opened here
     //   { wait: 1 }                        a door list, an answer or a door probe is on its way, or a subroom is opening
     //   { refused: why, retryAt }          budget, rate, no far end, the meeting full, no service: no pipe, ask again at retryAt
-    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, mult: 1, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, probedSig: null, probeAt: 0 };
+    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, w: T.waitNew(), sees: 0, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, probedSig: null, probeAt: 0 };
     // THE WARM STANDBY (TURN.9 for pipes). Every live pipe l<r> keeps a standby s<r>: a second relayed connection between
     // OTHER seats of the same two subrooms, connected and idle (keep-alives only: no media, no mesh traffic). When a live
     // end leaves (its goodbye) or its connection dies (the pc's own verdict), the standby pair takes the pipe over at once
@@ -840,6 +844,7 @@
         if (!L || L.sb || L.l !== f.l || L.state === 'closed') return;
         if (f.b === undefined) L.farS1 = String(f.m).split(',');
         else if (f.b === 1 && !L.opener && s1List().indexOf(f.m) >= 0) { log('turn-probe stand ' + L.l + ' on my seat ' + short(f.m)); L.sbWant = f.m; restand(L); }
+        else if (f.b === 3 && L.opener && (L.farS1 || []).indexOf(f.m) >= 0) netFirst(L, f.m);   // a far seat's own network changed (its end passed the word on)
         return;
       }
       if (f.q === 's') { if (L && !L.sb && L.opener && L.l === f.l && f.d) { L.sbUp = false; L.sbAt = 0; if (L.farSb !== f.d) L.farSb = f.d; } return; }   // (sbAt 0: ask my side's seat at once; a standby already up answers 'r' at once, bindStandby)
@@ -1204,6 +1209,7 @@
     function onSide(from, f) {
       if (f.l[0] !== 's' || ['s', 'r', 'x', 't', 'o'].indexOf(f.q) < 0) return false;
       const r = pipeNo(f.l);
+      if (f.q === 'o' && f.b === 3) { if (f.m === from) netWord(from); return true; }   // SUB.8.1: a seat of my subroom says its own network changed (a seat speaks for itself only)
       if (f.q === 'o') { if (f.b === undefined) probeAsk(from, f.l, f.m); else probeHeard(from, f.l, f.m, f.b); return true; }   // SUB.8.1
       if (f.q === 'x' && !(livePipe(r) && livePipe(r).sbSeat === from)) {   // my live end stands its standby elsewhere: my standby end closes
         const mine = Array.from(links.values()).filter((M) => M.sb && M.l === f.l && M.liveEnd === from); for (const M of mine) close(M, 'replaced');
@@ -1292,11 +1298,26 @@
       if (L.direct && !disjoint) return;                // beside a direct pipe only a pair on other seats is a better standby
       L.sbWant = from; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: y, b: 1 }); restand(L);
     }
+    // SUB.8.1 A SEAT WHOSE OWN NETWORK CHANGED IS TRIED FIRST, NOW (the Laws: "it says so to its pipe end"). A page knows when its
+    // own network changes (its `online` event) and nothing else does: the seat says so to the Section-1 seats of its subroom;
+    // each of them that ends a pipe takes the word for that pipe's rounds, the opener end at once, the far end by passing it on.
+    function netFirst(L, z) {
+      log('turn-probe ' + short(z) + ' changed network: tried first, now');
+      const P = L.pr; if (!P) { L.prFirst = z; return; }
+      P.x = 1; P.fails = 0; P.n = 0; P.first = z; P.turn.clear(); if (P.nextAt > io.now()) P.nextAt = io.now();
+    }
+    function netWord(z) { for (const L of links.values()) { if (L.sb || L.state !== 'up') continue; if (L.opener) netFirst(L, z); else tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: z, b: 3 }); } }
+    function netChanged() {
+      const me = io.me(), A = s1List(); if (!me || A.indexOf(me) < 0) return;   // only a Section-1 seat is a seat of the rounds
+      netWord(me);
+      const sl = 's' + (io.sub ? io.sub() : 0);
+      for (const x of A) if (x !== me) tvSend(x, { k: 'tv', q: 'o', l: sl, m: me, b: 3 });
+    }
     function probeRound(L, now) {
       if ((L.direct && L.sbUp && L.sbDirect) || L.go != null) { L.pr = null; return; }   // two direct paths: nothing left to find (SUB.10: nor while the subroom walks)
       const A = s1List(), Z = L.farS1 || []; if (!A.length || !Z.length) return;
       const sees = A.join() + '|' + Z.join();
-      let P = L.pr; if (!P || P.sees !== sees) { const old = P; P = L.pr = T.probeNew(); P.sees = sees; P.nextAt = now; P.seat = old ? old.seat : 0; P.ok = old ? old.ok : new Set(); P.held = new Map(); }
+      let P = L.pr; if (!P || P.sees !== sees) { const old = P; P = L.pr = T.probeNew(); P.sees = sees; P.nextAt = now; P.seat = old ? old.seat : 0; P.ok = old ? old.ok : new Set(); P.held = new Map(); P.first = old ? old.first : (L.prFirst || null); L.prFirst = null; }
       if (P.q) { if (now - P.sentAt < ASK_MS + 2 * RESEND_MS) return; P.q = null; P.fails++; }   // no word back: a miss
       // The next try is js/mesh/turn.js probeNext: each seat of my side in turn, each walking the far seats; a pair that holds
       // a path of this link on TURN (my pipe's own, my standby's) is tried in place (TURN.7.2: a look), and in the first turns
@@ -1491,18 +1512,21 @@
     // pipe or standby of mine opening or closing. Never the greeters at my own door (who else is knocking), and nothing
     // read from the service for it (a read is a call).
     const RETRY_MAX_X = K.TURN_RETRY_MAX_X;
+    // The wait is js/mesh/turn.js waitRefused / waitSpan (sub.w: the refusal I hold; sub.sees: a count of the changes I saw).
     function subRefuse(now, why) {
-      if (why !== sub.lastWhy) sub.mult = 1;
+      T.waitRefused(sub.w, sub.sees, why, now);
       sub.lastWhy = why;
       // no door list: my own relay socket gave no answer and the service was never asked. The socket may have lived through
       // the outage (no close, no reopen, no relayBack), so nothing else would say it answers again: the list is read again
       // after a handshake's resend. Every other refusal is the service's (or names it) and waits TURN_RETRY, doubling.
-      const w = why === 'no-doors' ? RESEND_MS : RETRY_MS * sub.mult;
-      const at = now + w + (sub.asker === 'joiner' ? Math.floor((io.rand ? io.rand() : Math.random()) * (w / 4)) : 0);
-      sub.mult = Math.min(RETRY_MAX_X, sub.mult * 2);
+      const w = why === 'no-doors' ? RESEND_MS : T.waitSpan(sub.w, sub.sees, RETRY_MS);
+      const at = now + w + (sub.asker === 'joiner' ? waitJit(now, w) : 0);
       sub.ans = true;
       subIdle(now, { refused: why, retryAt: at }, at);
     }
+    // SUB.2.5: the share is fixed per seat and refusal (a hash of both, never a random draw: the same page refused at the same
+    // moment waits the same time wherever it is replayed)
+    function waitJit(now, w) { let k = 0; const me = String(io.me() || ''); for (let i = 0; i < me.length; i++) k = (Math.imul(k, 31) + me.charCodeAt(i)) | 0; return T.waitJitter(k & 0x3fffffff, Math.trunc(now / tick), w); }
     // TWO WAITS (the sim's SUBASK[q].w and SUBRP/TURNSB). retryAt is the ASK's own: the Worker refused it, or the pipe it
     // granted never came up. pipeRetryAt is a seated end's: a path it opened was lost or its standby's dial failed, and it
     // asks for a re-pipe after TURN_RETRY. A JOINER reads only the first: a page that left its cell (TURN.5.3: the firewall
@@ -1511,18 +1535,29 @@
     // TURN.10.1: a refusal that was my own connection's (no door list from the relay, no answer from the service) named
     // nothing but that connection. It is back (my relay socket opened again, or the service answered an ask made with a
     // fresh door list): the wait ends and the ask goes again now.
-    function netBack() { if (sub.lastWhy === 'no-doors' || sub.lastWhy === 'no-answer') { sub.lastWhy = ''; subChanged('my connection to the relay'); } }
+    function netBack() { if (sub.lastWhy === 'no-doors' || sub.lastWhy === 'no-answer') { sub.lastWhy = ''; ownBack('my connection to the relay'); } }
     // An ask that was out while my relay socket came back says nothing about the connection I have now: it was made on the
     // socket that died. Its "no door list" or "no answer" starts no wait; the ask goes again on the new socket (netGen
     // counts the socket's returns; an ask notes the count it started under).
     let netGen = 0, netBackAt = 0;   // netBackAt: when my relay socket last came back (my own connection was away until then)
-    function ownLapse(ng, why) { if (ng !== netGen && (why === 'no-doors' || why === 'no-answer')) { sub.mult = Math.max(sub.mult, 2); netBack(); } }
+    function ownLapse(ng, why) { if (ng !== netGen && (why === 'no-doors' || why === 'no-answer')) netBack(); }
     // ...and a refusal for want of my own door (no-room: the relay had forgotten my door, so I was no greeter of it) ends
     // when the door is mine again (its fresh grant came, or it has greeters again).
-    function doorBack() { if (sub.lastWhy === 'no-room') { sub.lastWhy = ''; subChanged('my door'); } }
+    function doorBack() { if (sub.lastWhy === 'no-room') { sub.lastWhy = ''; ownBack('my door'); } }
     // the refusals that say something about THIS page's own standing (its connection, its door), not about the service
     const ownWhy = (w) => w === 'no-doors' || w === 'no-answer' || w === 'no-room';
-    function subChanged(what) { if (sub.mult > 1) { sub.mult = 1; if (sub.st === 'idle' && sub.retryAt > io.now()) sub.retryAt = io.now(); log('turn-sub ' + what + ' changed: ask again now'); } }
+    // TURN.10: something a refusal named has changed (the subrooms my answers list, a pipe or standby of mine). The wait is back
+    // to ONE TURN_RETRY, counted from the refusal I hold (js/mesh/turn.js waitSpan): never an ask at once, the service said no
+    // a moment ago and a change I see is no word of its own.
+    function subChanged(what) {
+      sub.sees++;
+      if (sub.w.at < 0) return;
+      const due = sub.w.at + T.waitSpan(sub.w, sub.sees, RETRY_MS);
+      if (sub.st === 'idle' && sub.retryAt > due) { sub.retryAt = due; log('turn-sub ' + what + ' changed: the wait is one retry from the refusal'); }
+    }
+    // TURN.10.1, THE PAGE'S OWN CONNECTION (no law models it: the Laws' relay never leaves a page): a refusal that named only
+    // my own relay socket or my own door ends when that is back, and the ask goes again now. The service refused nothing.
+    function ownBack(what) { sub.sees++; sub.w = T.waitNew(); if (sub.st === 'idle' && sub.retryAt > io.now()) sub.retryAt = io.now(); log('turn-sub ' + what + ' is back: ask again now'); }
     function subIdle(now, out, retryAt) { sub.st = 'idle'; sub.token = null; sub.retryAt = retryAt || 0; sub.out = out; sub.gen++; }
     function subDoors(withToken) {
       const g = ++sub.gen, ng = netGen; sub.st = 'doors'; sub.out = busyOut;
@@ -1679,8 +1714,8 @@
       const across = netBackAt > 0 && L.askAt < netBackAt;   // the dial was out while my own connection was away: its failure says nothing of the far end
       if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { sub.repipe = true; }
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
-        if (why !== sub.lastWhy) sub.mult = 1;
-        sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + RETRY_MS * sub.mult); sub.mult = Math.min(RETRY_MAX_X, sub.mult * 2);
+        T.waitRefused(sub.w, sub.sees, why, io.now());   // a dial nobody answered is a refusal (TURN.10)
+        sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS));
         sub.repipe = true;
       } else if (L.opener && why === 'dialfail' && !across) sub.pipeRetryAt = io.now() + RETRY_MS;   // (a seated end's wait, see pipeRetryAt)
       close(L, why, quiet);
@@ -1776,6 +1811,7 @@
 
     return {
       step, onFrame, onVouch, onCapacity, onPath, onServer, onLocal,
+      netChanged,   // SUB.8.1: this page's own network changed (its `online` event)
       // THE DOOR'S WORD FOR A PIPE I ASKED FOR (tv q 'h'). on: the seat I asked holds my ask in its meeting's waiting room: the
       // ask stands (said again at the door's pace, never closed as a failed dial while the seat keeps saying so). off: a host
       // let me in: the pipe is asked for afresh, now. Returns whether the word was about a pipe of mine that is not up.
@@ -1791,7 +1827,7 @@
             log('turn-link let in ' + short(L.far) + ' ' + L.l + ': asking for the pipe afresh');
             L.heldAt = 0; L.sentAt = 0; any = true;
           }
-          if (any) { sub.repipe = true; sub.retryAt = 0; sub.pipeRetryAt = 0; sub.mult = 1; if (sub.st === 'found') subIdle(now, null, 0); }
+          if (any) { sub.repipe = true; sub.retryAt = 0; sub.pipeRetryAt = 0; sub.w = T.waitNew(); if (sub.st === 'found') subIdle(now, null, 0); }
           return any;
         }
         let L = links.get(from);
@@ -1907,7 +1943,7 @@
           vouched: L.vouched, video: L.video, upAt: L.upAt, side: L.side.length, web: L.web, webHost: L.webHost || null, webMoves: L.webMvN || 0,
           step: L.thr ? L.thr.step : null, cap: L.cap || null, busy: L.busy, farBusy: L.farBusy, standbyN: L.standbyN, lastSwitchMs: L.lastSwitchMs || null, direct: !!L.direct, sb: !!L.sb, sbUp: !!L.sbUp, probes: L.pr ? L.pr.n : 0, probeX: L.pr ? L.pr.x : 0, look: !!L.look, looks: L.lookN, inPlace: !!L.inPlace, mineRelay: L.mineRelay, farRelay: L.farRelay });
         const now = io.now();
-        return { links: out, sub: { st: sub.st, out: sub.out, list: sub.list.slice(), retryAt: sub.retryAt, found: sub.found, asker: sub.asker || null, repipe: !!sub.repipe, lastWhy: sub.lastWhy || '', mult: sub.mult,
+        return { links: out, sub: { st: sub.st, out: sub.out, list: sub.list.slice(), retryAt: sub.retryAt, found: sub.found, asker: sub.asker || null, repipe: !!sub.repipe, lastWhy: sub.lastWhy || '', mult: sub.w.at < 0 || sub.w.sees !== sub.sees ? 1 : Math.min(RETRY_MAX_X, sub.w.x * 2), x: sub.w.x,
           waitMs: Math.max(0, sub.retryAt - now), pipeWaitMs: Math.max(0, (sub.pipeRetryAt || 0) - now), doorLost: !!(io.doorLost && io.doorLost()), rg: { want: !!rg.want, st: rg.st, net: !!rg.net, out: !!rg.out, waitMs: Math.max(0, (rg.retryAt || 0) - now) } } };
       },
     };

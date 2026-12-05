@@ -6414,7 +6414,7 @@
         directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return v;
       });
     }
-    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); }); } catch (e) {}
+    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
     // reachCounts(peerList, isAway) → { live, dead } over the pairs the
     // meeting named for me: live = a working connection (direct, or carried
     // by a friend); dead = the tile chip's own verdict (no path for 15 s, not
@@ -14076,7 +14076,7 @@
         // my next bootstrap to X takes the relay, whatever an earlier
         // {t:'nosock'} said (a seat that just asked to be dialled is on it).
         // (altPath too: an unanswered offer to the page it replaced rotated this pair onto a sponsor path that cannot reach a seatless returner.)
-        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); if (confirmGone.bye) confirmGone.bye.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
+        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); if (typeof confirmGone === 'function' && confirmGone.bye) confirmGone.bye.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
         const read = (inner) => {
           const label = relayFrameAllowed(ty, inner);
           if (!label) { const d = relayFrameLabel(ty, inner); rxStats.relayDropped[d] = (rxStats.relayDropped[d] || 0) + 1; return; }
