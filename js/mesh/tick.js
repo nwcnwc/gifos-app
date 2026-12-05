@@ -668,7 +668,7 @@
         if (h >= 0 && h !== id && h !== this.e2Told) { this.e2Told = h; this.e2ToldDn = false; }
         if (h >= 0 && h !== id && e2dn !== this.e2ToldDn) { this.e2ToldDn = e2dn; const m = newMsg('E1STATE'); m.tag = 1; m.id = id; m.coord = cc(this.coord); m.e1dn = e2dn; m.e1At = TICK; this.emit(h, m); }
       }
-      if (this.coord.i !== 0) { const oc = FREE.ownerCoordOf(this.coord); if (oc && this.ownDeadCk === ckey(oc) && TICK - this.ownDeadAt <= 2 * 8 + K.EARLY_HOLD) { const h = this.occGet(ckey(row)); if (h >= 0 && h !== id && h !== this.ownToldHd) { this.ownToldHd = h; const m = newMsg('E1STATE'); m.tag = 2; m.id = id; m.coord = cc(this.coord); m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; m.ck = this.bkCk; m.nc = this.bkId; this.emit(h, m); } } }   // L9.3
+      if (this.coord.i !== 0) { const oc = FREE.ownerCoordOf(this.coord); if (oc && this.ownDeadCk === ckey(oc) && TICK - this.ownDeadAt <= 2 * 8 + K.EARLY_HOLD) { const h = this.occGet(ckey(row)); if (h >= 0 && h !== id && h !== this.ownToldHd && h !== this.ownDeadBy /* L2.9.3: never back to the head whose own word it is */) { this.ownToldHd = h; const m = newMsg('E1STATE'); m.tag = 2; m.id = id; m.coord = cc(this.coord); m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; m.ck = this.bkCk; m.nc = this.bkId; this.emit(h, m); } } }   // L9.3
       // hold E2 (and, variant B, E3 while E1 or E2 is down): a beat each 8 ticks keeps the parked pc warm and proves the edge
       if (this.u2Id >= 0 && this.u2Id !== id && TICK - this.u2BeatAt >= 8) {
         this.u2BeatAt = TICK;
