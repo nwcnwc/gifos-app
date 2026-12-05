@@ -1502,6 +1502,11 @@
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
       hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
+      // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
+      // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
+      // next frame voids it). unsaid takes a refuse or a view word back. members() tells the row: gone, why 'bye' | 'refused' | 'view'.
+      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
+      unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
       beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
       knownSub(r) { return !!penv && penv.knownSub(r); },
