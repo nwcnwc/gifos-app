@@ -1182,7 +1182,7 @@
       if (L.sbSelf && !L.sbWant && io.standbySeat && io.standbySeat()) restand(L, true);
       if (L.sbUp) return;
       if (L.sbAt && now - L.sbAt < DIAL_BUDGET_MS) return;
-      if (L.sbWant && L.sbWant !== io.me() && sideGone(L.sbWant)) L.sbWant = null;
+      if (L.sbWant && L.sbWant !== io.me() && sideGone(L.sbWant)) { L.sbWant = null; L.sbFar = null; }
       const r = pipeNo(L.l), sl = 's' + r, S = L.sbWant ? (L.sbWant === io.me() ? null : { pid: L.sbWant, dev: '' }) : (io.standbySeat ? io.standbySeat() : null);   // SUB.8.1: the seat a probe found, else TURN.9's
       log('turn-standby warm ' + L.l + (L.opener ? ' opener far-seat=' + (L.farSb || '-') : ' target') + ' my-seat=' + (S ? short(S.pid) + '/' + S.dev : 'self'));
       L.sbSelf = !S;
@@ -1275,7 +1275,7 @@
     // keepFar: only my side's end moves (the far side's standby seat stays the one it named).
     function restand(L, keepFar) {
       sbLeave(L, L.sbWant);
-      L.sbUp = false; L.sbDirect = false; L.sbAt = 0; L.sbSeat = null; if (L.opener && !keepFar) L.farSb = null;
+      L.sbUp = false; L.sbDirect = false; L.sbAt = 0; L.sbSeat = null; L.sbFar = null; if (L.opener && !keepFar) L.farSb = null;
     }
     // My side's standby end goes to seat `next` (null: not picked yet): the seat that ends it now is told, and an end I hold
     // myself closes (its far end is told by the close), unless it stays where it is.
@@ -1293,10 +1293,15 @@
       P.ok.add(from + '|' + y); P.fails = 0; P.x = 1; P.n = 0; P.nextAt = io.now();   // a hit is a change (a firewall opened): the pairs left are tried now, a fresh round
       log('turn-probe hit ' + short(from) + ' reaches ' + short(y));
       if (from === io.me() && y === L.far) return;      // TURN.7.2: my own pipe looked in place: it is direct already
-      const disjoint = from !== io.me() && y !== L.far;
-      if (L.sbUp && L.sbDirect) return;                 // a direct standby stands already
-      if (L.direct && !disjoint) return;                // beside a direct pipe only a pair on other seats is a better standby
-      L.sbWant = from; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: y, b: 1 }); restand(L);
+      // THE SWEEP (js/mesh/turn.js standbyPair, standbyStands; the Laws' turnTick sweep), on its event: a pair became known to
+      // reach. Which pair should stand by: a pair known to reach that shares the fewest seats with the pipe; beside a direct
+      // pipe a pair on other seats before one that shares a seat. The standby that stands there already stays.
+      const me = io.me(), B = { a: me, b: L.far, direct: !!L.direct }, farOwn = !!L.farSb && L.farSb === L.farDev;   // farOwn: the far end said it keeps its side's standby end itself (its room has no other seat for it); not said yet: another seat
+      const mine = () => { const c = io.standbySeat ? io.standbySeat() : null; return c ? c.pid : me; };
+      const want = T.standbyPair(B, s1List(), L.farS1 || [], { known: (q, z) => P.ok.has(q + '|' + z), endA: mine, endB: () => (farOwn ? L.far : '') });
+      if (!want || !want.dir) return;                   // no pair known to reach is the better place: the standby stays TURN.9's
+      if (L.sbUp && T.standbyStands({ a: L.sbSeat || me, b: L.sbFar || (farOwn ? L.far : ''), direct: !!L.sbDirect }, B, want)) return;   // it stands where it should
+      L.sbWant = want.a; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: want.b, b: 1 }); restand(L); L.sbFar = want.b;
     }
     // SUB.8.1 A SEAT WHOSE OWN NETWORK CHANGED IS TRIED FIRST, NOW (the Laws: "it says so to its pipe end"). A page knows when its
     // own network changes (its `online` event) and nothing else does: the seat says so to the Section-1 seats of its subroom;
@@ -1476,6 +1481,10 @@
       const sl = M.l, r = pipeNo(sl);
       const healed = why === 'healed', t = healed ? { k: 'tv', q: 't', l: sl, b: 1 } : { k: 'tv', q: 't', l: sl };
       if (healed && !M.direct) return;   // SUB.8: healed names a direct path; a standby on TURN is no better path than the pipe's
+      // TURN.8, SUB.7 (js/mesh/turn.js takeoverOk): a spare path takes a lost pipe over only when it is up and its seat holds a
+      // Section-1 cell (the far seat's own word says the same of its end); one that is not closes with the pipe, and the end
+      // that is left asks for the pipe again (SUB.3 a).
+      { const s = io.seat(); if (!healed && !T.takeoverOk({ up: M.state === 'up' }, !!(s && s.greeter), true)) { log('turn-standby ' + sl + ' cannot take the pipe over (not up): it closes with the pipe'); close(M, 'gone'); if ((io.sub ? io.sub() : 0) === r) sub.repipe = true; return; } }
       const old = livePipe(r), was = M.liveEnd && M.liveEnd !== io.me() ? M.liveEnd : null;
       if (old && old !== M) { if (healed && !old.direct) demote(old, io.me()); else close(old, 'standby-took-over', true); }
       try { tvSend(M.far, t); } catch (e) {}

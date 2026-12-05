@@ -8793,12 +8793,10 @@
           const load = (pid, sb) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) n++; return n; };
           // a device word not heard yet ('') is no phone: capable, as the sim reads it (the seat names its own device to the far side)
           // never a seat whose own goodbye reached me (its word, or the relay's): the view can hold its cell for a tick after it
-          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !(confirmGone.bye && confirmGone.bye.has(c.pid)) && load(c.pid, true) < 2);
-          let best = null;
-          for (const c of cs) if (c.head) { const n = load(c.pid, false) + load(c.pid, true); if (!best || n < best.n) best = { c, n }; }
-          if (best) return { pid: best.c.pid, dev: best.c.dev };
-          const row = cs.find((c) => !c.head);
-          return row ? { pid: row.pid, dev: row.dev } : null;
+          // the pick is the mesh's own (js/mesh/turn.js standbyEnd): another row head, the least loaded; else the next seat of my row; else nobody
+          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !(confirmGone.bye && confirmGone.bye.has(c.pid))).map((c) => ({ id: c.pid, dev: c.dev, head: !!c.head, capable: true, pipes: load(c.pid, false), standbys: load(c.pid, true) }));
+          const e = GifOS.meshTurn.standbyEnd(myId, null, cs), pick = e === myId ? null : cs.find((c) => c.id === e);
+          return pick ? { pid: pick.id, dev: pick.dev } : null;
         },
         // A dial ask I sent for an older pc of this pair (the door's, before the link's reset) does not hold back the link's
         // ask for its fresh pc: the polite end's ask leaves now, not after DIAL_ASK_GAP_MS and the next sweep (+5.5 s, G5).
