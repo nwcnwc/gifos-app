@@ -9071,7 +9071,11 @@
       // belong to the old pc. An offer still minting belongs to it too: its chain never settles on a closed pc.
       endNeg(p.neg);
       p.neg = newNeg(why);
-      p.pc = pc; p.connected = false; p.pendingIce = queued || []; p.dc = null; p.incoming = []; p.deadSince = 0; p.rebuiltAt = Date.now(); p.checkingSince = 0;
+      // The sound named apart that the old pc delivered (p.soloTracks) goes with its containers. The far end ships the same
+      // block again on the new pc under the same stream id and the same track id; while the old pc lives on its 300 ms, a
+      // kept old track would be put into the new container first, and a stream holds one track per id: the new live sound
+      // would never join it, and the old one leaves at the close (the container plays nothing while the packets arrive).
+      p.pc = pc; p.connected = false; p.pendingIce = queued || []; p.dc = null; p.incoming = []; p.soloTracks = null; p.deadSince = 0; p.rebuiltAt = Date.now(); p.checkingSince = 0;
       // A new pc gathers afresh: its first host candidate must leave at once,
       // so the old pc's batch (sawHost, a pending flush) is dropped.
       { const ib = iceBatch.get(p.id); if (ib && ib.t) clearTimeout(ib.t); iceBatch.delete(p.id); }
