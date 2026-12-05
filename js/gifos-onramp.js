@@ -34,7 +34,8 @@
   if (GifOS.onramp) return;
 
   const ORDER_URL = 'https://api.cdp.coinbase.com/platform/v2/onramp/orders';
-  const MIN_CENTS = 500n; // $5
+  // An engine with no BigInt (Safari before 14) still loads this file; every amount needs BigInt, so money calls fail there.
+  const MIN_CENTS = typeof BigInt === 'function' ? BigInt(500) : null; // $5
   const METHOD = 'GUEST_CHECKOUT_APPLE_PAY';
   const isAddress = (a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
 
@@ -75,7 +76,7 @@
       throw new Error('onramp: payment amount must be a dollar string (for example "5.00")');
     }
     const parts = amount.split('.');
-    return BigInt(parts[0]) * 100n + BigInt((parts[1] || '').padEnd(2, '0'));
+    return BigInt(parts[0]) * BigInt(100) + BigInt((parts[1] || '').padEnd(2, '0'));
   }
 
   function destinationNetwork() {
@@ -99,7 +100,7 @@
     if (!i.agreementAcceptedAt) throw new Error('onramp: the guest checkout agreement must be accepted');
     const method = i.paymentMethod || METHOD;
     if (method !== METHOD) throw new Error('onramp: payment method must be guest Apple Pay (debit card)');
-    const dollars = String(cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
+    const dollars = String(cents / BigInt(100)) + '.' + String(cents % BigInt(100)).padStart(2, '0');
     const body = {
       destinationAddress: i.destinationAddress,
       destinationNetwork: destinationNetwork(),
@@ -169,8 +170,8 @@
   }
   function formatUsdc(units) {
     const n = BigInt(units);
-    const whole = n / 1000000n;
-    const frac = String(n % 1000000n).padStart(6, '0').replace(/0+$/, '');
+    const whole = n / BigInt(1000000);
+    const frac = String(n % BigInt(1000000)).padStart(6, '0').replace(/0+$/, '');
     return frac ? (whole + '.' + frac) : String(whole);
   }
 

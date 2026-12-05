@@ -10243,9 +10243,11 @@
         const vpk = document.getElementById('viewpick');
         if (vpk && !vpk.hidden && !vpk.dataset.picked) return true; // the view picker is open
         // A clicked button keeps focus, so only keyboard focus holds the dock.
-        if (bar.matches(':hover') || bar.querySelector(':focus-visible')) return true;
+        // (:focus-visible is Safari 15.4: an older engine throws on the selector and has no keyboard-focus signal, so it reads none)
+        const kbFocus = (root, sel) => { try { return root.querySelector(sel); } catch (e) { return null; } };
+        if (bar.matches(':hover') || kbFocus(bar, ':focus-visible')) return true;
         // Keyboard focus on a tile or its buttons keeps them (calm hides tile buttons too).
-        if (document.querySelector('#feed :focus-visible, #feed .tile.menu')) return true;
+        if (document.querySelector('#feed .tile.menu') || kbFocus(document, '#feed :focus-visible')) return true;
         // A pressed state inside the folded More (Record on through a whole
         // service, Captions) is not something open; it never held the calm.
         if (bar.querySelector('[aria-expanded="true"], .on:not(#ccdock):not(#sharebtn):not(#stagebtn):not(#barmore .on)')) return true;

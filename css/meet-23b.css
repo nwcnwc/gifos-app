@@ -10,7 +10,7 @@ html, body { overscroll-behavior: none; }
 
 /* ---- zones ---------------------------------------------------------- */
 body.comfy:not(.has-app):not(.broadcast):not(.app-room):not(.solo-app) #feed {
-  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; overflow: hidden; padding: 0 !important; margin: 0; display: block; }
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;  overflow: hidden; padding: 0 !important; margin: 0; display: block; }
 body.comfy.show-stage #stagefeed { display: contents !important; }
 body.comfy.show-stage #stagefeed > .rowtile[data-comfy="1"] {
   position: absolute; aspect-ratio: auto; max-height: none; min-height: 0; z-index: 2;
@@ -57,12 +57,12 @@ body.comfy .tile .name { opacity: 1 !important; }
 /* ---- tap a tile: explode + control window -------------------------- */
 body.comfy .tile[data-comfy="1"],
 body.comfy.show-stage #stagefeed > .rowtile[data-comfy="1"] { cursor: pointer; }
-#tilewin-veil { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 39; background: rgba(6,8,12,.55);
+#tilewin-veil { position: fixed; top: 0; right: 0; bottom: 0; left: 0;  z-index: 39; background: rgba(6,8,12,.55);
   backdrop-filter: none; }
 #tilewin-veil[hidden], #tilewin[hidden] { display: none !important; }
 #tilewin {
   position: fixed; z-index: 41; width: min(400px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px); overflow: auto;
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto;
   background: #f7f8fa; color: var(--c-ink); border-radius: var(--r-lg);
   box-shadow: 0 18px 48px rgba(0,0,0,.45); padding: 14px 14px 12px;
   font: 15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -85,7 +85,7 @@ body.comfy.show-stage #stagefeed > .rowtile[data-comfy="1"] { cursor: pointer; }
 #tilewin .modbar button.banbtn, #tilewin button.tw-btn.danger { background: #fde8e8; color: #b3261e; }
 #tilewin .modbar { position: static !important; display: flex !important; flex-wrap: wrap; gap: 8px;
   opacity: 1 !important; pointer-events: auto !important; transform: none !important;
-  background: transparent !important; padding: 0 !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important; inset: auto !important; box-shadow: none !important;
+  background: transparent !important; padding: 0 !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important;  box-shadow: none !important;
   width: auto !important; height: auto !important; }
 #tilewin .modbar button[hidden], #tilewin .modbar button[style*="display: none"] { display: none !important; }
 /* Pin's row and the per-person buttons under it keep the row gap; they sat
@@ -95,12 +95,12 @@ body.comfy.show-stage #stagefeed > .rowtile[data-comfy="1"] { cursor: pointer; }
 #tilewin .tw-zoom input[type=range] { flex: 1 1 auto; accent-color: var(--c-ink); }
 #tilewin .tw-pad { position: relative; width: 100%; margin: 0 auto; aspect-ratio: 16 / 9; background: #111; border-radius: var(--r-sm);
   overflow: hidden; touch-action: none; cursor: grab; }
-#tilewin .tw-pad video { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#tilewin .tw-pad video { position: absolute; top: 0; right: 0; bottom: 0; left: 0;  width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 #tilewin .tw-pad .tw-win { position: absolute; border: 2px solid var(--c-white); border-radius: 4px;
   box-shadow: 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none; }
 @media (max-width: 700px), (max-height: 500px) {
   #tilewin { left: 12px !important; right: 12px !important; width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-    top: auto !important; max-height: 58dvh; border-radius: 18px; }
+    top: auto !important; max-height: 58vh; max-height: 58dvh; border-radius: 18px; }
 }
 #tilewin .tw-face { display: flex; justify-content: center; margin: 4px 0 10px; }
 #tilewin .tw-face-av { width: 120px; height: 120px; border-radius: 50%; display: flex !important; align-items: center; justify-content: center;
@@ -132,8 +132,8 @@ body:not(.has-app):not(.solo-app):not(.app-room) #appbar::before { content: '\20
 body:not(.has-app):not(.solo-app):not(.app-room) #appbar > :not(#apphelp):not(#appfull):not(#appinvite):not(#appfloat) { display: none !important; }
 body:not(.has-app):not(.solo-app):not(.app-room) #appbar > * { pointer-events: auto; }
 #appbar[data-hide="auto"] { transition: opacity var(--t-fast) ease; }
-body:not(.has-app):is(.dock-calm, .chrome-away) #appbar[data-hide="auto"] { opacity: 0; pointer-events: none; transition: opacity var(--t-slow) ease; }
-body:not(.has-app):is(.dock-calm, .chrome-away) #appbar[data-hide="auto"] > * { pointer-events: none; }
+body:not(.has-app).dock-calm #appbar[data-hide="auto"], body:not(.has-app).chrome-away #appbar[data-hide="auto"] { opacity: 0; pointer-events: none; transition: opacity var(--t-slow) ease; }
+body:not(.has-app).dock-calm #appbar[data-hide="auto"] > *, body:not(.has-app).chrome-away #appbar[data-hide="auto"] > * { pointer-events: none; }
 /* capabilities.header "larger": a taller bar. Meet does not declare it. */
 #appbar[data-header="larger"] { padding: .6rem 1rem; }
 #appbar[data-header="larger"] button { font-size: 1.05rem; padding: .45rem .85rem; min-height: 40px; }
@@ -150,7 +150,7 @@ body.broadcast.dock-calm #airbar, body.broadcast.chrome-away #airbar { opacity: 
 /* Pop-ups share one look with the tile window: rounded, soft shadow. */
 .name-modal .name-box { border-radius: var(--r-lg); box-shadow: 0 18px 48px rgba(0,0,0,.45); }
 /* While you share, your tile shows your face over the outbound screen. */
-.tile.me > video.selfcam { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%;
+.tile.me > video.selfcam { position: absolute; top: 0; right: 0; bottom: 0; left: 0;  width: 100%; height: 100%;
   object-fit: cover; z-index: 1; pointer-events: none; background: var(--c-black); }
 /* No Blur box sits on a tile any more, so the chips use the full width and
    wrap whole on a small square instead of being cut. */
@@ -267,7 +267,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
    its own row, and on air that second row pushed the link down onto the
    Live / Record row (568x320). The sentence ellipsizes; the count stays. */
 @media (max-height: 500px) {
-  body.broadcast .topchip { flex-wrap: nowrap; align-items: center; width: max-content; max-width: calc(100dvw - 28px); }
+  body.broadcast .topchip { flex-wrap: nowrap; align-items: center; width: max-content; max-width: calc(100vw - 28px); max-width: calc(100dvw - 28px); }
   body.broadcast .topchip .title { white-space: nowrap; flex: 0 0 auto; }
   body.broadcast .topchip .status { order: 0; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
   body.broadcast .topchip #statuscount { flex: 0 1 auto; min-width: 0; }
@@ -409,7 +409,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
   .topchip .status.alert #statusrest { display: inline; white-space: normal; }
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .topchip .status { font-size: clamp(12px, 3.6vw, 17px); }
+  .topchip .status { font-size: max(12px, min(3.6vw, 17px)); }
   /* The buttons stay 64px, and the whole sheet fits the screen above
      the dock (bottom 102px). A 200px cap scrolled a 577px sheet at 411x773
      and 412x839 and hid Settings and Keys (LM-44). vh first for old floors. */
@@ -436,7 +436,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
   /* Rows a little lower, so the whole sheet (an SE's 531px) fits the 459px above the dock or scrolls only a little. */
   .bar:not(.collapsed) #barmore .morerow > button,
   .bar:not(.collapsed) #barmore .dockmore { min-height: 48px; }
-  .bar:not(.collapsed) .barmore { gap: 4px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100dvh - 88px); }
+  .bar:not(.collapsed) .barmore { gap: 4px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px); }
 }
 /* Sideways on an SE (568x320) the sheet is 50dvh, 160px. Two 64px rows of
    Meeting put People and Chat's second row 2px under its edge, so you had to
@@ -465,7 +465,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
 #tilewin .tw-side .tw-info span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tilewin .tw-pad { max-height: none; margin: 0; }
 @media (max-width: 700px), (max-height: 500px) {
-  #tilewin { max-height: calc(100dvh - 16px); }
+  #tilewin { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
 }
 /* A desktop card has room for 16px words on the compact buttons (older-eyes
    rule). A phone and a short window keep 13px. */
@@ -541,7 +541,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
   #who-modal .name-box { padding: 10px 12px; }
   #who-modal h3 { margin-bottom: 4px; }
   #who-modal .who-lead { font-size: 13px; line-height: 1.3; margin: 0 0 6px; }
-  #who-list { max-height: 16dvh; }
+  #who-list { max-height: 16vh; max-height: 16dvh; }
   #vote-modal .name-box { padding: 10px 12px; }
   #vote-modal .vote-lead { margin: 0 0 4px; font-size: 14px; line-height: 1.3; }
   #vote-modal .name-box button.voteopt { margin-bottom: 4px; padding: 6px 8px; }
@@ -554,7 +554,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
 }
 #help-modal .name-box { padding: 10px 12px; }
 #help-modal h3 { margin: 0 0 6px; font-size: 1.15rem; }
-#help-modal .help-scroll { max-height: calc(100dvh - 250px); }
+#help-modal .help-scroll { max-height: calc(100vh - 250px); max-height: calc(100dvh - 250px); }
 /* The meeting help list is one column that scrolls UP AND DOWN inside the
    card (Close stays on screen). It was two CSS columns under a max-height;
    columns under a height cap overflow into a third column to the SIDE as soon
@@ -565,7 +565,7 @@ body.broadcast #stagefeed .rowtile .rlabel:not(.sharelabel) { display: none; }
 #help-modal .help-meet .help-list li { line-height: 1.25; padding: 0 0 1px .85rem; font-size: 13px; }
 #help-modal .help-meet p { margin-bottom: .25rem; font-size: 13px; line-height: 1.3; }
 @media (max-width: 700px) and (min-height: 600px) {
-  #help-modal .help-scroll.help-meet { max-height: calc(100dvh - 215px); }
+  #help-modal .help-scroll.help-meet { max-height: calc(100vh - 215px); max-height: calc(100dvh - 215px); }
 }
 #shortcutsheet .name-box { padding: 8px 12px; width: min(780px, calc(100vw - 16px)); max-width: min(780px, calc(100vw - 16px)); }
 #shortcutsheet h3 { font-size: 1.15rem; margin-bottom: 4px; }
@@ -620,7 +620,7 @@ body.comfy .tile > .chips { right: 76px !important; }
     top: 26px !important; left: 6px !important; right: 6px !important;
     flex-wrap: nowrap; align-content: center; gap: 2px;
   }
-  body.comfy .tile.slim.short.cam-off > .chips :is(span.hand, span.rec, span.lv, span.ico) {
+  body.comfy .tile.slim.short.cam-off > .chips span.hand, body.comfy .tile.slim.short.cam-off > .chips span.rec, body.comfy .tile.slim.short.cam-off > .chips span.lv, body.comfy .tile.slim.short.cam-off > .chips span.ico {
     width: 16px; height: 16px; min-width: 0; max-width: 16px; flex: 0 0 16px;
     padding: 0; box-sizing: border-box; overflow: hidden;
   }
@@ -628,7 +628,7 @@ body.comfy .tile > .chips { right: 76px !important; }
   body.comfy .tile.slim.short.cam-off > .chips span.tx {
     height: 18px; min-width: 18px; flex: 0 0 auto; padding: 0 2px; box-sizing: border-box;
   }
-  body.comfy .tile.slim.short.cam-off > .chips :is(span.hand, span.rec, span.lv, span.tx) b {
+  body.comfy .tile.slim.short.cam-off > .chips span.hand b, body.comfy .tile.slim.short.cam-off > .chips span.rec b, body.comfy .tile.slim.short.cam-off > .chips span.lv b, body.comfy .tile.slim.short.cam-off > .chips span.tx b {
     font-size: 11px; font-weight: normal; line-height: 1;
   }
   body.comfy .tile.slim.short.cam-off > .name {
@@ -720,7 +720,7 @@ html.ui-large body:not(.has-app):not(.solo-app):not(.app-room) #appbar #appinvit
     width: auto; min-width: 48px; height: 44px; min-height: 44px; padding: 3px 6px 2px; gap: 1px; border-radius: 14px; }
   body .bar.bar > #stagebtn, body .bar.bar > #hand { height: 44px; min-height: 44px; padding: 0 8px; border-radius: 14px; }
   body .bar.bar #leavebtn { width: auto; min-width: 52px; height: 44px; min-height: 44px; margin-left: 2px; padding: 3px 8px 2px; gap: 1px; border-radius: 14px; }
-  body .bar.bar :is(#bargrip, #bargrip2) { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  body .bar.bar #bargrip, body .bar.bar #bargrip2 { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   body .bar.bar > button svg { width: 20px; height: 20px; }
   body .bar.bar .dockword { font-size: 10px; }
   /* More opens 8px over the shorter dock and may use the height it frees,

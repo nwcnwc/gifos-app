@@ -61,8 +61,8 @@
   .topbar .links a { color: var(--muted); font-size: .95rem; margin-left: .9rem; }
   .wrap { max-width: 780px; margin: 0 auto; padding: 0 16px; }
   .eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent2); }
-  h1 { font-size: clamp(1.9rem, 7vw, 2.8rem); line-height: 1.12; margin: .5rem 0 .8rem; letter-spacing: -.01em; }
-  h2 { font-size: clamp(1.4rem, 5vw, 1.8rem); line-height: 1.2; margin: 0 0 .6rem; letter-spacing: -.01em; }
+  h1 { font-size: max(1.9rem, min(7vw, 2.8rem)); line-height: 1.12; margin: .5rem 0 .8rem; letter-spacing: -.01em; }
+  h2 { font-size: max(1.4rem, min(5vw, 1.8rem)); line-height: 1.2; margin: 0 0 .6rem; letter-spacing: -.01em; }
   h3 { font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
   p, li { color: var(--muted); }
   b, strong { color: var(--text); }
@@ -79,7 +79,7 @@
   .cta { display: block; text-align: center; margin: 1.4rem 0 .5rem; padding: 1.05rem 1.4rem; border-radius: .85rem;
          background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--onaccent);
          text-decoration: none; font-weight: 800; font-size: 1.2rem; box-shadow: 0 6px 24px rgba(123, 92, 255, .3); }
-  .cta:hover, .cta:focus-visible { filter: brightness(1.08); }
+  .cta:hover { filter: brightness(1.08); } .cta:focus-visible { filter: brightness(1.08); }
   .cta:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
   @media (min-width: 640px) { .cta { display: inline-block; min-width: 20rem; } }
   .reassure { font-size: .92rem; color: var(--muted); }
