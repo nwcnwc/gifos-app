@@ -329,6 +329,25 @@ function opusCodec(Opus, nativeFactory) {
   return Codec;
 }
 
+// A LINK'S STUN MEMORY STAYS SMALL. werift remembers every STUN request id a candidate pair ever received
+// (CandidatePair.requestTransactionIds), to count retransmissions. The far end checks the link's consent every few
+// seconds for as long as it lives, so a 24-hour link kept ~30,000 ids (~2 MB) and a camera with ten viewers grew by
+// that much a day. A retransmission comes within seconds of its request: the newest 256 ids are kept, oldest dropped.
+const ICE_IDS_KEPT = 256;
+function boundIceRequestIds(port) {
+  const P = port && port.CandidatePair && port.CandidatePair.prototype;
+  if (!P || typeof P.noteIncomingRequest !== 'function' || P.noteIncomingRequest.gifosBounded) return;
+  const orig = P.noteIncomingRequest;
+  const bounded = function (id) {
+    const r = orig.call(this, id);
+    const ids = this.requestTransactionIds;
+    if (ids && ids.size > ICE_IDS_KEPT) { const it = ids.values(); for (let n = ids.size - ICE_IDS_KEPT; n > 0; n--) ids.delete(it.next().value); }
+    return r;
+  };
+  bounded.gifosBounded = true;
+  P.noteIncomingRequest = bounded;
+}
+
 function createMeeting(opts) {
   opts = opts || {};
   if (!opts.url) throw new Error('createMeeting: opts.url is the meeting URL');
@@ -447,6 +466,7 @@ function createMeeting(opts) {
   if (opts.webrtc) {
     const port = typeof opts.webrtc === 'function' ? opts.webrtc(realmOf(context)) : opts.webrtc;
     for (const k of Object.keys(port || {})) g[k] = port[k];
+    boundIceRequestIds(port);
     const PC = g.RTCPeerConnection;
     if (typeof PC === 'function') {
       // THE MESSAGE CEILING. The core cuts a big frame into 100 KB pieces (gifos-net.js FRAG_PART) because every browser
@@ -757,4 +777,4 @@ function createMeeting(opts) {
   };
 }
 
-module.exports = { createMeeting, makeStorage, loadSite, siteDir, pageUrl };
+module.exports = { createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds };

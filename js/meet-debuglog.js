@@ -28,6 +28,9 @@
   const EMBED_CAP = 8 * 1024 * 1024;
   const EMBED_SESSIONS = 5;
   const EMBED_EXPORT_SESSIONS = 2;            // a download holds this page's latest sessions, not the whole ring
+  // A ring in this process's own memory (a Node seat, a page with no IndexedDB) is gone when the process ends, and
+  // on a small board every MB of it is the seat's: 50 MB there was a debug seat growing ~1 MB a minute for an hour.
+  const MEMORY_CAP = 4 * 1024 * 1024;
   const URL_ON = /(?:^|[#&?])debug=(?:on|1|true)/i;
 
   // ---- the setting ------------------------------------------------------------
@@ -102,7 +105,7 @@
   // the cap live here, so every backend keeps the same promise.
   function makeStore(backend, opts) {
     opts = opts || {};
-    let cap = opts.cap || CAP;
+    let cap = opts.cap || backend.cap || CAP;
     let keep = opts.keepSessions || 0;          // 0 = no session limit, only the byte cap
     let surface = '';                           // who writes here: '' = the meeting, 'embed' = an embedded player
     const seen = new Set();
@@ -177,6 +180,7 @@
   function memoryBackend() {
     let next = 1; const rows = new Map();
     return {
+      cap: MEMORY_CAP,
       put: async (r) => { const id = next++; rows.set(id, Object.assign({ id: id }, r)); return id; },
       sizes: async () => Array.from(rows.values()).map((r) => [r.id, r.bytes]),
       del: async (ids) => { for (const id of ids) rows.delete(id); },
@@ -366,7 +370,7 @@
   }
 
   const api = {
-    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
+    SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
     readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, turnOff: turnOff,
     byteLen: byteLen, fmtSize: fmtSize, dropPlan: dropPlan,
     makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend,

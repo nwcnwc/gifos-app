@@ -373,6 +373,8 @@
   const rxOf = new WeakMap();
   const hookedSenders = new WeakSet();
   const watchedPc = new WeakSet();
+  // The open connections receiverFor searches. A closed one leaves at its close(): held here it kept its whole werift
+  // stack (DTLS, ICE, SCTP, every track) alive, about 0.7 MB per viewer reload, for the life of the seat.
   const pcs = new Set();
 
   // A PLI or FIR names this sender's own SSRC and stops there. werift does not walk it to the
@@ -404,7 +406,7 @@
     if (canFir) fir.subscribe(onNeed);
   }
   function scanPc(pc) {
-    if (!pc) return;
+    if (!pc || pc.signalingState === 'closed') return;
     pcs.add(pc);
     let senders = [];
     try { senders = pc.getSenders ? pc.getSenders() : []; } catch (e) { senders = []; }
@@ -431,6 +433,10 @@
         hookSender(sender);
         return sender;
       };
+    }
+    const origClose = PC.prototype.close;
+    if (typeof origClose === 'function') {
+      PC.prototype.close = function () { pcs.delete(this); return origClose.apply(this, arguments); };
     }
     const origRemote = PC.prototype.setRemoteDescription;
     if (typeof origRemote === 'function') {
