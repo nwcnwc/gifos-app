@@ -22862,7 +22862,7 @@
       subsSaidAt = Date.now();
       hostFlood();
     }
-    // THE HOST'S OFF WORD HAS ITS OWN CLOCK (XBLOCK2's bound): a renewal comes only every few minutes, but the off word
+    // THE HOST'S OFF WORD HAS ITS OWN CLOCK (its safety bound): a renewal comes only every few minutes, but the off word
     // counts only while it is younger than XOFF_LIFE_S (timings; GifOS.sub.xblkOffRight), so a holder whose off stands re-signs
     // the room's order every SAY_EVERY_S with its own key (no server is asked) and the check is back on within that bound
     // of the holder leaving. Read on the 2 s room-plan timer below.
