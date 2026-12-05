@@ -30,7 +30,9 @@
         if (!nw) return;
         nw.addEventListener('statechange', function () { if (nw.state === 'installed') apply(); });
       });
-      try { reg.update(); } catch (e) {}            // check the site for a newer worker now
+      // check the site for a newer worker now; update() answers with a promise, and an older Safari rejects it while the first
+      // worker is still installing ("nonexistent registration"), which is harmless: the next visit checks again
+      try { var u = reg.update(); if (u && typeof u.catch === 'function') u.catch(function () {}); } catch (e) {}
     }).catch(function () { /* offline / unsupported — ignore */ });
   });
 })();

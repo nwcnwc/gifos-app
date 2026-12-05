@@ -143,6 +143,7 @@
     HOSTBOT_ACK_MS: 700,   // ms
     HOSTBOT_NOTE_MS: 120000,   // ms
     HOST_KNOCK_REFRESH_MS: 150000,   // ms
+    HOST_PROOF_MS: 300000,   // ms
     HOT_VOID_MS: 12000,   // ms
     ICE_BATCH_MS: 50,   // ms
     ICE_FINISH_MS: 12000,   // ms
@@ -152,6 +153,7 @@
     IDENTITY_SCAN_MS: 5000,   // ms
     IDLE_MS: 180000,   // ms
     ID_WAIT_MS: 10000,   // ms
+    JOIN_VEIL_QUIET_MS: 4000,   // ms
     KEY_FLIP_MS: 150,   // ms
     KEY_FLIP_MS_W: 150,   // ms
     LATE_ASK_MS: 15000,   // ms
@@ -164,6 +166,7 @@
     MIC_HOLD_MS: 500,   // ms
     MIC_LETGO_GRACE: 15000,   // ms
     MIC_REOPEN_GAP_MS: 1000,   // ms
+    MIC_SILENT_WIN_MS: 372,   // ms
     MIX_REBUILD_GAP_MS: 10000,   // ms
     MIX_STALL_MS: 4000,   // ms
     MOD_AHEAD_MS: 60000,   // ms
@@ -333,6 +336,7 @@
     SYNC_TICK_MS: 1000,   // ms
     TEXTCLEAR_KEEPALIVE_MS: 1000,   // ms
     TEXTCLEAR_MAX_TICK_MS: 2000,   // ms
+    TEXTCLEAR_SMALL_PICTURE_PX: 32,   // count
     TEXTCLEAR_TICK_MS: 500,   // ms
     TICKET_S: 300,   // s
     TICK_CATCHUP: 4,   // count

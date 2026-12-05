@@ -644,7 +644,7 @@
       if (this.coord.i === 0) {   // the head judges its own E1 and tells the E2 source at once
         const dn = this.e1Down() || (lv.LG_ON && this.l295Mu.has(this.ownerId()));   // L29.5: my owner's down feed to me reads mute in my own reading: my source is out
         if (dn !== this.e1Dn) { this.e1Dn = dn; this.e1DnAt = TICK; if (!dn) this.hdE2Dn = false; this.trace(dn ? 'E1-DOWN' : 'E1-UP', id, this.coord, 'owner=%d', this.ownerId()); this.u2Told = -1; }
-        if (haveSrc && !amSrc) { const h = this.occGet(ckey(src)); if (h >= 0 && h !== id && h !== this.u2Told) { this.u2Told = h; const m = newMsg('E1STATE'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.e1Dn; m.e1At = this.e1DnAt; this.emit(h, m); } }
+        if (haveSrc && !amSrc) { const h = this.occGet(ckey(src)); if (h >= 0 && h !== id && h !== this.u2Told) { this.u2Told = h; const m = newMsg('E1STATE'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.e1Dn; m.e1At = this.e1DnAt; this.l292Word(m); this.emit(h, m); } }
       }   // on every change, and to a new E2 source at once
       if (!amSrc) { if (this.u2Hot) { this.u2Hot = false; this.trace('UP2-PARK', id, this.coord, 'why=not-source'); } this.u2Id = -1; this.u3Id = -1; this.u2SrcAt = -1; return; }
       this.u2Id = this.bkId; this.u2Ck = this.bkCk; this.u3Id = this.sbId; this.u3Ck = this.sbCk;   /* variant A holds no E3 end */ if (this.u2SrcAt < 0) this.u2SrcAt = TICK;
@@ -668,7 +668,7 @@
         if (h >= 0 && h !== id && h !== this.e2Told) { this.e2Told = h; this.e2ToldDn = false; }
         if (h >= 0 && h !== id && e2dn !== this.e2ToldDn) { this.e2ToldDn = e2dn; const m = newMsg('E1STATE'); m.tag = 1; m.id = id; m.coord = cc(this.coord); m.e1dn = e2dn; m.e1At = TICK; this.emit(h, m); }
       }
-      if (this.coord.i !== 0) { const oc = FREE.ownerCoordOf(this.coord); if (oc && this.ownDeadCk === ckey(oc) && TICK - this.ownDeadAt <= 2 * 8 + K.EARLY_HOLD) { const h = this.occGet(ckey(row)); if (h >= 0 && h !== id && h !== this.ownToldHd) { this.ownToldHd = h; const m = newMsg('E1STATE'); m.tag = 2; m.id = id; m.coord = cc(this.coord); m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; m.ck = this.bkCk; m.nc = this.bkId; this.emit(h, m); } } }   // L9.3
+      if (this.coord.i !== 0) { const oc = FREE.ownerCoordOf(this.coord); if (oc && this.ownDeadCk === ckey(oc) && TICK - this.ownDeadAt <= 2 * 8 + K.EARLY_HOLD) { const h = this.occGet(ckey(row)); if (h >= 0 && h !== id && h !== this.ownToldHd && h !== this.ownDeadBy /* L2.9.3: never back to the head whose own word it is */) { this.ownToldHd = h; const m = newMsg('E1STATE'); m.tag = 2; m.id = id; m.coord = cc(this.coord); m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; m.ck = this.bkCk; m.nc = this.bkId; this.emit(h, m); } } }   // L9.3
       // hold E2 (and, variant B, E3 while E1 or E2 is down): a beat each 8 ticks keeps the parked pc warm and proves the edge
       if (this.u2Id >= 0 && this.u2Id !== id && TICK - this.u2BeatAt >= 8) {
         this.u2BeatAt = TICK;

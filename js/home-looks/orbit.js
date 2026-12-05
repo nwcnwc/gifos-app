@@ -109,7 +109,7 @@ body[data-hv="orbit"] .menubar .pin-head-t { color: #ffb37a; }
 body[data-hv="orbit"] #gifos-build-float { color: #fff; opacity: .6 !important; }
 body[data-hv="orbit"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .hv-orbit { background: radial-gradient(120% 90% at 50% 45%, #171a5c 0%, #0a0b2c 45%, #05061a 80%); }
-.o-sky i { position: absolute; inset: -20%; pointer-events: none;
+.o-sky i { position: absolute; top: -20%; right: -20%; bottom: -20%; left: -20%; pointer-events: none;
   background-image: radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent), radial-gradient(1px 1px at 68% 12%, #cfd6ff 50%, transparent), radial-gradient(1.4px 1.4px at 84% 62%, #fff 50%, transparent),
     radial-gradient(1px 1px at 32% 78%, #b9c2ff 50%, transparent), radial-gradient(1.2px 1.2px at 52% 42%, #fff 50%, transparent), radial-gradient(1px 1px at 8% 58%, #fff 50%, transparent);
   background-size: 23rem 19rem; opacity: .8; animation: hv-twinkle 6s ease-in-out infinite alternate; }
@@ -118,7 +118,7 @@ body[data-hv="orbit"] .menubar .brand { -webkit-text-fill-color: #fff; }
 
 /* a phone: the first screen is header + rings (the bar floats over its foot); the rails follow below */
 .hv-orbit .o-scroll { padding: 0 0 6.2rem; }
-.o-screen { height: 100cqh; display: flex; flex-direction: column; padding: 2.9rem 0 5.6rem; box-sizing: border-box; }
+.o-screen { height: 100vh; height: 100cqh; display: flex; flex-direction: column; padding: 2.9rem 0 5.6rem; box-sizing: border-box; }
 .o-top { flex: 0 0 auto; z-index: 4; align-self: center; width: min(26rem, calc(100% - 2rem)); display: flex; flex-direction: column; gap: .3rem; text-align: center; }
 .o-hello { display: flex; flex-direction: column; gap: .15rem; } .o-hello b { font-size: 1.1rem; letter-spacing: -.02em; } .o-hello span { font-size: .8rem; color: var(--h-dim); }
 .o-stage { position: relative; flex: 1 1 0; min-height: 0; container-type: size; }
@@ -157,11 +157,12 @@ body[data-hv="orbit"] .menubar .brand { -webkit-text-fill-color: #fff; }
 /* rings too close to pass each other turn together, as one sky */
 .o-lock .o-ring { animation-duration: 240s; animation-direction: normal; }
 .o-lock .o-ring .o-in { animation-duration: 240s; animation-direction: reverse; }
-@container (max-width: 619px) { .o-core .hv-av.big, .o-halo { width: clamp(3.2rem, 18cqmin, 6rem); height: clamp(3.2rem, 18cqmin, 6rem); } .hv-orbit .o-stage .hv-av { width: 2.8rem; height: 2.8rem; } .o-place-n { max-width: 4.2rem; } }
+@container (max-width: 619px) { .o-core .hv-av.big, .o-halo { width: max(3.2rem, min(18vmin, 6rem)); width: max(3.2rem, min(18cqmin, 6rem)); height: max(3.2rem, min(18vmin, 6rem)); height: max(3.2rem, min(18cqmin, 6rem)); } .hv-orbit .o-stage .hv-av { width: 2.8rem; height: 2.8rem; } .o-place-n { max-width: 4.2rem; } }
 .hv-orbit .o-core { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: .5rem; z-index: 2; }
-.o-core .hv-av.big { width: clamp(4.6rem, 22cqmin, 7rem); height: clamp(4.6rem, 22cqmin, 7rem); box-shadow: 0 0 0 .25rem rgba(124,244,255,.35), 0 0 3rem rgba(124,244,255,.5); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.o-core .hv-av.big { width: max(4.6rem, min(22vmin, 7rem)); width: max(4.6rem, min(22cqmin, 7rem)); height: max(4.6rem, min(22vmin, 7rem)); height: max(4.6rem, min(22cqmin, 7rem)); box-shadow: 0 0 0 .25rem rgba(124,244,255,.35), 0 0 3rem rgba(124,244,255,.5); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
 .o-core:hover .hv-av.big { transform: scale(1.06); } .o-core:active .hv-av.big { transform: scale(.94); }
-.o-halo { position: absolute; left: 50%; top: 0; width: clamp(4.6rem, 22cqmin, 7rem); aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); border: 2px solid rgba(124,244,255,.6); animation: hv-halo 2.8s ease-out infinite; pointer-events: none; }
+.o-halo { position: absolute; left: 50%; top: 0; width: max(4.6rem, min(22vmin, 7rem)); width: max(4.6rem, min(22cqmin, 7rem)); aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); border: 2px solid rgba(124,244,255,.6); animation: hv-halo 2.8s ease-out infinite; pointer-events: none; }
+@supports not (aspect-ratio: 1) { .o-halo { height: max(4.6rem, min(22vmin, 7rem)); } }   /* a ring, not a bar, on an engine without aspect-ratio */
 .o-core-t { position: absolute; top: 100%; margin-top: -.9rem; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; border-radius: 99rem; font-size: .82rem; font-weight: 700; color: var(--h-on);
   background: linear-gradient(135deg, var(--h-acc), var(--h-acc2)); white-space: nowrap; }
 /* edit mode (HOMEEDIT): the edit bar takes the bottom; the look's own bar steps aside */

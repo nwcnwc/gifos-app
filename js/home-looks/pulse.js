@@ -54,7 +54,7 @@ body[data-hv="pulse"] .menubar .brand { -webkit-text-fill-color: #fff; }
 .hv-pulse .w-people .hv-callbadge { border-color: #000; }
 .p-hero { position: relative; overflow: hidden; padding: 1.4rem 1.2rem 1.2rem; border-radius: 2rem; display: flex; flex-direction: column; gap: .9rem;
   background: linear-gradient(125deg, #ff3d81, #b14dff 55%, #5b5bf0); background-size: 180% 180%; animation: hv-sheen 9s ease-in-out infinite alternate; }
-.p-hero h1 { font-size: clamp(1.7rem, 7.4cqw, 2.4rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.05; }
+.p-hero h1 { font-size: max(1.7rem, min(7.4vw, 2.4rem)); font-size: max(1.7rem, min(7.4cqw, 2.4rem)); font-weight: 900; letter-spacing: -.045em; line-height: 1.05; }
 .p-hero .hv-quiet { color: rgba(255,255,255,.85); }
 .p-hero .hv-join { background: #fff; border-color: transparent; } .p-hero .hv-join input { color: #111; } .p-hero .hv-join input::placeholder { color: #777; }
 .hv-pulse .p-hero .hv-go { background: #000; color: #fff; }

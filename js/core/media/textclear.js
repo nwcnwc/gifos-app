@@ -42,6 +42,13 @@
   else if (root.document) TC.installRuntime(root, factory);
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  // The global timings table (js/timings.js): on a page GifOS.timings, in Node the file itself. A Worker has neither and
+  // gets the page's values in each tick's opts (engine()).
+  const TIM = (function () {
+    try { if (typeof self !== 'undefined' && self.GifOS && self.GifOS.timings) return self.GifOS.timings; } catch (e) {}
+    try { if (typeof module === 'object' && module.exports && typeof require === 'function') return require('../../timings.js'); } catch (e) {}
+    return null;
+  })();
   // ======================================= THE JUDGEMENT (pure) =======================================
   // Every threshold as measured on a set of text, picture, video and adversarial frames; change them only with a new
   // measurement on such a set.
@@ -81,9 +88,12 @@
     fpTol: 7,         // cell fingerprint tolerance (levels) for "unchanged"
     needStable: 1,    // unchanged ticks needed before a passing cell is shown
     maxStrikes: 6,
-    smallSide: 2,     // SMALL PICTURES (Nathan 2026-11-26: too small to tell what it is): a still non-text patch at most this many
-    smallArea: 4,     //   cells on a side (64 px) and this many cells in all, ringed on every side by shown text or page, is shown
-    smallGap: 3,      //   as sent; no two such pictures within this many cells of each other (no mosaic of small pieces)
+    // SMALL PICTURES (Nathan 2026-11-26 / 2026-12-04: "no reason to blur areas that are so tiny"): a still patch the text
+    // tests did not pass, ringed by shown text or page, is shown as sent when it is too small to depict anything: every
+    // run of its content (rows of off-page pixels, split by smallGapRows clean page rows) is under smallPx on its short
+    // side. Touching patches are one patch first (8-connected cells), so a mosaic of tiny tiles is measured as one picture.
+    smallPx: (TIM && TIM.TEXTCLEAR_SMALL_PICTURE_PX) || 0,   // px of the analysed picture; derivation in the global timings table. 0 (no table): rule off, the patch blurs
+    smallGapRows: 2,  //   clean page rows that split two runs (one clean row can be an anti-alias or codec seam inside a picture)
     smallRing: 0.75,  //   'ringed': this share of the cells around it are shown (a cut letter at a line's end still fills in)
     sharpMin: 48,     // a text cell (not a blank page cell) holds a step of at least this between neighbouring pixels
     sliverMax: 0.12,  // CUT LETTERS: a cell beside a shown text cell whose only ink is a sliver (at most this share of it) touching
@@ -438,7 +448,7 @@
   function createState(w, h, opts) {
     const P = Object.assign({}, DEFAULTS, opts || {}), C = P.T >> 1, cols = Math.ceil(w / C), rows = Math.ceil(h / C), n = cols * rows;
     const st = { w, h, cols, rows, cell: C, P, shown: new Uint8Array(n), fpPrev: new Uint8Array(n * 16), fpSnap: new Uint8Array(n * 16),
-      stable: new Uint16Array(n), strikes: new Uint8Array(n), judged: new Uint8Array(n), small: new Uint8Array(n), bg: new Uint8Array(n * 3), ticks: 0, analysedPx: 0,
+      stable: new Uint16Array(n), strikes: new Uint8Array(n), judged: new Uint8Array(n), small: new Uint8Array(n), big: new Uint8Array(n), bg: new Uint8Array(n * 3), ticks: 0, analysedPx: 0,
       snap: new Uint8Array(n * C * C * 4), knock: new Uint8Array(w * h), cut: new Int32Array(n),
       mk: new Uint8Array(n), mkBox: new Uint8Array(n * 4), mkDark: new Uint8Array(n) };   // mk: 0 not looked at, 1 page without ink, 2 marked, 3 not page
     const snap32 = new Uint32Array(st.snap.buffer), CC = C * C, kSet = [], seen = new Uint8Array(w * h), seenSet = [];
@@ -608,20 +618,55 @@
         }
       }
     }
-    function smallPictures(newly, hidden) {
+    // TOO SMALL TO DEPICT ANYTHING: the content of the patch (its off-page pixels against the page colour of cell `page`)
+    // in runs of rows split by smallGapRows clean rows; every run is under smallPx on its short side (its rows, or the
+    // columns it spans). A text line the tests missed (a verse number, a heading word) is one short run; a photo is one
+    // run as tall as itself. A run that holds more solid blocks than text can (the text tests' THICK rule: squares of
+    // wSoft + 1 off the page, more than thickAbs) is picture; picture runs closer than smallPx are one picture, so tiles
+    // laid out with thin gutters are measured whole.
+    function tooSmall(rgba, list, page) {
+      const S = P.smallPx; if (!(S > 0)) return false;
+      const tl = P.tauLo, B = st.bg, b = page * 3; let y0 = h, y1 = -1, x0 = w, x1 = -1;
+      for (const c of list) { const x = (c % cols) * C, y = ((c / cols) | 0) * C; if (y < y0) y0 = y; if (y + C > y1) y1 = Math.min(h, y + C); if (x < x0) x0 = x; if (x + C > x1) x1 = Math.min(w, x + C); }
+      const R = y1 - y0, MW = x1 - x0, m = new Uint8Array(R * MW), lo = new Int32Array(R).fill(w), hi = new Int32Array(R).fill(-1);
+      for (const c of list) {
+        const cx0 = (c % cols) * C, cy0 = ((c / cols) | 0) * C, cx1 = Math.min(w, cx0 + C), cy1 = Math.min(h, cy0 + C);
+        for (let y = cy0; y < cy1; y++) { let q = (y * w + cx0) * 4; for (let x = cx0; x < cx1; x++, q += 4) {
+          let d = rgba[q] - B[b]; if (d < 0) d = -d; let e = rgba[q + 1] - B[b + 1]; if (e < 0) e = -e; if (e > d) d = e; e = rgba[q + 2] - B[b + 2]; if (e < 0) e = -e; if (e > d) d = e;
+          if (d > tl) { const r = y - y0; m[r * MW + x - x0] = 1; if (x < lo[r]) lo[r] = x; if (x > hi[r]) hi[r] = x; } } }
+      }
+      const runs = []; let cur = null, gap = 0;   // run: [first row, last row, left, right]
+      for (let r = 0; r < R; r++) {
+        if (hi[r] < 0) { if (cur && ++gap >= P.smallGapRows) cur = null; continue; }
+        if (!cur) { cur = [r, r, lo[r], hi[r]]; runs.push(cur); }
+        gap = 0; cur[1] = r; if (lo[r] < cur[2]) cur[2] = lo[r]; if (hi[r] > cur[3]) cur[3] = hi[r];
+      }
+      const scratch = new Uint8Array(R * MW);
+      const solid = (u) => solidSquares(m.subarray(u[0] * MW, (u[1] + 1) * MW), MW, u[1] - u[0] + 1, 1, P.wSoft + 1, scratch) > P.thickAbs;
+      for (let i = 0; i < runs.length; i++) {
+        const u = runs[i].slice();
+        if (solid(u)) for (let k = i + 1; k < runs.length && runs[k][0] - u[1] - 1 < S && solid(runs[k]); k++, i++) { const v = runs[k]; u[1] = v[1]; if (v[2] < u[2]) u[2] = v[2]; if (v[3] > u[3]) u[3] = v[3]; }
+        if (Math.min(u[1] - u[0] + 1, u[3] - u[2] + 1) >= S) return false;
+      }
+      return true;
+    }
+    // moved: the cells that moved this tick. A patch measured too big stays so (its pixels are not read again) until a cell
+    // in it or beside it moves, is shown or is hidden.
+    function smallPictures(rgba, newly, hidden, moved) {
       // a small picture whose ring is no longer shown text goes back to blur (it may now be part of something bigger)
       for (const list of comps((c) => st.small[c] && st.shown[c])) if (!ringed(list)) for (const c of list) { st.shown[c] = 0; st.small[c] = 0; hidden.push(c); }
       for (let c = 0; c < n; c++) if (st.small[c] && !st.shown[c]) st.small[c] = 0;
+      const touched = new Uint8Array(n), near = (c) => { const cx = c % cols, cy = (c / cols) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < cols && y < rows) touched[y * cols + x] = 1; } };
+      for (let c = 0; c < n; c++) if (moved[c]) near(c);
+      for (const c of newly) near(c); for (const c of hidden) near(c);
+      for (let c = 0; c < n; c++) if (touched[c]) st.big[c] = 0;
       for (const list of comps((c) => !st.shown[c] && st.judged[c] && st.stable[c] >= P.needStable)) {
-        let x0 = cols, y0 = rows, x1 = -1, y1 = -1;
-        for (const c of list) { const x = c % cols, y = (c / cols) | 0; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
-        if (x1 - x0 + 1 > P.smallSide || y1 - y0 + 1 > P.smallSide || list.length > P.smallArea || !ringed(list)) continue;
-        let near = false;
-        for (let y = Math.max(0, y0 - P.smallGap); y <= Math.min(rows - 1, y1 + P.smallGap) && !near; y++) for (let x = Math.max(0, x0 - P.smallGap); x <= Math.min(cols - 1, x1 + P.smallGap); x++) if (st.small[y * cols + x]) { near = true; break; }
-        if (near) continue;
+        if (list.some((c) => touched[c])) for (const c of list) st.big[c] = 0;
+        if (!ringed(list) || list.some((c) => st.big[c])) continue;
         // (its page colour is the shown text's around it: the whole-letter rule reads a small picture's ink against it)
         let page = -1; for (const c of list) { const cx = c % cols, cy = (c / cols) | 0; for (let dy = -1; dy <= 1 && page < 0; dy++) for (let dx = -1; dx <= 1; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= cols || y >= rows) continue; const k = y * cols + x; if (st.shown[k] && !st.small[k]) { page = k; break; } } if (page >= 0) break; }
         if (page < 0) continue;
+        if (!tooSmall(rgba, list, page)) { for (const c of list) st.big[c] = 1; continue; }
         for (const c of list) { st.shown[c] = 1; st.small[c] = 1; st.bg.set(st.bg.subarray(page * 3, page * 3 + 3), c * 3); st.fpSnap.set(fp.subarray(c * 16, c * 16 + 16), c * 16); newly.push(c); }
       }
     }
@@ -683,10 +728,10 @@
       fingerprints(rgba);
       if (rgba.byteOffset & 3) rgba = new Uint8Array(rgba);   // (a copy aligned to 4 bytes; a page's or a Worker's frame is aligned already)
       const u32 = new Uint32Array(rgba.buffer, rgba.byteOffset, w * h);
-      let dirty = false; const cand = new Uint8Array(n), hidden = [], unmark = [];
+      let dirty = false; const cand = new Uint8Array(n), movedC = new Uint8Array(n), hidden = [], unmark = [];
       for (let c = 0; c < n; c++) {
         const moved = st.ticks === 0 || differs(fp, st.fpPrev, c);
-        if (moved) { st.stable[c] = 0; st.judged[c] = 0; if (st.mk[c]) { if (st.mk[c] === 2 && !st.shown[c]) unmark.push(c); st.mk[c] = 0; } } else if (st.stable[c] < 65535) st.stable[c]++;
+        if (moved) { movedC[c] = 1; st.stable[c] = 0; st.judged[c] = 0; if (st.mk[c]) { if (st.mk[c] === 2 && !st.shown[c]) unmark.push(c); st.mk[c] = 0; } } else if (st.stable[c] < 65535) st.stable[c]++;
         if (st.shown[c] && (differs(fp, st.fpSnap, c) || stale(u32, c))) { st.shown[c] = 0; st.small[c] = 0; hidden.push(c);
           // A change the fingerprint did not see (a letter-sized edit, or a video codec sharpening a still picture): the
           // cell did not move, so it earns no strike and no wait; it is judged again on this very frame and shown from
@@ -699,7 +744,7 @@
       const regs = dirty ? regionsOf(cand, cols, rows, w, h, P) : [];
       if (dirty && budgetPx >= 0) { let a = 0; for (const r of regs) a += r.w * r.h; if (a > budgetPx) { dirty = false; deferred = true; } }
       if (dirty) { // analyse only where some cell could newly clear; a static, already shown frame costs fingerprints only
-        const done = new Uint8Array(n), a0 = clock();
+        const done = new Uint8Array(n), a0 = clock(); let blank = []; const bbg = new Map();
         for (const r of regs) {
           const whole = r.w === w && r.h === h, src = whole ? rgba : crop(rgba, w, r);
           const A = analyze(src, r.w, r.h, P); regions++; px += r.w * r.h;
@@ -713,12 +758,31 @@
             if (A.clear[a] && !soft) {
               st.shown[c] = 1; st.fpSnap.set(fp.subarray(c * 16, c * 16 + 16), c * 16); newly.push(c);
               st.bg[c * 3] = A.par[a * 8]; st.bg[c * 3 + 1] = A.par[a * 8 + 1]; st.bg[c * 3 + 2] = A.par[a * 8 + 2];
-            }
+            } else if (A.kind[a] === 2) { blank.push(c); bbg.set(c, [A.par[a * 8], A.par[a * 8 + 1], A.par[a * 8 + 2]]); }
           }
+        }
+        // THE PAGE AROUND SHOWN TEXT SHOWS (the blankReach rule across a region's edge): a region is analysed alone, so
+        // empty page whose text lies outside it (shown already) found no text to reach from and stayed blurred for as
+        // long as the page held still (a picture that left a page). Blank cells (no ink at all) also reach from cells
+        // already shown (not small pictures) with the same background, as far as blankReach, as on a whole-frame look.
+        for (let it = 0; it < P.blankReach && blank.length; it++) {
+          const add = [];
+          for (const c of blank) {
+            const cx = c % cols, cy = (c / cols) | 0; let hit = false;
+            for (let dy = -1; dy <= 1 && !hit; dy++) for (let dx = -1; dx <= 1; dx++) {
+              const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= cols || y >= rows) continue; const k = y * cols + x;
+              if (!st.shown[k] || st.small[k]) continue;
+              const g = bbg.get(c); if (Math.abs(st.bg[k * 3] - g[0]) <= P.bgJoin && Math.abs(st.bg[k * 3 + 1] - g[1]) <= P.bgJoin && Math.abs(st.bg[k * 3 + 2] - g[2]) <= P.bgJoin) { hit = true; break; }
+            }
+            if (hit) add.push(c);
+          }
+          if (!add.length) break;
+          for (const c of add) { const g = bbg.get(c); st.shown[c] = 1; st.fpSnap.set(fp.subarray(c * 16, c * 16 + 16), c * 16); newly.push(c); st.bg[c * 3] = g[0]; st.bg[c * 3 + 1] = g[1]; st.bg[c * 3 + 2] = g[2]; }
+          blank = blank.filter((c) => !st.shown[c]);
         }
         aMs = clock() - a0;
       }
-      smallPictures(newly, hidden);
+      smallPictures(rgba, newly, hidden, movedC);
       slivers(rgba, newly);
       const fresh = newly.length, isNew = new Uint8Array(n);
       for (let i = 0; i < fresh; i++) { keep(rgba, newly[i]); isNew[newly[i]] = 1; st.mk[newly[i]] = 0; }
@@ -795,7 +859,7 @@
     // ONE ANALYSIS STREAM: its overlay canvas (at the analysed size: the vetted cells, transparent elsewhere), its
     // tick and its budget. run(src, sw, sh, capLong) analyses one frame of src when the tick is due.
     function engine() {
-      const eng = { id: ++engN, w: 0, h: 0, step: 0, gaveUp: false, busy: false, next: 0, aNext: 0, cost: 0, aCost: 0, tCost: 0, overA: 0, overT: 0, overN: 0, stepAt: 0, upWait: 0, ticks: 0, analysed: 0, deferred: 0, shownN: 0, lastMs: 0, gen: 0, ver: 0, opts: null };
+      const eng = { id: ++engN, w: 0, h: 0, step: 0, gaveUp: false, busy: false, next: 0, aNext: 0, cost: 0, aCost: 0, tCost: 0, overA: 0, overT: 0, overN: 0, stepAt: 0, upWait: 0, ticks: 0, analysed: 0, deferred: 0, shownN: 0, lastMs: 0, gen: 0, ver: 0, opts: T.TEXTCLEAR_SMALL_PICTURE_PX ? { smallPx: T.TEXTCLEAR_SMALL_PICTURE_PX } : null };   // (a Worker has no timings table: the page hands it what the judgement reads from it)
       eng.ov = W.document.createElement('canvas'); eng.ov.width = eng.ov.height = 1;
       eng.ovx = eng.ov.getContext('2d');
       eng.grab = W.document.createElement('canvas');
@@ -944,6 +1008,7 @@
         if (!views.has(v) && !v.__tcOv) return;
         views.delete(v); v.classList.remove('tcx');
         if (v.__tcOv) { try { v.__tcOv.remove(); } catch (e) {} v.__tcOv = null; }
+        if (!loopT) loopT = W.setTimeout(loop);   // the next turn: an engine whose last view went is stopped
         return;
       }
       if (!views.has(v)) { views.add(v); v.classList.add('tcx'); }
@@ -952,7 +1017,11 @@
     }
     function trackOf(v) { const s = v.srcObject; const t = s && typeof s.getVideoTracks === 'function' ? s.getVideoTracks()[0] : null; return t && t.readyState !== 'ended' ? t : null; }
     // Draw an engine's overlay over one video element, where its picture lies (object-fit), at the element's size.
+    // Only a video that still wears the overlay, by its own track's engine: an analysis that answers after view(v, false)
+    // (a Blur for all, a blur level without text) or after the track changed must not draw text over the full blur.
     function paintView(v, eng) {
+      if (!views.has(v)) { if (v.__tcOv) { try { v.__tcOv.remove(); } catch (e) {} v.__tcOv = null; } return; }
+      if (!eng || engineOf(v) !== eng) return;
       const cv = overlayOf(v);
       const bw = v.offsetWidth, bh = v.offsetHeight, vw = v.videoWidth, vh = v.videoHeight;
       let vis = 'visible'; try { vis = W.getComputedStyle(v).visibility; } catch (e) {}

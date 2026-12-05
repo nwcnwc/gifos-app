@@ -586,6 +586,18 @@
     l167Stand(rival, rivalBorn) { if (!(this.f.fabricDoors()) || rival < 0 || rival === this.id || rivalBorn < 0 || this.rmBornAt < 0) return false; return placeBefore(this.id, this.rmBornAt, rival, rivalBorn); },
     // C++: mesh.cpp:Seat::claimBorn
     claimBorn(m) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, m.ck); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
+    // C++: mesh.cpp:Seat::memberLate   (L16.7.2: a cell's holder stands against a claimant only while my member law reads it live)
+    // L2.9.1 / L2.9.2: my record that cell k went empty (empty in my view, my own goodbye / memo / drop record or a confirmed
+    // loss, any age, my ear open): the record's seat, -1 for none named, or undefined for no record (C++: cellGoneRec).
+    cellGoneRec(k) { if (this.occGet(k) >= 0 || this.earShut()) return undefined;
+      if (this.memo.has(k)) return this.memo.get(k).id;
+      if (this.byeAt.has(k)) return this.byeId.has(k) ? this.byeId.get(k) : -1;
+      if (this.l115Gone.has(k)) return this.l115Gone.get(k).id;
+      return this.translostConfirmed(k) ? -1 : undefined; },
+    // L2.9.2 the head's word: my E1 is down because my owner cell went empty by my own record: hard on my E1STATE / PONG to my row.
+    l292Word(m) { if (!this.e1Dn || !this.hasCoord || this.coord.pc === 0 || this.coord.i !== 0) return; const oc = this.ownerCoord(); if (!oc) return; const ok = ckey(oc); const who = this.cellGoneRec(ok); if (who === undefined) return; m.hard = true; m.oCk = ok; m.owner = who; },
+    l292Take(m) { if (!m.hard || !this.hasCoord || this.coord.pc === 0 || this.coord.i === 0) return; const oc = this.ownerCoord(); if (!oc || ckey(oc) !== m.oCk) return; const o = this.occGet(m.oCk); if (o >= 0 && o !== m.owner) return; this.ownDeadAt = this.TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadBy = m.id; /* L2.9.3: the head whose own word this is */ this.ownDeadSeen = o; this.trace('L2.9.2-TAKE', this.id, this.coord, 'from=%d owner=%d', m.id, m.owner); },
+    memberLate(x) { const p = this.mSt.get(x); return p !== undefined && p !== MS_LIVE; },
     // C++: mesh.cpp:Seat::holdsCell
     holdsCell(k, win) {
       const o = this.occ.get(k); if (o === undefined || o < 0 || this.translost.has(k)) return false;

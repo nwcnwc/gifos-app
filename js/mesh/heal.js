@@ -749,6 +749,16 @@
       const nb = [{ k: m.ck, v: m.id }]; this.doMove(old, -1, nb, -1, -1, -1);
     },
 
+    // C++: mesh_heal.inc:Seat::l1151Home   (L11.5.1: a filler the rook judged out of the cell it filled steps back to the cell it left, if my view holds it free)
+    l1151Home(rival) {
+      if (!this.hasCoord || this.state !== 3 || this.moving || this.l115Ck !== ckey(this.coord) || !this.l115Old || this.l115At < 0 || this.TICK - this.l115At > K.RELAY_TTL) return false;
+      if (this.occGet(this.l115Old) >= 0) return false;
+      const old = unck(this.l115Old); const here = ckey(this.coord); this.trace('L11.5.1-HOME', this.id, this.coord, 'rival=%d to=%s', rival, FREE.coordStr(old));
+      this.l115X = -1; this.l115Ck = 0; const nb = []; if (rival >= 0 && rival !== this.id) nb.push({ k: here, v: rival });
+      this.doMove(old, -1, nb, -1, -1, -1);
+      return this.moving;
+    },
+
     // C++: mesh_heal.inc:Seat::moveEvidence
     moveEvidence(m) {
       if (m.t === 'PONG') return m.tag !== 7 && this.linkIs(m, m.id >= 0 ? m.id : m.lk);
@@ -1209,7 +1219,8 @@
       if (this.l14Up >= 0 && this.l1412Below(this.l14Up)) { this.trace('L14.12', this.id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; if (this.f.fabricLinkState(this.id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = this.id; u.tag = 5; this.emit(was, u); } }
       const id = this.id; const TICK = this.TICK;
       let anc = this.l14Branch(); let cut = anc !== null; const anc50 = cut ? null : this.l50NoLink(); const bare = anc50 !== null; if (bare) { anc = anc50; cut = true; }   // L50.5
-      if (!cut) { this.l14UpFirst = -1; if (this.l14Up >= 0 && (TICK - this.l14UpAt >= K.LEASE_T || this.f.fabricLinkState(id, this.l14Up) === LS_CLOSED)) { this.trace('L14-DOWN', id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; this.l14Failed.clear(); this.l14Refused.clear(); if (this.f.fabricLinkState(id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = id; u.tag = 5; this.emit(was, u); } } return; }   // L14.9: the uplink I let go is asked closed on the spot, marked as a released uplink (tag 5): the head served it on my word alone and would otherwise hold the pc through L22's settle and ask, ten ticks past the lease
+      if (cut) this.l14BackAt = -1; else if (this.l14Up >= 0 && this.l14BackAt < 0) this.l14BackAt = TICK;   // L14.14: past its lease the uplink stands until a link of mine has beaten since my anchor came back (D6c's clock)
+      if (!cut) { this.l14UpFirst = -1; if (this.l14Up >= 0 && ((TICK - this.l14UpAt >= K.LEASE_T && this.lkAnyAt >= this.l14BackAt) || this.f.fabricLinkState(id, this.l14Up) === LS_CLOSED)) { this.trace('L14-DOWN', id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; this.l14Failed.clear(); this.l14Refused.clear(); if (this.f.fabricLinkState(id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = id; u.tag = 5; this.emit(was, u); } } return; }   // L14.9: the uplink I let go is asked closed on the spot, marked as a released uplink (tag 5): the head served it on my word alone and would otherwise hold the pc through L22's settle and ask, ten ticks past the lease
       if (this.l14Up >= 0) { const ls = this.f.fabricLinkState(id, this.l14Up); if (ls === LS_OPEN) return; if (this.l14Dialling()) return; this.l14Failed.set(this.l14Up, TICK | 0); this.l14Refused.delete(this.l14Up); this.trace('L14-FAIL', id, anc, 'to=%d ls=%d', this.l14Up, ls); this.l14Up = -1; }
       let any = this.l13Mass() || bare; if (!any) { for (const b of this.byeIds.values()) if (TICK - b <= K.LEASE_T) { any = true; break; } for (const t of this.l13DownAt) if (TICK - t <= K.LEASE_T) { any = true; break; } if (TICK - this.lastAck >= 40 || this.l14PcCut()) any = true; }
       let ancBye = -1; { const ab = this.byeAt.get(ckey(anc)); if (ab !== undefined && TICK - ab <= K.LEASE_T && this.occGet(ckey(anc)) < 0) { any = true; ancBye = ab; } }

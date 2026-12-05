@@ -295,7 +295,7 @@
 
   /* Sheets: a sticky header (title + Close) and a sticky footer (the actions); only the middle scrolls. A bottom sheet on
      a phone, a centred card on a wide screen. */
-  .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet-back { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet-back > .sheet { background: var(--card); color: var(--text); width: 100%; max-width: 520px; max-height: 88vh; max-height: 88dvh;
     border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 -8px 40px rgba(0,0,0,.4); }
   .sheet header, .sheet footer { flex: none; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); }

@@ -105,7 +105,7 @@
   // WIRE SKEW (SUB.11, 0.9.27). Dig.ppl (the names beside a door's count) is a field no 0.9.26 page knows, and it has no
   // place inside a field they read: an entry more in Dig.doors is a door to them (their SUB.3 would miss it when it left).
   // So the names leave the frame: toWire takes Dig.ppl out of every digest and the envelope carries them beside f
-  // (`pp`: { <digest key>: [[door, id, f, id, f, ...], ...] }, digs by index; f (SUB.11.1): the person's status byte, 1 muted, 2 camera off, 4 hand raised, 8 bot), a part of the envelope an older page never
+  // (`pp`: { <digest key>: [[door, id, f, id, f, ...], ...] }, digs by index; f (SUB.11.1): the person's status byte, 1 muted, 2 camera off, 4 hand raised, 8 bot, 16 its host role claim), a part of the envelope an older page never
   // reads; fromWire(f, pp) puts them back, so the seat's Msg and the sim keep Dig.ppl. Like the display digest `pd`
   // they are outside f and its signature (coreOf leaves them out): a page that does not know them verifies the same
   // core. An older page in the path sends its fold on without names: the far side shows the count and "and N more".
@@ -115,7 +115,7 @@
     let pp = null;
     const take = (d, key) => {
       if (!d || d.ppl === undefined) return; const by = new Map();
-      for (const e of d.ppl) { if (!e) continue; let a = by.get(e.k); if (!a) by.set(e.k, a = [e.k]); a.push(e.id, (e.f | 0) & 15); }
+      for (const e of d.ppl) { if (!e) continue; let a = by.get(e.k); if (!a) by.set(e.k, a = [e.k]); a.push(e.id, (e.f | 0) & 31); }
       delete d.ppl; if (by.size) (pp = pp || {})[key] = Array.from(by.values());
     };
     for (const k of DIG_KEYS) take(o[k], k);
@@ -125,7 +125,7 @@
   function pplIn(o, pp) {
     const put = (d, key) => {
       const v = pp[key]; if (!d || !Array.isArray(v) || v.length > PP_MAX) return; const out = [];
-      for (const a of v) { if (!Array.isArray(a) || a.length < 3 || a.length > 129 || !(a.length & 1) || !a.every(Number.isFinite)) return; for (let i = 1; i < a.length; i += 2) out.push({ id: a[i], k: a[0], f: (a[i + 1] | 0) & 15 }); }   // pairs: a name and its status byte
+      for (const a of v) { if (!Array.isArray(a) || a.length < 3 || a.length > 129 || !(a.length & 1) || !a.every(Number.isFinite)) return; for (let i = 1; i < a.length; i += 2) out.push({ id: a[i], k: a[0], f: (a[i + 1] | 0) & 31 }); }   // pairs: a name and its status byte
       if (out.length) d.ppl = out;
     };
     for (const k of DIG_KEYS) put(o[k], k);
@@ -669,7 +669,7 @@
       const k = String(via);
       if (m.rh && direct === true && f.t === 'LEAVE' && f.bye && !f.rel) {
         // Its channel's close can reach the seat before the mark clears its signature: a close read as hard would heal over the cell. Its own word about its own seat, on its own channel.
-        if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relMark.set(f.id, raw.TICK);
+        if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relWord(f.id);   // the seat's reload word at once: the cell is held, the member is gone until it is back (the count drops with the tile)
         armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; ingest(g, via, direct); });
         return true;
       }
@@ -1475,7 +1475,7 @@
       roomDigest() { return layer ? layer.roomDigest() : null; },
       // ROOMS JOINED BY RELAYED CONNECTIONS. sub: my door's number (0: the first room). door(): { sr, sg } for a door
       // other than the first (sg: the grant handed to subGo, or null), else null. subGo(r, sg): the answer to the page's
-      // ask (opts.sub.ask): my door is r. With r my own door and a grant: a fresh grant for it, and I register again. meetingCount(): the people in the whole meeting, null while unknown.
+      // ask (opts.sub.ask): my door is r. With r my own door and a grant: a fresh grant for it, and I register again. people(): the one head count and the people named beside it (js/mesh/page/layer.js), null while unknown.
       // knownSub(r): room r's people are in my count. standbyCands(): see js/mesh/page/layer.js.
       get sub() { return raw ? raw.sr : 0; },
       door() { return raw && raw.sr > 0 ? { sr: raw.sr, sg: subGrant } : null; },
@@ -1496,10 +1496,11 @@
       // relay said that door is empty: room r is gone. My seat leaves it and joins the meeting again at the first door, as
       // any joiner does (true when it left).
       subGone(r) { if (stopped || !penv || !raw || raw.sr !== r) return false; const left = penv.subGone(r); if (left) subGrant = null; return left; },
-      meetingCount() { return layer ? layer.meetingCount() : null; },
+      people() { return layer ? layer.people() : null; },   // M.6: the one head count and the people named beside it
       meetingFar() { return layer ? layer.meetingFar() : 0; },
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
+      hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
       beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
@@ -1633,7 +1634,6 @@
       // reload: the page may be coming back with this identity (L3.11). Its plain goodbye goes first, for the far end to hold.
       // None pre-signed for what I would say now: then it is a plain leave, or a closed tab would hold its cell for a whole lease.
       byeIsHeld(pid) { return byeHeld.has(String(pid)); },
-      byesHeld() { return byeHeld.size; },   // pages gone whose cell is held: no face, no head in the count
       leave(reload, final) { if (final) reload = false; else if (reload && !sendHeldByes()) reload = false; try { if (raw) { if (penv && penv.leave) penv.leave(!!reload); else raw.leave(!!reload); } } catch (e) {} try { if (sock) sendRaw({ t: 'unlist' }); } catch (e) {} node.stop(); },   // goodbye to the peers, then off the greeter list, then the socket closes: no greeter-gone for a page leaving in order
       // Transport events from the page's pc/dc callbacks and watchdogs (env.js maps hard/quiet and debounces).
       remeasure() { netWordChanged(); /* L4.1.1: the page env's tick reads the verdict itself (js/mesh/page/env.js tick: nat, cnat, l411Verdict), so a verdict that lands after the join is acted on at the next tick; nothing to do here */ },   // a network verdict that lands after the join (seat.join reads it once)

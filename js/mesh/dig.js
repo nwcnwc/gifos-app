@@ -150,13 +150,20 @@
   // SUB.11.1: a name entry's byte is its person's own status: 1 muted, 2 camera off, 4 hand raised, 8 bot (its own declaration). The seat stamps its own
   // entry (pplOwnF); the byte folds, crosses and ages with the name. A person named twice in one fold shows every mark
   // either report holds until the older one ages out.
-  const PPL_F = 15;
+  const PPL_F = 31;
+  // C++: mesh.cpp:PPL_ROLE, mesh.cpp:pplOrd
+  // LAW H.1: bit 16 of a name entry is its person's own role claim (a host). A claimant is named first in every cut of the
+  // list (door, claimant first, id: a total order, so the cut stays exact at every level), so a host is named at every room
+  // size and across every pipe. The claim is only a claim: the page checks the signed proof that rides beside the name.
+  const PPL_ROLE = 16;
   function pplN(ppl, k) { let n = 0; for (const e of ppl) if (e.k === k) n++; return n; }
-  const pplLess = (a, b) => (a.k !== b.k ? a.k < b.k : a.id < b.id);
+  const pplLess = (a, b) => { if (a.k !== b.k) return a.k < b.k; const ra = (a.f & PPL_ROLE) !== 0, rb = (b.f & PPL_ROLE) !== 0; if (ra !== rb) return ra; return a.id < b.id; };
   // C++: mesh.cpp:pplTrim
   // Sorted by (door, id); cut to each door's bound: min(K_NAMED, its count). Changes the array in place.
   function pplTrim(ppl, doors, seats) {
     if (!ppl.length) return;
+    for (const e of ppl) if (e.k < 0) e.k = -1;
+    for (let i = 0; i < ppl.length; i++) for (let j = i + 1; j < ppl.length;) { if (ppl[j].k === ppl[i].k && ppl[j].id === ppl[i].id) { ppl[i].f |= ppl[j].f; ppl.splice(j, 1); } else j++; }   // one entry a person and door (H.1: a claim told once ranks it)
     ppl.sort(byLess(pplLess));
     const out = []; let cur = -2, n = 0, cap = 0;
     for (const e of ppl) {
@@ -299,7 +306,7 @@
 
   const api = Object.freeze({
     K_HAND, K_STAGE, K_APP, K_VOTE, STAGE_CAP, TALK_ON, TALK_HOLD, K_TALK,
-    newDig, newKStmt, cloneLE, cloneVE, cloneKStmt, cloneDRow, cloneDig, cloneDigE, digBarPop, digSeats, digFar, digPop, doorsAdd, K_NAMED, PPL_F, doorsK, pplN, pplTrim, pplFold, digLeasedIn, leEq, veEq, byLess,
+    newDig, newKStmt, cloneLE, cloneVE, cloneKStmt, cloneDRow, cloneDig, cloneDigE, digBarPop, digSeats, digFar, digPop, doorsAdd, K_NAMED, PPL_F, PPL_ROLE, doorsK, pplN, pplTrim, pplFold, digLeasedIn, leEq, veEq, byLess,
     leAsc, leDesc, talkCls, talkLess, talkMerge, veOrd, listMerge, kOrd, kickAdd, kSigOk, kListAdd, kListUnion,
     kDerive, voteAdd, digFoldHeld, digFold, digTrim, digListHash, digSig, listHolds, votesHold,
   });
