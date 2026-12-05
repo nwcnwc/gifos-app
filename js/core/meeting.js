@@ -5395,16 +5395,23 @@
     // the list can never disagree. A label (G2): seating, healing and consent never read it; the vote bar past one section is
     // its accepted residual (healing-laws G2), and the quality rung only shapes this page's own senders.
     // testPeople: QA fixtures only (presentPeers, markJoinedForTest, seedTestMember): people a test page puts on the grid
-    // without a mesh, counted while their pair stands. A real meeting never writes it.
+    // without a mesh, counted while their pair stands. A real meeting never writes it. (memberRows / memberState: LAW M below.)
     const testPeople = new Set();
     const NO_PEOPLE = Object.freeze({ n: 1, ids: Object.freeze([]), more: 0, part: false, deep: false, near: 1 });
+    // The member state the Core reads (LAW M, step 3) is the Seat's rows, and for a member the Seat holds no row (a page beyond
+    // a relayed connection before the room fold names it, a page whose door is not mine yet) its own status while it is fresh
+    // (memberState). Those members are people here too: they join the named, and the fold's count stays the floor.
     function peopleNow() {
       let p = null;
       try { p = meshNode && typeof meshNode.people === 'function' ? meshNode.people() : null; } catch (e) { p = null; }
       if (!p) p = NO_PEOPLE;
-      if (!testPeople.size) return p;
-      const ids = p.ids.slice(); for (const id of testPeople) if (id !== myId && peers.has(id) && !ids.includes(id)) ids.push(id);   // while its pair stands
-      return { n: 1 + ids.length + p.more, ids, more: p.more, part: p.part, deep: p.deep, near: p.near + (ids.length - p.ids.length) };
+      let ids = null;
+      const add = (id) => { if (!id || id === myId) return; if (!ids) ids = p.ids.slice(); if (!ids.includes(id)) ids.push(id); };
+      for (const pid of statusOf.keys()) if (!memberRows.has(pid) && memberState(pid) !== 'gone') add(pid);   // no Seat row: its fresh status
+      for (const id of testPeople) if (peers.has(id)) add(id);   // while its pair stands
+      if (!ids) return p;
+      const extra = ids.length - p.ids.length, n = Math.max(p.n, 1 + ids.length);
+      return { n, ids, more: n - 1 - ids.length, part: p.part, deep: p.deep, near: p.near + extra };
     }
     function headCount() { return peopleNow().n; }
     // The decisions (am I alone, is this room small) read the first-hand part of the same read: the fold's count is a label
