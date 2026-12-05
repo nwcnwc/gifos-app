@@ -57,7 +57,8 @@
   // GifOS's 3% (Nathan's 97/3, docs/payments.md). On PayPal the WORKER applies
   // it (platform_fees) — the client never computes fiat fees. On x402 the
   // split is built here, because the broker constructs the payment.
-  const FEE_BPS = 300n;
+  // An engine with no BigInt (Safari before 14) still loads this file; every amount needs BigInt, so money calls fail there.
+  const FEE_BPS = typeof BigInt === 'function' ? BigInt(300) : null;
   // Where the x402 fee lands: GifOS's treasury, the same value as
   // gifos-base-net.js FEE_ADDRESS (EIP-55 form).
   const TREASURY = '0xBB6Ee87BBFF5F7AB6E8Fb4f38Fe6fE69B500b2d0';
@@ -143,28 +144,28 @@
   // API has one unit space. PayPal can only move whole cents, so that rail
   // demands amount % 10000 == 0 — refused per rail, never rounded: rounding
   // money silently is how a display and a charge come to disagree.
-  const CENT = 10000n;
+  const CENT = typeof BigInt === 'function' ? BigInt(10000) : null;
   function fmtUsd(units) {
     const n = BigInt(units);
     const cents = n / CENT, sub = n % CENT;
-    const d = cents / 100n, c = cents % 100n;
+    const d = cents / BigInt(100), c = cents % BigInt(100);
     let out = '$' + d + '.' + String(c).padStart(2, '0');
-    if (sub !== 0n) out += ' (+' + sub + ' millionths)';
+    if (sub !== BigInt(0)) out += ' (+' + sub + ' millionths)';
     return out;
   }
-  const wholeCents = (units) => BigInt(units) % CENT === 0n;
-  const MPP_MIN = 50n * CENT;   // Stripe's card minimum, $0.50, in base units
+  const wholeCents = (units) => BigInt(units) % CENT === BigInt(0);
+  const MPP_MIN = typeof BigInt === 'function' ? BigInt(50) * CENT : null;   // Stripe's card minimum, $0.50, in base units
   // Exact USDC, six decimals, for the transfer rail — the buyer must send
   // EXACTLY this, dust and all, so nothing here may round or trim.
   function fmtUsdcExact(units) {
     const n = BigInt(units);
-    return (n / 1000000n) + '.' + String(n % 1000000n).padStart(6, '0');
+    return (n / BigInt(1000000)) + '.' + String(n % BigInt(1000000)).padStart(6, '0');
   }
   // A leg's amount for the approval words: whole cents as "$0.15", a 3% of
   // an odd amount to the millionth ("$0.0303"), never rounded.
   function fmtLeg(units) {
     const n = BigInt(units);
-    return n % CENT === 0n ? fmtUsd(n) : '$' + fmtUsdcExact(n).replace(/0+$/, '');
+    return n % CENT === BigInt(0) ? fmtUsd(n) : '$' + fmtUsdcExact(n).replace(/0+$/, '');
   }
 
   // ---- the x402 split: ONE rule for the sheet's words and the transfers ------
@@ -176,8 +177,8 @@
   // The wallet is asked fee-first (signOrder), the order the Worker settles.
   function x402Split(payTo, amount) {
     const treasury = treasuryAddress();
-    const fee = String(payTo).toLowerCase() === treasury.toLowerCase() ? 0n : (BigInt(amount) * FEE_BPS) / 10000n;
-    return { fee, rest: BigInt(amount) - fee, treasury, signOrder: fee > 0n ? [1, 0] : [0] };
+    const fee = String(payTo).toLowerCase() === treasury.toLowerCase() ? BigInt(0) : (BigInt(amount) * FEE_BPS) / BigInt(10000);
+    return { fee, rest: BigInt(amount) - fee, treasury, signOrder: fee > BigInt(0) ? [1, 0] : [0] };
   }
   // What the person reads BEFORE the wallet opens. The payee is the sheet's
   // payingTo: the verified signing identity, never a word the app chose.
@@ -186,7 +187,7 @@
     if (!addr) return '';
     const sp = x402Split(addr, amount);
     const payee = String(sheetData.payingTo || '');
-    return sp.fee > 0n
+    return sp.fee > BigInt(0)
       ? trPay('charge.approvals.two', 'Two approvals in your wallet: 1) {fee} GifOS fee (3%), 2) {rest} to {payee} (the creator). Your wallet will show “GifOS” as the site asking for both.', { fee: fmtLeg(sp.fee), rest: fmtLeg(sp.rest), payee })
       : trPay('charge.approvals.one', 'One approval in your wallet: {amount} to {payee}. Your wallet will show “GifOS” as the site asking.', { amount: fmtLeg(sp.rest), payee });
   }
@@ -415,7 +416,7 @@
         '<div id="gp-main">' +
         '<div style="background:#0e0e17;border:1px solid #23233a;border-radius:.6rem;padding:.8rem .9rem;margin-bottom:.9rem">' +
           '<div style="display:flex;justify-content:space-between;gap:.6rem"><span style="color:#9a9ab5">Amount</span><b id="gp-amt-show">' + esc(fmtUsd(sheetData.amount)) + '</b></div>' +
-          (sheetData.editable ? '<div style="margin:.5rem 0 0"><input id="gp-amt" type="number" min="0.01" step="0.01" value="' + esc((Number(BigInt(sheetData.amount) / 10000n) / 100).toFixed(2)) + '" style="width:100%;box-sizing:border-box;background:#14141f;border:1px solid #2a2a3f;border-radius:.4rem;color:#e8e8f4;padding:.45rem .6rem;font:inherit"><div style="color:#9a9ab5;font-size:.78rem;margin-top:.25rem">You choose the amount — this is a tip.</div></div>' : '') +
+          (sheetData.editable ? '<div style="margin:.5rem 0 0"><input id="gp-amt" type="number" min="0.01" step="0.01" value="' + esc((Number(BigInt(sheetData.amount) / BigInt(10000)) / 100).toFixed(2)) + '" style="width:100%;box-sizing:border-box;background:#14141f;border:1px solid #2a2a3f;border-radius:.4rem;color:#e8e8f4;padding:.45rem .6rem;font:inherit"><div style="color:#9a9ab5;font-size:.78rem;margin-top:.25rem">You choose the amount — this is a tip.</div></div>' : '') +
           '<div style="display:flex;justify-content:space-between;gap:.6rem;margin-top:.45rem"><span style="color:#9a9ab5">Paying</span><span><b>' + esc(sheetData.payingTo) + '</b> <span style="color:#7ddb91">✓ verified</span></span></div>' +
           (sheetData.unlocks ? '<div style="display:flex;justify-content:space-between;gap:.6rem;margin-top:.45rem"><span style="color:#9a9ab5">Unlocks</span><span>' + esc(sheetData.sku) + ' (on this computer)</span></div>' : '') +
           (sheetNote(sheetData) ? '<div style="color:#9a9ab5;font-size:.78rem;margin-top:.55rem">' + esc(sheetNote(sheetData)) + '</div>' : '') +
@@ -457,8 +458,8 @@
         // 100 cents by rounding, and what the human typed is what is charged.
         const m = /^\s*(\d{1,7})(?:[.,](\d{1,2}))?\s*$/.exec(String(box.querySelector('#gp-amt').value || ''));
         if (!m) return null;
-        const cents = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0'));
-        if (cents <= 0n) return null;
+        const cents = BigInt(m[1]) * BigInt(100) + BigInt((m[2] || '').padEnd(2, '0'));
+        if (cents <= BigInt(0)) return null;
         return cents * CENT; // whole cents, exactly
       };
       const done = (result) => { bg.remove(); resolve(result); };
@@ -504,7 +505,7 @@
       };
       const topUp = box.querySelector('#gp-topup');
       if (topUp && GifOS.onramp) topUp.onclick = () => { try { GifOS.onramp.showTopUp(); } catch (e) {} };
-      const usdcLabel = (amt) => (amt % CENT === 0n ? fmtUsd(amt).slice(1) : fmtUsdcExact(amt)) + ' USDC';
+      const usdcLabel = (amt) => (amt % CENT === BigInt(0) ? fmtUsd(amt).slice(1) : fmtUsdcExact(amt)) + ' USDC';
       let usdcAmt = null;
       const showView = (usdc) => {
         if (usdcView) usdcView.style.display = usdc ? 'block' : 'none';
@@ -819,7 +820,7 @@
       const transfers = [
         { to: signed.to, amount: String(sp.rest), asset, network },
       ];
-      if (sp.fee > 0n) transfers.push({ to: sp.treasury, amount: String(sp.fee), asset, network });
+      if (sp.fee > BigInt(0)) transfers.push({ to: sp.treasury, amount: String(sp.fee), asset, network });
       // The human authenticates HERE: one EIP-3009 signature per leg, the fee
       // leg asked FIRST (the order the Worker settles in); the payloads come
       // back in transfers order, which is the order the Worker reads.
@@ -1170,7 +1171,7 @@
     // An edited (tip) amount still honors the app's ceiling — the human can
     // lower or raise a SUGGESTION, never outspend the app's own cap.
     const cap = BigInt(maxAmountFor(scope));
-    if (choice.amount <= 0n) throw new Error(GifOS.charge.DECLINED);
+    if (choice.amount <= BigInt(0)) throw new Error(GifOS.charge.DECLINED);
     if (choice.amount > cap) throw new Error('that amount is over this app’s ceiling (' + fmtUsd(cap) + ')');
     sheetData.amount = String(choice.amount);
 

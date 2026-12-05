@@ -277,7 +277,7 @@
           "since": "2019-03",
           "why": "es6-baseline",
           "confidence": "conservative",
-          "note": "CONSERVATIVE, AND THE ONE WE CANNOT RUN. Same correction as the desktop Safari row: iOS 12.2 was requirement arithmetic off globalThis, which is not a requirement, and no iOS Safari has been run by us. Only a real iPhone can settle this row."
+          "note": "CONSERVATIVE, AND THE ONE WE CANNOT RUN. Same correction as the desktop Safari row: iOS 12.2 was requirement arithmetic off globalThis, which is not a requirement, and no iOS Safari has been run by us. Only a real iPhone can settle this row. MEASURED 2026-12-05 on iOS 12.5.8 (Safari 12.1.2, a real iPad mini 2): it joins a meeting, links to the other seat and plays its moving picture; the number stays until an iOS 12.2 device is run."
         },
         "cast": {
           "state": "supported",
@@ -288,9 +288,12 @@
           "note": "CONSERVATIVE, AND THE ONE WE CANNOT RUN. Same correction as the desktop Safari row: iOS 12.2 was requirement arithmetic off globalThis, which is not a requirement, and no iOS Safari has been run by us. Only a real iPhone can settle this row."
         },
         "desktop": {
-          "state": "unknown",
-          "min": null,
-          "confidence": "unmeasured"
+          "state": "supported",
+          "min": "12.5",
+          "since": "2020-12",
+          "why": "es6-baseline",
+          "confidence": "measured",
+          "note": "MEASURED 2026-12-05 on a real iPad mini 2, iOS 12.5.8 (Safari 12.1.2): the Home Screen draws every look, and the Home Screen, App Store, subscription, library, rooms and welcome pages load with no script error. That is the oldest iOS we have; older ones have not been run. The site is kept readable to this engine on every change (scripts at its language level, stylesheets without the newer CSS it drops)."
         }
       }
     },

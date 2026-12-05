@@ -128,7 +128,7 @@
     for (const sku of Object.keys(p)) {
       if (!sku || sku.length > MAX_SKU || !/^[\w.\-:]+$/.test(sku) || sku in Object.prototype) throw new Error('manifest.pay.prices names a sku that is not a short plain identifier');
       const v = p[sku];
-      if (typeof v !== 'string' || !/^[0-9]+$/.test(v) || BigInt(v) <= 0n) throw new Error('manifest.pay.prices["' + sku + '"] must be a positive decimal integer string of base units ($1 = "1000000")');
+      if (typeof v !== 'string' || !/^[0-9]+$/.test(v) || BigInt(v) <= BigInt(0)) throw new Error('manifest.pay.prices["' + sku + '"] must be a positive decimal integer string of base units ($1 = "1000000")');
       out[sku] = v;
     }
     return out;
@@ -260,11 +260,11 @@
       throw new Error('amount must be a decimal integer string of base units (no floats on money)');
     }
     const amount = BigInt(r.amount);
-    if (amount <= 0n) throw new Error('amount must be positive');
+    if (amount <= BigInt(0)) throw new Error('amount must be positive');
     // A sku is sold at the author's SIGNED price, or not at all.
     if (out.sku) priceFor(p.prices, out.sku, r.amount);
     const cap = BigInt(p.maxAmount || 0);
-    if (cap <= 0n) throw new Error(tr('charge.error.noCeiling', 'no spending ceiling is set for this app — nothing may be charged'));
+    if (cap <= BigInt(0)) throw new Error(tr('charge.error.noCeiling', 'no spending ceiling is set for this app — nothing may be charged'));
     if (amount > cap) throw new Error(tr('charge.error.overCeiling', 'this app asked for {amount} but its ceiling is {ceiling}', { amount: fmtUsdUnits(amount), ceiling: fmtUsdUnits(cap) }));
     out.amount = amount;
 
@@ -347,12 +347,13 @@
   // after an agent's purchase (/receipt/file), and a file that opened one
   // way and not the other would be a bug nobody could see. Pure: returns
   // the files map and the label; the caller packs it with GifOS.gif.encode.
-  const CENT_UNITS = 10000n;
+  // An engine with no BigInt (Safari before 14) still loads this file; every amount needs BigInt, so money calls fail there.
+  const CENT_UNITS = typeof BigInt === 'function' ? BigInt(10000) : null;
   function fmtUsdUnits(units) {
     const n = BigInt(units);
     const cents = n / CENT_UNITS, sub = n % CENT_UNITS;
-    let out = '$' + (cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
-    if (sub !== 0n) out += ' (+' + sub + ' millionths)';
+    let out = '$' + (cents / BigInt(100)) + '.' + String(cents % BigInt(100)).padStart(2, '0');
+    if (sub !== BigInt(0)) out += ' (+' + sub + ' millionths)';
     return out;
   }
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -385,7 +386,7 @@
   // the Worker's "creatorTx,feeTx" string (pay/src/core.js settle: txs[i]
   // is leg i, author first) is matched by the 97/3 rule against its amount
   // and payee; a string that does not fit the rule stays unlabeled.
-  const RECEIPT_FEE_BPS = 300n;
+  const RECEIPT_FEE_BPS = typeof BigInt === 'function' ? BigInt(300) : null;
   const isTxHash = (h) => /^0x[0-9a-fA-F]{64}$/.test(String(h || ''));
   function receiptLegs(receipt, feeAddress) {
     const r = receipt || {};
@@ -404,9 +405,9 @@
     if (!ids.every(isTxHash) || !/^[0-9]+$/.test(String(r.amount || ''))) return plain;
     const amount = BigInt(r.amount);
     const toFee = !!feeAddress && String(r.payee || '').toLowerCase() === String(feeAddress).toLowerCase();
-    const fee = r.rail === 'transfer' || r.feeCollected === false || toFee ? 0n : (amount * RECEIPT_FEE_BPS) / 10000n;
-    if (fee === 0n && ids.length === 1) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount), tx: ids[0] }] };
-    if (fee > 0n && ids.length === 2) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount - fee), tx: ids[0] }, { role: 'fee', amount: String(fee), tx: ids[1] }] };
+    const fee = r.rail === 'transfer' || r.feeCollected === false || toFee ? BigInt(0) : (amount * RECEIPT_FEE_BPS) / BigInt(10000);
+    if (fee === BigInt(0) && ids.length === 1) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount), tx: ids[0] }] };
+    if (fee > BigInt(0) && ids.length === 2) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount - fee), tx: ids[0] }, { role: 'fee', amount: String(fee), tx: ids[1] }] };
     return plain;
   }
 

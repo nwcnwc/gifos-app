@@ -217,7 +217,7 @@
      the theme's full text colour (not white, which vanishes on light themes
      whose accent is a pale pastel). */
   .tabs button.on { border-color: var(--accent, #7b5cff); color: var(--text, #fff);
-    background: color-mix(in srgb, var(--accent, #7b5cff) 16%, transparent); }
+    background: transparent; background: color-mix(in srgb, var(--accent, #7b5cff) 16%, transparent); }
   .pane { display: none; } .pane.on { display: block; }
   button.act { padding: .7rem 1.3rem; border-radius: .6rem; border: 1px solid var(--accent, #7b5cff);
     background: var(--accent, #7b5cff); color: var(--onaccent, #fff); cursor: pointer; font: inherit; font-weight: 600; margin-top: .8rem; }
@@ -226,7 +226,7 @@
   .box { background: var(--surface, #14141f); border: 1px solid var(--border, #2a2a3f); border-radius: .6rem; padding: .8rem; margin: .7rem 0; }
   .box code, code { font-family: ui-monospace, monospace; color: var(--accent, #7b5cff); word-break: break-all; }
   .msg { margin-top: .8rem; font-size: .9rem; }
-  .msg.ok { color: color-mix(in srgb, #34c759 60%, var(--text, #e0e0f0)); } .msg.err { color: color-mix(in srgb, #ff6b6b 62%, var(--text, #e0e0f0)); }
+  .msg.ok { color: #34c759; color: color-mix(in srgb, #34c759 60%, var(--text, #e0e0f0)); } .msg.err { color: #ff6b6b; color: color-mix(in srgb, #ff6b6b 62%, var(--text, #e0e0f0)); }
   .step { color: var(--accent, #7b5cff); font-weight: 700; }
   a { color: var(--accent, #7b5cff); }
   .foot { margin-top: 2.5rem; font-size: .82rem; color: var(--muted, #667); }
