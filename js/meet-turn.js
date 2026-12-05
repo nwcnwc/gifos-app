@@ -87,6 +87,14 @@
   // grid (TURN_FREE_WINDOW_S), so every free grant of a window says renewAfter = the next window's first second: renewing
   // there, every page of every meeting would ask the Worker (and its relay for vouches) in the same second. A grant with no
   // stretch (the paid pool: renewAfter leaves exactly RENEW_KEEP) renews at renewAfter, as before.
+  // rand is the LINK's phase (linkPhase), not a draw per end: both ends' free grants share the grid's expiry, so with one
+  // phase they renew in the same second and one fresh vouch from each end serves both asks (a vouch lives TURN_VOUCH_LIFE).
+  // linkPhase(id) → a number in [0,1) both ends of a link derive alike from its id (FNV-1a): where in the window it renews.
+  function linkPhase(id) {
+    let h = 2166136261; const t = String(id);
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return (h >>> 0) / 4294967296;
+  }
   function renewInMs(g, rand) {
     const at = g.renewAfter * 1000, room = g.ttl * 1000 - RENEW_KEEP_MS - at;
     const r = typeof rand === 'number' && rand >= 0 && rand < 1 ? rand : 0;
@@ -174,6 +182,7 @@
     const setTimer = o.setTimer || ((fn, ms) => setTimeout(fn, ms));
     const clearTimer = o.clearTimer || ((h) => clearTimeout(h));
     const random = o.random || Math.random;
+    const phase = o.phase || random;   // where in its window a renewal falls (createLinks: the link's own phase)
     const onChange = o.onChange || (() => {});
     let started = false, stopped = false, inFlight = false;
     let grant = null;          // { iceServers, issuedAt, renewAt, expiresAt, pool }
@@ -203,7 +212,7 @@
         failures = 0; refusal = null;
         const t = now();
         const had = !!grant;
-        grant = { iceServers: g.iceServers, issuedAt: t, renewAt: t + renewInMs(g, random()), expiresAt: t + g.ttl * 1000, pool: g.pool || pool, web: g.web || [] };
+        grant = { iceServers: g.iceServers, issuedAt: t, renewAt: t + renewInMs(g, phase()), expiresAt: t + g.ttl * 1000, pool: g.pool || pool, web: g.web || [] };
         everHad = true;
         schedule(grant.renewAt - t);
         if (tExpire != null) clearTimer(tExpire);
@@ -685,7 +694,7 @@
     const mySubFor = (L) => (L.opener ? (L.own != null ? L.own : Number(L.l.slice(1))) : (io.sub ? io.sub() : 0));
     function askMine(L) { if (!L.farDev || L.direct) return; if (io.sub && io.sub() !== mySubFor(L)) return; L.vAskAt = io.now(); io.askVouch(L.farDev, L.l); }
     function credFor(L, pool) {
-      return createCredentials({ ask: io.ask, room: io.sid(), pool, now: io.now, setTimer: io.setTimer, clearTimer: io.clearTimer,
+      return createCredentials({ ask: io.ask, room: io.sid(), pool, now: io.now, setTimer: io.setTimer, clearTimer: io.clearTimer, phase: () => linkPhase(L.id),
         extra: () => {
           if (!fresh(L)) {   // the ask waits (the client retries) for both ends' fresh vouches, each made now
             if ((!L.mine || !usableAt(L.mine.e)) && io.now() - L.vAskAt > RESEND_MS) askMine(L);
@@ -2024,7 +2033,7 @@
     dtxSdp, rzPack, rzOpen, linkBudget,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
-    retryDelayMs, renewInMs, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
+    retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
     vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, subsPresent, createLinks,
   };
   GifOS.meetTurn = api;
