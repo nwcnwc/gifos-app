@@ -1991,11 +1991,14 @@
       return true;
     }
     micGrantInit();   // at page start: the proof reads the away time before this page changes it
-    // BACK IN SIGHT, A PHONE OPENS ITS MICROPHONE AFRESH. A phone call (or another app taking the audio) while the page is
-    // out of sight leaves Android Chrome's capture silenced, or ended, for as long as it stays open, and leaves the meeting's
-    // sound on the call route (the earpiece, at call volume). Neither a mute toggle nor a second capture clears it: only
-    // closing the capture does. So a page that comes back holding a microphone closes it and opens a new one, with the mute
-    // as it was; a muted one is then let go as usual (micLetGo), and the sound plays as media on the speaker.
+    // BACK IN SIGHT AFTER A PHONE CALL, A PHONE OPENS ITS MICROPHONE AFRESH. A phone call (or another app taking the audio)
+    // while the page is out of sight leaves Android Chrome's capture silenced, or ended, for as long as it stays open, and
+    // leaves the meeting's sound on the call route (the earpiece, at call volume). Neither a mute toggle nor a second capture
+    // clears it: only closing the capture does. So a page that comes back holding such a microphone closes it and opens a new
+    // one, with the mute as it was; a muted one is then let go as usual (micLetGo), and the sound plays as media on the speaker.
+    // Closing and opening a capture moves the phone out of its call mode and back, and Chrome re-creates the meeting's playback
+    // each time: the meeting goes quiet for a second or two. So only a capture the time away silenced or ended is reopened
+    // (micBackInSight); coming back from the float or another app with a working microphone changes nothing.
     function micReopen() {
       if (!micLetsGo() || !__C.localStream || __C.micGrabbing || micOpening) return false;
       const t = __C.localStream.getAudioTracks()[0];
@@ -2019,7 +2022,52 @@
       }, GifOS.timings.MIC_REOPEN_GAP_MS);
       return true;
     }
-    if (micLetsGo()) document.addEventListener('visibilitychange', () => { if (!document.hidden) micReopen(); });
+    // Is this held capture silenced? Android hands a capture it silenced all-zero samples for as long as it stays open; a
+    // working microphone always carries the room's noise floor, so its samples are never all exactly zero over a window. Read
+    // through a clone switched on (the person's own track may be muted), on the meeting context, over the last
+    // MIC_SILENT_WIN_MS; nothing leaves the page and the clone is stopped at once. true: silenced or ended; false: it hears;
+    // null: this page cannot tell (no running context, or its clock did not cover the window).
+    function captureSilenced(t) {
+      if (!t) return Promise.resolve(null);
+      if (t.readyState !== 'live') return Promise.resolve(true);
+      let ctx = null; try { ctx = (0, /*()*/__C.ensureAc)(); } catch (e) { ctx = null; }
+      if (!ctx || ctx.state === 'closed' || typeof t.clone !== 'function') return Promise.resolve(null);
+      if (ctx.state !== 'running') { try { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+      let c = null, src = null, an = null;
+      try {
+        c = t.clone(); c.enabled = true;
+        src = ctx.createMediaStreamSource(new MediaStream([c]));
+        an = ctx.createAnalyser(); an.fftSize = 16384;   // the window, in samples: 0.34 s at 48 kHz, 0.37 s at 44.1 kHz
+        src.connect(an);
+      } catch (e) { try { if (c) c.stop(); } catch (x) {} return Promise.resolve(null); }
+      const t0 = ctx.currentTime;
+      return new Promise((done) => setTimeout(() => {
+        let out = null;
+        try {
+          if (ctx.currentTime - t0 >= an.fftSize / ctx.sampleRate) {
+            const buf = new Float32Array(an.fftSize); an.getFloatTimeDomainData(buf);
+            out = true; for (let i = 0; i < buf.length; i++) if (buf[i] !== 0) { out = false; break; }
+          }
+        } catch (e) { out = null; }
+        try { src.disconnect(); } catch (e) {}
+        try { c.stop(); } catch (e) {}
+        done(out);
+      }, GifOS.timings.MIC_SILENT_WIN_MS));
+    }
+    // Shown again: reopen only a capture the time away silenced or ended. A window the context's clock did not cover (it was
+    // still starting again) is read once more; a page that still cannot tell keeps its microphone: the meeting's sound goes first.
+    function micBackInSight(again) {
+      if (!micLetsGo() || !__C.localStream || __C.micGrabbing || micOpening || document.hidden) return;
+      const t = __C.localStream.getAudioTracks()[0];
+      if (!t || isQuietMic(t)) return;
+      captureSilenced(t).then((silenced) => {
+        if (__C.clog) (0, /*()*/__C.clog)('mic-back', 'silenced=' + silenced, 'track=' + String(t.id).slice(0, 6));
+        if (document.hidden || !__C.localStream || __C.localStream.getAudioTracks()[0] !== t) return;
+        if (silenced === null && !again) { micBackInSight(true); return; }
+        if (silenced === true) micReopen();
+      });
+    }
+    if (micLetsGo()) document.addEventListener('visibilitychange', () => { if (!document.hidden) micBackInSight(); });
     function setMicMode(mode, force) {
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (!__C.localStream) return;
