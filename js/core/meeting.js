@@ -18626,7 +18626,7 @@
     function setRowDeaf(pid) { rowDeaf = pid == null ? null : { pid }; }
     yield 2222;
     // L49: the mix's sound is not arriving. A live head still sends picture bytes, so heard:feed must not clear this out.
-    let rowMixDeaf = false;
+    var rowMixDeaf = false;
     yield 2224;
     // A carrier whose target just moved up to its row's head cell keeps handing it the row's product (L28 at both ends), so the
     // new head's view does not go dark between the carried copy and the direct one.
@@ -18660,7 +18660,8 @@
     // vtalkSeen: fresh talk flags by talker. rowSdHold: row -> the deaf head (L49.3). rowSdDead: the listener's counts per row.
     // rowSdSt: per row, the listener's own marks ('arm', 'el', the carried copy's last loud sample, the last reading).
     const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map();
-    let rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixFull = false;
+    // var: a plan or an acting-head reading made before this step runs reads them unset (at rest), as planMeasures.
+    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixFull = false;
     // WHAT THE PLANE IS ASKED TO MEASURE NOW, as data: x1 (the heir: my head's own copy of the row mix, while it is that), and
     // for a Section-1 head every other row q: the copy it plays (rx: does its sound arrive), that copy's level when it is a
     // carried one (lv), and the row head's own pipe (head). The plane answers { x1, rows: [[q, { rx, lv, renew, head }]] }:
@@ -18711,9 +18712,11 @@
     // heir acts for the row); ship, the carrier my own mic rides to while a pull is open ('ra'); hold, the rows whose mix a
     // Section-1 head holds deaf (it plays a carried copy). At rest: { deaf: null, ship: null, hold: [] }.
     function rowMixSlot() {
-      const via = rowMixOpen() ? rowMixViaPeek() : null, hold = [];
-      for (const q of rowSdHold.keys()) if (rowMixHold(q)) hold.push(q);
-      return { deaf: rowDeaf ? String(rowDeaf.pid) : null, ship: via ? String(via) : null, hold: hold.sort((a, b) => a - b) };
+      try {
+        const via = rowMixOpen() ? rowMixViaPeek() : null, hold = [];
+        for (const q of rowSdHold.keys()) if (rowMixHold(q)) hold.push(q);
+        return { deaf: rowDeaf ? String(rowDeaf.pid) : null, ship: via ? String(via) : null, hold: hold.sort((a, b) => a - b) };
+      } catch (e) { return { deaf: null, ship: null, hold: [] }; }   // a plan made before the seat's helpers exist: at rest
     }
     yield 2238;
     function rowMixFresh(row, pc) {
