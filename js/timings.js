@@ -433,6 +433,7 @@
     XV_RETRY_MS: 30000,   // ms
     XV_SENSE_DIFF: 10,   // count
     XV_SENSE_MS: 250,   // ms
+    XV_STALL_MS: 30000,   // ms
     XV_STRONG: 0.7,   // ratio
     holdMs: 2500,   // ms
     tickMs: 500,   // ms
