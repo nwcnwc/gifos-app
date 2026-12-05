@@ -2241,12 +2241,12 @@
     const bcViewerBeat = () => BROADCAST && !amAdmin && !stageIds().includes(myId);
     // ...and wherever my section is not the room: I am deep, or a seat sits below Section 1 (deepInView). A deep
     // seat's status never reaches the far side of a TURN cut first-hand, at any size (a 4 + 4 room at C=3 is under C²).
+    let roleSigW = null;   // my signed host statement (refreshRoleSig), null while I am no host
     const foldIsRoom = () => roomPastSection() || (BROADCAST && !!roomDig()) || (!!roomDig() && deepInView());
     const digLists = () => (foldIsRoom() ? roomDig() : null);
     const stSeen = (st) => (st ? (st.rx || st.at || 0) : 0); // when a status was said, on MY clock (takeStatus)
     let gossipAgeMs = 0; // set while a relayed gossip message is being handled
     const chatHereSince = Date.now(); // this page's arrival; a gossip line held longer than this was said before we got here
-    let admBeatAt = 0; // my last room-wide admin presence beat
     const freshSt = (id) => { const st = statusOf.get(id); return !!st && Date.now() - stSeen(st) <= 15000; };
     const digStageEntry = (id) => { const d = digLists(); return d ? d.stage.find((e) => e.id === id) || null : null; };
     // ---- rows from COORDS (no more roster arithmetic, no deacons) ----------
@@ -2596,17 +2596,6 @@
       // floods nothing (Q79): nobody shows a viewer's tile, what the room needs from a viewer rides the fold, and a flood made
       // every seat of the section, the host's included, pass on every viewer's beat.
       if (!(scoped && bcViewerBeat())) fanOut(sectionBeat(payload), null, { scope: 'section', ephemeral: true });
-      // AN ADMIN IS PRESENT FOR THE WHOLE ROOM. Its status is its section's like
-      // anyone's; what the room needs is the SIGNED proof that an admin is here
-      // (takeMod credits presence from the signature, whoever carries it). That
-      // rides a room-wide beat of its own — ephemeral, so it is never re-fanned
-      // or replayed — every other heartbeat: three chances inside the 30 s
-      // presence window. A CHANGE to the table still floods at once (modFlood).
-      // A small room joined to another by a TURN pipe (deepInView) is past one section too: its statuses stop at the pipe.
-      if (scoped && hasAdminRoom() && amAdmin && (roomPastSection() || deepInView()) && Date.now() - admBeatAt >= 7500) {
-        admBeatAt = Date.now();
-        fanOut({ kind: 'mod', mod: modTable, modw: gossipModW() }, null, { ephemeral: true });
-      }
       if (digestMode()) pushLeaf();
       updateTile('me');
     }
@@ -2622,6 +2611,7 @@
         app: a ? (a.ts || 0) : 0,
         ad: a ? { s: a.s, k: a.k, relay: a.relay, name: a.name, mesh: !!a.mesh, pk: a.pk, ts: a.ts, byName: a.byName, audio: !!a.audio } : null,
         muted: !!leafSt.muted, camOff: !!leafSt.camOff, bot: !!myStatus.bot,   // SUB.11.1: what my status beat says, for the people my beat does not reach
+        host: !!(amAdmin && roleSigW && hasAdminRoom()), r: amAdmin && hasAdminRoom() ? roleSigW : null,   // my host role: the claim on my own name in the room's fold, and the signed statement that proves it
         away: !!myStatus.away, talk: !!leafTalk, vup: myStatus.vup || [], vdn: myStatus.vdn || [], vab: myStatus.vab || [] });
       if (typeof meshNode.setRefuses === 'function') meshNode.setRefuses(!consents(myStatus));
     }
@@ -3412,13 +3402,10 @@
         memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
       }
     }
-    // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). A host beyond
-    // my pipe or section has a row through the fold that counts the room (LAW M.5, why 'named') while the fold names everyone it counts;
-    // no row (a door past K_NAMED, an older page) is no verdict: only its newest signed claim speaks for it (admCredit).
     // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
     // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
-    // and the fold's own lists speak for it. Its gone row is a death all the same (rowGone, memberDeaths).
-    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
+    // and the fold's own lists speak for it. Its gone row is a death all the same (memberDeaths).
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -4096,7 +4083,7 @@
       (0, /*()*/__V.showClosedDialog)();
     }
     // One path whether the admin never came or has left: `admins` is adminsNow(),
-    // built from the signed proofs this page has seen (admSeen), not from the
+    // the proven hosts the mesh holds live or late, not from the
     // relay's roster. The status beat runs this too, so a member with no relay
     // socket still arms it. amAdmin ⇒ I'm in `admins` ⇒ never counts against me.
     function adminWatch() {
@@ -11009,14 +10996,6 @@
       occVanish.delete(pid);
       if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); forgetConns(pid); delete rosterNames[pid]; delete ipsOf[pid]; delete devOf[pid];
       pidFirstSeen.delete(pid); meshRxByPid.delete(pid); tlFiredPid.delete(pid); speakingOf.delete(pid);
-      // A probe-confirmed departure is ABSENCE EVIDENCE (2026-07-29): without
-      // this, a departed admin stayed "present" until the 30s admSeen decay,
-      // so the host-absence grace could not even START for half a minute — a
-      // room full of guests stared at a dead stage for 40s before the
-      // countdown appeared. D5 confirms in ~7s; a wrong verdict costs one
-      // countdown flash after the 10s grace, and the admin's next verified
-      // frame re-proves presence and clears it.
-      admSeen.delete(pid);
       // THE TABLE HOLDS THE ROOM, NOT ITS HISTORY. The mod table rides every
       // heartbeat of every carrier, so an entry per person ever moderated made
       // the beat grow for the life of the room (it had no delete site at all).
@@ -11107,7 +11086,6 @@
         if (now - at <= 60000) continue;
         if (silent && now - (meshGoneNamedAt.get(pid) || at) <= 60000) continue;
         meshGone.delete(pid); meshGoneTick.delete(pid); meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid);
-        { const t = admTombTs.get(pid); if (t !== undefined) { admTombTs.delete(pid); const p = admTs.get(pid); if (p === undefined || t > p) admTs.set(pid, t); } }   // HOSTGONE: a claim signed before the death and refused under the tombstone stays spent
       }
     }
     function departSweep(s) {
@@ -12210,7 +12188,7 @@
       if (s && s.occ) for (const v of s.occ.values()) {
         const id = String(v);
         if (!v || id === String(myId) || id === String(from || '') || out.includes(id)) continue;
-        if (typeof admSeen !== 'undefined' && admSeen.has(id)) continue;   // an admin keeps the room through the change
+        if (Array.isArray(admins) && admins.includes(id)) continue;   // an admin keeps the room through the change
         out.push(id);
       }
       return out.slice(0, 64);
@@ -12735,36 +12713,62 @@
     // stamp is gone, and K never leaves this device (the old scheme put K
     // itself in the socket URL).
     let admKeys = null;              // { priv, pub, pubB64, verifier } — set on sign-in / load
-    // PRESENCE IS A NEW SIGNATURE (HOSTGONE). Every member re-gossips the admin's signed table on every beat, so the arrival of a
-    // copy proves nothing about the signer: a host killed with no goodbye stayed "present" for the table's whole 300 s replay
-    // window at every guest whose Seat held no row for it. A claim credits presence only when it is NEWER (by its own signed ts)
-    // than every claim of that admin credited before; the signer's clock orders its own claims and is never compared with mine.
-    // The admin re-signs once a signing period (refreshModSig), so presence lasts one period and a quarter from the arrival of
-    // its newest claim, unless the Seat says that member is gone (rowGone: first-hand, or the fold that counts the room, LAW M.5).
-    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS,   // the admin's re-signing period (the freshness bucket of its signed table)
-      admSeen = new Map(), admTs = new Map(),   // pid -> when its newest claim arrived; pid -> that claim's signed ts (kept past a death verdict, at most 512)
-      admTombTs = new Map(),   // pid -> the newest claim refused under its tombstone: it becomes admTs when the tombstone expires (no proof of life came), so its replay credits nothing
-      admCredit = (o) => {
-        if (!o || !o.by) return;
-        const ts = +o.ts || 0;
-        if (!notTomb(o.by)) { const t = admTombTs.get(o.by); if (t === undefined || ts > t) { admTombTs.delete(o.by); admTombTs.set(o.by, ts); if (admTombTs.size > 512) admTombTs.delete(admTombTs.keys().next().value); } return; }
-        admTombTs.delete(o.by);   // the tombstone was lifted by a proof of life: what it refused is no evidence either way
-        const prev = admTs.get(o.by);
-        if (prev !== undefined && ts <= prev) return;   // a copy of a claim already credited, or an older one: no proof of life
-        admTs.delete(o.by); admTs.set(o.by, ts); if (admTs.size > 512) admTs.delete(admTs.keys().next().value);
-        admSeen.set(o.by, Date.now());
-      };
-    function admSeenLive(pid, seenAt, now) {
-      return now - seenAt < MOD_SIGN_MS + MOD_SIGN_MS / 4 && !rowGone(pid);   // the newest claim within one signing period and a quarter, unless the Seat says gone
+    // HOST PRESENCE IS A FACT OF THE ROOM'S OWN MEMBER LIST. A host claims its role on its own name in the room's fold (the
+    // mesh names a claimant first at every room size and across joined rooms) and its signed statement rides beside that
+    // name. This page checks the statement once (the host key signed it for this room and for that member, HOST_PROOF_MS
+    // ago at most; the host signs a new one every MOD_SIGN_MS), and from then on the host is HERE exactly while the mesh
+    // holds that member live or late. There is no presence beat and no presence clock on this page: a host that leaves,
+    // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
+    // age is the limit of what a replayed name can claim, nothing more.
+    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS,
+      roleVer = new Map(), ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
+      roleBy = new Map(),   // member -> when its newest proven statement was signed
+      roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
+      hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
+    // My own statement: signed once I am a host and have my id, and again once a signing period.
+    function refreshRoleSig() {
+      if (!admKeys || !amAdmin || !hasAdminRoom() || !myId) { if (roleSigW) { roleSigW = null; roleSig.src = ''; roleSig.p = null; try { if (digestMode()) pushLeaf(); } catch (e) {} } return null; }
+      const src = myId + '|' + admKeys.pubB64 + '|' + roomKey() + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
+      if (src === roleSig.src) return roleSig.p;
+      roleSig.src = src;
+      roleSig.p = admSigned('host', {}).then((w) => { if (src !== roleSig.src) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
+      return roleSig.p;
     }
-    const adminsNow = () => {
+    // Has host h proven its role? The first sight of a statement starts its check, and a good one stamps that member with
+    // the time it was signed. The member's newest proven statement answers, so the host stays proven while its next
+    // statement is being checked. A host newly proven joins `admins` at once, so its shared app and its orders are not a beat late.
+    const roleProven = (h, now) => {
+      const w = h && h.proof; if (!w || typeof w.sig !== 'string') return false;
+      const key = String(w.pub) + '|' + w.sig + '|' + String(w.sp);
+      const v = roleVer.get(key);
+      if (v === undefined) {
+        if (roleVer.size >= ROLE_VER_MAX) roleVer.delete(roleVer.keys().next().value);
+        roleVer.set(key, 1);
+        const pid = h.pid;
+        admVerify(w, 'host', HOST_PROOF_MS).then((o) => {
+          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) return;   // a statement proves the member it names, beside that member's name only
+          const ts = +o.ts || 0, was = roleBy.get(pid);
+          if (was === undefined || ts > was) { roleBy.delete(pid); roleBy.set(pid, ts); if (roleBy.size > ROLE_VER_MAX) roleBy.delete(roleBy.keys().next().value); }
+          const had = admins.slice(); admins = adminsNow();
+          if (admins.some((id) => !had.includes(id))) { try { adminWatch(); } catch (e) {} if (typeof reconcileApp === 'function') reconcileApp(); try { updateStatus(); } catch (e) {} }
+        }, () => {});
+      }
+      const ts = roleBy.get(h.pid);
+      return ts !== undefined && Math.abs(now - ts) <= HOST_PROOF_MS;
+    }, adminsNow = () => {
       const now = Date.now(), out = [];
-      for (const [pid, t] of admSeen) if (admSeenLive(pid, t, now)) out.push(pid);
+      let hs = null;
+      try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
+      if (Array.isArray(hs)) for (const h of hs) {
+        if (!h || h.pid == null || h.pid === myId || out.includes(h.pid)) continue;
+        if ((h.state === 'live' || h.state === 'late') && roleProven(h, now)) out.push(h.pid);
+      }
+      for (const id of hostTest) if (!out.includes(id)) out.push(id);
       if (amAdmin && myId && !out.includes(myId)) out.push(myId);
       return out;
-    }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room, and a host other than me whose signed proof (admSeen, under av or the capture key) is live and whose Seat row does not say gone
+    }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room with a proven host other than me that the mesh holds live or late
       if (!hasAdminRoom()) return false;
-      return adminsNow().some((id) => id !== myId);   // adminsNow already vetoes a host whose Seat row says gone
+      return adminsNow().some((id) => id !== myId);
     };
     // WHAT THE EMBED KNOWS (gifos.app/embed): the facts its line is judged on, so it never says "not live" before it knows.
     //   settled  the way in is done: seated, and not waiting on a relayed link (the join's own end, js/meet-progress.js), so the
@@ -12894,6 +12898,7 @@
       const fresh = capKey !== t.buyerKey;
       if (!fresh && t.exp * 1000 <= capExp) return;
       capKey = t.buyerKey; capExp = t.exp * 1000; capTk = c.tk;
+      if (fresh) { roleVer.clear(); roleBy.clear(); }   // a host statement read before this key was known is checked again under it
       let mine = false; try { mine = !EMBED && (await GifOS.meetSubs.captureKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
       if (mine && !amAdmin) { try { admKeys = await GifOS.meetSubs.captureKeys(capKey); amAdmin = true; } catch (e) {} }
       if (!mine && amAdmin) capDemote();
@@ -12936,7 +12941,7 @@
       capKey = null; capExp = 0; capTk = null; capSaidKey = null; capAcl = null; capProveSig = '';
       if (amAdmin) capDemote();
       // The room is open again: the captor's admin presence and its signed table stop counting.
-      admSeen.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
+      roleVer.clear(); roleBy.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
       capRole();
       if (hadPw) {
         // Every page clears at the same moment (the ticket's expiry, or the server's word), so nobody hands it on.
@@ -13013,16 +13018,16 @@
     let modSigW = null, modSigSrc = '', modSigP = null, modWSeen = null, modWSeenTs = 0;
     function refreshModSig() {
       // WAIT for the S4 identity: `by` (my peer id) is INSIDE the signed
-      // statement, and receivers only credit admin PRESENCE from it (admSeen).
-      // Signing before myId exists mints an unattributed table that guests
-      // verify but can't attribute — the room looks adminless for a whole
-      // 2-minute bucket. myId is part of the fingerprint so the first beat
-      // after identity arrives re-mints.
+      // statement. myId is part of the fingerprint so the first beat after
+      // identity arrives re-mints.
       if (!admKeys || !hasAdminRoom() || !myId) return;
       const src = JSON.stringify(modTable) + '|' + myId + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
       if (src === modSigSrc) return modSigP;
       modSigSrc = src;
-      modSigP = admSigned('mod', { mod: modTable }).then((w) => { modSigW = w; return w; });
+      // A table signed again is a change of its proof: past one section or a joined room it crosses once, like any change
+      // (a page that arrives there later takes the table only under a signature of the last few minutes).
+      const again = !!modSigW;
+      modSigP = admSigned('mod', { mod: modTable }).then((w) => { modSigW = w; if (again && amAdmin && (roomPastSection() || deepInView())) { try { fanOut({ kind: 'mod', mod: modTable, modw: w }, null, { ephemeral: true }); } catch (e) {} } return w; });
       return modSigP;
     }
     const gossipModW = () => (amAdmin ? modSigW : modWSeen); // non-admins re-gossip the admin's own signed table — the signature travels
@@ -13121,9 +13126,8 @@
         }
         return;
       }
-      // A beat that names the signed table its sender holds (modBeatThin). The one I verified: the admin's presence is
-      // credited below exactly as if the table had come whole. One I never saw: I ask the sender for it, on our own channel,
-      // at most once a beat period.
+      // A beat that names the signed table its sender holds (modBeatThin). The one I verified: nothing to do. One I never
+      // saw: I ask the sender for it, on our own channel, at most once a beat period.
       let named = null;
       if (!msg.modw && typeof msg.mh === 'string' && msg.mh.length === 24) {
         for (const [k, v] of modVer) { const a = k.indexOf('|'); if (k.substr(a + 1, 24) === msg.mh) { named = v; break; } }
@@ -13136,36 +13140,13 @@
       if (!msg.modw && !named) return;
       if (DEBUG_ON && window.__modDelayUntil && Date.now() < window.__modDelayUntil) return;   // DEBUG=on only: this page hears the admin's orders late (a test)
       const key = named ? '' : String(msg.modw.pub) + '|' + String(msg.modw.sig) + '|' + String(msg.modw.sp);
-      const seen = named || modVer.get(key);
-      if (seen) {
-        if (Math.abs(Date.now() - (+seen.ts || 0)) <= 300000) admCredit(seen);   // inside admVerify's window; a copy already credited proves nothing
-        return;
-      }
+      if (named || modVer.get(key)) return;   // a table already proven and merged
       admVerify(msg.modw, 'mod').then((o) => {
         if (!o || !o.mod) return;
         if (modVer.size >= MOD_VER_MAX) modVer.delete(modVer.keys().next().value);
         modVer.set(key, o);
-        // admVerify is async, so this resolves AFTER the status handler already
-        // ran reconcileApp for this tick. When it FIRST recognizes an admin,
-        // refresh the `admins` view and re-reconcile now — otherwise a guest
-        // wouldn't adopt that admin's already-shared app until a later periodic
-        // beat recomputed `admins` and a still-later status tick re-ran
-        // reconcileApp (2-3 heartbeats of an empty stage).
-        const newlyAdmin = o.by && !admins.includes(o.by);
-        // Credit presence from the SIGNED claim, not the re-gossiper — but a
-        // DEAD signer stays dead: admVerify is async, so a frame already in
-        // flight can resolve AFTER confirmGone's verdict, and crediting it at
-        // Date.now() would resurrect the admin's presence for a full 30s decay
-        // (a guest stares at a hostless room with no countdown). notTomb is
-        // the one proof-of-life law: a post-verdict status or live connection
-        // lifts the tombstone, and only then does presence credit again.
-        admCredit(o);
         if (o.ts > modWSeenTs) { modWSeen = msg.modw; modWSeenTs = o.ts; }
         mergeMod(o.mod);
-        if (newlyAdmin) {
-          admins = adminsNow();
-          if (typeof reconcileApp === 'function') reconcileApp();
-        }
       });
     }
     // The RAW device id never leaves this browser: it is only ever the input
@@ -14660,10 +14641,10 @@
       // Admin presence + the signed mod table re-derive on the beat (§9):
       // `admins` is a VIEW over signature-verified sightings, and the
       // signature re-mints when the table (or freshness bucket) changed.
-      // adminWatch rides the SAME beat: presence decays here (admSeen 30s),
+      // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -25955,7 +25936,7 @@
         try { renderFromOcc(); } catch (e) {}
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
-      embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), admSeen: Array.from(admSeen, ([pid, t]) => [String(pid).slice(0, 10), Date.now() - t]) }),   // TVVIEW: the player's hosted verdict and the presence it reads
+      embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
       hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey() }),
       debugDump: () => {
         const s = meshSeat(), c = meshCoord(), now = Date.now();
@@ -26039,7 +26020,7 @@
       // a linked, recently heard peer: the status line counts it as here
       livePeerForTest: (id, name) => { id = String(id); if (!peers.has(id)) peers.set(id, { id, dc: { readyState: 'open', label: 'test' }, testTx: [], neg: newNeg() }); const p = peers.get(id); p.connected = true; p.lastHeard = Date.now(); if (name) { p.name = name; rosterNames[id] = name; } updateStatus(); return participantCount(); },
       stageHostForTest: (id, name, stg) => { id = String(id); if (!peers.has(id)) peers.set(id, { id, connected: false, dc: { readyState: 'open', label: 'test' }, testTx: [], neg: newNeg() }); peers.get(id).name = name; rosterNames[id] = name; if (!admins.includes(id)) admins.push(id); if (!rosterIds.includes(id)) rosterIds.push(id); statusOf.set(id, { camOff: false, muted: false, stg: stg === undefined ? 1 : stg, at: Date.now(), rx: Date.now() }); (0, /*()*/__V.paintBroadcastIdent)(); return stageIds().slice(); }, // a host whose status says on stage, camera on, before any feed
-      hostPeerForTest: (id) => { id = String(id); admSeen.set(id, Date.now()); if (!admins.includes(id)) admins.push(id); updateStatus(); return admins.slice(); }, // admSeen, as a verified host frame does, so the watch count leaves them out
+      hostPeerForTest: (id) => { id = String(id); hostTest.add(id); if (!admins.includes(id)) admins.push(id); updateStatus(); return admins.slice(); }, // a test names a host, so the watch count leaves them out
       linkFramesForTest: (id) => { const p = peers.get(String(id)); return p && p.testTx ? p.testTx.slice() : null; },
       sentFramesForTest: () => sentFrames.slice(),
       // The shape of the picture that leaves (the blur canvas), and the camera's.
@@ -26425,11 +26406,11 @@
       modOn: (pid, field) => { const m = modOf(pid); return !!(m[field] && m[field].on); },
       adminsHere: () => admins.slice(),
       // Absence-chain forensics: every link from a dead admin to the visible
-      // countdown (admSeen age → confirmGone tombstone → grace timer), so a
+      // countdown (the mesh's member state of each claimed host → grace timer), so a
       // missing countdown is attributable to ONE link from the test harness.
       admState: () => ({
         admins: admins.map((x) => String(x).slice(0, 6)),
-        seen: Array.from(admSeen.entries()).map(([p, t]) => String(p).slice(0, 6) + ':' + (Date.now() - t) + 'ms'),
+        seen: (() => { try { return (meshNode.hosts() || []).map((h) => String(h.pid).slice(0, 6) + ':' + (h.state || '-') + ':' + (h.proof ? 'proof' : 'noproof')); } catch (e) { return []; } })(),
         gone: Array.from(meshGone.entries()).map(([p, t]) => String(p).slice(0, 6) + ':' + (Date.now() - t) + 'ms'),
         grace: !!admGraceT, closing: !!admTickT,
         mesh: (meshNode && meshNode.tlState) ? meshNode.tlState() : null,

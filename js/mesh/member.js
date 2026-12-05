@@ -86,7 +86,7 @@
       for (const [k, v] of this.mAt) this.mAt.set(k, v - n);
       for (const [k, v] of this.mCellAt) this.mCellAt.set(k, v - n);
       for (const [k, v] of this.mFold) this.mFold.set(k, v - n);
-      for (const [k, v] of this.mNamed) this.mNamed.set(k, v - n); for (const [k, v] of this.mDown) this.mDown.set(k, v - n); if (this.mWholeAt >= 0) this.mWholeAt -= n;
+      for (const [k, v] of this.mNamed) this.mNamed.set(k, v - n); for (const [k, v] of this.mDown) this.mDown.set(k, v - n); if (this.mWholeAt >= 0) this.mWholeAt -= n; if (this.mHostWholeAt >= 0) this.mHostWholeAt -= n;
     },
 
     // C++: mesh_member.inc:Seat::mState
@@ -114,6 +114,13 @@
         const nm = this.mNamed.get(x);
         if (nm !== undefined) {
           why = MW_NAMED;   // out of my view, known through the fold (heard first-hand or not): no word of mine
+          if (this.mSt.get(x) === MS_GONE) {   // M.5.1: a verdict stands until x is heard after it, or named by a fold I took after my own last move or thaw
+            const d = this.mDown.get(x); const g = d !== undefined ? d : -1;
+            const heardSince = h !== undefined && h > g;   // the raw stamp: a floor is no hearing
+            let mv = this.backAt; if (this.seatedAt > mv) mv = this.seatedAt; if (this.deafFloor > mv) mv = this.deafFloor;
+            const namedSince = this.mNamedNow(x) && this.TICK - mv > K.MEMBER_LIVE_T;   // the fold I carried through a move may be older than the verdict
+            if (!heardSince && !namedSince) { why = MW_SILENT; return { st: MS_GONE, why }; }
+          }
           if (h !== undefined) { let hf = h; if (this.backAt > hf) hf = this.backAt; if (this.seatedAt > hf) hf = this.seatedAt; if (this.deafFloor > hf) hf = this.deafFloor; if (this.TICK - hf <= K.MEMBER_LIVE_T) return { st: MS_LIVE, why }; }   // heard first-hand: M.3's own live
           let up = MS_LIVE; { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d <= K.LEASE_T) up = MS_LATE; }   // a silence I saw is lifted by no name: the fold may still carry x's report under its lease (L3.12), at most LEASE_T
           if (this.mNamedNow(x)) return { st: up, why };
@@ -122,7 +129,8 @@
           const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;
           if (!fresh) return { st: MS_LATE, why };   // no fresh fold: a report path can stall while x lives (L3.12)
           const dk = this.mNamedK.get(x); const door = dk !== undefined ? dk : -1;
-          if (this.mWholeAt >= 0 && (door < 0 || dig.doorsK(this.rootDig.doors, door) > 0) && this.TICK - (fl > this.mWholeAt ? fl : this.mWholeAt) > K.MEMBER_LIVE_T) { why = MW_SILENT; return { st: MS_GONE, why }; }   // the whole fold has not named x for MEMBER_LIVE_T: unreachable is gone
+          let wh = this.mWholeAt; { const nf = this.mNamedF.get(x); if (nf !== undefined && (nf & dig.PPL_ROLE)) wh = this.mHostWholeAt; }   // H.2: a claimant is judged by the fold naming every claimant it counts
+          if (wh >= 0 && (door < 0 || dig.doorsK(this.rootDig.doors, door) > 0) && this.TICK - (fl > wh ? fl : wh) > K.MEMBER_LIVE_T) { why = MW_SILENT; return { st: MS_GONE, why }; }   // the whole fold has not named x for MEMBER_LIVE_T: unreachable is gone
           why = -1; return { st: 0, why };   // a fold that is not whole says nothing about a person it does not name
         }
       }
@@ -159,6 +167,32 @@
       return true;
     },
 
+    // C++: mesh_member.inc:Seat::mFoldHostWhole
+    // H.2: the fold names every claimant it counts when, door by door, its list is as long as its bound (min(K_NAMED, the count)) and
+    // either names everyone or holds a person who claims nothing (the claimants come first, so none was cut), with no part missing.
+    mFoldHostWhole(d) {
+      if (d.at < 0 || d.part) return false;
+      const ok = (k, cnt) => { let n = 0, plain = false; for (const e of d.ppl) if (e.k === k) { n++; if (!(e.f & dig.PPL_ROLE)) plain = true; }
+        return n === Math.min(dig.K_NAMED, cnt) && (n === cnt || plain); };
+      if (!ok(-1, dig.digSeats(d))) return false;
+      for (const e of d.doors) if (e.k > 0 && !ok(e.id, e.k)) return false;
+      return true;
+    },
+
+    // C++: mesh_member.inc:Seat::hostRole
+    // H.3 the role of a member, as the Mesh contract tells it (hosts()): x's name entry carried the claim when my fold last named it,
+    // and my fold has not since named every claimant without x for MEMBER_LIVE_T (a claim taken back, or a claimant gone). Whether x
+    // is PRESENT is its member state (LAW M), read by the caller; the claim's proof is the page's to check.
+    hostRole(x) {
+      const nf = this.mNamedF.get(x); if (nf === undefined || !(nf & dig.PPL_ROLE)) return false;
+      if (this.mHostWholeAt < 0) return true;
+      const nm = this.mNamed.get(x); let fl = nm !== undefined ? nm : -1; if (this.mHostWholeAt > fl) fl = this.mHostWholeAt;
+      return this.TICK - fl <= K.MEMBER_LIVE_T;
+    },
+
+    // C++: mesh_member.inc:Seat::hosts
+    hosts() { const out = []; for (const x of this.mNamedF.keys()) if (x !== this.id && this.hostRole(x)) out.push(x); return out; },
+
     // C++: mesh_member.inc:Seat::mNamedNow
     mNamedNow(x) {
       if (this.rootDig.at < 0 || this.LT() - this.rootDig.rx > K.DIG_TTL) return false;
@@ -172,7 +206,8 @@
       if (!(this.hasCoord && this.state === 3)) return;   // M.4: my own unseat (a requeue, a lost seat) judges nobody; the states stand until my view is rebuilt
       { const fresh = this.rootDig.at >= 0 && this.LT() - this.rootDig.rx <= K.DIG_TTL;   // M.5: who my fresh room fold names, and since when it has been whole
         if (fresh && this.mFoldWhole(this.rootDig)) { if (this.mWholeAt < 0) this.mWholeAt = this.TICK; } else this.mWholeAt = -1;
-        if (fresh) for (const e of this.rootDig.ppl) if (e.id >= 0 && e.id !== this.id) { this.mNamed.set(e.id, this.TICK); this.mNamedK.set(e.id, e.k < 0 ? -1 : e.k); } }
+        if (fresh && this.mFoldHostWhole(this.rootDig)) { if (this.mHostWholeAt < 0) this.mHostWholeAt = this.TICK; } else this.mHostWholeAt = -1;   // H.2
+        if (fresh) for (const e of this.rootDig.ppl) if (e.id >= 0 && e.id !== this.id) { this.mNamed.set(e.id, this.TICK); this.mNamedK.set(e.id, e.k < 0 ? -1 : e.k); this.mNamedF.set(e.id, e.f); } }
       const at = new Map(); for (const [k, v] of this.occ) if (v >= 0 && v !== this.id && !at.has(v)) at.set(v, k);
       const xs = []; for (const x of at.keys()) xs.push(x); for (const x of this.mSt.keys()) xs.push(x); for (const x of this.mNamed.keys()) xs.push(x);
       xs.sort((a, b) => a - b);
@@ -180,7 +215,7 @@
       for (const x of uniq) {
         const inn = at.has(x); const cell = inn ? at.get(x) : 0;
         { const h = this.mHeard.get(x); if (h !== undefined && !inn && this.TICK - h > K.LEASE_T) this.mHeard.delete(x); }
-        { const nm = this.mNamed.get(x); if (nm !== undefined && !inn && this.TICK - nm > K.LEASE_T) { this.mNamed.delete(x); this.mNamedK.delete(x); } }   // M.5: forgotten a lease after the last naming
+        { const nm = this.mNamed.get(x); if (nm !== undefined && !inn && this.TICK - nm > K.LEASE_T) { this.mNamed.delete(x); this.mNamedK.delete(x); this.mNamedF.delete(x); } }   // M.5: forgotten a lease after the last naming
         { const d = this.mDown.get(x); if (d !== undefined && this.TICK - d > K.LEASE_T) this.mDown.delete(x); }
         { const w = this.mAt.get(x); if (w !== undefined && !inn && this.TICK - w > K.LEASE_T) { this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x); } }   // a word outlives the lease only while my view still names x
         if (inn) { const ck = this.mCellK.get(x); if (ck === undefined || ck !== cell) { this.mCellK.set(x, cell); this.mCellAt.set(x, this.TICK); } } else { this.mCellK.delete(x); this.mCellAt.delete(x); this.mFold.delete(x); }
