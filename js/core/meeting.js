@@ -2241,6 +2241,7 @@
     const bcViewerBeat = () => BROADCAST && !amAdmin && !stageIds().includes(myId);
     // ...and wherever my section is not the room: I am deep, or a seat sits below Section 1 (deepInView). A deep
     // seat's status never reaches the far side of a TURN cut first-hand, at any size (a 4 + 4 room at C=3 is under C²).
+    let roleSigW = null;   // my signed host statement (refreshRoleSig), null while I am no host
     const foldIsRoom = () => roomPastSection() || (BROADCAST && !!roomDig()) || (!!roomDig() && deepInView());
     const digLists = () => (foldIsRoom() ? roomDig() : null);
     const stSeen = (st) => (st ? (st.rx || st.at || 0) : 0); // when a status was said, on MY clock (takeStatus)
@@ -12701,21 +12702,22 @@
     // holds that member live or late. There is no presence beat and no presence clock on this page: a host that leaves,
     // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
     // age is the limit of what a replayed name can claim, nothing more.
-    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS;
-    const roleVer = new Map(), ROLE_VER_MAX = 64;   // a statement (pub|sig|sp) -> what it proves ({ by, ts }), null while it is checked or when it proves nothing
-    let roleSigW = null, roleSigSrc = '', roleSigP = null;
+    const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS,
+      roleVer = new Map(), ROLE_VER_MAX = 64,   // a statement (pub|sig|sp) -> what it proves ({ by, ts }), null while it is checked or when it proves nothing
+      roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
+      hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
     // My own statement: signed once I am a host and have my id, and again once a signing period.
     function refreshRoleSig() {
-      if (!admKeys || !amAdmin || !hasAdminRoom() || !myId) { if (roleSigW) { roleSigW = null; roleSigSrc = ''; roleSigP = null; try { if (digestMode()) pushLeaf(); } catch (e) {} } return null; }
+      if (!admKeys || !amAdmin || !hasAdminRoom() || !myId) { if (roleSigW) { roleSigW = null; roleSig.src = ''; roleSig.p = null; try { if (digestMode()) pushLeaf(); } catch (e) {} } return null; }
       const src = myId + '|' + admKeys.pubB64 + '|' + roomKey() + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
-      if (src === roleSigSrc) return roleSigP;
-      roleSigSrc = src;
-      roleSigP = admSigned('host', {}).then((w) => { if (src !== roleSigSrc) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
-      return roleSigP;
+      if (src === roleSig.src) return roleSig.p;
+      roleSig.src = src;
+      roleSig.p = admSigned('host', {}).then((w) => { if (src !== roleSig.src) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
+      return roleSig.p;
     }
     // Is the statement beside host h's name good now? The first sight of a statement starts its check; the answer is taken
     // on the next read. A host newly proven joins `admins` at once, so its shared app and its orders are not a beat late.
-    function roleProven(h, now) {
+    const roleProven = (h, now) => {
       const w = h && h.proof; if (!w || typeof w.sig !== 'string') return false;
       const key = String(w.pub) + '|' + w.sig + '|' + String(w.sp);
       const v = roleVer.get(key);
@@ -12731,9 +12733,7 @@
         return false;
       }
       return !!v && v.by === h.pid && Math.abs(now - v.ts) <= HOST_PROOF_MS;
-    }
-    const hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
-    const adminsNow = () => {
+    }, adminsNow = () => {
       const now = Date.now(), out = [];
       let hs = null;
       try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
