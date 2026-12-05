@@ -10490,12 +10490,13 @@
     }
     // What the meeting's beat law (meshNode.beatTargets, SUB.9.4) reads of this page: my peers, the channel to each, and
     // whether my page still holds the pair for a reason of the meeting: a link both ends name (beatsHere), a door while its
-    // knocker is outside, a joining connection (TURN.9: never its warm standby, which carries nothing), or a carry I run or ride.
+    // knocker is outside, a joining connection, or a carry I run or ride. A warm standby carries nothing (TURN.9): the mesh contract
+    // is told which pairs are one (standby) and never beats over them, whatever reason is read here.
     function beatWanted(pid) {
       if (beatsHere(pid)) return true;
       const p = peers.get(pid);
       if (p && p.boot && !meshKnows(pid)) return true;
-      if (turnHolds(pid) && !turnSb(pid)) return true;
+      if (turnHolds(pid)) return true;
       try { for (const j of relayJobs.values()) if (j.target === pid || j.requester === pid) return true; for (const r of relayVia.values()) if (r.via === pid) return true; } catch (e) {}
       return false;
     }
@@ -10505,6 +10506,7 @@
         open: (pid) => { const p = peers.get(pid); return !!(p && p.dc && p.dc.readyState === 'open'); },
         pc: (pid) => { const p = peers.get(pid); return p ? p.pc : null; },
         wanted: beatWanted,
+        standby: turnSb,
       };
     }
     // Peers the seat asked to dial (pc.ensure), for a while: the seat's dial is its reason.

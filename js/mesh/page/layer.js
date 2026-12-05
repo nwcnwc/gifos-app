@@ -559,7 +559,9 @@
     // beatTargets(io): the peers my beat goes to now. io = { peers() -> peer ids, open(peer) -> my channel to it is open,
     // pc(peer) -> the connection object it rides (a new one starts its own grace), wanted(peer) -> my page still holds the
     // pair for a reason of the meeting (a link both ends name, a door while its knocker is outside, a carry, a relayed or
-    // direct-in-place joining connection) }. A pair my page stops wanting keeps its beat for FH_UNLINK ticks of grace, as the
+    // direct-in-place joining connection), standby(peer) -> the pair is a subroom pipe's warm standby }. A standby carries
+    // no beat at either end (TURN.9, SUB.9.4), whatever reason the page has for the pair (its target end opened it from a knock).
+    // A pair my page stops wanting keeps its beat for FH_UNLINK ticks of grace, as the
     // law's want clock; a seat that is not seated wants every pair. Heard-from or not, and the same for every seat, a
     // viewer included. The returned order is io.peers() order.
     const beatWant = new Map();   // peer -> { pc, at: the seat tick it was last wanted }
@@ -574,8 +576,8 @@
         if (!w || w.pc !== pc) { w = { pc, at: t }; beatWant.set(pid, w); }   // a new connection to this peer starts its own grace
         if (!seated || io.wanted(pid)) w.at = t;
       }
-      const grace = K ? K.FH_UNLINK : 0;
-      return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
+      const grace = K ? K.FH_UNLINK : 0, sb = (p) => typeof io.standby === 'function' && !!io.standby(p);
+      return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { if (sb(p)) return false; const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
     }
 
     // ---- per tick (after the seat's tick) -------------------------------------------------------------------------
