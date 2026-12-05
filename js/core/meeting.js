@@ -3406,7 +3406,7 @@
         if (!r || r.pid == null || r.pid === myId) continue;
         const st = r.state;
         if (st !== 'live' && st !== 'late' && st !== 'gone') continue;
-        memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
+        memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at, door: Number.isInteger(r.door) ? r.door : -1 });
       }
     }
     // rowGone: a Seat row that says gone, the only thing that vetoes a signed proof of presence (an admin's verified frame). A host beyond
@@ -3415,7 +3415,12 @@
     // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
     // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
     // and the fold's own lists speak for it. Its gone row is a death all the same (rowGone, memberDeaths).
-    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
+    // SUB.9.3: OF ANOTHER ROOM ONLY A SEAT I HOLD A LINK TO SPEAKS FIRST-HAND (my pipe's end, my warm standby's: only an end's own beat
+    // crosses); the rest of that room is its fold. So a seat the fold names at another door (row.door) is held only while I hold a link
+    // to it: once my pipe sits on another seat no word of the old end can reach me, and it is the fold's like everyone else there (a
+    // device that restarted never shows beside its new self). A link whose connection is down and not yet judged still holds it
+    // ("Reconnecting"). The row itself turns only a naming window after the name left the fold: it is the fold's clock, not the tile's.
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid) && !(r.door >= 0 && (() => { try { return !turnHolds(pid); } catch (e) { return false; } })()); return memberState(pid) !== 'gone'; }, rowGone = (pid) => { const r = memberRows.get(pid); return !!(r && r.state === 'gone'); };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -9332,7 +9337,7 @@
     yield 1167;
     function restoreDoorTile(p) {
       if (!p || !doorOffGrid.has(p.id)) return;
-      if (meshGone.has(p.id) && typeof meshGoneSilent === 'object' && meshGoneSilent && meshGoneSilent.has(p.id)) return;   // a view verdict ('replaced', 'pipe-moved') lifts only on the seat's own word (notTomb)
+      if (meshGone.has(p.id) && typeof meshGoneSilent === 'object' && meshGoneSilent && meshGoneSilent.has(p.id)) return;   // a view verdict ('replaced') lifts only on the seat's own word (notTomb)
       doorOffGrid.delete(p.id);
       if (p.headless || !p.tile || p.tile.parentNode) return;
       if (typeof dropRosterTile === 'function') dropRosterTile(p.id, 'own-tile');   // one tile per member: their own replaces the held one
@@ -10995,9 +11000,9 @@
       if (!pid || pid === myId || meshGone.has(pid)) return;
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
       meshGone.set(pid, Date.now());
-      if (why !== 'd5' && why !== 'replaced' && why !== 'pipe-moved' && typeof saidGone === 'object' && saidGone && typeof saidGone.add === 'function') { saidGone.add(pid); if (saidGone.size > 512) saidGone.delete(saidGone.values().next().value); } // memberDial never re-dials these (typeof: as meshGoneSilent above)
+      if (why !== 'd5' && why !== 'replaced' && typeof saidGone === 'object' && saidGone && typeof saidGone.add === 'function') { saidGone.add(pid); if (saidGone.size > 512) saidGone.delete(saidGone.values().next().value); } // memberDial never re-dials these (typeof: as meshGoneSilent above)
       { const s = meshSeat(); meshGoneTick.set(pid, s && typeof s.TICK === 'number' ? s.TICK : -1); }
-      if (typeof meshGoneSilent === 'object' && meshGoneSilent) { if (why === 'vouch-reap' || why === 'replaced' || why === 'pipe-moved') meshGoneSilent.add(pid); else meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } // typeof: as dropStatus below
+      if (typeof meshGoneSilent === 'object' && meshGoneSilent) { if (why === 'vouch-reap' || why === 'replaced') meshGoneSilent.add(pid); else meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } // typeof: as dropStatus below
       occVanish.delete(pid);
       if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); forgetConns(pid); delete rosterNames[pid]; delete ipsOf[pid]; delete devOf[pid];
       pidFirstSeen.delete(pid); meshRxByPid.delete(pid); tlFiredPid.delete(pid); speakingOf.delete(pid);
@@ -11022,7 +11027,7 @@
       if (typeof dropRosterTile === 'function') dropRosterTile(pid, why); // and a held tile with it (typeof: lifted confirmGone)
       recSrcDirty = true;
       // A change in my view closes no real pc: the pc laws close an open one with a goodbye once the seat stops naming it.
-      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced' || why === 'pipe-moved') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (q) dropPeer(pid); }   // tile + meters + consent react inside
+      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (q) dropPeer(pid); }   // tile + meters + consent react inside
       if (!peers.has(pid)) reactRoomState();          // far peer: count/consent still re-derive
       (0, /*()*/__V.renderHandq)();                                  // a dead hand leaves the queue with them
       updateStatus();
@@ -11084,7 +11089,7 @@
       const g = meshGone.get(pid); if (g === undefined) return true;
       const st = statusOf.get(pid); const p = peers.get(pid);
       const rp = typeof devReplaced === 'object' && devReplaced ? devReplaced.get(pid) : undefined;   // replaced by its own device's new id (devReplace)
-      const viewFold = !!rp || (typeof pipeFarSeen === 'object' && !!pipeFarSeen && pipeFarSeen.has(pid));   // a view fold: a pc that still reads connected is no word
+      const viewFold = !!rp;   // a view fold: a pc that still reads connected is no word
       if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (confirmGone.bye) confirmGone.bye.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
       return false;
     };
@@ -11479,7 +11484,6 @@
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
-      try { pipeFarSweep(); } catch (e) {}   // a far seat my pipe has moved off leaves the view this tick too (GHOSTSEAT)
       const ids = new Set();
       // An occ id is a PARTICIPANT only with a liveness signal: a fresh status
       // (15s — the one rule everywhere) or a live connection. A DEPARTED seat
@@ -20214,27 +20218,7 @@
       for (const e of turnLinks.pipeEnds()) { if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer); if (q && q.connected) out.push(e.peer); }
       return out.sort();
     }
-    // GHOSTSEAT, THE FAR SIDE: a seat of the other room is on my screen only while it is my pipe's end (only an end's own beat
-    // crosses, SUB.9.3); the rest of that room is its fold. Once the pipe sits on another far seat, no word of the old end can
-    // reach me, so its held status waited out a beat that could not come (26-29 s: a bot that restarted beside its new self).
-    // So a seat that was my pipe's end, holds no cell of my room, and is no end now while another end is up leaves my view
-    // ('pipe-moved', view only like 'replaced'); its own word lifts it, as when it is my end again. No end up at all (the far
-    // room cut off): it stays, Reconnecting, as before. (One statement with isPipePeer: the part's step layout.)
-    const isPipePeer = (pid) => !!pid && pipePeers().indexOf(pid) >= 0, pipeFarSeen = new Set(), pipeFarSweep = () => {
-      const ends = pipePeers();
-      for (const e of ends) { pipeFarSeen.add(e); if (pipeFarSeen.size > 64) pipeFarSeen.delete(pipeFarSeen.values().next().value); }
-      if (!ends.length) return;
-      for (const pid of Array.from(pipeFarSeen)) {
-        if (ends.indexOf(pid) >= 0 || meshGone.has(pid)) continue;
-        // A former end I still hold a live link to is reachable: its own beat keeps crossing that link (the pipe moved to
-        // another end and this one stayed as my warm standby, SUB.7). Gone it is not; burying it buried each beat 0.1 s
-        // after it landed (EXPANDUX2: the welcome bot's status flapped, its tag blinked and its face left the row).
-        { const q = peers.get(pid); if (q && q.connected) continue; }
-        if (meshNames(pid)) { pipeFarSeen.delete(pid); continue; }   // a seat of my own room now (the rooms met): the seat's laws own it
-        if (statusOf.has(pid) || peers.has(pid) || rosterIds.includes(pid)) confirmGone(pid, 'pipe-moved');
-        else pipeFarSeen.delete(pid);
-      }
-    };
+    const isPipePeer = (pid) => !!pid && pipePeers().indexOf(pid) >= 0;
     // TURN.11-13: the pipe carries video only while vouched (and not paused for a busy server). Unvouched: no picture is
     // composited for it at all, only its sound.
     const pipeVideo = (pid) => !!(turnLinks && turnLinks.video(pid) && !turnVideoBlocked({ id: pid }));

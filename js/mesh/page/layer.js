@@ -385,7 +385,8 @@
       return Math.max(gone, down.size);
     }
     // members(): LAW M, the seat's id-keyed member state (mSt), as peer ids. why is the word the Seat would print
-    // (mWhy's name, or cell/silent/kick from mState); at is the tick of a stored word, only when the seat has one.
+    // (mWhy's name, or cell/silent/kick from mState); at is the tick of a stored word, only when the seat has one; door, on a row known
+    // through the fold ('named'), is the door the fold names it at (-1: my own room, else another room of the meeting).
     function members() {
       const s = raw(); if (!s || !s.mSt || !s.mSt.size) return [];
       const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
@@ -403,6 +404,7 @@
           if (r && r.why >= 0 && MWHY[r.why]) why = MWHY[r.why];
         } else if (s.mWhy && s.mWhy.has(x) && MWHY[s.mWhy.get(x)]) why = MWHY[s.mWhy.get(x)];
         const row = { pid, state: MSN[st], why };
+        if (why === 'named' && s.mNamedK && s.mNamedK.has(x)) row.door = s.mNamedK.get(x);   // M.5: the door the fold names it at (-1: my own room)
         if (s.mAt && s.mAt.has(x)) row.at = s.mAt.get(x);
         out.push(row);
       }
