@@ -169,6 +169,7 @@
     MIX_STALL_MS: 4000,   // ms
     MOD_AHEAD_MS: 60000,   // ms
     MOD_PARK_MS: 600000,   // ms
+    MOD_SIGN_MS: 120000,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms

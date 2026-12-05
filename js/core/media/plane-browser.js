@@ -9439,7 +9439,7 @@
       };
     }
     __V.recBtn.onclick = () => {
-      if (__C.BROADCAST && (0, /*()*/__C.bcRole)() !== 'host') return;
+      // Every seat may record the Stage ON ITS OWN DEVICE (viewers too: otherwise they use another app); the card names who records (Q22, Q104).
       if (recStarting) return;
       if (recRec && recRec.state !== 'inactive') {
         if (__C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcKeepUserStop = true;
