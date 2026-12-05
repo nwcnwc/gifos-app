@@ -40,6 +40,10 @@
  * plane: the core's media plan is carried out on werift senders (main senders, the agent's voice), received audio is
  * heard (meters, audio.in), exactly as a page does. The video port is held for a later pack; this host does not paint
  * the meeting's mosaic yet. Without opts.media the participant carries data only.
+ * opts.media.h264: this seat's camera is an H.264 encoder (a camera module's hardware encoder). Its links then offer
+ * H.264 (Constrained Baseline, mode 1) ahead of VP8, the site's ports/h264.js ("nodeMedia".h264) is built in this realm,
+ * and camera({ codec: 'h264' }) returns a source whose track goes to the agent's video.out.open: the encoder's access
+ * units leave as RTP with no re-encode, and a viewer's keyframe ask reaches the source (onKeyframe).
  *
  * THE VIEW. A host with no screen links a headless view of its own (see THE HEADLESS VIEW below): the view's names
  * are counted stand-ins, so standIns() counts both what the core asked of the view and of the media plane.
@@ -169,6 +173,7 @@ function nodeMediaFiles(files) {
   if (!(m && m.host && m.plane)) return [];
   const out = [m.host, m.plane];
   if (m.video) out.push(m.video);
+  if (m.h264) out.push(m.h264);
   return out;
 }
 // The fold library (files.json "media", mesh-media.js only). The browser plane stays out of this host. A web site
@@ -435,6 +440,10 @@ function createMeeting(opts) {
   g.window = g.self = g.globalThis = g.parent = g.top = context;
   // every peer connection this participant makes is held, so close() ends it as a closed tab does
   const pcs = new Set();
+  // THE ENCODED CAMERA (opts.media.h264: the host feeds H.264 its own encoder made; ports/h264.js, files.json
+  // "nodeMedia".h264). Built once the participant's timings exist; until then no connection is made.
+  let h264Port = null;
+  const wantH264 = !!(opts.media && opts.media.h264);
   if (opts.webrtc) {
     const port = typeof opts.webrtc === 'function' ? opts.webrtc(realmOf(context)) : opts.webrtc;
     for (const k of Object.keys(port || {})) g[k] = port[k];
@@ -446,11 +455,14 @@ function createMeeting(opts) {
       // (werift declares 64 KB by default: a core seat got every small frame but never an app's bytes, so Take Turns
       // never mounted there). So the host asks the port for the browsers' ceiling; a port without the option ignores it.
       const BROWSER_MAX_MESSAGE = 262144;
-      // VP8 AND OPUS ONLY. A browser offers H264 first (preferHwVideo in meeting.js). This host encodes neither H264
-      // nor anything but Opus, so a connection that answered the browser's whole list could settle on a codec it
-      // cannot send. Every connection offers and answers video/VP8 and audio/opus alone. The VP8 line keeps the
-      // feedback werift's codec carries (nack, nack pli, goog-remb, transport-cc). A port with no codec builders
-      // (the loopback port) is left as it is.
+      // VP8 AND OPUS, AND H.264 ONLY FOR AN ENCODED CAMERA. A browser offers H264 first (preferHwVideo in meeting.js).
+      // This host encodes no H264 and nothing but Opus, so a connection that answered the browser's whole list could
+      // settle on a codec it cannot send: every connection offers and answers video/VP8 and audio/opus alone. A seat
+      // whose camera is an H.264 encoder (opts.media.h264) offers H.264 first (Constrained Baseline, mode 1: ports/h264.js),
+      // then VP8: its own picture leaves only on a pair that agreed on H.264 (the camera track's codec keeps it off any
+      // other), and what it forwards stays in the codec its pair agreed on. The video lines keep the feedback werift's
+      // codec carries (nack, nack pli, goog-remb, transport-cc), and H.264 adds ccm fir (a browser may ask a keyframe that
+      // way). A port with no codec builders (the loopback port) is left as it is.
       const nodeCodecs = () => {
         if (!port || typeof port.useVP8 !== 'function' || typeof port.useOPUS !== 'function') return null;
         const fb = [
@@ -459,7 +471,26 @@ function createMeeting(opts) {
           { type: 'goog-remb' },
           { type: 'transport-cc' },
         ];
-        return { video: [port.useVP8({ rtcpFeedback: fb })], audio: [port.useOPUS()] };
+        const video = [port.useVP8({ rtcpFeedback: fb })];
+        if (wantH264) {
+          if (!h264Port) throw new Error('GifOS core: an H.264 camera needs the site\'s H.264 port (files.json "nodeMedia".h264)');
+          return { video: h264Port.codecs(fb.concat([{ type: 'ccm', parameter: 'fir' }])).concat(video), audio: [port.useOPUS()] };
+        }
+        return { video, audio: [port.useOPUS()] };
+      };
+      // A KEYFRAME ASK REACHES THE PICTURE'S SOURCE. werift ends a PLI or FIR at the sender that received it; a track
+      // that can make a keyframe (an encoded camera: track.gifosKeyframe) is told, whichever pair asked. The track is read
+      // at the ask (replaceTrack may have swapped it). Every sender is hooked once, as it appears.
+      const keyHooked = new WeakSet();
+      const hookKeys = (pc) => {
+        let ts = [];
+        try { ts = pc.getTransceivers(); } catch (e) { ts = []; }
+        for (const t of ts) {
+          const sd = t && t.sender;
+          if (!sd || keyHooked.has(sd) || !sd.onKeyFrameRequest || typeof sd.onKeyFrameRequest.subscribe !== 'function') continue;
+          keyHooked.add(sd);
+          sd.onKeyFrameRequest.subscribe((why) => { const tr = sd.track; if (tr && typeof tr.gifosKeyframe === 'function') tr.gifosKeyframe(why); });
+        }
       };
       // ONE MediaStream PER REMOTE STREAM, as a browser gives it: every track a peer sends in one stream (its voice and its
       // camera) arrives in the same object, so the page's claim of that stream holds both. A port that hands a new
@@ -485,8 +516,10 @@ function createMeeting(opts) {
         // negotiated a send direction, after each description and before each addTrack, as a browser does.
         _gifosSent() {
           try { for (const t of this.getTransceivers()) { const d = t.currentDirection; if (d === 'sendrecv' || d === 'sendonly') t.usedForSender = true; } } catch (e) {}
+          if (wantH264) hookKeys(this);
         }
-        addTrack(...a) { this._gifosSent(); return super.addTrack(...a); }
+        addTrack(...a) { this._gifosSent(); const sd = super.addTrack(...a); if (wantH264) hookKeys(this); return sd; }
+        addTransceiver(...a) { const t = super.addTransceiver(...a); if (wantH264) hookKeys(this); return t; }
         setLocalDescription(...a) { const r = super.setLocalDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); return v; }); }
         setRemoteDescription(...a) { const r = super.setRemoteDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); return v; }); }
         get ontrack() { return ONTRACK && ONTRACK.get ? ONTRACK.get.call(this) : super.ontrack; }   // the port calls the handler through this getter: it must get the wrapped one
@@ -547,6 +580,7 @@ function createMeeting(opts) {
   const nm = files.nodeMedia;
   const media = opts.media && opts.media.Opus && opts.webrtc && nm && nm.host && nm.plane ? opts.media : null;
   if (opts.media && !media) throw new Error('GifOS core: opts.media needs { Opus }, a webrtc port and a site with a Node media plane (files.json "nodeMedia")');
+  if (wantH264 && !media) throw new Error('GifOS core: opts.media.h264 needs the Node media plane');
   let audio = null;
   if (media && !(g.MediaStreamTrack && g.RtpPacket)) throw new Error('GifOS core: the media plane needs a webrtc port with RTP tracks (werift)');
   if (opts.globals) for (const k of Object.keys(opts.globals)) g[k] = opts.globals[k];
@@ -654,6 +688,12 @@ function createMeeting(opts) {
         werift: { MediaStreamTrack: g.MediaStreamTrack, MediaStream: g.MediaStream, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader, Vp8RtpPayload: g.Vp8RtpPayload, RTCPeerConnection: g.RTCPeerConnection },
       });
     }
+    if (wantH264) {
+      if (!nm.h264) throw new Error('GifOS core: opts.media.h264 needs the site\'s H.264 port (files.json "nodeMedia".h264)');
+      const api = hostModule(site, nm.h264);
+      if (!api || typeof api.port !== 'function') throw new Error('GifOS core: ' + nm.h264 + ' did not define the H.264 port');
+      h264Port = api.port({ timings: GifOS.timings, werift: { MediaStreamTrack: g.MediaStreamTrack, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader, useH264: g.useH264 } });
+    }
     if (!GifOS.planeNode) throw new Error('GifOS core: ' + nm.plane + ' did not define the media plane');
     plane = GifOS.planeNode.install(meeting.media, meeting.core);
   }
@@ -699,6 +739,14 @@ function createMeeting(opts) {
     context, meeting, ran,
     agent: () => context.gifosAgent,
     plane: () => plane,
+    // camera({ codec: 'h264' }): an encoded camera (ports/h264.js source): { track, write(au, ms), onKeyframe(fn), stats(),
+    // close() }. Hand its track to the agent's video.out.open; the seat's links offer H.264 only when opts.media.h264.
+    camera: (o) => {
+      const codec = String((o && o.codec) || 'h264').toLowerCase();
+      if (codec !== 'h264') throw new Error('GifOS core: an encoded camera is H.264 only');
+      if (!h264Port) throw new Error('GifOS core: this participant was started without opts.media.h264, so its links do not offer H.264');
+      return h264Port.source(o);
+    },
     audioStats: () => (audio ? audio.stats() : null),
     hooks: () => context.__gifosVideo,
     standIns: () => meeting.standIns().concat(Array.from(viewCounts)).sort((a, b) => b[1] - a[1]),
