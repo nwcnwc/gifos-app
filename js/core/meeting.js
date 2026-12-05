@@ -3425,7 +3425,7 @@
         const prev = memberPrev.get(pid);
         if (row.state === 'gone' && (prev === 'live' || prev === 'late' || (prev == null && coreHolds(pid)))) confirmGone(pid, whyOf(row.why));
         else if (prev === 'gone' && row.state !== 'gone') {
-          meshGone.delete(pid); meshGoneTick.delete(pid);
+          meshGone.delete(pid); meshGoneTick.delete(pid); if (confirmGone.bye) confirmGone.bye.delete(pid);
           if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); }
           if (typeof saidGone === 'object' && saidGone) saidGone.delete(pid);
         }
@@ -8699,15 +8699,12 @@
         friends: () => { if (directPath === 'blocked') return false;   /* a blocked page's direct peers are on its own network by definition: none of them can probe a greeter it cannot reach (a colleague's door connected one tick after the founding read as a friend and the link waited TURN_WAIT: no hold, the office formed its own room) */ for (const p of peers.values()) if (p && p.connected && !(turnLinks && turnLinks.isLink(p.id))) return true; return false; },   // a connected peer of my own: its probe of the greeter needs TURN_WAIT
         judged: () => { const r = turnRaw(); return !!r && r.greetersAt > r.seatedAt; },
         sat: () => { const r = turnRaw(); return r ? r.seatedAt : -1; },   // TURN.4.6: which seating the door's answer belongs to   // the door has answered my own seating knock (L8.1.3)
-        alive: (pid) => {
-          // the mesh's word decides: a seat it saw leave is gone, a seat it holds is here; the door's last greeter list
-          // (read only now and then) speaks only for a greeter the mesh holds no word of. The relay's greeter-gone (a door's
-          // socket closed with no unlist: a page that left or whose renderer died) is that seat's goodbye, before any verdict.
-          if (meshGone.has(pid) || relayGone.has(pid)) return false;
-          if (meshKnows(pid)) return true;
-          const r = turnRaw(); if (r && (r.lastGreeters || []).indexOf(meshNode.nidOf(pid)) >= 0) return true;
-          const p = peers.get(pid); return !!(p && p.connected);
-        },
+        // TURN.8's two inputs beside the pc. left: when that seat's OWN goodbye reached me (its word, the Seat's row for it
+        // gone by its own word, or the relay's greeter-gone: a door socket that closed with no leave, a page that left or
+        // whose renderer died); 0 when none, or it was heard again since. inView: my Seat holds it at a cell. No verdict
+        // this page keeps for its own screen is read here.
+        left: (pid) => Math.max(relayGone.get(pid) || 0, (confirmGone.bye && confirmGone.bye.get(pid)) || 0),
+        inView: (pid) => meshKnows(pid),
         pcUp: (pid) => { const p = peers.get(pid); return !!(p && p.connected); },
         directSeen: (pid) => turnDirect.has(pid),
         directForget: (pid) => { turnDirect.delete(pid); },
@@ -8743,7 +8740,7 @@
         // a listed room tried by dialling its heads (the relay's answer names their peer ids): the ordinary dial; reached
         // one: that room; none inside one dial's verdict (FHOP_RELAY_ASK): not this room. The join that follows reuses the pc.
         // SUB.8.1: the Section-1 seats of my own room (me first), for the probe: a pipe end names them to the far end, whose
-        // side dials them one at a time on a plain connection (never a seat the mesh saw leave or the relay saw go).
+        // side dials them one at a time on a plain connection (never a seat whose goodbye reached me: its word, or the relay's).
         // SUB.10: my subroom is a leaf: my end holds one pipe and every far door my room fold lists comes through it
         subLeaf: () => {
           const r0 = meshNode && meshNode.raw, s = typeof r0 === 'function' ? r0() : r0;   // the law's own seat (meshSeat() is the page view, which holds no fold of the pipes)
@@ -8755,7 +8752,7 @@
         s1Seats: () => {
           if (!meshNode || !myId) return [];
           const c = meshCoord(); if (!c || c.pc !== 0) return [];
-          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !meshGone.has(x.pid) && !relayGone.has(x.pid)).map((x) => x.pid));
+          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !relayGone.has(x.pid) && !(confirmGone.bye && confirmGone.bye.has(x.pid))).map((x) => x.pid));
         },
         // SUB.8.1 a probe's dial is DIRECT ONLY, and a miss ends it: the connection the probe made is closed and forgotten
         // (never one the seat links to, never a TURN link's). A probe that lingered was a pair with no path, and the
@@ -8784,8 +8781,8 @@
           const far = new Set(turnLinks.pipeEnds().filter((e) => !e.standby).map((e) => e.peer));
           const load = (pid, sb) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) n++; return n; };
           // a device word not heard yet ('') is no phone: capable, as the sim reads it (the seat names its own device to the far side)
-          // never a seat the mesh saw leave or the relay saw go: the view can hold its cell for a tick after its goodbye
-          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !meshGone.has(c.pid) && !relayGone.has(c.pid) && load(c.pid, true) < 2);
+          // never a seat whose own goodbye reached me (its word, or the relay's): the view can hold its cell for a tick after it
+          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !(confirmGone.bye && confirmGone.bye.has(c.pid)) && load(c.pid, true) < 2);
           let best = null;
           for (const c of cs) if (c.head) { const n = load(c.pid, false) + load(c.pid, true); if (!best || n < best.n) best = { c, n }; }
           if (best) return { pid: best.c.pid, dev: best.c.dev };
@@ -10993,6 +10990,8 @@
       return true;
     };
     function confirmGone(pid, why) {
+      // a seat's OWN goodbye (its word, the Seat's row gone by its word) is kept with when it reached me: the one thing a relayed connection reads of a departure (turnIo left); lifted when the seat is heard again
+      if (pid && pid !== myId && (why === 'bye' || why === 'left' || why === 'reload')) { const B = confirmGone.bye || (confirmGone.bye = new Map()); B.set(pid, Date.now()); if (B.size > 512) B.delete(B.keys().next().value); }
       if (!pid || pid === myId || meshGone.has(pid)) return;
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
       meshGone.set(pid, Date.now());
@@ -11086,7 +11085,7 @@
       const st = statusOf.get(pid); const p = peers.get(pid);
       const rp = typeof devReplaced === 'object' && devReplaced ? devReplaced.get(pid) : undefined;   // replaced by its own device's new id (devReplace)
       const viewFold = !!rp || (typeof pipeFarSeen === 'object' && !!pipeFarSeen && pipeFarSeen.has(pid));   // a view fold: a pc that still reads connected is no word
-      if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
+      if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (confirmGone.bye) confirmGone.bye.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
       return false;
     };
     // Departure tombstones expire once every occ echo of the freed seat has
@@ -14073,7 +14072,7 @@
         // my next bootstrap to X takes the relay, whatever an earlier
         // {t:'nosock'} said (a seat that just asked to be dialled is on it).
         // (altPath too: an unanswered offer to the page it replaced rotated this pair onto a sponsor path that cannot reach a seatless returner.)
-        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
+        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); if (confirmGone.bye) confirmGone.bye.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
         const read = (inner) => {
           const label = relayFrameAllowed(ty, inner);
           if (!label) { const d = relayFrameLabel(ty, inner); rxStats.relayDropped[d] = (rxStats.relayDropped[d] || 0) + 1; return; }
