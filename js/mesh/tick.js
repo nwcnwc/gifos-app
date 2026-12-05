@@ -237,7 +237,7 @@
       if (!this.f.l164Of(this)) return true;   // registrations keep the TTL here: the knock keeps its clock
       { const d = this.f.fabricE3Dialled(this.id); for (const x of d) if (x !== this.id && !this.e3Known(x)) { this.e3Work = true; break; } }
       if (this.e3Work) return true;
-      if (this.TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !this.l850Lone()) { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) return true; }   // E3-SELF
+      if (this.TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !this.l850Lone()) { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) return true; for (const [k, v] of this.occ) if (topo.ckPc(k) === 0 && v >= 0 && v !== this.id) return true; }   // E3-SELF (its list names others, or its view still seats Section-1 mates it does not hear)
       return false;
     },
     tickSection1() {
