@@ -336,6 +336,7 @@
     SYNC_TICK_MS: 1000,   // ms
     TEXTCLEAR_KEEPALIVE_MS: 1000,   // ms
     TEXTCLEAR_MAX_TICK_MS: 2000,   // ms
+    TEXTCLEAR_SMALL_PICTURE_PX: 32,   // count
     TEXTCLEAR_TICK_MS: 500,   // ms
     TICKET_S: 300,   // s
     TICK_CATCHUP: 4,   // count
