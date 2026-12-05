@@ -449,7 +449,7 @@
     }
     // E3.A: the seats whose signalling reached my door socket through the relay since my seat last asked (at most 8 kept)
     const e3Dial = new Set();
-    function doorDialFrom(peer) { const x = learnPeer(peer); if (x >= 0 && x !== me && e3Dial.size < 8) e3Dial.add(x); }
+    function doorDialFrom(peer) { const x = learnPeer(peer); if (x < 0 || x === me) return; e3Dial.delete(x); e3Dial.add(x); if (e3Dial.size > 8) e3Dial.delete(e3Dial.values().next().value); }   /* the newest 8 */
     // C++: mesh.cpp:relayUnlist
     function relayUnlist(id) { const s = seat(); if (!s || !l164Of(s) || !relay.unlist) return; st.relay.unlist++; relay.unlist(); }
 

@@ -1032,6 +1032,7 @@
         } catch (e) { sealedFps.push('E' + blobFp(s)); }
       }
       if (stopped || !seat) return;
+      lastListN = list.length;   // the door named others (sealed ones I cannot open count too): read by the solo probe
       doorAheadN = aheadN;
       // WRITERS BEHIND ME: a blob a key I replaced opens was written
       // by a seat that missed the password change — a member sealed away,
@@ -1175,7 +1176,6 @@
       // A reply to my own registration that admitted it is no bare pool: my entry is in it (the relay never hands me my own),
       // and registering again would only ask the same question on the throttle's clock, a wake every 8 s for a room of one.
       if (!ids.length && preState === 3 && iAmAGreeter() && !(lastKnockReg && m.admitted === true)) reregister('empty-pool');
-      lastListN = ids.length;
     }
 
     // THE NETWORK EDGE (see tick's SELF-PARTITION HOLD): dark-era silence is
