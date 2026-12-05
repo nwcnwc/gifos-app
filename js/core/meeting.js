@@ -6251,13 +6251,13 @@
     // I end (SUB.9.3: the beat crosses that link and goes no further). A warm standby carries no beat (TURN.9, SUB.9.4): the
     // status its channel handed over when it opened is never renewed, and a former pipe end's stops with the pipe; so of a far
     // person the fold speaks unless I end their pipe. The rest of what I hold of them (name, picture, share) stays as held.
-    // null: nobody told me of them. (OFFICESTAT: the standby's far end showed its first status at the other end for the whole meeting.)
+    // null: nobody told me of them. Without this, the spare connection's far end showed its first status for the whole meeting.
     function shownStatus(id) {
       const st = statusOf.get(id);
       for (const d of farPeople()) for (const x of d.people) if (x.id === id) {
         let pipe = false; try { pipe = !d.here && turnHolds(id) && !turnSb(id); } catch (e) {}
         if (st && (d.here || pipe)) return st;
-        const f = { muted: !!x.muted, camOff: !!x.camOff, hand: !!x.hand, fold: true };
+        const f = { muted: !!x.muted, camOff: !!x.camOff, hand: !!x.hand, bot: !!x.bot, fold: true };
         return st ? Object.assign({}, st, f) : f;
       }
       return st || null;
