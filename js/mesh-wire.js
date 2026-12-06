@@ -72,7 +72,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.105';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.106';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -273,7 +273,7 @@
     let sealedSoloRuns = 0; // consecutive sealed-only door replies while a fragment suspect (key-divergence evidence)
     let everPopulated = false; // this PAGE-LIFE saw a room of >=2 — a reseat/requeue cannot launder it
     let everLinked = false, cutSince = 0; // a seated seat that held links and now holds none (wall clock of the cut, 0 = not cut)
-    let lastListN = -1;   // how many others the door's last answer named (-1: none yet)
+    let lastListN = -1;   // how many others the door's last answer named (-1: none yet, or none since the room last held two)
     let shrankSolo = false; // armed while everPopulated && solo; disarmed by a door reply proving we are truly alone, or by repopulation
     // Greeter-list forensics (fragment founding): every greeters reply we
     // handle is stamped here — list length, how many blobs opened under our
@@ -1038,6 +1038,10 @@
       }
       if (stopped || !seat) return;
       lastListN = list.length;   // the door named others (sealed ones I cannot open count too): read by the solo probe
+      // THE DOOR'S ANSWER IS THE ANSWER (D6c.9): a door that names nobody holds no half of my room, so a cut-off seat has
+      // nothing left to ask it. The cut-off probe below ends here and a new link arms it again. Before, everLinked was never
+      // cleared: a host whose last guest left asked every 8 s for good and was answered "nobody else" each time.
+      if (!list.length) { everLinked = false; cutSince = 0; }
       doorAheadN = aheadN;
       // WRITERS BEHIND ME: a blob a key I replaced opens was written
       // by a seat that missed the password change — a member sealed away,
@@ -1320,8 +1324,11 @@
         // repopulates.
         {
           const osz = (seat && seat.state === 3 && seat.hasCoord) ? seat.occ.size : 0;
-          if (osz >= 2) { everPopulated = true; shrankSolo = false; roomDoor = doorNow(); }
-          else if (osz === 1 && everPopulated) shrankSolo = true;
+          // (D6c.9) ...and once the door has said so it stays said: the suspect is armed again only by a room that fills
+          // again (the old answer is then forgotten). Before, page-life memory armed it again on the next tick and a host
+          // whose guests had all left asked the door every 8 s for good.
+          if (osz >= 2) { everPopulated = true; shrankSolo = false; lastListN = -1; roomDoor = doorNow(); }
+          else if (osz === 1 && everPopulated && lastListN !== 0) shrankSolo = true;
         }
         {
           const nl = (seat && seat.state === 3 && seat.hasCoord) ? seat.linkPeers().size : -1;
