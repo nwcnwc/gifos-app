@@ -2,6 +2,16 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.106",
+      "date": "2026-12-06",
+      "headline": "A host left alone waits quietly",
+      "features": [],
+      "fixes": [
+        "When everyone else leaves, the person still in the room stops asking the door every few seconds and simply waits; a new guest still gets in at once.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.105",
       "date": "2026-12-06",
       "headline": "New contacts can call each other right away",
