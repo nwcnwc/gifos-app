@@ -644,8 +644,13 @@
     const g = fuse.g === 'logit' ? Math.log(Math.min(1 - 1e-4, Math.max(1e-4, f)) / (1 - Math.min(1 - 1e-4, Math.max(1e-4, f)))) : Math.log10(f + T.XV_FUSE_F_EPS);
     return fuse.a * Math.log(p / (1 - p)) + fuse.b * g + fuse.c + shift;
   }
+  // NO LOOP, NO CHECK (XVLAZY): a page runs a loop only while a check is required there. XV_UNLOAD_MS after the last loop
+  // stops (none started meanwhile) the loaded check goes: runtime, WebAssembly memories, models.
+  let loops = 0, idleUnload = null;
   function watch(opts) {
     const T = Object.assign({}, (root.GifOS && root.GifOS.timings) || {}, opts.timings || {});
+    loops++;
+    if (idleUnload) { clearTimeout(idleUnload); idleUnload = null; }
     const mobile = opts.mobile != null ? !!opts.mobile : mobileUa();
     const duty = (mobile ? T.XV_DUTY_PHONE_PCT : T.XV_DUTY_DESK_PCT) / 100;
     const fduty = (mobile ? T.XV_FIRST_DUTY_PHONE_PCT : T.XV_FIRST_DUTY_DESK_PCT) / 100;
@@ -1002,6 +1007,13 @@
       state() { const o = {}; for (const [id, r] of recs) o[id] = { tripped: r.tripped, sus: r.sus, kind: r.kind, n: r.n, hits: r.hits, s: r.s, run: r.t.state().run }; return o; },
       stats() { return { frames, bursts, avgMs: Math.round(avg), avgFirstMs: Math.round(avgF), gapMs: Math.round(gap), duty, fduty, mobile, tier: tierNow, err, cant, rule: RULE }; },
       stop() {
+        if (!stopped) {
+          loops--;
+          if (!loops && T.XV_UNLOAD_MS > 0) {
+            if (idleUnload) clearTimeout(idleUnload);
+            idleUnload = setTimeout(() => { idleUnload = null; if (!loops && videoUnload()) log('xv unload (no check required)'); }, T.XV_UNLOAD_MS);
+          }
+        }
         stopped = true;
         if (timer) clearTimeout(timer);
         if (senseTimer) clearTimeout(senseTimer);
