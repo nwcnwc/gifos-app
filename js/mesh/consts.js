@@ -308,6 +308,10 @@
     MEDIA_SETUP_T: 2,   // C++: mesh_media.inc:MEDIA_SETUP_T
     MEDIA_WAKE_T: 1,   // C++: mesh_media.inc:MEDIA_WAKE_T
     get LG_CELL_MAX() { return byC([15,24,33,42]); },   // C++: mesh_lguard.inc:LG_CELL_MAX  (2*(C-1)*LAW_L29_HOT + 2*(2*(C-1)+1) + (C-1)*LAW_L29_PARK + 2*LAW_L29_HOT)
+    STG_BEAT: 2,   // C++: mesh.cpp:STG_BEAT  (LAW_STG_BEAT)
+    STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
+    STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
+    STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     FH_DISC: 14,   // C++: mesh_fhop.inc:FH_DISC
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG

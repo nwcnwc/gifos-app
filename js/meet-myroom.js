@@ -351,7 +351,8 @@
     try { return await create(String(name || '').trim() || 'me'); } catch (e) {}
     try { return await create('me'); } catch (e) { return null; }
   }
-  // "Ring me on this device" starts on for a device that never chose (it just got its first contact by an invite).
+  // "Ring me on this device" starts on for a device that never chose, once it has a contact (an invite opened, or any swap
+  // done, on either side): a contact who cannot ring you is no contact.
   function ringDefault() { try { const s = store(); if (s && s.getItem(KEY.stay) == null) setStay(true); } catch (e) {} }
   // The private room an invite of this id made (on the side that opened it), or null.
   const viaInvite = (id) => (id ? privates().find((x) => x.via === id) || null : null);
@@ -1013,6 +1014,7 @@
       const rec = await keepPrivate(o.pk, o.pp, p.pub, name, p.seed, o.ad ? room : ''); if (!rec) return false;
       setBt(rec.room, rec.v, o.bt);
       await ensureMine(host.myName()).catch(() => null);   // a contact rings me at my bell tower: I have one from now on
+      ringDefault();
       if (p.auto) {   // my invite, accepted: the pending card goes (spent), the room remembers which invite made it
         writeJson(KEY.priv, privates().map((x) => (roomKey(x.room, x.v) === roomKey(rec.room, rec.v) ? Object.assign({}, x, { via: p.auto }) : x)));
         const c = contactFor(room, v); if (c && c.inv && c.id === p.auto) forget(room, v);
@@ -1229,7 +1231,7 @@
         if (m.op === 'sdone' && swaps.has(m.sid) && swaps.get(m.sid).pid === pid) {
           const s2 = swaps.get(m.sid); swaps.delete(m.sid);
           const rec = await keepPrivate(s2.K, s2.pp, s2.pub, s2.label, s2.seed, s2.ad ? room : '');
-          if (rec) setBt(rec.room, rec.v, m.bt);
+          if (rec) { setBt(rec.room, rec.v, m.bt); ringDefault(); }
           swapNamed.set(pid, s2.label);
           if (s2.inv) { updateIssued(s2.inv, { used: { ak: s2.ak, name: s2.label, at: Date.now() } }); invSwaps.delete(s2.inv); }   // the invite is spent
           emit({ type: 'swap-done', pid, name: s2.label, invite: !!s2.inv });

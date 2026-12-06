@@ -1526,7 +1526,15 @@
       said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
       unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
-      beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
+      beatTargets(io) { return layer ? layer.beatTargets(io) : []; },
+      // STG.1 the stage beat: is it worth a signature check, take it, whom it goes on to, my stagers' clocks (the Seat laws' rule)
+      stageBeatWanted(key, b, t, now) { return !!layer && layer.stageBeatWanted(key, b, t, now); },
+      stageBeatTake(key, b, t, now) { return !!layer && layer.stageBeatTake(key, b, t, now); },
+      stageBeatTargets(io, from) { return layer ? layer.stageBeatTargets(io, from) : []; },
+      stageBeatStale(key, now) { return !!layer && layer.stageBeatStale(key, now); },
+      stageBeatAt(key) { return layer ? layer.stageBeatAt(key) : 0; },
+      stageBeatForget(now) { if (layer) layer.stageBeatForget(now); },
+      stageBeatAges(now) { return layer ? layer.stageBeatAges(now) : {}; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
       knownSub(r) { return !!penv && penv.knownSub(r); },
       // My door is not mine at the relay right now: no open socket, or the relay's last word on my door was "empty"
       // (it forgot the door; a fresh grant is on its way). What the relay grants a greeter of a door is not asked for meanwhile.

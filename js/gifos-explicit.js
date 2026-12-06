@@ -49,6 +49,7 @@
  *   GifOS.explicit.video.warm(opts)    the files into Cache Storage only, nothing started (pages with no meeting)
  *   GifOS.explicit.video.RULE          the video rule's version
  *   GifOS.explicit.video.fuseScore(T,m,f,shift,fuse)  the keep/lift score of a held picture (FASTTRIP8, fitted per tier; see watch)
+ *   GifOS.explicit.video.softAsBlur(rgba,size)  true when a square RGBA picture is at least as soft as our Max blur (TVBLUR: no look needed)
  */
 (function (root) {
   'use strict';
@@ -513,6 +514,31 @@
       close() { try { be.close(); } catch (e) {} },
     };
   }
+  // ALREADY BLURRED (TVBLUR, Nathan 2026-12-06): a picture that is at least as soft as our own Max blur (a sender's privacy or
+  // safety blur, BLUR_MAX_FRAC of its width) shows nothing a blur could hide, so it is no suspect and costs no model look. Without
+  // this every viewer's first model read the blurred blobs of a picture its SENDER held (15% of such frames over the suspect line
+  // against 2% clear, on the TV loop) and blurred it again long after the sender let it go. Measured on the first model's own input
+  // (no extra draw): grey, box-averaged to 64x64, mean |Laplacian| raw and over the grey's spread. A clear frame this soft is a
+  // nearly empty one (a fade), which has nothing to show either.
+  // A blank frame (one grey, spread under SOFT_SPREAD) is NOT skipped: it is looked at as before, so no catch of today's check is lost
+  // (on the explicit yardstick a black frame's own trip held the explicit frames after it).
+  const SOFT_RAW = 3.5, SOFT_NORM = 0.07, SOFT_SPREAD = 6;   // the TV loop: Max-blurred frames raw <= 3.2, norm <= 0.06; clear frames norm 1st pct 0.11
+  function softAsBlur(rgba, size) {
+    const b = Math.floor(size / 64);
+    if (!(b >= 1) || !rgba || rgba.length < size * size * 4) return false;
+    const g = new Float32Array(64 * 64);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      let t = 0;
+      for (let j = 0; j < b; j++) { let o = ((y * b + j) * size + x * b) * 4; for (let i = 0; i < b; i++, o += 4) t += rgba[o] * 77 + rgba[o + 1] * 150 + rgba[o + 2] * 29; }
+      g[y * 64 + x] = t / (256 * b * b);
+    }
+    let sum = 0, sq = 0, lap = 0;
+    for (let i = 0; i < g.length; i++) { sum += g[i]; sq += g[i] * g[i]; }
+    for (let y = 1; y < 63; y++) for (let x = 1; x < 63; x++) { const i = y * 64 + x; lap += Math.abs(4 * g[i] - g[i - 1] - g[i + 1] - g[i - 64] - g[i + 64]); }
+    lap /= 62 * 62;
+    const sd = Math.sqrt(Math.max(0, sq / g.length - (sum / g.length) * (sum / g.length)));
+    return sd >= SOFT_SPREAD && lap < SOFT_RAW && lap / (sd + 4) < SOFT_NORM;
+  }
   let chainP = null;
   function videoOpen(opts) {
     if (chainP) return chainP;
@@ -571,7 +597,8 @@
               try {
                 const m0 = stages[0];
                 await ready(m0);
-                const v0 = posScore((await w.run(m0.id, await px(bmp, m0.size))).p, m0);
+                const p0 = await px(bmp, m0.size);
+                const v0 = softAsBlur(p0, m0.size) ? 0 : posScore((await w.run(m0.id, p0)).p, m0);   // already blurred: no look needed
                 s.push(Math.round(v0 * 1e4) / 1e4);
                 if (onFirst) { try { onFirst(v0, m0); } catch (e) {} }
                 if (v0 < m0.line) return { hit: false, s, ms: Math.round(performance.now() - t0) };
@@ -586,8 +613,9 @@
             return still(src).then(async (bmp) => {
               try {
                 await ready(m);
-                const v = posScore((await w.run(m.id, await px(bmp, m.size))).p, m);
-                return { v, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
+                const p0 = await px(bmp, m.size), soft = softAsBlur(p0, m.size);
+                const v = soft ? 0 : posScore((await w.run(m.id, p0)).p, m);   // already blurred: no look needed
+                return { v, soft, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
               } finally { release(bmp, src); }
             });
           },
@@ -683,7 +711,7 @@
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
     let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
-    let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0;
+    let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0, lookEnd = 0;
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -853,7 +881,7 @@
           const l = luma(el);
           if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
-          if (r.pend && eng && t - Math.max(r.pendAt, engAt) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // the cap counts from when the check could first look
+          if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
         // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
         // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
@@ -996,7 +1024,7 @@
           wait = T.XV_RETRY_MS;
         }
       }
-      busy = false;
+      busy = false; lookEnd = now();
       gap = wait;
       if (!stopped) timer = setTimeout(tick, wait);
     }
@@ -1158,7 +1186,7 @@
 
   GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
     video: {
-      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
+      RULE, fuseScore, testFrame, softAsBlur, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
       unload: videoUnload, warm: videoWarm, loaded: () => !!chainP,
       // Download progress of what the first check needs: { pct (0-100, or null until the catalog is known), ready }.
       progress: () => ({ pct: meter.ready ? 100 : meter.total ? Math.min(99, Math.floor((100 * meter.done) / meter.total)) : null, ready: meter.ready }),
