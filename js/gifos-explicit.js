@@ -518,9 +518,11 @@
   // safety blur, BLUR_MAX_FRAC of its width) shows nothing a blur could hide, so it is no suspect and costs no model look. Without
   // this every viewer's first model read the blurred blobs of a picture its SENDER held (15% of such frames over the suspect line
   // against 2% clear, on the TV loop) and blurred it again long after the sender let it go. Measured on the first model's own input
-  // (no extra draw): grey, box-averaged to 64x64, mean |Laplacian| raw and over the grey's spread. A clear frame this flat is a
-  // nearly empty one (black, a fade), which has nothing to show either.
-  const SOFT_RAW = 3.5, SOFT_NORM = 0.07;   // the TV loop: Max-blurred frames raw <= 3.2, norm <= 0.06; clear frames norm 1st pct 0.11
+  // (no extra draw): grey, box-averaged to 64x64, mean |Laplacian| raw and over the grey's spread. A clear frame this soft is a
+  // nearly empty one (a fade), which has nothing to show either.
+  // A blank frame (one grey, spread under SOFT_SPREAD) is NOT skipped: it is looked at as before, so no catch of today's check is lost
+  // (on the explicit yardstick a black frame's own trip held the explicit frames after it).
+  const SOFT_RAW = 3.5, SOFT_NORM = 0.07, SOFT_SPREAD = 6;   // the TV loop: Max-blurred frames raw <= 3.2, norm <= 0.06; clear frames norm 1st pct 0.11
   function softAsBlur(rgba, size) {
     const b = Math.floor(size / 64);
     if (!(b >= 1) || !rgba || rgba.length < size * size * 4) return false;
@@ -535,7 +537,7 @@
     for (let y = 1; y < 63; y++) for (let x = 1; x < 63; x++) { const i = y * 64 + x; lap += Math.abs(4 * g[i] - g[i - 1] - g[i + 1] - g[i - 64] - g[i + 64]); }
     lap /= 62 * 62;
     const sd = Math.sqrt(Math.max(0, sq / g.length - (sum / g.length) * (sum / g.length)));
-    return lap < SOFT_RAW && lap / (sd + 4) < SOFT_NORM;
+    return sd >= SOFT_SPREAD && lap < SOFT_RAW && lap / (sd + 4) < SOFT_NORM;
   }
   let chainP = null;
   function videoOpen(opts) {
