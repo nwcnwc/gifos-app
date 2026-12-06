@@ -173,7 +173,10 @@
     call(p) {
       const to = GifOS.roomsModel && GifOS.roomsModel.ring(p); if (!to) return;
       A.room(to.room, to.v);   // the new tab starts with a copy of this tab's hand-off notes
-      try { root.sessionStorage.removeItem('gifos_join_av'); root.sessionStorage.removeItem('gifos_mr_mic'); root.sessionStorage.removeItem('gifos_mr_ring'); } catch (e) {}
+      // This tab stays: it rings the Doorbell for the call now (the room's tab would only once it has loaded; the Doorbell
+      // takes one ring per call).
+      if (p.kind === 'p' && GifOS.roomsModel.pressFirst) GifOS.roomsModel.pressFirst(p).catch(() => {});
+      try { for (const k of ['gifos_join_av', 'gifos_mr_mic', 'gifos_mr_ring', 'gifos_appear_ok', 'gifos_appeared']) root.sessionStorage.removeItem(k); } catch (e) {}
     },
     me() { if (GifOS.identityUI) GifOS.identityUI.manage(); },
     settings() { const H = hook(); if (H) H.settings(); },
