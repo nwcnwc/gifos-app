@@ -5896,7 +5896,7 @@
       const detail = statusText;
       // A phone chip names the room and the count (qa-meet-mobile); the whole
       // sentence is the status sheet a tap opens, and the title.
-      const roomLabel = LINK.room.replace(/\s+/g, ' ').trim();
+      const roomLabel = ((myRoomPart && myRoomPart.title && myRoomPart.title()) || LINK.room).replace(/\s+/g, ' ').trim();   // a private room by its people (My Room), never its p-… address
       let phoneDetail = detail;
       if ((0, /*()*/__V.phoneLayout)() && !BROADCAST && !reachLine) {
         const head = roomLabel ? roomLabel + ' · ' : '';

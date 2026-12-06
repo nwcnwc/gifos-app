@@ -922,6 +922,11 @@ async function bellPush(e) {
   var url = String(at.url || '/meet'), r = String(at.r || '');
   if (Date.now() - when > ringMs) { await bellStale(ringMs, bellTag(m.i)); return bellMissed(label, when, url, m.i, r, m.c); }   // it came after the ring would have ended (Doze)
   var wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  // A GifOS page on screen that stands by (js/ring-standby.js) rings this call at once, in the page, from this push (its
+  // knock at my bell tower comes a few seconds later): every visible page is told; a page that is not standing ignores it.
+  for (var v = 0; v < wins.length; v++) {
+    try { if (wins[v].visibilityState === 'visible') wins[v].postMessage({ gifos: 'bell-ring', r: r, c: m.c, label: label, at: when }); } catch (err) {}
+  }
   for (var w = 0; w < wins.length; w++) {
     try { if (wins[w].visibilityState === 'visible' && new URL(wins[w].url).hash === new URL(url, self.location.origin).hash) return; } catch (err) {}
   }

@@ -199,7 +199,8 @@
   function byKey(k) { const i = k.lastIndexOf('.'); return { room: k.slice(0, i), v: k.slice(i + 1) }; }
   // A call: I go to our private room; its door rings their devices (I prove my member key first), and the Doorbell
   // rings the rest. This is the lobby's Call as it was (js/core/view/myroom.js before Rooms).
-  function callOurs(k) { const { room, v } = byKey(k), to = GifOS.roomsModel.callRoom(MR().privFor(room, v)); if (to) root.location.assign(meetPath() + '#' + L().hash(to)); }
+  // Call: the Doorbell rings from here first (this page then moves to the room), so their devices ring at once.
+  async function callOurs(k) { const { room, v } = byKey(k), rec = MR().privFor(room, v), RM = GifOS.roomsModel, pressed = RM.pressFirst ? await RM.pressFirst(rec) : false, to = RM.callRoom(rec, pressed); if (to) root.location.assign(meetPath() + '#' + L().hash(to)); }
   // A card to their room: a call rings their personal room (naming our old pair room, when there is one).
   function callCard(k) {
     const { room, v } = byKey(k), M = MR(), c = M.contactFor(room, v), pr = c && M.pairWith(M.contactPub(c));
@@ -287,6 +288,8 @@
       if (root.navigator.share) { const s = $('card-share'); s.hidden = false; s.onclick = () => root.navigator.share({ title: 'Join me on GifOS', url: link }).catch(() => {}); }
       drawQr(link);
       paint();
+      // The same tap sends it on: a phone's share sheet, a computer's clipboard (as the meeting's Invite someone does).
+      try { if (root.navigator.share && /Android|iPhone|iPad|Mobile/.test(String(root.navigator.userAgent || ''))) await root.navigator.share({ title: 'Join me on GifOS', url: link }); else { await root.navigator.clipboard.writeText(link); $('card-go').textContent = 'Copied'; } } catch (e) {}
     };
     $('card-go').onclick = () => { go().catch((e) => { const n = doc.createElement('p'); n.className = 'quiet'; n.textContent = String((e && e.message) || e); $('card-out').before(n); }); };
   }
