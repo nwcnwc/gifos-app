@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.104",
+ "build": "0.9.28.105",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "daf1f9876dbc45c33210f88b59a173cb9b02fcd5ca3acf513046250eefa49da5",
@@ -9,9 +9,9 @@
   "js/core/host.js": "9d2df1aef6c05046e83c6845db70aebab4fa484de895684ef019ee939f698231",
   "js/core/link.js": "0d928ae1c27c73f8cd7b094a9c7f9459247452a428d18cebb21f2c5ac7f02b2f",
   "js/core/media/nones.json": "7d2eb896463019791353607f70ee9fd01d0666f2325e4978d5f6c7ebd2da3ae7",
-  "js/core/media/plane-node.js": "e9be29c3372c37270339939c93a7f7244026304a1368d7bbfb2b3b7133e5f2e4",
+  "js/core/media/plane-node.js": "2fb9ad8d7ae5e43639d1ad2dab1a4e3e58027c9b562342bdc841a3144ec0650b",
   "js/core/media/xvcheck.js": "641e46c4c394c93e840f75cc1f7b995585ab766c5a8f7975ee569dac0555cbfa",
-  "js/core/meeting.js": "222c0a202cb9850d9dc19b897bbccb682ae14cf3514f8c27e221bdd0e4c6df1a",
+  "js/core/meeting.js": "c0488c5cc8ac664f134435cba3d7d191c32bded4fdc6866f6faa0515edce6224",
   "js/core/node.js": "ca1fdce4031e1b278cc9430bbbd425bd75ecefbf4c6f7ef223d6b4b9eeff6f98",
   "js/core/platform.json": "ff63aab6f5c875f1206fbcfa080d47e7e2af32b636700eb2fe9deb154287a20d",
   "js/core/ports/h264.js": "9cb7f3e1b96a7cf84289727561a48fb0c907a0dc58334487038f2dc5ee569dd4",
@@ -20,7 +20,7 @@
   "js/core/ports/xv.js": "93102ca38d4e5beea09d8fa7174fe46be7b77ce4a50c0469b6d2ee9c017dcbae",
   "js/core/view/subs.js": "91ef659a3a91fdceee786f217f274633ff3d5c7f94c5e77345a3df55eabc969b",
   "js/gifos-ed.js": "99e1e602c9ab147c7833b407fbef93f8e1c397db8e99023e8ce7005515730584",
-  "js/gifos-explicit.js": "fce7cd42152542d0682516162f747d602332014700cb4241bece2ca8bb6d81b8",
+  "js/gifos-explicit.js": "b87b9e801509ae5a549c2cb46733ca383a632483ef0e1478acf94d0d0dff233a",
   "js/gifos-gif.js": "41608ffbf042ac043e666a3fb45560493d7e8920e6f85b425412b1de00f1b6b7",
   "js/gifos-grants.js": "fb3d62ea1f191be592ee2420f44933436d40a436000478f1f71e4a446f940ff8",
   "js/gifos-identity.js": "3738d579a691d03b21583928867ec93554ecfd69ba5cff6983ae4f34a698aa69",
@@ -31,7 +31,7 @@
   "js/gifos-update.js": "13fffaeee65c64fb61ff9c18ee1b6cc04e71826219645ff2a7e39c2865c4b654",
   "js/meet-agenda.js": "86786a980563d8e5d8f0c861d59bd7787f8457992aff57e938db9585a424588c",
   "js/meet-agent.js": "bb368f8ab6bbbb6be7d123d3f8b99b76349816d6e5dee6c225e34513711442d8",
-  "js/meet-bell.js": "22ca1f98a40d6f70e74b184c804017bce5c39d939599a29678a64720d770c584",
+  "js/meet-bell.js": "86e3d01bb4f737c0fbc2d2c8bb55676020dcce0bb9ac5dc4f79b4cca8da9291f",
   "js/meet-captrust.js": "aeb7b4797ee4eac6ac5c9cd54d38bb7c79d8034eab948ce6ef226562d67eb0e3",
   "js/meet-carry.js": "d9a058dc2636bacc03e055ecdbc8a6b323f2bdbc3b189d5f683b691a4c1f7263",
   "js/meet-content.js": "fa2d06738eee60af3d1b0b5753456e360542f46a836d8e0dbc61c4658a727406",
@@ -39,7 +39,7 @@
   "js/meet-layout.js": "3c36e4b59fd7972256dd65a3487a8b6d6fb6c7644d56054138e10b524305f704",
   "js/meet-leave.js": "92f60bb18199ffee5e6d8a1a8fc8783c53fa41732f4a5d3c4c2409843e814d50",
   "js/meet-meters.js": "de65337255ff5c85bd2fac0186405abfa597c9f93f739f1a44ae6cd6ea0f9939",
-  "js/meet-myroom.js": "7d90bcc0caffd21dcdc95cb54c29830cfefd89f0a5f42decf3b5f91deaf46c70",
+  "js/meet-myroom.js": "e632d24cbb2fe74506859557f1516d291e76cc3fb05a8ba2891fcf9412bb714a",
   "js/meet-pack.js": "f4342e4b596a07d2f3f36667824a084fb5891520d597246345df63dc9752699e",
   "js/meet-power.js": "f23923b8751fc84762516e07ac345ad88d88fe1c05f69b1408c5c4a6d3d4be29",
   "js/meet-progress.js": "4544b950a5c9411efd147d71ee73328822274bc702b6d5807b57732a1c310dc7",
@@ -51,7 +51,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "a1a82b0591f3a5eb76f7186621d99e1e5779a994963c7aa03fb34f8b44c5dfdd",
+  "js/mesh-wire.js": "c6e6cd2c4766e6eb1297272dbe1db38257eab1195a2e1e4fbb6d9293ff6d9dfa",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -118,5 +118,5 @@
   "js/safeguard/video.json": "6c5cd6940f6f2f2b5eeb3ba7a808fdc0ff06a400dcb26793a6a928a7f7d4db44",
   "js/timings.js": "34343bcb50bc0d7e2ee5cf2b0112657ec5cffdd7dfd41044bf61b3c47d2adb65"
  },
- "sig": "PYeuDRXkyOyQivCxLSYM3TmHyiqzvGmMtxuikiKHGfO/Oi4A/wEJSzCBlCMvJw5AgZkckXKNvWIdSmS5jhyJDQ=="
+ "sig": "hL2YgDHX5La+Nw9M7MKvcZsVqQYvSCURNK+jZxNNK941xoUTNyfouKnxKPqXcxJ5NaXY9qk/IeOENBZ5kXkgDQ=="
 }
