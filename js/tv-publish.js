@@ -29,7 +29,7 @@
  * (localStorage gifos_tv:<room>); until the admin presses Publish, and after they stop listing, this file makes no
  * request of any kind. While the admin of a listed room is in it, the page sends:
  *   - an "on air" note when it joins (signed, with proof of work);
- *   - a signed keep-alive every period gifos.tv names in its answer (3 minutes): a listing shows live only while its
+ *   - a signed keep-alive every period gifos.tv names in its answer (5 minutes): a listing shows live only while its
  *     keep-alive is fresh, so a page that crashes drops off by itself within minutes;
  *   - an "off air" note when it leaves (signed in advance with each keep-alive, so it can go out as the page closes).
  * Passwords, the room key, chat and media never go to gifos.tv: only the room's name and verifier (which the listing
@@ -220,7 +220,7 @@
 
   // ---- the dialog --------------------------------------------------------------------
   var CSS = '' +
-    '#tv-pub{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px;box-sizing:border-box}' +
+    '#tv-pub{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px;box-sizing:border-box}' +
     '#tv-pub .tvp{background:var(--c-white,#fff);color:var(--c-ink,#111);border-radius:16px;width:100%;max-width:520px;max-height:100%;box-shadow:0 16px 40px rgba(0,0,0,.4);font-size:.95rem}' +
     '#tv-pub header,#tv-pub footer{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 16px;background:inherit}' +
     '#tv-pub header{border-bottom:1px solid rgba(0,0,0,.08)}#tv-pub footer{border-top:1px solid rgba(0,0,0,.08);justify-content:flex-end;flex-wrap:wrap}' +
