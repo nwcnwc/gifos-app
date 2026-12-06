@@ -3948,7 +3948,8 @@
   const PAY_POLICY_KEY = 'gifos_pay_policy';
   const PAY_DEFAULT_MAX = '25000000'; // $25 per charge — keep in step with gifos-pay-broker.js
   function payUsd(units) {
-    try { const c = BigInt(units) / BigInt(10000); return '$' + (c / BigInt(100)) + '.' + String(c % BigInt(100)).padStart(2, '0'); } catch (e) { return '$?'; }
+    // Exact integers through the shared layer (js/gifos-bignum.js; native BigInt where it exists).
+    try { const B = GifOS.big; const c = B.div(units, 10000); return '$' + B.div(c, 100) + '.' + B.str(B.mod(c, 100)).padStart(2, '0'); } catch (e) { return '$?'; }
   }
   // "<percent-encoded identity>/<appId>" -> "appId — sold by identity".
   function payScopeName(scope) {
@@ -3982,7 +3983,8 @@
     const ids = [...new Set(Object.keys(apps).concat(Object.keys(policy)))].sort();
     const rows = ids.map((id) => {
       const a = apps[id] || { led: [], ent: [] };
-      const spent = a.led.reduce((t, e) => { try { return t + BigInt(e.amount || 0); } catch (x) { return t; } }, BigInt(0));
+      const B = GifOS.big;
+      const spent = B ? a.led.reduce((t, e) => { try { return B.add(t, B.of(e.amount || 0)); } catch (x) { return t; } }, B.ZERO) : null;
       const cap = (policy[id] && policy[id].maxAmount) || PAY_DEFAULT_MAX;
       const led = a.led.map((e) =>
         '<div class="pay-led-row"><span class="mono">' + payUsd(e.amount) + '</span> ' +
@@ -3995,7 +3997,7 @@
         '<div class="pay-head"><b>' + escapeHtml(payScopeName(id)) + '</b><span class="pay-dim">' + escapeHtml(ST('settings.pay.count', { n: a.led.length, total: payUsd(String(spent)) })) + '</span></div>' +
         (ent ? '<div class="pay-ents">' + escapeHtml(ST('settings.pay.purchased')) + ' ' + ent + '</div>' : '') +
         led +
-        '<div class="pay-cap-row"><label class="set-label">' + escapeHtml(ST('settings.pay.ceiling')) + '<input class="pay-cap" data-app="' + escapeHtml(id) + '" type="number" min="0" step="1" aria-label="' + escapeHtml(ST('settings.pay.ceiling')) + '" value="' + (function () { try { return Number(BigInt(cap) / BigInt(10000)) / 100; } catch (e) { return ''; } })() + '"></label></div>' +
+        '<div class="pay-cap-row"><label class="set-label">' + escapeHtml(ST('settings.pay.ceiling')) + '<input class="pay-cap" data-app="' + escapeHtml(id) + '" type="number" min="0" step="1" aria-label="' + escapeHtml(ST('settings.pay.ceiling')) + '" value="' + (function () { try { return Number(GifOS.big.str(GifOS.big.div(cap, 10000))) / 100; } catch (e) { return ''; } })() + '"></label></div>' +
         '</div>';
     }).join('');
     const lead = rows
