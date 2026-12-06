@@ -404,11 +404,15 @@
       bg.className = 'dlg-backdrop'; bg.setAttribute('style', 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
       const box = doc.createElement('div'); box.className = 'dlg-box';
       box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:24rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
-      const walletReady = !!(GifOS.payWallet && GifOS.payWallet.available());
+      // A browser without BigInt (Safari 12.1-13; the same check GifOS.big makes) cannot run the wallet SDK: there the USDC
+      // action is a plain line sending the person to another device, and the SDK is never loaded.
+      const walletTooOld = B.engine === 'js';
+      const walletReady = !walletTooOld && !!(GifOS.payWallet && GifOS.payWallet.available());
       // Load the wallet SDK now, so the USDC click can open its popup at once.
       if (walletReady && sheetData.rails.x402 && GifOS.payWallet.warm) GifOS.payWallet.warm();
       const canPaypal = !!sheetData.rails.paypal && wholeCents(sheetData.amount);
-      const canX402 = !!sheetData.rails.x402;
+      const canX402 = !!sheetData.rails.x402 && !walletTooOld;
+      const usdcElsewhere = !!sheetData.rails.x402 && walletTooOld;
       // Stripe takes whole cents and nothing under $0.50.
       const canMpp = !!sheetData.rails.mpp && wholeCents(sheetData.amount) && B.ge(sheetData.amount, MPP_MIN);
       box.innerHTML =
@@ -424,6 +428,7 @@
         '</div>' +
         '<div id="gp-buttons" style="display:flex;flex-direction:column;gap:.5rem">' +
           (canPaypal ? '<button id="gp-paypal" style="padding:.6rem 1rem;border-radius:.5rem;border:none;background:#ffc439;color:#111;cursor:pointer;font:inherit;font-weight:600">' + esc(sheetData.mode === 'LIVE' ? trPay('charge.pay.paypal', 'Pay by card or PayPal') : trPay('charge.pay.paypalSandbox', 'Pay by card or PayPal (sandbox)')) + '</button>' : '') +
+          (usdcElsewhere ? '<p id="gp-usdc-old" style="margin:0;color:#b6b6cf;font-size:.88rem">' + esc(trPay('charge.pay.usdcOtherDevice', 'Pay with USDC on another device (this browser is too old for the wallet)')) + '</p>' : '') +
           (canX402 ? '<button id="gp-x402" ' + (walletReady ? '' : 'disabled ') + 'style="padding:.6rem 1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:' + (walletReady ? '#1652f0' : '#20203255') + ';color:' + (walletReady ? '#fff' : '#9a9ab5') + ';cursor:' + (walletReady ? 'pointer' : 'default') + ';font:inherit">Pay with USDC on Base' + (walletReady ? '' : ' (no wallet yet)') + '</button>' : '') +
           (sheetData.rails.transfer ? '<button id="gp-transfer" style="padding:.6rem 1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:#1d1d2c;color:#e8e8f4;cursor:pointer;font:inherit">Send USDC from any wallet (RockWallet, …)</button>' : '') +
           (sheetData.rails.fednow ? '<button id="gp-fednow" style="padding:.6rem 1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:#1d1d2c;color:#e8e8f4;cursor:pointer;font:inherit">Pay from your bank (FedNow)</button>' : '') +
