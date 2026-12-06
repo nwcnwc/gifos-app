@@ -867,7 +867,7 @@
       try { outOn = !!C.xvRequired().out; } catch (e) { outOn = true; }
       if (!outOn) return out;
       const held = (id) => !!(C.xvTrip && C.xvTrip.has(id));
-      const lv = (id) => { try { return C.blurLevelFor(id) | 0; } catch (e) { return 2; } };
+      const lv = (id) => { try { return C.xvLv(id) | 0; } catch (e) { return 2; } };
       const own = xvOwnPic(xvOwnTrack());
       if (own && own.el && (held('me') || lv('me') < 2)) out.push({ id: 'me', el: own.el });
       const P = root.xvPort;
