@@ -30,7 +30,7 @@
   "meet.lobMissedAt": "Missed call",
   "meet.lobCallBack": "Call back",
   "meet.lobCall": "Call",
-  "meet.lobNoPeople": "No contacts yet. Swap cards with someone in a meeting, and you can call each other from here.",
+  "meet.lobNoPeople": "No contacts yet. Send someone an invite link: once they open it, you can call each other from here.",
   "meet.lobMissedOne": "1 missed call from someone else",
   "meet.lobMissedMore": "{n} missed calls from other people",
   "meet.lobPeopleAllN": "All {n} contacts",
