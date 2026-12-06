@@ -8867,7 +8867,8 @@
       }
       return '';
     }
-    function resumeReload() {
+    // why: what the host's reload is for ('update' from the core's update move; a freeze resume by default).
+    function resumeReload(why) {
       const REC_SAVE_MAX_MS = GifOS.timings.REC_SAVE_MAX_MS;
       // Stash before the reload, then drop the share so peers are not left
       // on a dead tile. The fallback timer must still reload on this turn.
@@ -8876,7 +8877,7 @@
         try {
           if (typeof stopScreenShare === 'function' && typeof __C.myStatus !== 'undefined' && __C.myStatus && __C.myStatus.scr) stopScreenShare('rejoining');
         } catch (e2) {}
-        location.reload();
+        GifOS.host.reload(why || 'resume');
       }
       try {
         const recording = !!(recRec && recRec.state !== 'inactive');
@@ -9300,8 +9301,8 @@
           }
           if (recReloadAfterStop) {
             recReloadAfterStop = false;
-            if (how === 'download') setTimeout(() => location.reload(), 500);
-            else location.reload();
+            if (how === 'download') setTimeout(() => GifOS.host.reload('resume'), 500);
+            else GifOS.host.reload('resume');
             return;
           }
           if (recRestart) { const o = recRestart; recRestart = null; startRec(o); }
