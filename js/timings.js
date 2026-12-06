@@ -82,6 +82,7 @@
     DBG_METER_BOOT_RETRY_MS: 2000,   // ms
     DBG_METER_PAINT_MS: 1000,   // ms
     DBG_METER_SAMPLE_MS: 500,   // ms
+    DEBUG_LOG_FLUSH_MS: 2000,   // ms
     DELTA_MS: 250,   // ms
     DIAL_ASK_GAP_MS: 3500,   // ms
     DISCONNECTED_DEAD_MS: 90000,   // ms
@@ -236,6 +237,7 @@
     PASS_S: 14400,   // s
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
+    PAY_CONFIRM_ARM_MS: 500,   // ms
     PEER_SILENT_MS: 30000,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
@@ -358,7 +360,7 @@
     SUBS_RETRY_MS: 20000,   // ms
     SUCC_CONTRADICTION_MS: 180000,   // ms
     SYNC_ALONE_MS: 20000,   // ms
-    SYNC_BACKOFF_MAX_MS: 900000,   // ms
+    SYNC_BACKOFF_MAX_MS: 3600000,   // ms
     SYNC_BACKOFF_MIN_MS: 60000,   // ms
     SYNC_OPEN_MS: 90000,   // ms
     SYNC_QUIET_MS: 10000,   // ms
@@ -387,6 +389,7 @@
     TURN_BUSY_MS: 8000,   // ms
     TURN_FETCH_TIMEOUT_MS: 3000,   // ms
     TURN_MS: 3000,   // ms
+    TURN_RENEW_KEEP_S: 120,   // s
     TURN_RETRY_BASE_MS: 2000,   // ms
     TURN_RETRY_MAX_MS: 300000,   // ms
     TURN_STANDBY_SWITCH_MS: 8000,   // ms
@@ -395,6 +398,7 @@
     TURN_WEB_LOOKUP_MS: 5000,   // ms
     TV_COUNT_WAIT_MS: 2000,   // ms
     UNOWNED_PC_MS: 15000,   // ms
+    UPDATE_CHECK_MEETING_MS: 600000,   // ms
     UPDATE_CHECK_MS: 60000,   // ms
     UPDATE_RESUME_TTL: 120000,   // ms
     UPDATE_TRIED_MS: 600000,   // ms
@@ -462,6 +466,7 @@
     XV_RETRY_MS: 30000,   // ms
     XV_SENSE_DIFF: 10,   // count
     XV_SENSE_MS: 250,   // ms
+    XV_STALL_MS: 30000,   // ms
     XV_STRONG: 0.7,   // ratio
     holdMs: 2500,   // ms
     tickMs: 500,   // ms

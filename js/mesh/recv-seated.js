@@ -594,7 +594,7 @@
           this.l211Ack(m); if (m.id === this.u2Id) this.u2AckAt = TICK; if (m.id === this.u3Id) this.u3AckAt = TICK;
           if (this.u2Hot && this.coord.i !== 0 && this.headEver) this.u2UpAt = TICK;   // only a heir whose head once answered it in this row is serving a GONE head
           if (m.e1dn) { this.ownVouchAt = TICK; this.vouchOwner = m.owner; this.vouchOCk = m.oCk; }
-          if (m.hard) { this.ownDeadAt = TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadSeen = this.occGet(m.oCk); }
+          if (m.hard) { this.ownDeadAt = TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadBy = -1; this.ownDeadSeen = this.occGet(m.oCk); }
         }
         return;
       }

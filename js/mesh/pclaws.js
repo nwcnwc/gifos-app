@@ -220,7 +220,7 @@
     // C++: mesh_link.inc:fabricDoorHeard   [end]
     function fabricDoorHeard(me, x, ep) { if (!lv.LINKMODEL || x < 0 || x >= lv.nextId || me === x) return; const L = linkFind(me, x); if (L && L.outside && L.epoch === ep) L.dHeard |= (1 << lEnd(me, x)); }
     // C++: mesh_link.inc:l15LastLink
-    function l15LastLink(x, y) { for (const p of P.LINKPEERS[x]) { if (p === y) continue; const L = linkFind(x, p); if (L && L.state === LK_OPEN && (!L.outside || l15Names(x, p) || l15NamedBy(x, p))) return false; } return true; }
+    function l15LastLink(x, y) { for (const p of P.LINKPEERS[x]) { if (p === y) continue; const L = linkFind(x, p); if (L && L.state === LK_OPEN && (l15Names(x, p) || l15NamedBy(x, p))) return false; } return true;   /* L15.5.1: a pc my view does not name is no link of the cell I sit in */ }
     // C++: mesh_link.inc:l15Doors   [fabric]
     // C++: mesh_link.inc:l157Swept   [L15.7: the door from the seat my own fill's record names (L11.5) is held]
     function l157Swept(x, y) {

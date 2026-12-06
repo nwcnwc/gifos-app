@@ -329,6 +329,49 @@ function opusCodec(Opus, nativeFactory) {
   return Codec;
 }
 
+// A LINK'S STUN MEMORY STAYS SMALL. werift remembers every STUN request id a candidate pair ever received
+// (CandidatePair.requestTransactionIds), to count retransmissions. The far end checks the link's consent every few
+// seconds for as long as it lives, so a 24-hour link kept ~30,000 ids (~2 MB) and a camera with ten viewers grew by
+// that much a day. A retransmission comes within seconds of its request: the newest 256 ids are kept, oldest dropped.
+const ICE_IDS_KEPT = 256;
+function boundIceRequestIds(port) {
+  const P = port && port.CandidatePair && port.CandidatePair.prototype;
+  if (!P || typeof P.noteIncomingRequest !== 'function' || P.noteIncomingRequest.gifosBounded) return;
+  const orig = P.noteIncomingRequest;
+  const bounded = function (id) {
+    const r = orig.call(this, id);
+    const ids = this.requestTransactionIds;
+    if (ids && ids.size > ICE_IDS_KEPT) { const it = ids.values(); for (let n = ids.size - ICE_IDS_KEPT; n > 0; n--) ids.delete(it.next().value); }
+    return r;
+  };
+  bounded.gifosBounded = true;
+  P.noteIncomingRequest = bounded;
+}
+
+// THE DEBUG LOG'S FOLDER (js/meet-debuglog.js diskBackend). The core holds no file system: a host hands it ONE folder through
+// this door, which names nothing but segment files (seg-<10 digits>.ndjson) inside it. `fs` is the host's own (the SDK's core
+// process passes the fs its permission flags allow: write in this folder only). Returns null when the folder cannot be
+// written (the seat then keeps its log in memory).
+function debugDisk(dir, fs) {
+  const NAME = /^seg-\d{10}\.ndjson$/;
+  if (typeof dir !== 'string' || !dir || !fs) return null;
+  const path = (n) => { if (!NAME.test(n)) throw new Error('GifOS core: the debug log folder holds segment files only'); return dir.replace(/[\\/]+$/, '') + '/' + n; };
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = dir.replace(/[\\/]+$/, '') + '/.probe';
+    fs.writeFileSync(probe, 'x'); fs.unlinkSync(probe);
+  } catch (e) { return null; }
+  const P = fs.promises;
+  return {
+    list: async () => { const out = []; for (const n of await P.readdir(dir)) if (NAME.test(n)) out.push({ name: n, size: (await P.stat(path(n))).size }); return out; },
+    read: async (n) => P.readFile(path(n), 'utf8'),
+    append: async (n, text) => P.appendFile(path(n), text),
+    remove: async (n) => P.unlink(path(n)).catch((e) => { if (!e || e.code !== 'ENOENT') throw e; }),
+  };
+}
+
+const debugDiskOf = (dir) => debugDisk(dir, require('fs'));
+
 function createMeeting(opts) {
   opts = opts || {};
   if (!opts.url) throw new Error('createMeeting: opts.url is the meeting URL');
@@ -447,6 +490,7 @@ function createMeeting(opts) {
   if (opts.webrtc) {
     const port = typeof opts.webrtc === 'function' ? opts.webrtc(realmOf(context)) : opts.webrtc;
     for (const k of Object.keys(port || {})) g[k] = port[k];
+    boundIceRequestIds(port);
     const PC = g.RTCPeerConnection;
     if (typeof PC === 'function') {
       // THE MESSAGE CEILING. The core cuts a big frame into 100 KB pieces (gifos-net.js FRAG_PART) because every browser
@@ -592,7 +636,17 @@ function createMeeting(opts) {
   // GifOS.host: the host's facts the meeting asks about, there before the scripts run (a library that has page parts,
   // such as js/meet-subs.js, reads page: false at load and leaves them off). A host with no screen is never a hidden
   // tab (the core's background-tab paths are for a browser that hides the page).
-  g.GifOS = { host: {
+  // GifOS.debugDisk: the folder for the debug log, found the first time the log asks (debug on only): opts.debugDisk (the door, or a
+  // function that makes it), else opts.debugDir through this host's own fs. None, or an unwritable folder = the memory ring.
+  let dd, ddDone = false;
+  const debugDiskGet = () => {
+    if (!ddDone) {
+      ddDone = true;
+      try { dd = typeof opts.debugDisk === 'function' ? opts.debugDisk() : (opts.debugDisk || (opts.debugDir ? debugDiskOf(opts.debugDir) : null)); } catch (e) { dd = null; }
+    }
+    return dd || undefined;
+  };
+  g.GifOS = { get debugDisk() { return debugDiskGet(); }, host: {
     page: false,
     hidden: () => false,
     parentOrigin: () => '',
@@ -730,6 +784,7 @@ function createMeeting(opts) {
     if (!polite) { stopAll(); return Promise.resolve(); }
     ending = true;
     try { meeting.core.leaveMeeting(); } catch (e) { fail('leave', e); }
+    try { if (context.GifOS && context.GifOS.debugLogOut) context.GifOS.debugLogOut(); } catch (e) { fail('debuglog', e); }
     const drain = (context.GifOS && context.GifOS.timings && context.GifOS.timings.FAREWELL_DRAIN_MS) || 0;
     return new Promise((res) => { const t = setTimeout(() => { stopAll(); res(); }, drain); if (t.unref) t.unref(); });
   }
@@ -757,4 +812,4 @@ function createMeeting(opts) {
   };
 }
 
-module.exports = { createMeeting, makeStorage, loadSite, siteDir, pageUrl };
+module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds };

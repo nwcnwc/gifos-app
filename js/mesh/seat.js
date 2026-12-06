@@ -597,7 +597,7 @@
       return this.translostConfirmed(k) ? -1 : undefined; },
     // L2.9.2 the head's word: my E1 is down because my owner cell went empty by my own record: hard on my E1STATE / PONG to my row.
     l292Word(m) { if (!this.e1Dn || !this.hasCoord || this.coord.pc === 0 || this.coord.i !== 0) return; const oc = this.ownerCoord(); if (!oc) return; const ok = ckey(oc); const who = this.cellGoneRec(ok); if (who === undefined) return; m.hard = true; m.oCk = ok; m.owner = who; },
-    l292Take(m) { if (!m.hard || !this.hasCoord || this.coord.pc === 0 || this.coord.i === 0) return; const oc = this.ownerCoord(); if (!oc || ckey(oc) !== m.oCk) return; const o = this.occGet(m.oCk); if (o >= 0 && o !== m.owner) return; this.ownDeadAt = this.TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadSeen = o; this.trace('L2.9.2-TAKE', this.id, this.coord, 'from=%d owner=%d', m.id, m.owner); },
+    l292Take(m) { if (!m.hard || !this.hasCoord || this.coord.pc === 0 || this.coord.i === 0) return; const oc = this.ownerCoord(); if (!oc || ckey(oc) !== m.oCk) return; const o = this.occGet(m.oCk); if (o >= 0 && o !== m.owner) return; this.ownDeadAt = this.TICK; this.ownDeadCk = m.oCk; this.ownDeadId = m.owner; this.ownDeadBy = m.id; /* L2.9.3: the head whose own word this is */ this.ownDeadSeen = o; this.trace('L2.9.2-TAKE', this.id, this.coord, 'from=%d owner=%d', m.id, m.owner); },
     memberLate(x) { const p = this.mSt.get(x); return p !== undefined && p !== MS_LIVE; },
     // C++: mesh.cpp:Seat::holdsCell
     holdsCell(k, win) {

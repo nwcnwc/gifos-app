@@ -794,6 +794,7 @@
     ["vouchOCk", "u64"],   // uint64_t = 0  (line 1989)
     ["l2DeathTr", "i64"],   // long long = -1  (line 1989)
     ["ownDeadId", "i32"],   // int = -1  (line 1989)
+    ["ownDeadBy", "i32"],   // int = -1  (line 1989)
     ["ownDeadSeen", "i32"],   // int = -2  (line 1989)
     ["ownDeadAt", "i64"],   // long long = -1000  (line 1989)
     ["ownDeadCk", "u64"],   // uint64_t = NO_CK  (line 1989)
@@ -840,6 +841,7 @@
     ["l14Up", "i32"],   // int = -1  (line 2007)
     ["l14UpAt", "i32"],   // int = -1000  (line 2007)
     ["l14UpFirst", "i32"],   // int = -1  (line 2007)
+    ["l14BackAt", "i32"],   // int = -1  (line 2007)
     ["l14Failed", "{i32:i32}"],   // OMap<int,int>  (line 2007)
     ["l14Refused", "<i32>"],   // OSet<int>  (line 2007)
     ["l53New", "bool"],   // bool = false  (line 2009)
@@ -1436,6 +1438,7 @@
     vouchOCk: 0,
     l2DeathTr: -1,
     ownDeadId: -1,
+    ownDeadBy: -1,
     ownDeadSeen: -2,
     ownDeadAt: -1000,
     ownDeadCk: 9007199254740991,
@@ -1461,6 +1464,7 @@
     l14Up: -1,
     l14UpAt: -1000,
     l14UpFirst: -1,
+    l14BackAt: -1,
     l53New: false,
     l53At: -1,
     l53HedgeAt: -1,
