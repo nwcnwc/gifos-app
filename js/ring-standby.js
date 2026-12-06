@@ -179,6 +179,7 @@
     '#ring-sheet h2{margin:0 0 8px;font-size:1.25rem}#ring-sheet p{margin:0 0 16px;opacity:.8;font-size:.95rem}' +
     '#ring-sheet .ring-acts{display:flex;gap:12px;justify-content:flex-end}#ring-sheet button{font:inherit;padding:10px 18px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;cursor:pointer}' +
     '#ring-sheet button.go{background:#1a7f37;border-color:#1a7f37;color:#fff}' +
+    '#ring-sheet[hidden]{display:none}' +   // the sheet sets display:flex, which beats the hidden attribute: without this a hidden sheet kept covering the page (Call again untappable)
     '@media (prefers-color-scheme: dark){#ring-sheet .ring-box{background:var(--surface,#1d1f24);color:var(--text,#eee)}}';
   // A word with one OK (no ring, no tone).
   let later = null;   // a word that came while a ring was up: shown when the ring ends
