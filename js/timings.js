@@ -442,8 +442,10 @@
     XV_FIRST_DUTY_PHONE_PCT: 8,   // pct
     XV_FIRST_GAP_MIN_MS: 500,   // ms
     XV_FUSE_F_EPS: 0.00001,   // ratio
+    XV_FUSE_HIT_KEEP_MS: 30000,   // ms
     XV_FUSE_LAMBDA: 0.9,   // ratio
     XV_FUSE_LINE_GAIN: 0.35,   // ratio
+    XV_FUSE_PERIOD_MS: 1000,   // ms
     XV_FUSE_S0: 0.25,   // ratio
     XV_FUSE_SHIFT_MAX: 1,   // ratio
     XV_FUSE_STEP: 0.2,   // ratio

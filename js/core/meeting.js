@@ -3355,13 +3355,18 @@
         if (!r || r.pid == null || r.pid === myId) continue;
         const st = r.state;
         if (st !== 'live' && st !== 'late' && st !== 'gone') continue;
-        memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at });
+        memberRows.set(r.pid, { state: st, why: typeof r.why === 'string' ? r.why : '', at: r.at, door: Number.isInteger(r.door) ? r.door : -1 });
       }
     }
     // held(pid): the Seat holds that member first-hand, or (no row) its status is fresh. A member known only through the fold that counts
     // the room (why 'named', LAW M.5: past my view or my pipe) has no status here to be held by: its status reads keep their freshness,
     // and the fold's own lists speak for it. Its gone row is a death all the same (memberDeaths).
-    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid); return memberState(pid) !== 'gone'; };
+    // SUB.9.3: OF ANOTHER ROOM ONLY A SEAT I HOLD A LINK TO SPEAKS FIRST-HAND (my pipe's end, my warm standby's: only an end's own beat
+    // crosses); the rest of that room is its fold. So a seat the fold names at another door (row.door) is held only while I hold a link
+    // to it whose connection is up: once my pipe sits on another seat no word of the old end can reach me, and it is the fold's like
+    // everyone else there (a device that restarted never shows beside its new self). My only end, its connection down and not yet
+    // judged, still holds it ("Reconnecting": the far room is cut off, nobody else speaks for it). The row itself turns only a naming window after the name left the fold: it is the fold's clock, not the tile's.
+    const held = (pid) => { const r = memberRows.get(pid); if (r && r.why === 'named' && r.state !== 'gone') return freshSt(pid) && !(r.door >= 0 && (() => { try { const q = peers.get(pid); return !(q && q.connected) && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); } catch (e) { return false; } })()); return memberState(pid) !== 'gone'; };
     // A row that turned gone is the death. First sight of gone counts when the Core still holds that pid.
     // A row that comes back live or late is an ordinary member: the old tombstone must not refuse the next status.
     function memberDeaths() {
@@ -3371,7 +3376,7 @@
         const prev = memberPrev.get(pid);
         if (row.state === 'gone' && (prev === 'live' || prev === 'late' || (prev == null && coreHolds(pid)))) confirmGone(pid, whyOf(row.why));
         else if (prev === 'gone' && row.state !== 'gone') {
-          meshGone.delete(pid); meshGoneTick.delete(pid);
+          meshGone.delete(pid); meshGoneTick.delete(pid); if (confirmGone.bye) confirmGone.bye.delete(pid);
           if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); }
           if (typeof saidGone === 'object' && saidGone) saidGone.delete(pid);
         }
@@ -6342,7 +6347,7 @@
         directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return v;
       });
     }
-    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); }); } catch (e) {}
+    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
     // reachCounts(peerList, isAway) → { live, dead } over the pairs the
     // meeting named for me: live = a working connection (direct, or carried
     // by a friend); dead = the tile chip's own verdict (no path for 15 s, not
@@ -7948,10 +7953,14 @@
       const card = plan.capture.video.src === 'card';   // camera off: a card, drawn by each viewer, never video
       const staged = personOnStage(myId), voiceStaged = stageIds().includes(myId), leased = seatSelfLeased(), now = Date.now();
       // A voice I carry for another page rides my main sound: that is their voice, not my mic, and it is never parked by my mute.
+      // THE NULL PLAN: a session with no media role (NO_MEDIA) sends no picture and no voice of its own: no camera or mic
+      // slot is wanted on any link. A voice it carries for another page still rides its main sound, and its cell's duties
+      // (the row view, the product, the strip) are owed as any seat's: every seat carries media.
+      const noVoice = NO_MEDIA && !(carryHosts && carryHosts.size > 0);
       let hostMuted = false; try { hostMuted = amGloballyMuted() && !(carryHosts && carryHosts.size > 0); } catch (e) { hostMuted = false; }
       for (const p of peers.values()) {
         const viewer = plan.park === 'viewer';
-        const cam = !viewer && !noPicture && camPeer(p.id) && !staged, mic = !viewer && micPeer(p.id);
+        const cam = !viewer && !noPicture && camPeer(p.id) && !staged, mic = !viewer && !noVoice && micPeer(p.id);
         // 'card': my camera is off, so no picture leaves at all (every viewer draws my avatar or initial itself). The
         // slot stays wanted, so a camera turned back on is a pure track swap, and it is never an owed 'no-track'.
         const camPark = !cam ? null : leased ? 'leased' : (p.mainHoldUntil && p.mainHoldUntil > now) ? 'held' : p.remoteParkMain ? 'hidden' : card ? 'card' : null;
@@ -8038,6 +8047,7 @@
     // blur is the strongest blur that applies to me (my own setting, a group blur aimed at me, the room's guest blur), baked
     // into the pixels at the source: "blurred" is never viewer-side cosmetics alone.
     function mainVideoChoice() {
+      if (NO_MEDIA) return { src: 'none', blur: 0, rowShare: false };   // a session with no media role has no picture of its own
       if (BC_SEAT && !bcMayPublishAv()) return { src: 'none', blur: 0, rowShare: false };
       const rbv = rbNow && rbNow.v;
       if (rbv && rbv.readyState === 'live') return { src: 'rebroadcast', blur: blurLevelFor('me'), rowShare: false };
@@ -8054,6 +8064,7 @@
     // blur (through its own pipe), or 'none' while the screen is not live or not granted (never the raw screen, never
     // the camera in its place). A broadcast guest without the right to publish sends nothing there either.
     function stageVideoChoice() {
+      if (NO_MEDIA) return { src: 'none', blur: 0 };
       if (!shareOnlyStage('me')) return { src: 'main', blur: 0 };
       if (BC_SEAT && !bcMayPublishAv()) return { src: 'none', blur: 0 };
       const scr = screenStream && screenStream.getVideoTracks()[0];
@@ -8165,7 +8176,7 @@
     function planMeasured(kind, m) {
       planMeasures[kind] = m;
       // 'rowmix': one sample of the copies L49 asked about (rowMixAsks). The election steps on it, here in the core.
-      if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else { rowMixFull = true; rowMixStep(m); } return; }
+      if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else rowMixStep(m); return; }
       if (kind !== 'owed' || !Array.isArray(m)) return;
       const t = owedTick(); owedAt.report = t;
       for (const r of m) if (r && r[2]) {
@@ -8642,15 +8653,13 @@
         friends: () => { if (directPath === 'blocked') return false;   /* a blocked page's direct peers are on its own network by definition: none of them can probe a greeter it cannot reach (a colleague's door connected one tick after the founding read as a friend and the link waited TURN_WAIT: no hold, the office formed its own room) */ for (const p of peers.values()) if (p && p.connected && !(turnLinks && turnLinks.isLink(p.id))) return true; return false; },   // a connected peer of my own: its probe of the greeter needs TURN_WAIT
         judged: () => { const r = turnRaw(); return !!r && r.greetersAt > r.seatedAt; },
         sat: () => { const r = turnRaw(); return r ? r.seatedAt : -1; },   // TURN.4.6: which seating the door's answer belongs to   // the door has answered my own seating knock (L8.1.3)
-        alive: (pid) => {
-          // the mesh's word decides: a seat it saw leave is gone, a seat it holds is here; the door's last greeter list
-          // (read only now and then) speaks only for a greeter the mesh holds no word of. The relay's greeter-gone (a door's
-          // socket closed with no unlist: a page that left or whose renderer died) is that seat's goodbye, before any verdict.
-          if (meshGone.has(pid) || relayGone.has(pid)) return false;
-          if (meshKnows(pid)) return true;
-          const r = turnRaw(); if (r && (r.lastGreeters || []).indexOf(meshNode.nidOf(pid)) >= 0) return true;
-          const p = peers.get(pid); return !!(p && p.connected);
-        },
+        // TURN.8's two inputs beside the pc. left: when that seat's OWN goodbye reached me (its word, the Seat's row for it
+        // gone by its own word, or the relay's greeter-gone: a door socket that closed with no leave, a page that left or
+        // whose renderer died); 0 when none, or it was heard again since. inView: my Seat still holds it (its own member
+        // verdict, LAW M: a seat moving between two cells stays held; js/mesh/page/layer.js holds). No verdict this page keeps
+        // for its own screen is read here.
+        left: (pid) => Math.max(relayGone.get(pid) || 0, (confirmGone.bye && confirmGone.bye.get(pid)) || 0),
+        inView: (pid) => { try { return !meshNode || typeof meshNode.holds !== 'function' || meshNode.holds(pid); } catch (e) { return true; } },
         pcUp: (pid) => { const p = peers.get(pid); return !!(p && p.connected); },
         directSeen: (pid) => turnDirect.has(pid),
         directForget: (pid) => { turnDirect.delete(pid); },
@@ -8686,7 +8695,7 @@
         // a listed room tried by dialling its heads (the relay's answer names their peer ids): the ordinary dial; reached
         // one: that room; none inside one dial's verdict (FHOP_RELAY_ASK): not this room. The join that follows reuses the pc.
         // SUB.8.1: the Section-1 seats of my own room (me first), for the probe: a pipe end names them to the far end, whose
-        // side dials them one at a time on a plain connection (never a seat the mesh saw leave or the relay saw go).
+        // side dials them one at a time on a plain connection (never a seat whose goodbye reached me: its word, or the relay's).
         // SUB.10: my subroom is a leaf: my end holds one pipe and every far door my room fold lists comes through it
         subLeaf: () => {
           const r0 = meshNode && meshNode.raw, s = typeof r0 === 'function' ? r0() : r0;   // the law's own seat (meshSeat() is the page view, which holds no fold of the pipes)
@@ -8698,7 +8707,7 @@
         s1Seats: () => {
           if (!meshNode || !myId) return [];
           const c = meshCoord(); if (!c || c.pc !== 0) return [];
-          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !meshGone.has(x.pid) && !relayGone.has(x.pid)).map((x) => x.pid));
+          return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !relayGone.has(x.pid) && !(confirmGone.bye && confirmGone.bye.has(x.pid))).map((x) => x.pid));
         },
         // SUB.8.1 a probe's dial is DIRECT ONLY, and a miss ends it: the connection the probe made is closed and forgotten
         // (never one the seat links to, never a TURN link's). A probe that lingered was a pair with no path, and the
@@ -8727,13 +8736,11 @@
           const far = new Set(turnLinks.pipeEnds().filter((e) => !e.standby).map((e) => e.peer));
           const load = (pid, sb) => { let n = 0; for (const f of turnFacts.values()) if (f.a === pid || f.b === pid) n++; for (const e of turnLinks.pipeEnds()) if (e.peer === pid && (!!e.standby === sb)) n++; return n; };
           // a device word not heard yet ('') is no phone: capable, as the sim reads it (the seat names its own device to the far side)
-          // never a seat the mesh saw leave or the relay saw go: the view can hold its cell for a tick after its goodbye
-          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !meshGone.has(c.pid) && !relayGone.has(c.pid) && load(c.pid, true) < 2);
-          let best = null;
-          for (const c of cs) if (c.head) { const n = load(c.pid, false) + load(c.pid, true); if (!best || n < best.n) best = { c, n }; }
-          if (best) return { pid: best.c.pid, dev: best.c.dev };
-          const row = cs.find((c) => !c.head);
-          return row ? { pid: row.pid, dev: row.dev } : null;
+          // never a seat whose own goodbye reached me (its word, or the relay's): the view can hold its cell for a tick after it
+          // the pick is the mesh's own (js/mesh/turn.js standbyEnd): another row head, the least loaded; else the next seat of my row; else nobody
+          const cs = meshNode.standbyCands().filter((c) => c.pid !== myId && !far.has(c.pid) && !relayGone.has(c.pid) && !(confirmGone.bye && confirmGone.bye.has(c.pid))).map((c) => ({ id: c.pid, dev: c.dev, head: !!c.head, capable: true, pipes: load(c.pid, false), standbys: load(c.pid, true) }));
+          const e = GifOS.meshTurn.standbyEnd(myId, null, cs), pick = e === myId ? null : cs.find((c) => c.id === e);
+          return pick ? { pid: pick.id, dev: pick.dev } : null;
         },
         // A dial ask I sent for an older pc of this pair (the door's, before the link's reset) does not hold back the link's
         // ask for its fresh pc: the polite end's ask leaves now, not after DIAL_ASK_GAP_MS and the next sweep (+5.5 s, G5).
@@ -9282,7 +9289,7 @@
     yield 1171;
     function restoreDoorTile(p) {
       if (!p || !doorOffGrid.has(p.id)) return;
-      if (meshGone.has(p.id) && typeof meshGoneSilent === 'object' && meshGoneSilent && meshGoneSilent.has(p.id)) return;   // a view verdict ('replaced', 'pipe-moved') lifts only on the seat's own word (notTomb)
+      if (meshGone.has(p.id) && typeof meshGoneSilent === 'object' && meshGoneSilent && meshGoneSilent.has(p.id)) return;   // a view verdict ('replaced') lifts only on the seat's own word (notTomb)
       doorOffGrid.delete(p.id);
       if (p.headless || !p.tile || p.tile.parentNode) return;
       if (typeof dropRosterTile === 'function') dropRosterTile(p.id, 'own-tile');   // one tile per member: their own replaces the held one
@@ -10520,12 +10527,13 @@
     }
     // What the meeting's beat law (meshNode.beatTargets, SUB.9.4) reads of this page: my peers, the channel to each, and
     // whether my page still holds the pair for a reason of the meeting: a link both ends name (beatsHere), a door while its
-    // knocker is outside, a joining connection (TURN.9: never its warm standby, which carries nothing), or a carry I run or ride.
+    // knocker is outside, a joining connection, or a carry I run or ride. A warm standby carries nothing (TURN.9): the mesh contract
+    // is told which pairs are one (standby) and never beats over them, whatever reason is read here.
     function beatWanted(pid) {
       if (beatsHere(pid)) return true;
       const p = peers.get(pid);
       if (p && p.boot && !meshKnows(pid)) return true;
-      if (turnHolds(pid) && !turnSb(pid)) return true;
+      if (turnHolds(pid)) return true;
       try { for (const j of relayJobs.values()) if (j.target === pid || j.requester === pid) return true; for (const r of relayVia.values()) if (r.via === pid) return true; } catch (e) {}
       return false;
     }
@@ -10535,6 +10543,7 @@
         open: (pid) => { const p = peers.get(pid); return !!(p && p.dc && p.dc.readyState === 'open'); },
         pc: (pid) => { const p = peers.get(pid); return p ? p.pc : null; },
         wanted: beatWanted,
+        standby: turnSb,
       };
     }
     // Peers the seat asked to dial (pc.ensure), for a while: the seat's dial is its reason.
@@ -10940,12 +10949,14 @@
       return true;
     };
     function confirmGone(pid, why) {
+      // a seat's OWN goodbye (its word, the Seat's row gone by its word) is kept with when it reached me: the one thing a relayed connection reads of a departure (turnIo left); lifted when the seat is heard again
+      if (pid && pid !== myId && (why === 'bye' || why === 'left' || why === 'reload')) { const B = confirmGone.bye || (confirmGone.bye = new Map()); B.set(pid, Date.now()); if (B.size > 512) B.delete(B.keys().next().value); }
       if (!pid || pid === myId || meshGone.has(pid)) return;
       whoGone(pid); // the Who log keeps them, with what is about to be forgotten
       meshGone.set(pid, Date.now());
-      if (why !== 'd5' && why !== 'replaced' && why !== 'pipe-moved' && typeof saidGone === 'object' && saidGone && typeof saidGone.add === 'function') { saidGone.add(pid); if (saidGone.size > 512) saidGone.delete(saidGone.values().next().value); } // memberDial never re-dials these (typeof: as meshGoneSilent above)
+      if (why !== 'd5' && why !== 'replaced' && typeof saidGone === 'object' && saidGone && typeof saidGone.add === 'function') { saidGone.add(pid); if (saidGone.size > 512) saidGone.delete(saidGone.values().next().value); } // memberDial never re-dials these (typeof: as meshGoneSilent above)
       { const s = meshSeat(); meshGoneTick.set(pid, s && typeof s.TICK === 'number' ? s.TICK : -1); }
-      if (typeof meshGoneSilent === 'object' && meshGoneSilent) { if (why === 'vouch-reap' || why === 'replaced' || why === 'pipe-moved') meshGoneSilent.add(pid); else meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } // typeof: as dropStatus below
+      if (typeof meshGoneSilent === 'object' && meshGoneSilent) { if (why === 'vouch-reap' || why === 'replaced') meshGoneSilent.add(pid); else meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } // typeof: as dropStatus below
       occVanish.delete(pid);
       if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); forgetConns(pid); delete rosterNames[pid]; delete ipsOf[pid]; delete devOf[pid];
       pidFirstSeen.delete(pid); meshRxByPid.delete(pid); tlFiredPid.delete(pid); speakingOf.delete(pid);
@@ -10962,7 +10973,7 @@
       if (typeof dropRosterTile === 'function') dropRosterTile(pid, why); // and a held tile with it (typeof: lifted confirmGone)
       recSrcDirty = true;
       // A change in my view closes no real pc: the pc laws close an open one with a goodbye once the seat stops naming it.
-      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced' || why === 'pipe-moved') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (q) dropPeer(pid); }   // tile + meters + consent react inside
+      { const q = peers.get(pid); if (q && (why === 'd5' || why === 'replaced') && q.dc && q.dc.readyState === 'open') { doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (q) dropPeer(pid); }   // tile + meters + consent react inside
       if (!peers.has(pid)) reactRoomState();          // far peer: count/consent still re-derive
       (0, /*()*/__V.renderHandq)();                                  // a dead hand leaves the queue with them
       updateStatus();
@@ -11024,8 +11035,8 @@
       const g = meshGone.get(pid); if (g === undefined) return true;
       const st = statusOf.get(pid); const p = peers.get(pid);
       const rp = typeof devReplaced === 'object' && devReplaced ? devReplaced.get(pid) : undefined;   // replaced by its own device's new id (devReplace)
-      const viewFold = !!rp || (typeof pipeFarSeen === 'object' && !!pipeFarSeen && pipeFarSeen.has(pid));   // a view fold: a pc that still reads connected is no word
-      if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
+      const viewFold = !!rp;   // a view fold: a pc that still reads connected is no word
+      if ((st && (st.rx || 0) > g + TOMB_GRACE) || (p && p.connected && !viewFold) || meshHeardSince(pid)) { meshGone.delete(pid); meshGoneTick.delete(pid); if (confirmGone.bye) confirmGone.bye.delete(pid); if (p) restoreDoorTile(p); if (rp) { devReplaced.delete(pid); if (devOf[rp.by] === rp.dv) delete devOf[rp.by]; if (!Object.keys(devOf).some((k) => devOf[k] === rp.dv)) devOf[pid] = rp.dv; } if (typeof meshGoneSilent === 'object' && meshGoneSilent) { meshGoneSilent.delete(pid); meshGoneNamedAt.delete(pid); } return true; }
       return false;
     };
     // Departure tombstones expire once every occ echo of the freed seat has
@@ -11419,7 +11430,8 @@
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
-      try { pipeFarSweep(); } catch (e) {}   // a far seat my pipe has moved off leaves the view this tick too (GHOSTSEAT)
+      // SUB.9.3 (held() above): a seat of another room that speaks first-hand no more keeps no tile of its own either (the fold shows that room); its tile is back when it is my pipe's end again
+      try { const hid = held.apart || (held.apart = new Set()); for (const [pid, r] of memberRows) { if (r.why !== 'named' || !(r.door >= 0)) continue; const q = peers.get(pid); if (!q) continue; const apart = !q.connected && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); if (apart && !hid.has(pid)) { hid.add(pid); if (hid.size > 64) hid.delete(hid.values().next().value); doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (!apart && hid.has(pid) && q.connected) { hid.delete(pid); restoreDoorTile(q); } } } catch (e) {}
       const ids = new Set();
       // An occ id is a PARTICIPANT only with a liveness signal: a fresh status
       // (15s — the one rule everywhere) or a live connection. A DEPARTED seat
@@ -14063,7 +14075,7 @@
         // my next bootstrap to X takes the relay, whatever an earlier
         // {t:'nosock'} said (a seat that just asked to be dialled is on it).
         // (altPath too: an unanswered offer to the page it replaced rotated this pair onto a sponsor path that cannot reach a seatless returner.)
-        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
+        if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); if (typeof confirmGone === 'function' && confirmGone.bye) confirmGone.bye.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
         const read = (inner, old) => {
           const label = relayFrameAllowed(ty, inner);
           if (!label) { const d = relayFrameLabel(ty, inner); rxStats.relayDropped[d] = (rxStats.relayDropped[d] || 0) + 1; return; }
@@ -18684,10 +18696,18 @@
       ROW_MIX_TALK = GifOS.timings.ROW_MIX_TALK,   // a breath inside one utterance, shorter than the pull window
       ROW_MIX_LOUD = 5;   // a carried copy at this level holds a voice (the listener: never used to judge a head)
     // vtalkSeen: fresh talk flags by talker. rowSdHold: row -> the deaf head (L49.3). rowSdDead: the listener's counts per row.
-    // rowSdSt: per row, the listener's own marks ('arm', 'el', the carried copy's last loud sample, the last reading).
-    const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map();
+    // rowSdSt: per row, the listener's own marks ('arm', 'el', 'pl' the talkers it pulls now, the carried copy's last loud
+    // sample, the last reading). rowMixPulls: at a talker, the pulls that stand on its mic (by the seat that asked: { row,
+    // pc, deaf, at }). rowMixPullSent: at the heir, the talkers it pulls now (src -> when sent). rowMixPullSeen: the last
+    // pull number taken from each asker (frames reach the talker by more than one forward: an older one is dropped).
+    // A PULL IS STATE, NOT A STREAM: it is sent when a talker becomes wanted (pull 1) and when it is no longer wanted
+    // (pull 0), not every tick. The talker keeps its mic window open while a pull stands, and drops it at pull 0, at its
+    // asker's stand-down (elect 0), when the deaf head it names leaves the head cell, or when the talker leaves the row.
+    // A standing pull is said again every ROW_MIX_PULL ticks and lapses after ROW_MIX_ELECT ticks unsaid, so a lost
+    // frame or an asker that went away (a crash, a reload) neither keeps a mic open nor leaves one closed for long.
+    const vtalkSeen = new Map(), rowSdSt = new Map(), rowSdDead = new Map(), rowSdHold = new Map(), rowMixPulls = new Map(), rowMixPullSent = new Map(), rowMixPullSeen = new Map();
     // var: a plan or an acting-head reading made before this step runs reads them unset (at rest), as planMeasures.
-    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixFull = false;
+    var rowMixDeadN = 0, rowMixPull = false, rowMixHeard = false, rowMixElected = false, rowMixShipUntil = 0, rowMixArmed = false, rowMixWhy = '', rowDeaf = null, rowX2To = null, rowMixLast = null, rowMixPullRow = { row: 0, pc: 0 }, rowMixPullN = 0, rowDeafElect = false;
     // WHAT THE PLANE IS ASKED TO MEASURE NOW, as data: x1 (the heir: my head's own copy of the row mix, while it is that), and
     // for a Section-1 head every other row q: the copy it plays (rx: does its sound arrive), that copy's level when it is a
     // carried one (lv), and the row head's own pipe (head). The plane answers { x1, rows: [[q, { rx, lv, renew, head }]] }:
@@ -18725,7 +18745,10 @@
         if (rowMixDeaf && ROW_MIX_TTL > 0 && ROW_MIX_MS > 0) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
         rowDeaf = { pid: head };
       }
-      if (rowDeaf && !rowMixDeaf) rowDeaf = null;
+      // A verdict the listener's elect gave stands until its stand-down or until that head leaves the cell: this host's own
+      // reading (its row view's packets) is not the row mix the listener judged.
+      if (rowDeafElect && rowDeaf && String(rowDeaf.pid) !== String(head)) { rowDeafElect = false; rowDeaf = null; }
+      if (rowDeaf && !rowMixDeaf && !rowDeafElect) rowDeaf = null;
     }
     // THE ELECTION'S STATE AS DATA (debug, tests, the plane's __rowMix note): the Laws' `rowmix` fields and the listener's.
     function rowMixRecord() {
@@ -18761,7 +18784,8 @@
     }
     yield 2253;
     function rowMixOnVtalk(p, m) {
-      if (!rowMixFull) return;   // a host whose plane cannot measure the copies (rowMixStepSdm) takes no part in flags, pulls or elects
+      // Every seat takes part in the row's frames, whatever its plane measures (a host with no level meter, or none at all):
+      // it forwards flags, pulls and elects, and as the heir it stands in when a listener asks (the verdict is the listener's).
       if (!p || !m || m.row == null) return;
       const row = m.row | 0, pc = m.pc | 0, head = occPid({ pc, r: row, i: 0 });
       if (p.id === head) return;
@@ -18772,23 +18796,32 @@
         // moved the deaf head out, maybe into my heir column), it is stale and stands nobody in; its stand-down ends only a
         // stand-in for that head. An elect with no name (an older page) keeps the row's old reading.
         const named = m.deaf != null ? String(m.deaf) : null;
+        // a stand-down ends the pulls on my mic for that head (or for any head, when it names none)
+        if (m.elect === 0) { if (m.by != null) rowMixPulls.delete(String(m.by)); else for (const [by, w] of rowMixPulls) if (w.row === row && w.pc === pc && (named == null || w.deaf == null || w.deaf === named)) rowMixPulls.delete(by); }
         if (mine) {
-          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; setRowDeaf(null); dbgRowHead('heard:level'); (0, /*()*/__M.schedReconcile)(); } return; }
+          if (m.elect === 0) { if (rowDeaf && (named == null || String(rowDeaf.pid) === named)) { rowMixDeaf = false; rowDeafElect = false; setRowDeaf(null); dbgRowHead('heard:level'); (0, /*()*/__M.schedReconcile)(); } return; }
           const headPid = occPid({ pc: c.pc, r: c.r, i: 0 });
           if (named != null && String(headPid) !== named) { dbgRowHead('elect-stale:' + named.slice(0, 6)); return; }
-          rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0;
+          rowMixElected = true; rowMixDeaf = true; rowMixShipUntil = 0; rowMixPulls.clear(); rowDeafElect = true;
           if (!rowDeaf) { setRowDeaf(headPid); rowActing(c); }   // the out edge ('out:deaf') is rowActing's
           return;
         }
         if ((m.hop | 0) !== 0) return; // one hop: the listener is not a peer of the heir
-        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named;
+        const msg = { k: 'vtalk', elect: m.elect, row, pc, hop: 1 }; if (named != null) msg.deaf = named; if (m.by != null) msg.by = String(m.by);
         for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
         return;
       }
-      if (m.pull === 1) {
-        if (m.src === myId) { rowMixPull = true; rowMixHeard = true; rowMixShipUntil = Date.now() + ROW_MIX_TTL + ROW_MIX_MS; (0, /*()*/__M.schedReconcile)(); return; }
+      if (m.pull === 1 || m.pull === 0) {
+        const by = String(m.by != null ? m.by : p.id), n = +m.n || 0;
+        if (m.src === myId) {
+          if (n && n <= (rowMixPullSeen.get(by) || 0)) return;   // an older frame of that asker, by a slower forward
+          if (n) rowMixPullSeen.set(by, n);
+          if (m.pull === 1) { rowMixPulls.set(by, { row, pc, deaf: m.deaf != null ? String(m.deaf) : null, at: Date.now() }); rowMixPull = true; rowMixHeard = true; rowMixShipUntil = Date.now() + ROW_MIX_TTL + ROW_MIX_MS; }
+          else rowMixPulls.delete(by);
+          (0, /*()*/__M.schedReconcile)(); return;
+        }
         if ((m.hop | 0) !== 0) return;
-        const msg = { k: 'vtalk', pull: 1, src: m.src, row, pc, hop: 1 };
+        const msg = { k: 'vtalk', pull: m.pull, src: m.src, row, pc, hop: 1, by }; if (m.deaf != null) msg.deaf = String(m.deaf); if (n) msg.n = n;
         // src is the talker. The hop that reaches them is a peer of src, so this forward includes src.
         for (const [id, q] of peers) { if (id === head || id === p.id) continue; dcSend(q, msg); }
         return;
@@ -18803,8 +18836,27 @@
     yield 2256;
     function rowMixStep(m) {
       const now = Date.now(), rows = new Map((m && m.rows) || []);
+      // The talkers a pull asks for now: at most 2 with a fresh flag in that row.
+      function rowMixTalkers(row, pc, now) {
+        const out = [];
+        for (const [src, v] of vtalkSeen) { if (v.pc !== pc || v.row !== row || now - v.at > ROW_MIX_TTL) continue; if (out.length >= 2) break; out.push(src); }
+        return out;
+      }
+      // The edges between the pulls sent and the pulls wanted: send(src, true) once for a talker newly wanted (a pull starts,
+      // a talker flags again, the carried copy went quiet), send(src, false) once for one no longer wanted.
+      // A standing pull is said again every ROW_MIX_PULL ticks (the talker lets it lapse after ROW_MIX_ELECT unsaid).
+      function rowMixPullEdges(sent, want, send) {
+        for (const src of want) if (!sent.has(src) || now - sent.get(src) >= ROW_MIX_PULL * ROW_MIX_MS) { sent.set(src, now); send(src, true); }
+        for (const src of Array.from(sent.keys())) if (want.indexOf(src) < 0) { sent.delete(src); send(src, false); }
+      }
+      // each pull frame I send carries a number that only grows (a clock reading, so a reload never restarts it)
+      const pullN = () => (rowMixPullN = Math.max(rowMixPullN + 1, now));
       for (const [src, v] of vtalkSeen) if (now - v.at > ROW_MIX_TTL) vtalkSeen.delete(src);
       const c = meshCoord(), s = meshSeat();
+      // My mic window stays open while a pull on it stands (it was sent once): a pull whose head left the head cell, or
+      // that names another row than mine, is over.
+      for (const [by, w] of rowMixPulls) if (!c || w.row !== c.r || w.pc !== c.pc || (w.deaf != null && String(occPid({ pc: w.pc, r: w.row, i: 0 })) !== w.deaf) || now - w.at > ROW_MIX_ELECT * ROW_MIX_MS) rowMixPulls.delete(by);
+      if (rowMixPulls.size) rowMixShipUntil = Math.max(rowMixShipUntil, now + ROW_MIX_TTL + ROW_MIX_MS);
       // One 180 ms sample misses a breath inside an utterance (over a second, under the 4 s pull).
       // Refresh the flag while a recent hot sample still says this seat is talking. Silence stays silent.
       if (c && (speakingOf.get('me') || (rowMixTalkAt && now - rowMixTalkAt <= ROW_MIX_TALK))) {
@@ -18827,20 +18879,28 @@
           const via = rowMixVia();
           if (via) { rowMixPull = true; rowMixHeard = true; dbgRowHead('pull'); (0, /*()*/__M.schedReconcile)(); }
         }
-        if (rowMixPull && !rowMixElected && rowMixDeaf) {
-          let n = 0;
-          for (const [src, v] of vtalkSeen) {
-            if (v.pc !== c.pc || v.row !== c.r || now - v.at > ROW_MIX_TTL) continue;
-            if (n >= 2) break; n++;
-            if (src === myId) rowMixShipUntil = now + ROW_MIX_TTL + ROW_MIX_MS;
-            else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: 1, src, row: c.r, pc: c.pc }); }
-          }
+        {
+          const want = rowMixPull && !rowMixElected && rowMixDeaf ? rowMixTalkers(c.r, c.pc, now) : [];
+          rowMixPullRow = { row: c.r, pc: c.pc };
+          rowMixPullEdges(rowMixPullSent, want, (src, on) => {
+            if (src === myId) { if (on) rowMixPulls.set(String(myId), { row: c.r, pc: c.pc, deaf: String(head), at: now }); else rowMixPulls.delete(String(myId)); }
+            else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: c.r, pc: c.pc, by: myId, deaf: head, n: pullN() }); }
+          });
         }
         if (rowMixDeadN >= ROW_MIX_ELECT && rowMixHeard && !rowMixElected && rowMixPull && rowMixVia() && flagged && level === 0) {
-          rowMixElected = true; rowMixShipUntil = 0;
+          rowMixElected = true; rowMixShipUntil = 0; rowMixPulls.clear();
           setRowDeaf(head); rowActing(c);   // the out edge ('out:deaf') is rowActing's
         }
         if (rowDeaf && !rowMixDeaf) { setRowDeaf(null); dbgRowHead('heard:level'); rowActing(c); }
+      }
+      // A seat that no longer plays the role it pulled in (an exchange moved it) withdraws its pulls once.
+      const heirNow = !!(c && s && c.i !== 0 && c.pc === 0 && s.rowHeir && s.rowHeir() === myId);
+      if (!heirNow && rowMixPullSent.size) rowMixPullEdges(rowMixPullSent, [], (src) => { if (src === myId) rowMixPulls.delete(String(myId)); else { const p = peers.get(src); if (p) dcSend(p, { k: 'vtalk', pull: 0, src, row: rowMixPullRow.row, pc: rowMixPullRow.pc, by: myId, n: pullN() }); } });
+      if (!(c && c.i === 0 && c.pc === 0)) for (const [key, sent] of rowSdSt) {
+        if (key.indexOf('pl') !== 0 || !(sent instanceof Map)) continue;
+        const q = +key.slice(2), n = pullN();
+        rowMixPullEdges(sent, [], (src) => { for (const [, p] of peers) dcSend(p, { k: 'vtalk', pull: 0, src, row: q, pc: 0, hop: 0, by: myId, n }); });
+        rowSdSt.delete(key);
       }
       if (c && c.i === 0 && c.pc === 0) {
         const nC = SCALE.C;
@@ -18869,8 +18929,8 @@
           const moved = rowSdHold.has(q) && rowSdHold.get(q) !== head;   // L49.3: the deaf head left the cell
           if (moved) dbgRowHead('sdrow-unhold:' + q + ' head moved');
           if (headLv === 1 || moved) {
-            if (rowSdHold.has(q) || rowSdSt.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was }); } }
-            rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdSt.delete('el' + q); rowSdSt.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound
+            if (rowSdHold.has(q) || rowSdSt.get('el' + q)) { const was = rowSdHold.has(q) ? rowSdHold.get(q) : head; for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', elect: 0, row: q, pc: 0, hop: 0, deaf: was, by: myId }); } }
+            rowSdHold.delete(q); rowSdDead.set('e' + q, 0); rowSdSt.delete('el' + q); rowSdSt.delete('pl' + q); rowSdSt.set('arm' + q, headLv === 1 ? 1 : 0);   // a new head arms on its own sound (the stand-down ends my pulls)
             if (moved) (0, /*()*/__M.schedReconcile)();
           } else if (level === 1) rowSdSt.set('arm' + q, 1);
           const armed = rowSdSt.get('arm' + q) === 1;
@@ -18878,16 +18938,17 @@
           const quiet = armed && level === 0 && rowMixFresh(q, 0) && f && f.via === head;
           const n = quiet ? (rowSdDead.get(q) || 0) + 1 : 0;
           rowSdDead.set(q, n);
-          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); dbgRowHead('sdrow-hold:' + q); (0, /*()*/__M.schedReconcile)(); }
+          // The elect counts on from the hold's own count, as the law's one counter does (pull at ROW_MIX_PULL, stand-in at
+          // ROW_MIX_ELECT, both from the first quiet flagged tick): the hold tick itself reads ROW_MIX_PULL below, also on a re-hold.
+          if (n >= ROW_MIX_PULL && !rowSdHold.has(q)) { rowSdHold.set(q, head); rowSdDead.set('e' + q, ROW_MIX_PULL - 1); dbgRowHead('sdrow-hold:' + q); (0, /*()*/__M.schedReconcile)(); }
           // x1 at the heir is born parked, so the listener is who hears the mix die. Ask the talker for the mic now,
           // and the heir to stand in if the playing copy stays quiet.
+          if (!rowSdSt.get('pl' + q)) rowSdSt.set('pl' + q, new Map());
+          rowMixPullEdges(rowSdSt.get('pl' + q), rowMixHold(q) && !hot ? rowMixTalkers(q, 0, now) : [], (src, on) => {
+            const n = pullN();
+            for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', pull: on ? 1 : 0, src, row: q, pc: 0, hop: 0, by: myId, deaf: head, n }); }
+          });
           if (rowMixHold(q) && !hot) {
-            let pn = 0;
-            for (const [src, v] of vtalkSeen) {
-              if (v.pc !== 0 || v.row !== q || now - v.at > ROW_MIX_TTL) continue;
-              if (pn >= 2) break; pn++;
-              for (const [id, p] of peers) { if (id === head) continue; dcSend(p, { k: 'vtalk', pull: 1, src, row: q, pc: 0, hop: 0 }); }
-            }
             const en = (rowSdDead.get('e' + q) || 0) + 1;
             rowSdDead.set('e' + q, en);
             if (en >= ROW_MIX_ELECT && now - (rowSdSt.get('el' + q) || 0) > 2000) {
@@ -20619,27 +20680,7 @@
       for (const e of turnLinks.pipeEnds()) { if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer); if (q && q.connected) out.push(e.peer); }
       return out.sort();
     }
-    // GHOSTSEAT, THE FAR SIDE: a seat of the other room is on my screen only while it is my pipe's end (only an end's own beat
-    // crosses, SUB.9.3); the rest of that room is its fold. Once the pipe sits on another far seat, no word of the old end can
-    // reach me, so its held status waited out a beat that could not come (26-29 s: a bot that restarted beside its new self).
-    // So a seat that was my pipe's end, holds no cell of my room, and is no end now while another end is up leaves my view
-    // ('pipe-moved', view only like 'replaced'); its own word lifts it, as when it is my end again. No end up at all (the far
-    // room cut off): it stays, Reconnecting, as before. (One statement with isPipePeer: the part's step layout.)
-    const isPipePeer = (pid) => !!pid && pipePeers().indexOf(pid) >= 0, pipeFarSeen = new Set(), pipeFarSweep = () => {
-      const ends = pipePeers();
-      for (const e of ends) { pipeFarSeen.add(e); if (pipeFarSeen.size > 64) pipeFarSeen.delete(pipeFarSeen.values().next().value); }
-      if (!ends.length) return;
-      for (const pid of Array.from(pipeFarSeen)) {
-        if (ends.indexOf(pid) >= 0 || meshGone.has(pid)) continue;
-        // A former end I still hold a live link to is reachable: its own beat keeps crossing that link (the pipe moved to
-        // another end and this one stayed as my warm standby, SUB.7). Gone it is not; burying it buried each beat 0.1 s
-        // after it landed (EXPANDUX2: the welcome bot's status flapped, its tag blinked and its face left the row).
-        { const q = peers.get(pid); if (q && q.connected) continue; }
-        if (meshNames(pid)) { pipeFarSeen.delete(pid); continue; }   // a seat of my own room now (the rooms met): the seat's laws own it
-        if (statusOf.has(pid) || peers.has(pid) || rosterIds.includes(pid)) confirmGone(pid, 'pipe-moved');
-        else pipeFarSeen.delete(pid);
-      }
-    };
+    const isPipePeer = (pid) => !!pid && pipePeers().indexOf(pid) >= 0;
     // TURN.11-13: the pipe carries video only while vouched (and not paused for a busy server). Unvouched: no picture is
     // composited for it at all, only its sound.
     const pipeVideo = (pid) => !!(turnLinks && turnLinks.video(pid) && !turnVideoBlocked({ id: pid }));

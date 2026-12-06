@@ -413,7 +413,8 @@
       return Math.max(gone, down.size);
     }
     // members(): LAW M, the seat's id-keyed member state (mSt), as peer ids. why is the word the Seat would print
-    // (mWhy's name, or cell/silent/kick from mState); at is the tick of a stored word, only when the seat has one.
+    // (mWhy's name, or cell/silent/kick from mState); at is the tick of a stored word, only when the seat has one; door, on a row known
+    // through the fold ('named'), is the door the fold names it at (-1: my own room, else another room of the meeting).
     function members() {
       const s = raw(); if (!s || !s.mSt || !s.mSt.size) return [];
       const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
@@ -431,6 +432,7 @@
           if (r && r.why >= 0 && MWHY[r.why]) why = MWHY[r.why];
         } else if (s.mWhy && s.mWhy.has(x) && MWHY[s.mWhy.get(x)]) why = MWHY[s.mWhy.get(x)];
         const row = { pid, state: MSN[st], why };
+        if (why === 'named' && s.mNamedK && s.mNamedK.has(x)) row.door = s.mNamedK.get(x);   // M.5: the door the fold names it at (-1: my own room)
         if (s.mAt && s.mAt.has(x)) row.at = s.mAt.get(x);
         out.push(row);
       }
@@ -475,6 +477,16 @@
       for (let i = 0; i < tp.C; i++) if (i !== s.coord.i && i !== 0) add({ pc: 0, r: s.coord.r, i }, false);
       for (let r = 0; r < tp.C; r++) for (let i = 1; i < tp.C; i++) add({ pc: 0, r, i }, false);
       return out;
+    }
+    // holds(pid): TURN.8 (c), the spare path's seat still holds that seat of its own room. The Laws read the view's cells (C++:
+    // mesh_turn.inc:turnInView) only for an end that is gone (the fabric knows it); a page cannot know that, and a live seat that
+    // moves between two cells is in no cell for a moment. So the page reads the Seat's own verdict on it (LAW M): held until its
+    // member row says gone; a seat with no row is no verdict.
+    function holds(pid) {
+      const s = raw(); if (!s || !s.mSt) return true;
+      const x = ids.nid(pid); if (x < 0 || x === s.id) return true;
+      const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
+      return !(SM && s.mSt.get(x) === SM.MS_GONE);
     }
     // The seat's room fold, as the page reads it: its counts as they are, its lists with the people's names on.
     function roomDigest() {
@@ -547,7 +559,9 @@
     // beatTargets(io): the peers my beat goes to now. io = { peers() -> peer ids, open(peer) -> my channel to it is open,
     // pc(peer) -> the connection object it rides (a new one starts its own grace), wanted(peer) -> my page still holds the
     // pair for a reason of the meeting (a link both ends name, a door while its knocker is outside, a carry, a relayed or
-    // direct-in-place joining connection) }. A pair my page stops wanting keeps its beat for FH_UNLINK ticks of grace, as the
+    // direct-in-place joining connection), standby(peer) -> the pair is a subroom pipe's warm standby }. A standby carries
+    // no beat at either end (TURN.9, SUB.9.4), whatever reason the page has for the pair (its target end opened it from a knock).
+    // A pair my page stops wanting keeps its beat for FH_UNLINK ticks of grace, as the
     // law's want clock; a seat that is not seated wants every pair. Heard-from or not, and the same for every seat, a
     // viewer included. The returned order is io.peers() order.
     const beatWant = new Map();   // peer -> { pc, at: the seat tick it was last wanted }
@@ -562,8 +576,8 @@
         if (!w || w.pc !== pc) { w = { pc, at: t }; beatWant.set(pid, w); }   // a new connection to this peer starts its own grace
         if (!seated || io.wanted(pid)) w.at = t;
       }
-      const grace = K ? K.FH_UNLINK : 0;
-      return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
+      const grace = K ? K.FH_UNLINK : 0, sb = (p) => typeof io.standby === 'function' && !!io.standby(p);
+      return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { if (sb(p)) return false; const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
     }
 
     // ---- STG.1 the stage beat (the Seat laws' js/mesh/stgbeat.js) ---------------------------------------------------
@@ -587,7 +601,7 @@
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });
