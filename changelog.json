@@ -2,6 +2,27 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.108",
+      "date": "2026-12-06",
+      "headline": "Steadier offices and less needless blur",
+      "features": [],
+      "fixes": [
+        "Less needless blur, most of all on slower devices and phones: a picture that was just checked stays clear while the next check runs.",
+        "Offices linked across firewalls stay connected more reliably when someone moves, freezes or leaves.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.107",
+      "date": "2026-12-06",
+      "headline": "TV and cast viewers see clear video again",
+      "features": [],
+      "fixes": [
+        "People watching a broadcast or GifOS TV no longer get stuck on “Preparing to show clear video…”: the Stage turns clear as soon as its picture is checked.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.106",
       "date": "2026-12-06",
       "headline": "A host left alone waits quietly",
