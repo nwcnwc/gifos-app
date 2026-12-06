@@ -32,6 +32,7 @@
   "charge.wallet.title": "钱包",
   "charge.wallet.disconnect": "断开钱包",
   "charge.wallet.switch": "使用其他钱包",
+  "charge.pay.usdcOtherDevice": "请在其他设备上用 USDC 支付（此浏览器版本太旧，无法使用钱包）",
   "charge.wallet.extension": "也请在你的钱包扩展中断开连接。",
   "charge.approvals.two": "钱包中需要两次批准：1) {fee} GifOS 手续费（3%），2) {rest} 付给 {payee}（创作者）。钱包会把“GifOS”显示为两次请求的网站。",
   "charge.approvals.one": "钱包中需要一次批准：{amount} 付给 {payee}。钱包会把“GifOS”显示为请求的网站。",
