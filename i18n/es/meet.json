@@ -1410,5 +1410,7 @@
   "meet.setXvIn": "Bloquear contenido explícito en el video que recibo",
   "meet.setXvInOn": "Activado",
   "meet.setXvInHelp": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. No se envía nada a ninguna parte. Los planes de pago pueden desactivarlo.",
-  "meet.setXvInHelpPaid": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. Tu plan te permite desactivarlo. Solo cambia lo que ves: lo que envías sigue el ajuste del anfitrión."
+  "meet.setXvInHelpPaid": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. Tu plan te permite desactivarlo. Solo cambia lo que ves: lo que envías sigue el ajuste del anfitrión.",
+  "meet.subRenewOff": "Desactivar la renovación automática",
+  "meet.subRenewIsOff": "La renovación automática está desactivada. Tu plan sigue funcionando hasta el {date}. No se te volverá a cobrar."
 }

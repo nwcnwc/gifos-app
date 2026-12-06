@@ -1105,6 +1105,8 @@
   "meet.subManage": "管理订阅",
   "meet.subRenewsAuto": "自动续订。",
   "meet.subStoreManaged": "此订阅在 GifOS Meet 应用中管理。",
+  "meet.subRenewOff": "关闭自动续订",
+  "meet.subRenewIsOff": "自动续订已关闭。您的方案可用到 {date}。不会再向您收费。",
   "meet.subFromBroadcast": "{plan}。在会议中它提供“无限”套餐的全部功能；资料库在 Broadcast 应用中。",
   "meet.subManageBroadcast": "在 Broadcast 应用中管理",
   "meet.subThanksApp": "您已订阅。谢谢。",

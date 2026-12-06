@@ -1419,5 +1419,7 @@
   "meet.setXvIn": "Block explicit content in video I receive",
   "meet.setXvInOn": "On",
   "meet.setXvInHelp": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.",
-  "meet.setXvInHelpPaid": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host’s setting."
+  "meet.setXvInHelpPaid": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host’s setting.",
+  "meet.subRenewOff": "Turn off auto-renew",
+  "meet.subRenewIsOff": "Auto-renew is off. Your plan keeps working until {date}. You won't be charged again."
 }

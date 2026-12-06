@@ -30,7 +30,7 @@
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e1) {}
       if (hashMove) arrival.move = safeDecode(hashMove[1]);
       if (hashRestore) arrival.restore = safeDecode(hashRestore[1]);
-    } else if (hashNow === '#move' || hashNow === '#restore' || hashNow === '#get') arrival.scroll = hashNow.slice(1);
+    } else if (hashNow === '#move' || hashNow === '#restore' || hashNow === '#get' || hashNow === '#renew') arrival.scroll = hashNow.slice(1);
   } catch (e2) {}
   function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
   function PM() { return GifOS.planMove || null; }
@@ -496,12 +496,14 @@
     list.forEach(function (m) { ul.appendChild(el('li', null, m.name || t('pmElsewhere'))); });
   }
   function paintYour(c) {
+    lastCreds = c || null;
     var held = !!(c && c.sub);
     var paypal = held && /^I-/.test(String(c.sub.subId || '')) && c.sub.status !== 'cancelled';
     show('pm-meetings', held);
     show('pm-file-get', held);
     show('pm-move', held && !arrival.move);
     show('pm-pay', paypal);
+    show('pm-manage-row', paypal);
     show('pm-signout-wrap', held);
     show('sec-cancel', held);
     show('yp-change', held);
@@ -720,6 +722,7 @@
     if (arrival.scroll === 'move') scrollToId('pm-move');
     else if (arrival.scroll === 'restore') openSection('sec-restore');
     else if (arrival.scroll === 'get') openSection('get');
+    else if (arrival.scroll === 'renew') { openSection('sec-cancel'); var pay = $('pm-pay'); if (pay && !pay.hidden) renewOff(); }
     if (arrival.restore) showRestore(arrival.restore);
     if (arrival.move) return beginReceive(arrival.move);
   }
@@ -756,35 +759,90 @@
       var subIn = $('pm-restore-sub');
       var subId = subIn ? String(subIn.value || '').trim() : '';
       if (subId && !/^I-[A-Za-z0-9]{4,40}$/.test(subId)) { say(t('pmRestoreSubBad')); return; }
-      // Restoring stops the plan on every other device: ask first. Nothing is sent to PayPal until Continue.
-      show('pm-restore-confirm', true);
-      var go = $('pm-restore-continue');
-      if (go && go.focus) go.focus();
+      // Restoring stops the plan on every other device: ask first. Nothing is sent to PayPal until Restore here.
+      askFirst('pm-restore-confirm').then(function (yes) {
+        if (!yes) return;
+        var P2 = PM();
+        if (!P2) return;
+        P2.restoreStartUrl(subId || null).then(function (u) { location.assign(u); }, function (e) { say(String((e && e.message) || e) || t('pmFailed')); });
+      });
     });
-    on('pm-restore-cancel', function () { show('pm-restore-confirm', false); });
-    on('pm-restore-continue', function () {
-      var P2 = PM();
-      if (!P2) return;
-      var subIn2 = $('pm-restore-sub');
-      var subId2 = subIn2 ? String(subIn2.value || '').trim() : '';
-      show('pm-restore-confirm', false);
-      P2.restoreStartUrl(subId2 || null).then(function (u) { location.assign(u); }, function (e) { say(String((e && e.message) || e) || t('pmFailed')); });
+    on('pm-cancel', renewOff);
+    on('pm-signout', function () {
+      askFirst('pm-signout-ask').then(function (yes) {
+        var P = PM();
+        if (!yes || !P || !MS().credential || !MS().installCreds) return;
+        say(t('pmWorking'));
+        MS().credential().then(function (c) { return P.rekey(c); }).then(function (cred) { return MS().installCreds(cred, null, 'rekey'); }).then(function () {
+          say(t('pmSignedOut'));
+          return paint();
+        }, function (e) { say(String((e && e.message) || e)); });
+      });
     });
-    on('pm-cancel', function () {
-      if (!MS().cancel) return;
+  }
+
+  // ASK FIRST. Every button that ends something paid (auto-renew, the plan on other devices) opens its dialog and does
+  // nothing more: the dialog says what happens, its safe button has focus, and Escape, the backdrop or the safe button
+  // answer no. Only the dialog's named button answers yes, and only once the dialog has been up PAY_CONFIRM_ARM_MS,
+  // so one tap or a double tap never ends a plan. The pay service's cancel is reached only from renewOff, after
+  // askFirst says yes.
+  var asking = null;
+  function askFirst(id) {
+    var box = $(id);
+    if (!box) return Promise.resolve(false);
+    if (asking) asking(false);
+    var keep = box.querySelector('button.keep');
+    var end = box.querySelector('button.end');
+    var back = document.activeElement;
+    var opened = Date.now();
+    return new Promise(function (resolve) {
+      var done = function (yes) {
+        if (asking !== done) return;
+        asking = null;
+        box.hidden = true;
+        document.removeEventListener('keydown', key, true);
+        box.removeEventListener('click', tap);
+        try { if (back && back.focus) back.focus(); } catch (e) {}
+        resolve(yes === true);
+      };
+      var key = function (e) {
+        if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); done(false); return; }
+        if (e.key === 'Tab' && keep && end) {   // focus stays in the dialog
+          e.preventDefault();
+          (document.activeElement === keep ? end : keep).focus();
+        }
+      };
+      var tap = function (e) {
+        var n = e.target;
+        if (n === box) done(false);   // the dimmed backdrop
+        else if (n === keep) done(false);
+        // The second tap of a double tap (or a tap aimed at the button beneath) lands before the arm time: not a yes.
+        else if (n === end && Date.now() - opened >= GifOS.timings.PAY_CONFIRM_ARM_MS) done(true);
+      };
+      asking = done;
+      box.hidden = false;
+      document.addEventListener('keydown', key, true);
+      box.addEventListener('click', tap);
+      if (keep && keep.focus) keep.focus();
+    });
+  }
+  var lastCreds = null;
+  // Turn off auto-renew: the plan keeps working until its paid-through date and is never charged again. The only way
+  // to the pay Worker's /gifos/sub/cancel (GifOS.meetSubs.cancel) on any page.
+  function renewOff() {
+    var c = lastCreds;
+    var until = c && c.sub ? (c.sub.renews || c.sub.until) : 0;
+    var body = $('pm-cancel-body');
+    if (body) body.textContent = until ? t('renewOffBody', { until: day(until) }) : t('renewOffBodyNoDate');
+    return askFirst('pm-cancel-ask').then(function (yes) {
+      if (!yes || !MS().cancel || busy) return;
+      busy = true;
       say(t('pmWorking'));
-      MS().cancel().then(function () { say(t('pmCancelled')); return paint(); }, function (e) { say(String((e && e.message) || e)); });
-    });
-    on('pm-signout', function () { show('pm-signout-ask', true); });
-    on('pm-signout-yes', function () {
-      var P = PM();
-      show('pm-signout-ask', false);
-      if (!P || !MS().credential || !MS().installCreds) return;
-      say(t('pmWorking'));
-      MS().credential().then(function (c) { return P.rekey(c); }).then(function (cred) { return MS().installCreds(cred, null, 'rekey'); }).then(function () {
-        say(t('pmSignedOut'));
+      return MS().cancel().then(function (st) {
+        var end = (st && st.until) || until;
+        say(end ? t('renewOffDone', { until: day(end) }) : t('renewOffDoneNoDate'));
         return paint();
-      }, function (e) { say(String((e && e.message) || e)); });
+      }, function (e) { say(String((e && e.message) || e)); }).then(function () { busy = false; });
     });
   }
 

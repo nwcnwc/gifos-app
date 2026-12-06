@@ -1410,5 +1410,7 @@
   "meet.setXvIn": "Explizite Inhalte im empfangenen Video blockieren",
   "meet.setXvInOn": "An",
   "meet.setXvInHelp": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Nichts wird irgendwohin gesendet. Mit einem bezahlten Tarif lässt es sich ausschalten.",
-  "meet.setXvInHelpPaid": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Dein Tarif erlaubt dir, es auszuschalten. Es ändert nur, was du siehst: Was du sendest, folgt der Einstellung des Hosts."
+  "meet.setXvInHelpPaid": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Dein Tarif erlaubt dir, es auszuschalten. Es ändert nur, was du siehst: Was du sendest, folgt der Einstellung des Hosts.",
+  "meet.subRenewOff": "Automatische Verlängerung ausschalten",
+  "meet.subRenewIsOff": "Die automatische Verlängerung ist aus. Dein Tarif läuft bis {date}. Dir wird nichts mehr berechnet."
 }
