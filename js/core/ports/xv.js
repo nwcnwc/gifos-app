@@ -1,6 +1,8 @@
 /*
  * ports/xv.js: the explicit-content check for the Node media port. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
+ * Layer: Media plane.
+ *
  * A seat with no browser (an SDK or Python bot, a camera board, a TV channel) checks what it sends exactly as a page does:
  * the same pinned models (js/safeguard/video.json), the same chain, tracker and loop (js/gifos-explicit.js
  * GifOS.explicit.video.watch, run in the participant's realm by the Node plane), and the same core decisions (xvOutOn,

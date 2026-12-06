@@ -2,6 +2,8 @@
  * GifOS media layer: THE EXPLICIT-CONTENT CHECK, one module for every media plane (the browser plane, the Node plane, and
  * any plane to come: a camera, a native app). Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
+ * Layer: Media plane.
+ *
  * The core decides where a check is required (xvRequired: the outgoing half by the room's rules, the incoming half by the
  * viewer's setting, only for video that leaves the seat) and what a trip or a can't-check does to every picture (xvSet,
  * xvCantSet, xvHeld, blurHold). The check library (js/gifos-explicit.js) holds the models, the chain, the tracker and the
