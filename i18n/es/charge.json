@@ -32,6 +32,7 @@
   "charge.wallet.title": "Billetera",
   "charge.wallet.disconnect": "Desconectar billetera",
   "charge.wallet.switch": "Usar otra billetera",
+  "charge.pay.usdcOtherDevice": "Paga con USDC en otro dispositivo (este navegador es demasiado antiguo para la billetera)",
   "charge.wallet.extension": "Desconéctala también en la extensión de tu billetera.",
   "charge.approvals.two": "Dos aprobaciones en tu billetera: 1) {fee} de comisión de GifOS (3 %), 2) {rest} para {payee} (el creador). Tu billetera mostrará «GifOS» como el sitio que pide ambas.",
   "charge.approvals.one": "Una aprobación en tu billetera: {amount} para {payee}. Tu billetera mostrará «GifOS» como el sitio que la pide.",

@@ -228,6 +228,7 @@
   "subscription.grant.bot": "Hosted bots at once: {n}",
   "subscription.grant.clear": "Viewers can tap to see clear video without a password",
   "subscription.grant.clearStage": "Viewers can tap to see the Stage clear without a password",
+  "subscription.grant.explicitOff": "Can turn off the explicit-content block for the video you receive, and as host for what people send",
   "subscription.grant.library": "My library: 100 GB for recordings and transcripts",
   "subscription.howPlans": "A plan unlocks extras in GifOS apps, today Meet and Broadcast. Each card shows what it gives in each app.",
   "subscription.howRenew": "The four-hour pass is paid once and simply ends. Every other plan renews monthly or yearly through PayPal until you cancel it.",

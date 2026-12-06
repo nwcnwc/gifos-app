@@ -60,6 +60,7 @@
   const FETCH_TIMEOUT_MS = TM.TURN_FETCH_TIMEOUT_MS;   // a credential answer slower than this is no answer
   const RETRY_BASE_MS = TM.TURN_RETRY_BASE_MS;         // first retry after about 2 s, doubling
   const RETRY_MAX_MS = TM.TURN_RETRY_MAX_MS;           // never longer than 5 minutes between tries
+  const RENEW_KEEP_MS = TM.TURN_RENEW_KEEP_S * 1000;   // a renewal never starts in a credential's last part (its retries' room)
   const SIDE_MAX = 48;                    // ids per side a link end publishes (a fact rides one gossip frame)
   const STANDBY_SWITCH_MS = TM.TURN_STANDBY_SWITCH_MS;   // TURN.9: a dead server's link is on its standby within this
   const THROTTLE_LOOK_MS = TM.TURN_THROTTLE_LOOK_MS;     // TURN.13: a link end reads its send capacity this often
@@ -68,13 +69,36 @@
   // ---- the credential service ------------------------------------------------
 
   // retryDelayMs(attempt, rand) → wait before try number attempt + 1 (attempt
-  // counts failures, from 1): doubling from about 2 s with jitter (rand in
-  // [0,1) scales it by 0.5 to 1.5), never above 5 minutes.
+  // counts failures, from 1): the step doubles from RETRY_BASE_MS to
+  // RETRY_MAX_MS and the wait is a point of the step's upper half (rand in
+  // [0,1)): never above the cap, never below half a step. One refusal that met
+  // many pages at once (pool-full) spreads their retries over half a step at
+  // every rung, the cap's too (the old 0.5-1.5 factor clipped half of every
+  // capped wait to exactly the cap: those pages asked again in lockstep).
   function retryDelayMs(attempt, rand) {
     const n = Math.max(1, Math.floor(attempt || 1));
-    const base = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * Math.pow(2, Math.min(n - 1, 20)));
+    const step = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * Math.pow(2, Math.min(n - 1, 20)));
     const r = typeof rand === 'number' && rand >= 0 && rand < 1 ? rand : 0.5;
-    return Math.min(RETRY_MAX_MS, Math.round(base * (0.5 + r)));
+    return Math.round(step * (1 + r) / 2);
+  }
+
+  // renewInMs(g, rand) → when to renew a grant { ttl, renewAfter } (seconds), from its arrival: at a point of the stretch
+  // between renewAfter and RENEW_KEEP before expiry (rand in [0,1)). A free credential's expiry is cut to the Worker's
+  // grid (TURN_FREE_WINDOW_S), so every free grant of a window says renewAfter = the next window's first second: renewing
+  // there, every page of every meeting would ask the Worker (and its relay for vouches) in the same second. A grant with no
+  // stretch (the paid pool: renewAfter leaves exactly RENEW_KEEP) renews at renewAfter, as before.
+  // rand is the LINK's phase (linkPhase), not a draw per end: both ends' free grants share the grid's expiry, so with one
+  // phase they renew in the same second and one fresh vouch from each end serves both asks (a vouch lives TURN_VOUCH_LIFE).
+  // linkPhase(id) → a number in [0,1) both ends of a link derive alike from its id (FNV-1a): where in the window it renews.
+  function linkPhase(id) {
+    let h = 2166136261; const t = String(id);
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return (h >>> 0) / 4294967296;
+  }
+  function renewInMs(g, rand) {
+    const at = g.renewAfter * 1000, room = g.ttl * 1000 - RENEW_KEEP_MS - at;
+    const r = typeof rand === 'number' && rand >= 0 && rand < 1 ? rand : 0;
+    return room > 0 ? at + Math.round(room * r) : at;
   }
 
   // parseIce(body) → { iceServers, ttl, renewAfter, pool, link } or null. Anything that is not a
@@ -158,6 +182,7 @@
     const setTimer = o.setTimer || ((fn, ms) => setTimeout(fn, ms));
     const clearTimer = o.clearTimer || ((h) => clearTimeout(h));
     const random = o.random || Math.random;
+    const phase = o.phase || random;   // where in its window a renewal falls (createLinks: the link's own phase)
     const onChange = o.onChange || (() => {});
     let started = false, stopped = false, inFlight = false;
     let grant = null;          // { iceServers, issuedAt, renewAt, expiresAt, pool }
@@ -187,7 +212,7 @@
         failures = 0; refusal = null;
         const t = now();
         const had = !!grant;
-        grant = { iceServers: g.iceServers, issuedAt: t, renewAt: t + g.renewAfter * 1000, expiresAt: t + g.ttl * 1000, pool: g.pool || pool, web: g.web || [] };
+        grant = { iceServers: g.iceServers, issuedAt: t, renewAt: t + renewInMs(g, phase()), expiresAt: t + g.ttl * 1000, pool: g.pool || pool, web: g.web || [] };
         everHad = true;
         schedule(grant.renewAt - t);
         if (tExpire != null) clearTimer(tExpire);
@@ -669,7 +694,7 @@
     const mySubFor = (L) => (L.opener ? (L.own != null ? L.own : Number(L.l.slice(1))) : (io.sub ? io.sub() : 0));
     function askMine(L) { if (!L.farDev || L.direct) return; if (io.sub && io.sub() !== mySubFor(L)) return; L.vAskAt = io.now(); io.askVouch(L.farDev, L.l); }
     function credFor(L, pool) {
-      return createCredentials({ ask: io.ask, room: io.sid(), pool, now: io.now, setTimer: io.setTimer, clearTimer: io.clearTimer,
+      return createCredentials({ ask: io.ask, room: io.sid(), pool, now: io.now, setTimer: io.setTimer, clearTimer: io.clearTimer, phase: () => linkPhase(L.id),
         extra: () => {
           if (!fresh(L)) {   // the ask waits (the client retries) for both ends' fresh vouches, each made now
             if ((!L.mine || !usableAt(L.mine.e)) && io.now() - L.vAskAt > RESEND_MS) askMine(L);
@@ -2008,7 +2033,7 @@
     dtxSdp, rzPack, rzOpen, linkBudget,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
-    retryDelayMs, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
+    retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
     vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, subsPresent, createLinks,
   };
   GifOS.meetTurn = api;

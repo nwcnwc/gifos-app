@@ -32,6 +32,7 @@
   "charge.wallet.title": "Wallet",
   "charge.wallet.disconnect": "Disconnect wallet",
   "charge.wallet.switch": "Use a different wallet",
+  "charge.pay.usdcOtherDevice": "Pay with USDC on another device (this browser is too old for the wallet)",
   "charge.wallet.extension": "Disconnect it in your wallet extension too.",
   "charge.approvals.two": "Two approvals in your wallet: 1) {fee} GifOS fee (3%), 2) {rest} to {payee} (the creator). Your wallet will show “GifOS” as the site asking for both.",
   "charge.approvals.one": "One approval in your wallet: {amount} to {payee}. Your wallet will show “GifOS” as the site asking.",
