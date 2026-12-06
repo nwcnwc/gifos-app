@@ -4071,7 +4071,7 @@ body.view-focus .fsthumb.fsauto .fslbl { white-space: normal; line-height: 1.15;
 #mr-bar-act { align-self: flex-start; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-md);
   background: var(--c-blue); color: var(--c-white); font-size: 1rem; font-weight: 600; cursor: pointer; }
 #mr-bar .mr-x { position: absolute; top: 8px; right: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--c-ink-2); font-size: 1rem; cursor: pointer; }
-body.mr-calling #alonecard, body.mr-on #alonecard { display: none !important; }
+body.mr-calling #alonecard, body.mr-on #alonecard, body.mr-priv #alonecard { display: none !important; }
 .lob-myroom .mr-mine { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lob-myroom .mr-mine .li-name { flex: 1 1 auto; font-weight: 600; }
 .lob-myroom .mr-stay { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 8px 0; }

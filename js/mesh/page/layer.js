@@ -580,13 +580,28 @@
       return fhopLaw().fhBeatTargets({ linkPeers: () => list, linkOpen: (r, p) => !!io.open(p), held: (r, p) => { if (sb(p)) return false; const w = beatWant.get(p); return !!w && t - w.at <= grace; } }, 0);
     }
 
+    // ---- STG.1 the stage beat (the Seat laws' js/mesh/stgbeat.js) ---------------------------------------------------
+    // The table of the stagers I hear: key 'stg:' + peer id -> { seen, at, newest }, on the page's own clock (ms; the Core
+    // hands `now`). The Core checks a beat's form and signature; the law decides whether it is new, whom it goes on to
+    // (my beat targets, SUB.9.4, except the peer it came from) and when a stager reads stale. Every seat runs it alike.
+    const stgTab = new Map();
+    const stgLaw = () => GifOS.meshStgBeat || (typeof require === 'function' ? require('../stgbeat.js') : null);
+    const stgW = () => { const T = GifOS.timings || {}, K = GifOS.meshConsts ? GifOS.meshConsts.consts : (typeof require === 'function' ? require('../consts.js').consts : {}); return { stale: T.STG_BEAT_STALE_MS, seen: K.STG_BEAT_SEEN, forget: T.STG_BEAT_FORGET_MS }; };
+    const stageBeatWanted = (key, b, t, now) => stgLaw().stgWanted(stgTab, key, b, t, now, stgW());
+    const stageBeatTake = (key, b, t, now) => stgLaw().stgTake(stgTab, key, b, t, now, stgW());
+    const stageBeatStale = (key, now) => stgLaw().stgStale(stgTab, key, now, stgW());
+    const stageBeatForget = (now) => stgLaw().stgForget(stgTab, now, stgW());
+    const stageBeatAt = (key) => { const e = stgTab.get(key); return e ? e.at : 0; };   // when I last took a beat of this stager (0: never)
+    const stageBeatTargets = (io, from) => stgLaw().stgTargets(beatTargets(io), from);
+    const stageBeatAges = (now) => { const o = {}; for (const [k, e] of stgTab) o[k] = now - e.at; return o; };   // every stager I hear: ms since its last beat
+
     // ---- per tick (after the seat's tick) -------------------------------------------------------------------------
     function afterTick() { const s = raw(); feed(s); if (s && !(s.TICK & 63)) factsSweep(s.TICK); bump(); replayNew(); refan(); }
 
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
     const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, standbyCands, sideOut, sideIn, afterTick, bump };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

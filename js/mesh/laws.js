@@ -8,6 +8,7 @@
   const GifOS = root.GifOS = root.GifOS || {};
   GifOS.meshLaws = Object.freeze({
     ASK_GAP: 2,                  // A greeter asked again sooner than this (two ticks, under one second) is a burst: the newcomer's second ask waits the long time. A gap of this or more asks again one tick past L7_HOLD.
+    BYE_PRE_T: 22,               // LAW M.2.1: the longest after a goodbye's signing stamp that a frame or a report of the stay it ends can still be written: the page signs its goodbye ahead (PRELEAVE_MS old at most when sent) and a stray frame of the leaver may follow it (BYE_STRAY_MS)
     CHAN_UP: 32,                 // a channel counts as up only while its proof is this fresh
     CHILD_LEDGER_H: 300,         // no child-row ledger this long means an unheard child cell is an echo
     COMPACT_PERIOD: 90,          // Q2: min ticks between one leaf's compaction probes
@@ -140,6 +141,10 @@
     SIT_TTL: 90,                 // soft sitting-down mark backstop
     SPREAD_MINDEPTH: 4,          // T7: a NOROOM counts as spread evidence only from depth >= this
     STAGE_CAP_PER_C: 1,          // L6.2: the stage holds at most this many seats (one row's width): the pinned first, then the talkers
+    STG_BEAT: 2,                 // STG.1: a seat on the stage beats its signed stage beat this often (1 s); the beat rides the SUB.9.4 beat targets
+    STG_BEAT_FORGET: 600,        // STG.1: a stager unheard this long (5 min) is forgotten: its feed is judged as never beating again
+    STG_BEAT_SEEN: 16,           // STG.1: a seat remembers this many of a stager's latest beat values, and a value it holds is not taken or passed on again
+    STG_BEAT_STALE: 10,          // STG.1: a stager last heard longer ago than this (5 s) reads stale: its stage feed is ended on every road; a beat older than the newest heard by this much says nothing new
     STRAND_TTL: 500,             // R6: a newcomer that reaches no greeter this long re-checks (take over an empty room, else stranded)
     TALK_HOLD: 10,               // L6.2: a talker who stops keeps its place on the stage this long (a restart inside it is no flicker)
     TALK_ON: 4,                  // L6.2: a seat talks this long before it enters the stage set

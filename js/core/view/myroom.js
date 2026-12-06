@@ -130,6 +130,7 @@
   }
   function ringOut(spec) {
     if (!GifOS.meetHost) return;
+    if (part && part.ringNote) part.ringNote(spec.pressed ? 'pressed' : 'out');   // a call: the Doorbell rings their devices too, at once (or did already, from the page where Call was tapped)
     for (const w of spec.who || []) {
       if (!w || !w.bt || !w.via || outs.has(w.via)) continue;
       const k = MR().roomKey(w.bt.room, w.bt.v); if (!k) continue;
@@ -201,6 +202,9 @@
     try { stampPrivate(); } catch (e) {}
     const st = part.state();
     doc.body.classList.toggle('mr-calling', !!(st.call && st.call.state !== 'answered'));   // the "only one here" card stays away while I call
+    // A private room: its link works for its people only, so "Invite people with the meeting link" (the alone card) never
+    // applies here; its empty state is the call ("Calling Ada…").
+    doc.body.classList.toggle('mr-priv', !!st.priv);
     // In our private room both of us hold its key, so "owner" says nothing there: a page that is calling (its part has a
     // call) paints as the caller.
     const owner = st.owner && !(st.priv && st.call && st.call.priv);
@@ -247,8 +251,8 @@
       if (h && h.textContent !== head) h.textContent = head;
       if (p && p.textContent !== body) p.textContent = body;
     }
-    if (c && c.inv) bar(callWords(c), null, '', true);
-    else if (c && c.state === 'answered' && c.priv) bar('');   // our private room: the swap already gave both cards
+    if (c && c.inv) { inviteCard(c); bar(callWords(c), null, '', true); }
+    else if (c && c.state === 'answered' && c.priv) { if (!ringOffer(st)) bar(''); }   // our private room: the swap already gave both cards; the one ringing question
     else if (c && c.state === 'answered') {
       const host = part.hostIds()[0];
       if (MR().mine() && host && !part.gaveTo(host) && !barShut) bar('Give ' + c.label + ' your card, so they can call you back?', () => giveBack(host, c.label), 'Give my card', true);
@@ -300,6 +304,8 @@
       // A private room opens the mic only once everyone there has proved a member key (the part does it). Arriving by an
       // invite I opened (quiet), the mic stays off: my tap turns it on.
       try { root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: !ev.priv && !ev.quiet, at: Date.now() })); if (ev.priv && !ev.quiet) root.sessionStorage.setItem('gifos_mr_mic', ev.room + '.' + ev.v); } catch (e) {}
+      appearSaid();
+      if (ev.priv && !ev.fresh) { try { root.sessionStorage.setItem('gifos_mr_answered', ev.room + '.' + ev.v); } catch (e) {} }   // an Answer: no Doorbell press from there
       ringStop(); openRoom(ev.room, ev.v);
       return;
     }
@@ -323,6 +329,83 @@
   const askTitle = (r) => (r.label || 'Someone') + ' wants to be your contact';
   const askNote = (r) => (r.for && r.for !== r.label ? 'From your invite for ' + r.for + '. ' : '') + (r.others ? (r.others + 1) + ' people opened this invite: accept only the one you sent it to. ' : '') + 'Accept makes our private room: only the two of you can use it, and it rings either of you.';
   const againWords = (ev) => 'Someone else (“' + (ev.claimed || 'Someone') + '”) opened your invite' + (ev.label ? ' for ' + ev.label : '') + ' after ' + (ev.name || 'your contact') + ' used it. If ' + (ev.name || 'that') + ' isn’t who you sent it to, remove them in Rooms and send a new invite.';
+  // ONE NAME (L2): Answer or Accept is a tap by a person whose name the knock already carries: the room does not ask for it
+  // again ("This is how you'll appear"), when this device has a name.
+  function appearSaid() { try { if (root.localStorage.getItem('gifos_name')) { root.sessionStorage.setItem('gifos_appear_ok', '1'); root.sessionStorage.setItem('gifos_appeared', '1'); } } catch (e) {} }
+  // AN INVITE OPENED (L2): the name card is the first screen, asking the name only ("Ada invites you to GifOS" · Your
+  // name · Connect). A guest name made up for the knock is not typed in for them; left blank, it stays.
+  function inviteCard(c) {
+    const bg = $('appear-modal'); if (!bg || bg.getAttribute('data-inv')) return;
+    bg.setAttribute('data-inv', '1');
+    const h = $('appear-title'), nm = $('nm'), ok = $('nmok');
+    if (h) h.textContent = (c.label || 'Someone') + ' invites you to GifOS';
+    if (h && !$('appear-inv-note')) { const p = doc.createElement('p'); p.id = 'appear-inv-note'; p.className = 'appear-inv-note'; p.textContent = 'Your name, then Connect. Private, end to end. Nothing to install.'; h.parentNode.insertBefore(p, h.nextSibling); }
+    if (ok) ok.textContent = 'Connect';
+    if (nm && /^Guest \d+$/.test(nm.value)) {
+      const seed = nm.value; nm.value = ''; nm.placeholder = 'Your name';
+      const keep = () => { if (!nm.value.trim()) nm.value = seed; };
+      if (ok) ok.addEventListener('click', keep, true);
+      bg.addEventListener('keydown', (e) => { if (e.key === 'Enter') keep(); }, true);
+      try { nm.dispatchEvent(new root.Event('input')); } catch (e) {}
+    }
+  }
+  // RING THIS DEVICE (L1): in our room of two, once, a one-line question: "Ring this phone when Ada calls?" Yes turns on
+  // Ringing (the one switch: the Doorbell where this browser can ring with GifOS closed, with its one notification prompt,
+  // else standing by while GifOS is open), and my Doorbell handle goes to them at once, here, so the first call rings.
+  const OFFER_K = 'gifos_ring_offered';
+  let offerUp = null, offerSay = null;
+  const offered = () => { try { const a = JSON.parse(root.localStorage.getItem(OFFER_K) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const offerMark = (k) => { try { root.localStorage.setItem(OFFER_K, JSON.stringify([k].concat(offered().filter((x) => x !== k)).slice(0, 200))); } catch (e) {} };
+  const devWord = () => { const ua = String((root.navigator && root.navigator.userAgent) || ''); return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : mobile() ? 'phone' : 'computer'; };
+  function ringOffer(st) {
+    if (offerSay && Date.now() < offerSay.until) { bar(offerSay.text, null, '', true); return true; }
+    offerSay = null;
+    const R = GifOS.ringHere; if (!R || barShut) { offerUp = null; return false; }
+    const rec = MR().privFor(st.room, st.v), k = MR().roomKey(st.room, st.v);
+    if (!rec || rec.pubs.length !== 1 || offered().indexOf(k) >= 0) { offerUp = null; return false; }
+    const s0 = R.status();
+    // Nothing to ask: it rings with GifOS closed already (the handle went over when they proved their key), or this
+    // browser can only ring while GifOS is open and that is on.
+    if (s0.mode === 'push' || (s0.mode === 'open' && !s0.canPush && !s0.more)) { offerUp = null; return false; }
+    const n = rec.name || 'they', dw = devWord();
+    offerUp = { k, n, dw };
+    bar('Ring this ' + dw + ' when ' + n + ' calls' + (dw === 'computer' ? ', even with GifOS closed?' : '?'), offerYes, 'Yes', true);
+    return true;
+  }
+  function offerNo() { if (offerUp) offerMark(offerUp.k); offerUp = null; }
+  async function offerYes() {
+    const o = offerUp; if (!o || !GifOS.ringHere) return;
+    offerMark(o.k); offerUp = null;
+    bar('Turning on ringing…', null, '', false);
+    let said = ''; try { said = await GifOS.ringHere.set(true); } catch (e) { said = String((e && e.message) || e); }
+    try { if (part && part.bellNow) await part.bellNow(); } catch (e) {}
+    const s1 = GifOS.ringHere.status();
+    const text = s1.mode === 'push' ? 'This ' + o.dw + ' rings when ' + o.n + ' calls, even with GifOS closed.' : (said ? said + ' ' : '') + s1.text + (s1.more ? ' ' + s1.more : '');
+    offerSay = { text, until: Date.now() + 4 * T().MYROOM_RING_MS / 10 };
+    bar(text, null, '', true);
+  }
+  // CALL ENDED (L3): I hung up in a private room. The left screen says so, offers Call again (a call rings them, as from
+  // Contacts) and Home, and this page stands by from now on (js/ring-standby.js): a call back rings right here.
+  function callEnded() {
+    const lm = $('left-modal'); if (!lm || lm.style.display === 'none' || !part || !part.isPrivate()) return;
+    const st = part.state(), rec = MR().privFor(st.room, st.v); if (!rec || st.listening) return;
+    const n = rec.name || 'them', one = rec.pubs.length === 1, R = GifOS.ringHere;
+    const t = $('left-title'), note = $('left-note'), again = $('left-rejoin'), home = $('left-close');
+    if (t) t.textContent = 'Call ended';
+    const mode = R ? R.mode() : 'off';
+    const rings = mode === 'push' ? 'This ' + devWord() + ' rings when ' + (one ? n : 'they') + ' call' + (one ? 's' : '') + ', even with GifOS closed.' : mode === 'open' ? 'This page rings when ' + (one ? n + ' calls' : 'they call') + '.' : '';
+    if (note) note.textContent = (one ? n + ' ✓ · ' : n + ' · ') + (rings || 'Your camera and microphone are off.');
+    lm.setAttribute('data-call-ended', '1');
+    if (again) { again.textContent = 'Call again'; again.onclick = () => callAgain(rec); }
+    if (home) home.textContent = 'Home';
+    if (R && R.standHere) R.standHere();
+  }
+  function callAgain(rec) {
+    const b = $('left-rejoin'); if (b) { b.disabled = true; b.textContent = 'Calling ' + (rec.name || 'them') + '…'; }
+    const go = async () => { const RM = GifOS.roomsModel, pressed = await RM.pressFirst(rec); const to = RM.callRoom(rec, pressed); if (to) openRoom(to.room, to.v, true); };
+    if (GifOS.roomsModel) return go();
+    const s = doc.createElement('script'); s.src = 'js/rooms-model.js'; s.onload = go; doc.head.appendChild(s);
+  }
   function toast(text) { bar(text, null, '', true); setTimeout(paint, 4 * T().MYROOM_RING_MS / 10); }
   function openOffer() {
     if (!offer) return;
@@ -415,16 +498,16 @@
     let c = '';
     lobPeople.forEach((p, i) => {
       const mis = missed.find((x) => x.who === p);
-      c += lobRow({ t: initials(p.name), h: hue(p.name) }, esc(p.name) + (p.ok ? ' <i class="lm-ok" title="Swapped in person">✓</i>' : ''),
+      c += lobRow({ t: initials(p.name), h: hue(p.name) }, esc(p.name) + (p.ok ? ' <i class="lm-ok" title="Confirmed contact">✓</i>' : ''),
         (mis ? '<span class="lm-missed">' + esc(tx('lobMissedAt', 'Missed call')) + ' ' + esc(timeOf(mis.at)) + '</span>' : esc(p.pending ? tx('lobPending', 'You’ll be connected the next time they’re online') : p.kind === 'p' || p.pair ? tx('lobOurRoom', 'Our private room') : tx('lobCardRoom', 'A card to their room'))),
         '<button type="button" class="lm-go" data-call="' + i + '">' + esc(mis ? tx('lobCallBack', 'Call back') : p.pending ? tx('lobConnect', 'Connect') : tx('lobCall', 'Call')) + '</button>');
     });
-    if (!list.length) c += '<p class="lob-quiet lm-empty" id="mr-people-empty">' + esc(tx('lobNoPeople', 'No contacts yet. Swap cards with someone in a meeting, and you can call each other from here.')) + '</p>';
+    if (!list.length) c += '<p class="lob-quiet lm-empty" id="mr-people-empty">' + esc(tx('lobNoPeople', 'No contacts yet. Send someone an invite link: once they open it, you can call each other from here.')) + '</p>';
     if (lost) c += '<a class="lm-line" id="mr-missed-more" href="' + all + '">' + esc((lost === 1 ? tx('lobMissedOne', '1 missed call from someone else') : tx('lobMissedMore', '{n} missed calls from other people').replace('{n}', lost))) + '</a>';
-    c += '<a class="lm-all" id="mr-people-all" href="' + all + '">' + esc(list.length > LOB_MAX ? tx('lobPeopleAllN', 'All {n} contacts').replace('{n}', list.length) : tx('lobPeopleAdd', 'Add someone')) + '</a>';
+    c += '<a class="lm-all" id="mr-people-all" href="' + all + (list.length > LOB_MAX ? '' : '#invite') + '">' + esc(list.length > LOB_MAX ? tx('lobPeopleAllN', 'All {n} contacts').replace('{n}', list.length) : tx('lobPeopleAdd', 'Add someone')) + '</a>';
     if (ppl.getAttribute('data-h') !== c) {
       ppl.setAttribute('data-h', c); ppl.innerHTML = c;
-      ppl.querySelectorAll('[data-call]').forEach((b) => { b.onclick = () => { const to = RM.ring(lobPeople[+b.getAttribute('data-call')]); if (to) openRoom(to.room, to.v); }; });
+      ppl.querySelectorAll('[data-call]').forEach((b) => { b.onclick = async () => { const p = lobPeople[+b.getAttribute('data-call')]; b.disabled = true; const pressed = p && p.kind === 'p' ? await RM.pressFirst(p) : false; const to = RM.ring(p, pressed); if (to) openRoom(to.room, to.v); }; });
     }
     const badge = $('lob-contacts-badge');
     if (badge) { badge.hidden = !missed.length; badge.setAttribute('aria-label', missed.length ? missed.length + ' missed' : ''); }   // a dot on the tab; the calls are listed inside
@@ -465,7 +548,7 @@
       makeLink().then(() => { $('mr-make-go').textContent = 'Copy link'; }, () => {});
     });
     on('mr-bar-act', () => { if (barAct) barAct(); });
-    on('mr-bar-x', () => { barShut = true; bar(''); });
+    on('mr-bar-x', () => { if (offerUp) offerNo(); barShut = true; bar(''); });
     // "Invite a contact" in the meeting's Invite menu: ring a contact's room with my card for it, naming this meeting.
     const copy = $('copy');
     if (copy && canSchedule() && !$('mr-share-sched')) {
@@ -500,6 +583,9 @@
     const who = $('who-modal');
     if (who && root.MutationObserver) new root.MutationObserver(() => { if (who.style.display === 'flex') { try { stampPeoplePrivate(); } catch (e) {} } })
       .observe(who, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
+    // HANG-UP IN A PRIVATE ROOM: the left screen is "Call ended" with Call again, and this page stands by from now on.
+    const lm = $('left-modal');
+    if (lm && root.MutationObserver) new root.MutationObserver(() => { try { callEnded(); } catch (e) {} }).observe(lm, { attributes: true, attributeFilter: ['style'] });
     // The leave question asks for the card back too, while the other side is still here to take it.
     const ask = $('leave-ask');
     if (ask && root.MutationObserver) new root.MutationObserver(() => {

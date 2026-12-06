@@ -74,6 +74,7 @@
     L30_DISC_DEAD: 170,   // C++: mesh.cpp:L30_DISC_DEAD  (LAW_L30_DISC_DEAD)
     L30_SILENT: 24,   // C++: mesh.cpp:L30_SILENT  (LAW_L30_SILENT)
     L30_FRESH: 12,   // C++: mesh.cpp:L30_FRESH  (LAW_L30_FRESH)
+    BYE_PRE_T: 22,   // C++: mesh.cpp:BYE_PRE_T  (LAW_BYE_PRE_T)
     MEMBER_LIVE_T: 28,   // C++: mesh.cpp:MEMBER_LIVE_T  (LAW_MEMBER_LIVE_T)
     L30_BEAT: 4,   // C++: mesh.cpp:L30_BEAT  (LAW_L30_BEAT)
     L30_ENTER: 64,   // C++: mesh.cpp:L30_ENTER  (LAW_L30_ENTER)
@@ -250,6 +251,9 @@
     TURN_HELD_TTL: 1000,   // C++: mesh.cpp:TURN_HELD_TTL  (LAW_TURN_HELD_TTL)
     H_RINGLIE_BIT: 8192,   // C++: mesh.cpp:H_RINGLIE_BIT
     RINGLIE_LINE: 1048576,   // C++: mesh.cpp:RINGLIE_LINE  (1<<20)
+    REG_SOCKET: 1000000000000000,   // C++: mesh.cpp:REG_SOCKET  (1000000000000000LL)
+    DOOR_LATE_T: 11,   // C++: mesh.cpp:DOOR_LATE_T
+    DOOR_GONE_T: 220,   // C++: mesh.cpp:DOOR_GONE_T  (LAW_LEASE_T)
     DESC_SNAP: 25,   // C++: mesh.cpp:DESC_SNAP
     L18_HOLD: 120,   // C++: mesh.cpp:L18_HOLD
     LINK_DIAL_DESK_MIN: 2,   // C++: mesh_link.inc:LINK_DIAL_DESK_MIN
@@ -304,6 +308,10 @@
     MEDIA_SETUP_T: 2,   // C++: mesh_media.inc:MEDIA_SETUP_T
     MEDIA_WAKE_T: 1,   // C++: mesh_media.inc:MEDIA_WAKE_T
     get LG_CELL_MAX() { return byC([15,24,33,42]); },   // C++: mesh_lguard.inc:LG_CELL_MAX  (2*(C-1)*LAW_L29_HOT + 2*(2*(C-1)+1) + (C-1)*LAW_L29_PARK + 2*LAW_L29_HOT)
+    STG_BEAT: 2,   // C++: mesh.cpp:STG_BEAT  (LAW_STG_BEAT)
+    STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
+    STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
+    STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     FH_DISC: 14,   // C++: mesh_fhop.inc:FH_DISC
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG
@@ -703,6 +711,8 @@
     MW_SILENT: 16,   // C++: mesh.cpp:MW_SILENT
     MW_CELL: 17,   // C++: mesh.cpp:MW_CELL
     MW_NAMED: 18,   // C++: mesh.cpp:MW_NAMED
+    MW_REFUSE: 19,   // C++: mesh.cpp:MW_REFUSE
+    MW_VIEW: 20,   // C++: mesh.cpp:MW_VIEW
     MS_LIVE: 1,   // C++: mesh.cpp:MS_LIVE
     MS_LATE: 2,   // C++: mesh.cpp:MS_LATE
     MS_GONE: 3,   // C++: mesh.cpp:MS_GONE

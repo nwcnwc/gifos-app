@@ -32,6 +32,7 @@
   "charge.wallet.title": "Wallet",
   "charge.wallet.disconnect": "Wallet trennen",
   "charge.wallet.switch": "Andere Wallet verwenden",
+  "charge.pay.usdcOtherDevice": "Mit USDC auf einem anderen Gerät bezahlen (dieser Browser ist zu alt für die Wallet)",
   "charge.wallet.extension": "Trenne sie auch in deiner Wallet-Erweiterung.",
   "charge.approvals.two": "Zwei Freigaben in deiner Wallet: 1) {fee} GifOS-Gebühr (3 %), 2) {rest} an {payee} (den Urheber). Deine Wallet zeigt bei beiden „GifOS“ als anfragende Seite.",
   "charge.approvals.one": "Eine Freigabe in deiner Wallet: {amount} an {payee}. Deine Wallet zeigt „GifOS“ als anfragende Seite.",

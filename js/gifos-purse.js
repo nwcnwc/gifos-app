@@ -39,7 +39,9 @@
   const PAYPAL = 'pay.paypal:';
   const PREFIXES = [ENT, LED, PERM, AGENT, PAYPAL];
 
-  const big = (v) => BigInt(v || 0);
+  // Exact integers through the shared layer (native BigInt where it exists).
+  const B = GifOS.big || require('./gifos-bignum.js');
+  const big = (v) => B.of(v || 0);
 
   // ---- THE RULE THAT PROTECTS EVERYTHING ELSE --------------------------------
   // Nothing here may ever leave this device inside a GIF or a backup. An
@@ -92,7 +94,7 @@
       return store.keys().filter((k) => k.startsWith(pre)).sort().map((k) => g(k));
     }
     function spentTotal(appId) {
-      return history(appId).reduce((t, e) => t + big(e && e.amount), BigInt(0));
+      return history(appId).reduce((t, e) => B.add(t, big(e && e.amount)), B.ZERO);
     }
 
     // ---- spend permissions (subscriptions) ----------------------------------
@@ -100,7 +102,7 @@
     // window the cap applies to; `expiresAt` is when the whole agreement dies.
     function grantPermission(appId, p) {
       const cap = big(p && p.cap);
-      if (cap <= BigInt(0)) throw new Error('gifos-purse: a permission needs a positive cap');
+      if (B.sign(cap) <= 0) throw new Error('gifos-purse: a permission needs a positive cap');
       if (!p.periodMs || p.periodMs <= 0) throw new Error('gifos-purse: a permission needs a period');
       if (!p.expiresAt) throw new Error('gifos-purse: a permission must expire — an endless one is a blank cheque');
       const perm = {
@@ -124,19 +126,19 @@
       if (!perm) return { allowed: false, reason: 'no spend permission was granted for this app' };
       if (nowMs >= perm.expiresAt) return { allowed: false, reason: 'the spend permission expired', permission: perm };
       const amt = big(amount);
-      if (amt <= BigInt(0)) return { allowed: false, reason: 'amount must be positive', permission: perm };
+      if (B.sign(amt) <= 0) return { allowed: false, reason: 'amount must be positive', permission: perm };
       // Roll the window forward if we are past it: a monthly cap is per month,
       // not for all time.
       let windowStart = perm.windowStart, spent = big(perm.spent);
       if (nowMs - windowStart >= perm.periodMs) {
         const skipped = Math.floor((nowMs - windowStart) / perm.periodMs);
         windowStart = windowStart + skipped * perm.periodMs;
-        spent = BigInt(0);
+        spent = B.ZERO;
       }
-      if (spent + amt > big(perm.cap)) {
+      if (B.gt(B.add(spent, amt), big(perm.cap))) {
         return { allowed: false, reason: 'this renewal would exceed the ' + perm.cap + ' the user agreed to for this period', permission: perm };
       }
-      return { allowed: true, permission: perm, windowStart, spentAfter: String(spent + amt) };
+      return { allowed: true, permission: perm, windowStart, spentAfter: B.str(B.add(spent, amt)) };
     }
 
     // Commit only what checkPermission just approved.

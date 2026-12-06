@@ -72,7 +72,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.101';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.105';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -273,6 +273,7 @@
     let sealedSoloRuns = 0; // consecutive sealed-only door replies while a fragment suspect (key-divergence evidence)
     let everPopulated = false; // this PAGE-LIFE saw a room of >=2 — a reseat/requeue cannot launder it
     let everLinked = false, cutSince = 0; // a seated seat that held links and now holds none (wall clock of the cut, 0 = not cut)
+    let lastListN = -1;   // how many others the door's last answer named (-1: none yet, or none since the room last held two)
     let shrankSolo = false; // armed while everPopulated && solo; disarmed by a door reply proving we are truly alone, or by repopulation
     // Greeter-list forensics (fragment founding): every greeters reply we
     // handle is stamped here — list length, how many blobs opened under our
@@ -650,6 +651,10 @@
     // frame of its own after that means it did, and the goodbye is dropped; else the goodbye lands and it was a real leave.
     const byeHeld = new Map(), byeArmed = new Map(), byeMark = new Map(), BYE_STRAY_MS = TM.BYE_STRAY_MS;   // leaver's peer id -> timer, when it started
     function byeTrace(e, k, d) { if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"' + e + '","c":null,"d":"peer=' + String(k).slice(0, 8) + ' ' + d + '"}'); } catch (x) {} } }   // DEBUG
+    // A HELD FRAME KEEPS ITS OWN TIME. The seat reads a frame's sender-clock stamps against the tick it takes the frame (tx, CLOCKS),
+    // so a goodbye handed over after the hold would read as signed a hold later than it was: the seat could not tell a goodbye its
+    // author has since answered by coming back (LAW M.2.1) from a fresh one. tx moves on by the ticks the frame waited here.
+    const heldTx = (o, t0) => { if (o && o.tx >= 0) o.tx += Math.max(0, (penv.world.TICK | 0) - t0); return o; };
     function armBye(k, id, land) {
       clearTimeout(byeHeld.get(k)); byeArmed.set(k, Date.now()); byeTrace('BYE-HOLD', k, '');
       if (opts.onByeHold) { try { opts.onByeHold(k); } catch (e) {} }   // the tile goes now; the cell stays held for the hold
@@ -662,7 +667,7 @@
     }
     // A reload mark with no plain goodbye beside it (a link whose channel was not open yet carried the mark by another way): the verified mark starts the same hold.
     function markBye(f, via, dir, direct) {
-      const k = String(layer.ids.pid(f.id) || via); byeMark.set(k, () => { f.rel = false; penv.frame(f, String(via), dir, direct); });
+      const k = String(layer.ids.pid(f.id) || via), t0 = penv.world.TICK | 0; byeMark.set(k, () => { f.rel = false; penv.frame(heldTx(f, t0), String(via), dir, direct); });
       if (!byeHeld.has(k)) armBye(k, f.id, () => {});
     }
     function holdBye(m, f, via, direct) {
@@ -670,7 +675,8 @@
       if (m.rh && direct === true && f.t === 'LEAVE' && f.bye && !f.rel) {
         // Its channel's close can reach the seat before the mark clears its signature: a close read as hard would heal over the cell. Its own word about its own seat, on its own channel.
         if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relWord(f.id);   // the seat's reload word at once: the cell is held, the member is gone until it is back (the count drops with the tile)
-        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; ingest(g, via, direct); });
+        const t0 = penv.world.TICK | 0;
+        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; g.f = heldTx(Object.assign({}, m.f), t0); ingest(g, via, direct); });
         return true;
       }
       // (frames it signed just before the goodbye can land just after it: a page takes longer than this to come back)
@@ -865,6 +871,7 @@
             try { if (typeof window !== 'undefined') { const t = (window.__mwRx = window.__mwRx || {}); const k = 'relay-refused:' + String(m.ty == null ? 'untyped' : m.ty).slice(0, 16); t[k] = (t[k] || 0) + 1; } } catch (e) {} // DEBUG-TREE
             return;
           }
+          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
           if (opts.onRelayMsg) opts.onRelayMsg(m);
           return;
         }
@@ -951,7 +958,8 @@
       if (raw && Number.isInteger(raw.lineAt) && raw.lineAt >= 0 && raw.lineAt < 1e15) w.ep = String(raw.lineAt);
       return w;
     }
-    function KNOCK_FOR_THE_GREETER_LIST(gk) { sendRaw({ t: 'knock', gk: gk || myKey }); }
+    let lastKnockReg = false;   // my last knock carried my greeter blob: its answer says whether my registration stands
+    function KNOCK_FOR_THE_GREETER_LIST(gk) { lastKnockReg = false; sendRaw({ t: 'knock', gk: gk || myKey }); }
 
     // (2) REGISTER — I am a seated Section-1 seat, so I AM a door; E3 keeps my
     // sealed address in the pool so newcomers can still find one. The address is
@@ -977,8 +985,8 @@
       lastRegWord = netWord();
       net.sealFixed(roomKey, net.fitsFixed(blob1) ? blob1 : blob0)
         // a greeter's sealed address is one fixed-size sealed part, like every sealed thing on the relay
-        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
-        .catch(() => sendRaw({ t: 'knock', gk: k }));
+        .then((b) => { const s = JSON.stringify(b); greeterTrace.push({ t: Date.now(), tick: env.TICK, state: seat.state, post: seat.state, listLen: -1, open: -1, founded: false, action: 'register-blob:' + blobFp(s) }); if (greeterTrace.length > GREETER_TRACE_CAP) greeterTrace.shift(); lastKnockReg = true; sendRaw(Object.assign({ t: 'knock', gk: k, gblob: s }, seat.coord.pc !== 0 ? { dc: '1' } : {}, regWords())); })   /* dc: a door-call registration (FHOP.8), which the relay keeps only for the call */
+        .catch(() => { lastKnockReg = false; sendRaw({ t: 'knock', gk: k }); });
     }
     // (2b) RE-REGISTER on a wire event — same door function as (2), fired when
     // the TRANSPORT (not the E3 timer) says the pool entry may be gone: the
@@ -1029,6 +1037,11 @@
         } catch (e) { sealedFps.push('E' + blobFp(s)); }
       }
       if (stopped || !seat) return;
+      lastListN = list.length;   // the door named others (sealed ones I cannot open count too): read by the solo probe
+      // THE DOOR'S ANSWER IS THE ANSWER (D6c.9): a door that names nobody holds no half of my room, so a cut-off seat has
+      // nothing left to ask it. The cut-off probe below ends here and a new link arms it again. Before, everLinked was never
+      // cleared: a host whose last guest left asked every 8 s for good and was answered "nobody else" each time.
+      if (!list.length) { everLinked = false; cutSince = 0; }
       doorAheadN = aheadN;
       // WRITERS BEHIND ME: a blob a key I replaced opens was written
       // by a seat that missed the password change — a member sealed away,
@@ -1169,7 +1182,9 @@
       // signal I get. Re-register (throttled; a reply chain can't loop).
       // NB: after reregister()'s own 8s throttle, a solo greeter settles at
       // E3/keepalive cadence — this adds no steady-state relay traffic.
-      if (!ids.length && preState === 3 && iAmAGreeter()) reregister('empty-pool');
+      // A reply to my own registration that admitted it is no bare pool: my entry is in it (the relay never hands me my own),
+      // and registering again would only ask the same question on the throttle's clock, a wake every 8 s for a room of one.
+      if (!ids.length && preState === 3 && iAmAGreeter() && !(lastKnockReg && m.admitted === true)) reregister('empty-pool');
     }
 
     // THE NETWORK EDGE (see tick's SELF-PARTITION HOLD): dark-era silence is
@@ -1309,8 +1324,11 @@
         // repopulates.
         {
           const osz = (seat && seat.state === 3 && seat.hasCoord) ? seat.occ.size : 0;
-          if (osz >= 2) { everPopulated = true; shrankSolo = false; roomDoor = doorNow(); }
-          else if (osz === 1 && everPopulated) shrankSolo = true;
+          // (D6c.9) ...and once the door has said so it stays said: the suspect is armed again only by a room that fills
+          // again (the old answer is then forgotten). Before, page-life memory armed it again on the next tick and a host
+          // whose guests had all left asked the door every 8 s for good.
+          if (osz >= 2) { everPopulated = true; shrankSolo = false; lastListN = -1; roomDoor = doorNow(); }
+          else if (osz === 1 && everPopulated && lastListN !== 0) shrankSolo = true;
         }
         {
           const nl = (seat && seat.state === 3 && seat.hasCoord) ? seat.linkPeers().size : -1;
@@ -1334,7 +1352,7 @@
             // pipe; the greeters reply doubles as proof the socket is alive.
             reregister('keepalive');
           } else if (seat.state === 3 && seat.occ.size <= 1
-              && (shrankSolo || (env.TICK - (seat.seatedAt || 0)) > 90)
+              && (shrankSolo || ((env.TICK - (seat.seatedAt || 0)) > 90 && lastListN !== 0))
               && nowMs - lastRegAt > (shrankSolo ? 3000 : 30000)) {
             // SOLO-ROOM DOOR PROBE (fragment self-rescue's trigger): a seated
             // room-of-one asks the door every 30s whether it is truly alone —
@@ -1502,8 +1520,21 @@
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
       hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
+      // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
+      // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
+      // next frame voids it). unsaid takes a refuse or a view word back. members() tells the row: gone, why 'bye' | 'refused' | 'view'.
+      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
+      unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
-      beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
+      beatTargets(io) { return layer ? layer.beatTargets(io) : []; },
+      // STG.1 the stage beat: is it worth a signature check, take it, whom it goes on to, my stagers' clocks (the Seat laws' rule)
+      stageBeatWanted(key, b, t, now) { return !!layer && layer.stageBeatWanted(key, b, t, now); },
+      stageBeatTake(key, b, t, now) { return !!layer && layer.stageBeatTake(key, b, t, now); },
+      stageBeatTargets(io, from) { return layer ? layer.stageBeatTargets(io, from) : []; },
+      stageBeatStale(key, now) { return !!layer && layer.stageBeatStale(key, now); },
+      stageBeatAt(key) { return layer ? layer.stageBeatAt(key) : 0; },
+      stageBeatForget(now) { if (layer) layer.stageBeatForget(now); },
+      stageBeatAges(now) { return layer ? layer.stageBeatAges(now) : {}; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
       knownSub(r) { return !!penv && penv.knownSub(r); },
       // My door is not mine at the relay right now: no open socket, or the relay's last word on my door was "empty"
       // (it forgot the door; a fresh grant is on its way). What the relay grants a greeter of a door is not asked for meanwhile.

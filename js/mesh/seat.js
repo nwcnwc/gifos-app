@@ -51,7 +51,7 @@
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn',
+    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -133,15 +133,15 @@
   // C++: mesh.cpp:deathWhy
   function deathWhy(why) { return DEATH_WHY.includes(why); }
   // C++: mesh.cpp:MW_TLCLOSED
-  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
+  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18, MW_REFUSE = 19, MW_VIEW = 20;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
   // C++: mesh.cpp:MWHY
-  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named']));
+  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named', 'refused', 'view']));
   // C++: mesh.cpp:MS_LIVE
   const MS_LIVE = 1, MS_LATE = 2, MS_GONE = 3;
   // C++: mesh.cpp:MSN
   const MSN = Object.freeze(['-', 'live', 'late', 'gone']);
   // C++: mesh.cpp:mwVoidable
-  function mwVoidable(c) { return c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10; }   // the silence words (DEATH_WHY order)
+  function mwVoidable(c) { return (c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10) || c === MW_VIEW; }   // the silence words (DEATH_WHY order)
   // C++: mesh_ring.inc:islandStand
   function islandStand(s, law) { return FREE.islandStandM(!!s && (law === E.IS_L164 ? s.l1612Keep() : s.mergeCalc()), law, s ? s.w.lv : WORLD.lv); }
   // C++: mesh_roomterm.inc:roomTerm
@@ -302,6 +302,7 @@
       if (this.occ.has(k) && deathWhy(why)) { const x = this.occGet(k); if (x >= 0 && x !== this.id && this.liveBy.get(k) === x) this.memo.set(k, { id: x, tok: this.pinned.has(x) ? ins(this.pinned, x, () => 0) : 0, at: this.TICK }); }
       if (this.occ.has(k) && deathWhy(why)) { const kf = this.kidful.get(k); if (kf !== undefined && kf) { this.kidMemo.set(k, this.TICK); if (this.kidMemo.size > 64) eraseFirst(this.kidMemo); } }
       if ((why === 'hint-move' || why === 'moved-by-gossip' || why === 'moved-confirmed') && this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0) { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && st.by === this.occGet(k)) this.digForget(k); }   // the occupant moved to another cell: its report here is not a second person
+      if (this.occ.has(k) && deathWhy(why) && ckPc(k) === 0 && this.hasCoord && this.coord.pc === 0 && this.occGet(k) >= 0 && this.occGet(k) !== this.id) this.e3Work = true;   // E3.A: a Section-1 mate gone without a goodbye
       if (this.occ.has(k)) this.mDrop(k, why);   // LAW M: the cell verdict, read for its member effect
       this.occ.delete(k);
     },
@@ -625,7 +626,8 @@
     loneGreet() {
       if (this.state !== 3 || !this.hasCoord || this.coord.pc !== 0 || this.hearRook() || this.TICK - this.rookSeenAt <= K.LONE_GREET_AFTER) return;
       for (const [k, v] of this.occ) if (v !== this.id && this.firstHandLive(k)) return;
-      if (!this.lastGreeters.length || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return;
+      if (!this.lastGreeters.length) return;   // nobody to greet: a room of one
+      if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) { if (this.TICK - this.e3AskAt >= K.NOTMINE_WAIT && (!this.e3Work || this.s1CheckAt > this.TICK)) { this.e3Work = true; if (this.s1CheckAt > this.TICK) this.s1CheckAt = this.TICK; } return; }   // E3.A: a lone seat with no fresh list asks the door now
       for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(g, h); }
     },
     // C++: mesh.cpp:Seat::carryLinked
@@ -967,7 +969,7 @@
 
   Seat.free = (fns) => { for (const k of Object.keys(fns)) { if (k in FREE) throw new Error('mesh seat: free function ' + k + ' defined twice'); FREE[k] = fns[k]; } };
 
-  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
+  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MW_REFUSE, MW_VIEW, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
   GifOS.meshSeat = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

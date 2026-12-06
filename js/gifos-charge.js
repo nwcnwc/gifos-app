@@ -20,6 +20,8 @@
   // The network is gifos-base-net.js's (Base mainnet on the OS page). This
   // pin is only for a process that loads this file without it (unit tests). An app cannot ask to be paid on mainnet:
   // the manifest's chain must equal the network the OS already selected.
+  // Money arithmetic goes through the shared exact-integer layer (native BigInt where it exists).
+  const B = GifOS.big || require('./gifos-bignum.js');
   const CHAIN = 'eip155:84532';       // Base Sepolia
   const CHAIN_NAME = 'Base Sepolia';
   function chainNow() {
@@ -128,7 +130,7 @@
     for (const sku of Object.keys(p)) {
       if (!sku || sku.length > MAX_SKU || !/^[\w.\-:]+$/.test(sku) || sku in Object.prototype) throw new Error('manifest.pay.prices names a sku that is not a short plain identifier');
       const v = p[sku];
-      if (typeof v !== 'string' || !/^[0-9]+$/.test(v) || BigInt(v) <= BigInt(0)) throw new Error('manifest.pay.prices["' + sku + '"] must be a positive decimal integer string of base units ($1 = "1000000")');
+      if (typeof v !== 'string' || !/^[0-9]+$/.test(v) || B.sign(B.of(v)) <= 0) throw new Error('manifest.pay.prices["' + sku + '"] must be a positive decimal integer string of base units ($1 = "1000000")');
       out[sku] = v;
     }
     return out;
@@ -259,13 +261,13 @@
     if (typeof r.amount !== 'string' || !/^[0-9]+$/.test(r.amount)) {
       throw new Error('amount must be a decimal integer string of base units (no floats on money)');
     }
-    const amount = BigInt(r.amount);
-    if (amount <= BigInt(0)) throw new Error('amount must be positive');
+    const amount = B.of(r.amount);
+    if (B.sign(amount) <= 0) throw new Error('amount must be positive');
     // A sku is sold at the author's SIGNED price, or not at all.
     if (out.sku) priceFor(p.prices, out.sku, r.amount);
-    const cap = BigInt(p.maxAmount || 0);
-    if (cap <= BigInt(0)) throw new Error(tr('charge.error.noCeiling', 'no spending ceiling is set for this app — nothing may be charged'));
-    if (amount > cap) throw new Error(tr('charge.error.overCeiling', 'this app asked for {amount} but its ceiling is {ceiling}', { amount: fmtUsdUnits(amount), ceiling: fmtUsdUnits(cap) }));
+    const cap = B.of(p.maxAmount || 0);
+    if (B.sign(cap) <= 0) throw new Error(tr('charge.error.noCeiling', 'no spending ceiling is set for this app — nothing may be charged'));
+    if (B.gt(amount, cap)) throw new Error(tr('charge.error.overCeiling', 'this app asked for {amount} but its ceiling is {ceiling}', { amount: fmtUsdUnits(amount), ceiling: fmtUsdUnits(cap) }));
     out.amount = amount;
 
     // Already bought? Say so instead of charging twice for the same thing.
@@ -347,13 +349,12 @@
   // after an agent's purchase (/receipt/file), and a file that opened one
   // way and not the other would be a bug nobody could see. Pure: returns
   // the files map and the label; the caller packs it with GifOS.gif.encode.
-  // An engine with no BigInt (Safari before 14) still loads this file; every amount needs BigInt, so money calls fail there.
-  const CENT_UNITS = typeof BigInt === 'function' ? BigInt(10000) : null;
+  const CENT_UNITS = B.of(10000);
   function fmtUsdUnits(units) {
-    const n = BigInt(units);
-    const cents = n / CENT_UNITS, sub = n % CENT_UNITS;
-    let out = '$' + (cents / BigInt(100)) + '.' + String(cents % BigInt(100)).padStart(2, '0');
-    if (sub !== BigInt(0)) out += ' (+' + sub + ' millionths)';
+    const n = B.of(units);
+    const cents = B.div(n, CENT_UNITS), sub = B.mod(n, CENT_UNITS);
+    let out = '$' + B.div(cents, 100) + '.' + B.str(B.mod(cents, 100)).padStart(2, '0');
+    if (B.sign(sub) !== 0) out += ' (+' + sub + ' millionths)';
     return out;
   }
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -386,7 +387,7 @@
   // the Worker's "creatorTx,feeTx" string (pay/src/core.js settle: txs[i]
   // is leg i, author first) is matched by the 97/3 rule against its amount
   // and payee; a string that does not fit the rule stays unlabeled.
-  const RECEIPT_FEE_BPS = typeof BigInt === 'function' ? BigInt(300) : null;
+  const RECEIPT_FEE_BPS = B.of(300);
   const isTxHash = (h) => /^0x[0-9a-fA-F]{64}$/.test(String(h || ''));
   function receiptLegs(receipt, feeAddress) {
     const r = receipt || {};
@@ -403,11 +404,11 @@
     }
     const plain = { kind: 'chain', network, legs: ids.map((tx) => ({ role: 'tx', amount: null, tx })) };
     if (!ids.every(isTxHash) || !/^[0-9]+$/.test(String(r.amount || ''))) return plain;
-    const amount = BigInt(r.amount);
+    const amount = B.of(r.amount);
     const toFee = !!feeAddress && String(r.payee || '').toLowerCase() === String(feeAddress).toLowerCase();
-    const fee = r.rail === 'transfer' || r.feeCollected === false || toFee ? BigInt(0) : (amount * RECEIPT_FEE_BPS) / BigInt(10000);
-    if (fee === BigInt(0) && ids.length === 1) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount), tx: ids[0] }] };
-    if (fee > BigInt(0) && ids.length === 2) return { kind: 'chain', network, legs: [{ role: 'creator', amount: String(amount - fee), tx: ids[0] }, { role: 'fee', amount: String(fee), tx: ids[1] }] };
+    const fee = r.rail === 'transfer' || r.feeCollected === false || toFee ? B.ZERO : B.div(B.mul(amount, RECEIPT_FEE_BPS), 10000);
+    if (B.sign(fee) === 0 && ids.length === 1) return { kind: 'chain', network, legs: [{ role: 'creator', amount: B.str(amount), tx: ids[0] }] };
+    if (B.sign(fee) > 0 && ids.length === 2) return { kind: 'chain', network, legs: [{ role: 'creator', amount: B.str(B.sub(amount, fee)), tx: ids[0] }, { role: 'fee', amount: B.str(fee), tx: ids[1] }] };
     return plain;
   }
 

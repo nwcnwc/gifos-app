@@ -195,6 +195,7 @@
     let woken = false, dead = false, closeAt = -1;
     const bus = new Map();        // tick -> frames for my seat (synthesized: GREETERS, BUSY, deliveries the laws post)
     let inbox = [];               // frames off the dcs since the last tick, in arrival order: [m, arrivedAtTick]
+    let saidQ = [];               // the Fabric's words since the last tick (LAW M.7), in arrival order: [seat id, word code] is said, [seat id, -1] is unsaid
     let heardQ = new Set();       // seat ids the Core heard first-hand since the last tick (LAW M): one heardFab each
     const busAt = (t, m) => { let s = bus.get(t); if (!s) { s = []; bus.set(t, s); } s.push(m); };
     const inboxPush = (m, envl) => { inbox.push([m, w.TICK, !!envl]); if (inbox.length > st.inboxMax) st.inboxMax = inbox.length; };
@@ -447,6 +448,9 @@
       const blobOk = !!blob && (!s1Only || (s.state === 3 && s.hasCoord && (s.coord.pc === 0 || s.doorCallOn())));   // FHOP.8: a friend called to the door registers there
       st.relay.knock++; relay.knock(null, blobOk);
     }
+    // E3.A: the seats whose signalling reached my door socket through the relay since my seat last asked (at most 8 kept)
+    const e3Dial = new Set();
+    function doorDialFrom(peer) { const x = learnPeer(peer); if (x < 0 || x === me) return; e3Dial.delete(x); e3Dial.add(x); if (e3Dial.size > 8) e3Dial.delete(e3Dial.values().next().value); }   /* the newest 8 */
     // C++: mesh.cpp:relayUnlist
     function relayUnlist(id) { const s = seat(); if (!s || !l164Of(s) || !relay.unlist) return; st.relay.unlist++; relay.unlist(); }
 
@@ -593,6 +597,7 @@
       fabricNoSock, fabricSend, fabricAudit: (from, to, m) => { if (to >= 0 && to !== me) parSend(from, to, m); },
       l164Of, l915Note: (a, b) => { if (L915CH.size > 4096) L915CH.clear(); L915CH.set(b === me ? a : b, w.TICK); },
       relayKnock, relayUnlist, wake: (id) => { if (id === me && !dead) woken = true; },
+      fabricE3Dialled: () => { const d = [...e3Dial]; e3Dial.clear(); return d; },   // C++: mesh.cpp:fabricE3Dialled (E3.A)
     };
 
     // ---- the pc laws (A2) over my io ----------------------------------------------------------------------------
@@ -638,10 +643,11 @@
         for (const m of due) recvOne(s, m);
         for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
         if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
+        if (saidQ.length) { const q = saidQ; saidQ = []; if (!s.dead) for (const [x, c] of q) { if (c < 0) { if (typeof s.unsaidFab === 'function') guard('seat.unsaidFab', () => s.unsaidFab(x))(); } else if (typeof s.saidFab === 'function') guard('seat.saidFab', () => s.saidFab(x, c))(); } }   // C++: mesh_member.inc:Seat::saidFab / unsaidFab. M.7's order: after this tick's frames and heard stamps, in arrival order, before the Seat's tick
         if (woken) { woken = false; guard('seat.tick', () => s.tick())(); }
         noteLinks(s);
         if (lv.LG_ON) guard('lgFabric', () => lgFabric(s))();
-      } else { bus.clear(); inbox = []; heardQ.clear(); }
+      } else { bus.clear(); inbox = []; heardQ.clear(); if (dead) saidQ = []; else if (saidQ.length > 512) saidQ = saidQ.slice(-512); }   // M.7: a word said before my seat exists waits for it (a refusal is a standing fact, not a beat)
       for (const [g, t] of noSockAsk) if (w.TICK - t > NOSOCK_WIN) noSockAsk.delete(g);
       for (const [g, t] of noSockSeen) if (w.TICK - t > NOSOCK_WIN) noSockSeen.delete(g);
       for (const [x, r] of refPend) if (w.TICK - r.at > REF_STALE) refPend.delete(x);
@@ -744,6 +750,7 @@
         case 'bye': if (pcw.byeIn) pcw.byeIn(x, arg || 'call'); return true;   // the page seam parsed {k:'pcbye'} itself
         case 'greeter-gone': { if (x === me) return false; const L = pcw.link ? pcw.link(x) : null; if (L && pcw.lost) { pcw.lost(x, 'greeter-gone'); return true; } const m = msg.newMsg('TRANSLOST'); m.id = x; m.to = me; m.from = -1; m.hard = true; busAt(w.TICK + 1, m); return true; }   // the relay's word is the dead greeter's HARD loss (L3.1, D5), never its goodbye: a link is closed as a lost one, no link: the loss alone
         case 'dial-failed': if (pcw.dialFailed) pcw.dialFailed(x); return true;
+        case 'unanswered': if (pcw.dialFailed) pcw.dialFailed(x, true); return true;   // L17.5 (C++: mesh_dialsig_fab.inc sigEvent -> sigFail bounced): the relay's nosock ended a never-up dial to a seat my view seats nowhere; no L17 hold
         case 'wake-dead': { const L = pcw.link ? pcw.link(x) : null; if (L && L.state === LK_OPEN) break; return true; }   // a dial still running has its own LINK_DIAL_FAIL
         case 'refused': if (pcw.refused) pcw.refused(x, arg || {}); return true;
         case 'page-closed': if (pcw.pageClosed) pcw.pageClosed(x); return true;
@@ -806,10 +813,15 @@
     }
     function absence(n) { const s = seat(); if (s && !dead && n > 0) s.absence(n); }
     function heard(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; heardQ.add(x); }   // coalesced: one stamp per seat per tick, applied with the inbox
+    // LAW M.7, the Fabric's words: said(x, w) with w one of 'bye' | 'refuse' | 'view', unsaid(x). Queued in arrival order; the next tick
+    // hands them to the Seat after that tick's frames and heard stamps (saidFab / unsaidFab).
+    const SAID = { bye: seatM.MW_BYE, refuse: seatM.MW_REFUSE, view: seatM.MW_VIEW };
+    function said(x, word) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; const c = Object.prototype.hasOwnProperty.call(SAID, word) ? SAID[word] : undefined; if (c === undefined) return; saidQ.push([x, c]); }
+    function unsaid(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; saidQ.push([x, -1]); }
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); }, dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, absence, leave, stats, links,
+      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); }, dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorDialFrom, absence, leave, stats, links,
       dirFor, learnDir, relayBusyList,
       crossed: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.crossed) guard('crossed', pcw.crossed)(x); },   // DIAL.ICE: the answer to my dial reached me over the relay (C++: mesh_link.inc sigAt)
       doorNote: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.doorNote) guard('doorNote', pcw.doorNote)(x); },   // FHOP.8: a door page's offer, or its answer to my offer, reached me over the relay (run.html onRelayPeer)
@@ -823,6 +835,7 @@
       subGo, subGone, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
       drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
+      said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back
     };
     if (dbg && typeof window !== 'undefined') window.__meshEnv = env;   // DEBUG: meet.js eval reaches the env (stats, traces, pcw.dump)
     if (dbg && typeof window !== 'undefined') window.__meshSeatRaw = seat;   // DEBUG: the ported seat, for a forced requeue in a repro

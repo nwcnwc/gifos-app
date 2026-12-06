@@ -47,10 +47,11 @@
   }
   function fmtUsd(units) {
     try {
-      const n = BigInt(units);
-      if (n % BigInt(10000) !== BigInt(0)) return '$' + (n / BigInt(1000000)) + '.' + String(n % BigInt(1000000)).padStart(6, '0').replace(/0+$/, '');
-      const c = n / BigInt(10000);
-      return '$' + (c / BigInt(100)) + '.' + String(c % BigInt(100)).padStart(2, '0');
+      const B = GifOS.big || require('./gifos-bignum.js');   // exact integers, native BigInt where it exists
+      const n = B.of(units);
+      if (B.sign(B.mod(n, 10000)) !== 0) return '$' + B.div(n, 1000000) + '.' + B.str(B.mod(n, 1000000)).padStart(6, '0').replace(/0+$/, '');
+      const c = B.div(n, 10000);
+      return '$' + B.div(c, 100) + '.' + B.str(B.mod(c, 100)).padStart(2, '0');
     } catch (e) { return ''; }
   }
   function fmtTime(ms) {

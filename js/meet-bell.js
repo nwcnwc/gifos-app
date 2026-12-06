@@ -305,6 +305,20 @@
     return Math.abs(Date.now() - a.at) <= (T().MYROOM_RING_MS || 0);   // the tap is that recent (a cold start included)
   }
 
+  // RUNG HERE: a call this device's bellman is ringing in a page (Answer on screen) is not a second ring from a push: the
+  // notification of that room's ring goes, and it is no missed call later. r: the private room's key (room.v).
+  async function rangHere(r) {
+    if (!r || !root.indexedDB) return 0;
+    const st = (await idbGet('state').catch(() => null)) || {}, map = st.map || {};
+    const list = (await idbGet('rings').catch(() => null)) || [];
+    const now = Date.now(), ms = T().MYROOM_RING_MS || 0;
+    let n = 0;
+    const next = list.map((x) => (x && !x.done && map[x.i] && map[x.i].r === r && Math.abs(now - (+x.at || 0)) <= ms ? (n++, Object.assign({}, x, { done: true, how: 'here' })) : x));
+    if (n) await idbPut('rings', next).catch(() => null);
+    try { const reg = root.navigator.serviceWorker && await root.navigator.serviceWorker.getRegistration(); if (reg) for (const nt of await reg.getNotifications()) { const d = nt.data || {}; if (d.kind === 'ring' && d.r === r) nt.close(); } } catch (e) {}
+    return n;
+  }
+
   // ---- rings this device's service worker saw (the lobby turns the unanswered ones into missed calls) ----------------
   async function takeRings() {
     const list = (await idbGet('rings').catch(() => null)) || [];
@@ -323,6 +337,6 @@
     }, () => {});
   } catch (e) {}
 
-  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me };
+  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me, rangHere, warm: () => getKey().then(() => true, () => false) };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.bell;
 })(typeof window !== 'undefined' ? window : globalThis);
