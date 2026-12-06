@@ -330,7 +330,7 @@
     SUBS_RETRY_MS: 20000,   // ms
     SUCC_CONTRADICTION_MS: 180000,   // ms
     SYNC_ALONE_MS: 20000,   // ms
-    SYNC_BACKOFF_MAX_MS: 900000,   // ms
+    SYNC_BACKOFF_MAX_MS: 3600000,   // ms
     SYNC_BACKOFF_MIN_MS: 60000,   // ms
     SYNC_OPEN_MS: 90000,   // ms
     SYNC_QUIET_MS: 10000,   // ms
@@ -368,6 +368,7 @@
     TURN_WEB_LOOKUP_MS: 5000,   // ms
     TV_COUNT_WAIT_MS: 2000,   // ms
     UNOWNED_PC_MS: 15000,   // ms
+    UPDATE_CHECK_MEETING_MS: 600000,   // ms
     UPDATE_CHECK_MS: 60000,   // ms
     UPDATE_RESUME_TTL: 120000,   // ms
     UPDATE_TRIED_MS: 600000,   // ms
