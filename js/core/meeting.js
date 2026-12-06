@@ -18997,7 +18997,17 @@
       // A BROADCAST SEAT WATCHES THE STAGE ONLY. Its page shows no room view and packs none (dutySlots: no row view, no
       // product), so another row's product and the room's picture and sound from above would end at this seat, received
       // and decoded for nobody. It claims neither, and tells the sender so (claimMos).
-      if (key.indexOf('sdrow') === 0) return iAmHead && !BROADCAST && meta && meta.row != null && meta.row !== c.r ? 'sdrow:' + meta.row : null;
+      if (key.indexOf('sdrow') === 0) {
+        if (iAmHead) return !BROADCAST && meta && meta.row != null && meta.row !== c.r ? 'sdrow:' + meta.row : null;
+        // L2.7.1.2: a row's product its maker sends me over my L2.15 bridge (the head of a row my column holds no seat in) is
+        // mine to carry while an acting heir on my column sends me its row's product: the heir has no link into that row, and
+        // the bridge of the empty cell is its column's way there (carryIn hands it on). No heir on my column: no claim, as before.
+        if (BROADCAST || c.pc !== 0 || !meta || meta.row == null || meta.row === c.r || String(meta.src) !== String(from)) return null;
+        const svB = meshSeat(), farB = svB && svB.s1Bridges ? svB.s1Bridges() : [];
+        if (farB.indexOf(from) < 0) return null;
+        for (const [mk, xf] of mosIn) if (mk.indexOf('x2:') === 0 && xf && !xf.deadAt && xf.meta && xf.meta.row != null && xf.meta.row !== c.r && xf.meta.row !== meta.row && xf.via && String(xf.meta.src) === String(xf.via) && farB.indexOf(xf.via) < 0) return 'x2:' + meta.row;
+        return null;
+      }
       // MIX-MINUS streams (docs/media-plane.md): per-branch, single-producer.
       if (key === 'sdm') return c.i === 0 || (iAmHead && from !== occPid({ pc: c.pc, r: c.r, i: 0 })) ? null : 'sdm'; // my head's finished row view — my Stadium. An heir standing in keeps its head's copy (the feed may come back) and takes no other: a mate's would be its own echo
       // sdx: my column's child-branch ingredient (direct, or the 'sdx^x' copy a
@@ -20038,9 +20048,13 @@
           // head, which ships its row's product to its column) gets my row's product back, born parked like every x2. The x2
           // chain above reaches one diagonal seat per row, which a row with a stopped head may not hold; the acting heir mixes
           // the room for its mates and needs every row's product.
+          const s1Far = s.s1Bridges ? s.s1Bridges() : [];
           if (!iActAsHead()) for (const [mk, xf] of mosIn) {
             if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
-            if (!xf.via || xf.via === xPid || String(xf.meta.src) !== String(xf.via)) continue;
+            if (!xf.via || xf.via === xPid) continue;
+            // L2.7.1.2: or a third row's product carried to me over my bridge (the far end's own row's product is carried on, never answered)
+            if (s1Far.indexOf(xf.via) < 0) { if (String(xf.meta.src) !== String(xf.via)) continue; }
+            else { let own = false; for (let j = 0; j < C; j++) if (occPid({ pc: 0, r: xf.meta.row, i: j }) === xf.via) own = true; if (own) continue; }
             emitFull('x2', xf.via, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
           }
         }
@@ -20049,6 +20063,36 @@
           if (mk.indexOf('x2:') !== 0 || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
           const rh = (typeof xf.meta.h === 'number' ? xf.meta.h : 1) + 1;
           emitFull('sdrow:' + xf.meta.row, headPid, mk, Object.assign({ row: xf.meta.row, h: rh, src: xf.meta.src }, blockMeta(xf)), mk, xf.stream, false);
+        }
+        // L2.7.1.2: the acting heir's product rides the bridge of an empty cell. A heir standing in for its stopped head sends its
+        // row's product down its column (x2, src the sender). A row that holds no seat on that column, and none the heir holds
+        // a pc to, got nothing: its lone head was deaf to the heir's row, and the heir's row to it, until the heir took the head
+        // cell (tl-chain rowhead SIGSTOP: 20.5 s, once 42.8 s). The empty cell is bridged (L2.15) by a seat of that row and a
+        // seat of the heir's column, and a bridge carries what the rook carries. So the column end hands the heir's product to
+        // the bridged row (its head as 'sdrow', a mate as 'x2' for its head) and that row's product back to the heir, each one
+        // carry more, born parked like every relay.
+        if (c.pc === 0) {
+          const svB = meshSeat(), farB = svB && svB.s1Bridges ? svB.s1Bridges() : [];
+          const sent = (k, to) => out.some((e) => e.key === k && e.to === to);
+          if (farB.length) for (const [mk, xf] of mosIn) {
+            if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
+            if (!xf.via || String(xf.meta.src) !== String(xf.via) || farB.indexOf(xf.via) >= 0) continue;   // a maker on my column: an acting heir
+            const q = xf.meta.row, fh = (typeof xf.meta.h === 'number' ? xf.meta.h : 0) + 1;
+            for (let r2 = 0; r2 < C; r2++) {
+              if (r2 === c.r || r2 === q || occPid({ pc: 0, r: r2, i: c.i })) continue;   // a seat on the column there: the heir sends it itself
+              let far = null, fj = -1;
+              for (let j = 0; j < C && !far; j++) { const fp = occPid({ pc: 0, r: r2, i: j }); if (fp && farB.indexOf(fp) >= 0) { far = fp; fj = j; } }
+              if (!far) continue;
+              const fk = fj === 0 ? 'sdrow:' + q : 'x2';
+              if (!sent(fk, far)) emitFull(fk, far, mk, Object.assign({ row: q, h: fh, src: xf.meta.src }, blockMeta(xf)), mk, xf.stream, false);
+            }
+            for (const [bk, bf] of mosIn) {
+              if (bk.indexOf('x2:') !== 0 || !bf || bf.deadAt || !bf.meta || bf.meta.row == null || bf.meta.row === c.r || bf.meta.row === q) continue;
+              if (!bf.via || farB.indexOf(bf.via) < 0 || sent('sdrow:' + bf.meta.row, xf.via)) continue;
+              const bh = (typeof bf.meta.h === 'number' ? bf.meta.h : 1) + 1;
+              emitFull('sdrow:' + bf.meta.row, xf.via, bk, Object.assign({ row: bf.meta.row, h: bh, src: bf.meta.src }, blockMeta(bf)), bk, bf.stream, false);
+            }
+          }
         }
         // plane 5638: ra of a pulled mic up to the row head. meta is row and src only
         if (c.pc === 0) for (const [mk, rf] of mosIn) {
