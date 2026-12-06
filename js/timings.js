@@ -82,6 +82,7 @@
     DBG_METER_BOOT_RETRY_MS: 2000,   // ms
     DBG_METER_PAINT_MS: 1000,   // ms
     DBG_METER_SAMPLE_MS: 500,   // ms
+    DEBUG_LOG_FLUSH_MS: 2000,   // ms
     DELTA_MS: 250,   // ms
     DIAL_ASK_GAP_MS: 3500,   // ms
     DISCONNECTED_DEAD_MS: 90000,   // ms
