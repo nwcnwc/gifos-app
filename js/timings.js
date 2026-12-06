@@ -346,9 +346,9 @@
     STALL_MS: 4000,   // ms
     STARVED_KEY_MS: 6000,   // ms
     STATUS_RECONNECT_QUIET_MS: 2000,   // ms
-    STG_BEAT_MS: 1000,   // ms
-    STG_BEAT_SEEN: 16,   // count
-    STG_BEAT_STALE_MS: 5000,   // ms
+    STG_BEAT_FORGET_MS: 300000,   // ms (STG_BEAT_FORGET)
+    STG_BEAT_MS: 1000,   // ms (STG_BEAT)
+    STG_BEAT_STALE_MS: 5000,   // ms (STG_BEAT_STALE)
     STG_PIC_DEAD_MS: 4000,   // ms
     STG_PIC_FRAMES: 5,   // count
     STG_PIC_LIVE_MS: 2500,   // ms
@@ -451,6 +451,7 @@
     XV_GAP_MAX_PHONE_MS: 20000,   // ms
     XV_GAP_MIN_MS: 1000,   // ms
     XV_HOLD_CURVE: 1,   // ratio
+    XV_HOLD_FRAME_MS: 1000,   // ms
     XV_HOLD_MAX_MS: 12000,   // ms
     XV_HOLD_MIN_MS: 1500,   // ms
     XV_HOT_MS: 4000,   // ms
@@ -468,6 +469,7 @@
     XV_SENSE_MS: 250,   // ms
     XV_STALL_MS: 30000,   // ms
     XV_STRONG: 0.7,   // ratio
+    XV_UNLOAD_MS: 60000,   // ms
     holdMs: 2500,   // ms
     tickMs: 500,   // ms
   });

@@ -21,6 +21,8 @@
  *       hands them over as track.gifosKeyframe). One ask per VP8_PLI_GAP_MS reaches fn; an ask while an IDR left within
  *       that time is already answered. The encoder answers with an IDR; a source that cannot (a file, a pipe) answers
  *       with its next one (rpicam-vid --intra sets how often that comes).
+ *     track.gifosKey() -> { bytes, at, codec } | null: the newest IDR picture with its SPS and PPS (Annex B), for the
+ *       explicit-content check (ports/xv.js) to have decoded by the host when it looks.
  *   splitAnnexB(bytes) -> NAL units;  packetize(nals, maxPayload) -> [{ payload, marker }]  (also used by tests)
  *
  * Usage: const h264 = require('./ports/h264.js').port({ werift, timings }); h264.source() ...
@@ -117,7 +119,13 @@
       track.codec = fmt;   // a source codec: werift keeps this track off a sender negotiated for any other codec
       const keyFns = new Set();
       const st = { frames: 0, keyframes: 0, dropped: 0, packets: 0, bytes: 0, asks: 0, asksPassed: 0, lastAskAt: 0, lastKeyAt: 0, keyAfterAskMs: [] };
+      // THE LATEST KEYFRAME (the Node Core's explicit-content check, ports/xv.js): the newest IDR picture with its SPS and PPS,
+      // as Annex B, for the host to decode when the check looks. One copy per IDR; nothing is decoded here.
+      let lastKey = null;
+      track.gifosKey = () => lastKey;
       let sps = null, pps = null, seq = (Math.random() * 0xffff) | 0, t0 = -1, lastTs = -1, started = false, closed = false, askOpen = 0;
+      // The frames this source has sent: a stager's beat carries the count, so its viewers tell a still picture from a dead one.
+      track.gifosFrames = () => st.frames;
       // A viewer lost the picture (the host calls this from any sender carrying the track: PLI or FIR).
       track.gifosKeyframe = (why) => {
         if (closed) return;
@@ -163,6 +171,10 @@
         st.frames++;
         if (idr) {
           st.keyframes++; st.lastKeyAt = now();
+          let n = 0; for (const u of nals) n += 4 + u.length;
+          const kb = new Uint8Array(n); let at = 0;
+          for (const u of nals) { kb.set([0, 0, 0, 1], at); kb.set(u, at + 4); at += 4 + u.length; }
+          lastKey = { bytes: kb, at: st.lastKeyAt, codec: 'h264' };
           if (askOpen) { st.keyAfterAskMs.push(st.lastKeyAt - askOpen); if (st.keyAfterAskMs.length > 50) st.keyAfterAskMs.shift(); askOpen = 0; }
         }
         return { sent: pk.length, key: idr };
@@ -172,7 +184,7 @@
         write,
         onKeyframe(fn) { if (typeof fn === 'function') keyFns.add(fn); return () => keyFns.delete(fn); },
         stats: () => Object.assign({}, st, { keyAfterAskMs: st.keyAfterAskMs.slice(), started }),
-        close() { if (closed) return; closed = true; keyFns.clear(); try { track.stop(); } catch (e) {} },
+        close() { if (closed) return; closed = true; keyFns.clear(); lastKey = null; try { track.stop(); } catch (e) {} },
       };
     }
     return { codecs, source };

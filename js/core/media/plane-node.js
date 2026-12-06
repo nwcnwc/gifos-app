@@ -39,6 +39,7 @@
     M.STG_PIC_LIVE_MS = GifOS.timings.STG_PIC_LIVE_MS;
     M.STG_ZERO_MS = GifOS.timings.STG_ZERO_MS;
     const live = (t) => !!t && t.readyState !== 'ended' && !t.stopped;
+    let xvCheck = null;   // the explicit-content check (the shared media module), made below with this plane's adapter
 
     // THE VOICE MY MAIN AUDIO SENDERS CARRY: the agent's voice while it speaks, else my microphone (if the host gave one).
     function mainAudioTrack() {
@@ -55,14 +56,31 @@
     // leaves). A screen needs a source this plane does not have yet.
     function sentVideoTrack() {
       const c = C.mainVideoChoice();
-      if (c.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return c.blur > 0 || !live(v) ? null : v; }
-      if (c.src !== 'own-cam' || c.blur > 0 || c.rowShare) return null;
+      if (c.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return !live(v) ? null : c.blur > 0 ? holdTrack(v) : v; }
+      if (c.src !== 'own-cam' || c.rowShare) return null;
       const ls = C.localStream, t = ls && ls.getVideoTracks()[0];
-      return live(t) ? t : null;
+      return !live(t) ? null : c.blur > 0 ? holdTrack(t) : t;
+    }
+    // THE HELD PICTURE (ports/xv.js hold): this plane has no blur pipe, and a picture that simply stops leaves its last frame
+    // on every viewer's screen. Under a blur the links carry a small mid-grey keyframe a second in the picture's codec instead,
+    // so every viewer's last frame is replaced at once and nothing of the picture leaves. It runs only while it is sent.
+    // No hold helper (a host older than it): nothing leaves, as before.
+    function holdTrack(src) {
+      return xvCheck ? xvCheck.held(src, (t) => { try { return M.sentVideoTrack() === t; } catch (e) { return false; } }) : null;
     }
     function stageVideoTrack() {
       const c = C.stageVideoChoice();
       return c && c.src === 'main' ? sentVideoTrack() : null;
+    }
+    // My stage beat's value (the core signs and sends it): my clock, times the picture word plus the frames my stage camera
+    // has sent when its source counts them (an encoded-camera port does); the clock alone otherwise. A new track re-baselines.
+    let picTrack = null, picBase = 0;
+    function stgPicBeat(now) {
+      const t = stageVideoTrack();
+      if (!t || typeof t.gifosFrames !== 'function') { picTrack = null; return now; }
+      const n = t.gifosFrames();
+      if (picTrack !== t) { picTrack = t; picBase = n; }
+      return now * C.STG_PIC_WORD + ((n - picBase) % C.STG_PIC_WORD);
     }
     function kick(p) {
       if (p.dc && p.dc.readyState === 'open') { C.dcSend(p, { k: 'rkick' }); if (C.hasPendingTx(p)) C.renegotiate(p); }
@@ -675,6 +693,7 @@
     // and not drawn, and becomes a drawn tile when its picture arrives. A muted tile (its person is on Stage: the voice
     // rides the Stage) is drawn without sound.
     function syncTiles(held, tiles) {
+      const xvArgs = held.xvArgs || (held.xvArgs = new Map());   // face tile id -> what it was set with (xvPackBlur)
       const next = new Map(), sounds = new Set();
       const list = Array.isArray(tiles) ? tiles : [];
       const voice = (t, ref) => {
@@ -720,8 +739,13 @@
         }
         next.set(t.id, rec);
         try { if (typeof held.pk.delSound === 'function') held.pk.delSound(t.id); } catch (e) {}
+        const meta = { n: t.n, cols: t.cols, ids: t.ids, lbl: t.lbl, fit: t.fit, pid: t.pid };
+        // A PERSON'S FACE I ROLL INTO THE PACK (not my own cell: that is my outgoing picture, checked as 'me') goes in at Max
+        // while the outgoing check holds it (tripped, or required and this seat cannot check: the core's xvOutHeld).
+        const fpid = ref.face != null && String(ref.face) !== String(C.myId) ? String(ref.face) : null;
+        if (fpid) { meta.blur = xvFaceBlur(fpid); xvArgs.set(t.id, { ord: t.ord, src: rec.src, au: audioSt, meta: meta, pid: fpid }); }
         try {
-          held.pk.setTile(t.id, t.ord, rec.src, audioSt, { n: t.n, cols: t.cols, ids: t.ids, lbl: t.lbl, fit: t.fit, pid: t.pid });
+          held.pk.setTile(t.id, t.ord, rec.src, audioSt, meta);
         } catch (e) {}
       }
       for (const [id, prev] of held.tiles) {
@@ -729,6 +753,7 @@
         if (prev.track) dropSource(prev.track);
       }
       held.tiles = next;
+      for (const id of Array.from(xvArgs.keys())) if (!next.has(id)) xvArgs.delete(id);
       try { if (typeof held.pk.soundIds === 'function') for (const id of held.pk.soundIds()) if (!sounds.has(id)) held.pk.delSound(id); } catch (e) {}
     }
     function ensurePack(pack) {
@@ -789,6 +814,96 @@
       for (const key of [...packers.keys()]) if (!want.has(key)) stopPack(key);
       try { govern(); } catch (e) {}
     }
+    // THE EXPLICIT-CONTENT CHECK ON THIS HOST. The check is the shared media module (js/core/media/xvcheck.js, GifOS.xvCheck),
+    // the same one the browser plane runs; this plane is its adapter, on tracks:
+    //   its pictures, under the core's xvRequired: my own outgoing picture as it is before any blur (the camera, or a
+    //     rebroadcast's picture) wherever the outgoing half is required and the picture would leave below Max (or is held, so
+    //     it can lift): its newest keyframe, decoded per look; and every per-person face I roll into a pack I send: the pack's
+    //     own decoded frame. Received video never leaves this seat today (no screen; an agent's video.in cannot open here),
+    //     so the incoming half has no picture of its own;
+    //   can it check: the host's model runner (ports/xv.js, the participant's xvPort) and a decoder for my own picture's codec;
+    //   the faces it packs (xvPackBlur), its senders reconciled after each edge, and the held picture (ports/xv.js hold) that
+    //   leaves in place of my picture while the core holds it.
+    // CADENCE: the loop's phone profile (XV_DUTY_PHONE_PCT / XV_FIRST_DUTY_PHONE_PCT of one core, a look at least every
+    // XV_GAP_MAX_PHONE_MS), no change sense (a picture is a keyframe decoded only when the loop looks: the low-effort rule).
+    // MODELS: the check library loads them at the loop's first picture and drops them XV_UNLOAD_MS after none is left.
+    let xvOwn = null;
+    const xvFaceEls = new WeakMap();
+    function xvFaceBlur(pid) { try { return C.xvOutHeld(pid) ? 2 : 0; } catch (e) { return 0; } }
+    function xvPackBlur() {
+      for (const held of packers.values()) {
+        if (!held || !held.xvArgs) continue;
+        for (const [id, a] of held.xvArgs) {
+          const b = xvFaceBlur(a.pid);
+          if ((a.meta.blur | 0) === b) continue;
+          a.meta = Object.assign({}, a.meta, { blur: b });
+          try { held.pk.setTile(id, a.ord, a.src, a.au, a.meta); } catch (e) {}
+        }
+      }
+    }
+    // My outgoing picture before any blur, as the core chose it (mainVideoChoice): the camera track or the rebroadcast's.
+    function xvOwnTrack() {
+      try {
+        const ch = C.mainVideoChoice();
+        if (ch.src === 'own-cam') { const ls = C.localStream; const t = ls && ls.getVideoTracks()[0]; return live(t) ? t : null; }
+        if (ch.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return live(v) ? v : null; }
+      } catch (e) {}
+      return null;
+    }
+    function xvOwnPic(track) {
+      if (xvOwn && xvOwn.track === track) return xvOwn;
+      if (xvOwn && xvOwn.el) { try { xvOwn.el.close(); } catch (e) {} }
+      xvOwn = null;
+      if (!track) return null;
+      const P = root.xvPort;
+      let r = { el: null, why: 'engine' };
+      try { if (P) r = P.ownPicture(track); } catch (e) { r = { el: null, why: 'engine' }; }
+      xvOwn = { track: track, el: r.el, why: r.why };
+      return xvOwn;
+    }
+    function xvSources() {
+      const out = [];
+      let outOn = true;
+      try { outOn = !!C.xvRequired().out; } catch (e) { outOn = true; }
+      if (!outOn) return out;
+      const held = (id) => !!(C.xvTrip && C.xvTrip.has(id));
+      const lv = (id) => { try { return C.blurLevelFor(id) | 0; } catch (e) { return 2; } };
+      const own = xvOwnPic(xvOwnTrack());
+      if (own && own.el && (held('me') || lv('me') < 2)) out.push({ id: 'me', el: own.el });
+      const P = root.xvPort;
+      if (P) {
+        const seen = new Set();
+        for (const h of packers.values()) {
+          if (!h || !h.xvArgs) continue;
+          for (const a of h.xvArgs.values()) {
+            if (seen.has(a.pid) || !a.src) continue;
+            seen.add(a.pid);
+            let el = xvFaceEls.get(a.src);
+            if (!el) { el = P.facePicture(a.src); xvFaceEls.set(a.src, el); }
+            out.push({ id: 'pk:' + a.pid, el: el });   // a rolled picture: the core reads its trip as the outgoing half's (xvOutHeld)
+          }
+        }
+      }
+      return out;
+    }
+    xvCheck = GifOS.xvCheck ? GifOS.xvCheck.make(C, {
+      engine: () => {
+        if (!root.xvPort) return 'engine';
+        const own = xvOwnPic(xvOwnTrack());
+        return own && own.why ? own.why : '';
+      },
+      watchOpts: () => ({ backend: root.xvPort.backend(), mobile: true, luma: () => null }),
+      sources: xvSources,
+      streamBlur: () => false,
+      streamHold: () => {},
+      packBlur: xvPackBlur,
+      sdBig: () => false,
+      edge: () => { try { refreshOutbound(); } catch (e) {} },
+      heldPicture: (src, isSent) => { const H = root.xvHold; return H && typeof H.track === 'function' ? H.track(src, isSent) : null; },
+    }) : null;
+    function xvSync(on) { if (xvCheck) xvCheck.sync(on); else { try { C.xvCantSet('engine'); } catch (e) {} } }
+    function xvState() { return xvCheck ? xvCheck.state() : null; }
+    function xvElHeld(el) { return xvCheck ? xvCheck.elHeld(el) : null; }
     function packFor(kind, skip) {
       if (!kind) return null;
       let key = null;
@@ -1290,6 +1405,32 @@
     }
 
     def('rbStart', rbStart);
+    // SENT TO THE DOOR (a password change, a vote-off, a stale key): the seat goes quiet, as the browser plane's quietAtDoor
+    // does, and nothing comes back on by itself (safety first). The camera LEAVES localStream: werift ignores a track's
+    // `enabled`, so a disabled camera would still send, and one left in place would be live again on the next knock. It
+    // returns only by a new choice (the agent's video.out.open). The agent's voice stops; a microphone is disabled as on a
+    // page (the seat's silent sender stays: a muted seat keeps its audio slot).
+    function quietAtDoor() {
+      C.mediaJoined = false;
+      try { root.sessionStorage.removeItem(C.RECOVER_MEDIA_KEY); } catch (e) {}
+      M.botVoiceTrack = null;
+      const ls = C.localStream;
+      if (ls) {
+        for (const t of ls.getVideoTracks()) { try { ls.removeTrack(t); } catch (e) {} }
+        for (const t of ls.getAudioTracks()) t.enabled = false;
+      }
+      C.myStatus.muted = true;
+      C.myStatus.camOff = true;
+      try { refreshOutbound(); C.broadcastStatus(); } catch (e) {}
+    }
+    def('quietAtDoor', quietAtDoor);
+    // THE RELOAD a page makes for an update or after a freeze (the browser plane saves a recording first; this plane records
+    // nothing): the host's one reload (js/core/node.js RELOAD).
+    def('resumeReload', (why, detail) => GifOS.host.reload(why || 'resume', detail));
+    // A SONG ENDS WITH THE STAGE: any path off the Stage ends my song, as the browser plane's endSongOnStepDown does (the
+    // flag used to stay gossiped, so the next step-up restarted the song). myStatus.sing is all the song state a Node seat
+    // holds (it joins no unison grid); the core repaints the song reactions when this answers true.
+    def('endSongOnStepDown', () => { if (!C.myStatus.sing) return false; C.myStatus.sing = 0; return true; });
     // NO RECORDER: a broadcast host's page keeps a copy of its service (the core's bcKeepService asks which sources a
     // recording would hold). This plane records nothing, so no source is ever in scope and no recording starts.
     def('recScopeSources', () => ({ stage: [], rows: [], room: [] }));
@@ -1341,6 +1482,7 @@
     def('mySelfStream', mySelfStream);
     def('jobVideoAt', jobVideoAt);
     def('stgCarry', stgCarry);
+    def('stgPicBeat', stgPicBeat);
     def('repaintRedun', repaintRedun);
     def('swapPicNote', swapPicNote);
     def('stgFoNote', stgFoNote);
@@ -1357,12 +1499,15 @@
     def('overlayTiny', overlayTiny);
     def('mixReady', mixReady);
     def('mosHeld', mosHeld);
+    def('xvSync', xvSync);
+    def('xvState', xvState);
+    def('xvElHeld', xvElHeld);
     def('downStreams', downStreams);
     // The browser's mosaic sweep is workerClock(2000): FHOP_SWEEP ticks times tickMs. Announces refresh on that beat.
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };

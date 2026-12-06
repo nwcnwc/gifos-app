@@ -123,7 +123,10 @@
   }
 
   // A page: every part the page loaded, linked and run. The meeting is kept at GifOS.core.meeting.
+  // A page's one reload (GifOS.host.reload): the browser loads this address again. The core never calls location.reload
+  // itself; a host with no page brings its own (js/core/node.js RELOAD).
   function startPage() {
+    if (GifOS.host && typeof GifOS.host.reload !== 'function') GifOS.host.reload = () => root.location.reload();
     const P = GifOS.coreParts || {};
     const m = link({ core: P.core, media: P.media, view: P.view });
     api.meeting = m;

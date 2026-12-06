@@ -6456,7 +6456,7 @@ i18nStart(async()=>{
     <div class="hd"><b id="sheettitle" data-i18n="covers">What each turn covers</b><button class="sm" id="pclose" type="button" data-i18n="cancel">Cancel</button></div>
     <div class="bd">
       <div class="row seg" id="ptabs">
-        <button type="button" data-k="gen" class="on" data-i18n="plan.make">Reading plan</button>
+        <button type="button" data-k="gen" class="on" data-i18n="plan.make">Bible Reading Plan</button>
         <button type="button" data-k="list" data-i18n="plan.paste">Paste a list</button>
       </div>
       <div id="pgen">
@@ -6466,7 +6466,7 @@ i18nStart(async()=>{
         <div class="two" style="margin-top:8px"><label><span data-i18n="plan.each">Each turn reads</span><input id="gper" type="number" min="1" inputmode="numeric" value="5"></label><label><span>&nbsp;</span><select id="gunit"><option value="v" data-i18n="plan.verses">verses</option><option value="c" data-i18n="plan.chapters">chapters</option></select></label></div>
       </div>
       <div id="plist" hidden>
-        <label><span data-i18n="plan.pastehint">One item per line, in order.</span><textarea id="ptext" placeholder="Genesis 1:1-5&#10;Genesis 1:6-13&#10;…"></textarea></label>
+        <label><span data-i18n="plan.pastehint">One item per line, in order: names, topics, songs…</span><textarea id="ptext" placeholder="Ana&#10;Ben&#10;Chloe&#10;…"></textarea></label>
       </div>
       <div id="preview"></div>
     </div>
@@ -7341,7 +7341,7 @@ The big name is whose turn it is now; **Up next** is the person after them. **Ne
 
 ## What each turn covers
 
-**Set up** a reading plan — pick a book and chapters, and how many verses or chapters each turn reads — or paste your own list, one item per line. Each turn gets the next item.
+**Set up** a Bible Reading Plan — pick a book and chapters, and how many verses or chapters each turn reads — or paste your own list, one item per line. Each turn gets the next item.
 
 ## In a meeting
 
