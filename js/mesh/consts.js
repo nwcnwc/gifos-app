@@ -124,6 +124,10 @@
     FHOP_CARRY_MAX: 12,   // C++: mesh.cpp:FHOP_CARRY_MAX  (LAW_FHOP_CARRY_MAX)
     FHOP_VIDEO_WIRED: 8,   // C++: mesh.cpp:FHOP_VIDEO_WIRED  (LAW_FHOP_VIDEO_WIRED)
     FHOP_VIDEO_CELL: 2,   // C++: mesh.cpp:FHOP_VIDEO_CELL  (LAW_FHOP_VIDEO_CELL)
+    STG_BEAT: 2,   // C++: mesh.cpp:STG_BEAT  (LAW_STG_BEAT)
+    STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
+    STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
+    STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     HELD_BEATS: 24,   // C++: mesh.cpp:HELD_BEATS  (LAW_HELD_BEATS)
     CONFIRM_TTL: 16,   // C++: mesh.cpp:CONFIRM_TTL  (LAW_CONFIRM_TTL)
     LEASE_TTL: 40,   // C++: mesh.cpp:LEASE_TTL  (LAW_LEASE_TTL)
@@ -311,10 +315,6 @@
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG
     FH_FTAGS: 8,   // C++: mesh_fhop.inc:FH_FTAGS
-    STG_BEAT: 2,   // C++: mesh_stgbeat.inc:STG_BEAT  (LAW_STG_BEAT)
-    STG_BEAT_STALE: 10,   // C++: mesh_stgbeat.inc:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
-    STG_BEAT_SEEN: 16,   // C++: mesh_stgbeat.inc:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
-    STG_BEAT_FORGET: 600,   // C++: mesh_stgbeat.inc:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     TURN_WARM_END: 2,   // C++: mesh_turn.inc:TURN_WARM_END
     SIG_NOSOCK_T: 60,   // C++: mesh_dialsig_fab.inc:SIG_NOSOCK_T
     SIG_DEEP_GRACE: 20,   // C++: mesh_dialsig_fab.inc:SIG_DEEP_GRACE
