@@ -174,7 +174,7 @@
       <h1 data-i18n="welcome.hero.title">Ask anything about GifOS, live</h1>
       <p class="lede" data-i18n="welcome.hero.lede">The <b>welcome meeting</b> is a public meeting where AI bots answer general questions about GifOS. Join it and ask yours.</p>
       <a class="cta" href="/meet#room=welcome" data-i18n="welcome.hero.join">Join the welcome meeting &rarr;</a>
-      <p class="reassure" data-i18n="welcome.hero.reassure">Free, in your browser, on a computer or a phone. Nothing to install, nothing to sign up for. No accounts, ever.</p>
+      <p class="reassure" data-i18n="welcome.hero.reassure">Free, in your browser, on a computer or a phone. Nothing to install, nothing to sign up for: no email, no password.</p>
       <div class="preview">
         <p class="preview-lbl"><span class="dot" aria-hidden="true"></span><span data-i18n="welcome.hero.previewLbl">Live preview of the welcome meeting</span></p>
         <div class="player" id="player"><script src="/embed.js" data-room="welcome" data-title="GifOS welcome meeting" data-expand="meeting" data-debug="1"></script></div>
@@ -193,7 +193,7 @@
         <li><b data-i18n="welcome.bot.s2">Bring the bot. Three ways, today:</b>
           <ul class="ways">
             <li><b data-i18n="welcome.bot.sdk">The agent SDK</b>
-              <span data-i18n="welcome.bot.sdkt"><code>npm install @gifos-app/agent</code> (Node 20+, with Chrome or Edge on the computer), or from Python <code>pip install gifos-agent</code> (it drives the same Node seat). Your code hears every line said or typed and answers in chat, or out loud with a voice. Bring your own model and your own facts:</span>
+              <span data-i18n="welcome.bot.sdkt"><code>npm install @gifos-app/agent</code> (version 0.5.1; Node 20+, with Chrome or Edge on the computer, or with no browser at all in core mode, opt-in for now, Node 22+), or from Python <code>pip install gifos-agent</code> (version 0.3.0; it drives the same Node seat). Your code hears every line said or typed and answers in chat, or out loud with a voice. Bring your own model and your own facts:</span>
               <div class="code"><pre id="snip-sdk">import { join } from '@gifos-app/agent';
 
 const meet = await join('https://gifos.app/meet#room=YOUR-ROOM', { name: "Ava (Acme's guide)" });
@@ -211,8 +211,7 @@ for await (const line of meet.lines({ toMe: true })) {
       </ol>
       <ul class="coming">
         <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.bot.soonKit">The open bot kit: the code the welcome bots run, ready to copy, with your own model, voice, avatar and prompt.</span></li>
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.bot.soonHosted">Hosted bots: run your bot on our servers for $3 a month.</span></li>
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.bot.soonSync">Your Me &amp; My Contacts syncs across your devices, peer to peer, whenever two are online (always-on sync with the hosted bot).</span></li>
+        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.bot.soonHosted">Hosted bots: run your bot on our servers for $3 a month. See the <a href="#roadmap">roadmap</a>.</span></li>
       </ul>
       <ul class="linkrow">
         <li><a class="btn main" href="/meet/llms.txt" data-i18n="welcome.bot.lAi">For AI assistants</a></li>
@@ -227,7 +226,7 @@ for await (const line of meet.lines({ toMe: true })) {
     <section id="chapters">
       <p class="eyebrow" data-i18n="welcome.tour.eyebrow">The tour</p>
       <h2 data-i18n="welcome.tour.title">GifOS, chapter by chapter</h2>
-      <p data-i18n="welcome.tour.lede">GifOS is a free computer that runs in your browser, and every app on it is a GIF. Meetings, broadcasts and apps run between the people using them, not on our servers. Everything below works on gifos.app today, unless it is marked <span class="soon">Coming</span></p>
+      <p data-i18n="welcome.tour.lede">GifOS is a free computer that runs in your browser, and every app on it is a GIF. Meetings, broadcasts and apps run between the people using them, not on our servers. Everything below works on gifos.app today, unless it is marked <span class="soon">Coming</span>. The <a href="#roadmap">roadmap</a> at the end groups what comes next.</p>
       <ul class="toc">
         <li><a href="#ch-meet"><span class="n">1</span><span data-i18n="welcome.toc.meet">Meet</span></a></li>
         <li><a href="#ch-hosted"><span class="n">2</span><span data-i18n="welcome.toc.hosted">Hosted meetings</span></a></li>
@@ -241,7 +240,8 @@ for await (const line of meet.lines({ toMe: true })) {
         <li><a href="#ch-store"><span class="n">10</span><span data-i18n="welcome.toc.store">App Store</span></a></li>
         <li><a href="#ch-providers"><span class="n">11</span><span data-i18n="welcome.toc.providers">Providers</span></a></li>
         <li><a href="#ch-agents"><span class="n">12</span><span data-i18n="welcome.toc.agents">AI agents</span></a></li>
-        <li><a href="#ch-identity"><span class="n">13</span><span data-i18n="welcome.toc.identity">Identity folder</span></a></li>
+        <li><a href="#ch-identity"><span class="n">13</span><span data-i18n="welcome.toc.identity">Me &amp; My Contacts</span></a></li>
+        <li><a href="#roadmap"><span class="n">&rarr;</span><span data-i18n="welcome.toc.roadmap">Roadmap</span></a></li>
       </ul>
     </section>
 
@@ -257,9 +257,11 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c1.w4">Float keeps the meeting in a small window while you get your screen back.</li></ul></div>
       <p data-i18n="welcome.c1.b1">A <b>majority-rules meeting</b> (an open meeting) belongs to nobody: if someone misbehaves, the room votes them off the Stage or out of the meeting. You choose how you appear: max blur, min blur or clear.</p>
       <p data-i18n="welcome.c1.b2">The meeting grows with the crowd. The first people sit on the Stage; as more arrive they fill rows, and each row talks among itself and hears the Stage. Rows fill a Stadium, from ten people to thousands on the same link. There are live captions, a transcript you can download, and a chat that is gone when everyone leaves. Tap <b>Float</b> and the meeting follows you in a small window.</p>
+      <p data-i18n="welcome.c1.b3"><b>Your own rooms and contacts.</b> Make <b>My personal room</b>, then swap contact cards with someone: one invite link does it, and the two of you get <b>Our private room</b>, which only you two can use. If its link leaks, it works for nobody else. A call there rings the other person's devices through the <b>Doorbell</b>, even when GifOS is closed, and they see who is calling. Your rooms, contacts and keys live in one sealed file on your devices, <b>Me &amp; My Contacts</b>, never on a server.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/meet#room=welcome" data-i18n="welcome.c1.t1">Join the welcome meeting</a></li>
         <li><a class="btn" href="/meet" data-i18n="welcome.c1.t2">Start your own meeting</a></li>
+        <li><a class="btn" href="/rooms" data-i18n="welcome.c1.t5">Your rooms and contacts</a></li>
         <li><a class="btn" href="/try/family" data-i18n="welcome.c1.t3">Call the family</a></li>
         <li><a class="btn" href="/try/game-night" data-i18n="welcome.c1.t4">Game night</a></li></ul>
       <ul class="coming">
@@ -274,13 +276,16 @@ for await (const line of meet.lines({ toMe: true })) {
       <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
         <li data-i18n="welcome.c2.w1">The host decides who shows video: mute or blur anyone, run a waiting room, remove people.</li>
         <li data-i18n="welcome.c2.w2">Privacy that doesn't depend on guests' software: the people watching apply the blur.</li>
-        <li data-i18n="welcome.c2.w3">Audiences can watch the speaker without showing their faces.</li></ul></div>
+        <li data-i18n="welcome.c2.w3">Audiences can watch the speaker without showing their faces.</li>
+        <li data-i18n="welcome.c2.w4">Explicit content is blurred by a check on each person's own device: no video is sent to us or anyone else to be checked.</li></ul></div>
       <p data-i18n="welcome.c2.b1">The host can mute or blur anyone for everyone, turn chat off, allow screen share, run a waiting room and remove people. The room password is the key to clear video, and the blur is applied by the people watching, not only by the sender, so even a tampered camera feed still shows up blurred.</p>
-      <p data-i18n="welcome.c2.b2">With <b>Clear Stage</b> on a paid plan, the host lets viewers tap to see the Stage clear while the audience stays private. Hosted meetings are free for up to 5 people.</p>
+      <p data-i18n="welcome.c2.b2">The host password is shown once, when you make the room, and is never stored anywhere, so it can't be recovered. You don't need it on your own devices: copy Me &amp; My Contacts to them and they host too. Give the password only to a co-host.</p>
+      <p data-i18n="welcome.c2.b3">Every paid plan, and even the one-dollar pass, includes <b>Clear Stage</b>: in the rooms its holder hosts, viewers can tap to see the Stage clear while the audience stays private. Hosted meetings are free for up to 5 people.</p>
+      <p data-i18n="welcome.c2.b4"><b>Explicit content is blocked on the device.</b> Each GifOS page checks video and blurs sexually explicit pictures on that person's own device; nothing is sent to GifOS or anyone else, and bots on our SDK check the same way. The check is always on in majority-rules meetings, in hosted meetings with no room password and in anything listed on GifOS TV. In a hosted meeting with a room password, the host's <b>Block explicit content</b> covers what people send, and each person's own setting covers the video they receive. Both start on, and only a paid plan can turn one off, for its holder's room or device. A device that should check but can't keeps the video blurred.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/meet" data-i18n="welcome.c2.t1">Host a private meeting</a></li>
         <li><a class="btn" href="/try/classroom" data-i18n="welcome.c2.t2">A classroom you run</a></li>
-        <li><a class="btn" href="/try/private" data-i18n="welcome.c2.t3">No accounts, ever</a></li></ul>
+        <li><a class="btn" href="/try/private" data-i18n="welcome.c2.t3">Private by design</a></li></ul>
     </section>
 
     <section class="ch" id="ch-broadcast">
@@ -307,7 +312,7 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c4.w1">One line of code puts live video on your site, with no vendor player or contract.</li>
         <li data-i18n="welcome.c4.w2">Viewers stay on your site to watch.</li>
         <li data-i18n="welcome.c4.w3">No video bill and no server to size: the broadcaster feeds a handful of viewers directly and the audience passes the stream on, so a home connection is enough.</li></ul></div>
-      <p data-i18n="welcome.c4.b1">Viewers can unmute, chat, react, go full screen, or float the player while they keep reading. They never turn on a camera or a microphone, unless your site lets them join the meeting from the player (below). Hosted rooms stay blurred in the player too, unless the host allows a clear Stage. The player plays while a host is in charge of the room and shows a short card the rest of the time.</p>
+      <p data-i18n="welcome.c4.b1">Viewers can unmute, chat, react, go full screen, or float the player while they keep reading. They never turn on a camera or a microphone, unless your site lets them join the meeting from the player (below). Hosted rooms stay blurred in the player too, unless the host allows a clear Stage. The player plays while a host is in charge of the room and shows a short card the rest of the time. Viewers in the player count as people in the room: a free hosted room takes 5, and Unlimited ($5 a month) takes everyone who comes.</p>
       <p class="lbl" data-i18n="welcome.c4.l1"><b>The script tag</b> (works on most sites). Put your room's name in place of <code>ROOM</code>:</p>
       <div class="code"><pre id="snip-script">&lt;script src="https://gifos.app/embed.js" data-room="ROOM"&gt;&lt;/script&gt;</pre><button class="copy" type="button" data-copy="snip-script">Copy</button></div>
       <p class="lbl" data-i18n="welcome.c4.l2"><b>The plain iframe</b> (for sites that remove scripts):</p>
@@ -333,6 +338,7 @@ for await (const line of meet.lines({ toMe: true })) {
           <p data-i18n="welcome.c4.k14"><code>all</code> turns every control on. <code>none</code> leaves only the info button.</p>
           <p data-i18n="welcome.c4.exp1"><b>Let viewers participate from the player.</b> Add <code>data-expand="meeting"</code> to the script tag (or <code>&amp;expand=meeting</code> to the iframe's hash) and the player offers <b>Participate</b>: a viewer steps from watching to taking part right there as themselves, with their own seat, without leaving your page. The microphone and the camera stay off until they turn them on, the room's rules apply as to anyone, and <b>Just watch</b> takes them back to watching. The script makes the player taller while they are in the meeting (the whole screen on a phone). An iframe you write yourself needs <code>allow="camera; microphone; autoplay; fullscreen; picture-in-picture"</code> for the microphone and camera; without it they can still listen and chat.</p>
           <p data-i18n="welcome.c4.ctl1">On the script tag, add <code>data-controls="tabs,inset,captions,fullscreen,watch"</code>. On the iframe, add it to the hash: <code>#room=ROOM&amp;controls=tabs,inset</code>. An iframe you write yourself keeps <code>allow="autoplay; fullscreen; picture-in-picture"</code> and <code>allowfullscreen</code>, or the full screen and float buttons do not show. The password prompt, the not-hosted notice and the info button always show.</p>
+          <p data-i18n="welcome.c4.dbg"><code>data-debug="1"</code> (off unless you set it) keeps the player's own debug trace on the viewer's device and adds <b>Download debug log</b> to the info panel. Nothing is sent anywhere; the viewer presses it.</p>
         </div>
       </details>
       <details>
@@ -351,17 +357,17 @@ for await (const line of meet.lines({ toMe: true })) {
       <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
         <li data-i18n="welcome.c5.w1">A 24-hour channel with no studio and no servers: one Raspberry Pi at home.</li>
         <li data-i18n="welcome.c5.w4">Peer to peer: the Pi sends to only a handful of viewers directly, and viewers pass the stream on to one another. The audience can grow, to millions by design (proven in our simulator at a million seats), without your upload growing, so an ordinary home internet connection is enough.</li>
-        <li data-i18n="welcome.c5.w2">Finding live shows worth watching: a public directory at gifos.tv, with categories and search.</li>
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c5.w3">Hosts supported directly: a donate button on a listing.</span></li></ul></div>
+        <li data-i18n="welcome.c5.w2">Finding live shows worth watching: a public directory at <a href="https://gifos.tv" rel="noopener">gifos.tv</a>, with categories and search, and Report on every listing.</li></ul></div>
+      <p data-i18n="welcome.c5.six">GifOS TV now airs on six channels at gifos.tv, one for each way of putting a bot on the air, all playing the same films as technical demos: a headless browser (the channel below), GifOS's core in Node.js with no browser at all, the Meeting Bot app from the App Store, the MCP server, the npm SDK, and the Python SDK.</p>
       <div class="player" id="tvplayer"><script src="/embed.js" data-room="gifos-tv" data-verifier="cc51c5e4f4418c66aa52a486" data-title="GifOS TV" data-debug="1"></script></div>
-      <p class="note under" data-i18n="welcome.c5.blur">The picture starts blurred: GifOS blurs video for viewers unless the room has a password. This broadcast's host has a plan with Clear Stage, so tap the picture to see the Stage clearly.</p>
+      <p class="note under" data-i18n="welcome.c5.blur">The picture starts blurred: GifOS blurs video for viewers unless the room has a password. This broadcast's host holds a pass that includes Clear Stage, so tap the picture to see the Stage clearly. Like everything listed on GifOS TV, the picture is also checked for explicit content on your own device.</p>
       <details>
         <summary data-i18n="welcome.c5.howSum">How we did it</summary>
         <div class="in">
           <ol class="tvhow">
-            <li data-i18n="welcome.c5.h1"><b>A small computer at home.</b> A Raspberry Pi 4 (4 cores, 4 GB of memory) that also runs other home jobs. GifOS TV uses about a quarter of its processor and about a gigabyte of its memory.</li>
+            <li data-i18n="welcome.c5.h1"><b>A small computer at home.</b> A Raspberry Pi 4 (4 cores, 4 GB of memory) that also runs other home jobs. GifOS TV uses about half of its processor and under two gigabytes of its memory.</li>
             <li data-i18n="welcome.c5.h2"><b>An ordinary GifOS seat.</b> The Pi opens gifos.app in a headless Chromium browser, driven by a short Node.js script. It is a normal meeting seat with no camera and no microphone, named GifOS TV. Nothing about it is special to the servers: a bot follows the same rules as a person.</li>
-            <li data-i18n="welcome.c5.h3"><b>A hosted broadcast.</b> The seat is the host of a private broadcast room called <code>gifos-tv</code>. It signs in with the room's host password, and it carries a GifOS pass with no people limit, so the room takes as many viewers as come.</li>
+            <li data-i18n="welcome.c5.h3"><b>A hosted broadcast.</b> The seat is the host of a private broadcast room called <code>gifos-tv</code>. It holds the room's host key, and it carries a GifOS pass with no people limit, so the room takes as many viewers as come.</li>
             <li data-i18n="welcome.c5.h4"><b>The films.</b> A hundred short films from <a href="https://commons.wikimedia.org" rel="noopener" target="_blank">Wikimedia Commons</a> and the <a href="https://archive.org" rel="noopener" target="_blank">Internet Archive</a>: cartoons, early animation, newsreels, music films, space and nature. We kept a film only when its own file page lists it as public domain or CC0, and only when it has sound all the way through (no long silences that would sound like a broken player). The <a href="/tv/clips.json">full list with sources and credits</a> is below.</li>
             <li data-i18n="welcome.c5.h5"><b>Prepared once, elsewhere.</b> Another computer converted every film to one light format (640&times;360 pictures, VP8 video and Opus sound in WebM), evened out the loudness, and joined the films back to back into reels of about forty minutes. The Pi only keeps the reels, in a folder with a size cap, so it never fills its card.</li>
             <li data-i18n="welcome.c5.h6"><b>GifOS's own Rebroadcast button.</b> Every broadcast host has it: More, Rebroadcast, Choose a video. The script presses it with the next reel, and when a reel ends it starts the next one, forever. Viewers see the Prerecorded badge.</li>
@@ -393,13 +399,15 @@ for await (const line of meet.lines({ toMe: true })) {
 
     <section class="ch" id="ch-plans">
       <p class="num" data-i18n="welcome.c7.num">Chapter 7</p>
-      <h2 data-i18n="welcome.c7.title">Plans: no accounts, ever</h2>
+      <h2 data-i18n="welcome.c7.title">Plans that live on your devices</h2>
       <p class="head" data-i18n="welcome.c7.head">Your plan lives on your devices. To use it on another one, copy it over with a QR code.</p>
       <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
         <li data-i18n="welcome.c7.w1">No email and no password: your plan lives on your devices.</li>
         <li data-i18n="welcome.c7.w2">A new phone keeps your plan: copy it over with a QR code.</li>
         <li data-i18n="welcome.c7.w3">One plan covers the room: no paying per seat for everyone in the meeting.</li></ul></div>
-      <p data-i18n="welcome.c7.b1">Paid plans add bigger hosted meetings, connect video across up to 3, 6 or 20 firewalled networks (still end-to-end encrypted), and add Clear Stage. They start with a one-dollar four-hour pass; hosted meetings of up to 20 people are $2 a month, and with no people limit, $5 a month. The best plan present sizes the whole meeting: if one person has a plan, everyone in that meeting gets the bigger room.</p>
+      <p data-i18n="welcome.c7.b1">Paid plans add bigger hosted meetings, connect video across up to 3, 6 or 20 firewalled networks (still end-to-end encrypted), add Clear Stage, and let their holder turn off the explicit-content check for their own room or device. They start with a one-dollar four-hour pass; hosted meetings of up to 20 people are $2 a month, and with no people limit, $5 a month. Streamer ($10 a month, in the Broadcast app) adds storage for recordings and transcripts. A year costs ten months. The best plan present sizes the whole meeting: if one person has a plan, everyone in that meeting gets the bigger room. These plans serve one meeting at a time.</p>
+      <p data-i18n="welcome.c7.b2"><b>For many meetings at once</b>, each with everything Unlimited gives: Family business, 5 meetings at once ($19.90 a month); Small business, 10 ($34.90 a month); Business, 100 ($2,999 a year); Large business, 1,000 ($24,999 a year); Enterprise, 10,000 ($199,000 a year, billed monthly). More than that, <a href="mailto:support@gifos.app">talk to us</a>. Moving up to a bigger plan takes the unused time of your current plan off its first charge.</p>
+      <p data-i18n="welcome.c7.b3">Turn off auto-renew at any time on the <a href="/subscription">plans page</a>: the plan keeps working until the end of what you paid for.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/subscription" data-i18n="welcome.c7.t1">See every plan</a></li></ul>
     </section>
@@ -413,12 +421,11 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c8.w2">Apps can't reach the network unless you allow it, and you see exactly which sites.</li>
         <li data-i18n="welcome.c8.w3">Runs wherever GifOS runs: any browser, on a computer or a phone.</li></ul></div>
       <p data-i18n="welcome.c8.b1">Open an app and it runs, sandboxed. By default an app can't reach the network at all; if it needs to, it asks, and you see exactly which sites. Apps run inside meetings too: start a game, and everyone in the meeting plays together.</p>
+      <p data-i18n="welcome.c8.b2"><b>Widgets.</b> Apps can live right on the Home Screen: an app's widgets come inside its own GIF, and each Home Screen look has places to put them. Add, move or swap any widget that fits; the meeting has its own. A widget from a GIF runs sandboxed, with no network.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/" data-i18n="welcome.c8.t1">Open the Home Screen</a></li>
         <li><a class="btn" href="/?run=tic-tac-toe" data-i18n="welcome.c8.t2">Play Tic-Tac-Toe</a></li>
         <li><a class="btn" href="/?run=whiteboard" data-i18n="welcome.c8.t3">Open a Whiteboard</a></li></ul>
-      <ul class="coming">
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c8.s1">Widgets, so apps can live right on the Home Screen, starting with a Meet widget.</span></li></ul>
     </section>
 
     <section class="ch" id="ch-steal">
@@ -429,14 +436,14 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c9.w1">Steal any app you see in a meeting and get your own working copy.</li>
         <li data-i18n="welcome.c9.w2">You can change the software you use: hand the GIF to your own AI.</li>
         <li data-i18n="welcome.c9.w3">No developer setup, app store or review.</li></ul></div>
-      <p data-i18n="welcome.c9.b1">You choose what comes with it: the app alone, the app as it was when you joined, or everything in it right now, like a game in progress. Everything means everything the room can see; each person's private app data never leaves their own browser. Your copy lands in your Stolen Apps folder.</p>
+      <p data-i18n="welcome.c9.b1">You choose what comes with it: the app alone, the app as it was when you joined, or everything in it right now, like a game in progress. Everything means everything the room can see; each person's private app data never leaves their own browser. Your copy lands in your Stolen Apps folder. When you download an app that has saved data, you choose: with your data, or a clean copy that starts fresh.</p>
       <p data-i18n="welcome.c9.b2">Then make it yours: download it as one GIF and hand it to your own AI, one that can run code. The <a href="/llms.txt">GifOS guide</a> tells the AI how to unpack the app, change it and pack it back up. Drop the new GIF on your Home Screen and it runs. A mod is a new work, so it is marked Unsigned. To share it back, run it in a meeting, where anyone can steal it from you. Here, that's not rude. It's the whole point.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/meet" data-i18n="welcome.c9.t1">Run an app in a meeting</a></li>
         <li><a class="btn" href="/make-apps" data-i18n="welcome.c9.t2">Make or mod an app</a></li>
         <li><a class="btn" href="/llms.txt" data-i18n="welcome.c9.t3">The guide for your AI</a></li></ul>
       <ul class="coming">
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c9.s1">When you download an app, a choice between your data and a clean copy.</span></li></ul>
+        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c9.s2">Meet and Broadcast themselves as apps in the App Store, so you can steal and mod them too.</span></li></ul>
     </section>
 
     <section class="ch" id="ch-store">
@@ -446,8 +453,8 @@ for await (const line of meet.lines({ toMe: true })) {
       <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
         <li data-i18n="welcome.c10.w1">Authors keep 97%; GifOS keeps 3%.</li>
         <li data-i18n="welcome.c10.w2">Authors are paid directly, in USDC on Base, with no middleman and no waiting for a payout.</li>
-        <li data-i18n="welcome.c10.w3">Buyers need no account and no card on file.</li></ul></div>
-      <p data-i18n="welcome.c10.b1">When an app sells, its author is paid directly, in USDC on Base, and GifOS keeps 3%. No account for the buyer, and no waiting for a payout.</p>
+        <li data-i18n="welcome.c10.w3">Buyers sign up for nothing and keep no card on file.</li></ul></div>
+      <p data-i18n="welcome.c10.b1">When an app sells, its author is paid directly, in USDC on Base, and GifOS keeps 3%. Nothing for the buyer to sign up for, and no waiting for a payout.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/store" data-i18n="welcome.c10.t1">Browse the App Store</a></li>
         <li><a class="btn" href="/try/app-makers" data-i18n="welcome.c10.t2">Ship your app as a GIF</a></li></ul>
@@ -475,7 +482,8 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c12.w1">Agents join a meeting as themselves, with a bot badge.</li>
         <li data-i18n="welcome.c12.w2">The same rules as everyone: no back doors or special keys.</li>
         <li data-i18n="welcome.c12.w3">One agent SDK and one MCP server, for every GifOS meeting.</li></ul></div>
-      <p data-i18n="welcome.c12.b1">A bot plays by the same rules as everyone else: it wears a bot badge, it can't skip the line, and it can't see more than a person could. Build one with the agent SDK (<code>npm install @gifos-app/agent</code>), or give an AI assistant the MCP server so it can join a meeting and take part.</p>
+      <p data-i18n="welcome.c12.b1">A bot plays by the same rules as everyone else: it wears a bot badge, it can't skip the line, and it can't see more than a person could. Build one with the agent SDK (<code>npm install @gifos-app/agent</code>, version 0.5.1, or <code>pip install gifos-agent</code>, version 0.3.0, for Python), or give an AI assistant the MCP server so it can join a meeting and take part.</p>
+      <p data-i18n="welcome.c12.b2">A bot can drive a GifOS page in a browser, or run with no browser at all: in core mode (opt-in for now, Node 22+) the SDK runs GifOS's own core, and only a core signed by GifOS. Either way the seat carries its share of the meeting like anyone, and where the room's rules call for it, the video it sends is checked for explicit content on its own computer. The SDK even has an example that turns a Raspberry Pi with a camera into a security camera: a private meeting that shows its camera, clear to anyone with the room password.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="#your-bot" data-i18n="welcome.c12.t1">Build a bot like this</a></li>
         <li><a class="btn" href="/meet/llms.txt" data-i18n="welcome.c12.t2">For AI assistants</a></li>
@@ -486,11 +494,50 @@ for await (const line of meet.lines({ toMe: true })) {
 
     <section class="ch" id="ch-identity">
       <p class="num" data-i18n="welcome.c13.num">Chapter 13</p>
-      <h2><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c13.title">The Identity folder</span></h2>
-      <p class="head" data-i18n="welcome.c13.head">A new kind of GIF, the ID GIF: a single fact about you, like "over eighteen", signed by an authority that checked your ID. When an app asks, you choose which ones to give it, and nothing else.</p>
+      <h2 data-i18n="welcome.c13.title">You, in a file you keep</h2>
+      <p class="head" data-i18n="welcome.c13.head">Me &amp; My Contacts is one sealed file that is you on GifOS: your rooms, contacts, keys and settings. No server has a copy.</p>
       <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
-        <li data-i18n="welcome.c13.w1">Give an app only the fact it asks for, like "over eighteen", not your whole ID.</li>
-        <li data-i18n="welcome.c13.w2">Your identity data stays with you, not on other people's servers.</li></ul></div>
+        <li data-i18n="welcome.c13.w1">No email, no password, no profile on our servers: keep the file and you can always come back.</li>
+        <li data-i18n="welcome.c13.w2">Your identity data stays with you, not on other people's servers.</li>
+        <li data-i18n="welcome.c13.w3">Each app gets only what you allow it from the file, and you can take that back.</li></ul></div>
+      <p data-i18n="welcome.c13.b1">Copy it to another device, from a saved file or with a QR code from the device beside you, and you're there too, hosting your rooms and calling your contacts. You can seal the file with a passphrase. Settings marked "Follows you" go wherever the file goes; settings marked "This device only" stay put.</p>
+      <ul class="coming">
+        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c13.s1">Sync: your copies keep each other up to date, peer to peer, whenever two of your devices are online together.</span></li>
+        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c13.s2">The Identity folder: ID GIFs, each one a fact about you signed by an authority that checked it. When an app asks, you choose which ones to give it, and nothing else.</span></li></ul>
+    </section>
+
+    <!-- ROADMAP: only items the GifOS roadmap holds; never dates; nothing here is live until it moves into a chapter. -->
+    <section class="ch" id="roadmap">
+      <p class="num" data-i18n="welcome.road.num">What's next</p>
+      <h2 data-i18n="welcome.road.title">Roadmap</h2>
+      <p class="head" data-i18n="welcome.road.head">What we are building next, in the order we plan to ship it. Plans change; nothing here is live until it shows up in the chapters above, and we don't promise dates.</p>
+      <h3 data-i18n="welcome.road.h1">Next, in the 0.9.28 updates</h3>
+      <ul>
+        <li data-i18n="welcome.road.n1">Android and iPhone apps for meetings: Meet with the collaboration apps (Take Turns, Whiteboard, Survey and more), with captions made on the phone.</li>
+        <li data-i18n="welcome.road.n2">Bots with no browser for everyone: the SDK's core mode leaves opt-in.</li>
+        <li data-i18n="welcome.road.n3">The open bot kit: run a welcome-style bot at your own meeting with your own model, voice, avatar and prompt.</li>
+        <li data-i18n="welcome.road.n4">Meeting Bot starts by itself when you host, and keeps a transcript with each speaker named.</li>
+      </ul>
+      <h3 data-i18n="welcome.road.h2">0.9.29</h3>
+      <ul>
+        <li data-i18n="welcome.road.a1">Hosted bots: a $3-a-month add-on that stacks with any plan, for a bot that runs while your computer is off.</li>
+        <li data-i18n="welcome.road.a2">A ten-second Replay: hear your name, tap Replay, and catch the last ten seconds before you answer. In the embedded player too, with a caption language choice.</li>
+        <li data-i18n="welcome.road.a3">Broadcasts for game streamers: you play and stream yourself on the Stage while the audience listens and talks in the rows.</li>
+        <li data-i18n="welcome.road.a4">Apps that shape the meeting: GifOS draws the faces under an app, and apps can place the Stage.</li>
+        <li data-i18n="welcome.road.a5">A private channel for games, for what only one player may see, like the cards in your hand.</li>
+      </ul>
+      <h3 data-i18n="welcome.road.h3">0.9.30</h3>
+      <ul>
+        <li data-i18n="welcome.road.b1">Meet and Broadcast as apps in the App Store, to steal and mod like any other.</li>
+        <li data-i18n="welcome.road.b2">The Identity folder and ID GIFs: facts about you, signed by an authority that checked them, given to an app only when you choose.</li>
+        <li data-i18n="welcome.road.b3">Bots that open a private side meeting to answer one person, holding many conversations at once.</li>
+      </ul>
+      <h3 data-i18n="welcome.road.h4">Later</h3>
+      <ul>
+        <li data-i18n="welcome.road.l1">Sync for any GIF across your devices, peer to peer, starting with Me &amp; My Contacts; a hosted bot fills the gaps when your devices are never online together.</li>
+        <li data-i18n="welcome.road.l2">A donate button on GifOS TV listings, paid straight to the host.</li>
+        <li data-i18n="welcome.road.l3">A Bodycam mode in the phone apps, and security cameras on small boards like a Raspberry Pi.</li>
+      </ul>
     </section>
 
     <section class="end" id="ch-try">
