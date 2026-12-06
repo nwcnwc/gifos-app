@@ -4871,8 +4871,8 @@
     // The counts live beside the mesh's beat table, keyed like it ('stg:' + id): the beat's rule is the core's, the picture is mine.
     const stgPicTab = new Map();
     function stgPicNote(key, b) {
-      if (b < __C.STG_PIC_MIN_B) return;
-      let e = stgPicTab.get(key); if (!e) { e = {}; stgPicTab.set(key, e); }   // a beat with no count: a page that has no video job, or an older page
+      if (b < __C.STG_PIC_MIN_B) return;   // a beat with no count: a page that has no video job, or an older page
+      let e = stgPicTab.get(key); if (!e) { e = {}; stgPicTab.set(key, e); }
       const t = Math.floor(b / __C.STG_PIC_WORD), n = b % __C.STG_PIC_WORD;
       if (e.pfT !== undefined && t <= e.pfT) return;   // the flood can reorder
       e.pfN = e.pfN === undefined ? 0 : e.pfN + ((n - e.pf + __C.STG_PIC_WORD) % __C.STG_PIC_WORD);
