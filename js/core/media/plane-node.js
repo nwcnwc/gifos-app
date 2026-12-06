@@ -1449,6 +1449,7 @@
     def('whisperSupported', () => false);
     def('speechRunning', () => false);
     def('wspModel', () => '');
+    M.wspQ = { items: [], sent: 0, dropped: 0 };   // no Whisper queue: nothing waits, nothing was sent or dropped
     // A SCREEN IN THE ROOM (lane NODEVIDIN): no picture of a share leaves a Node seat until the receiver-side blur and the
     // incoming check run here, so the content list holds the share with no picture and nothing floats.
     def('ctScreenTrack', () => null);
