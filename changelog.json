@@ -2,6 +2,22 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.105",
+      "date": "2026-12-06",
+      "headline": "New contacts can call each other right away",
+      "features": [
+        "After two people swap contacts, each is offered a ring on their device, so the very first call rings both ways."
+      ],
+      "fixes": [
+        "When a call ends, the page waits for the next call and can call back in one tap.",
+        "You enter your name once when you connect with someone new, and the tab names the people in the room.",
+        "Fewer pictures are blurred by mistake on slow devices, and a picture that is already blurred is not checked again.",
+        "Rooms where every picture stays blurred no longer load the video checker, so they use less memory.",
+        "Bots that start with their camera or microphone on no longer crash at start.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.104",
       "date": "2026-12-06",
       "headline": "Bots check video like everyone else",
