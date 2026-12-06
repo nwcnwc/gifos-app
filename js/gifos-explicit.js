@@ -49,6 +49,7 @@
  *   GifOS.explicit.video.warm(opts)    the files into Cache Storage only, nothing started (pages with no meeting)
  *   GifOS.explicit.video.RULE          the video rule's version
  *   GifOS.explicit.video.fuseScore(T,m,f,shift,fuse)  the keep/lift score of a held picture (FASTTRIP8, fitted per tier; see watch)
+ *   GifOS.explicit.video.softAsBlur(rgba,size)  true when a square RGBA picture is at least as soft as our Max blur (TVBLUR: no look needed)
  */
 (function (root) {
   'use strict';
@@ -513,6 +514,29 @@
       close() { try { be.close(); } catch (e) {} },
     };
   }
+  // ALREADY BLURRED (TVBLUR, Nathan 2026-12-06): a picture that is at least as soft as our own Max blur (a sender's privacy or
+  // safety blur, BLUR_MAX_FRAC of its width) shows nothing a blur could hide, so it is no suspect and costs no model look. Without
+  // this every viewer's first model read the blurred blobs of a picture its SENDER held (15% of such frames over the suspect line
+  // against 2% clear, on the TV loop) and blurred it again long after the sender let it go. Measured on the first model's own input
+  // (no extra draw): grey, box-averaged to 64x64, mean |Laplacian| raw and over the grey's spread. A clear frame this flat is a
+  // nearly empty one (black, a fade), which has nothing to show either.
+  const SOFT_RAW = 3.5, SOFT_NORM = 0.07;   // the TV loop: Max-blurred frames raw <= 3.2, norm <= 0.06; clear frames norm 1st pct 0.11
+  function softAsBlur(rgba, size) {
+    const b = Math.floor(size / 64);
+    if (!(b >= 1) || !rgba || rgba.length < size * size * 4) return false;
+    const g = new Float32Array(64 * 64);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      let t = 0;
+      for (let j = 0; j < b; j++) { let o = ((y * b + j) * size + x * b) * 4; for (let i = 0; i < b; i++, o += 4) t += rgba[o] * 77 + rgba[o + 1] * 150 + rgba[o + 2] * 29; }
+      g[y * 64 + x] = t / (256 * b * b);
+    }
+    let sum = 0, sq = 0, lap = 0;
+    for (let i = 0; i < g.length; i++) { sum += g[i]; sq += g[i] * g[i]; }
+    for (let y = 1; y < 63; y++) for (let x = 1; x < 63; x++) { const i = y * 64 + x; lap += Math.abs(4 * g[i] - g[i - 1] - g[i + 1] - g[i - 64] - g[i + 64]); }
+    lap /= 62 * 62;
+    const sd = Math.sqrt(Math.max(0, sq / g.length - (sum / g.length) * (sum / g.length)));
+    return lap < SOFT_RAW && lap / (sd + 4) < SOFT_NORM;
+  }
   let chainP = null;
   function videoOpen(opts) {
     if (chainP) return chainP;
@@ -571,7 +595,8 @@
               try {
                 const m0 = stages[0];
                 await ready(m0);
-                const v0 = posScore((await w.run(m0.id, await px(bmp, m0.size))).p, m0);
+                const p0 = await px(bmp, m0.size);
+                const v0 = softAsBlur(p0, m0.size) ? 0 : posScore((await w.run(m0.id, p0)).p, m0);   // already blurred: no look needed
                 s.push(Math.round(v0 * 1e4) / 1e4);
                 if (onFirst) { try { onFirst(v0, m0); } catch (e) {} }
                 if (v0 < m0.line) return { hit: false, s, ms: Math.round(performance.now() - t0) };
@@ -586,8 +611,9 @@
             return still(src).then(async (bmp) => {
               try {
                 await ready(m);
-                const v = posScore((await w.run(m.id, await px(bmp, m.size))).p, m);
-                return { v, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
+                const p0 = await px(bmp, m.size), soft = softAsBlur(p0, m.size);
+                const v = soft ? 0 : posScore((await w.run(m.id, p0)).p, m);   // already blurred: no look needed
+                return { v, soft, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
               } finally { release(bmp, src); }
             });
           },
@@ -683,7 +709,7 @@
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
     let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
-    let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0;
+    let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0, lookEnd = 0;
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -712,7 +738,7 @@
     // 'checking' for pend alone | 'unsafe').
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -791,7 +817,7 @@
       if (r.sus || r.tripped) { r.susClean = 0; if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); } return; }
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
-      r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null;
+      r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
       log('xv suspect ' + String(id).slice(0, 8) + ' v0=' + Math.round(v0 * 1e4) / 1e4 + ' hold=' + Math.round(h.hold) + 'ms clean=' + h.clean);
       emit(id, r, 'suspect');
     }
@@ -853,7 +879,7 @@
           const l = luma(el);
           if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
-          if (r.pend && eng && t - Math.max(r.pendAt, engAt) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // the cap counts from when the check could first look
+          if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
         // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
         // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
@@ -898,10 +924,19 @@
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
       // S = LAMBDA*S + (1-LAMBDA)*s over this picture's confirming looks. The blur stays while S >= 0 and lifts when S < 0. A very low f pulls s
       // down: clean means clear, no special case. The confirming model's own hit/clean flag is not read: its score is.
-      const s = fuseScore(T, r.m0, res.v, r.shift, res.fuse);
-      r.S = T.XV_FUSE_LAMBDA * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - T.XV_FUSE_LAMBDA) * s;
+      const s = fuseScore(T, r.m0, res.v, r.shift, res.fuse), ln = res.line > 0 ? res.line : 0.05;
+      // SMOOTHED OVER TIME, NOT LOOKS (TVBLUR, Nathan 2026-12-06 "we still blur far too much"): LAMBDA is the weight per
+      // XV_FUSE_PERIOD_MS of held time, the confirm cadence the fit was made at (a desktop's one look a second). A slow device
+      // (a Pi confirming every 74 s at its duty share, a phone every 18 s) weighs a clean look as the desktop weighs the looks it
+      // would have made in that time, so a clean picture lifts in the desktop's wall time, not 3-5 slow looks later. While the
+      // confirming model has called this picture explicit within XV_FUSE_HIT_KEEP_MS, every look counts as one again (the
+      // cautious count), so a clip the confirmer has flagged is never lifted faster than before. At one look a second nothing changes.
+      if (res.v >= ln) r.fHitAt = now();
+      const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
+      const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
+      r.S = lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s; r.Sat = now();
       log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' m=' + Math.round(r.m0 * 1e3) / 1e3 + ' s=' + Math.round(s * 100) / 100 + ' S=' + Math.round(r.S * 100) / 100 + ' ' + res.ms + 'ms');
-      const ln = res.line > 0 ? res.line : 0.05, c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
+      const c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
       if (c > 0) {   // the confirming model calls it clean (under its own line)
         // PER-SCENE SHIFT: a clean confirm (f under the confirming model's line) moves this scene's offset toward clear by XV_FUSE_STEP scaled by the confirm's certainty c (0 at the
         // confirming model's line, 1 at XV_CONFIRM_SURE, log scale); the quick-trip line for the scene rises with it, and it lasts lerp(XV_BENIGN_MIN_MS, XV_BENIGN_MS, c).
@@ -996,7 +1031,7 @@
           wait = T.XV_RETRY_MS;
         }
       }
-      busy = false;
+      busy = false; lookEnd = now();
       gap = wait;
       if (!stopped) timer = setTimeout(tick, wait);
     }
@@ -1158,7 +1193,7 @@
 
   GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
     video: {
-      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
+      RULE, fuseScore, testFrame, softAsBlur, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
       unload: videoUnload, warm: videoWarm, loaded: () => !!chainP,
       // Download progress of what the first check needs: { pct (0-100, or null until the catalog is known), ready }.
       progress: () => ({ pct: meter.ready ? 100 : meter.total ? Math.min(99, Math.floor((100 * meter.done) / meter.total)) : null, ready: meter.ready }),
