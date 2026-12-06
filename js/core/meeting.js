@@ -27156,7 +27156,7 @@
       const trip = me ? xvTrip.has('me') : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
       if (trip && !xvSoft.has(id)) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig))) return 'cantcheck';   // a face seen only in a Stadium too small to check is no check required
-      if (trip && id === 'stadium' && xvSdBig) return '';   // a first look still pending on a Stadium now too small to check: no check is required there
+      if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
       return trip ? 'checking' : '';
     }
     function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && String(id).indexOf('pk:') !== 0) return true; return false; }
