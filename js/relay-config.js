@@ -50,3 +50,34 @@ window.GIFOS_RELAY_ATTEST_KEYS = Object.assign({
 // TURNSTILE_SECRET. Empty: the page answers the relay's proof of work
 // instead. A test page sets it first (or localStorage 'gifos_turnstile_sitekey').
 window.GIFOS_TURNSTILE_SITEKEY = window.GIFOS_TURNSTILE_SITEKEY || '';
+
+// START THE JOIN TICKET WHILE THE PAGE LOADS (js/gifos-net.js warmTicket). The first ask and the proof of work run beside the
+// remaining scripts instead of after the last one. Inputs are all in the link and this device: the room, the relay, the device tag the
+// relay sees. The meeting asks for the same ticket when it joins and takes this one over; a different room, relay or tag than guessed
+// only means it mints its own, as before. Embeds, bot sessions and app rooms start nothing.
+(function () {
+  'use strict';
+  try {
+    const G = window.GifOS, net = G && G.net, LINKS = G && G.link;
+    if (!net || !net.warmTicket || !net.deriveMeet || !LINKS || !window.crypto || !window.crypto.subtle) return;
+    if (window.location.protocol === 'about:') return;
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    if ((params.get('mb') === '1' && params.get('bot') === '1') || /\/embed(\.html)?$/.test(window.location.pathname)) return;
+    const link = LINKS.read(window.location.pathname, '', window.location.hash);
+    if (!link || !link.room || link.code || link.cast) return;
+    let relay = params.get('relay') || '';
+    if (!relay) relay = window.GIFOS_storedRelay() || '';
+    relay = String(relay || window.GIFOS_RELAY || '').replace(/\/+$/, '');
+    if (!/^wss?:\/\//i.test(relay)) return;
+    // the device id the meeting reads (meeting.js deviceId): minted here the same way when this device has none yet
+    let dev = '';
+    try {
+      dev = window.localStorage.getItem('gifos_vdev') || '';
+      if (!dev) { dev = ('d_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)).slice(0, 16); window.localStorage.setItem('gifos_vdev', dev); }
+    } catch (e) { return; }
+    const av = link.v || null;
+    Promise.all([net.deriveMeet(link.room, av, ''), net.sha256hex('gifos-dev|' + link.room + '|' + (av || '') + '|' + dev)])
+      .then(([d, dh]) => { net.warmTicket({ relayBase: relay, sid: d.sid, dev: String(dh).slice(0, 16) }); })
+      .catch(() => {});
+  } catch (e) { /* the meeting starts its own ticket */ }
+})();
