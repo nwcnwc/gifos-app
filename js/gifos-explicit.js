@@ -492,23 +492,46 @@
     } catch (e) { w.close(); throw e; }
   }
 
+  // A HOST'S OWN MODEL RUNNER (opts.backend; the Node Core's js/core/ports/xv.js over its host's runner): it loads each model
+  // by its pin and runs frames, in place of this page's worker. The chain, the lines and every decision stay this one code.
+  //   backend.catalog() -> Promise<video.json>      backend.load(m) -> Promise<{ ms, sha256 }> (m: a chain entry; the host
+  //   fetches m.file and checks every byte against its pin, and says which bytes it loaded)
+  //   backend.run(id, rgba) -> Promise<{ p, ms }>   backend.pixels(src, size) -> Promise<RGBA size x size>   backend.close()
+  // A host that loaded bytes other than the pin is a tampered check, never a pass. There is no GPU tier.
+  function hostWorker(be) {
+    return {
+      loadPinned(m) {
+        return Promise.resolve(be.load(m)).then((t) => {
+          if (!t || t.sha256 !== m.file.sha256) throw new Error('download failed: ' + m.file.name + ' does not match its pin');
+          return { ms: t.ms, loadMs: t.loadMs };
+        });
+      },
+      run(id, rgba) { return Promise.resolve(be.run(id, rgba)); },
+      close() { try { be.close(); } catch (e) {} },
+    };
+  }
   let chainP = null;
   function videoOpen(opts) {
     if (chainP) return chainP;
     opts = opts || {};
-    const why = videoUnsupported();
+    const be = opts.backend || null;
+    const why = be ? '' : videoUnsupported();
     if (why) return Promise.reject(new Error('this device cannot run the video check (' + why + ')'));
     chainP = (async () => {
-      const [c, cache] = await Promise.all([videoCatalog(opts.catalog), openCache()]);
+      const [c, cache] = be ? [await be.catalog(), null] : await Promise.all([videoCatalog(opts.catalog), openCache()]);
       const pin0 = pinsFrom(c, opts);
       const pin = (f) => Object.assign(pin0(f), { first: !meter.ready });   // counted in the meter until the first check is ready
       if (!meter.total) meter.total = ['js', 'wasm', 'mjs'].reduce((a, k) => a + (c.runtime[k].bytes || 0), 0) + c.chain.filter((m) => !m.lazy).reduce((a, m) => a + (m.file.bytes || 0), 0);
-      const w = vworker();
+      const w = be ? hostWorker(be) : vworker();
+      // the frame as a model's RGBA input: this page's canvas, or the host's own pixels (a decoded frame of a Node track)
+      const px = be ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
+      const still = be ? (src) => Promise.resolve(src) : snap;
       try {
-        await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
+        if (!be) await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
         const stages = c.chain.map((m) => Object.assign({}, m, { ready: null, ms: 0 }));
         // A model loads on its first use: the later stages of the chain only when a frame first reaches them.
-        const ready = (m) => m.ready || (m.ready = pinnedFile(pin(m.file), cache, pin).then((b) => w.load(m.id, b, m)).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
+        const loadOne = (m) => (be ? w.loadPinned(m) : pinnedFile(pin(m.file), cache, pin).then((b) => w.load(m.id, b, m)));
+        const ready = (m) => m.ready || (m.ready = loadOne(m).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
         for (const m of stages) if (!m.lazy) await ready(m);
         meter.ready = true; meter.done = meter.total; note(0);
         // THE TIER (decided once per page, on the first need or at the preload): the GPU model when this device passes its self-test,
@@ -518,7 +541,7 @@
           if (!tierP) {
             tierP = (async () => {
               let g = { ok: false, why: '' };
-              try { g = await openGpuTier(c, pin, cache, opts); } catch (e) { g = { ok: false, why: 'gpu model not downloaded: ' + String((e && e.message) || e).slice(0, 80) }; }
+              try { if (!be) g = await openGpuTier(c, pin, cache, opts); } catch (e) { g = { ok: false, why: 'gpu model not downloaded: ' + String((e && e.message) || e).slice(0, 80) }; }
               if (g.ok) return { kind: 'gpu', m: g.m, w: g.w, ms: g.ms, why: '' };
               await ready(stages[1]);
               return { kind: 'wasm', m: stages[1], w, ms: stages[1].ms, why: g.why };
@@ -530,22 +553,22 @@
         // The confirming look on one still: { v, m } (m: the model's catalog entry, line and fit included).
         const second = async (bmp) => {
           const t = await tier();
-          const r = await t.w.run(t.m.id, vpixels(bmp, t.m.size));
+          const r = await t.w.run(t.m.id, await px(bmp, t.m.size));
           return { v: posScore(r.p, t.m), m: t.m, tier: t.kind };
         };
         const release = (bmp, src) => { if (bmp !== src && bmp && bmp.close) try { bmp.close(); } catch (e) {} };
         return {
-          rule: RULE, backend: 'wasm', stages,
+          rule: RULE, backend: be ? 'host' : 'wasm', stages,
           // onFirst(v0): called the moment the first (fast) model has scored the frame, before the slower one runs, so a
           // suspect picture can be hidden at once (the asymmetric trip, FASTTRIP). first(src): the first model alone.
           frame(src, onFirst) {
             const t0 = performance.now();
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               const s = [];
               try {
                 const m0 = stages[0];
                 await ready(m0);
-                const v0 = posScore((await w.run(m0.id, vpixels(bmp, m0.size))).p, m0);
+                const v0 = posScore((await w.run(m0.id, await px(bmp, m0.size))).p, m0);
                 s.push(Math.round(v0 * 1e4) / 1e4);
                 if (onFirst) { try { onFirst(v0, m0); } catch (e) {} }
                 if (v0 < m0.line) return { hit: false, s, ms: Math.round(performance.now() - t0) };
@@ -557,10 +580,10 @@
           },
           first(src) {
             const t0 = performance.now(), m = stages[0];
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               try {
                 await ready(m);
-                const v = posScore((await w.run(m.id, vpixels(bmp, m.size))).p, m);
+                const v = posScore((await w.run(m.id, await px(bmp, m.size))).p, m);
                 return { v, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
               } finally { release(bmp, src); }
             });
@@ -568,7 +591,7 @@
           // The confirming model alone on one picture: { v, line, hit, ms, fuse, tier }. fuse = the tier's keep/lift fit (a, b, c, g).
           confirm(src) {
             const t0 = performance.now();
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               try {
                 const r = await second(bmp), line = r.m.confirm == null ? r.m.line : r.m.confirm;
                 return { v: r.v, line, hit: r.v >= line, ms: Math.round(performance.now() - t0), fuse: r.m.fuse, tier: r.tier };

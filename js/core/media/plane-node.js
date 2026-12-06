@@ -675,6 +675,7 @@
     // and not drawn, and becomes a drawn tile when its picture arrives. A muted tile (its person is on Stage: the voice
     // rides the Stage) is drawn without sound.
     function syncTiles(held, tiles) {
+      const xvArgs = held.xvArgs || (held.xvArgs = new Map());   // face tile id -> what it was set with (xvPackBlur)
       const next = new Map(), sounds = new Set();
       const list = Array.isArray(tiles) ? tiles : [];
       const voice = (t, ref) => {
@@ -720,8 +721,13 @@
         }
         next.set(t.id, rec);
         try { if (typeof held.pk.delSound === 'function') held.pk.delSound(t.id); } catch (e) {}
+        const meta = { n: t.n, cols: t.cols, ids: t.ids, lbl: t.lbl, fit: t.fit, pid: t.pid };
+        // A PERSON'S FACE I ROLL INTO THE PACK (not my own cell: that is my outgoing picture, checked as 'me') goes in at Max
+        // while the outgoing check holds it (tripped, or required and this seat cannot check: the core's xvOutHeld).
+        const fpid = ref.face != null && String(ref.face) !== String(C.myId) ? String(ref.face) : null;
+        if (fpid) { meta.blur = xvFaceBlur(fpid); xvArgs.set(t.id, { ord: t.ord, src: rec.src, au: audioSt, meta: meta, pid: fpid }); }
         try {
-          held.pk.setTile(t.id, t.ord, rec.src, audioSt, { n: t.n, cols: t.cols, ids: t.ids, lbl: t.lbl, fit: t.fit, pid: t.pid });
+          held.pk.setTile(t.id, t.ord, rec.src, audioSt, meta);
         } catch (e) {}
       }
       for (const [id, prev] of held.tiles) {
@@ -729,6 +735,7 @@
         if (prev.track) dropSource(prev.track);
       }
       held.tiles = next;
+      for (const id of Array.from(xvArgs.keys())) if (!next.has(id)) xvArgs.delete(id);
       try { if (typeof held.pk.soundIds === 'function') for (const id of held.pk.soundIds()) if (!sounds.has(id)) held.pk.delSound(id); } catch (e) {}
     }
     function ensurePack(pack) {
@@ -789,6 +796,117 @@
       for (const key of [...packers.keys()]) if (!want.has(key)) stopPack(key);
       try { govern(); } catch (e) {}
     }
+    // THE EXPLICIT-CONTENT CHECK ON THIS HOST (NODEXV). The browser plane's xvSync, on tracks: the core decides where each half
+    // is on and what a trip does (xvOutOn, xvHeld, xvOutHeld, xvSet, xvCantSet); this hands GifOS.explicit.video.watch (the
+    // page's own loop, js/gifos-explicit.js, in this realm) the pictures this seat must check, with the host's model runner
+    // (ports/xv.js, the participant's xvPort) as its backend:
+    //   my own outgoing picture as it is before any blur (the camera, or a rebroadcast's picture), wherever the outgoing half
+    //     is on and the picture would leave below Max (or is held, so it can lift): its newest keyframe, decoded per look;
+    //   every per-person face I roll into a pack I send, whatever its sender chose: the pack's own decoded frame.
+    // There is no screen here, so nothing is checked for the incoming half. FAIL CLOSED (XVCLOSED): no check library, no model
+    // runner, or a picture this seat cannot decode is a seat that cannot check (xvCantSet 'engine'); the loop reports a model that
+    // will not load, a file that does not match its pin, a check that throws or stalls. The core then holds my picture at Max
+    // (this plane sends no picture under a blur) and every face I roll at Max, wherever a check is required, and nowhere else.
+    // CADENCE: the loop's phone profile (XV_DUTY_PHONE_PCT / XV_FIRST_DUTY_PHONE_PCT of one core, a look at least every
+    // XV_GAP_MAX_PHONE_MS), no change sense (a picture is a keyframe decoded only when the loop looks: the low-effort rule).
+    // MODELS: loaded when there is a picture to check (the loop opens them at its first look), released when none has been
+    // for XV_RETRY_MS (the runner drops every model).
+    let xvWatch = null, xvOwn = null, xvIdleAt = 0, xvOpened = false, xvEngineSaid = false;
+    const xvFaceEls = new WeakMap();
+    function xvFaceBlur(pid) { try { return C.xvOutHeld(pid) ? 2 : 0; } catch (e) { return 0; } }
+    function xvPackBlur() {
+      for (const held of packers.values()) {
+        if (!held || !held.xvArgs) continue;
+        for (const [id, a] of held.xvArgs) {
+          const b = xvFaceBlur(a.pid);
+          if ((a.meta.blur | 0) === b) continue;
+          a.meta = Object.assign({}, a.meta, { blur: b });
+          try { held.pk.setTile(id, a.ord, a.src, a.au, a.meta); } catch (e) {}
+        }
+      }
+    }
+    // My outgoing picture before any blur, as the core chose it (mainVideoChoice): the camera track or the rebroadcast's.
+    function xvOwnTrack() {
+      try {
+        const ch = C.mainVideoChoice();
+        if (ch.src === 'own-cam') { const ls = C.localStream; const t = ls && ls.getVideoTracks()[0]; return live(t) ? t : null; }
+        if (ch.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return live(v) ? v : null; }
+      } catch (e) {}
+      return null;
+    }
+    function xvOwnPic(track) {
+      if (xvOwn && xvOwn.track === track) return xvOwn;
+      if (xvOwn && xvOwn.el) { try { xvOwn.el.close(); } catch (e) {} }
+      xvOwn = null;
+      if (!track) return null;
+      const P = root.xvPort;
+      let r = { el: null, why: 'engine' };
+      try { if (P) r = P.ownPicture(track); } catch (e) { r = { el: null, why: 'engine' }; }
+      xvOwn = { track: track, el: r.el, why: r.why };
+      return xvOwn;
+    }
+    function xvSources() {
+      const out = [];
+      let outOn = true;
+      try { outOn = !!C.xvOutOn(); } catch (e) { outOn = true; }
+      if (!outOn) return out;
+      const held = (id) => !!(C.xvTrip && C.xvTrip.has(id));
+      const lv = (id) => { try { return C.blurLevelFor(id) | 0; } catch (e) { return 2; } };
+      const own = xvOwnPic(xvOwnTrack());
+      if (own && own.el && (held('me') || lv('me') < 2)) out.push({ id: 'me', el: own.el });
+      const P = root.xvPort;
+      if (P) {
+        const seen = new Set();
+        for (const h of packers.values()) {
+          if (!h || !h.xvArgs) continue;
+          for (const a of h.xvArgs.values()) {
+            if (seen.has(a.pid) || !a.src) continue;
+            seen.add(a.pid);
+            let el = xvFaceEls.get(a.src);
+            if (!el) { el = P.facePicture(a.src); xvFaceEls.set(a.src, el); }
+            out.push({ id: 'pk:' + a.pid, el: el });   // a rolled picture: the core reads its trip as the outgoing half's (xvOutHeld)
+          }
+        }
+      }
+      return out;
+    }
+    function xvStop() {
+      if (!xvWatch) return;
+      const w = xvWatch;
+      xvWatch = null;
+      w.stop();
+      // release the models: the one chain the loop opened (GifOS.explicit.video.open with no options only returns an open one)
+      const V = GifOS.explicit && GifOS.explicit.video;
+      if (xvOpened && V) { xvOpened = false; try { V.open().then((e) => e.close(), () => {}); } catch (e) {} }
+    }
+    function xvEdge() { xvPackBlur(); try { refreshOutbound(); } catch (e) {} }
+    function xvSync(on) {
+      const E = GifOS.explicit, V = E && E.video, P = root.xvPort;
+      // CAN THIS SEAT CHECK: the library, a model runner, and a decoder for my own picture's codec
+      let engine = '';
+      if (!V || typeof V.watch !== 'function' || !P) engine = 'engine';
+      else { const own = xvOwnPic(xvOwnTrack()); if (own && own.why) engine = own.why; }
+      if (engine) xvStop();
+      let need = false;
+      if (on && !engine) {
+        need = xvSources().length > 0;
+        const t = Date.now();
+        if (need) xvIdleAt = 0; else if (!xvIdleAt) xvIdleAt = t;
+        const idle = !need && xvIdleAt && t - xvIdleAt >= +GifOS.timings.XV_RETRY_MS;
+        if (!xvWatch && need) {
+          xvOpened = true;
+          xvWatch = V.watch({ sources: xvSources, backend: P.backend(), mobile: true, preload: false, luma: () => null,
+            onChange: (id, tripped, why, kind) => { C.xvSet(id, tripped, why, kind); xvEdge(); },
+            onAble: (why) => { C.xvCantSet(why); xvEdge(); },
+            log: (line) => { try { C.clog(line); } catch (e) {} } });
+        } else if (xvWatch && idle) xvStop();
+      } else if (!on) xvStop();
+      // undefined: the loop's own word stands; a seat that could not check before and can now starts over (its loop will say)
+      C.xvCantSet(engine || (xvEngineSaid ? '' : undefined), false);
+      xvEngineSaid = !!engine;
+      xvPackBlur();
+    }
+    function xvState() { return xvWatch ? { stats: xvWatch.stats(), pics: xvWatch.state(), able: xvWatch.able(), node: true } : { node: true, off: true }; }
     function packFor(kind, skip) {
       if (!kind) return null;
       let key = null;
@@ -1357,12 +1475,14 @@
     def('overlayTiny', overlayTiny);
     def('mixReady', mixReady);
     def('mosHeld', mosHeld);
+    def('xvSync', xvSync);
+    def('xvState', xvState);
     def('downStreams', downStreams);
     // The browser's mosaic sweep is workerClock(2000): FHOP_SWEEP ticks times tickMs. Announces refresh on that beat.
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState'] };
   }
 
   GifOS.planeNode = { install };

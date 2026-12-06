@@ -174,6 +174,8 @@ function nodeMediaFiles(files) {
   const out = [m.host, m.plane];
   if (m.video) out.push(m.video);
   if (m.h264) out.push(m.h264);
+  // the explicit-content check (NODEXV): its port (this realm), the shared check library (the participant's) and its pinned catalog
+  for (const k of ['xv', 'xvLib', 'xvCatalog']) if (m[k]) out.push(m[k]);
   return out;
 }
 // The fold library (files.json "media", mesh-media.js only). The browser plane stays out of this host. A web site
@@ -632,7 +634,9 @@ function createMeeting(opts) {
   // A media participant then gets the fold library and the Node plane. The fold library needs GifOS.timings, which
   // the core has already run. The browser plane is not loaded.
   const run = files.core.concat(files.apps || []);
-  if (media) { const fold = foldLib(files); if (fold) run.push(fold); run.push(nm.plane); }
+  // THE EXPLICIT-CONTENT CHECK'S LIBRARY (files.json "nodeMedia".xvLib, js/gifos-explicit.js): the page's own rules, tracker
+  // and loop, run before the plane, so a seat with no model runner still reads the same where-required rules and fails closed.
+  if (media) { const fold = foldLib(files); if (fold) run.push(fold); if (nm.xvLib) run.push(nm.xvLib); run.push(nm.plane); }
   // GifOS.host: the host's facts the meeting asks about, there before the scripts run (a library that has page parts,
   // such as js/meet-subs.js, reads page: false at load and leaves them off). A host with no screen is never a hidden
   // tab (the core's background-tab paths are for a browser that hides the page).
@@ -747,6 +751,15 @@ function createMeeting(opts) {
       const api = hostModule(site, nm.h264);
       if (!api || typeof api.port !== 'function') throw new Error('GifOS core: ' + nm.h264 + ' did not define the H.264 port');
       h264Port = api.port({ timings: GifOS.timings, werift: { MediaStreamTrack: g.MediaStreamTrack, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader, useH264: g.useH264 } });
+    }
+    // THE EXPLICIT-CONTENT CHECK (NODEXV, files.json "nodeMedia".xv): the host's model runner (opts.media.xv: load a pinned
+    // model, score a frame, decode an H.264 keyframe) under the site's port. No runner, or a port that will not build: the
+    // seat cannot check, and the plane says so (the core then sends my picture at Max wherever a check is required).
+    g.xvPort = null;
+    if (media.xv && nm.xv && nm.xvCatalog) {
+      try {
+        g.xvPort = hostModule(site, nm.xv).port({ host: media.xv, catalog: site.read(nm.xvCatalog), vp8: g.vp8Port || null, timings: GifOS.timings });
+      } catch (e) { g.xvPort = null; if (log) log('warn', 'GifOS core: the explicit-content check did not start: ' + String((e && e.message) || e)); }
     }
     if (!GifOS.planeNode) throw new Error('GifOS core: ' + nm.plane + ' did not define the media plane');
     plane = GifOS.planeNode.install(meeting.media, meeting.core);
