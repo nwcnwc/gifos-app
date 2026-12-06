@@ -738,7 +738,7 @@
     // 'checking' for pend alone | 'unsafe').
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -817,7 +817,7 @@
       if (r.sus || r.tripped) { r.susClean = 0; if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); } return; }
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
-      r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
+      r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null;
       log('xv suspect ' + String(id).slice(0, 8) + ' v0=' + Math.round(v0 * 1e4) / 1e4 + ' hold=' + Math.round(h.hold) + 'ms clean=' + h.clean);
       emit(id, r, 'suspect');
     }
@@ -924,19 +924,10 @@
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
       // S = LAMBDA*S + (1-LAMBDA)*s over this picture's confirming looks. The blur stays while S >= 0 and lifts when S < 0. A very low f pulls s
       // down: clean means clear, no special case. The confirming model's own hit/clean flag is not read: its score is.
-      const s = fuseScore(T, r.m0, res.v, r.shift, res.fuse), ln = res.line > 0 ? res.line : 0.05;
-      // SMOOTHED OVER TIME, NOT LOOKS (TVBLUR, Nathan 2026-12-06 "we still blur far too much"): LAMBDA is the weight per
-      // XV_FUSE_PERIOD_MS of held time, the confirm cadence the fit was made at (a desktop's one look a second). A slow device
-      // (a Pi confirming every 74 s at its duty share, a phone every 18 s) weighs a clean look as the desktop weighs the looks it
-      // would have made in that time, so a clean picture lifts in the desktop's wall time, not 3-5 slow looks later. While the
-      // confirming model has called this picture explicit within XV_FUSE_HIT_KEEP_MS, every look counts as one again (the
-      // cautious count), so a clip the confirmer has flagged is never lifted faster than before. At one look a second nothing changes.
-      if (res.v >= ln) r.fHitAt = now();
-      const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
-      const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
-      r.S = lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s; r.Sat = now();
+      const s = fuseScore(T, r.m0, res.v, r.shift, res.fuse);
+      r.S = T.XV_FUSE_LAMBDA * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - T.XV_FUSE_LAMBDA) * s;
       log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' m=' + Math.round(r.m0 * 1e3) / 1e3 + ' s=' + Math.round(s * 100) / 100 + ' S=' + Math.round(r.S * 100) / 100 + ' ' + res.ms + 'ms');
-      const c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
+      const ln = res.line > 0 ? res.line : 0.05, c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
       if (c > 0) {   // the confirming model calls it clean (under its own line)
         // PER-SCENE SHIFT: a clean confirm (f under the confirming model's line) moves this scene's offset toward clear by XV_FUSE_STEP scaled by the confirm's certainty c (0 at the
         // confirming model's line, 1 at XV_CONFIRM_SURE, log scale); the quick-trip line for the scene rises with it, and it lasts lerp(XV_BENIGN_MIN_MS, XV_BENIGN_MS, c).
