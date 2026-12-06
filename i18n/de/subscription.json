@@ -228,6 +228,7 @@
   "subscription.grant.bot": "Gehostete Bots gleichzeitig: {n}",
   "subscription.grant.clear": "Zuschauer können tippen, um klares Video ohne Passwort zu sehen",
   "subscription.grant.clearStage": "Zuschauer können tippen, um die Bühne ohne Passwort klar zu sehen",
+  "subscription.grant.explicitOff": "Kann die Sperre expliziter Inhalte für das empfangene Video ausschalten, und als Host für das, was andere senden",
   "subscription.grant.library": "Meine Bibliothek: 100 GB für Aufnahmen und Transkripte",
   "subscription.howPlans": "Ein Tarif schaltet Extras in GifOS-Apps frei, heute Meet und Broadcast. Jede Karte zeigt, was er in jeder App gibt.",
   "subscription.howRenew": "Der Vier-Stunden-Pass wird einmal bezahlt und endet einfach. Jeder andere Tarif verlängert sich monatlich oder jährlich über PayPal, bis Sie ihn kündigen.",

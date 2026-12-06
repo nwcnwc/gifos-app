@@ -228,6 +228,7 @@
   "subscription.grant.bot": "同时运行的托管机器人：{n}",
   "subscription.grant.clear": "观众可轻点在无密码时查看清晰视频",
   "subscription.grant.clearStage": "观众可轻点在无密码时清晰查看舞台",
+  "subscription.grant.explicitOff": "可以关闭你接收的视频中的露骨内容屏蔽；作为主持人，也可以关闭对他人发送内容的屏蔽",
   "subscription.grant.library": "我的资料库：100 GB 用于录制和转录",
   "subscription.howPlans": "套餐会在 GifOS 应用中解锁额外功能，目前是 Meet 和 Broadcast。每张卡片都列出它在各个应用中提供的内容。",
   "subscription.howRenew": "四小时通行证只需付一次，到时自动结束。其他方案通过 PayPal 按月或按年续订，直到您取消。",

@@ -228,6 +228,7 @@
   "subscription.grant.bot": "Bots alojados a la vez: {n}",
   "subscription.grant.clear": "Los espectadores pueden tocar para ver el vídeo nítido sin contraseña",
   "subscription.grant.clearStage": "Los espectadores pueden tocar para ver el Escenario nítido sin contraseña",
+  "subscription.grant.explicitOff": "Puede desactivar el bloqueo de contenido explícito en el video que recibe y, como anfitrión, en lo que envían los demás",
   "subscription.grant.library": "Mi biblioteca: 100 GB para grabaciones y transcripciones",
   "subscription.howPlans": "Un plan desbloquea extras en las apps de GifOS, hoy Meet y Broadcast. Cada tarjeta muestra lo que da en cada app.",
   "subscription.howRenew": "El pase de cuatro horas se paga una vez y simplemente termina. Cualquier otro plan se renueva cada mes o cada año a través de PayPal hasta que lo canceles.",
