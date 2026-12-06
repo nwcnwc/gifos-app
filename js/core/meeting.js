@@ -1787,12 +1787,14 @@
       }
       // Stagers beyond my section arrive as the fold's 2C earliest claims (G9);
       // the same filters apply — admin grants, the vote exclusion — and a fresh
-      // section status about the same person wins over the fold.
+      // section status about the same person wins over the fold. Only a FRESH one: a member the Seat holds whose status I
+      // do not hear (in my view, outside my status scope) has no word of its own here, and its stale status must not
+      // hide the fold's claim (status-plane-admin: one deep seat never listed the granted guest).
       const dg = digLists();
       if (dg) {
         const have = new Set(out.map((x) => x[0]));
         for (const e of dg.stage) {
-          if (!e.id || have.has(e.id) || e.id === myId || held(e.id) || !notTomb(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
+          if (!e.id || have.has(e.id) || e.id === myId || (freshSt(e.id) && held(e.id)) || !notTomb(e.id) || !(canStage(e.id) || ((e.f & 2) && mayShareScreen(e.id)))) continue;
           if (vt) { const dv = e.dv || devFor(e.id); if (dv && (vt.down[dv] || 0) >= stageNeed(vt, dv)) continue; }
           out.push([e.id, e.k]);
         }
@@ -24389,9 +24391,11 @@
           return { ok: true };
         },
         startRecording() {
-          return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true })).then(() => (
-            { ok: !!(__M.recRec && __M.recRec.state !== 'inactive'), rec: !!myStatus.rec }
-          ));
+          // A start that fails answers why (the sentence a page's sheet keeps on screen); the bot gets the same words.
+          return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true })).then((err) => {
+            const ok = !!(__M.recRec && __M.recRec.state !== 'inactive');
+            return (!ok && typeof err === 'string' && err) ? { ok, rec: !!myStatus.rec, error: err } : { ok, rec: !!myStatus.rec };
+          });
         },
         stopRecording() {
           return new Promise((resolve) => {

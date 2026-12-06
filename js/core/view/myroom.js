@@ -415,13 +415,13 @@
     let c = '';
     lobPeople.forEach((p, i) => {
       const mis = missed.find((x) => x.who === p);
-      c += lobRow({ t: initials(p.name), h: hue(p.name) }, esc(p.name) + (p.ok ? ' <i class="lm-ok" title="Swapped in person">✓</i>' : ''),
+      c += lobRow({ t: initials(p.name), h: hue(p.name) }, esc(p.name) + (p.ok ? ' <i class="lm-ok" title="Confirmed contact">✓</i>' : ''),
         (mis ? '<span class="lm-missed">' + esc(tx('lobMissedAt', 'Missed call')) + ' ' + esc(timeOf(mis.at)) + '</span>' : esc(p.pending ? tx('lobPending', 'You’ll be connected the next time they’re online') : p.kind === 'p' || p.pair ? tx('lobOurRoom', 'Our private room') : tx('lobCardRoom', 'A card to their room'))),
         '<button type="button" class="lm-go" data-call="' + i + '">' + esc(mis ? tx('lobCallBack', 'Call back') : p.pending ? tx('lobConnect', 'Connect') : tx('lobCall', 'Call')) + '</button>');
     });
-    if (!list.length) c += '<p class="lob-quiet lm-empty" id="mr-people-empty">' + esc(tx('lobNoPeople', 'No contacts yet. Swap cards with someone in a meeting, and you can call each other from here.')) + '</p>';
+    if (!list.length) c += '<p class="lob-quiet lm-empty" id="mr-people-empty">' + esc(tx('lobNoPeople', 'No contacts yet. Send someone an invite link: once they open it, you can call each other from here.')) + '</p>';
     if (lost) c += '<a class="lm-line" id="mr-missed-more" href="' + all + '">' + esc((lost === 1 ? tx('lobMissedOne', '1 missed call from someone else') : tx('lobMissedMore', '{n} missed calls from other people').replace('{n}', lost))) + '</a>';
-    c += '<a class="lm-all" id="mr-people-all" href="' + all + '">' + esc(list.length > LOB_MAX ? tx('lobPeopleAllN', 'All {n} contacts').replace('{n}', list.length) : tx('lobPeopleAdd', 'Add someone')) + '</a>';
+    c += '<a class="lm-all" id="mr-people-all" href="' + all + (list.length > LOB_MAX ? '' : '#invite') + '">' + esc(list.length > LOB_MAX ? tx('lobPeopleAllN', 'All {n} contacts').replace('{n}', list.length) : tx('lobPeopleAdd', 'Add someone')) + '</a>';
     if (ppl.getAttribute('data-h') !== c) {
       ppl.setAttribute('data-h', c); ppl.innerHTML = c;
       ppl.querySelectorAll('[data-call]').forEach((b) => { b.onclick = () => { const to = RM.ring(lobPeople[+b.getAttribute('data-call')]); if (to) openRoom(to.room, to.v); }; });
