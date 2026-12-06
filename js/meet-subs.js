@@ -843,7 +843,7 @@
     const lic = cur ? await verifiedLicense().catch(() => null) : null;
     const st = readState();
     if (!cur || !lic || !/^I-/.test(cur.subId) || st.status === 'CANCELLED') return null;
-    if (!SUB.upgradeOk({ tier: cur.tier, period: cur.period }, { tier, period })) throw new Error(tx('subNotUpgrade', 'That is not an upgrade of your plan. A bigger plan replaces yours; to change to another, cancel yours first.'));
+    if (!SUB.upgradeOk({ tier: cur.tier, period: cur.period }, { tier, period })) throw new Error(tx('subNotUpgrade', 'That is not an upgrade of your plan. A bigger plan replaces yours; to change to another, turn off auto-renew on yours first.'));
     const k = await myKey(), at = nowS();
     return { subId: cur.subId, buyerKey: k.pub, at, sig: await signText(SUB.askMessage('upgrade:' + tier + ':' + period, cur.subId, at)) };
   }

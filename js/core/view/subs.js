@@ -18,7 +18,7 @@
   const SUB = GifOS.sub;
   const NOPAGE = !!(GifOS.host && GifOS.host.page === false);
   const { tx, nowS, verifiedLicense, readState, wallet, b64, fromB64, credentialsNow, passes, keepFresh, subSelection, credential, appNow,
-    cancel, buyPass, subscribe, restoreInApp, fileBytes, useFile, downloadFile, doorRight } = M;
+    buyPass, subscribe, restoreInApp, fileBytes, useFile, downloadFile, doorRight } = M;
   const rail = () => M.rail();
 
   // ---- what this browser holds, and what is in effect now ---------------------
@@ -153,7 +153,7 @@
         row.appendChild(el('p', { class: 'set-help', id: 'sub-meetings' }, meetingsWords(SUB.rightsOf(lic, nowS()).meetings)));
         if (!inApp) row.appendChild(el('a', { class: BTN, style: BTN_STYLE + ';display:inline-block;text-decoration:none', id: 'sub-manage-broadcast', href: '/cast', target: '_blank', rel: 'noopener' }, tx('subManageBroadcast', 'Manage it in the Broadcast app')));
       } else {
-        row.appendChild(el('p', { class: 'set-help' }, st.status === 'CANCELLED' ? SUB.TEXT.cancelled + ' Ends ' + dateOf(st.until || lic.exp) + '.' : inApp || viaStore ? tx('subRenewsAuto', 'Renews automatically.') : 'Renews through PayPal.'));
+        row.appendChild(el('p', { class: 'set-help' }, st.status === 'CANCELLED' ? fill(tx('subRenewIsOff', 'Auto-renew is off. Your plan keeps working until {date}. You won\'t be charged again.'), { date: dateOf(st.until || lic.exp) }) : inApp || viaStore ? tx('subRenewsAuto', 'Renews automatically.') : 'Renews through PayPal.'));
         row.appendChild(el('p', { class: 'set-help', id: 'sub-meetings' }, meetingsWords(SUB.rightsOf(lic, nowS()).meetings)));
         if (M.meeting() && M.meeting().moved === 'moved') row.appendChild(el('p', { class: 'set-help' }, 'It is in use in another meeting now.'));
         // The library is a web page, offered only in the Broadcast app; the
@@ -173,14 +173,8 @@
           }
         } else if (viaStore) {
           row.appendChild(el('p', { class: 'set-help', id: 'sub-store-managed' }, tx('subStoreManaged', 'This subscription is managed in the GifOS Meet app.')));
-        } else if (st.status !== 'CANCELLED') {
-          const c = el('button', { type: 'button', class: BTN, style: BTN_STYLE, id: 'sub-cancel' }, 'Cancel subscription');
-          c.onclick = async () => {
-            c.disabled = true; say('Cancelling…');
-            try { await cancel(); say(SUB.TEXT.cancelled); paintSettings(); } catch (e) { c.disabled = false; say(String(e.message || e)); }
-          };
-          row.appendChild(c);
         }
+        // Nothing in a meeting ends a plan: auto-renew is turned off only on its own page, reached from /subscription.
       }
     }
     // The plan table lives in the Subscription dialog (#sub-modal): same window

@@ -502,6 +502,7 @@
     show('pm-file-get', held);
     show('pm-move', held && !arrival.move);
     show('pm-pay', paypal);
+    show('pm-manage-row', paypal);
     show('pm-signout-wrap', held);
     show('sec-cancel', held);
     show('yp-change', held);
@@ -756,37 +757,30 @@
       var subIn = $('pm-restore-sub');
       var subId = subIn ? String(subIn.value || '').trim() : '';
       if (subId && !/^I-[A-Za-z0-9]{4,40}$/.test(subId)) { say(t('pmRestoreSubBad')); return; }
-      // Restoring stops the plan on every other device: ask first. Nothing is sent to PayPal until Continue.
-      show('pm-restore-confirm', true);
-      var go = $('pm-restore-continue');
-      if (go && go.focus) go.focus();
+      // Restoring stops the plan on every other device: ask first. Nothing is sent to PayPal until Restore here.
+      askFirst('pm-restore-confirm').then(function (yes) {
+        if (!yes) return;
+        var P2 = PM();
+        if (!P2) return;
+        P2.restoreStartUrl(subId || null).then(function (u) { location.assign(u); }, function (e) { say(String((e && e.message) || e) || t('pmFailed')); });
+      });
     });
-    on('pm-restore-cancel', function () { show('pm-restore-confirm', false); });
-    on('pm-restore-continue', function () {
-      var P2 = PM();
-      if (!P2) return;
-      var subIn2 = $('pm-restore-sub');
-      var subId2 = subIn2 ? String(subIn2.value || '').trim() : '';
-      show('pm-restore-confirm', false);
-      P2.restoreStartUrl(subId2 || null).then(function (u) { location.assign(u); }, function (e) { say(String((e && e.message) || e) || t('pmFailed')); });
-    });
-    on('pm-cancel', function () {
-      if (!MS().cancel) return;
-      say(t('pmWorking'));
-      MS().cancel().then(function () { say(t('pmCancelled')); return paint(); }, function (e) { say(String((e && e.message) || e)); });
-    });
-    on('pm-signout', function () { show('pm-signout-ask', true); });
-    on('pm-signout-yes', function () {
-      var P = PM();
-      show('pm-signout-ask', false);
-      if (!P || !MS().credential || !MS().installCreds) return;
-      say(t('pmWorking'));
-      MS().credential().then(function (c) { return P.rekey(c); }).then(function (cred) { return MS().installCreds(cred, null, 'rekey'); }).then(function () {
-        say(t('pmSignedOut'));
-        return paint();
-      }, function (e) { say(String((e && e.message) || e)); });
+    on('pm-signout', function () {
+      askFirst('pm-signout-ask').then(function (yes) {
+        var P = PM();
+        if (!yes || !P || !MS().credential || !MS().installCreds) return;
+        say(t('pmWorking'));
+        MS().credential().then(function (c) { return P.rekey(c); }).then(function (cred) { return MS().installCreds(cred, null, 'rekey'); }).then(function () {
+          say(t('pmSignedOut'));
+          return paint();
+        }, function (e) { say(String((e && e.message) || e)); });
+      });
     });
   }
+
+  // Restoring here and stopping the plan on other devices ask first (js/ask-first.js). Turning off auto-renew is not
+  // done on this page: a quiet link at the end of "Change plan or auto-renew" leads to its own page, /auto-renew.
+  function askFirst(id) { return GifOS.askFirst ? GifOS.askFirst(id) : Promise.resolve(false); }
 
   function legal() {
     var p = $('legal');
