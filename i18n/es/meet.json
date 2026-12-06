@@ -30,7 +30,7 @@
   "meet.lobMissedAt": "Llamada perdida",
   "meet.lobCallBack": "Devolver llamada",
   "meet.lobCall": "Llamar",
-  "meet.lobNoPeople": "Aún no hay contactos. Intercambia tarjetas con alguien en una reunión y podréis llamaros desde aquí.",
+  "meet.lobNoPeople": "Aún no hay contactos. Envía a alguien un enlace de invitación: en cuanto lo abra, podréis llamaros desde aquí.",
   "meet.lobMissedOne": "1 llamada perdida de otra persona",
   "meet.lobMissedMore": "{n} llamadas perdidas de otras personas",
   "meet.lobPeopleAllN": "Los {n} contactos",

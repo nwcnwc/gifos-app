@@ -15,6 +15,7 @@
  *                     { kind:'p'|'c', key, name, room, v, last, ok, shared, pair, pending } (pending: an invite I opened,
  *                     not connected yet: opening their room knocks with it)
  *   missed(m, list)   the missed calls, newest first: { label, name, at, who } (who: the person to call back, or null)
+ *   pressFirst(rec)   rings the Doorbell for a call from the page where Call was tapped (before it moves to the room)
  *   ring(p)           leaves the hand-off notes a call to person p needs (the meeting page reads them) and returns
  *                     { room, v } to open. A private room is entered with mic and camera off until it is answered.
  *   callRoom(rec)     the same for a private room (ours, or a group's): the room opens, and from there one ring session
@@ -65,10 +66,10 @@
     });
   }
 
-  function ring(p) {
+  function ring(p, pressed) {
     const M = MR(); if (!M || !p) return null;
     if (p.kind === 'p') {
-      const rec = M.privFor(p.room, p.v); if (rec) return callRoom(rec);
+      const rec = M.privFor(p.room, p.v); if (rec) return callRoom(rec, pressed);
     } else if (p.pair) {
       // A card to their room: the call rings their personal room, naming our old pair room.
       try { root.localStorage.setItem('gifos_mr_invite.' + p.key, JSON.stringify({ to: p.pair.room + '.' + p.pair.v, go: 1, pv: 1, at: Date.now() })); } catch (e) {}
@@ -79,17 +80,27 @@
   // A call to a private room: I go there (mic and camera off until everyone there proved they belong), and its page rings
   // each person at their bell tower: our room of two names itself; a group's members are the people I know them as
   // (their rooms of two with me). The Doorbell rings whoever no bellman answered for.
-  function callRoom(rec) {
+  function callRoom(rec, pressed) {
     const M = MR(); if (!M || !rec) return null;
     const to = M.roomKey(rec.room, rec.v), group = rec.pubs.length > 1;
     const who = group ? (rec.set || []).map((k) => M.pairWith(k)).filter(Boolean).map((x) => ({ bt: x.bt || null, via: M.roomKey(x.room, x.v), name: x.name || '' }))
       : [{ bt: rec.bt || null, via: to, name: rec.name || '' }];
     try {
-      root.sessionStorage.setItem('gifos_mr_ring', JSON.stringify({ to, pv: 1, gk: group ? 1 : 0, who, at: Date.now() }));
+      root.sessionStorage.setItem('gifos_mr_ring', JSON.stringify(Object.assign({ to, pv: 1, gk: group ? 1 : 0, who, at: Date.now() }, pressed ? { pressed: 1 } : {})));
       root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', to);
+      // A call is placed by a person this device already knows by name: the room does not ask "how you'll appear" again.
+      if (root.localStorage.getItem('gifos_name')) { root.sessionStorage.setItem('gifos_appear_ok', '1'); root.sessionStorage.setItem('gifos_appeared', '1'); }
     } catch (e) {}
     return { room: rec.room, v: rec.v };
   }
 
-  GifOS.roomsModel = { read, people, missed, ring, callRoom, bareName };
+  // pressFirst(rec): a call's Doorbell press made on the page where the Call was tapped, before it moves to the room (the
+  // room's page loads in a second or two and would press only then). Resolves true when the Doorbell was rung; the
+  // room's page is told (gifos_mr_ring.pressed) and does not press again. A page that cannot wait calls callRoom only.
+  async function pressFirst(rec) {
+    const M = MR(), B = GifOS.bell;
+    if (rec && rec.kind === 'p' && M) rec = M.privFor(rec.room, rec.v);   // a person from people(): their room of two if (!M || !rec || !B || !B.heldFor || !B.heldFor(rec.room, rec.v) || rec.pubs.length !== 1) return false;
+    try { const r = await B.press(rec.room, rec.v, rec.name || '', ''); return r === 'sent' || r === true; } catch (e) { return false; }
+  }
+  GifOS.roomsModel = { read, people, missed, ring, callRoom, pressFirst, bareName };
 })(typeof window !== 'undefined' ? window : globalThis);

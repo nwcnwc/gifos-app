@@ -351,7 +351,8 @@
     try { return await create(String(name || '').trim() || 'me'); } catch (e) {}
     try { return await create('me'); } catch (e) { return null; }
   }
-  // "Ring me on this device" starts on for a device that never chose (it just got its first contact by an invite).
+  // "Ring me on this device" starts on for a device that never chose, once it has a contact (an invite opened, or any swap
+  // done, on either side): a contact who cannot ring you is no contact.
   function ringDefault() { try { const s = store(); if (s && s.getItem(KEY.stay) == null) setStay(true); } catch (e) {} }
   // The private room an invite of this id made (on the side that opened it), or null.
   const viaInvite = (id) => (id ? privates().find((x) => x.via === id) || null : null);
@@ -603,6 +604,22 @@
       bellGiven.add(bk);
       B.offer(r, rv, k, label, exp).then((f) => { if (f) host.send(pid, f); }, () => bellGiven.delete(bk));
     }
+    // The Doorbell turned on while we are together ("Ring this phone when Ada calls?" Yes, or Rooms › Ringing): every
+    // member proved here gets my handle at once, so the first call reaches this device with no meeting again.
+    let bellWas = false, callOut = false;
+    // ANSWERING: this page came to the room by an Answer (a ring sheet, the ring notification): it is the called side, so
+    // it never rings the caller's Doorbell (a slow arrival must not ring them back, nor spend their Doorbell's cool-down).
+    let answering = false;
+    try { const AK = 'gifos_mr_answered'; if (root.sessionStorage.getItem(AK) === roomKey(room, v)) { answering = true; root.sessionStorage.removeItem(AK); } } catch (e) {}
+    // A page in a private room whose other member I can ring through the Doorbell asks the Doorbell's key and work now,
+    // so a call's press is one signature, its work and one post.
+    try { if (hosted && GifOS.bell && GifOS.bell.warm && GifOS.bell.heldFor(room, v)) GifOS.bell.warm(); } catch (e) {}
+    async function bellNow() {
+      const rec = privFor(room, v); if (!rec || !GifOS.bell || !GifOS.bell.on()) return 0;
+      const me = await memberOf(rec); let n = 0;
+      for (const [pid, pub] of proved) if (!listeners2.has(pid) && !(me && pub === me.pub) && host.reach(pid)) { bellGive(pid, room, v, pub, rec.name); n++; }
+      return n;
+    }
     function tick() {
       const now = host.now();
       if (mineLater && host.myName() && !appearOpen()) { mineLater = false; ensureMine(host.myName()).catch(() => null); }
@@ -626,6 +643,8 @@
       }
       if (hosted && host.owner()) ownerTick(now);
       if (hosted) { privHere = !!privFor(room, v); privTick(now); }
+      // The Doorbell came on while I am here (the ringing question, or Settings › Ringing): my handle goes over now.
+      { const bon = !!(hosted && privHere && GifOS.bell && GifOS.bell.on()); if (bon && !bellWas) bellNow().catch(() => {}); bellWas = bon; }
       if (freshHint && host.owner() && !freshHeld) { freshHeld = true; if (!host.holding()) host.hold(true); }   // a room made for this call: the caller comes in through its waiting room
       if (freshTk && !host.owner() && !host.seated() && now - tkAt >= (T().MYROOM_TICK_MS || 0)) { tkAt = now; for (const pid of heldAt) showTk(pid); }
       if (pendingGo && now - pendingGo.at >= (T().MYROOM_GKEY_WAIT_MS || 0)) { const g = pendingGo; pendingGo = null; emit({ type: 'go', room: g.room, v: g.v, label: g.label, priv: false }); }   // no key came: go as a guest (that room's door decides)
@@ -695,6 +714,7 @@
     if (hosted && privFor(room, v) && !listening() && GifOS.bell && typeof GifOS.bell.takeAnswer === 'function') {
       GifOS.bell.takeAnswer(room, v).then((yes) => {
         if (!yes) return;
+        answering = true;
         try { root.sessionStorage.setItem(MIC_SS, roomKey(room, v)); root.sessionStorage.setItem('gifos_appear_ok', '1'); root.sessionStorage.setItem('gifos_appeared', '1'); } catch (e) {}
         try { const card = root.document && root.document.getElementById('appear-modal'); if (card) card.remove(); } catch (e) {}
         emit({ type: 'answered-ring' });
@@ -706,6 +726,14 @@
       return signWord(k.seed, roomKey(rec.room, rec.v), host.myId(), host.now(), listening() ? { l: 1 } : Object.assign({ c: callId }, call && call.priv && call.state === 'answered' ? { a: 1 } : {}));   // c: this page's call (a new load is a new call); a: it was answered (a seat left in the room after the other hung up calls nobody)
     }
     let touched = false;
+    // A CALL (Call, Call again, Call back: this page rings them out from their bell towers, call.out) presses the Doorbell
+    // at once, beside the knock: every device of theirs rings together. A page that only opened the room (both of us
+    // jumping here together) presses it only after BELL_ALONE_MS alone.
+    function bellPress(rec, now) {
+      if (belled || (answering && !call.out) || !call || call.state !== 'waiting' || !GifOS.bell || typeof GifOS.bell.press !== 'function' || !(call.out || now - call.at >= (T().BELL_ALONE_MS || 0))) return;
+      belled = true;
+      try { GifOS.bell.press(room, v, rec.name || '', callId).then((r) => emit({ type: 'bell', r }), () => {}); } catch (e) {}
+    }
     function privTick(now) {
       const rec = privFor(room, v); if (!rec) return;
       if (!touched && !listening()) { touched = true; touchPrivate(room, v); }   // used now (Rooms and Contacts list the most recent first)
@@ -720,9 +748,9 @@
       }
       // A caller (not a listening page): the call is waiting until a member who is not just listening sits with me.
       if (!listening()) {
-        if (!call) { call = { label: rec.name || 'them', state: 'waiting', at: now, priv: true }; emit({ type: 'call', call }); }   // also when I found the room empty and sit alone
+        if (!call) { call = Object.assign({ label: rec.name || 'them', state: 'waiting', at: now, priv: true }, callOut ? { out: true } : {}); emit({ type: 'call', call }); }   // also when I found the room empty and sit alone
         // DOORBELL: no bellman rang (my ring sessions heard no signed 'ringing'): the Doorbell rings their devices instead, once a call.
-        if (!belled && call.state === 'waiting' && GifOS.bell && typeof GifOS.bell.press === 'function' && now - call.at >= (T().BELL_ALONE_MS || 0)) { belled = true; try { GifOS.bell.press(room, v, rec.name || '', callId); } catch (e) {} }
+        bellPress(rec, now);
         if (call && call.priv && call.state !== 'answered' && host.seated() && host.people().some((p) => proved.has(p.id) && !listeners2.has(p.id))) { call.state = 'answered'; call.answeredAt = now; emit({ type: 'call', call }); }
       }
       // Proved knockers: a listening page lets in only other listening pages; a person's page lets in every member's person
@@ -843,6 +871,7 @@
       for (const [p2, r2] of rings) if (r2.by === m.w.pub && p2 !== pid) return why(pid, 'bring-dup');   // one ring per contact at a time
       rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c });
       sendSigned(pid, 'ringing');
+      bellGive(pid, rec.room, rec.v, m.w.pub, rec.name);   // DOORBELL: a contact who rings here holds my handle from now on (Ringing turned on after we last met)
       emit({ type: 'ring', pid, label, to, pair: to === via });
     }
 
@@ -1013,6 +1042,7 @@
       const rec = await keepPrivate(o.pk, o.pp, p.pub, name, p.seed, o.ad ? room : ''); if (!rec) return false;
       setBt(rec.room, rec.v, o.bt);
       await ensureMine(host.myName()).catch(() => null);   // a contact rings me at my bell tower: I have one from now on
+      ringDefault();
       if (p.auto) {   // my invite, accepted: the pending card goes (spent), the room remembers which invite made it
         writeJson(KEY.priv, privates().map((x) => (roomKey(x.room, x.v) === roomKey(rec.room, rec.v) ? Object.assign({}, x, { via: p.auto }) : x)));
         const c = contactFor(room, v); if (c && c.inv && c.id === p.auto) forget(room, v);
@@ -1177,6 +1207,9 @@
           // A handle is taken for this room only from a seat that proved a member key here (a private room) or proved
           // the host key (my card's room), or for the room of a card this person just handed me.
           if (!GifOS.bell) return;
+          // A ring session: the bellman that proved my bell tower's host key hands me its handle for our room of two (the
+          // handle itself is signed with that room's host key, which only its members hold).
+          if (inviteVia && hostOk.has(pid)) { const iv = RKX.exec(inviteVia); if (iv) await GifOS.bell.take(m, iv[1], iv[2]); return; }
           if ((privFor(room, v) ? proved.has(pid) : host.isHost(pid))) await GifOS.bell.take(m, room, v);
           else if (privFor(room, v)) bellWait.set(pid, m);   // its key word may still be on the way: taken once it proves
           else if (cardFrom.has(pid)) { const at = RKX.exec(cardFrom.get(pid)) || [0, '', '']; await GifOS.bell.take(m, at[1], at[2]); }
@@ -1229,7 +1262,7 @@
         if (m.op === 'sdone' && swaps.has(m.sid) && swaps.get(m.sid).pid === pid) {
           const s2 = swaps.get(m.sid); swaps.delete(m.sid);
           const rec = await keepPrivate(s2.K, s2.pp, s2.pub, s2.label, s2.seed, s2.ad ? room : '');
-          if (rec) setBt(rec.room, rec.v, m.bt);
+          if (rec) { setBt(rec.room, rec.v, m.bt); ringDefault(); }
           swapNamed.set(pid, s2.label);
           if (s2.inv) { updateIssued(s2.inv, { used: { ak: s2.ak, name: s2.label, at: Date.now() } }); invSwaps.delete(s2.inv); }   // the invite is spent
           emit({ type: 'swap-done', pid, name: s2.label, invite: !!s2.inv });
@@ -1361,8 +1394,13 @@
       on: (f) => { listeners.push(f); if (lastOffer) { const o = lastOffer; lastOffer = null; try { f(o); } catch (e) {} } return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
       onMsg, onHeld, onSeatHeld, tick, answer, decline, give, linkFor, takeLinkCard, save, privateWith, privateJoin, privateNo, swap, swapSave, swapNo, calSend,
       isPrivate: () => !!privFor(room, v), proved: (pid) => proved.has(pid),
+      // What this room is called on screen: a private room by its people ("Our private room · Ada"), never its address.
+      title: () => { const rec = hosted ? privFor(room, v) : null; return rec ? 'Our private room · ' + (rec.name || (rec.pubs.length > 1 ? (rec.pubs.length + 1) + ' people' : 'them')) : ''; },
       // What this page's ring sessions heard at the bell towers it rang (the view's): this page's call state.
-      ringNote: (st) => { if (!call || call.state === 'answered' || call.state === st || !/^(ringing|declined|noanswer)$/.test(st)) return; call.state = st; if (st === 'ringing') call.ringSeen = true; emit({ type: 'call', call }); },
+      // 'out': this page is a call (its ring sessions are knocking at their bell towers): the Doorbell is pressed now too;
+      // 'pressed': the same, pressed already by the page where Call was tapped.
+      ringNote: (st) => { if (st === 'pressed') { belled = true; st = 'out'; } if (st === 'out') { callOut = true; if (call && !call.out) { call.out = true; emit({ type: 'call', call }); } const rec = hosted && !listening() ? privFor(room, v) : null; if (rec) bellPress(rec, host.now()); return; } if (!call || call.state === 'answered' || call.state === st || !/^(ringing|declined|noanswer)$/.test(st)) return; call.state = st; if (st === 'ringing') call.ringSeen = true; emit({ type: 'call', call }); },
+      bellNow,
       roleOf, getsMedia: (pid) => getsMedia(roleOf(pid)),
       // The door stays silent to this knocker (no "held" word, no waiting-room entry): a private room's unproved knocker.
       // ...and a listener at a person's page: it is never let in (no waiting-room entry either); it hears only key words.

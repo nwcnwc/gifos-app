@@ -30,7 +30,7 @@
  "meet.lobMissedAt": "未接来电",
  "meet.lobCallBack": "回拨",
  "meet.lobCall": "呼叫",
- "meet.lobNoPeople": "还没有联系人。在会议中与人交换名片，就可以从这里互相呼叫。",
+ "meet.lobNoPeople": "还没有联系人。给某人发送邀请链接：对方打开后，就可以从这里互相呼叫。",
  "meet.lobMissedOne": "1 个来自其他人的未接来电",
  "meet.lobMissedMore": "{n} 个来自其他人的未接来电",
  "meet.lobPeopleAllN": "全部 {n} 位联系人",

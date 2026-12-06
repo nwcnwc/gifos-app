@@ -128,7 +128,7 @@
       for (const x of m.ours) {
         const k = pk(x.p), n = x.p.name || 'Contact';
         h += '<li class="row person ours" data-pk="' + esc(k) + '">' + avatar(n) +
-          '<button type="button" class="main as-text" data-more="p:' + esc(k) + '"><b>' + esc(n) + ' <span class="ok" title="Swapped in person">✓</span></b><span class="quiet">Our private room' + (x.card ? ' · personal room shared' : '') + '</span></button>' +
+          '<button type="button" class="main as-text" data-more="p:' + esc(k) + '"><b>' + esc(n) + ' <span class="ok" title="Confirmed contact">✓</span></b><span class="quiet">Our private room' + (x.card ? ' · personal room shared' : '') + '</span></button>' +
           '<button type="button" class="go" data-call="p:' + esc(k) + '">Call</button></li>';
       }
       for (const x of m.cards.filter((y) => y.c.inv)) {   // an invite I opened: connected the next time we are both online
@@ -140,7 +140,7 @@
       for (const x of m.cards.filter((y) => !y.c.inv)) {
         const k = pk(x.c);
         h += '<li class="row person card-only" data-k="' + esc(k) + '">' + avatar(x.c.name) +
-          '<button type="button" class="main as-text" data-more="c:' + esc(k) + '"><b>' + esc(x.c.name) + (x.c.bound ? ' <span class="ok" title="Swapped in person">✓</span>' : ' <span class="quiet">(card)</span>') + '</b><span class="quiet">' + (x.pair ? 'Our private room' : 'A card to their room') + '</span></button>' +
+          '<button type="button" class="main as-text" data-more="c:' + esc(k) + '"><b>' + esc(x.c.name) + (x.c.bound ? ' <span class="ok" title="Confirmed contact">✓</span>' : ' <span class="quiet">(card)</span>') + '</b><span class="quiet">' + (x.pair ? 'Our private room' : 'A card to their room') + '</span></button>' +
           '<button type="button" class="go" data-call="c:' + esc(k) + '">Call</button></li>';
       }
       for (const p of m.loose) {
@@ -199,7 +199,8 @@
   function byKey(k) { const i = k.lastIndexOf('.'); return { room: k.slice(0, i), v: k.slice(i + 1) }; }
   // A call: I go to our private room; its door rings their devices (I prove my member key first), and the Doorbell
   // rings the rest. This is the lobby's Call as it was (js/core/view/myroom.js before Rooms).
-  function callOurs(k) { const { room, v } = byKey(k), to = GifOS.roomsModel.callRoom(MR().privFor(room, v)); if (to) root.location.assign(meetPath() + '#' + L().hash(to)); }
+  // Call: the Doorbell rings from here first (this page then moves to the room), so their devices ring at once.
+  async function callOurs(k) { const { room, v } = byKey(k), rec = MR().privFor(room, v), RM = GifOS.roomsModel, pressed = RM.pressFirst ? await RM.pressFirst(rec) : false, to = RM.callRoom(rec, pressed); if (to) root.location.assign(meetPath() + '#' + L().hash(to)); }
   // A card to their room: a call rings their personal room (naming our old pair room, when there is one).
   function callCard(k) {
     const { room, v } = byKey(k), M = MR(), c = M.contactFor(room, v), pr = c && M.pairWith(M.contactPub(c));
@@ -251,7 +252,7 @@
   }
 
   function openMake() {
-    sheet('Make my personal room', '<label for="make-name">Room name</label><input id="make-name" maxlength="40" autocomplete="off" placeholder="e.g. ada"><p class="quiet" id="make-note">Letters, numbers and dashes. This device makes the room\'s key; nothing to remember.</p>',
+    sheet('Make my personal room', '<label for="make-name">Room name</label><input id="make-name" maxlength="64" autocomplete="off" placeholder="e.g. Ada"><p class="quiet" id="make-note">Any name (no / or &amp;). This device makes the room\'s key; nothing to remember.</p>',
       '<button type="button" class="go" id="make-go">Make room</button>');
     const go = async () => {
       try { await MR().create($('make-name').value); closeSheet(); paint(); }
@@ -269,19 +270,26 @@
   // Invite someone: one link (and its QR). They open it and we are connected: the first time we are both online I am
   // asked once ("<name> wants to be your contact": Accept) and we both get our private room (js/meet-myroom.js invite()).
   // My personal room is made first if I have none: nothing to set up.
+  // A device with no name yet asks for it here: the link carries it, so the person who opens it reads who is asking.
   function openCard(label) {
+    const named = !!(lsGet('gifos_name') || '').trim();
     sheet('Invite someone', '<p class="quiet">Send them the link. They open it on any device and you’re connected: our private room, which only the two of you can use and which rings either of you. You accept them once. The link works once.</p>' +
+      (named ? '' : '<label for="card-me">Your name (they see it)</label><input id="card-me" maxlength="24" autocomplete="name">') +
       '<label for="card-label">Who is it for? (optional, only you see this)</label><input id="card-label" maxlength="40" autocomplete="off" value="' + esc(label) + '">' +
       '<div id="card-out" hidden><input id="card-link" readonly aria-label="Invite link"><div id="card-qr" class="qr"></div></div>',
       '<button type="button" id="card-share" hidden>Share</button><button type="button" class="go" id="card-go">Make invite link</button>');
     const go = async () => {
       if (!$('card-out').hidden) return copy($('card-link').value, $('card-go'));
+      const me = $('card-me');
+      if (me) { const n = me.value.trim(); if (!n) { me.placeholder = 'Your name, so they know who it is'; me.focus(); return; } lsSet('gifos_name', n); }
       const link = await MR().invite($('card-label').value.trim(), lsGet('gifos_name') || '', root.location.origin);
       try { if (GifOS.ringHere) GifOS.ringHere.sync(); } catch (e) {}   // a door now stands in my personal room for whoever opens it
       $('card-link').value = link; $('card-out').hidden = false; $('card-go').textContent = 'Copy link';
       if (root.navigator.share) { const s = $('card-share'); s.hidden = false; s.onclick = () => root.navigator.share({ title: 'Join me on GifOS', url: link }).catch(() => {}); }
       drawQr(link);
       paint();
+      // The same tap sends it on: a phone's share sheet, a computer's clipboard (as the meeting's Invite someone does).
+      try { if (root.navigator.share && /Android|iPhone|iPad|Mobile/.test(String(root.navigator.userAgent || ''))) await root.navigator.share({ title: 'Join me on GifOS', url: link }); else { await root.navigator.clipboard.writeText(link); $('card-go').textContent = 'Copied'; } } catch (e) {}
     };
     $('card-go').onclick = () => { go().catch((e) => { const n = doc.createElement('p'); n.className = 'quiet'; n.textContent = String((e && e.message) || e); $('card-out').before(n); }); };
   }
@@ -348,6 +356,7 @@
 
   function start() {
     paint();
+    if (/^#invite$/.test(root.location.hash)) { try { root.history.replaceState(null, '', root.location.pathname + root.location.search); } catch (e) {} openAdd(); }
     // Another tab (the meeting) changed the lists: a missed call, a swap, a removal. A Doorbell write repaints its own block.
     root.addEventListener('storage', (e) => { if (e.key && e.key.indexOf('gifos_') === 0 && e.key.indexOf('gifos_bell') !== 0 && !$('sheet')) paint(); });
     root.addEventListener('pageshow', (e) => { if (e.persisted) paint(); });

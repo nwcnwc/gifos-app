@@ -30,7 +30,7 @@
   "meet.lobMissedAt": "Verpasster Anruf",
   "meet.lobCallBack": "Zurückrufen",
   "meet.lobCall": "Anrufen",
-  "meet.lobNoPeople": "Noch keine Kontakte. Tauschen Sie in einem Meeting Karten mit jemandem, dann können Sie einander von hier aus anrufen.",
+  "meet.lobNoPeople": "Noch keine Kontakte. Senden Sie jemandem einen Einladungslink: Sobald er geöffnet wird, können Sie einander von hier aus anrufen.",
   "meet.lobMissedOne": "1 verpasster Anruf von jemand anderem",
   "meet.lobMissedMore": "{n} verpasste Anrufe von anderen Personen",
   "meet.lobPeopleAllN": "Alle {n} Kontakte",
