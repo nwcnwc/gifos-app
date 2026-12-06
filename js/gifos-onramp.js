@@ -34,8 +34,9 @@
   if (GifOS.onramp) return;
 
   const ORDER_URL = 'https://api.cdp.coinbase.com/platform/v2/onramp/orders';
-  // An engine with no BigInt (Safari before 14) still loads this file; every amount needs BigInt, so money calls fail there.
-  const MIN_CENTS = typeof BigInt === 'function' ? BigInt(500) : null; // $5
+  // Money arithmetic goes through the shared exact-integer layer (native BigInt where it exists).
+  const B = GifOS.big || require('./gifos-bignum.js');
+  const MIN_CENTS = B.of(500); // $5
   const METHOD = 'GUEST_CHECKOUT_APPLE_PAY';
   const isAddress = (a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
 
@@ -76,7 +77,7 @@
       throw new Error('onramp: payment amount must be a dollar string (for example "5.00")');
     }
     const parts = amount.split('.');
-    return BigInt(parts[0]) * BigInt(100) + BigInt((parts[1] || '').padEnd(2, '0'));
+    return B.add(B.mul(parts[0], 100), (parts[1] || '').padEnd(2, '0'));
   }
 
   function destinationNetwork() {
@@ -91,7 +92,7 @@
   function buildOrder(input) {
     const i = input || {};
     const cents = paymentCents(i.paymentAmount);
-    if (cents < MIN_CENTS) throw new Error('onramp: the minimum is $5');
+    if (B.lt(cents, MIN_CENTS)) throw new Error('onramp: the minimum is $5');
     if (!isAddress(i.destinationAddress)) throw new Error('onramp: destination is not a Base address');
     if (typeof i.email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(i.email)) throw new Error('onramp: email is required');
     if (typeof i.phoneNumber !== 'string' || !/^\+1[2-9]\d{9}$/.test(i.phoneNumber)) throw new Error('onramp: a US phone number is required (+1 and 10 digits)');
@@ -100,7 +101,7 @@
     if (!i.agreementAcceptedAt) throw new Error('onramp: the guest checkout agreement must be accepted');
     const method = i.paymentMethod || METHOD;
     if (method !== METHOD) throw new Error('onramp: payment method must be guest Apple Pay (debit card)');
-    const dollars = String(cents / BigInt(100)) + '.' + String(cents % BigInt(100)).padStart(2, '0');
+    const dollars = B.str(B.div(cents, 100)) + '.' + B.str(B.mod(cents, 100)).padStart(2, '0');
     const body = {
       destinationAddress: i.destinationAddress,
       destinationNetwork: destinationNetwork(),
@@ -166,12 +167,12 @@
     if (!r.ok) throw new Error('onramp: USDC balance read failed (HTTP ' + r.status + ')');
     const body = await r.json();
     if (!body || typeof body.result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(body.result)) throw new Error('onramp: USDC balance read returned no amount');
-    return BigInt(body.result).toString();
+    return B.str(B.of(body.result));
   }
   function formatUsdc(units) {
-    const n = BigInt(units);
-    const whole = n / BigInt(1000000);
-    const frac = String(n % BigInt(1000000)).padStart(6, '0').replace(/0+$/, '');
+    const n = B.of(units);
+    const whole = B.div(n, 1000000);
+    const frac = B.str(B.mod(n, 1000000)).padStart(6, '0').replace(/0+$/, '');
     return frac ? (whole + '.' + frac) : String(whole);
   }
 
