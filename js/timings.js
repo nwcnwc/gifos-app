@@ -359,6 +359,7 @@
     TURN_BUSY_MS: 8000,   // ms
     TURN_FETCH_TIMEOUT_MS: 3000,   // ms
     TURN_MS: 3000,   // ms
+    TURN_RENEW_KEEP_S: 120,   // s
     TURN_RETRY_BASE_MS: 2000,   // ms
     TURN_RETRY_MAX_MS: 300000,   // ms
     TURN_STANDBY_SWITCH_MS: 8000,   // ms
