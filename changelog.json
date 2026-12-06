@@ -3,13 +3,15 @@
   "entries": [
     {
       "version": "0.9.28.103",
-      "date": "2026-12-06",
+      "date": "2026-12-05",
       "headline": "Paid meetings keep their size when the host reloads",
       "features": [
         "Paid plans can turn off the blocker for explicit video in their hosted meetings."
       ],
       "fixes": [
+        "Turning off auto-renew now has its own page, reached from your plan page, and asks before anything changes. Nothing that ends a paid plan happens on one tap.",
         "A paid meeting stays open to everyone after its host reloads the page, instead of filling up at 5 people.",
+        "A meeting that has closed frees its place on your plan soon after, so you can start another one.",
         "When the explicit-video check is required but cannot run on a device, that video stays blurred instead of showing.",
         "Meetings heal faster after several people leave or lose their connection at once.",
         "Payments and the home page work on older iPads.",
