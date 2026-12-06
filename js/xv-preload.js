@@ -5,6 +5,11 @@
  * per device in Cache Storage, so a room later finds them ready. Never blocks the page: nothing runs before load + idle.
  * A device that cannot run the check (no WebAssembly or Worker) does nothing.
  *
+ * FILES ONLY, AND NEVER ON A MEETING PAGE (XVLAZY, Nathan 2026-12-05: "not load the explicit check unless/until it needs
+ * it"): this warms Cache Storage (video.warm) and starts nothing, so no page holds the runtime's memory for a preload.
+ * The meeting pages (meet, cast, embed, run) do not load this file: their core loads the check the moment one is
+ * required there and drops it when none has been for XV_UNLOAD_MS.
+ *
  * NEVER COMPETES WITH A PAGE LOAD (MEETSLOW 11-28): on a slow link the download used to share the line with the Meeting a
  * person had just opened, and that page sat blank. Now every page announces its load on one BroadcastChannel; any page
  * downloading pauses (aborts its low-priority fetches) and tries again after XV_RESUME_MS of quiet, and a page that is itself
@@ -48,7 +53,7 @@
       return (W.GifOS && W.GifOS.explicit && W.GifOS.explicit.video) ? 0 : script('gifos-explicit.js');
     }).then(function () {
       V = W.GifOS && W.GifOS.explicit && W.GifOS.explicit.video;
-      if (V) return V.preload();
+      if (V) return V.warm ? V.warm() : V.preload();   // the files only: no runtime, no models in memory (XVLAZY)
     }).then(function (r) {
       try { W.__xvPreloadResult = r; } catch (e) {}
       if (r && r.err) { running = false; retryLater(); }   // paused or failed: another go later

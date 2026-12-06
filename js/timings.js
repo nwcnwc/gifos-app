@@ -420,6 +420,7 @@
     XV_GAP_MAX_PHONE_MS: 20000,   // ms
     XV_GAP_MIN_MS: 1000,   // ms
     XV_HOLD_CURVE: 1,   // ratio
+    XV_HOLD_FRAME_MS: 1000,   // ms
     XV_HOLD_MAX_MS: 12000,   // ms
     XV_HOLD_MIN_MS: 1500,   // ms
     XV_HOT_MS: 4000,   // ms
@@ -437,6 +438,7 @@
     XV_SENSE_MS: 250,   // ms
     XV_STALL_MS: 30000,   // ms
     XV_STRONG: 0.7,   // ratio
+    XV_UNLOAD_MS: 60000,   // ms
     holdMs: 2500,   // ms
     tickMs: 500,   // ms
   });
