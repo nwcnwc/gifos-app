@@ -234,7 +234,8 @@ window.addEventListener('DOMContentLoaded', function () {
     whenSupported: function (f) { f(); },
     scriptOrder: function () { return Array.prototype.map.call(document.querySelectorAll('script[src]'), function (el) { try { return new URL(el.src, location.href).pathname.replace(/^\//, ''); } catch (e) { return ''; } }); },
     loadScript: function (src) { return new Promise(function (res) { var el = document.createElement('script'); el.async = false; el.src = src; el.onload = function () { res(true); }; el.onerror = function () { res(false); }; document.head.appendChild(el); }); },
-    viewport: function () { return { w: window.innerWidth, h: window.innerHeight }; }
+    viewport: function () { return { w: window.innerWidth, h: window.innerHeight }; },
+    reload: function () { location.reload(); }   // the meeting's one reload
   };
   GifOS.core.startPage();
 });
