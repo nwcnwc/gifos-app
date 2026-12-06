@@ -3821,7 +3821,7 @@
       // tile would), at least Min under a moderator's block; my own face already carries my blur. A picture whose faces
       // are not named yet: blurred.
       if (id === 'stadium') {
-        if (xvTrip.has('stadium') || (xvCant && xvHeld('stadium'))) return 2;
+        if ((xvTrip.has('stadium') || xvCant) && xvHeld('stadium')) return 2;   // a trip, a pending first look or a can't-check, each only where a check is required
         let lv = 0, n = 0;
         try {
           for (const x of stadiumFaceIds()) { if (x === null) return 2; if (x === myId) continue; n++; let b = blurLevelFor(x, false, false, 'stadium') | 0; if (modBlurOn(x)) b = Math.max(1, b); lv = Math.max(lv, b); }
