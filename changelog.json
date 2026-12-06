@@ -2,6 +2,17 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.102",
+      "date": "2026-12-05",
+      "headline": "Meetings stay findable while they are quiet",
+      "features": [],
+      "fixes": [
+        "A meeting that sits quiet, even with one person waiting alone, stays easy to find: the next person who joins lands in the same meeting.",
+        "A quiet meeting no longer checks in with our servers over and over, which saves battery and data.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.101",
       "date": "2026-12-05",
       "headline": "Sound comes back after a pause",

@@ -448,6 +448,9 @@
       const blobOk = !!blob && (!s1Only || (s.state === 3 && s.hasCoord && (s.coord.pc === 0 || s.doorCallOn())));   // FHOP.8: a friend called to the door registers there
       st.relay.knock++; relay.knock(null, blobOk);
     }
+    // E3.A: the seats whose signalling reached my door socket through the relay since my seat last asked (at most 8 kept)
+    const e3Dial = new Set();
+    function doorDialFrom(peer) { const x = learnPeer(peer); if (x < 0 || x === me) return; e3Dial.delete(x); e3Dial.add(x); if (e3Dial.size > 8) e3Dial.delete(e3Dial.values().next().value); }   /* the newest 8 */
     // C++: mesh.cpp:relayUnlist
     function relayUnlist(id) { const s = seat(); if (!s || !l164Of(s) || !relay.unlist) return; st.relay.unlist++; relay.unlist(); }
 
@@ -594,6 +597,7 @@
       fabricNoSock, fabricSend, fabricAudit: (from, to, m) => { if (to >= 0 && to !== me) parSend(from, to, m); },
       l164Of, l915Note: (a, b) => { if (L915CH.size > 4096) L915CH.clear(); L915CH.set(b === me ? a : b, w.TICK); },
       relayKnock, relayUnlist, wake: (id) => { if (id === me && !dead) woken = true; },
+      fabricE3Dialled: () => { const d = [...e3Dial]; e3Dial.clear(); return d; },   // C++: mesh.cpp:fabricE3Dialled (E3.A)
     };
 
     // ---- the pc laws (A2) over my io ----------------------------------------------------------------------------
@@ -817,7 +821,7 @@
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); }, dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, absence, leave, stats, links,
+      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); }, dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorDialFrom, absence, leave, stats, links,
       dirFor, learnDir, relayBusyList,
       crossed: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.crossed) guard('crossed', pcw.crossed)(x); },   // DIAL.ICE: the answer to my dial reached me over the relay (C++: mesh_link.inc sigAt)
       doorNote: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.doorNote) guard('doorNote', pcw.doorNote)(x); },   // FHOP.8: a door page's offer, or its answer to my offer, reached me over the relay (run.html onRelayPeer)
