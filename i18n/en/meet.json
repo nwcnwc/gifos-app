@@ -1407,7 +1407,7 @@
   "meet.blurSaysUnsafe": "Blurred for safety",
   "meet.blurWhyChecking": "Switching to clear video…",
   "meet.blurSaysChecking": "Switching to clear video…",
-  "meet.blurWhyCantCheck": "Blurred: this device can’t check pictures",
+  "meet.blurWhyCantCheck": "Blurred: this device can’t check",
   "meet.blurSaysCantCheck": "This device can’t check pictures, so video stays blurred. Use a newer browser to see clear video.",
   "meet.sttXvCant": "This device can’t check pictures, so video stays blurred. Use a newer browser to see clear video.",
   "meet.admXvH": "Video safety",

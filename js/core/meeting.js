@@ -3735,7 +3735,7 @@
       repick: { tile: ['blurWhyRepick', 'Blurred: pick No blur again'], says: ['blurSaysRepick', 'Viewers here may now choose to unblur you. Pick No blur again if you want that.'] },
       unsafe: { tile: ['blurWhyUnsafe', 'Blurred for safety'], says: ['blurSaysUnsafe', 'Blurred for safety'] },
       checking: { tile: ['blurWhyChecking', 'Switching to clear video\u2026'], says: ['blurSaysChecking', 'Switching to clear video\u2026'] },
-      cantcheck: { tile: ['blurWhyCantCheck', 'Blurred: this device can\u2019t check pictures'], says: ['blurSaysCantCheck', 'This device can\u2019t check pictures, so video stays blurred. Use a newer browser to see clear video.'] },
+      cantcheck: { tile: ['blurWhyCantCheck', 'Blurred: this device can\u2019t check'], says: ['blurSaysCantCheck', 'This device can\u2019t check pictures, so video stays blurred. Use a newer browser to see clear video.'] },
     };
     function blurWhyWords(reason, part) {
       const e = BLUR_WHY[reason];
