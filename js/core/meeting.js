@@ -24385,9 +24385,11 @@
           return { ok: true };
         },
         startRecording() {
-          return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true })).then(() => (
-            { ok: !!(__M.recRec && __M.recRec.state !== 'inactive'), rec: !!myStatus.rec }
-          ));
+          // A start that fails answers why (the sentence a page's sheet keeps on screen); the bot gets the same words.
+          return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true })).then((err) => {
+            const ok = !!(__M.recRec && __M.recRec.state !== 'inactive');
+            return (!ok && typeof err === 'string' && err) ? { ok, rec: !!myStatus.rec, error: err } : { ok, rec: !!myStatus.rec };
+          });
         },
         stopRecording() {
           return new Promise((resolve) => {
