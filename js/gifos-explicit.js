@@ -654,6 +654,7 @@
     const gate = opts.gate !== false;   // a picture new to this page is held back until its first look passes (FASTTRIP 4)
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
+    let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
     let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0;
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
@@ -922,8 +923,15 @@
       let wait = T.XV_FIRST_GAP_MIN_MS;
       try {
         const a = list();
+        if (a.length) lastSrcAt = now();
+        else if ((eng || chainP) && !opts.engine && T.XV_UNLOAD_MS > 0 && now() - (lastSrcAt || engAt) >= T.XV_UNLOAD_MS) {
+          // NOTHING TO CHECK for XV_UNLOAD_MS (a seat whose check is required but that shows and sends no picture, e.g. a bot
+          // with its camera off): the check goes; the next picture loads it again and is held until its first look.
+          eng = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
+        }
         if (a.length) {
           if (!eng) { eng = await open(); err = ''; engAt = now(); busyAt = engAt; }
+          if (!preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           const p = pick(a);
           if (p && p.job === 'confirm') await confirmJob(p.src, p.el, p.r);
           else if (p && p.job === 'burst') await burstJob(p.src, p.el, p.r);
@@ -966,21 +974,16 @@
     }
     // poke(): something changed (a picture started being shown clear): look now rather than at the end of the gap.
     function poke() { if (stopped || busy || !timer || !(gap > T.XV_FIRST_GAP_MIN_MS)) return; clearTimeout(timer); timer = setTimeout(tick); }
-    // PRELOAD: the blocker is on for this room (the page starts a watch only then), so load both models in idle time, before
-    // any picture is clear; never blocks the join. The first model comes first, then the confirming one.
-    if (opts.preload !== false) {
-      const idle = (f) => (typeof root.requestIdleCallback === 'function' ? root.requestIdleCallback(f, { timeout: 5000 }) : setTimeout(f, T.XV_PRELOAD_IDLE_MS));
-      idle(async () => {
+    // PRELOAD (XVLAZY): nothing loads when the loop starts. The first picture there is to check opens the check (that picture
+    // is held until its first look) and readies the confirming model beside it, so a suspect picture's second look costs
+    // inference only.
+    function preloadNow(e) {
+      const t0 = performance.now();
+      e.preload().then((r) => {
         if (stopped) return;
-        try {
-          const t0 = performance.now();
-          const e = await open();
-          if (stopped || typeof e.preload !== 'function') return;
-          const r = await e.preload();
-          if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
-          log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
-        } catch (e) { log('xv preload skipped ' + String((e && e.message) || e).slice(0, 100)); }
-      });
+        if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
+        log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
+      }, (x) => log('xv preload skipped ' + String((x && x.message) || x).slice(0, 100)));
     }
     timer = setTimeout(tick, T.XV_FIRST_GAP_MIN_MS);   // the first look soon after the loop starts
     senseTimer = setTimeout(sense);
