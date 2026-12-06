@@ -206,7 +206,7 @@
       if (roomTerm(this, 1) && TICK - this.seatedAt === 81) this.islandFork(this.lastGreeters);   // L8.3
       if (lv.LG_ON) this.lgTick();   // L29: my load ladder
       if (this.retireDead()) { this.f.wake(id); return true; }   // one owned link lost its channel; the higher id vacates
-      if (this.orphanSeat()) { let since = this.d6cBeat(); if (this.backAt > since) since = this.backAt; if (this.greetersAt > since + K.ORPHAN_T && TICK - this.greetersAt >= 16 && (this.coord.pc !== 0 || this.d6cOther())) { this.f.fabricDropHalf(id); this.leftCk = ckey(this.coord); this.leftAt = TICK; this.leftTo = -1;   /* D6c.4: the goodbye goes by the door */ this.requeue('D6c-orphan'); this.f.wake(id); return true; } if (TICK - this.cutAskAt >= 24) { this.cutAskAt = TICK; this.emitRelay(this.genKey); } }   // D6c
+      if (this.orphanSeat()) { let since = this.d6cBeat(); if (this.backAt > since) since = this.backAt; if (this.greetersAt > since + K.ORPHAN_T && TICK - this.greetersAt >= 16 && (this.coord.pc !== 0 || this.d6cOther())) { this.f.fabricDropHalf(id); this.leftCk = ckey(this.coord); this.leftAt = TICK; this.leftTo = -1;   /* D6c.4: the goodbye goes by the door */ this.requeue('D6c-orphan'); this.f.wake(id); return true; } if (TICK - this.cutAskAt >= 24) { let ask = !this.d6cLone(); if (!ask && this.e3News()) { ask = true; this.e3Work = false; this.e3AskAt = TICK; this.trace('D6c.9-NEWS', id, this.coord, '-'); } if (ask) { this.cutAskAt = TICK; this.emitRelay(this.genKey); } } }   // D6c; D6c.9: a door that answered "nobody else" is not asked again while that answer stands
       if (this.cutOff()) { this.cutLeave(-1); this.f.wake(id); return true; }   // TURN.5.3 (island.js): the room lives across a cut: back through the door as a joiner (the goodbye goes by the door, D6c.4)
       if (this.darkSeat() && !this.d6Lease()) { this.dark6++; this.d6Mark = true; this.requeue('D6-dark'); this.f.wake(id); return true; }   // D6
       if (this.islanded() && TICK - this.islandSince() > K.LEASE_T && !(this.l13('L13.6') && this.l13Mass() && TICK - this.l13CrashAt <= 64)) { this.trace('ISLAND-OUT', id, this.coord, 'since=%lld', this.islandSince()); this.requeue('L3-island'); this.f.wake(id); return true; }   // L3.6b
@@ -232,11 +232,12 @@
     e3Known(g) { for (const [k, v] of this.occ) { if (v !== g) continue; const ew = this.elsewhere.get(g); if (ew !== undefined && this.TICK - ew <= K.RELAY_TTL && !this.firstHandLive(k)) continue; return true; } return false; },   // C7's KNOWN
     // C++: mesh_seat.inc:Seat::e3Note
     e3Note(list) { if (this.state !== 3 || !this.hasCoord || this.coord.pc !== 0) return; for (const g of list) if (g >= 0 && g !== this.id && !this.e3Known(g)) { this.e3Work = true; return; } },
+    // C++: mesh_seat.inc:Seat::e3News  (E3.A's flag, with the dials that reached my door socket since I last looked folded in)
+    e3News() { const d = this.f.fabricE3Dialled(this.id); for (const x of d) if (x !== this.id && !this.e3Known(x)) { this.e3Work = true; break; } return this.e3Work; },
     // C++: mesh_seat.inc:Seat::e3Due
     e3Due() {
       if (!this.f.l164Of(this)) return true;   // registrations keep the TTL here: the knock keeps its clock
-      { const d = this.f.fabricE3Dialled(this.id); for (const x of d) if (x !== this.id && !this.e3Known(x)) { this.e3Work = true; break; } }
-      if (this.e3Work) return true;
+      if (this.e3News()) return true;
       if (this.TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !this.l850Lone()) { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) return true; for (const [k, v] of this.occ) if (topo.ckPc(k) === 0 && v >= 0 && v !== this.id) return true; }   // E3-SELF (its list names others, or its view still seats Section-1 mates it does not hear)
       return false;
     },

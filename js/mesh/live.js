@@ -109,6 +109,8 @@
       return true;
     },
 
+    // C++: mesh_seat.inc:Seat::d6cLone   (D6c.9: the door answered "nobody else" after my loss, the answer is still trusted and nothing has reached me since: the seat does not ask again)
+    d6cLone() { if (this.coord.pc !== 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL || this.unpAnyAt > this.greetersAt) return false; let since = this.d6cBeat(); if (this.backAt > since) since = this.backAt; if (this.greetersAt <= since + K.ORPHAN_T) return false; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) return false; return true; },
     // C++: mesh_seat.inc:Seat::d6cOther
     d6cOther() { let one = -1; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) { if (one < 0) one = g; else if (g !== one) return true; } if (one < 0) return false; for (const [d, at] of this.doorAt) if (d !== this.sr && this.TICK - at <= K.LEASE_T && !this.d681Mine(d)) return true; return false; },
     // C++: mesh_seat.inc:Seat::d681Mine   (D6c.8.1: a far door whose fold reaches me over a pipe I hold is no third seat: the far office hears me)
