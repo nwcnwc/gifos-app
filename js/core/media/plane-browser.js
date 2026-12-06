@@ -6428,6 +6428,9 @@
       document.addEventListener('pointerdown', audioKick, true);
       document.addEventListener('keydown', audioKick, true);
       document.addEventListener('click', audioKick, true); // a control's click() does not fire pointerdown, and that click is what retries play()
+      // Safari before 13 has no pointer events, and iOS may send no click for a tap that lands on no control or that brings the
+      // controls up, so a tap there would not unlock sound. Its touchend is a gesture that may resume the context and play.
+      document.addEventListener('touchend', audioKick, { capture: true, passive: true });
     }
     function disarmAudioKick() {
       if (!audioKickArmed) return;
@@ -6435,6 +6438,7 @@
       document.removeEventListener('pointerdown', audioKick, true);
       document.removeEventListener('keydown', audioKick, true);
       document.removeEventListener('click', audioKick, true);
+      document.removeEventListener('touchend', audioKick, true);
     }
     // Drop the companion. A removed tile used to leave el._aud playing the
     // stream with no picture. Safe to call before blockedAudio exists.
