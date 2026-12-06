@@ -910,10 +910,13 @@ onrtctransform = (e) => {
   const encOk = () => { try { return supported() && genOk() && typeof MediaStreamTrackProcessor === 'function' && typeof VideoEncoder === 'function' && localStorage.getItem('gifos_pipe_enc') !== 'off'; } catch (e) { return false; } };
   const encSrcs = new Map(); // srcId -> { track, bps, fps, codec }
   // Which codecs the one encoder can make here ('h264', 'vp8'): asked once, known a moment after the page loads.
+  // Asked only where the one encoder can run at all (encOk). The question is not free everywhere: on Linux WebKit
+  // (GStreamer; no script transform, so no pipe lane) one isConfigSupported call left every link's own video encoder
+  // unable to make a frame, and the page froze at its first link (a WebKit host let nobody in: phones/ipad-hear).
   const encCan = { h264: false, vp8: false };
   (function () {
     try {
-      if (typeof VideoEncoder !== 'function' || !VideoEncoder.isConfigSupported) return;
+      if (!encOk() || !VideoEncoder.isConfigSupported) return;
       const ask = (name, cfg) => VideoEncoder.isConfigSupported(Object.assign({ width: 640, height: 360, bitrate: 1000000, framerate: 24, latencyMode: 'realtime' }, cfg)).then((r) => { encCan[name] = !!(r && r.supported); }, () => {});
       ask('h264', { codec: 'avc1.42E01F', avc: { format: 'annexb' } }); ask('vp8', { codec: 'vp8' });
     } catch (e) {}

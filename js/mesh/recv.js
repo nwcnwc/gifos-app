@@ -67,6 +67,7 @@
       if (this.hostile && this.hostileRecv(m)) return;
       if (m.from >= 0 && m.from !== id && m.t !== 'UNNEEDED' && !m.dgOnly && !m.l10E) this.callBook.touchOut(m.from, TICK);   // CALL
       { if (m.from >= 0 && m.from !== id) this.dials.heard(m.from); if (m.sig && m.id >= 0 && m.id !== id && m.t !== 'LEAVE' && m.t !== 'TRANSLOST') this.dials.heard(m.id); }   // L17
+      if (m.t === 'LEAVE' && this.mByeAnswered(m)) return;   // LAW M.2.1: a goodbye signed before a stay of its author that I already hold is answered (read before this frame's own stamp)
       if (m.lk >= 0 && m.lk !== id) this.mHeardNote(m.lk);   // LAW M.1: a frame its author sent me on its own channel (lk: the transport names the sender; never a routed or relayed frame)
       if ((m.t === 'HELLO' || m.t === 'YIELD') && !m.l10E && !m.dgOnly) this.l25131Note(m);   // L25.13.1: a placer I asked answers with its own cell, taken where the frame lands
       if (m.id >= 0 && m.id !== id && m.from === m.id && !m.l10E && !m.dgOnly && (m.t === 'HELLO' || m.t === 'CLAIM' || m.t === 'PHONE' || m.t === 'PONG' || m.t === 'CONFIRM') && m.ck) { if (this.l22Cell.size > 64) this.l22Cell.clear(); this.l22Cell.set(m.id, [m.ck, TICK]); }   // L22
