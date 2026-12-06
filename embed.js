@@ -84,7 +84,7 @@
     if (!d || d.gifos !== 'embed') return;
     if (d.mode === 'meeting') {
       if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
-        box.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;padding:0;z-index:2147483646;background:#000;overflow:hidden';
+        box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;padding:0;z-index:2147483646;background:#000;overflow:hidden';
       } else {
         var w = box.getBoundingClientRect().width;
         var h = Math.round(Math.max(w * 9 / 16, Math.min(window.innerHeight * 0.85, Math.max(w * 0.75, 480))));

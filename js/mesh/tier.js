@@ -77,7 +77,7 @@
       if (mm.nat !== E.NAT_OPEN) { const op = []; for (const y of peers) if (this.l4NatOf(y) === E.NAT_OPEN) op.push(y); if (op.length) peers = op; }
       const x = peers[Math.trunc(this.rng() * peers.length)];
       this.trace('TIERHOP', this.id, this.coord, 'nc=%d to=%d th=%d tier=%d nat=%d cell=%s', mm.nc, x, mm.th + 1, mm.tier, mm.nat, coordStr(f));
-      const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = mm.sh; m.th = (mm.th + 1) & 0xff; m.tier = mm.tier; m.nat = mm.nat; this.emit(x, m); this.findAck(mm);
+      const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc;   /* L16.3.5: the tier hop hands the FIND on as every other hop does: the closed-door word rides it */ m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = mm.sh; m.th = (mm.th + 1) & 0xff; m.tier = mm.tier; m.nat = mm.nat; this.emit(x, m); this.findAck(mm);
       return true;
     },
 

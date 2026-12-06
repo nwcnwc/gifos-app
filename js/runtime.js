@@ -1053,7 +1053,7 @@
         function ensure(){
           if (host && host.isConnected) return;
           host = document.createElement('gifos-alert');
-          host.style.cssText = 'all:initial;position:fixed;inset:auto 0 0 0;z-index:2147483647';
+          host.style.cssText = 'all:initial;position:fixed;top:auto;right:0;bottom:0;left:0;z-index:2147483647';
           var root = host.attachShadow ? host.attachShadow({ mode:'closed' }) : host;
           box = document.createElement('div');
           box.setAttribute('role','alert');
@@ -2323,7 +2323,7 @@
     // over the very text being read defeats the capture. The indicator box —
     // the unfakeable part — stays; only the darkness goes. Camera kinds keep
     // the full dim: the preview is the thing to look at there.
-    bg.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,' + (withPreview ? '.62' : '.15') + ');font:15px system-ui;color:#fff;padding:16px;box-sizing:border-box';
+    bg.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,' + (withPreview ? '.62' : '.15') + ');font:15px system-ui;color:#fff;padding:16px;box-sizing:border-box';
     const box = doc.createElement('div');
     box.className = 'dlg-box';
     box.setAttribute('data-dlg-kind', 'capture-' + kind);
@@ -3320,7 +3320,7 @@
     const doc = root.document;
     const old = doc.getElementById(id); if (old) old.remove();
     const bg = doc.createElement('div'); bg.id = id; bg.className = 'perm-modal modal-bg';
-    bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+    bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
     const box = doc.createElement('div'); box.className = 'perm-box modal';
     box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:25rem;width:100%;max-height:86vh;display:flex;flex-direction:column;font:15px/1.55 system-ui,-apple-system,sans-serif;');
     const btn = (b) => '<button data-act="' + b.act + '" style="padding:.5rem 1rem;border-radius:.5rem;cursor:pointer;font:inherit;min-height:44px;' +
@@ -4214,7 +4214,7 @@
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const idn = identity();
         const bg = doc.createElement('div'); bg.id = 'gifos-idshare-modal'; bg.className = 'perm-modal';
-        bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+        bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
         const box = doc.createElement('div'); box.className = 'perm-box';
         box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:23rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
         const pic = idn.avatar && idn.avatar.url ? '<img alt="" src="' + escHtml(idn.avatar.url) + '" style="width:2.4rem;height:2.4rem;border-radius:50%;object-fit:cover;flex:0 0 auto">' : '';
@@ -4238,7 +4238,7 @@
         const old = doc.getElementById('gifos-name-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-name-modal'; bg.className = 'perm-modal';
-        bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+        bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
         const box = doc.createElement('div'); box.className = 'perm-box';
         box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:23rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
         box.innerHTML = '<h3 style="margin:0 0 .5rem;font-size:1.1rem">' + escHtml(T('runtime.name.title', { app: appRaw })) + '</h3>' +
@@ -4264,7 +4264,7 @@
         const old = doc.getElementById('gifos-hostbot-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-hostbot-modal'; bg.className = 'perm-modal';
-        bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+        bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
         const box = doc.createElement('div'); box.className = 'perm-box';
         box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:25rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
         box.innerHTML = '<h3 style="margin:0 0 .5rem;font-size:1.1rem">' + escHtml(T('runtime.hostbot.title', { app: appRaw })) + '</h3>' +
@@ -4317,7 +4317,7 @@
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const safe = /^data:image\/(gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(url || ''));
         const bg = doc.createElement('div'); bg.id = 'gifos-avatar-modal'; bg.className = 'perm-modal';
-        bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+        bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
         const box = doc.createElement('div'); box.className = 'perm-box';
         box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:23rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
         box.innerHTML = '<h3 style="margin:0 0 .5rem;font-size:1.1rem">' + escHtml(T('runtime.avatar.title', { app: appRaw })) + '</h3>' +
@@ -4379,7 +4379,7 @@
       }
       body += ' ' + escHtml(T('runtime.setup.keyStays'));
       const bg = doc.createElement('div'); bg.id = 'gifos-setup-modal'; bg.className = 'perm-modal';
-      bg.setAttribute('style', 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+      bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
       const box = doc.createElement('div'); box.className = 'perm-box';
       box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:23rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
       box.innerHTML = '<h3 style="margin:0 0 .5rem;font-size:1.1rem">' + escHtml(title) + '</h3>' +
@@ -4482,7 +4482,7 @@
         '<tr><td style="padding:.18rem .8rem .18rem 0;color:#b6b6cf">' + escHtml(hT(f[1])) + '</td>' +
         '<td style="padding:.18rem 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">' + handoffRow(f, doc[f[0]]) + '</td></tr>').join('');
       const bg = doc_.createElement('div'); bg.id = 'gifos-handoff-modal'; bg.className = 'perm-modal';
-      bg.setAttribute('style', 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
+      bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
       const box = doc_.createElement('div'); box.className = 'perm-box';
       box.setAttribute('style', 'background:#14141f;color:#e8e8f4;border:1px solid #2a2a3f;border-radius:.8rem;max-width:24rem;width:100%;padding:1.2rem;font:15px/1.55 system-ui,-apple-system,sans-serif;');
       box.innerHTML =
@@ -5483,7 +5483,7 @@
     // when a dark app document took over was the single most jarring frame.
     // A light app simply fades in over the dark stage instead.
     wrap.setAttribute('style',
-      'position:absolute;inset:0;z-index:5;background:#0a0a0f;' +
+      'position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;background:#0a0a0f;' +
       'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
       'gap:10px;font:15px/1.5 system-ui,sans-serif;color:#8f93a8;text-align:center;padding:0 16px');
     const dot = document.createElement('div');

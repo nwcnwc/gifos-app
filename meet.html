@@ -234,7 +234,7 @@
   }
 
   /* ---- the screen ---------------------------------------------------------- */
-  var CSS = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
+  var CSS = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
     'padding:1.25rem;background:#0a0a0f;color:#e0e0f0;overflow:auto;' +
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 
@@ -623,7 +623,7 @@
      after a few seconds says the connection is slow. It goes away the moment the lobby has been filled, and after 90 s whatever happens. -->
 <script id="gifos-shell">(function(){try{var h=document.documentElement;if(!h.classList.contains('lobby-entry'))return;
 var d=document.createElement('div');d.id='gifos-shell';
-d.setAttribute('style','position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0a0a0f);color:#e0e0f0;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px');
+d.setAttribute('style','position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:var(--bg,#0a0a0f);color:#e0e0f0;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px');
 d.innerHTML='<style>@keyframes gsr{to{transform:rotate(360deg)}}</style><div style="font-weight:700;font-size:28px;letter-spacing:.02em">GifOS</div><div style="width:34px;height:34px;border:3px solid #2a2a3a;border-top-color:#7b5cff;border-radius:50%;animation:gsr 1s linear infinite"></div><div id="gifos-shell-m" style="opacity:0;transition:opacity .6s;color:#9a9ab0;font-size:14px;text-align:center;padding:0 24px">Still loading. The connection looks slow, but GifOS is on its way.</div>';
 h.appendChild(d);
 var T=window.gifosLoaderT;if(!T)return;   // the generated loader line (timings.json); the loader ran just above
