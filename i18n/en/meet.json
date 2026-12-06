@@ -1064,7 +1064,7 @@
   "meet.nowThen": "When the pass ends: {plan}, from your subscription.",
   "meet.perYearly": "yearly",
   "meet.perMonthly": "monthly",
-  "meet.subCancelledUntil": "cancelled, works until {date}",
+  "meet.subCancelledUntil": "auto-renew off, works until {date}",
   "meet.subGrace": "payment late, works until {date}",
   "meet.subRenews": "active, renews {date}",
   "meet.subActive": "active",
@@ -1105,7 +1105,7 @@
   "meet.planNameSmallBusiness": "Small business: up to 10 meetings at once",
   "meet.planNameBusiness": "Business: up to 100 meetings at once",
   "meet.planNameEnterprise": "Enterprise: up to 10,000 meetings at once",
-  "meet.subNotUpgrade": "That is not an upgrade of your plan. A bigger plan replaces yours; to change to another, cancel yours first.",
+  "meet.subNotUpgrade": "That is not an upgrade of your plan. A bigger plan replaces yours; to change to another, turn off auto-renew on yours first.",
   "meet.planLargeBusiness": "Large business",
   "meet.planNameLargeBusiness": "Large business: up to 1,000 meetings at once",
   "meet.credsLoadedSub": "Your credentials are loaded. A subscription works in as many meetings at once as its plan says.",
@@ -1419,5 +1419,6 @@
   "meet.setXvIn": "Block explicit content in video I receive",
   "meet.setXvInOn": "On",
   "meet.setXvInHelp": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.",
-  "meet.setXvInHelpPaid": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host’s setting."
+  "meet.setXvInHelpPaid": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host’s setting.",
+  "meet.subRenewIsOff": "Auto-renew is off. Your plan keeps working until {date}. You won't be charged again."
 }

@@ -1053,7 +1053,7 @@
   "meet.nowThen": "Wenn der Pass endet: {plan}, durch Ihr Abonnement.",
   "meet.perYearly": "jährlich",
   "meet.perMonthly": "monatlich",
-  "meet.subCancelledUntil": "gekündigt, gültig bis {date}",
+  "meet.subCancelledUntil": "automatische Verlängerung aus, gültig bis {date}",
   "meet.subGrace": "Zahlung ausstehend, gültig bis {date}",
   "meet.subRenews": "aktiv, verlängert sich am {date}",
   "meet.subActive": "aktiv",
@@ -1094,7 +1094,7 @@
   "meet.planNameSmallBusiness": "Kleinunternehmen: bis zu 10 Meetings gleichzeitig",
   "meet.planNameBusiness": "Business: bis zu 100 Meetings gleichzeitig",
   "meet.planNameEnterprise": "Enterprise: bis zu 10.000 Meetings gleichzeitig",
-  "meet.subNotUpgrade": "Das ist kein Upgrade Ihres Tarifs. Ein größerer Tarif ersetzt Ihren; um zu einem anderen zu wechseln, kündigen Sie zuerst Ihren.",
+  "meet.subNotUpgrade": "Das ist kein Upgrade Ihres Tarifs. Ein größerer Tarif ersetzt Ihren; um zu einem anderen zu wechseln, schalten Sie zuerst die automatische Verlängerung Ihres Tarifs aus.",
   "meet.planLargeBusiness": "Großunternehmen",
   "meet.planNameLargeBusiness": "Großunternehmen: bis zu 1.000 Meetings gleichzeitig",
   "meet.credsLoadedSub": "Ihre Zugangsdaten sind geladen. Ein Abo gilt in so vielen Meetings gleichzeitig, wie sein Tarif angibt.",
@@ -1410,5 +1410,6 @@
   "meet.setXvIn": "Explizite Inhalte im empfangenen Video blockieren",
   "meet.setXvInOn": "An",
   "meet.setXvInHelp": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Nichts wird irgendwohin gesendet. Mit einem bezahlten Tarif lässt es sich ausschalten.",
-  "meet.setXvInHelpPaid": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Dein Tarif erlaubt dir, es auszuschalten. Es ändert nur, was du siehst: Was du sendest, folgt der Einstellung des Hosts."
+  "meet.setXvInHelpPaid": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Dein Tarif erlaubt dir, es auszuschalten. Es ändert nur, was du siehst: Was du sendest, folgt der Einstellung des Hosts.",
+  "meet.subRenewIsOff": "Die automatische Verlängerung ist aus. Dein Tarif läuft bis {date}. Dir wird nichts mehr berechnet."
 }

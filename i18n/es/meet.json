@@ -1053,7 +1053,7 @@
   "meet.nowThen": "Cuando termine el pase: {plan}, por tu suscripción.",
   "meet.perYearly": "anual",
   "meet.perMonthly": "mensual",
-  "meet.subCancelledUntil": "cancelada, funciona hasta el {date}",
+  "meet.subCancelledUntil": "renovación automática desactivada, funciona hasta el {date}",
   "meet.subGrace": "pago pendiente, funciona hasta el {date}",
   "meet.subRenews": "activa, se renueva el {date}",
   "meet.subActive": "activa",
@@ -1094,7 +1094,7 @@
   "meet.planNameSmallBusiness": "Pequeña empresa: hasta 10 reuniones a la vez",
   "meet.planNameBusiness": "Empresa: hasta 100 reuniones a la vez",
   "meet.planNameEnterprise": "Enterprise: hasta 10.000 reuniones a la vez",
-  "meet.subNotUpgrade": "Eso no es una mejora de tu plan. Un plan mayor sustituye al tuyo; para cambiar a otro, cancela primero el tuyo.",
+  "meet.subNotUpgrade": "Eso no es una mejora de tu plan. Un plan mayor sustituye al tuyo; para cambiar a otro, desactiva primero la renovación automática del tuyo.",
   "meet.planLargeBusiness": "Gran empresa",
   "meet.planNameLargeBusiness": "Gran empresa: hasta 1.000 reuniones a la vez",
   "meet.credsLoadedSub": "Tus credenciales están cargadas. Una suscripción funciona en tantas reuniones a la vez como indica su plan.",
@@ -1410,5 +1410,6 @@
   "meet.setXvIn": "Bloquear contenido explícito en el video que recibo",
   "meet.setXvInOn": "Activado",
   "meet.setXvInHelp": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. No se envía nada a ninguna parte. Los planes de pago pueden desactivarlo.",
-  "meet.setXvInHelpPaid": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. Tu plan te permite desactivarlo. Solo cambia lo que ves: lo que envías sigue el ajuste del anfitrión."
+  "meet.setXvInHelpPaid": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. Tu plan te permite desactivarlo. Solo cambia lo que ves: lo que envías sigue el ajuste del anfitrión.",
+  "meet.subRenewIsOff": "La renovación automática está desactivada. Tu plan sigue funcionando hasta el {date}. No se te volverá a cobrar."
 }
