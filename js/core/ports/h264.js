@@ -118,6 +118,8 @@
       const keyFns = new Set();
       const st = { frames: 0, keyframes: 0, dropped: 0, packets: 0, bytes: 0, asks: 0, asksPassed: 0, lastAskAt: 0, lastKeyAt: 0, keyAfterAskMs: [] };
       let sps = null, pps = null, seq = (Math.random() * 0xffff) | 0, t0 = -1, lastTs = -1, started = false, closed = false, askOpen = 0;
+      // The frames this source has sent: a stager's beat carries the count, so its viewers tell a still picture from a dead one.
+      track.gifosFrames = () => st.frames;
       // A viewer lost the picture (the host calls this from any sender carrying the track: PLI or FIR).
       track.gifosKeyframe = (why) => {
         if (closed) return;

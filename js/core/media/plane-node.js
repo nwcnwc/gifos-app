@@ -64,6 +64,16 @@
       const c = C.stageVideoChoice();
       return c && c.src === 'main' ? sentVideoTrack() : null;
     }
+    // My stage beat's value (the core signs and sends it): my clock, times the picture word plus the frames my stage camera
+    // has sent when its source counts them (an encoded-camera port does); the clock alone otherwise. A new track re-baselines.
+    let picTrack = null, picBase = 0;
+    function stgPicBeat(now) {
+      const t = stageVideoTrack();
+      if (!t || typeof t.gifosFrames !== 'function') { picTrack = null; return now; }
+      const n = t.gifosFrames();
+      if (picTrack !== t) { picTrack = t; picBase = n; }
+      return now * C.STG_PIC_WORD + ((n - picBase) % C.STG_PIC_WORD);
+    }
     function kick(p) {
       if (p.dc && p.dc.readyState === 'open') { C.dcSend(p, { k: 'rkick' }); if (C.hasPendingTx(p)) C.renegotiate(p); }
       else C.renegotiate(p);
@@ -1341,6 +1351,7 @@
     def('mySelfStream', mySelfStream);
     def('jobVideoAt', jobVideoAt);
     def('stgCarry', stgCarry);
+    def('stgPicBeat', stgPicBeat);
     def('repaintRedun', repaintRedun);
     def('swapPicNote', swapPicNote);
     def('stgFoNote', stgFoNote);

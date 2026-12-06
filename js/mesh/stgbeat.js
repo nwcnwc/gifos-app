@@ -1,5 +1,6 @@
 /*
- * stgbeat.js: LAW STG.1, the stage beat (C++: mesh_stgbeat.inc). A seat on the stage says its feed is there with a
+ * stgbeat.js: LAW STG.1, the stage beat (C++: mesh_stgbeat.inc). Layer: Seat laws.
+ * A seat on the stage says its feed is there with a
  * beat its identity key signs; every seat that takes a beat passes it on once, over its beat targets (SUB.9.4) except
  * the seat it came from, so the beat reaches every seat a path of held open pairs reaches. Every seat runs this rule,
  * whatever its media plane: passing the beat on is a mesh duty.
