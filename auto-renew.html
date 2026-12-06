@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- FRAME GUARD. GitHub Pages sends no X-Frame-Options and a <meta> cannot
+     carry frame-ancestors, so this is the only thing that keeps a third-party
+     page from framing GifOS at opacity 0 and steering a click onto Allow,
+     Install or Approve. Same-origin framing (booted images, app mounts) is
+     allowed; anything else sees a link to open the page itself. Parser-
+     blocking and ES5 on purpose: it runs before any chrome paints. -->
+<script id="gifos-frame-guard">(function(){try{if(window.top===window.self)return;var ok=false;try{ok=window.top.location.origin===window.location.origin}catch(e){}if(ok)return;var h=document.documentElement;h.style.visibility='hidden';function show(){var b=document.body;if(!b)return;while(b.firstChild)b.removeChild(b.firstChild);var p=document.createElement('p');p.style.cssText='font:16px system-ui,sans-serif;padding:24px;color:#eee;background:#111;margin:0';p.appendChild(document.createTextNode('GifOS does not run inside another site\'s page. '));var a=document.createElement('a');a.href=location.href;a.target='_blank';a.rel='noopener';a.textContent='Open it in its own tab';a.style.color='#9db4ff';p.appendChild(a);b.appendChild(p);h.style.visibility='';}if(document.body)show();else document.addEventListener('DOMContentLoaded',show);}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<script src="js/sw-register.js" defer></script>
+<title>Turn off auto-renew · GifOS</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg">
+<style>
+  /* The meeting's tokens (css/meet.css): black surface, night cards, one accent (red). A light computer gets the
+     meeting's paper and ink. */
+  :root {
+    --c-white: #fff; --c-black: #000; --c-gray: #8d93a0; --c-red: #b61622; --c-night: #0c0e12;
+    --bg: #000; --card: #0c0e12; --chip: #222325; --line: #1c1f26; --text: #fff; --label: #dfe0e4; --muted: #8d93a0;
+    --ring: #fff; --link: #9db4ff; --on-red: #fff; --badge-bg: #fff; --badge-fg: #000;
+    --r-sm: 10px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+    --s-1: 4px; --s-2: 8px; --s-3: 16px; --s-4: 24px; --s-5: 32px;
+    --fs-hero: 24px; --fs-title: 17px; --fs-body: 14px; --fs-label: 13px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f7fb; --card: #fff; --chip: #e8ecf1; --line: #e8ecf1; --text: #1d1d1f; --label: #3a3a3f; --muted: #5d6270;
+            --ring: #1d1d1f; --link: #0064c8; --badge-bg: #1d1d1f; --badge-fg: #fff; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body { font: var(--fs-body)/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: var(--s-4) var(--s-3) 64px; }
+  [hidden] { display: none !important; }
+  a { color: var(--link); }
+  .quiet { color: var(--muted); font-size: var(--fs-label); }
+  p + p { margin-top: var(--s-2); }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
+  h1 { font-size: var(--fs-hero); font-weight: 700; line-height: 1.2; }
+  .top a { font-size: var(--fs-label); color: var(--label); white-space: nowrap; }
+  .notice { padding: 12px var(--s-3); border-radius: var(--r-md); background: var(--card); margin-bottom: var(--s-3); }
+  button, a.btn { font: inherit; font-size: var(--fs-label); font-weight: 600; color: var(--text); background: var(--chip); border: 0; border-radius: var(--r-sm);
+    padding: var(--s-2) 12px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+  /* The plan and what turning off auto-renew means; Keep my plan is the bright choice, the other one is quiet. */
+  .card { background: var(--card); border-radius: var(--r-lg); padding: var(--s-3) 20px; display: grid; gap: 12px; max-width: 40rem; }
+  .card h2 { font-size: 20px; font-weight: 700; line-height: 1.25; }
+  .card #ar-when { font-weight: 600; color: var(--label); }
+  .card .acts { margin-top: var(--s-2); }
+  .card .acts > * { flex: 1 1 12rem; }
+  a.btn.keep { background: var(--text); color: var(--bg); }
+  button.subtle { background: transparent; border: 1px solid var(--chip); color: var(--label); font-weight: 400; }
+  /* The ask-first dialogs (js/dialog.js frames them: the words scroll, the buttons never do): a card over a dimmed
+     page. The safe choice (.keep) is the bright one and has focus; the button that ends something names it (.end). */
+  .dlg-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: var(--s-2); }
+  .dlg-box { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-lg); width: 100%; max-width: 28rem; padding: 20px; gap: var(--s-2); }
+  .dlg-box h2 { font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+  .dlg-box p { color: var(--label); }
+  .dlg-box .dlg-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); border-top: 1px solid var(--line); margin-top: var(--s-2); }
+  .dlg-box .dlg-actions button { flex: 1 1 10rem; }
+  .dlg-box .dlg-actions button.keep { background: var(--text); color: var(--bg); }
+  .dlg-box .dlg-actions button.end { background: var(--chip); color: var(--text); }
+</style>
+<script src="js/timings.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 data-t="subscription.arTitle">Turn off auto-renew</h1>
+    <a href="/subscription" data-t="subscription.arBack">Back to plans</a>
+  </header>
+  <p id="say" class="notice" role="status" aria-live="polite" hidden></p>
+  <!-- The plan this browser holds, when it renews, and what turning auto-renew off means. Nothing is sent from this page
+       until the ask-first dialog's "Turn off auto-renew" is pressed (js/ask-first.js). -->
+  <section id="ar-plan" class="card" aria-labelledby="ar-name" hidden>
+    <h2 id="ar-name"></h2>
+    <p id="ar-when"></p>
+    <p id="ar-what"></p>
+    <p id="ar-paypal" data-t="subscription.renewOffPaypal">PayPal will email you that the merchant cancelled your subscription. That is this step: your plan still runs until the date above.</p>
+    <p class="quiet" data-t="subscription.arAgain">You can buy a plan again at any time on the plans page.</p>
+    <div class="row acts">
+      <a class="btn keep" id="ar-keep" href="/subscription" data-t="subscription.keepPlan">Keep my plan</a>
+      <button type="button" class="subtle" id="ar-off" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
+    </div>
+  </section>
+  <p id="ar-none" class="notice" hidden></p>
+</div>
+<div class="dlg-backdrop" id="pm-cancel-ask" role="dialog" aria-modal="true" aria-labelledby="pm-cancel-title" aria-describedby="pm-cancel-body" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-cancel-title" data-t="subscription.renewOffTitle">Turn off auto-renew?</h2>
+    <p id="pm-cancel-body"></p>
+    <p id="pm-cancel-paypal" data-t="subscription.renewOffPaypal">PayPal will email you that the merchant cancelled your subscription. That is this step: your plan still runs until the date above.</p>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-cancel-keep" data-t="subscription.keepPlan">Keep my plan</button>
+      <button type="button" class="end" id="pm-cancel-yes" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
+    </div>
+  </div>
+</div>
+<script src="js/gifos-i18n.js"></script>
+<script src="js/gifos-gif.js"></script>
+<script src="js/gifos-ed.js"></script>
+<script src="js/gifos-bignum.js"></script>
+<script src="js/gifos-assets.js"></script>
+<script src="js/gifos-store.js"></script>
+<script src="js/gifos-sub.js"></script>
+<script src="js/meet-subs.js"></script>
+<script src="js/core/view/subs.js"></script>
+<script src="js/core/link.js"></script>
+<!-- the one popup library and the one confirm -->
+<script src="js/dialog.js"></script>
+<script src="js/ask-first.js"></script>
+<script src="js/auto-renew.js"></script>
+</body>
+</html>
