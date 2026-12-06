@@ -388,12 +388,14 @@
       const as = ['track', 'frames', 'jpeg', 'rgb'].indexOf(a.as) >= 0 ? a.as : 'jpeg';
       const src = host.videoSource(who);
       if (!src) return fail('That video is not reachable from this seat: watch the Stage, the Stadium, or a person in your row.');
+      // a seat with no screen (the Node core) has no canvas to draw frames on: no port opens, and nothing counts as watched
+      const canvas = host.makeCanvas();
+      const g = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      if (!g) return fail('This seat has no screen to draw received video on, so video.in is not available here.');
       watching.set(src.pid || who, (watching.get(src.pid || who) || 0) + 1);
       try { host.reaim(); } catch (e) {}
       const fps = Math.max(0.2, Math.min(30, +a.fps || (as === 'track' ? 15 : 2)));
       const want = Math.max(16, Math.min(1920, +a.width || 384));
-      const canvas = host.makeCanvas();
-      const g = canvas.getContext('2d');
       let timer = null, sending = false, lastTrack = null;
       const id = newPort('video.in', { who: src.pid || who, close: () => { clearInterval(timer); if (lastTrack) { try { lastTrack.stop(); } catch (e) {} } } });
       function draw() {
@@ -403,11 +405,11 @@
         const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
-        const frac = host.blurFrac(s.pid || who);
+        const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture
         if (frac > 0) host.blurDraw(g, el, 0, 0, w, h, frac); else g.drawImage(el, 0, 0, w, h);
         return { w: w, h: h, blurred: frac > 0 };
       }
-      let info = { blurred: host.blurFrac(src.pid || who) > 0 };
+      let info = { blurred: host.blurFrac(src.pid || who, src.el) > 0 };
       // The timer runs only while the port is open: no port, no draw, no copy.
       timer = setInterval(() => {
         if (!ports.has(id) || sending) return;

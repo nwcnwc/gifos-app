@@ -168,7 +168,7 @@
       for (const f of [440, 480]) { const o = ac.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + 2); }
     } catch (e) {}
   }
-  const CSS = '#ring-sheet{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45);font:16px system-ui,-apple-system,sans-serif}' +
+  const CSS = '#ring-sheet{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45);font:16px system-ui,-apple-system,sans-serif}' +
     '#ring-sheet .ring-box{background:var(--surface,#fff);color:var(--text,#111);border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}' +
     '#ring-sheet h2{margin:0 0 8px;font-size:1.25rem}#ring-sheet p{margin:0 0 16px;opacity:.8;font-size:.95rem}' +
     '#ring-sheet .ring-acts{display:flex;gap:12px;justify-content:flex-end}#ring-sheet button{font:inherit;padding:10px 18px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;cursor:pointer}' +

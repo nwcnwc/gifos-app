@@ -651,6 +651,10 @@
     // frame of its own after that means it did, and the goodbye is dropped; else the goodbye lands and it was a real leave.
     const byeHeld = new Map(), byeArmed = new Map(), byeMark = new Map(), BYE_STRAY_MS = TM.BYE_STRAY_MS;   // leaver's peer id -> timer, when it started
     function byeTrace(e, k, d) { if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"' + e + '","c":null,"d":"peer=' + String(k).slice(0, 8) + ' ' + d + '"}'); } catch (x) {} } }   // DEBUG
+    // A HELD FRAME KEEPS ITS OWN TIME. The seat reads a frame's sender-clock stamps against the tick it takes the frame (tx, CLOCKS),
+    // so a goodbye handed over after the hold would read as signed a hold later than it was: the seat could not tell a goodbye its
+    // author has since answered by coming back (LAW M.2.1) from a fresh one. tx moves on by the ticks the frame waited here.
+    const heldTx = (o, t0) => { if (o && o.tx >= 0) o.tx += Math.max(0, (penv.world.TICK | 0) - t0); return o; };
     function armBye(k, id, land) {
       clearTimeout(byeHeld.get(k)); byeArmed.set(k, Date.now()); byeTrace('BYE-HOLD', k, '');
       if (opts.onByeHold) { try { opts.onByeHold(k); } catch (e) {} }   // the tile goes now; the cell stays held for the hold
@@ -663,7 +667,7 @@
     }
     // A reload mark with no plain goodbye beside it (a link whose channel was not open yet carried the mark by another way): the verified mark starts the same hold.
     function markBye(f, via, dir, direct) {
-      const k = String(layer.ids.pid(f.id) || via); byeMark.set(k, () => { f.rel = false; penv.frame(f, String(via), dir, direct); });
+      const k = String(layer.ids.pid(f.id) || via), t0 = penv.world.TICK | 0; byeMark.set(k, () => { f.rel = false; penv.frame(heldTx(f, t0), String(via), dir, direct); });
       if (!byeHeld.has(k)) armBye(k, f.id, () => {});
     }
     function holdBye(m, f, via, direct) {
@@ -671,7 +675,8 @@
       if (m.rh && direct === true && f.t === 'LEAVE' && f.bye && !f.rel) {
         // Its channel's close can reach the seat before the mark clears its signature: a close read as hard would heal over the cell. Its own word about its own seat, on its own channel.
         if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relWord(f.id);   // the seat's reload word at once: the cell is held, the member is gone until it is back (the count drops with the tile)
-        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; ingest(g, via, direct); });
+        const t0 = penv.world.TICK | 0;
+        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; g.f = heldTx(Object.assign({}, m.f), t0); ingest(g, via, direct); });
         return true;
       }
       // (frames it signed just before the goodbye can land just after it: a page takes longer than this to come back)
@@ -1508,6 +1513,11 @@
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
       hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
+      // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
+      // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
+      // next frame voids it). unsaid takes a refuse or a view word back. members() tells the row: gone, why 'bye' | 'refused' | 'view'.
+      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
+      unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
       beatTargets(io) { return layer ? layer.beatTargets(io) : []; },   // SUB.9.4: the peers my status beat goes to (the Seat laws' rule; io: the Core's facts)   // SUB.11: those people by name, per door, from the same fold as the count
       knownSub(r) { return !!penv && penv.knownSub(r); },

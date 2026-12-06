@@ -24,7 +24,9 @@
  *   GifOS.explicit.tracker(opts)       the video rule for one tile: feed(result) → { tripped, changed, burst }.
  *                                      Trips on k of the last n frames over the line (a single frame never acts);
  *                                      lifts by itself after `clean` frames in a row under it.
- *   GifOS.explicit.blockOn(room)       is the video blocker on for this room (the one scope rule, below)
+ *   GifOS.explicit.blockOn(room)       is the check of what people SEND on for this room (the host rule, below)
+ *   GifOS.explicit.receiveOn(o)        is this viewer's check of the video they RECEIVE on (their own setting, below)
+ *   GifOS.explicit.mosaicCheckable(o)  is a received mosaic's per-person picture big enough to check (below)
  *   GifOS.explicit.MODEL, VERSION      the model id and the rule version a verdict names
  *
  * LIVE VIDEO (the blocker) uses stronger models on ONNX Runtime Web, pinned in js/safeguard/video.json, in a worker of
@@ -37,7 +39,14 @@
  *
  *   GifOS.explicit.video.open(opts)    Promise of the chain: { frame(src) → Promise<{ hit, s:[scores], ms }> }
  *   GifOS.explicit.video.watch(opts)   the blocker's loop: samples the pictures opts.sources() names, keeps one
- *                                      tracker per picture, and calls opts.onChange(id, tripped) on each trip and lift
+ *                                      tracker per picture, and calls opts.onChange(id, tripped) on each trip and lift;
+ *                                      opts.onAble(why) says whether this device can check at all ('' after a look
+ *                                      that worked, else why not: see CAN THIS DEVICE CHECK below)
+ *   GifOS.explicit.video.unsupported() '' when this device can run the video check, else why not (unsupported() plus
+ *                                      'simd' | 'threads': the runtime's WebAssembly build needs both)
+ *   GifOS.explicit.video.unload()      drop the runtime, its WebAssembly memories and the models (the next need loads again)
+ *   GifOS.explicit.video.loaded()      true while the chain is loaded or loading
+ *   GifOS.explicit.video.warm(opts)    the files into Cache Storage only, nothing started (pages with no meeting)
  *   GifOS.explicit.video.RULE          the video rule's version
  *   GifOS.explicit.video.fuseScore(T,m,f,shift,fuse)  the keep/lift score of a held picture (FASTTRIP8, fitted per tier; see watch)
  */
@@ -75,6 +84,21 @@
     return '';
   }
 
+  // The video check's runtime is ONNX Runtime Web's one WebAssembly build (ort-wasm-simd-threaded): an engine that cannot
+  // compile SIMD or atomics (Safari before 16.4, for one) cannot run it. Two tiny modules, validated once (no code runs).
+  const WASM_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+  const WASM_THREADS = [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 4, 1, 3, 1, 1, 10, 11, 1, 9, 0, 65, 0, 254, 16, 2, 0, 26, 11];
+  let vWhy = null;
+  function videoUnsupported() {
+    const why = unsupported();
+    if (why) return why;
+    if (vWhy == null) {
+      const ok = (b) => { try { return root.WebAssembly.validate(new Uint8Array(b)) === true; } catch (e) { return false; } };
+      vWhy = !ok(WASM_SIMD) ? 'simd' : !ok(WASM_THREADS) ? 'threads' : '';
+    }
+    return vWhy;
+  }
+
   // ---- the files: pinned, checked, cached ------------------------------------------
   let cat = null;
   function catalog(name) {
@@ -98,7 +122,7 @@
   }
   // THE DOWNLOAD METER (Nathan 11-28): the bytes the first check needs (the runtime and the first model; pins marked
   // `first`) counted as they arrive, so a tile held back for it can say how far along it is. video.progress() / onProgress.
-  const meter = { total: 0, done: 0, ready: false, fns: new Set() };
+  const meter = { total: 0, done: 0, ready: false, fns: new Set(), at: 0 };   // at: when the last bytes arrived
   let urgent = false;   // a picture is waiting on the models: no more low-priority fetches
   // PAUSE (MEETSLOW 11-28): the background download must never compete with a page the person is loading. Every low-priority
   // fetch carries lowAC's signal; pauseLow() aborts them all (a part never kept is dropped, a kept file is not fetched again).
@@ -107,6 +131,7 @@
   function pauseLow() { if (urgent) return false; try { lowAC.abort(); } catch (e) {} lowAC = new AbortController(); return true; }
   function note(n) {
     meter.done = Math.min(meter.total || Infinity, meter.done + n);
+    if (n > 0) meter.at = Date.now();
     meter.fns.forEach((f) => { try { f(); } catch (e) {} });
   }
   function readBody(r, pin) {
@@ -258,14 +283,44 @@
     };
   }
 
-  // ---- where the video blocker is on (docs: Nathan's scope rule) -------------------------------
-  // room = { open, password, listed, hostBlock }. Always on in an open room (password or not), in a hosted room with no
-  // password, and in any room listed on gifos.tv; in a hosted room with a password it follows the host's setting
-  // "Block explicit content", which is on unless the host turned it off (hostBlock === false).
+  // ---- where the video blocker is on (docs: Nathan's scope rule; XBLOCK2 2026-12-04) ------------
+  // TWO HALVES. OUTGOING (blockOn): what each page sends from its own device (camera, share, rebroadcast) and, on a head
+  // seat, the per-person pictures it rolls into the Stage/row/Stadium packs. The HOST decides it. INCOMING (receiveOn):
+  // what each viewer is shown. The VIEWER decides it. Neither depends on the other.
+  // blockOn(room), room = { open, password, listed, hostBlock }: always on in an open room (password or not), in a hosted
+  // room with no password, and in any room listed on gifos.tv; in a hosted room with a password it follows the host's
+  // "Block explicit content", on unless the host turned it off (hostBlock === false). The caller passes hostBlock false
+  // ONLY for an off it verified: a host whose credential carries explicitBlockOff signed it (GifOS.sub.xblkOffRight).
   function blockOn(room) {
     room = room || {};
     if (room.open || room.listed || !room.password) return true;
     return room.hostBlock !== false;
+  }
+  // receiveOn({ off, permitted }): this viewer's check of received video (tiles, the Stage, small mosaics). On by default,
+  // in every room whatever its host chose; off only when the viewer turned it off (off: their saved choice on this device)
+  // AND holds the explicitBlockOff line item now (permitted). A plan running out turns it back on by itself.
+  function receiveOn(o) {
+    o = o || {};
+    return !(o.off === true && o.permitted === true);
+  }
+  // mosaicCheckable({ cols, frameW, frameH, shownW, dpr, modelEdge, faceMin }) -> whether a received mosaic's
+  // per-person pictures are big enough to judge (Nathan 2026-12-04: "ONLY for small stadiums: once a mosaic's per-person
+  // tiles are small enough that faces are fuzzy anyway, skip"). Two sizes, both from tile pixels:
+  //   shown  each person as the viewer sees them: shownW * dpr / cols device px;
+  //   model  each person as the first model sees them: the model takes the whole frame at its input edge (modelEdge,
+  //          video.json chain[0].size), so a cell of frameW/cols px reaches it at modelEdge * (frameW/cols) / max(frameW, frameH).
+  // faceMin is the page's own smallest face (STAGE_FACE_PX: the size it cuts a face out of a strip at): a person smaller
+  // than that on screen is a crowd, not a face. The model side needs modelEdge / MOSAIC_GRID_MAX px: no denser than the
+  // Stadium's own five-wide grid (mesh-media STAD_COLS) squeezed into one model frame, the scale of a person in a camera
+  // frame shared five ways. Anything unknown (no frame yet, no grid) is not checkable: the picture is not shown clear.
+  const MOSAIC_GRID_MAX = 5;   // = mesh-media STAD_COLS (the Stadium's normal width): see above
+  function mosaicCheckable(o) {
+    o = o || {};
+    const cols = o.cols | 0, fw = +o.frameW || 0, fh = +o.frameH || 0;
+    if (cols < 1 || !(fw > 0) || !(fh > 0) || !(o.modelEdge > 0) || !(o.faceMin > 0)) return false;
+    const shown = ((+o.shownW || 0) * (+o.dpr || 1)) / cols;
+    const model = (o.modelEdge * (fw / cols)) / Math.max(fw, fh);   // a tall grid (rows grow downward) shrinks every cell
+    return shown >= o.faceMin && model >= o.modelEdge / MOSAIC_GRID_MAX;
   }
 
   // ---- live video: the blocker's models (docs: safeguard S6) -----------------------------------
@@ -440,23 +495,46 @@
     } catch (e) { w.close(); throw e; }
   }
 
+  // A HOST'S OWN MODEL RUNNER (opts.backend; the Node Core's js/core/ports/xv.js over its host's runner): it loads each model
+  // by its pin and runs frames, in place of this page's worker. The chain, the lines and every decision stay this one code.
+  //   backend.catalog() -> Promise<video.json>      backend.load(m) -> Promise<{ ms, sha256 }> (m: a chain entry; the host
+  //   fetches m.file and checks every byte against its pin, and says which bytes it loaded)
+  //   backend.run(id, rgba) -> Promise<{ p, ms }>   backend.pixels(src, size) -> Promise<RGBA size x size>   backend.close()
+  // A host that loaded bytes other than the pin is a tampered check, never a pass. There is no GPU tier.
+  function hostWorker(be) {
+    return {
+      loadPinned(m) {
+        return Promise.resolve(be.load(m)).then((t) => {
+          if (!t || t.sha256 !== m.file.sha256) throw new Error('download failed: ' + m.file.name + ' does not match its pin');
+          return { ms: t.ms, loadMs: t.loadMs };
+        });
+      },
+      run(id, rgba) { return Promise.resolve(be.run(id, rgba)); },
+      close() { try { be.close(); } catch (e) {} },
+    };
+  }
   let chainP = null;
   function videoOpen(opts) {
     if (chainP) return chainP;
     opts = opts || {};
-    const why = unsupported();
+    const be = opts.backend || null;
+    const why = be ? '' : videoUnsupported();
     if (why) return Promise.reject(new Error('this device cannot run the video check (' + why + ')'));
-    chainP = (async () => {
-      const [c, cache] = await Promise.all([videoCatalog(opts.catalog), openCache()]);
+    const mine = chainP = (async () => {
+      const [c, cache] = be ? [await be.catalog(), null] : await Promise.all([videoCatalog(opts.catalog), openCache()]);
       const pin0 = pinsFrom(c, opts);
       const pin = (f) => Object.assign(pin0(f), { first: !meter.ready });   // counted in the meter until the first check is ready
       if (!meter.total) meter.total = ['js', 'wasm', 'mjs'].reduce((a, k) => a + (c.runtime[k].bytes || 0), 0) + c.chain.filter((m) => !m.lazy).reduce((a, m) => a + (m.file.bytes || 0), 0);
-      const w = vworker();
+      const w = be ? hostWorker(be) : vworker();
+      // the frame as a model's RGBA input: this page's canvas, or the host's own pixels (a decoded frame of a Node track)
+      const px = be ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
+      const still = be ? (src) => Promise.resolve(src) : snap;
       try {
-        await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
+        if (!be) await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
         const stages = c.chain.map((m) => Object.assign({}, m, { ready: null, ms: 0 }));
         // A model loads on its first use: the later stages of the chain only when a frame first reaches them.
-        const ready = (m) => m.ready || (m.ready = pinnedFile(pin(m.file), cache, pin).then((b) => w.load(m.id, b, m)).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
+        const loadOne = (m) => (be ? w.loadPinned(m) : pinnedFile(pin(m.file), cache, pin).then((b) => w.load(m.id, b, m)));
+        const ready = (m) => m.ready || (m.ready = loadOne(m).then((t) => { m.ms = t.ms; }, (e) => { m.ready = null; throw e; }));
         for (const m of stages) if (!m.lazy) await ready(m);
         meter.ready = true; meter.done = meter.total; note(0);
         // THE TIER (decided once per page, on the first need or at the preload): the GPU model when this device passes its self-test,
@@ -466,7 +544,7 @@
           if (!tierP) {
             tierP = (async () => {
               let g = { ok: false, why: '' };
-              try { g = await openGpuTier(c, pin, cache, opts); } catch (e) { g = { ok: false, why: 'gpu model not downloaded: ' + String((e && e.message) || e).slice(0, 80) }; }
+              try { if (!be) g = await openGpuTier(c, pin, cache, opts); } catch (e) { g = { ok: false, why: 'gpu model not downloaded: ' + String((e && e.message) || e).slice(0, 80) }; }
               if (g.ok) return { kind: 'gpu', m: g.m, w: g.w, ms: g.ms, why: '' };
               await ready(stages[1]);
               return { kind: 'wasm', m: stages[1], w, ms: stages[1].ms, why: g.why };
@@ -478,22 +556,22 @@
         // The confirming look on one still: { v, m } (m: the model's catalog entry, line and fit included).
         const second = async (bmp) => {
           const t = await tier();
-          const r = await t.w.run(t.m.id, vpixels(bmp, t.m.size));
+          const r = await t.w.run(t.m.id, await px(bmp, t.m.size));
           return { v: posScore(r.p, t.m), m: t.m, tier: t.kind };
         };
         const release = (bmp, src) => { if (bmp !== src && bmp && bmp.close) try { bmp.close(); } catch (e) {} };
         return {
-          rule: RULE, backend: 'wasm', stages,
+          rule: RULE, backend: be ? 'host' : 'wasm', stages,
           // onFirst(v0): called the moment the first (fast) model has scored the frame, before the slower one runs, so a
           // suspect picture can be hidden at once (the asymmetric trip, FASTTRIP). first(src): the first model alone.
           frame(src, onFirst) {
             const t0 = performance.now();
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               const s = [];
               try {
                 const m0 = stages[0];
                 await ready(m0);
-                const v0 = posScore((await w.run(m0.id, vpixels(bmp, m0.size))).p, m0);
+                const v0 = posScore((await w.run(m0.id, await px(bmp, m0.size))).p, m0);
                 s.push(Math.round(v0 * 1e4) / 1e4);
                 if (onFirst) { try { onFirst(v0, m0); } catch (e) {} }
                 if (v0 < m0.line) return { hit: false, s, ms: Math.round(performance.now() - t0) };
@@ -505,10 +583,10 @@
           },
           first(src) {
             const t0 = performance.now(), m = stages[0];
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               try {
                 await ready(m);
-                const v = posScore((await w.run(m.id, vpixels(bmp, m.size))).p, m);
+                const v = posScore((await w.run(m.id, await px(bmp, m.size))).p, m);
                 return { v, suspect: v >= (m.suspect == null ? m.line : m.suspect), warm: v >= m.line, ms: Math.round(performance.now() - t0) };
               } finally { release(bmp, src); }
             });
@@ -516,7 +594,7 @@
           // The confirming model alone on one picture: { v, line, hit, ms, fuse, tier }. fuse = the tier's keep/lift fit (a, b, c, g).
           confirm(src) {
             const t0 = performance.now();
-            return snap(src).then(async (bmp) => {
+            return still(src).then(async (bmp) => {
               try {
                 const r = await second(bmp), line = r.m.confirm == null ? r.m.line : r.m.confirm;
                 return { v: r.v, line, hit: r.v >= line, ms: Math.round(performance.now() - t0), fuse: r.m.fuse, tier: r.tier };
@@ -535,12 +613,43 @@
           tier: () => tier().then((t) => ({ kind: t.kind, id: t.m.id, ms: t.ms, why: t.why })),
           suspectLine: stages[0].suspect == null ? stages[0].line : stages[0].suspect,
           warmLine: stages[0].line,
-          close() { w.close(); if (tierP) tierP.then((t) => { if (t.kind === 'gpu') t.w.close(); }, () => {}); chainP = null; },
+          close() { w.close(); if (tierP) tierP.then((t) => { if (t.kind === 'gpu') t.w.close(); }, () => {}); if (chainP === mine) chainP = null; },
         };
       } catch (e) { w.close(); throw e; }
     })();
-    chainP.catch(() => { chainP = null; });
-    return chainP;
+    mine.catch(() => { if (chainP === mine) chainP = null; });
+    return mine;
+  }
+  // UNLOAD (XVLAZY, Nathan 2026-12-05: "not load the explicit check unless/until it needs it"): the runtime, its WebAssembly
+  // memories and every model session go with their workers. The page calls it when no check has been required here for
+  // XV_UNLOAD_MS (the core decides); the next need loads again from the kept copy in Cache Storage. A load still under way
+  // is closed when it lands. Safe to call with nothing loaded.
+  function videoUnload() {
+    const p = chainP;
+    if (!p) return false;
+    chainP = null;
+    meter.ready = false; meter.done = 0; urgent = false;
+    p.then((e) => e.close(), () => {});
+    return true;
+  }
+  // WARM (XVLAZY): the files only, into Cache Storage, at low priority; nothing is started (no worker, no runtime, no
+  // memory held after the download). A file already kept is not read again. Pages that host no meeting call this
+  // (js/xv-preload.js), so a room later loads from this device. Resolves { ms, err, got } and never throws.
+  function videoWarm(opts) {
+    const t0 = performance.now();
+    if (videoUnsupported()) return Promise.resolve({ ms: 0, err: 'unsupported', got: 0 });
+    let got = 0;
+    return Promise.all([videoCatalog(opts && opts.catalog), openCache()]).then(async ([c, cache]) => {
+      const pin = pinsFrom(c, opts);
+      const kept = (f) => cache ? cache.match(f.url).then((h) => !!h && h.headers.get('x-gifos-sha256') === f.sha256, () => false) : Promise.resolve(false);
+      const one = async (f) => { if (await kept(f)) return; await pinned(f, cache); got++; };
+      const files = ['js', 'wasm', 'mjs'].map((k) => c.runtime[k]).concat(c.chain.map((m) => m.file));
+      for (const f of files) {
+        if (f.parts) { for (let i = 0; i < f.parts.length; i++) await one(pin(Object.assign({ name: f.name + '.part' + i }, f.parts[i]))); }
+        else await one(pin(f));
+      }
+      return { ms: Math.round(performance.now() - t0), err: '', got };
+    }).catch((e) => ({ ms: Math.round(performance.now() - t0), err: String((e && e.message) || e), got }));
   }
 
   // ---- the blocker's loop ---------------------------------------------------------------------------
@@ -558,8 +667,13 @@
     const g = fuse.g === 'logit' ? Math.log(Math.min(1 - 1e-4, Math.max(1e-4, f)) / (1 - Math.min(1 - 1e-4, Math.max(1e-4, f)))) : Math.log10(f + T.XV_FUSE_F_EPS);
     return fuse.a * Math.log(p / (1 - p)) + fuse.b * g + fuse.c + shift;
   }
+  // NO LOOP, NO CHECK (XVLAZY): a page runs a loop only while a check is required there. XV_UNLOAD_MS after the last loop
+  // stops (none started meanwhile) the loaded check goes: runtime, WebAssembly memories, models.
+  let loops = 0, idleUnload = null;
   function watch(opts) {
     const T = Object.assign({}, (root.GifOS && root.GifOS.timings) || {}, opts.timings || {});
+    loops++;
+    if (idleUnload) { clearTimeout(idleUnload); idleUnload = null; }
     const mobile = opts.mobile != null ? !!opts.mobile : mobileUa();
     const duty = (mobile ? T.XV_DUTY_PHONE_PCT : T.XV_DUTY_DESK_PCT) / 100;
     const fduty = (mobile ? T.XV_FIRST_DUTY_PHONE_PCT : T.XV_FIRST_DUTY_DESK_PCT) / 100;
@@ -568,7 +682,28 @@
     const gate = opts.gate !== false;   // a picture new to this page is held back until its first look passes (FASTTRIP 4)
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
+    let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
     let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0;
+    // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
+    // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
+    // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
+    // match its pin), 'run' (the check threw on a picture), 'stall' (one look took longer than XV_STALL_MS). Each edge goes
+    // to opts.onAble(why): the page holds every picture it must check blurred until a look works again. An error is
+    // never a pass.
+    let cant = null, busyAt = 0;
+    const onAble = typeof opts.onAble === 'function' ? opts.onAble : null;
+    function able(why) {
+      if (cant === why) return;
+      cant = why;
+      log(why ? 'xv cannot check (' + why + ')' : 'xv can check');
+      if (onAble) { try { onAble(why); } catch (e) {} }
+    }
+    function failKind(m, opening) {
+      if (/does not match its pin|do not add up/.test(m)) return 'tamper';
+      if (/cannot run the video check/.test(m)) return 'engine';
+      if (/download failed|failed to fetch|networkerror|load failed|network/i.test(m)) return 'load';
+      return opening ? 'engine' : 'run';
+    }
     const now = () => Date.now();
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // r.tripped: the chain confirmed (two hits of three frames). r.sus: ONE frame passed the first model's suspect line:
@@ -706,15 +841,26 @@
           const el = elOf(src);
           if (!ready(el)) continue;
           const r = rec(src.id), t = now();
+          r.el = el;
           if (r.fresh) {
             r.fresh = false;
-            if (gate && !r.kind) { r.pend = true; r.pendAt = t; emit(src.id, r, 'new'); }   // held while the models still download too (the tile says how far along)
+            // Held while the models still download too (the tile says how far along). A slow source (a mosaic) is never held
+            // once the check is loaded (a light look), but while it is still loading nothing has looked at all: held too (XVLAZY,
+            // fail closed: the check loads only when required, so a required picture can meet a cold check).
+            if (gate && !r.kind && (!src.slow || !(eng || opts.engine || meter.ready))) { r.pend = true; r.pendAt = t; emit(src.id, r, 'new'); }
             r.changed = true; kick = true;
           }
           const l = luma(el);
           if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
           if (r.pend && eng && t - Math.max(r.pendAt, engAt) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // the cap counts from when the check could first look
+        }
+        // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
+        // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
+        if (busy && busyAt && !(root.document && root.document.hidden)) {
+          const t = now();
+          if (!eng) { if (t - Math.max(busyAt, meter.at) > T.XV_STALL_MS) able('load'); }
+          else if (t - busyAt > T.XV_STALL_MS) able('stall');
         }
       } catch (e) {}
       if (kick && !busy && eng) { if (timer) clearTimeout(timer); timer = setTimeout(tick); }
@@ -786,10 +932,14 @@
         if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
+        // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
+        // held back as new (no blur while it waits), never chased by a change burst, and looked at no more often than the loop's
+        // longest regular gap, unless it is hot (a suspect or a trip, which needs its looks to decide or lift).
+        if (src.slow && !hot && r.at && t - r.at < (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS)) continue;
         let cls = 3, k = r.at, job = 'frame';
         if (r.pend && !r.sus && !r.tripped) { cls = 0; k = r.pendAt; job = 'burst'; }
         else if (hot || t - r.at >= due) cls = 1;
-        else if (r.changed) { cls = 2; job = 'burst'; }
+        else if (r.changed && !src.slow) { cls = 2; job = 'burst'; }
         if (cls < bc || (cls === bc && k < bk)) { bc = cls; bk = k; best = { src, el, r, job }; }
       }
       return best;
@@ -797,12 +947,19 @@
     async function tick() {
       timer = null;
       if (stopped || busy) return;
-      busy = true;
+      busy = true; busyAt = now();
       let wait = T.XV_FIRST_GAP_MIN_MS;
       try {
         const a = list();
+        if (a.length) lastSrcAt = now();
+        else if ((eng || chainP) && !opts.engine && T.XV_UNLOAD_MS > 0 && now() - (lastSrcAt || engAt) >= T.XV_UNLOAD_MS) {
+          // NOTHING TO CHECK for XV_UNLOAD_MS (a seat whose check is required but that shows and sends no picture, e.g. a bot
+          // with its camera off): the check goes; the next picture loads it again and is held until its first look.
+          eng = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
+        }
         if (a.length) {
-          if (!eng) { eng = await open(); err = ''; engAt = now(); }
+          if (!eng) { eng = await open(); err = ''; engAt = now(); busyAt = engAt; }
+          if (!preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           const p = pick(a);
           if (p && p.job === 'confirm') await confirmJob(p.src, p.el, p.r);
           else if (p && p.job === 'burst') await burstJob(p.src, p.el, p.r);
@@ -820,6 +977,7 @@
             else avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms;
             feed(p.src.id, p.r, res, 'chain');
           }
+          if (p && !stopped) able('');   // a look worked: this device can check
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.changed || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
@@ -832,6 +990,7 @@
           // or every other picture would wait XV_RETRY_MS (30 s) for its check behind it.
           wait = T.XV_FIRST_GAP_MIN_MS;
         } else {
+          able(failKind(err, !eng));   // first: every picture this page must check is held before any first-look hold ends
           eng = null;
           for (const [id, r] of recs) if (r.pend) { r.pend = false; emit(id, r, 'error'); }
           wait = T.XV_RETRY_MS;
@@ -843,30 +1002,41 @@
     }
     // poke(): something changed (a picture started being shown clear): look now rather than at the end of the gap.
     function poke() { if (stopped || busy || !timer || !(gap > T.XV_FIRST_GAP_MIN_MS)) return; clearTimeout(timer); timer = setTimeout(tick); }
-    // PRELOAD: the blocker is on for this room (the page starts a watch only then), so load both models in idle time, before
-    // any picture is clear; never blocks the join. The first model comes first, then the confirming one.
-    if (opts.preload !== false) {
-      const idle = (f) => (typeof root.requestIdleCallback === 'function' ? root.requestIdleCallback(f, { timeout: 5000 }) : setTimeout(f, T.XV_PRELOAD_IDLE_MS));
-      idle(async () => {
+    // PRELOAD (XVLAZY): nothing loads when the loop starts. The first picture there is to check opens the check (that picture
+    // is held until its first look) and readies the confirming model beside it, so a suspect picture's second look costs
+    // inference only.
+    function preloadNow(e) {
+      const t0 = performance.now();
+      e.preload().then((r) => {
         if (stopped) return;
-        try {
-          const t0 = performance.now();
-          const e = await open();
-          if (stopped || typeof e.preload !== 'function') return;
-          const r = await e.preload();
-          if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
-          log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
-        } catch (e) { log('xv preload skipped ' + String((e && e.message) || e).slice(0, 100)); }
-      });
+        if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
+        log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
+      }, (x) => log('xv preload skipped ' + String((x && x.message) || x).slice(0, 100)));
     }
     timer = setTimeout(tick, T.XV_FIRST_GAP_MIN_MS);   // the first look soon after the loop starts
     senseTimer = setTimeout(sense);
     return {
       poke,
       tripped: (id) => { const r = recs.get(id); return !!(r && r.kind); },
+      // lookOf(el): the state of the picture shown by element el: null (this loop has not seen it: never looked at), 'checking' (its first
+      // look is pending), 'unsafe' (held), '' (looked at, clear). A copy that leaves the page (an agent's video.in) goes clear
+      // only on ''.
+      lookOf(el) {
+        if (!el) return null;
+        for (const r of recs.values()) if (r.el === el) return r.fresh ? null : r.kind ? r.kind : (r.pend || !r.at) ? 'checking' : '';
+        return null;
+      },
+      able: () => cant,
       state() { const o = {}; for (const [id, r] of recs) o[id] = { tripped: r.tripped, sus: r.sus, kind: r.kind, n: r.n, hits: r.hits, s: r.s, run: r.t.state().run }; return o; },
-      stats() { return { frames, bursts, avgMs: Math.round(avg), avgFirstMs: Math.round(avgF), gapMs: Math.round(gap), duty, fduty, mobile, tier: tierNow, err, rule: RULE }; },
+      stats() { return { frames, bursts, avgMs: Math.round(avg), avgFirstMs: Math.round(avgF), gapMs: Math.round(gap), duty, fduty, mobile, tier: tierNow, err, cant, rule: RULE }; },
       stop() {
+        if (!stopped) {
+          loops--;
+          if (!loops && T.XV_UNLOAD_MS > 0) {
+            if (idleUnload) clearTimeout(idleUnload);
+            idleUnload = setTimeout(() => { idleUnload = null; if (!loops && videoUnload()) log('xv unload (no check required)'); }, T.XV_UNLOAD_MS);
+          }
+        }
         stopped = true;
         if (timer) clearTimeout(timer);
         if (senseTimer) clearTimeout(senseTimer);
@@ -986,9 +1156,10 @@
   const guard = { opts: undefined /* tools only: { base } for a local model host */, check: guardCheck, refusal, blurredUrl, words: say, uploadWarning, FRAMES: GUARD_FRAMES, HITS: GUARD_HITS,
     seen: (h) => verdicts.get(h), _verdicts: verdicts, isMedia: (m) => isPictureMime(m) || isVideoMime(m) };
 
-  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, _score: score,
+  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
     video: {
-      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa,
+      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
+      unload: videoUnload, warm: videoWarm, loaded: () => !!chainP,
       // Download progress of what the first check needs: { pct (0-100, or null until the catalog is known), ready }.
       progress: () => ({ pct: meter.ready ? 100 : meter.total ? Math.min(99, Math.floor((100 * meter.done) / meter.total)) : null, ready: meter.ready }),
       onProgress: (f) => { meter.fns.add(f); return () => meter.fns.delete(f); },
