@@ -175,7 +175,7 @@ function nodeMediaFiles(files) {
   if (m.video) out.push(m.video);
   if (m.h264) out.push(m.h264);
   // the explicit-content check (NODEXV): its port (this realm), the shared check library (the participant's) and its pinned catalog
-  for (const k of ['xv', 'xvLib', 'xvCatalog']) if (m[k]) out.push(m[k]);
+  for (const k of ['xv', 'xvLib', 'xvCatalog', 'xvCheck']) if (m[k]) out.push(m[k]);
   return out;
 }
 // The fold library (files.json "media", mesh-media.js only). The browser plane stays out of this host. A web site
@@ -636,7 +636,7 @@ function createMeeting(opts) {
   const run = files.core.concat(files.apps || []);
   // THE EXPLICIT-CONTENT CHECK'S LIBRARY (files.json "nodeMedia".xvLib, js/gifos-explicit.js): the page's own rules, tracker
   // and loop, run before the plane, so a seat with no model runner still reads the same where-required rules and fails closed.
-  if (media) { const fold = foldLib(files); if (fold) run.push(fold); if (nm.xvLib) run.push(nm.xvLib); run.push(nm.plane); }
+  if (media) { const fold = foldLib(files); if (fold) run.push(fold); if (nm.xvLib) run.push(nm.xvLib); if (nm.xvCheck) run.push(nm.xvCheck); run.push(nm.plane); }
   // GifOS.host: the host's facts the meeting asks about, there before the scripts run (a library that has page parts,
   // such as js/meet-subs.js, reads page: false at load and leaves them off). A host with no screen is never a hidden
   // tab (the core's background-tab paths are for a browser that hides the page).
