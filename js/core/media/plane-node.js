@@ -1427,6 +1427,10 @@
     // THE RELOAD a page makes for an update or after a freeze (the browser plane saves a recording first; this plane records
     // nothing): the host's one reload (js/core/node.js RELOAD).
     def('resumeReload', (why, detail) => GifOS.host.reload(why || 'resume', detail));
+    // A SONG ENDS WITH THE STAGE: any path off the Stage ends my song, as the browser plane's endSongOnStepDown does (the
+    // flag used to stay gossiped, so the next step-up restarted the song). myStatus.sing is all the song state a Node seat
+    // holds (it joins no unison grid); the core repaints the song reactions when this answers true.
+    def('endSongOnStepDown', () => { if (!C.myStatus.sing) return false; C.myStatus.sing = 0; return true; });
     // NO RECORDER: a broadcast host's page keeps a copy of its service (the core's bcKeepService asks which sources a
     // recording would hold). This plane records nothing, so no source is ever in scope and no recording starts.
     def('recScopeSources', () => ({ stage: [], rows: [], room: [] }));
