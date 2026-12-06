@@ -74,6 +74,7 @@
     L30_DISC_DEAD: 170,   // C++: mesh.cpp:L30_DISC_DEAD  (LAW_L30_DISC_DEAD)
     L30_SILENT: 24,   // C++: mesh.cpp:L30_SILENT  (LAW_L30_SILENT)
     L30_FRESH: 12,   // C++: mesh.cpp:L30_FRESH  (LAW_L30_FRESH)
+    BYE_PRE_T: 22,   // C++: mesh.cpp:BYE_PRE_T  (LAW_BYE_PRE_T)
     MEMBER_LIVE_T: 28,   // C++: mesh.cpp:MEMBER_LIVE_T  (LAW_MEMBER_LIVE_T)
     L30_BEAT: 4,   // C++: mesh.cpp:L30_BEAT  (LAW_L30_BEAT)
     L30_ENTER: 64,   // C++: mesh.cpp:L30_ENTER  (LAW_L30_ENTER)

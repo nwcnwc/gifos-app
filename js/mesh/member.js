@@ -28,6 +28,23 @@
     // C++: mesh_member.inc:Seat::heardFab
     heardFab(x) { if (this.dead) return; this.mHeardNote(x); },
 
+    // C++: mesh_member.inc:Seat::mByeAnswered
+    // M.2.1 a goodbye is its author's word at the instant it SIGNED it. A signed goodbye or reload mark about x that reaches me (first-hand,
+    // held by a wire, or relayed) when I already hold a NEWER stay of x is answered: no word about x stands at my seat and I heard x first-hand (M.1, before this frame) later than
+    // the stamp on my clock + BYE_PRE_T + NET_SKEW, or x's own report for its cell of my view was written (x's clock) later than the stamp +
+    // BYE_PRE_T + NET_SKEW. An answered goodbye is no goodbye: no member word, no cell verdict, no L13 or dial mark, no relay.
+    mByeAnswered(m) {
+      const x = m.id; if (x < 0 || x === this.id || !m.sig || m.mv || m.mvd || !(m.rel || m.bye) || !this.hasCoord || this.state !== 3) return false;
+      if (!this.provenEv(m, x)) return false;
+      let k = 0, inn = false; for (const [ck, v] of this.occ) if (v === x) { k = ck; inn = true; break; }
+      const pre = K.BYE_PRE_T + this.w.lv.NET_SKEW; let by = -1, how = '';
+      if (by < 0 && m.sigL >= 0 && !this.mWhy.has(x)) { const h = this.mHeard.get(x); if (h !== undefined && h > m.sigL + pre) { by = h; how = 'heard'; } }
+      if (by < 0 && inn && m.sigAt >= 0) { const fr = this.mFoldAt(x, k); if (fr.ok && fr.aa > m.sigAt + pre) { by = fr.fa; how = 'report'; } }
+      if (by < 0) return false;
+      this.trace('BYE-ANSWERED', this.id, this.coord, 'x=%d by=%s stamp=%d at=%lld rel=%d', x, how, m.sigL >= 0 ? m.sigL : m.sigAt, by, m.rel ? 1 : 0);
+      return true;
+    },
+
     // C++: mesh_member.inc:Seat::saidFab
     // M.7 the Fabric's words. w is the member word itself (MW_BYE, MW_REFUSE, MW_VIEW); any other value says nothing.
     saidFab(x, w) {

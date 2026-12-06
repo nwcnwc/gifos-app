@@ -22,3 +22,11 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+
+# A meeting page joins through the standard relay: open its connection (DNS, TLS) while the page loads.
+/meet
+  Link: <https://relay.gifos.app>; rel=preconnect
+/meet.html
+  Link: <https://relay.gifos.app>; rel=preconnect
+/meet/*
+  Link: <https://relay.gifos.app>; rel=preconnect
