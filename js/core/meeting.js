@@ -3944,7 +3944,10 @@
     // action moves the room to the live release. (A room born from a solo app
     // by Invite keeps the entry's answer: its address is still #id=.)
     const ENTRY_IS_ROOM = !ROOM.solo;
-    if (window.GifOS && GifOS.update) GifOS.update.watch({ delay: 1000, every: ENTRY_IS_ROOM && GifOS.timings ? GifOS.timings.UPDATE_CHECK_MEETING_MS : undefined, room: () => ENTRY_IS_ROOM, reload: (t) => (0, /*()*/__V.updateReload)(t), hold: () => updateHold() });
+    // THE MOVE is the core's on every host: the resume note (updating), the view's words and address, then the media
+    // plane's reload (a recording saved first; GifOS.host.reload('update') at its end). A host with no page reloads the
+    // same way: the Node host fetches the signed live core and the seat comes back in place (js/core/node.js RELOAD).
+    if (window.GifOS && GifOS.update) GifOS.update.watch({ delay: 1000, every: ENTRY_IS_ROOM && GifOS.timings ? GifOS.timings.UPDATE_CHECK_MEETING_MS : undefined, room: () => ENTRY_IS_ROOM, reload: (t) => { updating(t); (0, /*()*/__V.updateReload)(t); (0, /*()*/__M.resumeReload)('update', t); }, hold: () => updateHold() });
     // A MEETING THAT MUST NOT BE INTERRUPTED: no release moves it by itself.
     // That is a broadcast host on the air, or any meeting running on a paid
     // plan (this page holds its subscription's meeting ticket, or the room
@@ -12320,11 +12323,12 @@
       // the seat coming back waits out the crash path's reclaim wait (10 s).
       sendMeshLeave({ type: 'pagehide', back: true });
       sayState('passwordChanged');
-      location.reload();
+      doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
+      GifOS.host.reload('password-changed');
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
-    let pwBootNoteRead = false, pwBootNoteVal = null;
+    let pwBootNoteRead = false, pwBootNoteVal = null, doorLeft = '';
     function pwBootNote() {
       if (!pwBootNoteRead) {
         pwBootNoteRead = true;
@@ -13789,7 +13793,13 @@
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
         onRejected: (code) => {
           const no = relayRefusalOf(code);   // 4010/4013/4014: this page is older than the relay admits; 4011: this room has me on another device
-          if (no) { setStatus(no.words, 0, 'stop'); return; }   // the line and the veil keep saying it (relaySaidNo): no wait is on
+          if (no) {
+            setStatus(no.words, 0, 'stop');   // the line and the veil keep saying it (relaySaidNo): no wait is on
+            // TOO OLD (4010/4013/4014): a page asks its person to tap Update GifOS. A host with no page has no person to
+            // ask: it takes the tap (the Node host fetches the signed live core and comes back in this meeting).
+            if (GifOS.host.page === false && GifOS.update && GifOS.update.refusedTooOld(no)) GifOS.host.reload('too-old');
+            return;
+          }
           if (code !== 4007) return;
           bannedOut = true;
           (0, /*()*/__M.quietAtDoor)();
@@ -23096,7 +23106,8 @@
         : location.origin + MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V, rest: { relay } });
       if (postToChat && peers.size > 0) await postMoveNotice(newLink);
       location.replace(MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V }));
-      location.reload(); // load the new admin room fresh — I arrive as its admin
+      doorLeft = 'admin-room';   // this seat leaves the room it was in
+      GifOS.host.reload('admin-room'); // load the new admin room fresh — I arrive as its admin
     }
 
     // The viewer link only. A password, if the room has one, stays out of the
@@ -23191,7 +23202,7 @@
     }
     window.addEventListener('pagehide', pageHideLeaves);
     // bfcache resume after a pagehide: we already gave up our seat — rejoin fresh.
-    window.addEventListener('pageshow', (e) => { if (e.persisted && leftMesh) location.reload(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && leftMesh) GifOS.host.reload('bfcache'); });
     // THE LEAVE BUTTON (2026-10-02). A meeting had no way out but the tab's
     // close box; "how do I sign off?" went round the room. Leaving is the same
     // instant goodbye an unload sends, done on purpose: share and captions
@@ -24709,7 +24720,7 @@
       } catch (e) { agenda = null; }
       let app = null;
       for (const p of people) { const st = p.me ? myStatus : statusOf.get(p.id); if (st && st.app && st.app.name) { app = { running: { id: p.id, name: String(st.app.name) }, room: null }; break; } }
-      const left = bannedOut ? 'removed' : leftDialogUp() ? 'manual' : '';
+      const left = bannedOut ? 'removed' : doorLeft || (leftDialogUp() ? 'manual' : '');
       return {
         me: Object.assign({}, mine, { hand: !!myStatus.hand, camera: !myStatus.camOff, muted: !!myStatus.muted }),
         room: { id: room ? String(room) : '', kind: hasAdminRoom() ? 'admin' : 'open', locked: !!roomPw, aiNotes: aiNotesSetting() },
