@@ -5192,7 +5192,7 @@
     }
     function xvState() { return xvWatch ? { stats: xvWatch.stats(), pics: xvWatch.state(), able: xvWatch.able() } : null; }
     // What this page's check says of the picture an element shows: null (not looked at), 'checking', 'unsafe', '' (clear).
-    function xvElHeld(el) { return xvWatch && typeof xvWatch.heldEl === 'function' ? xvWatch.heldEl(el) : null; }
+    function xvElHeld(el) { return xvWatch && typeof xvWatch.lookOf === 'function' ? xvWatch.lookOf(el) : null; }
     function paintStageStrip(stream) {
       if (qaStageSt) stream = qaStageSt;
       let el = __V.stagefeedEl.querySelector('[data-row="sgs"]');
@@ -10155,7 +10155,7 @@
       __V.keysModal.style.display = 'flex';
       queueMicrotask(__V.syncModalFocus);
     }
-    yield 3389;
+    yield 3390;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);

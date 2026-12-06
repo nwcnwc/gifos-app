@@ -990,10 +990,10 @@
     return {
       poke,
       tripped: (id) => { const r = recs.get(id); return !!(r && r.kind); },
-      // The state of the picture shown by element el: null (this loop has not seen it: never looked at), 'checking' (its first
+      // lookOf(el): the state of the picture shown by element el: null (this loop has not seen it: never looked at), 'checking' (its first
       // look is pending), 'unsafe' (held), '' (looked at, clear). A copy that leaves the page (an agent's video.in) goes clear
       // only on ''.
-      heldEl(el) {
+      lookOf(el) {
         if (!el) return null;
         for (const r of recs.values()) if (r.el === el) return r.fresh ? null : r.kind ? r.kind : (r.pend || !r.at) ? 'checking' : '';
         return null;
