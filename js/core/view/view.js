@@ -1997,16 +1997,16 @@
       if (left <= 0) (0, /*()*/__C.closeRoomNoHost)();
     }
     yield 451;
+    // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
+    // the address the page comes back at.
     function updateReload(target) {
       target = target || {};
-      __C.act.updating(target);   // a reload for an update: the core keeps this seat's resume note and writes it
       try { (0, /*()*/__M.stashRecoverMedia)(); } catch (e) {}
       // The update is a wait like any join: its steps carry across the reload (js/meet-progress.js flow 'update').
       let upStep = '';
       try { if (typeof __C.progressStart === 'function' && (0, /*()*/__C.progressStart)('update')) { (0, /*()*/__C.progressTick)(); const w = (0, /*()*/__C.progressWords)(); if (w) upStep = w.head + ' '; } } catch (e) {}
       try { (0, /*()*/__C.setStatus)(upStep + (target.emergency ? 'An important GifOS update is out. ' : '') + 'Updating to GifOS v' + target.latest + ' — you stay in this meeting.', 0, 'note', 'progress'); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
-      (0, /*()*/__M.resumeReload)();
     }
     yield 457;
     document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', (0, /*()*/__C.homeHref)()); });

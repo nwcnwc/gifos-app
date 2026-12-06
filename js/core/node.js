@@ -8,8 +8,12 @@
  * the core's files from the meeting's own site, as a browser loads them; or siteDir(tree)), else appRoot (a site tree on
  * disk), webrtc (the media port, below), storage / session (plain objects backing localStorage / sessionStorage, read
  * at start and written through: the participant's profile), globals (names set on the participant's global before
- * the scripts run, as a page's head script would), log(level, ...args), onClose(context).
- * Returns { context, meeting, agent(), hooks(), standIns(), pageUses(), hostShims(), errors(), close(), kill() }:
+ * the scripts run, as a page's head script would), log(level, ...args), onClose(context), release (the signed core's
+ * build: the release this participant runs, as a page reads it from its /versions/<x>/ address), followReleases (default
+ * true: with no person to read the update bar, the host takes its Update; false: only the meet floor and an emergency
+ * move it), onReload(info) (the host takes the core's one reload, GifOS.host.reload; see RELOAD).
+ * Returns { context, meeting, agent(), hooks(), standIns(), pageUses(), hostShims(), errors(), reloading(), close(), kill() }
+ * (and reloads() when this host does the reloads itself):
  * close() leaves the meeting (its farewell drains first; a promise), kill() vanishes with no goodbye.
  *
  * ONE CONTEXT PER PARTICIPANT. The libraries keep their state on `GifOS`, and `location`, `localStorage` and the
@@ -69,8 +73,8 @@
  *                   the browser plane. Worker is absent here, so that library's clock takes the same interval.
  *   GifOS.host      the host's facts (run.html sets them from its document), set before any script runs: no page
  *                   (page: false, so a library with page parts leaves them off), never a hidden tab, framed by no page,
- *                   always able to hold a meeting, no page scripts to reload (this host loads files.json itself), and no
- *                   screen (a viewport of 0 x 0: nothing is in view).
+ *                   always able to hold a meeting, no page scripts to reload (this host loads files.json itself), no
+ *                   screen (a viewport of 0 x 0: nothing is in view), reload(why, detail) (RELOAD) and followReleases.
  *   GifOS.runtime   the app runtime (js/runtime.js) is a page library. At start the core reads its page-header table
  *                   only to hand the choice to the view; the shim is an empty table, so the (absent) view gets none.
  *   WEBKIT_ENGINE   the page sets it in a head script from navigator.vendor; a Node host is not WebKit: false.
@@ -374,7 +378,7 @@ function debugDisk(dir, fs) {
 
 const debugDiskOf = (dir) => debugDisk(dir, require('fs'));
 
-function createMeeting(opts) {
+function participant(opts) {
   opts = opts || {};
   if (!opts.url) throw new Error('createMeeting: opts.url is the meeting URL');
   const site = opts.site || siteDir(opts.appRoot || require('path').join(HERE, '..', '..'));
@@ -630,6 +634,9 @@ function createMeeting(opts) {
   let audio = null;
   if (media && !(g.MediaStreamTrack && g.RtpPacket)) throw new Error('GifOS core: the media plane needs a webrtc port with RTP tracks (werift)');
   if (opts.globals) for (const k of Object.keys(opts.globals)) g[k] = opts.globals[k];
+  // THE RELEASE this core is (the signed core's build): what a page reads from its /versions/<x>/ address. The update rule
+  // (js/gifos-update.js) compares it with the site's live release and meet floor. None: an edge build, never moved.
+  if (opts.release && /^\d+\.\d+\.\d+(\.\d+)?$/.test(String(opts.release))) g.GIFOS_VERSION = String(opts.release);
   // the core, then the app runtime (files.json "apps": apps' data, signatures and gifos.room, with no app frame).
   // A media participant then gets the fold library and the Node plane. The fold library needs GifOS.timings, which
   // the core has already run. The browser plane is not loaded.
@@ -658,6 +665,11 @@ function createMeeting(opts) {
     scriptOrder: () => [],
     loadScript: () => Promise.resolve(false),
     viewport: () => ({ w: 0, h: 0 }),
+    // THE ONE RELOAD (a page's location.reload): the update, the freeze resume, the door. See RELOAD below.
+    reload: (why, detail) => reloadSeat(why, detail),
+    // No person reads an update bar here: the host takes the bar's Update itself (opts.followReleases false: only the
+    // moves a page makes with no tap, the meet floor and an emergency).
+    followReleases: opts.followReleases !== false,
   } };
   for (const rel of run) {
     current = { src: new URL(rel, location.href).href };
@@ -807,6 +819,29 @@ function createMeeting(opts) {
   }
   const close = () => end(true), kill = () => end(false);
 
+  // RELOAD (GifOS.host.reload(why, detail)): what a page's location.reload() is, for a host with no page. The page unloads
+  // (pagehide: the seat's goodbye keeps the reload mark, so the room holds this person for the return), the core's
+  // listeners run, the farewell drains, and this participant stops. Then opts.onReload({ reason, url, ...detail }) gets the
+  // rest: the same address (location.href, which the core may have moved) loads again, on the same storage and session.
+  // A host with no onReload gets that from createMeeting itself (a new participant, as a browser loads the page again);
+  // the agent SDK takes it to fetch the signed live core first (an update) or to end the seat (the door). The wait covers
+  // the agent's next look at the state too, so a seat sent to the door reports 'left' before it stops.
+  let reloading = null;
+  function reloadSeat(why, detail) {
+    if (closed || ending || reloading) return;
+    reloading = Object.assign({}, detail && typeof detail === 'object' ? detail : {}, { reason: String(why || 'reload'), url: location.href });
+    count('page:location.reload');
+    try { bus.dispatchEvent(new Event('pagehide')); } catch (e) { fail('pagehide', e); }
+    try { if (context.GifOS && context.GifOS.debugLogOut) context.GifOS.debugLogOut(); } catch (e) { fail('debuglog', e); }
+    const T = (context.GifOS && context.GifOS.timings) || {};
+    const wait = Math.max(T.FAREWELL_DRAIN_MS || 0, 3 * (T.AGENT_TICK_MS || 250));
+    const t = setTimeout(() => {
+      stopAll();
+      try { if (typeof opts.onReload === 'function') opts.onReload(reloading); } catch (e) { fail('reload', e); }
+    }, wait);
+    if (t.unref) t.unref();
+  }
+
   return {
     context, meeting, ran,
     agent: () => context.gifosAgent,
@@ -825,8 +860,31 @@ function createMeeting(opts) {
     pageUses: () => Array.from(pageCounts).sort((a, b) => b[1] - a[1]),
     hostShims: () => Array.from(hostCounts).sort((a, b) => b[1] - a[1]),
     errors: () => errors.slice(),
+    reloading: () => reloading,
     close, kill,
   };
+}
+
+// createMeeting(opts): one participant, and its page loads. With opts.onReload the host takes every reload itself (see
+// RELOAD). Without it a reload is a browser's: the same address loads again in a new participant, on the same storage and
+// session, and the handle returned here follows it (context, meeting, agent() are the current page's; reloads() counts).
+function createMeeting(opts) {
+  opts = opts || {};
+  if (typeof opts.onReload === 'function') return participant(opts);
+  const o = Object.assign({}, opts, { storage: opts.storage || {}, session: opts.session || {} });
+  let cur = null, reloads = 0, gone = false;
+  const boot = (url) => {
+    cur = participant(Object.assign({}, o, { url, onReload: (info) => { if (gone) return; reloads++; boot(info.url); } }));
+  };
+  boot(o.url);
+  const h = { reloads: () => reloads };
+  for (const k of Object.keys(cur)) {
+    if (typeof cur[k] === 'function') h[k] = (...a) => cur[k](...a);
+    else Object.defineProperty(h, k, { get: () => cur[k], enumerable: true });
+  }
+  h.close = () => { gone = true; return cur.close(); };
+  h.kill = () => { gone = true; return cur.kill(); };
+  return h;
 }
 
 module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds };

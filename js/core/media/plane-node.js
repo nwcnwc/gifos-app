@@ -1395,6 +1395,28 @@
     }
 
     def('rbStart', rbStart);
+    // SENT TO THE DOOR (a password change, a vote-off, a stale key): the seat goes quiet, as the browser plane's quietAtDoor
+    // does, and nothing comes back on by itself (safety first). The camera LEAVES localStream: werift ignores a track's
+    // `enabled`, so a disabled camera would still send, and one left in place would be live again on the next knock. It
+    // returns only by a new choice (the agent's video.out.open). The agent's voice stops; a microphone is disabled as on a
+    // page (the seat's silent sender stays: a muted seat keeps its audio slot).
+    function quietAtDoor() {
+      C.mediaJoined = false;
+      try { root.sessionStorage.removeItem(C.RECOVER_MEDIA_KEY); } catch (e) {}
+      M.botVoiceTrack = null;
+      const ls = C.localStream;
+      if (ls) {
+        for (const t of ls.getVideoTracks()) { try { ls.removeTrack(t); } catch (e) {} }
+        for (const t of ls.getAudioTracks()) t.enabled = false;
+      }
+      C.myStatus.muted = true;
+      C.myStatus.camOff = true;
+      try { refreshOutbound(); C.broadcastStatus(); } catch (e) {}
+    }
+    def('quietAtDoor', quietAtDoor);
+    // THE RELOAD a page makes for an update or after a freeze (the browser plane saves a recording first; this plane records
+    // nothing): the host's one reload (js/core/node.js RELOAD).
+    def('resumeReload', (why, detail) => GifOS.host.reload(why || 'resume', detail));
     // NO RECORDER: a broadcast host's page keeps a copy of its service (the core's bcKeepService asks which sources a
     // recording would hold). This plane records nothing, so no source is ever in scope and no recording starts.
     def('recScopeSources', () => ({ stage: [], rows: [], room: [] }));
