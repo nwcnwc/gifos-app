@@ -8,6 +8,7 @@
   const GifOS = root.GifOS = root.GifOS || {};
   GifOS.meshLaws = Object.freeze({
     ASK_GAP: 2,                  // A greeter asked again sooner than this (two ticks, under one second) is a burst: the newcomer's second ask waits the long time. A gap of this or more asks again one tick past L7_HOLD.
+    BYE_PRE_T: 22,               // LAW M.2.1: the longest after a goodbye's signing stamp that a frame or a report of the stay it ends can still be written: the page signs its goodbye ahead (PRELEAVE_MS old at most when sent) and a stray frame of the leaver may follow it (BYE_STRAY_MS)
     CHAN_UP: 32,                 // a channel counts as up only while its proof is this fresh
     CHILD_LEDGER_H: 300,         // no child-row ledger this long means an unheard child cell is an echo
     COMPACT_PERIOD: 90,          // Q2: min ticks between one leaf's compaction probes

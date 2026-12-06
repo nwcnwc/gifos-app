@@ -651,6 +651,10 @@
     // frame of its own after that means it did, and the goodbye is dropped; else the goodbye lands and it was a real leave.
     const byeHeld = new Map(), byeArmed = new Map(), byeMark = new Map(), BYE_STRAY_MS = TM.BYE_STRAY_MS;   // leaver's peer id -> timer, when it started
     function byeTrace(e, k, d) { if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + layer.ids.nid(peer) + ',"e":"' + e + '","c":null,"d":"peer=' + String(k).slice(0, 8) + ' ' + d + '"}'); } catch (x) {} } }   // DEBUG
+    // A HELD FRAME KEEPS ITS OWN TIME. The seat reads a frame's sender-clock stamps against the tick it takes the frame (tx, CLOCKS),
+    // so a goodbye handed over after the hold would read as signed a hold later than it was: the seat could not tell a goodbye its
+    // author has since answered by coming back (LAW M.2.1) from a fresh one. tx moves on by the ticks the frame waited here.
+    const heldTx = (o, t0) => { if (o && o.tx >= 0) o.tx += Math.max(0, (penv.world.TICK | 0) - t0); return o; };
     function armBye(k, id, land) {
       clearTimeout(byeHeld.get(k)); byeArmed.set(k, Date.now()); byeTrace('BYE-HOLD', k, '');
       if (opts.onByeHold) { try { opts.onByeHold(k); } catch (e) {} }   // the tile goes now; the cell stays held for the hold
@@ -663,7 +667,7 @@
     }
     // A reload mark with no plain goodbye beside it (a link whose channel was not open yet carried the mark by another way): the verified mark starts the same hold.
     function markBye(f, via, dir, direct) {
-      const k = String(layer.ids.pid(f.id) || via); byeMark.set(k, () => { f.rel = false; penv.frame(f, String(via), dir, direct); });
+      const k = String(layer.ids.pid(f.id) || via), t0 = penv.world.TICK | 0; byeMark.set(k, () => { f.rel = false; penv.frame(heldTx(f, t0), String(via), dir, direct); });
       if (!byeHeld.has(k)) armBye(k, f.id, () => {});
     }
     function holdBye(m, f, via, direct) {
@@ -671,7 +675,8 @@
       if (m.rh && direct === true && f.t === 'LEAVE' && f.bye && !f.rel) {
         // Its channel's close can reach the seat before the mark clears its signature: a close read as hard would heal over the cell. Its own word about its own seat, on its own channel.
         if (raw && layer.ids.pid(f.id) === k && !raw.relMark.has(f.id)) raw.relWord(f.id);   // the seat's reload word at once: the cell is held, the member is gone until it is back (the count drops with the tile)
-        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; ingest(g, via, direct); });
+        const t0 = penv.world.TICK | 0;
+        armBye(k, f.id, () => { const g = Object.assign({}, m); delete g.rh; g.f = heldTx(Object.assign({}, m.f), t0); ingest(g, via, direct); });
         return true;
       }
       // (frames it signed just before the goodbye can land just after it: a page takes longer than this to come back)
