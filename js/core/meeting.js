@@ -11748,7 +11748,8 @@
     // replay: a grant at or below your own epoch is dead on arrival, so
     // nobody can roll a member backwards. The epoch is PERSISTED beside the
     // stored password (loadPw/storePwEpoch), so a reload cannot disarm it.
-    let prevRoomE2E = null,   // exactly ONE previous generation, for stale-neighbour recognition + healing
+    let roomGen = 0,          // counts the room key's changes (rekeyRoom): what a frame was opened under is current only while this has not moved
+        prevRoomE2E = null,   // exactly ONE previous generation, for stale-neighbour recognition + healing
     // §SEAT: WHAT PEOPLE SAY AND SHARE IS SEALED UNDER A KEY ONLY SEATED PAGES HOLD (docs/meet-security.md §SEAT).
     // roomE2E is the DOOR key: the link (and a typed password) derives it, so every page that can knock holds it. It
     // seals the knock itself: the bootstrap, signalling, the seat's own frames, the door's words. Everything else (chat,
@@ -11869,9 +11870,14 @@
       return seatDerived;
     }
     // The room key moved (a password change): every seat key moves with it; one replaced generation still opens.
+    // seatGen: the room key change (roomGen) the seat keys have caught up with: between the two a seat key's "cur" is still of
+    // the generation the room replaced (lag: one key whose derivation failed stays so).
+    let seatGen = 0;
     function seatRekey() {
+      const g = roomGen;
       seatDerived = seatDerived.then(async () => {
-        for (const k of seatKeys.values()) { const nk = await net.deriveSeatKey(room, av, roomPw, k.hex); if (nk) { k.prev = k.cur; k.cur = nk; } }
+        for (const k of seatKeys.values()) { const nk = await net.deriveSeatKey(room, av, roomPw, k.hex); if (nk) { k.prev = k.cur; k.cur = nk; k.lag = false; } else k.lag = true; }
+        seatGen = g;
       }).catch(() => {}).then(seatLanded);
       return seatDerived;
     }
@@ -11916,9 +11922,13 @@
           seatAsk(p, dc);
           return;
         }
-        return net.open(k.cur, env).then((inner) => inner || (k.prev ? net.open(k.prev, env) : null)).then((inner) => {
+        // old: the key the room replaced opened it. Such a frame is read (it crossed the change on its way), and it is no proof its sender holds the room's key as it stands.
+        // The room's key can also move WHILE the frame is being opened (the opening is not instant, the change lands in between):
+        // what opened it was current when the opening began and is replaced when the frame is read. So: the generation at the start, and again at the read.
+        let old = seatGen !== roomGen || !!k.lag; const g0 = roomGen;
+        return net.open(k.cur, env).then((inner) => inner || (k.prev ? net.open(k.prev, env).then((was) => { old = old || !!was; return was; }) : null)).then((inner) => {
           if (inner && inner.k === 'skp') { seatProved(p, dc, inner); return; }
-          if (inner && inner.k) { read(inner); return; }
+          if (inner && inner.k) { read(inner, old || roomGen !== g0); return; }
           if (!again && holdForRekey(() => seatTake(p, dc, env, read, true))) return;   // sealed under the room material my re-key is still deriving
           seatStats.unread++;
         });
@@ -13326,7 +13336,7 @@
       const landed = () => { rekeysPending = Math.max(0, rekeysPending - 1); replayRekeyHeld(); };
       return net.deriveMeetKey(room, av, roomPw).then((k) => {
         try {
-          if (k && roomE2E && k !== roomE2E) { prevRoomE2E = roomE2E; rekeyAt = Date.now(); } // keep ONE generation for stale-neighbour healing (§LOCK)
+          if (k && roomE2E && k !== roomE2E) { prevRoomE2E = roomE2E; rekeyAt = Date.now(); roomGen++; } // keep ONE generation for stale-neighbour healing (§LOCK)
           if (k) { roomE2E = k; seatRekey(); }
           // The WIRE seals with its own captured key (greeter registry blobs,
           // sealed relay fallback) — hand it the new one, or a Section-1 greeter
@@ -14032,18 +14042,18 @@
         // {t:'nosock'} said (a seat that just asked to be dialled is on it).
         // (altPath too: an unanswered offer to the page it replaced rotated this pair onto a sponsor path that cannot reach a seatless returner.)
         if (from) { relayHeardAt.set(from, Date.now()); if (relayHeardAt.size > 2048) relayHeardAt.clear(); relayNoSock.delete(from); relayGone.delete(from); const pf = peers.get(from); if (pf) pf.altPath = false; }
-        const read = (inner) => {
+        const read = (inner, old) => {
           const label = relayFrameAllowed(ty, inner);
           if (!label) { const d = relayFrameLabel(ty, inner); rxStats.relayDropped[d] = (rxStats.relayDropped[d] || 0) + 1; return; }
           rxStats.relayAccepted[label] = (rxStats.relayAccepted[label] || 0) + 1;
-          if (pwNoAny()) pwHeardNow(from);
+          if (pwNoAny() && !old) pwHeardNow(from);   // old: the key I replaced opened it: no proof of the room's key as it stands
           onRelayPeer(from, ty, inner);
         };
-        const take = (held) => rxm(() => net.open(roomE2E, piece).then((inner) => {
+        const take = (held) => rxm(() => { const key0 = roomE2E; return net.open(key0, piece).then((inner) => {
           if (!inner && !held && holdForRekey(take)) return; // sealed under the key my re-key is still deriving (rekeyHeld)
-          if (!inner) return healStaleFrom(from, piece).then((old) => { if (old) read(old); }); // §LOCK: with the pair down, a stale member's frames arrive HERE — the relay path heals too, and reads what a healed member said
-          read(inner);
-        }));
+          if (!inner) return healStaleFrom(from, piece).then((old) => { if (old) read(old, true); }); // §LOCK: with the pair down, a stale member's frames arrive HERE — the relay path heals too, and reads what a healed member said
+          read(inner, roomE2E !== key0);
+        }); });
         take(false);
       }
       else if (m.t === 'greeter-gone') {
@@ -16317,14 +16327,20 @@
       dc.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         m = meshDefrag(m, 'dc|' + p.id); if (!m) return;
-        const read = (inner) => { const dk = rxStats.dcKinds; const kk = String(inner.k).slice(0, 16); dk[kk] = (dk[kk] || 0) + 1; if (pwNoAny()) { pwHeardNow(p.id); pwHeardNow(inner.from); } onDc(p, dc, inner); };
+        // old: a key I replaced opened this frame. A bar is lifted only by a frame the room's key as it stands opened (pwBarred): a barred page goes on sealing under the key it was left with.
+        const read = (inner, old) => { const dk = rxStats.dcKinds; const kk = String(inner.k).slice(0, 16); dk[kk] = (dk[kk] || 0) + 1; if (pwNoAny() && !old) { pwHeardNow(p.id); pwHeardNow(inner.from); }
+          // A BARRED PAGE IS OUT OF THE ROOM NOW. Its pair stays PW_BYE_MS for the order and its goodbye, and for nothing else: whatever else it
+          // says under the key it was left with is not read. Read, its status put its tile back until the pair closed, and a dial it sent
+          // through a neighbour was passed on under the room's key with its name on it, which lifted its bar at the page it dialled.
+          if (pwBarred.has(p.id) && !(inner.k === 'mesh' && meshNode && meshNode.isOwnGoodbye && meshNode.isOwnGoodbye(inner.m, p.id))) { rxStats.barDropped = (rxStats.barDropped || 0) + 1; return; }
+          onDc(p, dc, inner); };
         // §SEAT: a frame under a seat key is read with that key; a frame under the door key is read only if it is a door kind.
         if (typeof m.s === 'string') { seatTake(p, dc, m, read, false); return; }
-        const readDoor = (inner) => { if (seatDoorKind(inner)) read(inner); else seatDoorDrop(inner); };
+        const readDoor = (inner, old) => { if (seatDoorKind(inner)) read(inner, old); else seatDoorDrop(inner); };
         const take = (held) => { const key0 = roomE2E; return rxm(() => net.open(key0, m).then((inner) => {
-          if (inner && inner.k) { p.keyOk = key0; readDoor(inner); return; }   // this channel spoke under the room's key as it stands (doorKids)
+          if (inner && inner.k) { p.keyOk = key0; readDoor(inner, roomE2E !== key0); return; }   // (old: the key moved while this frame was being opened)   // this channel spoke under the room's key as it stands (doorKids)
           if (!inner && !held && holdForRekey(take)) return; // sealed under the key my re-key is still deriving (rekeyHeld)
-          return healStaleFrom(p.id, m, dc, p).then((old) => { if (old && old.k) readDoor(old); }); // §LOCK: a previous-key frame is the staleness signal, and a healed member's frame is read — see healStaleFrom
+          return healStaleFrom(p.id, m, dc, p).then((old) => { if (old && old.k) readDoor(old, true); }); // §LOCK: a previous-key frame is the staleness signal, and a healed member's frame is read — see healStaleFrom
         })); };
         take(false);
       };
