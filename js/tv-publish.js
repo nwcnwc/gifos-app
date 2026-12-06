@@ -220,7 +220,7 @@
 
   // ---- the dialog --------------------------------------------------------------------
   var CSS = '' +
-    '#tv-pub{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px;box-sizing:border-box}' +
+    '#tv-pub{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px;box-sizing:border-box}' +
     '#tv-pub .tvp{background:var(--c-white,#fff);color:var(--c-ink,#111);border-radius:16px;width:100%;max-width:520px;max-height:100%;box-shadow:0 16px 40px rgba(0,0,0,.4);font-size:.95rem}' +
     '#tv-pub header,#tv-pub footer{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 16px;background:inherit}' +
     '#tv-pub header{border-bottom:1px solid rgba(0,0,0,.08)}#tv-pub footer{border-top:1px solid rgba(0,0,0,.08);justify-content:flex-end;flex-wrap:wrap}' +

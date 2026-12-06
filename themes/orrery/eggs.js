@@ -12,7 +12,7 @@ GifOS.addEggs([{
     + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'><style>"
     + "html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#04030a);color:var(--text,#fbf2e4);"
     + "font:14px system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}"
-    + "#wrap{position:fixed;inset:0;display:flex;flex-direction:column}"
+    + "#wrap{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column}"
     + "canvas{flex:1;display:block;width:100%}"
     + ".hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;"
     + "font:600 13px ui-monospace,monospace;text-shadow:0 1px 3px #000;pointer-events:none}"

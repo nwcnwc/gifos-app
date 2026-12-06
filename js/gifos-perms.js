@@ -30,7 +30,7 @@
   var doc = root.document;
 
   var CSS = '' +
-    '.perm-modal{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem}' +
+    '.perm-modal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem}' +
     '.perm-box{background:var(--surface,#14141f);border:1px solid var(--border,#2a2a3f);border-radius:.8rem;padding:1.4rem 1.5rem;max-width:440px;width:100%;max-height:90vh;overflow-y:auto;color:var(--text,#e0e0f0);font:15px system-ui,sans-serif}' +
     '.perm-box h3{margin:0 0 .5rem;font-size:1.1rem}' +
     '.perm-box .lead{color:var(--muted,#b0b0c8);font-size:.88rem;line-height:1.5;margin-bottom:1rem}' +

@@ -656,7 +656,7 @@ IRL.boot(function(){ IRL.init().then(render); render(); }, render);
 
   const TILT_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${STYLE('#e8a33c')}
-  #stage{position:fixed;inset:0;display:none;flex-direction:column;background:#e8a33c;color:#fff;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none}
+  #stage{position:fixed;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;background:#e8a33c;color:#fff;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none}
   #stage.on{display:flex}
   #zoneUp,#zoneDown{flex:1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;opacity:.75}
   #word{font-size:11vw;font-weight:900;padding:2vh 4vw;word-break:break-word}
