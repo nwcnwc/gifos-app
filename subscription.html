@@ -121,8 +121,20 @@
   .body { padding: 0 var(--s-3) var(--s-3); display: grid; gap: 12px; }
   .body h3 { font-size: var(--fs-body); font-weight: 600; }
   .body p { margin: 0; }
-  #pm-restore-confirm, #pm-restore-ask, #pm-signout-ask { display: grid; gap: var(--s-2); }
-  #pm-restore-warn { font-weight: 600; }
+  #pm-restore-ask { display: grid; gap: var(--s-2); }
+  /* The ask-first dialogs (js/dialog.js frames them: the words scroll, the buttons never do): a card over a dimmed
+     page. The safe choice (.keep) is the bright one and has focus; the button that ends something names it (.end). */
+  .dlg-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: var(--s-2); }
+  .dlg-box { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-lg); width: 100%; max-width: 28rem; padding: 20px; gap: var(--s-2); }
+  .dlg-box h2 { font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+  .dlg-box p { color: var(--label); }
+  .dlg-box .dlg-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); border-top: 1px solid var(--line); margin-top: var(--s-2); }
+  .dlg-box .dlg-actions button { flex: 1 1 10rem; }
+  .dlg-box .dlg-actions button.keep { background: var(--text); color: var(--bg); }
+  .dlg-box .dlg-actions button.end { background: var(--chip); color: var(--text); }
+  /* A quiet control that ends something (Turn off auto-renew): set apart at the end of its section, never a filled button. */
+  #pm-pay { margin-top: var(--s-2); padding-top: 12px; border-top: 1px solid var(--line); }
+  button.subtle { background: transparent; border: 1px solid var(--chip); color: var(--label); font-weight: 400; }
 
   /* The purchases table (Receipts): a table on a wide screen, one card per purchase on a phone. */
   table.tx { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
@@ -216,7 +228,7 @@
       <div class="row acts">
         <button type="button" class="go" id="pm-move-go" data-t="subscription.pmMoveGo">Copy my plan to another device</button>
         <button type="button" id="pm-file-get" hidden data-t="subscription.pmFileGet">Download subscription file</button>
-        <button type="button" id="yp-change" hidden data-t="subscription.secCancel">Cancel or change</button>
+        <button type="button" id="yp-change" hidden data-t="subscription.secChange">Change plan or auto-renew</button>
       </div>
       <p class="quiet" id="pm-move-help" data-t="subscription.pmMoveHelp">Your plan works on all your devices, in one meeting at a time.</p>
       <div id="pm-move-live" hidden>
@@ -258,13 +270,6 @@
         <label class="quiet" for="pm-restore-sub" data-t="subscription.pmRestoreSub">Not found? Add the subscription ID from your PayPal email (starts with I-), optional</label>
         <input id="pm-restore-sub" maxlength="44" autocomplete="off" spellcheck="false" placeholder="I-…">
         <div class="row"><button type="button" id="pm-restore" data-t="subscription.pmRestoreGo">Restore with PayPal</button></div>
-        <div id="pm-restore-confirm" hidden>
-          <p id="pm-restore-warn" role="alert" data-t="subscription.pmRestoreWarn">Your plan will stop working on your other devices. To keep it working there, copy your plan from one of them to this device instead (QR code or link).</p>
-          <div class="row">
-            <button type="button" class="go" id="pm-restore-continue" data-t="subscription.pmRestoreContinue">Restore here</button>
-            <button type="button" id="pm-restore-cancel" data-t="subscription.pmRestoreCancel">Cancel</button>
-          </div>
-        </div>
         <div id="pm-restore-ask" hidden>
           <p id="pm-restore-q"></p>
           <p id="pm-restore-lib" hidden data-t="subscription.pmLibWarn">Your library opens only on a device that still has your old plan file or that you copy the plan from.</p>
@@ -293,10 +298,9 @@
     </details>
 
     <details id="sec-cancel" hidden>
-      <summary data-t="subscription.secCancel">Cancel or change</summary>
+      <summary data-t="subscription.secChange">Change plan or auto-renew</summary>
       <div class="body">
-        <div class="row" id="pm-pay" hidden>
-          <button type="button" id="pm-cancel" data-t="subscription.pmCancel">Cancel subscription</button>
+        <div class="row" id="pm-manage-row" hidden>
           <a class="btn" id="pm-manage" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" data-t="subscription.pmManage">Manage at PayPal</a>
         </div>
         <p data-t="subscription.upgradeNow">A bigger plan replaces yours. Its first charge is smaller: we take off a credit for the unused time of your current plan. Every charge after that is the full price.</p>
@@ -304,10 +308,10 @@
         <p data-t="subscription.upgradeRule">A yearly plan can change only to a bigger yearly plan. A monthly plan can change to a bigger monthly or yearly plan.</p>
         <div id="pm-signout-wrap" hidden>
           <button type="button" id="pm-signout" data-t="subscription.pmSignout">Stop my plan on other devices</button>
-          <div id="pm-signout-ask" hidden>
-            <p data-t="subscription.pmSignoutAsk">Stop your plan on every other device? This device keeps the plan. The others stop working until you copy the plan to them again or restore it.</p>
-            <div class="row"><button type="button" class="go" id="pm-signout-yes" data-t="subscription.pmSignoutYes">Stop on other devices</button></div>
-          </div>
+        </div>
+        <!-- Auto-renew: last in the section, apart from the other buttons, and quiet; it asks first (#pm-cancel-ask). -->
+        <div class="row" id="pm-pay" hidden>
+          <button type="button" class="subtle" id="pm-cancel" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
         </div>
       </div>
     </details>
@@ -333,6 +337,40 @@
   </div>
   <p class="quiet" id="legal"></p>
 </div>
+<!-- Every button that ends something paid opens one of these first (js/subscription.js askFirst). Nothing is sent
+     until its named button is pressed; the safe choice has focus, Escape and the backdrop choose it too. The buttons
+     sit in a footer that never scrolls away. -->
+<div class="dlg-backdrop" id="pm-cancel-ask" role="dialog" aria-modal="true" aria-labelledby="pm-cancel-title" aria-describedby="pm-cancel-body" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-cancel-title" data-t="subscription.renewOffTitle">Turn off auto-renew?</h2>
+    <p id="pm-cancel-body"></p>
+    <p id="pm-cancel-paypal" data-t="subscription.renewOffPaypal">PayPal will email you that the merchant cancelled your subscription. That is this step: your plan still runs until the date above.</p>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-cancel-keep" data-t="subscription.keepPlan">Keep my plan</button>
+      <button type="button" class="end" id="pm-cancel-yes" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
+    </div>
+  </div>
+</div>
+<div class="dlg-backdrop" id="pm-restore-confirm" role="dialog" aria-modal="true" aria-labelledby="pm-restore-title" aria-describedby="pm-restore-warn" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-restore-title" data-t="subscription.pmRestoreTitle">Restore your plan here?</h2>
+    <p id="pm-restore-warn" data-t="subscription.pmRestoreWarn">Your plan will stop working on your other devices. To keep it working there, copy your plan from one of them to this device instead (QR code or link).</p>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-restore-keep" data-t="subscription.notNow">Not now</button>
+      <button type="button" class="end" id="pm-restore-continue" data-t="subscription.pmRestoreContinue">Restore here</button>
+    </div>
+  </div>
+</div>
+<div class="dlg-backdrop" id="pm-signout-ask" role="dialog" aria-modal="true" aria-labelledby="pm-signout-title" aria-describedby="pm-signout-body" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-signout-title" data-t="subscription.pmSignout">Stop my plan on other devices</h2>
+    <p id="pm-signout-body" data-t="subscription.pmSignoutAsk">Stop your plan on every other device? This device keeps the plan. The others stop working until you copy the plan to them again or restore it.</p>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-signout-keep" data-t="subscription.notNow">Not now</button>
+      <button type="button" class="end" id="pm-signout-yes" data-t="subscription.pmSignoutYes">Stop on other devices</button>
+    </div>
+  </div>
+</div>
 <script src="js/gifos-i18n.js"></script>
 <script src="js/gifos-gif.js"></script>
 <script src="js/gifos-ed.js"></script>
@@ -347,6 +385,8 @@
 <script src="js/receipt-plan.js"></script>
 <!-- the one link module (js/core/link.js): the Home Screen links (#folder=, #select=) are written with it -->
 <script src="js/core/link.js"></script>
+<!-- the one popup library: the ask-first dialogs get its frame (head, scrolling body, buttons always on screen) -->
+<script src="js/dialog.js"></script>
 <script src="js/subscription.js"></script>
 </body>
 </html>

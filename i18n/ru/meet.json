@@ -1105,6 +1105,8 @@
   "meet.subManage": "Управление подпиской",
   "meet.subRenewsAuto": "Продлевается автоматически.",
   "meet.subStoreManaged": "Эта подписка управляется в приложении GifOS Meet.",
+  "meet.subRenewOff": "Отключить автопродление",
+  "meet.subRenewIsOff": "Автопродление отключено. Тариф работает до {date}. Больше никаких списаний.",
   "meet.subFromBroadcast": "{plan}. На встречах он даёт всё, что даёт «Без ограничений»; его библиотека — в приложении Broadcast.",
   "meet.subManageBroadcast": "Управлять в приложении Broadcast",
   "meet.subThanksApp": "Вы подписаны. Спасибо.",
