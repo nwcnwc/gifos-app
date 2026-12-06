@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.106",
+ "build": "0.9.28.107",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "daf1f9876dbc45c33210f88b59a173cb9b02fcd5ca3acf513046250eefa49da5",
@@ -11,7 +11,7 @@
   "js/core/media/nones.json": "7d2eb896463019791353607f70ee9fd01d0666f2325e4978d5f6c7ebd2da3ae7",
   "js/core/media/plane-node.js": "2fb9ad8d7ae5e43639d1ad2dab1a4e3e58027c9b562342bdc841a3144ec0650b",
   "js/core/media/xvcheck.js": "641e46c4c394c93e840f75cc1f7b995585ab766c5a8f7975ee569dac0555cbfa",
-  "js/core/meeting.js": "c0488c5cc8ac664f134435cba3d7d191c32bded4fdc6866f6faa0515edce6224",
+  "js/core/meeting.js": "485c8074411fccab8bde532fd30b7cef45347feed42ef9f06120794c9c0c7bbe",
   "js/core/node.js": "ca1fdce4031e1b278cc9430bbbd425bd75ecefbf4c6f7ef223d6b4b9eeff6f98",
   "js/core/platform.json": "ff63aab6f5c875f1206fbcfa080d47e7e2af32b636700eb2fe9deb154287a20d",
   "js/core/ports/h264.js": "9cb7f3e1b96a7cf84289727561a48fb0c907a0dc58334487038f2dc5ee569dd4",
@@ -51,7 +51,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "1c0782abcce45b8122833c9c4cf99c4295b9a0a006f9cc290f1c7ef6519fee96",
+  "js/mesh-wire.js": "cde7a48b1636d64aefbbe78fe7237ca7371f20b630df1e5e58f827203e8b3336",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -118,5 +118,5 @@
   "js/safeguard/video.json": "6c5cd6940f6f2f2b5eeb3ba7a808fdc0ff06a400dcb26793a6a928a7f7d4db44",
   "js/timings.js": "34343bcb50bc0d7e2ee5cf2b0112657ec5cffdd7dfd41044bf61b3c47d2adb65"
  },
- "sig": "JEWU24IbWyl8k4KMO81E1y8mtlw8E+ZAb3+hWEU0XTzoXMhwW0X5O5Y52e7os6QJw+K4oxOLSCs0wIKyuw78Aw=="
+ "sig": "vRM4qiB1v+7fRbKAitV2sGutUFRNqd7pasqOPL86E8Cerl9cZCemV3fq9zt1efNPBI50FcVamoJuIqB3VF2/Cw=="
 }

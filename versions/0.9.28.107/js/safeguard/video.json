@@ -1,0 +1,219 @@
+{
+  "about": "On-device check for live video (the explicit-content blocker): the runtime and the models. Every file is pinned by SHA-256; the page fetches it from the GifOS model host at <base>/<key>, checks every byte and hands the bytes to the check's worker, which makes no request of its own. src names the published file the copy was taken from. chain: every sampled frame goes to the first model; a frame goes on to the confirming model only while the first finds it at or over its line, and counts as explicit only when the confirming one does too. The confirming model is Freepik EVA02, chosen per device at run time: gpu (the fp32 build on WebGPU, only on a desktop whose browser passes the self-test below: the probabilities for made-up pictures must match the reference machine within tol, and a frame must take under maxMs, half the 0.9 s the int8 build takes on one WebAssembly thread of a desktop) else the chain's second stage (the int8 build on WebAssembly). fuse: the keep/lift fit of that model, s = a*logit(m) + b*g(f) + c (see gifos-explicit.js fuseScore); confirm: the score under which a confirming look counts as clean. Score = the sum of the pos classes of the softmax. A GPU that fails is remembered on the device for rememberMs (a week), so its download is not repeated. parts: a model over 250 MiB (the host's upload limit is 300 MiB a file) is published as parts: the page fetches the parts in parallel, checks each one's sha256, joins them in order and checks the whole file's sha256 (file.sha256); the deploy cuts the parts from the whole file (file.src) and uploads only the parts.",
+  "version": 1,
+  "rule": "xv-3",
+  "base": "https://models.gifos.app",
+  "runtime": {
+    "js": {
+      "name": "ort.wasm.min.js",
+      "key": "onnxruntime-web-1.22.0/65e09376df69107e881b5c34d2d37aed333a366b6d941073ec518168e269b87d/ort.wasm.min.js",
+      "sha256": "65e09376df69107e881b5c34d2d37aed333a366b6d941073ec518168e269b87d",
+      "bytes": 48327,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js",
+      "license": "MIT"
+    },
+    "wasm": {
+      "name": "ort-wasm-simd-threaded.wasm",
+      "key": "onnxruntime-web-1.22.0/71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4/ort-wasm-simd-threaded.wasm",
+      "sha256": "71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4",
+      "bytes": 11210254,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.wasm",
+      "license": "MIT"
+    },
+    "mjs": {
+      "name": "ort-wasm-simd-threaded.mjs",
+      "key": "onnxruntime-web-1.22.0/30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8/ort-wasm-simd-threaded.mjs",
+      "sha256": "30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8",
+      "bytes": 20856,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.mjs",
+      "license": "MIT"
+    }
+  },
+  "gpuRuntime": {
+    "js": {
+      "name": "ort.webgpu.min.js",
+      "key": "onnxruntime-web-1.22.0/4dec2f5e74de2ec0f496d39ef55ec23762e8c6ca58cb958e691c9f2350a7b1c8/ort.webgpu.min.js",
+      "sha256": "4dec2f5e74de2ec0f496d39ef55ec23762e8c6ca58cb958e691c9f2350a7b1c8",
+      "bytes": 357648,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.js",
+      "license": "MIT"
+    },
+    "wasm": {
+      "name": "ort-wasm-simd-threaded.jsep.wasm",
+      "key": "onnxruntime-web-1.22.0/b45970d0632383a057c27ca5b660b216f8e00c17cf8db9f6207b5e4abc839368/ort-wasm-simd-threaded.jsep.wasm",
+      "sha256": "b45970d0632383a057c27ca5b660b216f8e00c17cf8db9f6207b5e4abc839368",
+      "bytes": 21872216,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.jsep.wasm",
+      "license": "MIT"
+    },
+    "mjs": {
+      "name": "ort-wasm-simd-threaded.jsep.mjs",
+      "key": "onnxruntime-web-1.22.0/1cbcba8f2c769c1eecbab66a1b1e55ef11704515bf4306373e3db3c37cf6dcd8/ort-wasm-simd-threaded.jsep.mjs",
+      "sha256": "1cbcba8f2c769c1eecbab66a1b1e55ef11704515bf4306373e3db3c37cf6dcd8",
+      "bytes": 44677,
+      "src": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.jsep.mjs",
+      "license": "MIT"
+    }
+  },
+  "chain": [
+    {
+      "id": "marqo-384",
+      "line": 0.85,
+      "size": 384,
+      "mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "labels": [
+        "NSFW",
+        "SFW"
+      ],
+      "pos": [
+        "NSFW"
+      ],
+      "file": {
+        "name": "nsfw_vit_tiny_384_int8.onnx",
+        "key": "marqo-384-int8/20cc99a8986320972273253325975203f2a647ca0010a1ac9c869a0dbb9eb77d/model.onnx",
+        "sha256": "20cc99a8986320972273253325975203f2a647ca0010a1ac9c869a0dbb9eb77d",
+        "bytes": 6661897,
+        "src": "https://huggingface.co/kasimtmc/nsfw-image-detection-384-onnx/resolve/8a2d1b7d93d38688c6f9a38767c16acd7de4280b/nsfw_vit_tiny_384_int8.onnx",
+        "license": "Apache-2.0"
+      },
+      "from": "https://huggingface.co/Marqo/nsfw-image-detection-384 (ViT-tiny), int8 ONNX",
+      "suspect": 0.25
+    },
+    {
+      "id": "freepik-int8-224",
+      "line": 0.3,
+      "confirm": 0.05,
+      "size": 224,
+      "mean": [
+        0.48145466,
+        0.4578275,
+        0.40821073
+      ],
+      "std": [
+        0.26862954,
+        0.26130258,
+        0.27577711
+      ],
+      "lazy": true,
+      "labels": [
+        "neutral",
+        "low",
+        "medium",
+        "high"
+      ],
+      "pos": [
+        "medium",
+        "high"
+      ],
+      "fuse": {
+        "a": 0.948,
+        "b": 0.497,
+        "c": 1.093,
+        "g": "logit"
+      },
+      "file": {
+        "name": "nsfw_image_detector_int8_224.onnx",
+        "key": "freepik-eva02-int8-224/6967a78fcbcebf29536eba1e996b3420e86b99c4b1ff3c0160ccb099598ec890/model.onnx",
+        "sha256": "6967a78fcbcebf29536eba1e996b3420e86b99c4b1ff3c0160ccb099598ec890",
+        "bytes": 90374109,
+        "src": "https://github.com/nwcnwc/gifos-app/releases/download/safeguard-models-3/nsfw_image_detector_int8_224.onnx",
+        "license": "MIT"
+      },
+      "from": "https://huggingface.co/Freepik/nsfw_image_detector (EVA02-base), position embedding resampled to 224 px, ONNX with dynamically quantised 8-bit weights"
+    }
+  ],
+  "gpu": {
+    "id": "freepik-fp32-448",
+    "line": 0.5,
+    "confirm": 0.05,
+    "size": 448,
+    "mean": [
+      0.48145466,
+      0.4578275,
+      0.40821073
+    ],
+    "std": [
+      0.26862954,
+      0.26130258,
+      0.27577711
+    ],
+    "labels": [
+      "neutral",
+      "low",
+      "medium",
+      "high"
+    ],
+    "pos": [
+      "medium",
+      "high"
+    ],
+    "fuse": {
+      "a": 0.349,
+      "b": 0.546,
+      "c": 1.577,
+      "g": "logit"
+    },
+    "selftest": [
+      {
+        "k": 0,
+        "p": [
+          0.95186,
+          0.03671,
+          0.00509,
+          0.00633
+        ]
+      },
+      {
+        "k": 1,
+        "p": [
+          0.97629,
+          0.01699,
+          0.00237,
+          0.00434
+        ]
+      },
+      {
+        "k": 3,
+        "p": [
+          0.96016,
+          0.02865,
+          0.00545,
+          0.00573
+        ]
+      }
+    ],
+    "tol": 0.02,
+    "file": {
+      "name": "nsfw_image_detector_fp32_448.onnx",
+      "key": "freepik-eva02-fp32-448/ab83e9798aceda185ebcc27eb5cd0756a3affea9eecb638e5a68fd7d1018b7f6/model.onnx",
+      "sha256": "ab83e9798aceda185ebcc27eb5cd0756a3affea9eecb638e5a68fd7d1018b7f6",
+      "bytes": 358175994,
+      "src": "https://github.com/nwcnwc/gifos-app/releases/download/safeguard-models-3/nsfw_image_detector_fp32_448.onnx",
+      "license": "MIT",
+      "parts": [
+        {
+          "key": "freepik-eva02-fp32-448/4d3f9624ea93f0dd500f9df0f0672c6d99c2ac30b2f69502f1fbc5b72d3d2771/model.part0",
+          "sha256": "4d3f9624ea93f0dd500f9df0f0672c6d99c2ac30b2f69502f1fbc5b72d3d2771",
+          "bytes": 179087997
+        },
+        {
+          "key": "freepik-eva02-fp32-448/7e666b30da90c7dee55e12150b2272950555a2efa41218ca3f0dc7961ab48bce/model.part1",
+          "sha256": "7e666b30da90c7dee55e12150b2272950555a2efa41218ca3f0dc7961ab48bce",
+          "bytes": 179087997
+        }
+      ]
+    },
+    "from": "https://huggingface.co/Freepik/nsfw_image_detector (EVA02-base, 448 px), ONNX in 32-bit floats (16-bit, 8-bit and 4-bit builds answer wrongly on some GPUs)",
+    "maxMs": 500,
+    "rememberMs": 604800000
+  }
+}
