@@ -33,6 +33,7 @@
   "js/mesh/entry.js",
   "js/mesh/farview.js",
   "js/mesh/fhop.js",
+  "js/mesh/stgbeat.js",
   "js/mesh/turn.js",
   "js/mesh/c7proof.js",
   "js/mesh/gapa.js",
