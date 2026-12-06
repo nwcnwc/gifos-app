@@ -167,6 +167,7 @@
     watch(room, v) { openTab(page('broadcast') + '#' + L().hash({ room, v: v || undefined })); },
     goLive() { openTab(page('broadcast')); },
     rooms() { openTab(page('rooms')); },
+    invite() { openTab(page('rooms') + '#invite'); },
     myRoom() { const m = people().mine; if (m) A.room(m.room, m.v); else A.rooms(); },
     // Call: the same hand-off the Rooms app makes. A private room is entered with mic and camera off until it is answered.
     call(p) {
@@ -198,11 +199,11 @@
       '<span class="hv-ring">' + face(p.name) + '<span class="hv-callbadge">' + svg('phone') + '</span></span>' +
       '<span class="hv-person-n">' + esc(p.name) + '</span></button>';
   const addBubble = (label) =>
-    '<button type="button" class="hv-person add" data-act="rooms" title="' + esc(W.addSomeone) + '"><span class="hv-ring"><span class="hv-av ghost">' + svg('plus') + '</span></span><span class="hv-person-n">' + esc(label || W.add) + '</span></button>';
+    '<button type="button" class="hv-person add" data-act="invite" title="' + esc(W.addSomeone) + '"><span class="hv-ring"><span class="hv-av ghost">' + svg('plus') + '</span></span><span class="hv-person-n">' + esc(label || W.add) + '</span></button>';
   const isMissed = (ppl, p) => ppl.missed.some((m) => m.who === p);
   // With nobody yet, the row is one plain invitation instead of a lone empty circle.
   const peopleStrip = (ppl, max) => (ppl.list.length ? ppl.list.slice(0, max).map((p, i) => personBubble(p, i, isMissed(ppl, p))).join('') + addBubble()
-    : '<button type="button" class="hv-invite" data-act="rooms"><span class="hv-av ghost">' + svg('plus') + '</span><span class="hv-row-t"><b>' + esc(W.addPeople) + '</b><span>' + esc(W.addPeopleSub) + '</span></span></button>');
+    : '<button type="button" class="hv-invite" data-act="invite"><span class="hv-av ghost">' + svg('plus') + '</span><span class="hv-row-t"><b>' + esc(W.addPeople) + '</b><span>' + esc(W.addPeopleSub) + '</span></span></button>');
   const peopleRows = (ppl) => (ppl.list.length ? '<div class="hv-rows">' + ppl.list.map((p, i) =>
     '<div class="hv-row person">' + face(p.name) + '<span class="hv-row-t"><b>' + esc(p.name) + (p.ok ? ' <i class="hv-ok" title="' + esc(W.swapped) + '">✓</i>' : '') + '</b><span>' + esc(p.kind === 'p' ? W.privateRoom : W.cardRoom) + (isMissed(ppl, p) ? ' · ' + esc(W.missedCall) : '') + '</span></span>' +
     '<button type="button" class="hv-pill hot" data-act="call:' + i + '">' + svg('phone') + esc(W.call) + '</button></div>').join('') + '</div>' : '<p class="hv-quiet">' + esc(W.noPeople) + '</p>');
@@ -303,7 +304,7 @@
   function peoplePopup() {
     const ppl = people();
     popup(W.people, (body) => {
-      body.innerHTML = peopleRows(ppl) + '<div class="hv-sheet-foot"><button type="button" class="hv-pill" data-act="rooms">' + svg('people') + esc(W.addSomeone) + '</button></div>';
+      body.innerHTML = peopleRows(ppl) + '<div class="hv-sheet-foot"><button type="button" class="hv-pill" data-act="invite">' + svg('people') + esc(W.addSomeone) + '</button></div>';
     });
   }
   const meetRows = (ppl) => '<div class="hv-rows"><button type="button" class="hv-row" data-act="myroom"><span class="hv-row-ic">' + svg('home') + '</span><span class="hv-row-t"><b>' + esc(ppl.mine ? W.myRoom : W.makeMyRoom) + '</b><span>' + esc(ppl.mine ? T('myRoomStands', { room: ppl.mine.room }) : W.myRoomSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>' +
@@ -417,6 +418,7 @@
       case 'lobby': A.lobby(); closePopup(); break;
       case 'myroom': A.myRoom(); closePopup(); break;
       case 'rooms': A.rooms(); break;
+      case 'invite': A.invite(); break;
       case 'missed-clear': { const M = MR(); if (M) { M.clearMissed(); paint(); } break; }
       case 'me': A.me(); break;
       case 'store': A.store(); break;

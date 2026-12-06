@@ -1434,6 +1434,123 @@
     // NO RECORDER: a broadcast host's page keeps a copy of its service (the core's bcKeepService asks which sources a
     // recording would hold). This plane records nothing, so no source is ever in scope and no recording starts.
     def('recScopeSources', () => ({ stage: [], rows: [], room: [] }));
+    // EVERY QUESTION THE CORE ASKS HAS AN ANSWER HERE. js/core/node.js deletes each plane name this
+    // file leaves out (only the counted acts stand in), so a Core call to a missing question threw on a Node seat. Each
+    // name below is either carried out on this plane, or answered with the decided Node answer until this
+    // plane carries the full duty.
+    // THE RECORDER: none yet. A start answers why, as the browser plane's failed start does, and starts nothing:
+    // no rec mark, no source in scope (a recording is video leaving the seat: it waits for the blur and the incoming check).
+    def('startRec', async () => 'This seat cannot record yet: a recorder without a browser is still to come.');
+    def('recSources', () => ({ stage: [], row: [], stadium: [] }));
+    // CAPTIONS: this plane runs no caption engine, so it never writes my voice into the transcript; the room's
+    // lines still reach it like chat. No phone engine, no Whisper, no speech recognizer running.
+    def('ccEngine', () => 'none');
+    def('phoneCaptions', () => false);
+    def('whisperSupported', () => false);
+    def('speechRunning', () => false);
+    def('wspModel', () => '');
+    M.wspQ = { items: [], sent: 0, dropped: 0 };   // no Whisper queue: nothing waits, nothing was sent or dropped
+    // A SCREEN IN THE ROOM: no picture of a share leaves a Node seat until the receiver-side blur and the
+    // incoming check run here, so the content list holds the share with no picture and nothing floats.
+    def('ctScreenTrack', () => null);
+    // RECEIVER-SIDE BLUR for a picture that leaves the seat (agent video.in): the room's level, and at Max always the sender's
+    // own Max (never the lighter viewer backstop: no person here judges the picture, so the stricter fraction holds).
+    const BLUR_VIEW_MIN_FRAC = GifOS.timings.BLUR_VIEW_MIN_FRAC, BLUR_MAX_FRAC = GifOS.timings.BLUR_MAX_FRAC;
+    def('blurViewFrac', (level) => (level >= 2 ? BLUR_MAX_FRAC : level >= 1 ? BLUR_VIEW_MIN_FRAC : 0));
+    // THE CARRIED VOICE'S EAR: no speaker here, so a carried voice plays nowhere and still reaches the room (meet-carry, no ear).
+    def('carryEarAc', () => null);
+    // THE SOUND THIS SEAT HEARS: the same voices the agent's audio.in takes (the Core's agentAudioTracks):
+    // my row-mates off the Stage and not held, every Stage feed I hold, the Stadium (a head's sdm, else my own ear fold);
+    // plus the voices I carry and the sounds I send, marked so a carried page's ear leaves them out (carryHostSync).
+    function dbgMeterSources() {
+      const out = [], seen = new Set();
+      const nm = (id) => (id ? ((C.rosterNames && C.rosterNames[id]) || String(id).slice(0, 8)) : null);
+      const add = (path, who, name, st) => {
+        const ts = st && st.getAudioTracks ? st.getAudioTracks().filter((t) => t.readyState === 'live') : [];
+        const t = ts.length ? ts[ts.length - 1] : null;
+        if (!t || seen.has(t)) return false;
+        seen.add(t); out.push({ path, who, name, track: t, g: 1 }); return true;
+      };
+      const mates = C.rowMates(), stg = C.stageIds();
+      for (const pid of mates) {
+        const p = C.peers.get(pid);
+        if (!p || stg.includes(pid) || C.isHeld(pid)) continue;
+        add(p.relayed ? 'friend' : 'direct', String(pid).slice(0, 8), nm(pid), p.relayed ? (C.relayVia.get(pid) || {}).stream : p.stream);
+      }
+      let stad = false;
+      for (const [k, f] of C.mosIn) {
+        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && f.stream);
+        else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
+      }
+      if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
+      for (const c of C.carryHosts.values()) if (c.voice && c.voice.output) out.push({ path: 'carry', who: String(c.far).slice(0, 8), name: c.name || 'carried', node: c.voice.output, g: 1 });
+      if (C.carryG && C.carryG.voice && C.carryG.voice.output) out.push({ path: 'carry', who: String(C.carryG.far || 'carrier').slice(0, 8), name: 'carrier', node: C.carryG.voice.output, g: 1 });
+      for (const [k, f] of downFolds) { const tr = f && f.track ? f.track() : null; if (tr) out.push({ path: 'send', who: String(k), track: tr, g: 1 }); }
+      return out;
+    }
+    def('dbgMeterSources', dbgMeterSources);
+    // DOES THE STAGE'S SOUND REACH THIS SEAT: the ear here is the agent's audio.in, which takes every Stage
+    // feed I hold, so a feed is bound when its stream carries sound. No element: nothing is muted or paused, so the ear is
+    // open; the wire and fold peaks are not measured here (null). For myself: whether my voice goes out.
+    function stageEarLiveTrack(stream) {
+      const ts = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
+      let held = null;
+      for (const t of ts) {
+        if (!t || t.readyState === 'ended') continue;
+        if (!t.muted) return t;
+        if (!held) held = t;
+      }
+      return held;
+    }
+    function earState(id, listing) {
+      const listed = (listing || C.stageSeats()).includes(id);
+      const st = id === C.myId ? C.myStatus : C.statusOf.get(id);
+      let mute = null; try { mute = C.modOf(id).mute; } catch (e) {}
+      const out = { id, me: id === C.myId, listed, audible: false, said: (st && st.stg) || 0, fold: false, foldAge: null,
+        held: C.stageHeldAt.has(id), feedAt: C.stageFeedAt.get(id) || 0, beatAge: null,
+        claim: null, lost: true, bound: false, trackLive: false, modMuted: !!(mute && mute.on), earOpen: true,
+        rawPeak: null, foldPeak: null, peakAge: null, tries: 0, lapsed: false, strip: false, view: null, ear: 'audio.in' };
+      if (out.me) {
+        const t = (C.rbNow && C.rbNow.v) ? (C.rbNow.a || null) : mainAudioTrack();
+        out.trackLive = !!t && t.readyState === 'live' && t.enabled !== false;
+        out.audible = listed && out.trackLive && !C.myStatus.muted && !out.modMuted;
+        return out;
+      }
+      const k2 = [...C.mosIn.keys()].find((k) => k.indexOf('stg:') === 0 && k.slice(4).split('^')[0] === id);
+      const f = k2 ? C.mosIn.get(k2) : null;
+      if (!f) return out;
+      const fb = mosFb.get(k2);
+      out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
+      out.lost = stgLost(k2);
+      const t = f.stream ? stageEarLiveTrack(f.stream) : null;
+      out.bound = !!t;
+      out.trackLive = !!t && t.readyState === 'live';
+      out.audible = listed && out.bound && !out.lost && out.trackLive && !out.modMuted;
+      return out;
+    }
+    def('earState', earState);
+    def('stageAudible', (id) => earState(id).audible);
+    def('stageEarLiveTrack', stageEarLiveTrack);
+    // THE BOOT'S DEVICE ASK: the host hands a Node seat its tracks and gives it no navigator.mediaDevices, so the boot takes
+    // its no-device path; these answer as the browser plane's do should a host ever hand it a device API.
+    const gumRefused = (e) => !!(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'));
+    def('gumRefused', gumRefused);
+    def('gumWithMicFallback', (md, constraints) => md.getUserMedia(constraints).then((stream) => ({ stream, camErr: null }), (e) => {
+      if (!constraints.video || !constraints.audio || gumRefused(e)) throw e;
+      return md.getUserMedia({ audio: true }).then((stream) => ({ stream, camErr: e }));
+    }));
+    def('camVideoConstraints', () => true);
+    // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.
+    def('tuneCfg', () => { try { const t = root.GIFOS_TUNE || JSON.parse(root.localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; } });
+    // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): no camera chooser is open; my camera is the track the
+    // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
+    // no WebKit forwarding; no Stage strip is painted.
+    def('camChooserOpen', () => false);
+    def('camTrackForTest', () => Promise.resolve((C.localStream && C.localStream.getVideoTracks()[0]) || null));
+    def('heardStage', () => 1);
+    def('poke', () => {});
+    def('wkFwdNeeded', () => false);
+    def('paintStageStrip', () => {});
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);
@@ -1507,7 +1624,7 @@
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'ccEngine', 'phoneCaptions', 'whisperSupported', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camChooserOpen', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };
