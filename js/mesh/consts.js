@@ -124,10 +124,6 @@
     FHOP_CARRY_MAX: 12,   // C++: mesh.cpp:FHOP_CARRY_MAX  (LAW_FHOP_CARRY_MAX)
     FHOP_VIDEO_WIRED: 8,   // C++: mesh.cpp:FHOP_VIDEO_WIRED  (LAW_FHOP_VIDEO_WIRED)
     FHOP_VIDEO_CELL: 2,   // C++: mesh.cpp:FHOP_VIDEO_CELL  (LAW_FHOP_VIDEO_CELL)
-    STG_BEAT: 2,   // C++: mesh.cpp:STG_BEAT  (LAW_STG_BEAT)
-    STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
-    STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
-    STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     HELD_BEATS: 24,   // C++: mesh.cpp:HELD_BEATS  (LAW_HELD_BEATS)
     CONFIRM_TTL: 16,   // C++: mesh.cpp:CONFIRM_TTL  (LAW_CONFIRM_TTL)
     LEASE_TTL: 40,   // C++: mesh.cpp:LEASE_TTL  (LAW_LEASE_TTL)
@@ -311,6 +307,10 @@
     MEDIA_SETUP_T: 2,   // C++: mesh_media.inc:MEDIA_SETUP_T
     MEDIA_WAKE_T: 1,   // C++: mesh_media.inc:MEDIA_WAKE_T
     get LG_CELL_MAX() { return byC([15,24,33,42]); },   // C++: mesh_lguard.inc:LG_CELL_MAX  (2*(C-1)*LAW_L29_HOT + 2*(2*(C-1)+1) + (C-1)*LAW_L29_PARK + 2*LAW_L29_HOT)
+    STG_BEAT: 2,   // C++: mesh.cpp:STG_BEAT  (LAW_STG_BEAT)
+    STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
+    STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
+    STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
     FH_DISC: 14,   // C++: mesh_fhop.inc:FH_DISC
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG
