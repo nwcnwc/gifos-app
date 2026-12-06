@@ -1,6 +1,8 @@
 /*
  * gifos-update.js — "a newer GifOS is out", one implementation for every page.
  *
+ * Layer: Core. The update rule (the meet floor, an emergency, the Update) runs in every host; the bar is a page part.
+ *
  * GifOS itself (the Home Screen, the meeting/app runtime, the signer) is
  * versioned as a whole: a release is an immutable /versions/<x.y.z>/ snapshot,
  * and version.json.latest names the live one (`current` is a frozen legacy field for pre-0.9.24 pages). Releases carry no backward
