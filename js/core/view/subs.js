@@ -173,11 +173,8 @@
           }
         } else if (viaStore) {
           row.appendChild(el('p', { class: 'set-help', id: 'sub-store-managed' }, tx('subStoreManaged', 'This subscription is managed in the GifOS Meet app.')));
-        } else if (st.status !== 'CANCELLED') {
-          // Auto-renew is turned off only on /subscription, behind its ask-first dialog (js/subscription.js renewOff):
-          // a link here, never a one-tap cancel.
-          row.appendChild(el('a', { class: BTN, style: BTN_STYLE + ';display:inline-block;text-decoration:none', id: 'sub-renew-off', href: '/subscription#renew', target: '_blank', rel: 'noopener' }, tx('subRenewOff', 'Turn off auto-renew')));
         }
+        // Nothing in a meeting ends a plan: auto-renew is turned off only on its own page, reached from /subscription.
       }
     }
     // The plan table lives in the Subscription dialog (#sub-modal): same window
