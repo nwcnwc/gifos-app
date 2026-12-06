@@ -1434,15 +1434,15 @@
     // NO RECORDER: a broadcast host's page keeps a copy of its service (the core's bcKeepService asks which sources a
     // recording would hold). This plane records nothing, so no source is ever in scope and no recording starts.
     def('recScopeSources', () => ({ stage: [], rows: [], room: [] }));
-    // EVERY QUESTION THE CORE ASKS HAS AN ANSWER HERE (NODEGUARD 2026-12-06). js/core/node.js deletes each plane name this
+    // EVERY QUESTION THE CORE ASKS HAS AN ANSWER HERE. js/core/node.js deletes each plane name this
     // file leaves out (only the counted acts stand in), so a Core call to a missing question threw on a Node seat. Each
-    // name below is either carried out on this plane, or answered with the decided Node answer (page-guards plane-parity.json
-    // says which, and which lane still owes the full duty).
-    // THE RECORDER (lane NODEREC): none yet. A start answers why, as the browser plane's failed start does, and starts nothing:
+    // name below is either carried out on this plane, or answered with the decided Node answer until this
+    // plane carries the full duty.
+    // THE RECORDER: none yet. A start answers why, as the browser plane's failed start does, and starts nothing:
     // no rec mark, no source in scope (a recording is video leaving the seat: it waits for the blur and the incoming check).
     def('startRec', async () => 'This seat cannot record yet: a recorder without a browser is still to come.');
     def('recSources', () => ({ stage: [], row: [], stadium: [] }));
-    // CAPTIONS (lane NODECC): this plane runs no caption engine, so it never writes my voice into the transcript; the room's
+    // CAPTIONS: this plane runs no caption engine, so it never writes my voice into the transcript; the room's
     // lines still reach it like chat. No phone engine, no Whisper, no speech recognizer running.
     def('ccEngine', () => 'none');
     def('phoneCaptions', () => false);
@@ -1450,7 +1450,7 @@
     def('speechRunning', () => false);
     def('wspModel', () => '');
     M.wspQ = { items: [], sent: 0, dropped: 0 };   // no Whisper queue: nothing waits, nothing was sent or dropped
-    // A SCREEN IN THE ROOM (lane NODEVIDIN): no picture of a share leaves a Node seat until the receiver-side blur and the
+    // A SCREEN IN THE ROOM: no picture of a share leaves a Node seat until the receiver-side blur and the
     // incoming check run here, so the content list holds the share with no picture and nothing floats.
     def('ctScreenTrack', () => null);
     // RECEIVER-SIDE BLUR for a picture that leaves the seat (agent video.in): the room's level, and at Max always the sender's
@@ -1459,7 +1459,7 @@
     def('blurViewFrac', (level) => (level >= 2 ? BLUR_MAX_FRAC : level >= 1 ? BLUR_VIEW_MIN_FRAC : 0));
     // THE CARRIED VOICE'S EAR: no speaker here, so a carried voice plays nowhere and still reaches the room (meet-carry, no ear).
     def('carryEarAc', () => null);
-    // THE SOUND THIS SEAT HEARS (lane NODECARRY): the same voices the agent's audio.in takes (the Core's agentAudioTracks):
+    // THE SOUND THIS SEAT HEARS: the same voices the agent's audio.in takes (the Core's agentAudioTracks):
     // my row-mates off the Stage and not held, every Stage feed I hold, the Stadium (a head's sdm, else my own ear fold);
     // plus the voices I carry and the sounds I send, marked so a carried page's ear leaves them out (carryHostSync).
     function dbgMeterSources() {
@@ -1489,7 +1489,7 @@
       return out;
     }
     def('dbgMeterSources', dbgMeterSources);
-    // DOES THE STAGE'S SOUND REACH THIS SEAT (lane NODEEAR): the ear here is the agent's audio.in, which takes every Stage
+    // DOES THE STAGE'S SOUND REACH THIS SEAT: the ear here is the agent's audio.in, which takes every Stage
     // feed I hold, so a feed is bound when its stream carries sound. No element: nothing is muted or paused, so the ear is
     // open; the wire and fold peaks are not measured here (null). For myself: whether my voice goes out.
     function stageEarLiveTrack(stream) {
@@ -1540,7 +1540,7 @@
       return md.getUserMedia({ audio: true }).then((stream) => ({ stream, camErr: e }));
     }));
     def('camVideoConstraints', () => true);
-    // THE SEND LADDER'S MEASUREMENT INPUT (lane NODEADAPT reads it): a tune object the host or a test set, as on a page.
+    // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.
     def('tuneCfg', () => { try { const t = root.GIFOS_TUNE || JSON.parse(root.localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; } });
     // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): no camera chooser is open; my camera is the track the
     // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
