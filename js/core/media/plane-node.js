@@ -55,10 +55,19 @@
     // leaves). A screen needs a source this plane does not have yet.
     function sentVideoTrack() {
       const c = C.mainVideoChoice();
-      if (c.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return c.blur > 0 || !live(v) ? null : v; }
-      if (c.src !== 'own-cam' || c.blur > 0 || c.rowShare) return null;
+      if (c.src === 'rebroadcast') { const v = C.rbNow && C.rbNow.v; return !live(v) ? null : c.blur > 0 ? holdTrack(v) : v; }
+      if (c.src !== 'own-cam' || c.rowShare) return null;
       const ls = C.localStream, t = ls && ls.getVideoTracks()[0];
-      return live(t) ? t : null;
+      return !live(t) ? null : c.blur > 0 ? holdTrack(t) : t;
+    }
+    // THE HELD PICTURE (ports/xv.js hold): this plane has no blur pipe, and a picture that simply stops leaves its last frame
+    // on every viewer's screen. Under a blur the links carry a small mid-grey keyframe a second in the picture's codec instead,
+    // so every viewer's last frame is replaced at once and nothing of the picture leaves. It runs only while it is sent.
+    // No hold helper (a host older than it): nothing leaves, as before.
+    function holdTrack(src) {
+      const H = root.xvHold;
+      if (!H || typeof H.track !== 'function') return null;
+      return H.track(src, (t) => { try { return M.sentVideoTrack() === t; } catch (e) { return false; } });
     }
     function stageVideoTrack() {
       const c = C.stageVideoChoice();

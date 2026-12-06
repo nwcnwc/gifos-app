@@ -755,7 +755,11 @@ function createMeeting(opts) {
     // THE EXPLICIT-CONTENT CHECK (NODEXV, files.json "nodeMedia".xv): the host's model runner (opts.media.xv: load a pinned
     // model, score a frame, decode an H.264 keyframe) under the site's port. No runner, or a port that will not build: the
     // seat cannot check, and the plane says so (the core then sends my picture at Max wherever a check is required).
-    g.xvPort = null;
+    g.xvPort = null; g.xvHold = null;
+    // the held picture (ports/xv.js hold): what the links carry in place of my picture under a blur (no runner needed)
+    if (nm.xv) {
+      try { g.xvHold = hostModule(site, nm.xv).hold({ timings: GifOS.timings, werift: { MediaStreamTrack: g.MediaStreamTrack, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader } }); } catch (e) { g.xvHold = null; }
+    }
     if (media.xv && nm.xv && nm.xvCatalog) {
       try {
         g.xvPort = hostModule(site, nm.xv).port({ host: media.xv, catalog: site.read(nm.xvCatalog), vp8: g.vp8Port || null, timings: GifOS.timings });

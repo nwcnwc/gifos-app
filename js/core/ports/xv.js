@@ -115,7 +115,72 @@
     return { backend, ownPicture, facePicture, catalog: cat };
   }
 
-  const api = { port, i420ToRgba };
+  // THE HELD PICTURE for the Node media plane (plane-node holdTrack): under a blur this plane has no blur pipe, and a picture
+  // that just stops leaves its last frame on every viewer's screen. hold({ werift, timings }).track(src, isSent) -> a werift
+  // track in src's codec that carries one small mid-grey keyframe each XV_HOLD_FRAME_MS while isSent(track) says it is the
+  // picture this seat sends (it stops by itself when it is not). VP8: a 160 x 96 grey key frame; H.264: the same picture,
+  // Constrained Baseline level 3.1 (SPS, PPS, IDR), the format every browser decodes.
+  const HOLD_VP8 = 'UAUAnQEqoABgAABHCIWFiIWEiAICAAYoEm789ejLxHPXoy8Rz16MvEc9ejLxHPXoy8RlAP5oAA==';
+  const HOLD_H264 = 'AAAAAWdCwB/ZAo2wEQAAAwABAAADADIPGDJIAAAAAWjLg8sgAAABZYiECvJigAF5OTk5OTk5OTk666666666666666666666666666666666666666666666666668A=';
+  function hold(opts) {
+    const W = (opts && opts.werift) || {};
+    const T = (opts && opts.timings) || {};
+    const holds = new Map();   // 'vp8' | 'h264' -> { track, timer, seq, ts, pid }
+    function payloadsFor(kind, h) {
+      if (kind === 'vp8') {
+        const f = Buffer.from(HOLD_VP8, 'base64');
+        return () => { const p = h.pid++ & 0x7fff; return [Buffer.concat([Buffer.from([0x90, 0x80, 0x80 | (p >> 8), p & 0xff]), f])]; };
+      }
+      // Annex B -> NAL units (3- and 4-byte start codes): SPS, PPS, IDR
+      const all = Buffer.from(HOLD_H264, 'base64'), nals = [];
+      let st = -1;
+      for (let i = 0; i + 2 < all.length; i++) {
+        if (all[i] === 0 && all[i + 1] === 0 && all[i + 2] === 1) {
+          if (st >= 0) nals.push(all.subarray(st, i > 0 && all[i - 1] === 0 ? i - 1 : i));
+          st = i + 3; i += 2;
+        }
+      }
+      if (st >= 0) nals.push(all.subarray(st));
+      if (nals.length !== 3 || (nals[0][0] & 31) !== 7 || (nals[1][0] & 31) !== 8 || (nals[2][0] & 31) !== 5) return null;
+      // SPS and PPS in one STAP-A, then the IDR on its own (RFC 6184 mode 1)
+      const len = (n) => Buffer.from([n.length >> 8, n.length & 0xff]);
+      const stap = Buffer.concat([Buffer.from([0x78]), len(nals[0]), nals[0], len(nals[1]), nals[1]]);
+      return () => [stap, nals[2]];
+    }
+    return {
+      track(src, isSent) {
+        if (typeof W.MediaStreamTrack !== 'function' || typeof W.RtpPacket !== 'function') return null;
+        const kind = typeof src.gifosKey === 'function' || (src.codec && /h264/i.test(src.codec.mimeType || '')) ? 'h264' : 'vp8';
+        let h = holds.get(kind);
+        if (!h) {
+          const track = new W.MediaStreamTrack({ kind: 'video', ssrc: (Math.random() * 0xfffffffe + 1) >>> 0 });
+          if (src.codec) track.codec = src.codec;   // werift keeps a track to its codec: the held picture goes where the picture went
+          track.gifosHold = true;
+          h = { track, timer: null, seq: (Math.random() * 0xffff) | 0, ts: 0, pid: 0, kind };
+          holds.set(kind, h);
+        }
+        if (!h.timer) {
+          const payloads = payloadsFor(kind, h);
+          if (!payloads) return null;
+          const send = () => {
+            if (!isSent(h.track)) { clearInterval(h.timer); h.timer = null; return; }
+            const ps = payloads();
+            h.ts = (h.ts + 90000) >>> 0;
+            for (let i = 0; i < ps.length; i++) {
+              const header = new W.RtpHeader({ payloadType: (h.track.codec && h.track.codec.payloadType) || 96, sequenceNumber: h.seq, timestamp: h.ts, marker: i === ps.length - 1, ssrc: h.track.ssrc });
+              h.seq = (h.seq + 1) & 0xffff;
+              try { h.track.writeRtp(new W.RtpPacket(header, ps[i])); } catch (e) {}
+            }
+          };
+          h.timer = setInterval(send, +T.XV_HOLD_FRAME_MS);
+          setTimeout(send);
+        }
+        return h.track;
+      },
+    };
+  }
+
+  const api = { port, hold, i420ToRgba };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { const GifOS = root.GifOS = root.GifOS || {}; GifOS.xvPort = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
