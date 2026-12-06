@@ -132,9 +132,9 @@
   .dlg-box .dlg-actions button { flex: 1 1 10rem; }
   .dlg-box .dlg-actions button.keep { background: var(--text); color: var(--bg); }
   .dlg-box .dlg-actions button.end { background: var(--chip); color: var(--text); }
-  /* A quiet control that ends something (Turn off auto-renew): set apart at the end of its section, never a filled button. */
+  /* The way to turn off auto-renew: a quiet text link set apart at the end of its section. */
   #pm-pay { margin-top: var(--s-2); padding-top: 12px; border-top: 1px solid var(--line); }
-  button.subtle { background: transparent; border: 1px solid var(--chip); color: var(--label); font-weight: 400; }
+  #pm-pay a { color: var(--muted); }
 
   /* The purchases table (Receipts): a table on a wide screen, one card per purchase on a phone. */
   table.tx { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
@@ -304,15 +304,13 @@
           <a class="btn" id="pm-manage" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" data-t="subscription.pmManage">Manage at PayPal</a>
         </div>
         <p data-t="subscription.upgradeNow">A bigger plan replaces yours. Its first charge is smaller: we take off a credit for the unused time of your current plan. Every charge after that is the full price.</p>
-        <p data-t="subscription.upgradeCancel">We cancel the plan it replaces as soon as the new one starts, so you are never billed twice.</p>
+        <p data-t="subscription.upgradeCancel">The plan it replaces stops renewing as soon as the new one starts, so you are never billed twice.</p>
         <p data-t="subscription.upgradeRule">A yearly plan can change only to a bigger yearly plan. A monthly plan can change to a bigger monthly or yearly plan.</p>
         <div id="pm-signout-wrap" hidden>
           <button type="button" id="pm-signout" data-t="subscription.pmSignout">Stop my plan on other devices</button>
         </div>
-        <!-- Auto-renew: last in the section, apart from the other buttons, and quiet; it asks first (#pm-cancel-ask). -->
-        <div class="row" id="pm-pay" hidden>
-          <button type="button" class="subtle" id="pm-cancel" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
-        </div>
+        <!-- Auto-renew is turned off on its own page (/auto-renew), reached only from here: a quiet link, last. -->
+        <p class="quiet" id="pm-pay" hidden><a id="pm-renew-off" href="/auto-renew" data-t="subscription.pmRenewOffLink">Turn off auto-renew…</a></p>
       </div>
     </details>
 
@@ -320,7 +318,7 @@
       <summary data-t="subscription.secHow">How plans work</summary>
       <div class="body">
         <p data-t="subscription.howPlans">A plan unlocks extras in GifOS apps, today Meet and Broadcast. Each card shows what it gives in each app.</p>
-        <p data-t="subscription.howRenew">The four-hour pass is paid once and simply ends. Every other plan renews monthly or yearly through PayPal until you cancel it.</p>
+        <p data-t="subscription.howRenew">The four-hour pass is paid once and simply ends. Every other plan renews monthly or yearly through PayPal until you turn off auto-renew.</p>
         <p data-t="subscription.intro">Public majority-rules meetings (open meetings) are always free.</p>
         <p data-t="subscription.pmMoveHelp">Your plan works on all your devices, in one meeting at a time.</p>
         <p data-t="subscription.pmMoveHow">Start or join the meeting on this device; you will be asked which meeting gives up its place.</p>
@@ -328,7 +326,7 @@
         <p data-t="subscription.howFirewall">Free gets voice and chat across firewalls; video across a firewalled network needs a subscriber in the meeting.</p>
         <p data-t="subscription.howAdds">Video help adds up: each subscriber in the meeting gets video through firewalls for more people.</p>
         <p data-t="subscription.upgradeStack">Plans add up: a pass or an add-on you hold counts on top of your plan, so their meetings at once add together.</p>
-        <p data-t="subscription.upgradePass">A four-hour pass is never cancelled: it keeps running beside any plan.</p>
+        <p data-t="subscription.upgradePass">A four-hour pass is never replaced: it keeps running beside any plan.</p>
         <p id="no-account" data-t="subscription.noAccount">No accounts, ever. Your plan lives on your devices, and if you ever lose them, restore it with the PayPal account you paid with.</p>
         <p data-t="subscription.fileNote">Your plan lives in this browser. Keep a copy: download your subscription file here, or choose Copy my plan to another device on gifos.app/subscription.</p>
         <p data-t="subscription.howReceipts">Every payment has a receipt: they are listed under Receipts on this page, and each one is also a receipt GIF in the Purchases folder on your Home Screen.</p>
@@ -337,20 +335,9 @@
   </div>
   <p class="quiet" id="legal"></p>
 </div>
-<!-- Every button that ends something paid opens one of these first (js/subscription.js askFirst). Nothing is sent
+<!-- Restoring here and stopping the plan on other devices open one of these first (js/ask-first.js). Nothing is sent
      until its named button is pressed; the safe choice has focus, Escape and the backdrop choose it too. The buttons
      sit in a footer that never scrolls away. -->
-<div class="dlg-backdrop" id="pm-cancel-ask" role="dialog" aria-modal="true" aria-labelledby="pm-cancel-title" aria-describedby="pm-cancel-body" hidden>
-  <div class="dlg-box">
-    <h2 id="pm-cancel-title" data-t="subscription.renewOffTitle">Turn off auto-renew?</h2>
-    <p id="pm-cancel-body"></p>
-    <p id="pm-cancel-paypal" data-t="subscription.renewOffPaypal">PayPal will email you that the merchant cancelled your subscription. That is this step: your plan still runs until the date above.</p>
-    <div class="dlg-actions">
-      <button type="button" class="keep" id="pm-cancel-keep" data-t="subscription.keepPlan">Keep my plan</button>
-      <button type="button" class="end" id="pm-cancel-yes" data-t="subscription.pmRenewOff">Turn off auto-renew</button>
-    </div>
-  </div>
-</div>
 <div class="dlg-backdrop" id="pm-restore-confirm" role="dialog" aria-modal="true" aria-labelledby="pm-restore-title" aria-describedby="pm-restore-warn" hidden>
   <div class="dlg-box">
     <h2 id="pm-restore-title" data-t="subscription.pmRestoreTitle">Restore your plan here?</h2>
@@ -387,6 +374,7 @@
 <script src="js/core/link.js"></script>
 <!-- the one popup library: the ask-first dialogs get its frame (head, scrolling body, buttons always on screen) -->
 <script src="js/dialog.js"></script>
+<script src="js/ask-first.js"></script>
 <script src="js/subscription.js"></script>
 </body>
 </html>
