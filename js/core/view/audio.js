@@ -136,12 +136,10 @@
     fn('paintTabTitle', function (t) { document.title = t; });
     fn('replaceAddress', function (url) { try { history.replaceState(null, '', url); } catch (e) {} });
     // an update (the bar's Update, or this tab following another tab to the live release): the same page on the new
-    // release, the seat's resume note kept, as the meeting page does it
+    // release. The core runs the move (the seat's resume note, then this, then the media plane's reload): here, the address.
     fn('updateReload', function (target) {
       target = target || {};
-      try { C.act.updating(target); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
-      M.resumeReload();
     });
 
     // ---- leaving, refusals: what a person here reads -------------------------------------------------------------

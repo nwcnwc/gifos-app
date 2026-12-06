@@ -963,7 +963,73 @@
       return api;
     }
 
-    return { decodeTap: decodeTap, source: source, surface: surface };
+    // THE LATEST KEYFRAME OF A TRACK, for the explicit-content check (ports/xv.js): the RTP is read as decodeTap reads it, but
+    // only a complete keyframe is kept (its bytes, nothing decoded) and every other picture is let go. A keyframe older
+    // than staleMs asks the track's source for a new one, at most once per staleMs. -> { latest() -> { bytes, at, codec } | null, close() }
+    const keyTaps = new WeakMap();
+    function keyTap(track, staleMs) {
+      if (!track) throw new Error('vp8 port: keyTap needs a video track');
+      let t = keyTaps.get(track);
+      if (!t) {
+        t = { readers: 0, last: null, parts: [], key: false, started: false, pic: null, unsub: null, askedAt: 0, track: track };
+        keyTaps.set(track, t);
+        const onPkt = function (rtp) {
+          if (!rtp || !rtp.payload) return;
+          let parsed = null;
+          try { parsed = parseVp8(rtp.payload, Vp8); } catch (e) { parsed = null; }
+          if (!parsed) return;
+          if (parsed.start) { t.started = parsed.key; t.key = parsed.key; t.pic = parsed.pictureId; t.parts = parsed.key ? [Uint8Array.from(parsed.payload)] : []; }
+          else if (t.started) {
+            if (t.pic != null && parsed.pictureId != null && parsed.pictureId !== t.pic) { t.started = false; t.parts = []; return; }
+            t.parts.push(Uint8Array.from(parsed.payload));
+          }
+          if (!(rtp.header && rtp.header.marker) || !t.started) return;
+          const parts = t.parts; t.parts = []; t.started = false;
+          if (!vp8Complete(parts, true)) return;
+          let n = 0;
+          for (let i = 0; i < parts.length; i++) n += parts[i].length;
+          const bytes = new Uint8Array(n);
+          let at = 0;
+          for (let i = 0; i < parts.length; i++) { bytes.set(parts[i], at); at += parts[i].length; }
+          t.last = { bytes: bytes, at: Date.now(), codec: 'vp8' };
+        };
+        if (track.onReceiveRtp && typeof track.onReceiveRtp.subscribe === 'function') {
+          const sub = track.onReceiveRtp.subscribe(onPkt);
+          t.unsub = sub && (sub.unSubscribe || sub.unsubscribe);
+        }
+      }
+      t.readers++;
+      let gone = false;
+      return {
+        latest: function () {
+          const stale = +staleMs > 0 ? +staleMs : PLI_GAP_MS;
+          if ((!t.last || Date.now() - t.last.at > stale) && Date.now() - t.askedAt > stale) { t.askedAt = Date.now(); askKey(track); }
+          return t.last;
+        },
+        close: function () {
+          if (gone) return;
+          gone = true;
+          t.readers--;
+          if (t.readers <= 0) { try { if (typeof t.unsub === 'function') t.unsub(); } catch (e) {} t.last = null; keyTaps.delete(track); }
+        },
+      };
+    }
+    // One keyframe decoded on its own, with a decoder of its own freed at once (a look every few seconds holds no decoder
+    // between looks). -> Promise<{ w, h, data (I420 packed) }>
+    function decodeKey(bytes) {
+      const job = decChain.then(async function () {
+        const av = await libav();
+        const opened = await av.ff_init_decoder('libvpx');
+        try {
+          const frames = await av.ff_decode_multi(opened[1], opened[2], opened[3], [{ data: bytes }], { copyoutFrame: 'video_packed', fin: true });
+          if (!frames || !frames.length) throw new Error('no picture to check');
+          return packedFrom(frames[frames.length - 1], 0);
+        } finally { try { await av.ff_free_decoder(opened[1], opened[2], opened[3]); } catch (e) {} }
+      });
+      decChain = job.catch(function () {});   // the shared decode queue never holds a failure
+      return job;
+    }
+    return { decodeTap: decodeTap, source: source, surface: surface, keyTap: keyTap, decodeKey: decodeKey };
   }
 
   const api = { port: port };

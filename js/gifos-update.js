@@ -1,6 +1,8 @@
 /*
  * gifos-update.js — "a newer GifOS is out", one implementation for every page.
  *
+ * Layer: Core. The update rule (the meet floor, an emergency, the Update) runs in every host; the bar is a page part.
+ *
  * GifOS itself (the Home Screen, the meeting/app runtime, the signer) is
  * versioned as a whole: a release is an immutable /versions/<x.y.z>/ snapshot,
  * and version.json.latest names the live one (`current` is a frozen legacy field for pre-0.9.24 pages). Releases carry no backward
@@ -52,6 +54,13 @@
 (function (root) {
   'use strict';
   const GifOS = (root.GifOS = root.GifOS || {});
+  // A CORE FILE (js/core/files.json "core"): a meeting decides its own moves on every host. A host with no page
+  // (GifOS.host.page false, set before any script runs: js/core/node.js) has no document, bar or address bar: the page
+  // parts below stay off, nobody reads a bar (the host takes its Update: GifOS.host.followReleases), and a move is the
+  // host's one reload, GifOS.host.reload('update').
+  const PAGE = !(GifOS.host && GifOS.host.page === false);
+  // The one reload this file makes: the host's (a meeting page, and the Node host), else the browser's own.
+  const reloadPage = (why, detail) => (GifOS.host && typeof GifOS.host.reload === 'function' ? GifOS.host.reload(why, detail) : root.location.reload());
 
   // The words of this module live in i18n/<locale>/update.json. The English given
   // here is what shows before the catalog lands or on a page without the loader.
@@ -112,7 +121,7 @@
   // it chose the edge channel. Either way the person chose their build, and an
   // emergency never moves them.
   function running(doc) {
-    doc = doc || root.document;
+    doc = doc || (PAGE ? root.document : null);
     let version = root.GIFOS_VERSION;
     if (!version) {
       let src = '';
@@ -250,6 +259,7 @@
   // runtime.js push their trap entry on the first gesture, copying the address of that moment). Returns the address
   // it moved to, or null.
   function rest() {
+    if (!PAGE) return null;
     const loc = root.location, d = root.document;
     try {
       if (!loc || !/(^|\.)gifos\.app$/.test(loc.hostname)) return null;
@@ -263,6 +273,7 @@
     } catch (e) { return null; }
   }
   function restWhenLoaded() {
+    if (!PAGE) return;
     const d = root.document;
     if (!d || typeof root.addEventListener !== 'function') return;
     const later = () => setTimeout(rest);   // a task after the DOMContentLoaded handlers of the page's own scripts
@@ -273,10 +284,11 @@
   // Move THIS page onto `latest` (same path and hash). Used by watch() when the
   // page has no reload of its own, and by pages that run their own step first.
   function go(latest) {
+    if (!PAGE) { reloadPage('update', { latest: String(latest || '') }); return; }
     let base = '';
     try { base = (root.document && root.document.baseURI) || ''; } catch (e) {}
     const url = updateUrl(root.location, latest, base);
-    if (url) root.location.replace(url); else root.location.reload();
+    if (url) root.location.replace(url); else reloadPage('update', { latest: String(latest || '') });
   }
 
   // The release notes, read once per live release per page.
@@ -345,6 +357,7 @@
     '.update-bar.floating.behind{background-color:#7a4a00;padding-top:calc(.6rem + env(safe-area-inset-top,0px))}' +
     '.update-bar.floating.behind.critical{background-color:#8a1f1f}';
   function injectCss() {
+    if (!PAGE) return;
     const d = root.document;
     if (!d || typeof d.createElement !== 'function' || d.getElementById('gifos-update-css')) return;
     const s = d.createElement('style');
@@ -466,8 +479,8 @@
     opts = opts || {};
     // A framed page is not the top of anything a person is looking at; the
     // page that framed it speaks for the build.
-    try { if (root.top !== root.self) return null; } catch (e) { return null; }
-    const doc = root.document;
+    if (PAGE) { try { if (root.top !== root.self) return null; } catch (e) { return null; } }
+    const doc = PAGE ? root.document : null;
     let baseline = null, busy = false, moving = false;
     const decideFor = (info, changelog) => {
       const r = running();
@@ -490,7 +503,7 @@
     // page behind it follows with no second Update: at once while hidden or in the background (the storage event), and
     // on its next check once it is woken. Never a meeting (a room page, or a meeting joined in this tab), never a page
     // in view and in use on the minute check (its bar asks), never a pin or the edge build, never a root-only page.
-    const inUse = () => { try { return !doc.hidden && doc.hasFocus(); } catch (e) { return false; } };
+    const inUse = () => { if (!doc) return false; try { return !doc.hidden && doc.hasFocus(); } catch (e) { return false; } };
     const inMeeting = () => {
       if (opts.room) { try { if (opts.room()) return true; } catch (e) { return true; } }
       try { const m = GifOS.core && GifOS.core.meeting; return !!(m && m.core && typeof m.core.inMeetingNow === 'function' && m.core.inMeetingNow()); } catch (e) { return true; }
@@ -520,7 +533,7 @@
         const live = liveOf(got.info), r = running();
         // On the live release, unpinned: this is where the computer is now.
         if (!d && live && !opts.root && !r.edge && !r.pinned && cmpVer(r.version, live.latest) === 0) noteHome(live.latest);
-        if (!d) { const b = doc.getElementById('update-bar'); if (b) b.style.display = 'none'; return; }
+        if (!d) { const b = doc && doc.getElementById('update-bar'); if (b) b.style.display = 'none'; return; }
         // Another tab already moved to the live release: follow it, no second Update.
         const home = homeRelease();
         if (!d.pinned && !d.emergency && home && cmpVer(home, d.latest) >= 0 && follows() && !(minute === true && inUse())) { move(d); return; }
@@ -533,6 +546,13 @@
           move(d);
           return;
         }
+        // NO PAGE, NO BAR: the host takes the bar's Update (GifOS.host.followReleases), once per release per 10 min, unless
+        // the meeting must not be interrupted (opts.hold: on the air, a paid plan), as a person's own tap would decide.
+        if (!PAGE) {
+          if (!held && opts.hold) { try { held = !!opts.hold(); } catch (e) { held = false; } }
+          if (GifOS.host && GifOS.host.followReleases && !held && !triedRecently(d.latest)) { noteTried(d.latest); move(d); }
+          return;
+        }
         paint(mount(), d, {
           label: d.pinned ? tr('update.bar.switchTo', 'Switch to v{latest}', { latest: d.latest }) : tr('update.bar.action', 'Update now'),
           run: () => move(d),
@@ -542,11 +562,11 @@
     setTimeout(tick, opts.delay == null ? 1000 : opts.delay);
     const t = setInterval(() => tick(true), opts.every || MINUTE);
     const onVis = () => { if (!doc.hidden) tick(); };
-    try { doc.addEventListener('visibilitychange', onVis); } catch (e) {}
+    if (doc) { try { doc.addEventListener('visibilitychange', onVis); } catch (e) {} }
     // In view and in use: the bar asks (the next check); a page in the background moves now.
     const onStore = (e) => { if (e && e.key === HOME_RELEASE_KEY && e.newValue && !inUse() && follows()) tick(false, true); };
     try { root.addEventListener('storage', onStore); } catch (e) {}
-    return { stop: () => { clearInterval(t); try { doc.removeEventListener('visibilitychange', onVis); root.removeEventListener('storage', onStore); } catch (e) {} }, tick };
+    return { stop: () => { clearInterval(t); try { if (doc) doc.removeEventListener('visibilitychange', onVis); root.removeEventListener('storage', onStore); } catch (e) {} }, tick };
   }
 
   // UPDATE GIFOS IN ONE TAP (2026-11-27). A page the meeting turned away for its version (the relay's final
@@ -564,7 +584,7 @@
     try { ['gifos_pin', 'gifos_pin_until', 'gifos_channel'].forEach((k) => root.localStorage.removeItem(k)); } catch (e) {}
     return check({ notes: () => false }).catch(() => null).then((got) => {
       const live = got && liveOf(got.info);
-      if (live) go(live.latest); else root.location.reload();
+      if (live) go(live.latest); else reloadPage('update');
       return live ? live.latest : null;
     });
   }
