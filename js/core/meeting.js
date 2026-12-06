@@ -3882,7 +3882,7 @@
     function reactRoomState() {
       reactStats.passes++;
       reactPending = false; // a synchronous pass answers any pass still queued
-      try { xvTick(); } catch (e) {}   // XVSKIP: a rule change (a password, a No blur pick) makes a check required in this same pass
+      try { xvNeedNow = !!xvOn(); } catch (e) {}   // XVSKIP: a rule change (a password, a No blur pick) makes a check required in this very pass: its hold stands before any tile is drawn
       refreshAllTiles();
       (0, /*()*/__M.refreshOutbound)();
       (0, /*()*/__V.paintControls)();
@@ -3895,6 +3895,7 @@
           reactStats.lastCons = c;
         }
       }
+      try { xvTick(true); } catch (e) {}   // XVSKIP: the loop follows in the same pass (after the status line, so the plain can't-check message is not overwritten at once)
       try { (0, /*()*/__V.explainHeldVideo)(); } catch (e) {}
     }
     // GOSSIP REPAINTS ARE COALESCED. A status frame from every section-mate
@@ -27395,12 +27396,14 @@
       reactRoomState();
       try { (0, /*()*/__V.paintStageBlurWhy)(); } catch (e) {}
     }
-    function xvTick() {
+    function xvTick(quiet) {
       if (xvTicking) return;
       xvTicking = true;
-      try { xvTickRun(); } finally { xvTicking = false; }
+      try { xvTickRun(quiet); } finally { xvTicking = false; }
     }
-    function xvTickRun() {
+    // quiet: the tick a state pass runs (it starts or stops the loop at once, XVSKIP) says nothing; the plain can't-check message
+    // waits for the next beat, as it always did, so the pass's own status lines do not overwrite it at once.
+    function xvTickRun(quiet) {
       // A tile waiting on the download repaints its percentage as it moves.
       if (xvSoft.size) { const p = xvPct(); if (p !== xvPctShown) { xvPctShown = p; try { (0, /*()*/__V.paintStageBlurWhy)(); refreshAllTiles(); } catch (e) {} } }
       if (xvOffMine && modStarOn('xblk', true)) xvOffMine = false;   // someone turned it back on: my off word is spent
@@ -27411,7 +27414,7 @@
       // loads at the loop's first picture and drops everything XV_UNLOAD_MS after the last loop stopped (or had no picture).
       if (typeof __M.xvSync === 'function') (0, /*()*/__M.xvSync)(on);
       // ONE PLAIN MESSAGE: once each time this device turns out unable to check while a check is required here.
-      if (on && xvCant && !xvCantSaid) { xvCantSaid = true; try { sayState('xvCant'); } catch (e) {} }
+      if (!quiet && on && xvCant && !xvCantSaid) { xvCantSaid = true; try { sayState('xvCant'); } catch (e) {} }
       if (!on && xvTrip.size) { for (const id of Array.from(xvTrip)) xvSet(id, false); }
       // XVSKIP: what the check has looked at counts only while a check is required and the picture could still go clear; a picture
       // that went blurred (or a check no longer required) must be looked at again when it could go clear again.
