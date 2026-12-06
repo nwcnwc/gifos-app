@@ -403,11 +403,11 @@
         const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
-        const frac = host.blurFrac(s.pid || who);
+        const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture
         if (frac > 0) host.blurDraw(g, el, 0, 0, w, h, frac); else g.drawImage(el, 0, 0, w, h);
         return { w: w, h: h, blurred: frac > 0 };
       }
-      let info = { blurred: host.blurFrac(src.pid || who) > 0 };
+      let info = { blurred: host.blurFrac(src.pid || who, src.el) > 0 };
       // The timer runs only while the port is open: no port, no draw, no copy.
       timer = setInterval(() => {
         if (!ports.has(id) || sending) return;
