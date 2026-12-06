@@ -39,7 +39,11 @@
  *
  *   GifOS.explicit.video.open(opts)    Promise of the chain: { frame(src) → Promise<{ hit, s:[scores], ms }> }
  *   GifOS.explicit.video.watch(opts)   the blocker's loop: samples the pictures opts.sources() names, keeps one
- *                                      tracker per picture, and calls opts.onChange(id, tripped) on each trip and lift
+ *                                      tracker per picture, and calls opts.onChange(id, tripped) on each trip and lift;
+ *                                      opts.onAble(why) says whether this device can check at all ('' after a look
+ *                                      that worked, else why not: see CAN THIS DEVICE CHECK below)
+ *   GifOS.explicit.video.unsupported() '' when this device can run the video check, else why not (unsupported() plus
+ *                                      'simd' | 'threads': the runtime's WebAssembly build needs both)
  *   GifOS.explicit.video.RULE          the video rule's version
  *   GifOS.explicit.video.fuseScore(T,m,f,shift,fuse)  the keep/lift score of a held picture (FASTTRIP8, fitted per tier; see watch)
  */
@@ -77,6 +81,21 @@
     return '';
   }
 
+  // The video check's runtime is ONNX Runtime Web's one WebAssembly build (ort-wasm-simd-threaded): an engine that cannot
+  // compile SIMD or atomics (Safari before 16.4, for one) cannot run it. Two tiny modules, validated once (no code runs).
+  const WASM_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+  const WASM_THREADS = [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 4, 1, 3, 1, 1, 10, 11, 1, 9, 0, 65, 0, 254, 16, 2, 0, 26, 11];
+  let vWhy = null;
+  function videoUnsupported() {
+    const why = unsupported();
+    if (why) return why;
+    if (vWhy == null) {
+      const ok = (b) => { try { return root.WebAssembly.validate(new Uint8Array(b)) === true; } catch (e) { return false; } };
+      vWhy = !ok(WASM_SIMD) ? 'simd' : !ok(WASM_THREADS) ? 'threads' : '';
+    }
+    return vWhy;
+  }
+
   // ---- the files: pinned, checked, cached ------------------------------------------
   let cat = null;
   function catalog(name) {
@@ -100,7 +119,7 @@
   }
   // THE DOWNLOAD METER (Nathan 11-28): the bytes the first check needs (the runtime and the first model; pins marked
   // `first`) counted as they arrive, so a tile held back for it can say how far along it is. video.progress() / onProgress.
-  const meter = { total: 0, done: 0, ready: false, fns: new Set() };
+  const meter = { total: 0, done: 0, ready: false, fns: new Set(), at: 0 };   // at: when the last bytes arrived
   let urgent = false;   // a picture is waiting on the models: no more low-priority fetches
   // PAUSE (MEETSLOW 11-28): the background download must never compete with a page the person is loading. Every low-priority
   // fetch carries lowAC's signal; pauseLow() aborts them all (a part never kept is dropped, a kept file is not fetched again).
@@ -109,6 +128,7 @@
   function pauseLow() { if (urgent) return false; try { lowAC.abort(); } catch (e) {} lowAC = new AbortController(); return true; }
   function note(n) {
     meter.done = Math.min(meter.total || Infinity, meter.done + n);
+    if (n > 0) meter.at = Date.now();
     meter.fns.forEach((f) => { try { f(); } catch (e) {} });
   }
   function readBody(r, pin) {
@@ -476,7 +496,7 @@
   function videoOpen(opts) {
     if (chainP) return chainP;
     opts = opts || {};
-    const why = unsupported();
+    const why = videoUnsupported();
     if (why) return Promise.reject(new Error('this device cannot run the video check (' + why + ')'));
     chainP = (async () => {
       const [c, cache] = await Promise.all([videoCatalog(opts.catalog), openCache()]);
@@ -601,6 +621,26 @@
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
     let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0;
+    // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
+    // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
+    // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
+    // match its pin), 'run' (the check threw on a picture), 'stall' (one look took longer than XV_STALL_MS). Each edge goes
+    // to opts.onAble(why): the page holds every picture it must check blurred until a look works again. An error is
+    // never a pass.
+    let cant = null, busyAt = 0;
+    const onAble = typeof opts.onAble === 'function' ? opts.onAble : null;
+    function able(why) {
+      if (cant === why) return;
+      cant = why;
+      log(why ? 'xv cannot check (' + why + ')' : 'xv can check');
+      if (onAble) { try { onAble(why); } catch (e) {} }
+    }
+    function failKind(m, opening) {
+      if (/does not match its pin|do not add up/.test(m)) return 'tamper';
+      if (/cannot run the video check/.test(m)) return 'engine';
+      if (/download failed|failed to fetch|networkerror|load failed|network/i.test(m)) return 'load';
+      return opening ? 'engine' : 'run';
+    }
     const now = () => Date.now();
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // r.tripped: the chain confirmed (two hits of three frames). r.sus: ONE frame passed the first model's suspect line:
@@ -748,6 +788,13 @@
           if (l) r.prev = l;
           if (r.pend && eng && t - Math.max(r.pendAt, engAt) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // the cap counts from when the check could first look
         }
+        // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
+        // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
+        if (busy && busyAt && !(root.document && root.document.hidden)) {
+          const t = now();
+          if (!eng) { if (t - Math.max(busyAt, meter.at) > T.XV_STALL_MS) able('load'); }
+          else if (t - busyAt > T.XV_STALL_MS) able('stall');
+        }
       } catch (e) {}
       if (kick && !busy && eng) { if (timer) clearTimeout(timer); timer = setTimeout(tick); }
       if (!stopped) senseTimer = setTimeout(sense, T.XV_SENSE_MS * (mobile ? 2 : 1));
@@ -833,12 +880,12 @@
     async function tick() {
       timer = null;
       if (stopped || busy) return;
-      busy = true;
+      busy = true; busyAt = now();
       let wait = T.XV_FIRST_GAP_MIN_MS;
       try {
         const a = list();
         if (a.length) {
-          if (!eng) { eng = await open(); err = ''; engAt = now(); }
+          if (!eng) { eng = await open(); err = ''; engAt = now(); busyAt = engAt; }
           const p = pick(a);
           if (p && p.job === 'confirm') await confirmJob(p.src, p.el, p.r);
           else if (p && p.job === 'burst') await burstJob(p.src, p.el, p.r);
@@ -856,6 +903,7 @@
             else avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms;
             feed(p.src.id, p.r, res, 'chain');
           }
+          if (p && !stopped) able('');   // a look worked: this device can check
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.changed || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
@@ -868,6 +916,7 @@
           // or every other picture would wait XV_RETRY_MS (30 s) for its check behind it.
           wait = T.XV_FIRST_GAP_MIN_MS;
         } else {
+          able(failKind(err, !eng));   // first: every picture this page must check is held before any first-look hold ends
           eng = null;
           for (const [id, r] of recs) if (r.pend) { r.pend = false; emit(id, r, 'error'); }
           wait = T.XV_RETRY_MS;
@@ -900,8 +949,9 @@
     return {
       poke,
       tripped: (id) => { const r = recs.get(id); return !!(r && r.kind); },
+      able: () => cant,
       state() { const o = {}; for (const [id, r] of recs) o[id] = { tripped: r.tripped, sus: r.sus, kind: r.kind, n: r.n, hits: r.hits, s: r.s, run: r.t.state().run }; return o; },
-      stats() { return { frames, bursts, avgMs: Math.round(avg), avgFirstMs: Math.round(avgF), gapMs: Math.round(gap), duty, fduty, mobile, tier: tierNow, err, rule: RULE }; },
+      stats() { return { frames, bursts, avgMs: Math.round(avg), avgFirstMs: Math.round(avgF), gapMs: Math.round(gap), duty, fduty, mobile, tier: tierNow, err, cant, rule: RULE }; },
       stop() {
         stopped = true;
         if (timer) clearTimeout(timer);
@@ -1024,7 +1074,7 @@
 
   GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
     video: {
-      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa,
+      RULE, fuseScore, testFrame, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
       // Download progress of what the first check needs: { pct (0-100, or null until the catalog is known), ready }.
       progress: () => ({ pct: meter.ready ? 100 : meter.total ? Math.min(99, Math.floor((100 * meter.done) / meter.total)) : null, ready: meter.ready }),
       onProgress: (f) => { meter.fns.add(f); return () => meter.fns.delete(f); },
