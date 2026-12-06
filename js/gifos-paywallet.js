@@ -51,6 +51,8 @@
   const GifOS = (root.GifOS = root.GifOS || {});
   if (GifOS.payWallet) return;
 
+  // Exact integers through the shared layer (native BigInt where it exists).
+  const B = GifOS.big || require('./gifos-bignum.js');
   const CHAIN_CAIP = 'eip155:84532';       // Base Sepolia — the pin without gifos-base-net.js (unit tests)
   const CHAIN_ID = 84532;
   const CHAIN_HEX = '0x14a34';
@@ -81,7 +83,7 @@
     if (t.network !== chain.caip) throw new Error('payWallet: refusing network "' + t.network + '" — this build signs for ' + chain.name + ' only');
     if (!isAddress(t.to)) throw new Error('payWallet: transfer.to is not an address');
     if (!isAddress(from)) throw new Error('payWallet: payer is not an address');
-    if (typeof t.amount !== 'string' || !/^[0-9]+$/.test(t.amount) || BigInt(t.amount) <= BigInt(0)) {
+    if (typeof t.amount !== 'string' || !/^[0-9]+$/.test(t.amount) || B.sign(B.of(t.amount)) <= 0) {
       throw new Error('payWallet: amount must be a positive decimal integer string of base units');
     }
     if (!(nonceBytes instanceof Uint8Array) || nonceBytes.length !== 32) throw new Error('payWallet: nonce must be 32 bytes');

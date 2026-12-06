@@ -23,6 +23,8 @@
   if (GifOS.x402) return;
 
   const VERSION = 2;
+  // Money arithmetic goes through the shared exact-integer layer (native BigInt where it exists).
+  const B = GifOS.big || require('./gifos-bignum.js');
 
   // ---- the policy: what GifOS will EVER agree to pay -------------------------
   // The chain and the token live in gifos-base-net.js. This fallback is
@@ -69,22 +71,22 @@
   }
 
   // Amounts are integer base units in a STRING, and stay strings until the last
-  // moment. Compared as BigInt: USDC has 6 decimals, but nothing here may assume
+  // moment. Compared as exact integers (GifOS.big): USDC has 6 decimals, but nothing here may assume
   // that, and a float comparison on money is a bug waiting for a big number.
   function amountOf(req) {
     if (typeof req.amount !== 'string' || !/^[0-9]+$/.test(req.amount)) {
       throw new Error('x402: amount must be a decimal integer string of base units, got ' + JSON.stringify(req.amount));
     }
-    return BigInt(req.amount);
+    return B.of(req.amount);
   }
 
   /**
    * Choose which of the server's offers we are willing to pay, or refuse.
-   * policy: { maxAmount: string|bigint }  — the per-call ceiling, in base units.
+   * policy: { maxAmount: string|bigint|GifOS.big value }  — the per-call ceiling, in base units.
    * Returns { requirement, amount } — never a partially-checked object.
    */
   function chooseRequirement(pr, policy) {
-    const cap = BigInt((policy && policy.maxAmount) || 0);
+    const cap = B.of((policy && policy.maxAmount) || 0);
     const allowed = allowedNow();
     const reasons = [];
     for (const req of pr.accepts) {
@@ -96,9 +98,9 @@
       if (typeof req.payTo !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(req.payTo)) { reasons.push('payTo is not an address'); continue; }
       let amount;
       try { amount = amountOf(req); } catch (e) { reasons.push(e.message); continue; }
-      if (amount <= BigInt(0)) { reasons.push('amount must be positive'); continue; }
-      if (cap <= BigInt(0)) { reasons.push('no spending ceiling is set for this app — nothing may be paid'); continue; }
-      if (amount > cap) { reasons.push('quote ' + amount + ' exceeds the ceiling ' + cap + ' set for this app'); continue; }
+      if (B.sign(amount) <= 0) { reasons.push('amount must be positive'); continue; }
+      if (B.sign(cap) <= 0) { reasons.push('no spending ceiling is set for this app — nothing may be paid'); continue; }
+      if (B.gt(amount, cap)) { reasons.push('quote ' + amount + ' exceeds the ceiling ' + cap + ' set for this app'); continue; }
       return { requirement: req, amount };
     }
     throw new Error('x402: refused every offer — ' + reasons.join('; '));
