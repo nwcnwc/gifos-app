@@ -368,7 +368,28 @@
       }
     });
   }
-  function relayTicket(o) {
+  // A ticket started before its meeting page asks for it (warmTicket): the page knows its room, relay and device tag
+  // from the link while its scripts still load, so the first ask and the proof of work run beside that load. The
+  // meeting's own relayTicket() for the same relay and room takes the machine over (once); a token is bound to its room
+  // and device tag, so a machine warmed for another tag simply mints again.
+  const warmed = new Map();   // relay base + room id -> a ticket machine nobody has claimed yet
+  const warmKey = (base, sid) => String(base || '').replace(/\/+$/, '') + '|' + sid;
+  function warmTicket(o) {
+    if (!o || !o.relayBase || !o.sid || !o.dev) return null;
+    const key = warmKey(o.relayBase, o.sid);
+    if (warmed.has(key)) return warmed.get(key);
+    const opts = { relayBase: o.relayBase, sid: o.sid, onBusy: null };
+    const t = relayTicket(opts, true);
+    t.claim = (onBusy) => { opts.onBusy = onBusy || null; };
+    warmed.set(key, t);
+    t.prepare(o.dev).catch(() => {});
+    return t;
+  }
+  function relayTicket(o, fresh) {
+    if (!fresh && !o.fetch) {
+      const key = warmKey(o.relayBase, o.sid), w = warmed.get(key);
+      if (w) { warmed.delete(key); w.claim(o.onBusy); return w; }
+    }
     const httpBase = String(o.relayBase || '').replace(/^ws/, 'http').replace(/\/+$/, '');
     const key = 'gifos_rt:' + o.sid;
     const fetchFn = o.fetch || ((u) => root.fetch(u, { cache: 'no-store', credentials: 'omit' }));
@@ -1157,7 +1178,7 @@
     RELAY_TYPES, RELAY_PLAIN_BYTES, RELAY_IV_B64_LEN, RELAY_CT_B64_LEN, RELAY_MAX_FRAME_LEN, RELAY_SHAPES, relayFrameOk, relayVerbOk, fitsFixed, sansPad, sealFixed, relayNameFit, referralFrames, referralJoin,
     bootOf, bootOk, fpOk, sdpOfBoot, iceOf, candOfIce,
     ICE_SERVERS, hasP2P, holdSessionLock,
-    steadySocket, relayTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
+    steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, sendChunked, chunk, makeDefrag,
     shortCode, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
     deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
