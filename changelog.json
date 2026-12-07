@@ -13,6 +13,7 @@
         "The video safety check and the blurred camera no longer get stuck on a frozen picture.",
         "GifOS TV pictures on the Home Screen load with fewer requests.",
         "A Doorbell ring names who is calling, not the room being called.",
+        "When someone's connection dies, everyone stops waiting on them sooner, so sound and pictures keep flowing.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
     },
