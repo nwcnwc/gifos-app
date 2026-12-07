@@ -749,6 +749,7 @@
   "meet.stCaptionsForEveryoneWereTurned": "Die Untertitel für alle wurden ausgeschaltet.",
   "meet.stCaptionsAreOnlyOnYour": "Untertitel sind nur auf Ihrem Bildschirm an. Das Protokoll läuft bereits für alle.",
   "meet.stRecordingSaved": "Aufnahme gespeichert.",
+  "meet.stRecordingKept": "Aufnahme bleibt auf diesem Gerät.",
   "meet.stSavingYourRecordingThenRejoining": "Ihre Aufnahme wird gespeichert, dann treten Sie der Besprechung wieder bei.",
   "meet.stABotDoesNotUse": "Ein Bot nutzt keine Kamera und spricht nicht.",
   "meet.stStillAskingForTheCamera": "Kamera und Mikrofon werden weiter angefragt …",

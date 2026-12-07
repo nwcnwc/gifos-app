@@ -8866,6 +8866,7 @@
     });
     function recDeliver(saved) {
       if (saved && saved.held) return 'held';
+      if (saved && saved.kept) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingKept', 'Recording kept on this device.')); return 'kept'; }
       // The host's kept service is what Rebroadcast > Last service plays.
       if (saved && saved.href && !saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
         const blob = fetch(saved.href).then((r) => r.blob());
@@ -9229,7 +9230,9 @@
           }
           stopVideo = () => { for (const t of disp.getTracks()) { try { t.stop(); } catch (e) {} } };
         }
-        const opened = await recOpenSink(recFileName(), !!opts.keep || recToLib);
+        // opts.sink: the caller keeps the file on this device itself (Bodycam mode's recorder seat: its own storage, sealed when
+        // encrypted saving is on); the recording is never offered as a download.
+        const opened = typeof opts.sink === 'function' ? await opts.sink(recFileName(), String(recType || 'video/webm').split(';')[0]).then((f) => recStreamSink('device', f.w, async () => ({ kept: true, name: f.name }))).catch(() => ({ kind: 'cancel' })) : await recOpenSink(recFileName(), !!opts.keep || recToLib);
         if (!opened || opened.kind === 'cancel' || opened.kind === 'refused') {
           if (opened && opened.abort) { try { opened.abort(); } catch (e) {} }
           recDest = null; recMode = null;
