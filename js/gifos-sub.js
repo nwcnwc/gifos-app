@@ -385,7 +385,16 @@
     if (!intS(o.issued) || !intS(o.exp) || o.exp <= o.issued) return null;
     if (!(nowS < o.exp)) return null;
     if (o.issued > nowS + ASK_WINDOW_S) return null;   // not from the future
+    if ('recoveryKey' in o && !recoveryKeyOk(o.recoveryKey)) return null;
     return o;
+  }
+  // recoveryKey: an organization's public recovery key (P-256, 65 raw bytes as base64url) that a license or a pass may
+  // carry, signed with it. Its holder's device then saves every recording, transcript and screenshot zip encrypted, and
+  // seals each one to this key too, so the organization can open them with its private key (js/gifos-atrest.js). It is
+  // not a line item: it says where files go, never what the holder may do, and it never rides a meeting ticket.
+  function recoveryKeyOk(s) {
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]{87}$/.test(s)) return false;
+    try { const u = b64ToBytes(s.replace(/-/g, '+').replace(/_/g, '/') + '='); return u.length === 65 && u[0] === 4; } catch (e) { return false; }
   }
 
   const b64ToBytes = (s) => {
@@ -715,6 +724,7 @@
     if (!grants) return null;
     if ('plan' in o && typeof o.plan !== 'string') return null;   // the product's name (display)
     if (o.end !== null && (!intS(o.end) || o.end <= o.start)) return null;
+    if ('recoveryKey' in o && !recoveryKeyOk(o.recoveryKey)) return null;
     return Object.assign({}, o, { grants, end: passEnd(o) });
   }
   // passLive(o, nowS): the pass's window holds now (a start a little ahead
@@ -1205,7 +1215,7 @@
     checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh,
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
     TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
-    PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass,
+    PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,
     passStart, passRights, meetingRight, heldRights, rank, rightsJson,
     ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, revokedSet, rightRevoked, captureRight, captureTicket,
     PASS_TICKET_KIND, PASS_REC_RE, passRecId, passTicketMessage, passChain, checkPassTicket, verifyPassTicket, isPassTicket,
