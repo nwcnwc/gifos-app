@@ -506,7 +506,10 @@
   // A Blob of the whole log, gzip when the browser can (CompressionStream).
   async function exportBlob(store, meta) {
     const parts = await store.exportParts(meta);
-    const plain = new Blob(parts, { type: 'application/x-ndjson' });
+    let plain = new Blob(parts, { type: 'application/x-ndjson' });
+    // A care device's debug export carries no names, rooms or words: js/care-audit.js sanitize replaces them by hashes.
+    const G = root.GifOS || {};
+    try { if (G.care && G.care.on && G.care.on() && G.careAudit && G.careAudit.sanitize && plain.text) plain = new Blob([await G.careAudit.sanitize(await plain.text())], { type: 'application/x-ndjson' }); } catch (e) {}
     if (typeof CompressionStream === 'function' && plain.stream) {
       try {
         const gz = await new Response(plain.stream().pipeThrough(new CompressionStream('gzip'))).blob();

@@ -429,7 +429,7 @@
     if (inMeeting && part) {
       for (const p of part.people()) {
         const b = doc.createElement('button'); b.type = 'button'; b.className = 'mr-who'; b.textContent = p.name || 'Guest';
-        b.onclick = async () => { const label = $('mr-make-label').value.trim() || p.name || 'Guest'; b.disabled = true; const sh = $('mr-make-share'); const r = await part.swap(p.id, label, { share: !!(sh && sh.checked && MR().mine()) }).catch(() => ({ err: 'x' })); b.textContent = r && !r.err ? '✓ ' + label : label + ' did not answer'; };
+        b.onclick = async () => { if (!keepMyName()) return; const label = $('mr-make-label').value.trim() || p.name || 'Guest'; b.disabled = true; const sh = $('mr-make-share'); const r = await part.swap(p.id, label, { share: !!(sh && sh.checked && MR().mine()) }).catch(() => ({ err: 'x' })); b.textContent = r && !r.err ? '✓ ' + label : label + ' did not answer'; };
         who.appendChild(b);
       }
       if (who.childNodes.length) { const n = doc.createElement('p'); n.textContent = 'Tap a person to swap cards: it makes our private room, which only the two of you can use and which rings either of you.'; who.insertBefore(n, who.firstChild); }
@@ -441,11 +441,24 @@
     show($('mr-make-note'), !swapping);
     $('mr-make-lab').textContent = swapping ? 'Name in your Contacts (if not their name)' : 'Who is it for? (optional, only you see this)';
     $('mr-make-go').textContent = swapping ? 'Invite by link instead' : 'Make invite link';
+    // MY NAME, ONCE (js/meet-myroom.js personName): what my contacts will see, asked the first time, offered as this
+    // device's screen name. It is kept in Me & My Contacts; the meeting tile keeps the screen name.
+    const askMe = !MR().personName();
+    show($('mr-make-me-box'), askMe);
+    if (askMe) { $('mr-make-me').maxLength = (GifOS.link && GifOS.link.NAME_MAX) || 24; $('mr-make-me').value = myNameNow(); }
     show($('mr-make'), true);
-    $('mr-make-label').focus();
+    if (askMe) { $('mr-make-me').focus(); $('mr-make-me').select(); } else $('mr-make-label').focus();
+  }
+  // The name field, when shown: kept as my person's name. false (and the field asks) when it was left empty.
+  function keepMyName() {
+    const box = $('mr-make-me-box'); if (!box || box.style.display === 'none') return true;
+    const n = MR().setPersonName($('mr-make-me').value);
+    if (!n) { $('mr-make-me').placeholder = 'Your name, so they know who it is'; $('mr-make-me').focus(); return false; }
+    show(box, false); return true;
   }
   // An invite link (My Room's logic makes my personal room first if I have none, and holds every key).
   async function makeLink() {
+    if (!keepMyName()) throw new Error('no name');
     const label = $('mr-make-label').value.trim();
     const link = await MR().invite(label, (part && part.myName && part.myName()) || myNameNow(), root.location.origin);
     try { if (GifOS.ringHere) GifOS.ringHere.sync(); } catch (e) {}
@@ -628,6 +641,8 @@
     <div class="name-box">
       <h3 id="mr-make-title">Give someone a card</h3>
       <p id="mr-make-note">A card lets one person call your room. Write who it is for: it is shown when they call.</p>
+      <div id="mr-make-me-box" style="display:none"><label class="lob-pwlab" for="mr-make-me">Your name, as your contacts see it</label>
+      <input id="mr-make-me" autocomplete="name"></div>
       <div id="mr-make-who"></div>
       <label class="mr-share"><input type="checkbox" id="mr-make-share"> Also share my personal room</label>
       <label class="lob-pwlab" for="mr-make-label" id="mr-make-lab">Who is it for?</label>

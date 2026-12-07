@@ -657,6 +657,11 @@
       // the camera path (a phone died on its charger running it full-size).
       const paint = () => {
         const now = performance.now();
+        if (__C.DEBUG_ON && !pipe.screen) {   // TEST ONLY (DEBUG=on): forced failures of the outgoing pipe (gate2 rooms/xvstuck)
+          if (window.__xvsPaintThrow > 0) { window.__xvsPaintThrow--; throw new Error('forced paint failure (test)'); }
+          if (window.__xvsCtxLost && !pipe.ctxGone) { window.__xvsCtxLost = false; pipe.ctxGone = true; try { const ev = document.createEvent('Event'); ev.initEvent('contextlost', false, false); canvas.dispatchEvent(ev); } catch (e) {} }
+          if (pipe.ctxGone) { pipe.painted = (pipe.painted || 0) + 1; pipe.lastPaintAt = Date.now(); return; }   // a lost context: every draw "works" and nothing changes
+        }
         // PAINT NO FASTER THAN WE SEND (2026-07-30 power work). The floor was a
         // flat 66ms (15fps) regardless of what the encoder was actually
         // allowed to emit — but adapt() caps the sender at the rung's fps, now
@@ -746,7 +751,16 @@
       // correct, smooth path on iOS/Safari) — and ALSO on the worker metronome,
       // which keeps ticking when the tab is hidden and main-thread timers are
       // clamped (a backgrounded phone used to broadcast a near-frozen blur).
-      const onFrame = () => { if (pipe.dead) return; pipe.rvfcN = (pipe.rvfcN || 0) + 1; paint(); if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame); };
+      // THE FRAME DRIVER NEVER DIES OF A PAINT (XVSTUCK 2026-12-06: a phone's room saw one blurred picture, frozen, until the
+      // camera went off and on). The next frame callback is asked for BEFORE the paint, and a paint that throws is caught:
+      // a throw used to skip the re-request, and while the tab is shown nothing else paints, so the room kept the last frame.
+      const safePaint = () => {
+        try { paint(); } catch (e) {
+          pipe.throws = (pipe.throws || 0) + 1;
+          if (pipe.throws === 1 || pipe.throws % 100 === 0) { try { (0, /*()*/__C.clog)('blurpipe paint threw x' + pipe.throws + ': ' + String((e && e.message) || e).slice(0, 80)); } catch (x) {} }
+        }
+      };
+      const onFrame = () => { if (pipe.dead) return; pipe.rvfcN = (pipe.rvfcN || 0) + 1; if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame); safePaint(); };
       // The source never stays paused. Chrome pauses every playing <video>
       // when it resumes a tab it froze in the background (a phone after an
       // app switch). A paused source brings no frame callbacks, and while the
@@ -788,7 +802,7 @@
       // A still screen (a slide, a document) brings rVFC no new frames, so the
       // metronome keeps painting a shared screen whatever the tab state.
       const rvfcDrives = !!src.requestVideoFrameCallback && !pipe.screen;
-      const tick = () => { if (!pipe.dead) { pipe.metroN = (pipe.metroN || 0) + 1; paint(); } };
+      const tick = () => { if (!pipe.dead) { pipe.metroN = (pipe.metroN || 0) + 1; safePaint(); } };
       let metroOff = null;
       const syncMetro = () => {
         if (pipe.dead) return;
@@ -818,7 +832,20 @@
         if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame);
         return true;
       };
-      paint();
+      // The pipe's watchdog (blurPipeWatch) starts the frame driver again: the source playing, one frame callback asked for.
+      // It paints nothing itself, so a camera that brings no frames still reads as stopped.
+      pipe.kick = () => {
+        if (pipe.dead) return;
+        keepPlaying();
+        if (src.requestVideoFrameCallback) {
+          if (pipe.rvfc && src.cancelVideoFrameCallback) { try { src.cancelVideoFrameCallback(pipe.rvfc); } catch (e) {} }
+          pipe.rvfc = src.requestVideoFrameCallback(onFrame);
+        }
+      };
+      // A canvas whose context the browser lost (its GPU process went down under memory pressure) draws nothing and ships
+      // nothing while every paint "works": the watchdog builds a new pipe at once.
+      canvas.addEventListener('contextlost', () => { if (!pipe.dead) { pipe.lost = true; try { (0, /*()*/__C.clog)('blurpipe context lost'); } catch (e) {} } });
+      safePaint();
       return pipe.track;
     }
     // CAMERA OFF SENDS NO VIDEO. A seat whose camera is off is a card: every viewer draws it itself, the person's
@@ -1751,6 +1778,42 @@
           if (!shade) revives = 0;
         }
       }, 1000);
+      // THE OUTGOING PICTURE NEVER STAYS FROZEN (XVSTUCK 2026-12-06: a room saw one still, blurred picture of a person until they
+      // turned their camera off and on). While the page is shown and the camera is on and bringing frames (live, not muted: a
+      // muted camera is blackCamWatch's), the blur canvas that IS my outgoing camera must keep painting. With no new frame for
+      // BLUR_PIPE_STALL_MS the watchdog acts, one step each time the stall lasts that long again: (1) start the frame driver
+      // again, (2) build a new pipe (what turning the camera off and on did), (3) grab the camera again. A lost canvas
+      // context goes straight to (2). Three such episodes in a row without a painting pipe in between, then it leaves the
+      // camera alone (a camera that will not come back is the fail line's, not a loop's).
+      function blurPipeWatch() {
+        let last = -1, lastAt = 0, step = 0, lastPipe = null, episodes = 0, ours = false;   // ours: the pipe changed by this watch's own rebuild (the episode goes on)
+        const STALL = GifOS.timings.BLUR_PIPE_STALL_MS;
+        const rebuild = (why) => {
+          try { (0, /*()*/__C.clog)('blurpipe ' + why + ': new pipe'); } catch (e) {}
+          try { if (!window.__pipeWatchLog) window.__pipeWatchLog = []; window.__pipeWatchLog.push({ t: Date.now(), why }); if (window.__pipeWatchLog.length > 20) window.__pipeWatchLog.shift(); } catch (e) {}
+          ours = true; stopBlurPipe(); refreshOutbound();
+        };
+        setInterval(() => {
+          const pipe = blurPipe;
+          if (!pipe || pipe.dead || pipe.screen || pipe.tc || document.hidden || !__C.localStream || __C.myStatus.camOff || camGrabbing) { last = -1; step = 0; return; }
+          if (pipe.lost) { pipe.lost = false; last = -1; rebuild('context lost'); return; }
+          const t = Date.now(), n = pipe.painted | 0;
+          if (pipe !== lastPipe) { lastPipe = pipe; last = n; lastAt = t; if (!ours) step = 0; ours = false; return; }
+          if (n !== last) {
+            if (step) { episodes = 0; try { (0, /*()*/__C.clog)('blurpipe painting again after step ' + step); } catch (e) {} }
+            last = n; lastAt = t; step = 0; return;
+          }
+          const st = pipe.srcTrack;
+          if (!st || st.readyState !== 'live' || st.muted) { lastAt = t; return; }   // nothing to paint from: the camera's own watch
+          if (t - lastAt < STALL || episodes >= 3) return;
+          lastAt = t; step++;
+          try { if (!window.__pipeWatchLog) window.__pipeWatchLog = []; window.__pipeWatchLog.push({ t, why: 'stall step ' + step }); } catch (e) {}
+          if (step === 1) { try { (0, /*()*/__C.clog)('blurpipe stalled ' + STALL + 'ms: frame driver restarted'); } catch (e) {} if (pipe.kick) pipe.kick(); }
+          else if (step === 2) rebuild('stalled');
+          else { episodes++; step = 0; ours = true; regrabCamera('blackCamWatch:pipe-stall'); }
+        }, GifOS.timings.BLUR_REST_MAX_MS);   // sampled once per the governor's longest rest
+      }
+      blurPipeWatch();
     })();
     yield 1610;
     // devicechange also fires for a camera plug and for the label refresh
@@ -8642,15 +8705,23 @@
           abort() { chunks.length = 0; return Promise.resolve(); },
         };
       }
+      // ENCRYPTED AT REST (js/gifos-atrest.js): when sealing is on, every byte is sealed before it is written, to the
+      // file the person picks, to the browser's private storage and in memory alike, so no clear copy is ever kept.
+      // Sealing that is required but cannot be done (no key on this device) records nothing rather than a clear file.
+      let seal = null;
+      try { seal = window.GifOS && GifOS.atRest ? await GifOS.atRest.prepare({ name: name, type: String(recType || ''), kind: 'recording' }) : null; }
+      catch (e) { return { kind: 'refused', why: e && e.message }; }
+      const fileName = seal ? seal.name : name;
+      const sealed = (w) => (seal ? seal.sink(w) : w);
       // quiet: a kept service starts without a tap, so no picker can open.
       if (!quiet && typeof window.showSaveFilePicker === 'function') {
         try {
           const handle = await window.showSaveFilePicker({
-            suggestedName: name,
-            types: String(recType).indexOf('mp4') >= 0 ? [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] : [{ description: 'WebM video', accept: { 'video/webm': ['.webm'] } }],
+            suggestedName: fileName,
+            types: seal ? [{ description: 'Encrypted GifOS file', accept: { [seal.type]: [GifOS.atRest.EXT] } }] : String(recType).indexOf('mp4') >= 0 ? [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] : [{ description: 'WebM video', accept: { 'video/webm': ['.webm'] } }],
           });
-          const writable = await handle.createWritable();
-          return recStreamSink('file', writable, async () => ({ saved: true, name: handle.name || name }));
+          const writable = sealed(await handle.createWritable());
+          return recStreamSink('file', writable, async () => ({ saved: true, name: handle.name || fileName, sealed: !!seal }));
         } catch (e) {
           if (e && e.name === 'AbortError') return { kind: 'cancel' };
         }
@@ -8659,24 +8730,27 @@
         const storage = navigator.storage;
         if (storage && typeof storage.getDirectory === 'function') {
           const root = await storage.getDirectory();
-          const handle = await root.getFileHandle(name, { create: true });
-          const writable = await handle.createWritable();
+          const handle = await root.getFileHandle(fileName, { create: true });
+          const writable = sealed(await handle.createWritable());
           // drop: the OPFS file is origin storage the person never sees, so
           // recDeliver deletes it once the download has had its minute.
           return recStreamSink('opfs', writable, async () => {
             const file = await handle.getFile();
-            return { href: URL.createObjectURL(file), name: name, drop: () => root.removeEntry(name) };
+            return { href: URL.createObjectURL(file), name: fileName, sealed: !!seal, drop: () => root.removeEntry(fileName) };
           });
         }
       } catch (e) {}
       const chunks = [];
+      const mem = sealed({ write(b) { chunks.push(b); return Promise.resolve(); }, close() { return Promise.resolve(); }, abort() { return Promise.resolve(); } });
       return {
         kind: 'ram',
-        write(blob) { chunks.push(blob); return Promise.resolve(); },
+        write(blob) { return mem.write(blob); },
         finish() {
-          const blob = new Blob(chunks, { type: String(recType || 'video/webm').split(';')[0] });
-          chunks.length = 0;
-          return Promise.resolve({ href: URL.createObjectURL(blob), name: name });
+          return Promise.resolve(mem.close()).then(() => {
+            const blob = new Blob(chunks, { type: seal ? seal.type : String(recType || 'video/webm').split(';')[0] });
+            chunks.length = 0;
+            return { href: URL.createObjectURL(blob), name: fileName, sealed: !!seal };
+          });
         },
         abort() { chunks.length = 0; return Promise.resolve(); },
       };
@@ -8688,6 +8762,8 @@
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
     function recDownload(saved) {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
       const a = document.createElement('a');
       a.href = saved.href;
       a.download = saved.name || recFileName();
@@ -8727,7 +8803,7 @@
         let blob;
         try { blob = await fetch(saved.href).then((r) => r.blob()); } catch (e) { recDeliver(saved); return; }
         // A broadcast host's recording stays what Rebroadcast > Last service plays, as recDeliver keeps it.
-        try { if (__C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcLastService = { blob: Promise.resolve(blob), name: saved.name || '' }; } catch (e) {}
+        try { if (!saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcLastService = { blob: Promise.resolve(blob), name: saved.name || '' }; } catch (e) {}
         try { URL.revokeObjectURL(saved.href); } catch (e) {}
         recLibProgress(0);
         let file;
@@ -8791,12 +8867,12 @@
     function recDeliver(saved) {
       if (saved && saved.held) return 'held';
       // The host's kept service is what Rebroadcast > Last service plays.
-      if (saved && saved.href && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
+      if (saved && saved.href && !saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
         const blob = fetch(saved.href).then((r) => r.blob());
         blob.catch(() => {});
         __C.bcLastService = { blob: blob, name: saved.name || '' };
       }
-      if (saved && saved.href && __C.bcSeeding) {
+      if (saved && saved.href && !saved.sealed && __C.bcSeeding) {
         // A service is never replayed on demand. The host's choices are to
         // play it again live into this room (the normal fan-out; viewers see
         // Prerecorded), keep the file, or leave.
@@ -8804,7 +8880,8 @@
         (0, /*()*/__V.showServiceEnded)(saved);
         return 'ended';
       }
-      if (saved && saved.href && recOnPhone()) {
+      // A sealed recording does not play in place: it is saved, and opens in Settings > Open an encrypted file.
+      if (saved && saved.href && !saved.sealed && recOnPhone()) {
         (0, /*()*/__V.showRecReplay)(saved);
         return saved.saved ? 'saved' : 'replay';
       }
@@ -9109,6 +9186,8 @@
       // status line is rewritten by the meeting census, so it cannot be the
       // only place an error lives.
       const fail = (msg) => { (0, /*()*/__C.setStatus)(msg); return msg; };
+      const careNo = GifOS.care ? GifOS.care.allow('record', 'recording') : null;   // CARE: only roles that record (caregiver, admin)
+      if (careNo) { recStarting = false; return fail(careNo); }
       try {
         opts = opts || { scope: 'all', quality: (0, /*()*/__C.recDefaultQuality)(__C.IS_MOBILE), matchMix: true };
         if (!(0, /*()*/__C.ensureAc)()) return fail('This browser cannot record sound.');
@@ -9148,10 +9227,10 @@
           stopVideo = () => { for (const t of disp.getTracks()) { try { t.stop(); } catch (e) {} } };
         }
         const opened = await recOpenSink(recFileName(), !!opts.keep || recToLib);
-        if (!opened || opened.kind === 'cancel') {
+        if (!opened || opened.kind === 'cancel' || opened.kind === 'refused') {
           if (opened && opened.abort) { try { opened.abort(); } catch (e) {} }
           recDest = null; recMode = null;
-          return fail('Recording not started.');
+          return fail(opened && opened.kind === 'refused' ? (opened.why || 'Recording not started.') : 'Recording not started.');
         }
         recSink = opened;
         // The chip is the consent. Paint it and refuse to construct a
@@ -9214,6 +9293,7 @@
         recDraw = armDraw ? armDraw() : null;
         recRec.ondataavailable = (e) => { if (e.data && e.data.size && recSink) recSink.write(e.data); };
         recRec.onstop = async () => {
+          try { if (GifOS.care) { GifOS.care.recording(false); GifOS.care.note('record-stop', { what: 'recording' }); } } catch (e) {}
           // Detach this session before the first await. onstop used to be
           // synchronous, so a second start could not land in the middle of it.
           const sink = recSink;
@@ -9260,6 +9340,7 @@
         catch (e) { return fail('This browser cannot record the meeting.'); }
         armed = true;
         recStart = Date.now();
+        try { if (GifOS.care) GifOS.care.recording(true); } catch (e) {}   // CARE: a recording seat keeps recording behind the lock
         __V.recBtn.classList.add('on');
         recTimer = setInterval(() => {
           const sec = ((Date.now() - recStart) / 1000) | 0;
