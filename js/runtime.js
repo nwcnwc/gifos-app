@@ -1547,7 +1547,13 @@
           // THE HOST'S BOT. hostBot({ on, name }) asks this device to wake this app whenever it
           // hosts a meeting (the OS asks the person first); hostBot() reads it back. onHostWake(cb)
           // receives each wake: { link, password, tok, host, room } of the meeting being hosted.
-          hostBot: function(opts){ return rpc(opts ? { type:'meet', op:'hostBot', on: !!opts.on, name: opts.name == null ? '' : String(opts.name) } : { type:'meet', op:'hostBot' }); },
+          // where: 'local' (a tab on this device, the default) or 'hosted' (a pool box; needs the Hosted bot add-on).
+          hostBot: function(opts){ return rpc(opts ? { type:'meet', op:'hostBot', on: !!opts.on, name: opts.name == null ? '' : String(opts.name), where: opts.where === 'hosted' ? 'hosted' : opts.where === 'local' ? 'local' : undefined } : { type:'meet', op:'hostBot' }); },
+          // HOSTED RESULTS: hostedResults({ all }) -> [{ box, job, subId, at, name, type, kind, bytes }]: the transcripts the
+          // hosted bot sealed for this device's add-on, opened and checked, still kept on the box; all: ask every box
+          // (Look for results). hostedDone(item) deletes one on the box once the app has filed it.
+          hostedResults: function(opts){ return rpc({ type:'meet', op:'hostedResults', all: !!(opts && opts.all) }); },
+          hostedDone: function(item){ return rpc({ type:'meet', op:'hostedDone', box: item && item.box, job: item && item.job, subId: item && item.subId }); },
           onHostWake: function(cb){ if (typeof cb === 'function') { meetSubs.hw.push(cb); rpc({ type:'meet', op:'hostWakeReady' }).catch(function(){}); } },
           // A recording bot seat: the host's signed order, per-speaker clips, and the share pictures it kept.
           hostOrder: function(id){ return rpc({ type:'meet', op:'hostOrder', meetingId: id }); },
@@ -4287,14 +4293,24 @@
     const appId = String((manifest && manifest.appId) || '');
     const cur = HB.get();
     const mine = cur && cur.appId === appId ? cur : null;
-    const view = (r) => ({ on: !!(r && r.on), name: (r && r.name) || '' });
+    const view = (r) => ({ on: !!(r && r.on), name: (r && r.name) || '', where: (r && r.where) || 'local' });
     if (d.on === undefined) return Promise.resolve(view(mine));
     if (!d.on) return Promise.resolve(view(mine ? HB.set(Object.assign({}, mine, { on: false })) : null));
     const name = String(d.name || '').slice(0, 40);
-    const save = () => view(HB.set({ appId: appId, name: name, hash: String(root.location.hash || ''), on: true }));
-    // Already allowed for this app: a new name or a moved tab needs no second question.
+    const where = d.where === 'hosted' || d.where === 'local' ? d.where : (mine && mine.where) || 'local';
+    const save = () => view(HB.set({ appId: appId, name: name, hash: String(root.location.hash || ''), on: true, where: where }));
+    // Already allowed for this app: a new name, a moved tab or where it runs needs no second question.
     if (mine && mine.on) return Promise.resolve(save());
     return confirmHostBot(manifest, name).then((yes) => (yes ? save() : view(mine)));
+  }
+  // Hosted results go only to the app this device's host bot is set up with (the app that summoned it).
+  function hostedOp(manifest, op, d) {
+    const HB = root.GifOS && root.GifOS.hostBot;
+    const rec = HB && HB.get();
+    if (!HB || !HB.results) return Promise.reject(new Error('Meetings are not available on this page.'));
+    if (!rec || rec.appId !== String((manifest && manifest.appId) || '')) return Promise.reject(new Error('This app is not the host bot on this device.'));
+    if (op === 'hostedDone') return HB.done({ box: String(d.box || ''), job: String(d.job || ''), subId: String(d.subId || '') });
+    return HB.results({ all: !!d.all, keep: true }).then((items) => items.map((x) => ({ box: x.box, job: x.job, subId: x.subId, at: x.at, name: x.name, type: x.type, kind: x.kind, bytes: x.bytes })));
   }
   // The app is listening for wakes: hand it the one this tab was opened for, then any a Meet page sends.
   function hostWakeArm(manifest, iframe) {
@@ -5198,6 +5214,7 @@
             else if (op === 'shots') done(host.shots(d.meetingId));
             else if (op === 'hostBot') done(hostBotOp(manifest, d));
             else if (op === 'hostWakeReady') { hostWakeArm(manifest, iframe); reply({ ok: true, result: true }); }
+            else if (op === 'hostedResults' || op === 'hostedDone') done(hostedOp(manifest, op, d));
             else reply({ ok: false, error: 'Unknown meet op.' });
           }
         }

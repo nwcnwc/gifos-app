@@ -401,6 +401,32 @@
     // The host's bot could not be opened without a tap (the browser blocks a new tab nobody
     // asked for): one card for the host, Start opens it, Not this time withdraws the order.
     function hostBotCard(res) {
+      // The hosted bot could not join (a pool box answered with a refusal, or none could be reached): one plain card that
+      // says why and when it tries again; the OS layer keeps re-summoning politely while this page hosts. Without the
+      // add-on the card offers it. Not this time stops the order (and so the retries).
+      const HOSTED_WHY = { 'no-right': 'this device holds no Hosted bot add-on', 'full-everywhere': 'every hosted bot is busy right now', 'over-concurrent': 'your add-on is already running a bot in another meeting', 'over-hours': 'your add-on has used this month\u2019s hours', revoked: 'this pass was stopped', unreachable: 'the hosted bot service could not be reached', 'no-pool': 'the hosted bot list could not be read' };
+      function hostedBotCard(res) {
+        const old = document.getElementById('hostbot-card');
+        if (old) old.remove();
+        if (res.how === 'hosted' || (!old && res.update)) return;   // accepted: the card goes; a later refusal only updates an open card
+        const bg = document.createElement('div');
+        bg.id = 'hostbot-card';
+        bg.className = 'name-modal';
+        bg.setAttribute('role', 'dialog');
+        bg.setAttribute('aria-modal', 'true');
+        bg.setAttribute('aria-labelledby', 'hostbot-card-title');
+        const offer = res.word === 'no-right';
+        bg.innerHTML = '<div class="name-box appear-box"><h3 id="hostbot-card-title"></h3><p id="hostbot-card-why"></p><div class="appear-actions">' +
+          '<button id="hostbot-card-no" type="button" class="appear-secondary">Not this time</button>' +
+          (offer ? '<a id="hostbot-card-go" class="appear-primary" href="/subscription#hostedBot" target="_blank" rel="noopener">Hosted bot add-on</a>' : '<button id="hostbot-card-go" type="button" class="appear-primary">OK</button>') + '</div></div>';
+        bg.querySelector('#hostbot-card-title').textContent = (res.name || 'Your hosted bot') + ' could not join';
+        bg.querySelector('#hostbot-card-why').textContent = 'Your hosted bot could not join: ' + (HOSTED_WHY[res.word] || 'the hosted bot service said no (' + String(res.word || 'unknown') + ')') + '.' +
+          (Number.isFinite(res.retryIn) ? ' Trying again in ' + res.retryIn + ' s.' : '');
+        bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); (0, /*()*/__C.hostBotStop)(); };
+        bg.querySelector('#hostbot-card-go').onclick = () => { bg.remove(); };
+        document.body.appendChild(bg);
+      }
+      if (res && res.where === 'hosted') return hostedBotCard(res);
       const old = document.getElementById('hostbot-card');
       if (old) old.remove();
       const bg = document.createElement('div');

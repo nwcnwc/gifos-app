@@ -144,7 +144,10 @@
   const NEGOTIATED = Object.freeze({ id: 'negotiated', name: 'Negotiated: more than 10,000 meetings at once', meetingsOver: 10000, contact: 'support@gifos.app' });
   // ADD-ONS stack with any plan (their line items add). soon: shown, not sold yet. The hosted bot: one hosted bot
   // session (agentHost 1; the 0.9.29 hosted bot work).
-  const ADDONS = Object.freeze({ hostedBot: Object.freeze({ id: 'hostedBot', name: 'Hosted bot', cents: Object.freeze({ monthly: 300 }), price: usd(300), soon: true, grants: Object.freeze({ agentHost: 1 }) }) });
+  // An add-on is its own subscription (its own id, key and license) whose PRESET is the defaults plus its own line items:
+  // it gives a room nothing beyond the defaults, so it is never the plan a room or a door reads (meet-subs picks the plan
+  // in use by line items), and heldRights adds its words to whatever else is held. grants: the words it adds (display).
+  const ADDONS = Object.freeze({ hostedBot: Object.freeze({ id: 'hostedBot', name: 'Hosted bot', cents: Object.freeze({ monthly: 300 }), price: usd(300), soon: true, grants: Object.freeze({ agentHost: 1 }), preset: g(FREE_LIMIT, false, false, 0, false, 1, 1) }) });
   // Which surface sells which plan (Nathan 2026-11-13, 2026-11-25): Meet sells every plan but Streamer (Meet has no
   // My library to manage its storage in); the Broadcast app (the /cast skin of the meeting page) and the general plans
   // page (/subscription, the same PayPal web rail) sell every plan, Streamer and its storage included. The native
@@ -214,7 +217,8 @@
   // ticket"): the DEFAULTS below, with no license, no record and nothing to cancel. This row only names it in the plan
   // list (display).
   const FREE_PLAN = Object.freeze({ id: 'free', name: 'Free: private meetings, up to 5 people', price: '$0', priceYear: '$0', meetings: 1, adminRooms: true, roomLimit: FREE_LIMIT, turnVideo: false, storage: false, vouches: 0, paid: false });
-  const PLANS = TIERS;   // every product a license or ticket may name (display/sales label)
+  // every product a license or ticket may name (display/sales label): the plans, and each add-on with its preset as grants
+  const PLANS = Object.freeze(Object.assign({}, TIERS, Object.keys(ADDONS).reduce((o, id) => { const a = ADDONS[id]; o[id] = Object.freeze({ id, name: a.name, cents: a.cents, periods: Object.freeze(Object.keys(a.cents)), price: a.price, addon: true, paid: true, grants: a.preset }); return o; }, {})));
   const PLAN_IDS = Object.keys(PLANS);
   const isPlan = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(PLANS, t);
   const isPaid = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TIERS, t);

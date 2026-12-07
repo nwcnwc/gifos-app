@@ -170,11 +170,13 @@
   // sealer(meta, ring) -> { head: Uint8Array, push(bytes) -> Promise<Uint8Array> (records ready to write, maybe empty),
   // end() -> Promise<Uint8Array> (the last records) }. Bytes are buffered to CHUNK and sealed in order.
   async function sealer(meta, ring) {
-    if (!ring || !ring.keys.length) throw fail('This device holds no key to seal files with.', 'no-key');
+    // A recovery-only ring (keys: [], recovery: [pub]) seals for whoever holds that private key alone: how a server
+    // that must never read a file afterwards seals it for the device that will open it (the hosted bot's result).
+    if (!ring || !((ring.keys || []).length || (ring.recovery || []).length)) throw fail('This device holds no key to seal files with.', 'no-key');
     const ck = rand(32);
     const key = await subtle().importKey('raw', ck, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
     const wraps = [];
-    for (const k of ring.keys) wraps.push({ t: 'd', kid: k.kid, w: b64u(await gcm(k.key, ck, wrapAD(k.kid))) });
+    for (const k of ring.keys || []) wraps.push({ t: 'd', kid: k.kid, w: b64u(await gcm(k.key, ck, wrapAD(k.kid))) });
     for (const p of ring.recovery || []) {
       const pub = unb64u(p);
       const eph = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
