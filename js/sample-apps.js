@@ -6807,8 +6807,12 @@ i18nStart(async()=>{
 
   // opts.only: appIds to encode; the rest are left out (the meeting's Run app
   // installs one starter app without baking every other one).
+  // A site's deployment profile may name its Home Screen apps (GifOS.env.profile.defaultApps.home: seed appIds and 'monitor';
+  // defaultApps.fromStore come from the store, gifos-install.js): then only those are seeded, and a folder left empty is not made.
+  const profileHome = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.home) ? p.defaultApps.home : null; };
   function build(opts) {
-    const only = opts && Array.isArray(opts.only) ? opts.only : null;
+    const home = profileHome();
+    const only = opts && Array.isArray(opts.only) ? opts.only : home;
     const want = (a) => !only || only.indexOf(a.appId) >= 0;
     const gif = GifOS.gif;
     // Apps that hand-author their theming with CSS variables take 'vars' —
@@ -7723,6 +7727,12 @@ The Store itself does not keep a shopping cart in this icon.
       files: withHelp('appstore', { 'manifest.json': manifest('appstore', 'App Store', [123, 92, 255], { system: 'store', widgets: [{ id: 'apps', name: 'Apps', sizes: ['medium', 'wide', 'small'] }] }),
                'index.html': themeHtml(STORE_FALLBACK_HTML, 'full') }),
     }];
+    // The Monitor launcher (monitor.html, a system page): only on a site whose profile names it.
+    if (home && home.indexOf('monitor') >= 0) loose.push({
+      name: 'Monitor.gif', appId: 'monitor', accent: [60, 160, 200],
+      files: { 'manifest.json': manifest('monitor', 'Monitor', [60, 160, 200], { system: 'monitor' }),
+               'index.html': themeHtml(ROOMS_FALLBACK_HTML.replace(/Rooms/g, 'Monitor'), 'full') },
+    });
     // Clock and Calendar: system apps whose widgets fill the looks of the Home Screen (js/home-view.js). They ride with
     // Calendar is assembled from js/calendar (the page inlines the library). A failed read skips Calendar and still seeds the rest.
     var calendarReady = Promise.resolve(null);
@@ -7754,11 +7764,14 @@ The Store itself does not keep a shopping cart in this icon.
       Promise.all(g.apps.filter(want).map(enc)),
       Promise.all((g.sub || []).map(encGroup)),
     ]).then((r) => ({ name: g.name, apps: r[0], sub: r[1] }));
+    // a profile's own list: a folder holding none of its apps is left out
+    const full = (f) => f.apps.length || f.sub.some(full);
+    const keepFolders = (list) => (home && !(opts && opts.only) ? list.filter(full).map((f) => Object.assign(f, { sub: keepFolders(f.sub) })) : list);
     // opts.retired: also the games that once had their own ids, built as the game that took their place, opening on one
     // phone (desktop.js uses them to move a saved launcher over). Not part of the catalog.
     const retired = opts && opts.retired ? (GifOS.irl ? GifOS.irl.retired : []) : [];
     return Promise.all([
-      Promise.all(groups.map(encGroup)).then(function (folders) {
+      Promise.all(groups.map(encGroup)).then(keepFolders).then(function (folders) {
         // Calendar sits in the Tools folder beside Clock.
         return calendarReady.then(function (cal) {
           var tools = folders.find(function (f) { return f.name === 'Tools'; });

@@ -329,11 +329,11 @@
     if (f.q === 'h') return f.b === 0 || f.b === 1 || (f.b === 2 && typeof f.m === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(f.m) && (f.n === undefined || (typeof f.n === 'string' && f.n.length <= 40)));   // b 2: a page that waits speaks for the page at its own door (m: that page, n: its name)
     if (f.q === 'w') return f.m === undefined || (typeof f.m === 'string' && WEB_HOST_RE.test(f.m));
     if (f.q === 'v') return typeof f.e === 'string' && E36_RE.test(f.e) && typeof f.n === 'string' && NONCE_RE.test(f.n) && typeof f.m === 'string' && MAC_RE.test(f.m);
-    if (f.q === 'x') return f.b === undefined || f.b === 1;
+    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2;   // b 2: a direct standby that found no path (SUB.8.1, refute)
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
     if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e)));
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
-    if (f.q === 'o') return typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3);
+    if (f.q === 'o') return (f.b === 4 && f.m === undefined) || (typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3));   // b 4: the probe's pair found no path, stand on TURN.9's seat again (refute)
     if (f.q === 'c') return f.b === undefined || f.b === 1;   // TURN.5.3: a cut probe's question, and its answer (b 1)
     return false;
   }
@@ -666,6 +666,9 @@
     }
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
+      // SUB.8.1: a direct standby that found no path within its direct verdict (my own verdict, or the far end's: b 2) was no
+      // direct pair after all: the pipe's end on my side hears it as such (refute), never as an ordinary close
+      const refuted = L.sb && L.direct && L.state !== 'up' && (why === 'dialfail' || why === 'far-dialfail');
       // SUB.5: a direct dial that closes before it came up (its own verdict, or the far end's: 'far-closed') was no direct
       // pair after all, at BOTH ends; else the end that did not judge it dials it direct again on its stale note, forever
       if (L.direct && L.state !== 'up' && io.directForget) { try { io.directForget(L.far); } catch (e) {} }
@@ -674,15 +677,16 @@
       try { if (L.paid) L.paid.stop(); } catch (e) {}
       if (L.web) { try { io.webClose(L.far); } catch (e) {} }
       links.delete(L.far);
-      if (!quiet) { try { tvSend(L.far, { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
-      if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
-      if (L.sb && L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) P.sbUp = false; }
+      if (!quiet) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
       try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {}   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}
+      if (mineP && refuted) refute(mineP, io.me(), L.far);
     }
     // THE VOUCH ON DEMAND. A relay vouch is asked for only when a credential ask is about to present it (and while a
     // link has none at all yet), never on a timer: a vouch good for at least one credential answer's wait is usable.
@@ -870,6 +874,7 @@
         if (!L || L.sb || L.l !== f.l || L.state === 'closed') return;
         if (f.b === undefined) L.farS1 = String(f.m).split(',');
         else if (f.b === 1 && !L.opener && s1List().indexOf(f.m) >= 0) { log('turn-probe stand ' + L.l + ' on my seat ' + short(f.m)); L.sbWant = f.m; restand(L); }
+        else if (f.b === 4 && !L.opener) { log('turn-probe unstand ' + L.l + ': the probe\'s pair found no path, TURN.9\'s seat again'); L.sbWant = null; L.sbFar = null; restand(L); }   // SUB.8.1 (refute)
         else if (f.b === 3 && L.opener && (L.farS1 || []).indexOf(f.m) >= 0) netFirst(L, f.m);   // a far seat's own network changed (its end passed the word on)
         return;
       }
@@ -877,7 +882,7 @@
       if (f.q === 'x') {
         if (L && L.l === f.l) {
           if (f.b === 1 && L.opener) { sub.why = 'full'; log('turn-link refused ' + short(from) + ' ' + L.l + ': the meeting is full'); }
-          close(L, f.b === 1 ? 'full' : 'far-closed', true);
+          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : 'far-closed', true);
         }
         return;
       }
@@ -992,7 +997,7 @@
     function sbSays(L) {   // a standby's live end hears where its standby stands (as at 'up')
       if (!L.sb || L.state !== 'up') return;
       if (L.liveEnd && L.liveEnd !== io.me()) tvSend(L.liveEnd, { k: 'tv', q: 'r', l: L.l, b: L.direct ? 1 : 0 });
-      else if (L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) { P.sbUp = true; P.sbDirect = !!L.direct; if (!L.direct && P.pr) P.pr.ok.delete(io.me() + '|' + L.far); } }
+      else if (L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) { P.sbUp = true; P.sbDirect = !!L.direct; if (!L.direct) refute(P, io.me(), L.far); } }   // (off its direct path: that pair's verdict is taken back, and a probe's standby leaves it)
     }
     function inPlace(L) {
       L.direct = true; L.inPlace = true; L.directAt = io.now(); L.dEcho = true; L.video = true; L.client = false;
@@ -1256,7 +1261,7 @@
       if (f.q === 's') { sbExpect.set(f.l, from); bindStandby(f.l, from); tvSend(from, { k: 'tv', q: 's', l: f.l, d: io.dev() }); return true; }   // I end this pipe's standby on my side: my device, for the far side
       // the rest come only from a seat of my subroom in its role (else: a frame of a standby link not yet keyed by its peer id)
       const P = livePipe(r);
-      if ((f.q === 'r' || f.q === 'x') && P && P.sbSeat === from) { P.sbUp = f.q === 'r'; P.sbDirect = f.q === 'r' && f.b === 1; if (!P.sbDirect && P.pr && P.farSb) P.pr.ok.delete(from + '|' + P.farSb);   /* (a standby off its direct path: that pair's verdict is taken back) */ if (f.q === 'x') P.sbAt = 0; return true; }
+      if ((f.q === 'r' || f.q === 'x') && P && P.sbSeat === from) { P.sbUp = f.q === 'r'; P.sbDirect = f.q === 'r' && f.b === 1; if (f.q === 'x') P.sbAt = 0; if ((f.q === 'x' && f.b === 2) || (f.q === 'r' && !P.sbDirect && P.sbWant)) refute(P, from, P.sbFar); return true; }   // (a probe's standby off its direct path, or one that found none: refute)
       // my standby seat holds the pipe now. Healed (b 1, SUB.8): my pipe on TURN is its standby from now on; else my part ends.
       // Only a standby that came up can have taken it (takeoverOk): a 't' from my standby seat while its standby is not up is a
       // stale word (a page frozen while it ended the pipe, back without its seat, handing over a link it no longer holds).
@@ -1322,15 +1327,36 @@
       P.ok.add(from + '|' + y); P.fails = 0; P.x = 1; P.n = 0; P.nextAt = io.now();   // a hit is a change (a firewall opened): the pairs left are tried now, a fresh round
       log('turn-probe hit ' + short(from) + ' reaches ' + short(y));
       if (from === io.me() && y === L.far) return;      // TURN.7.2: my own pipe looked in place: it is direct already
-      // THE SWEEP (js/mesh/turn.js standbyPair, standbyStands; the Laws' turnTick sweep), on its event: a pair became known to
-      // reach. Which pair should stand by: a pair known to reach that shares the fewest seats with the pipe; beside a direct
-      // pipe a pair on other seats before one that shares a seat. The standby that stands there already stays.
+      sweep(L);
+    }
+    // THE SWEEP (js/mesh/turn.js standbyPair, standbyStands; the Laws' turnTick sweep), on its events: a pair became known to
+    // reach, or a pair's verdict was taken back. Which pair should stand by: a pair known to reach that shares the fewest seats
+    // with the pipe; beside a direct pipe a pair on other seats before one that shares a seat. The standby that stands there
+    // already stays. true: a pair known to reach is the place (stood there now, or standing there already).
+    function sweep(L) {
+      const P = L.pr; if (!P) return false;
       const me = io.me(), B = { a: me, b: L.far, direct: !!L.direct }, farOwn = !!L.farSb && L.farSb === L.farDev;   // farOwn: the far end said it keeps its side's standby end itself (its room has no other seat for it); not said yet: another seat
       const mine = () => { const c = io.standbySeat ? io.standbySeat() : null; return c ? c.pid : me; };
       const want = T.standbyPair(B, s1List(), L.farS1 || [], { known: (q, z) => P.ok.has(q + '|' + z), endA: mine, endB: () => (farOwn ? L.far : '') });
-      if (!want || !want.dir) return;                   // no pair known to reach is the better place: the standby stays TURN.9's
-      if (L.sbUp && T.standbyStands({ a: L.sbSeat || me, b: L.sbFar || (farOwn ? L.far : ''), direct: !!L.sbDirect }, B, want)) return;   // it stands where it should
+      if (!want || !want.dir) return false;             // no pair known to reach is the better place: the standby stays TURN.9's
+      if (L.sbUp && T.standbyStands({ a: L.sbSeat || me, b: L.sbFar || (farOwn ? L.far : ''), direct: !!L.sbDirect }, B, want)) return true;   // it stands where it should
       L.sbWant = want.a; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: want.b, b: 1 }); restand(L); L.sbFar = want.b;
+      return true;
+    }
+    // SUB.8.1 THE VERDICT TAKEN BACK (the sim's turnTick: "a direct standby that finds no path within the direct verdict was no
+    // direct pair after all: the verdict is taken back and the sweep stands the next one"). A standby the probe stood on pair
+    // q - y that found no path there (its direct dial ended dialfail at either end), or came up off its direct path, leaves
+    // that pair: the sweep stands it on the next pair known to reach, else on TURN.9's seats at both sides (the far end is told,
+    // 'o' b 4). Before, the page kept the probe's pick (sbWant) and warmed it again on TURN on the same pair: when that pick was
+    // the pipe's own seat, one crash took the pipe and its standby together: the far office went deaf for many seconds.
+    function refute(L, q, y) {
+      if (!L.opener) return;   // the opener end runs the rounds and stands the standby; the far end follows its words
+      if (L.pr && q && y) L.pr.ok.delete(q + '|' + y);
+      if (!L.sbWant) return;   // a standby the probe did not place stands where TURN.9 put it already
+      log('turn-probe refuted ' + short(q) + ' -> ' + short(y || '') + ' ' + L.l);
+      L.sbWant = null; L.sbFar = null;
+      if (sweep(L)) return;
+      tvSend(L.far, { k: 'tv', q: 'o', l: L.l, b: 4 }); restand(L);
     }
     // SUB.8.1 A SEAT WHOSE OWN NETWORK CHANGED IS TRIED FIRST, NOW (the Laws: "it says so to its pipe end"). A page knows when its
     // own network changes (its `online` event) and nothing else does: the seat says so to the Section-1 seats of its subroom;
@@ -1821,7 +1847,8 @@
         if (L.state !== 'up' && L.readyMe && (L.readyFar || L.web) && io.pcUp(L.far) && (!L.web || io.webUp(L.far))) {
           L.state = 'up'; L.upAt = now; L.serial = now; log('turn-link up ' + short(L.far) + (L.sb ? ' (standby)' : '')); io.changed(L.far); subChanged('a pipe of mine');
           if (L.sb && L.liveEnd && L.liveEnd !== io.me()) tvSend(L.liveEnd, { k: 'tv', q: 'r', l: L.l, b: L.direct ? 1 : 0 });
-          if (L.sb && L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) { P.sbUp = true; P.sbDirect = !!L.direct; } }
+          if (L.sb && L.liveEnd === io.me()) { const P = livePipe(pipeNo(L.l)); if (P) { P.sbUp = true; P.sbDirect = !!L.direct; if (!L.direct && P.sbWant) refute(P, io.me(), L.far); } }   // (a probe's standby that came up off its direct path: refute)
+          if (L.state === 'closed') continue;   // (refute stood the standby elsewhere: this end closed)
         }
         if (L.mine && !L.peer && !L.direct && L.farDev && now - (L.vSentAt || 0) > RESEND_MS) { L.vSentAt = now; tvSend(L.far, { k: 'tv', q: 'v', l: L.l, e: L.mine.e.toString(36), n: L.mine.n, m: L.mine.m }); }   // the far end may have missed it (a takeover renames the link)
         if (L.state === 'up' && !L.sb) {   // SUB.8.1: each pipe end names its side's Section-1 seats once a change; the opener end runs the rounds

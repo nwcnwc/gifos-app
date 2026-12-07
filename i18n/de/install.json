@@ -13,5 +13,8 @@
   "install.signer.author": "ihrem Autor",
   "install.progress.start": "{name} wird heruntergeladen…",
   "install.progress.bytes": "{name} wird heruntergeladen… {got} von {total} MB",
-  "install.progress.checking": "{name} wird geprüft…"
+  "install.progress.checking": "{name} wird geprüft…",
+  "install.error.notOffered": "Diese Seite bietet {slug} nicht an.",
+  "install.error.notPinned": "Diese Seite hält {slug} auf einem anderen Build als dem, den der Store anbietet. Es wurde nichts installiert.",
+  "install.error.unsignedHere": "Diese Seite installiert nur Apps, die von {signers} signiert sind."
 }

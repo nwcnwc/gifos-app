@@ -2,6 +2,20 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.112",
+      "date": "2026-12-07",
+      "headline": "Quicker rejoin in Safari, and steadier sound between linked offices",
+      "features": [
+        "Organizations can run GifOS on a site of their own, with the Home Screen kept for their members."
+      ],
+      "fixes": [
+        "Leaving a meeting in Safari or on iPhone and coming back takes about 2 seconds, not 12.",
+        "Linked offices keep hearing the Stage when a teammate, not the row leader, carries the link.",
+        "When the seat carrying a link between offices drops, its backup takes over in about a second.",
+        "A row's sound reaches the next row through a seat it is really connected to."
+      ]
+    },
+    {
       "version": "0.9.28.111",
       "date": "2026-12-07",
       "headline": "Shorter invite links, and a blurred camera that never gets stuck",
