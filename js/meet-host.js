@@ -667,6 +667,14 @@
       first: first,
       last: function () { return last; },
       stop: function () { stopped = true; if (timer) { clearTimeout(timer); timer = null; } },
+      // again(): the room's password changed (a re-key sends the bot to the door): summon again now, with the password
+      // as it is now; the box hands the same order to its running job as a wake.
+      again: function () {
+        if (stopped || busy) return;
+        if (timer) { clearTimeout(timer); timer = null; }
+        seen = false; goneAt = 0; tries = 0;
+        attempt();
+      },
       seat: function (present) {
         if (stopped || busy || timer || !last || last.how !== 'hosted') return;
         if (present) { seen = true; goneAt = 0; return; }
