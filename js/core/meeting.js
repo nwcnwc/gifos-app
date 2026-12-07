@@ -3848,7 +3848,7 @@
     //   cantcheck  this picture must be checked and this device cannot check (xvHeld, xvCant): blurred at Max with no tap
     // where: 'stage' when the picture is a Stage view (a Stage face box), 'stadium' for a face read for the Stadium picture,
     // else a grid or row picture.
-    // share: the picture is a screen share (shareAsks). SHARING IS THE ASK (Nathan 2026-12-07): starting a screen share asks
+    // share: the picture is a screen share (not a rebroadcast). SHARING IS THE ASK (Nathan 2026-12-07): starting a screen share asks
     // for that share to be clear, so it needs no No blur pick and no room-wide camera consent; every other reason holds it.
     function blurHold(id, where, noXv, share) {
       if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
@@ -3873,9 +3873,6 @@
       if (hasAdminRoom()) return adminPresent() ? '' : 'noadmin';
       return (share || allConsent()) ? '' : 'ready';
     }
-    // A screen share (not a rebroadcast, which can carry a face) asks to be clear by being shared. cameraOnly callers strip
-    // st.scr first: the camera of a person sharing from the Row keeps the camera's rule.
-    const shareAsks = (st) => !!st && !!st.scr && !st.rb;
     // One table: [key, English] for the tile note and for the message the
     // sender reads after picking No blur. uiText translates both.
     const BLUR_WHY = {
@@ -3914,7 +3911,7 @@
     // note of every seat, bot or person, together.
     function tileBlurWhy(id, st, where) {
       if (!st) return '';
-      const tileShows = shareAsks(st) && !shareOnlyStage(id);   // the tile shows the share (not the camera of a Row sharer)
+      const tileShows = !!st.scr && !st.rb && !shareOnlyStage(id);   // the tile shows a screen share (not the camera of a Row sharer)
       if (st.camOff && !tileShows && !st.rb) return '';
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
@@ -3994,10 +3991,11 @@
       if (cameraOnly && st.scr) st = Object.assign({}, st, { scr: 0 });
       // A screen share or a rebroadcast is that seat's video with its own blur
       // at None. A rebroadcast still waits for the room's unanimity like a camera.
-      // A screen share is its own ask (shareAsks): it needs nobody's camera, but
-      // no password, a moderator's blur, a hosted room with no host, an untapped
-      // Clear Stage and the explicit-content check all keep it blurred.
-      const share = shareAsks(st);
+      // A screen share is its own ask: it needs nobody's camera, but no password,
+      // a moderator's blur, a hosted room with no host, an untapped Clear Stage
+      // and the explicit-content check all keep it blurred. A rebroadcast is not
+      // a share here (it can carry a face). cameraOnly stripped st.scr above.
+      const share = !!st.scr && !st.rb;
       if (st.scr || st.rb) st = Object.assign({}, st, { camOff: false, blur: 0 });
       // (This rule applies UNCHANGED in broadcast rooms — Nathan's call,
       // 2026-08-03. An admin room is born UNLOCKED; the host locking it with
