@@ -117,12 +117,8 @@
   if (root.document && root.document.addEventListener) {
     const go = () => {
       wire(root.document);
-      // The home screen paints its room box later: watch for it while the page lives (care env only), at most one look a
-      // second however busy the page is.
-      if (on() && root.MutationObserver) {
-        let due = 0;
-        new root.MutationObserver(() => { if (!due) due = setTimeout(() => { due = 0; wire(root.document); }, 1000); }).observe(root.document.documentElement, { childList: true, subtree: true });
-      }
+      // A box painted later (the home screen's) is wired the first time a person goes into it.
+      if (on()) root.document.addEventListener('focusin', (e) => { const t = e.target; if (t && t.matches && BOXES.some((b) => t.matches(b))) lint(t); });
     };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', go); else go();
   }
