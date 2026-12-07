@@ -4685,7 +4685,7 @@
       "appId": "meeting-bot",
       "name": "Meeting Bot",
       "shortName": "Meet Bot",
-      "version": "0.9.28.2",
+      "version": "0.9.28.3",
       "tagline": "A meeting bot you drive from another device.",
       "author": {
         "name": "GifOS",
@@ -4710,15 +4710,15 @@
         255
       ],
       "cover": "/apps/meeting-bot/cover.jpg",
-      "bytes": 98376,
+      "bytes": 108518,
       "download": 0,
       "provides": null,
       "signature": {
         "type": "domain",
         "id": "gifos.app",
-        "ts": "2026-11-27"
+        "ts": "2026-12-07"
       },
-      "sha256": "5b026282f903857330566876ba2e6d431f388c40f14f014628b6c7d04e75f870"
+      "sha256": "06375e59e7c26830e0bdbc5e1f672c331499238e4a5e02ea8ee6a7291fb2bc8b"
     },
     {
       "slug": "memory",
