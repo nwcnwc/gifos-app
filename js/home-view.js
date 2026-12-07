@@ -219,16 +219,18 @@
     '<button type="button" class="hv-row tv" data-act="tv"><span class="hv-row-ic live">' + svg('tv') + '</span><span class="hv-row-t"><b>GifOS TV</b><span>' + esc(W.tvSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>';
   // ---- Live on GifOS.tv ----------------------------------------------------------------------------------------------
   // GifOS.tvIndex.read(): gifos.tv's ONE index of live listings (the same file its directory browses and searches on
-  // the viewer's device; edge-cached, open to any origin). Read only while a look is up, at most once per two of the
-  // directory's own re-read periods (gifos.tv names it in the answer: config.pollMs; this page keeps no copy). A failure
-  // is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
+  // the viewer's device; edge-cached, open to any origin). Read only while a look is up: once when it opens, then at
+  // most once per HOME_TV_REFRESH_MS (10 min) while Home is painted, and never more often than two of the directory's
+  // own re-read periods (gifos.tv names it in the answer: config.pollMs; this page keeps no copy). Every read is a
+  // billed Worker request: once a minute, this strip alone would pass gifos-tv's daily budget at ~17k users (HOMETV).
+  // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
   const TV_API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false;
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
       if (tvReading) return tvReading;
       tvReading = root.fetch(TV_API + '/api/list', { credentials: 'omit' }).then((r) => r.json()).then((j) => {
-        tvEvery = 2 * (Number(j && j.config && j.config.pollMs) || 0);
+        tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));
         const ls = Array.isArray(j && j.listings) ? j.listings : [];
         return ls.map((l) => Object.assign({}, l, { url: TV_API + '/' + l.name + '/' + l.v16 }));
       }).finally(() => { tvReading = null; });
