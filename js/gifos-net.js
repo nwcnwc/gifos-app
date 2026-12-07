@@ -55,7 +55,10 @@
   // The relay carries signaling, never content. TURN is only the fallback for a
   // firewalled pair and passes end-to-end encrypted media it cannot read; free
   // TURN carries no video.
-  const ICE_SERVERS = [
+  // A site of its own (GifOS.env.stun, from its environment) asks only its own STUN servers; the public site's default is
+  // these two. Pro's pairs never ask a public STUN server.
+  const SITE_STUN = (GifOS.env && Array.isArray(GifOS.env.stun) && GifOS.env.stun.length) ? GifOS.env.stun : null;
+  const ICE_SERVERS = SITE_STUN ? SITE_STUN.map((h) => ({ urls: 'stun:' + h })) : [
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.l.google.com:19302' },
   ];
