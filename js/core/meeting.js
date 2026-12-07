@@ -27818,7 +27818,7 @@
       // XVSKIP: what the check has looked at counts only while a check is required and the picture could still go clear; a picture
       // that went blurred (or a check no longer required) must be looked at again when it could go clear again.
       if (!need) xvSeen.clear();
-      else for (const [k, id] of Array.from(xvSeen)) { const base = typeof id === 'string' && id.indexOf('pk:') === 0 ? id.slice(3) : id; if (xvLv(base) !== 0) xvSeen.delete(k); }
+      else for (const [k, id] of Array.from(xvSeen)) { const base = typeof id === 'string' && id.indexOf('pk:') === 0 ? id.slice(3) : id; if ((id === 'me:stg' ? xvLv('me', 'stg') : xvLv(base)) !== 0) xvSeen.delete(k); }   // 'me:stg': the screen I share from the Row, read as its Stage-feed picture
     }
     // A listed room's host page: the setting stays on for as long as the room is listed (the listing overrides it).
     function xvKeepOn() {
