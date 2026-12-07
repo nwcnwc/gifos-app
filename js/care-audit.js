@@ -42,6 +42,7 @@
   const EXPORT_TAG = 'gifos-care-audit-export-v1\x00';
   const ZERO = '0'.repeat(64);
   const KEEP_DAYS = 90;
+  const KIND_LEN = 24;                     // an act's word (join, unlock-failed, ...): never a person's name
   const MAX_ENTRIES = 20000;               // a bound on this device's storage; the oldest leave first, as retention
   const subtle = () => root.crypto.subtle;
   const te = (s) => new TextEncoder().encode(s);
@@ -102,7 +103,7 @@
     const job = queue.then(async () => {
       const o = trim(readLog(), at);
       const last = o.entries.length ? o.entries[o.entries.length - 1] : null;
-      const e = { n: last ? last.n + 1 : 1, at, kind: String(kind).slice(0, 24), f: clean(fields), prev: last ? last.h : o.base };
+      const e = { n: last ? last.n + 1 : 1, at, kind: String(kind).slice(0, KIND_LEN), f: clean(fields), prev: last ? last.h : o.base };
       e.h = await entryHash(e.prev, e);
       try {
         const s = GifOS.meetSubs && GifOS.meetSubs.careSign ? await GifOS.meetSubs.careSign(SIG_TAG + e.h) : null;

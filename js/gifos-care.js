@@ -44,6 +44,7 @@
 
   const UNLOCK_KEY = 'gifos-care-unlock';   // {v, kind:'pin', salt, iter, check} | {v, kind:'passkey', meta}: this device's unlock
   const LOCKED_KEY = 'gifos-care-locked';   // '1' while locked: a reload keeps the lock
+  const PID_KEY = 'gifos-care-pid';         // the care pass id this device held last (a license change is a change of it)
   const STOPPED_KEY = 'gifos-care-stopped'; // {at, why, pid}: the organization revoked this device's pass
   const PIN_MIN = 6;
   const PIN_RE = /^[0-9]{6,12}$/;
@@ -91,7 +92,9 @@
   function idleMs() { return on() ? ((staffNow && staffNow.idleLockMin) || (SUB() ? SUB().CARE_IDLE_MIN : 5)) * 60000 : 0; }
 
   // ---- the audit log (js/care-audit.js), when loaded -----------------------------------------------------------------
+  const early = [];   // acts handed before this page first read its care pass (a join as the page starts): written once it is read
   function note(kind, fields) {
+    if (!readOnce) { if (early.length < 32) early.push([kind, fields, now()]); refresh().catch(() => {}); return; }
     if (!on()) return;
     try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})); } catch (e) {}
   }
@@ -108,11 +111,15 @@
     if (st && stopped && stopped.pid && stopped.pid !== st.pid) { writeJson(STOPPED_KEY, null); }   // a new pass for this device: it starts afresh
     const k = (x) => (x ? x.pid + '|' + x.role + '|' + x.staffId : '');
     if (k(was) !== k(st)) {
-      if (!first || st) note('license', { pid: st ? st.pid : null, was: was ? was.pid : null });
+      // A license change is the pass this device holds changing, not a page reading it again: the last pass id is kept.
+      let held = null; try { held = store().getItem(PID_KEY); } catch (e) {}
+      const pidNow = st ? st.pid : '';
+      if ((held || '') !== pidNow) { note('license', { pid: st ? st.pid : null, was: held || null }); try { store().setItem(PID_KEY, pidNow); } catch (e) {} }
       // A care device starts locked: the staff member unlocks it (their own unlock on this device).
       if (st && !was) lock('start');
       tell('staff');
     }
+    if (first && early.length) { const list = early.splice(0); for (const [k, f, at] of list) note(k, Object.assign({}, f, { heldMs: Math.max(0, now() - at) })); }
     return staff();
   }
 
