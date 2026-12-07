@@ -20050,6 +20050,7 @@
             const st2 = vp2 && vp2.incoming ? vp2.incoming.find((s) => s.id === cur.streamId && s.id !== vp2.ownSid) : null;
             if (st2 && cur.stream !== st2) {
               cur.stream = st2;
+              if (rk.indexOf('sdxu:') === 0) { const fb = mkFb(); fb.claimAt = Date.now(); __M.mosFb.set(rk, fb); }   // SUB.4.1.3: a rebuilt receiver restarts its counters: a fresh watch, never a stale dark
               (0, /*()*/__M.bindClaim)(rk, cur);
             }
           }
@@ -20612,7 +20613,10 @@
             if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
           if (!pipeVideo(h)) stageParts(parts, h);
-          if (parts.length || ready) push('sdn', h, { n: 0, cols: 0, alag: 0 }, null, { mix: 'u' + h, parts: parts });
+          // the row's picture rides along when my l14 pack holds one (addProd lists no second sdn to a pipe peer)
+          const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
+          const meta = video ? { n: (pk.meta || {}).n, cols: (pk.meta || {}).cols, alag: 0 } : { n: 0, cols: 0, alag: 0 };
+          if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
       }
       if (c.pc === 0 && rowMixOpen()) {
@@ -20677,6 +20681,7 @@
         const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipes);
         for (let i = 0; i < l14Heads.length; i++) {
           const h = l14Heads[i];
+          if (pipes.indexOf(h) >= 0) continue;   // SUB.4.1.3: a pipe end's own sdn (mix + this pack) is listed above when its head's copy does not flow
           const rel = mosIn.get('sdxu:' + h);
           if (rel && rel.stream && rel.stream.getTracks().length) continue;
           const pk = prodPack('l14', h);

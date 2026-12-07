@@ -4724,6 +4724,7 @@
               // chronically freeze-cycling pipe goes inert in a few rounds; a
               // killed pipe never recovers, so real failovers never pay.
               fb.dark = false; fb.suspect = false; fb.q = 0; fb.flowSince = 0; fb.fp = Math.min(3, (fb.fp || 0) + 1); fb.fpDecayAt = now;
+              if (voicePipe && rk.indexOf('sdxu:') === 0) { try { (0, /*()*/__C.clog)('sdxu-flow ' + rk.slice(5, 11) + ' back (fp ' + fb.fp + ')'); } catch (e) {} }   // SUB.4.1.3 forensics: a false dark is countable
               schedReconcile();
             }
           // A STAGE PRIMARY THAT FLOWED AND STOPPED IS DARK, QUALIFIED OR NOT. A stage claim is judged on its voice, and a
@@ -4752,6 +4753,7 @@
                 && now - fb.lastAdvanceAt > MOS_DARK_MS
                 && now - fb.lastAdvanceAt < MOS_FLOWED_RECENT) {
               fb.dark = true; stgFoNote(rk, 'dark', std && std.via, 'bytes flat ' + (now - fb.lastAdvanceAt) + 'ms');
+              if (rk.indexOf('sdxu:') === 0) { try { (0, /*()*/__C.clog)('sdxu-flow ' + rk.slice(5, 11) + ' dark (flat ' + (now - fb.lastAdvanceAt) + ' ms)'); } catch (e) {} }
               if (std && std.key) (0, /*()*/__C.demand)(std.via, std.key, std.streamId, true); // wake NOW — don't wait for the sweep
               schedReconcile();
             }
