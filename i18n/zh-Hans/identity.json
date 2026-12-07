@@ -34,10 +34,5 @@
   "identity.appsBtn": "认识您的应用",
   "identity.appsIntro": "各应用可从 Me & My Contacts 获取的内容。若忘记某应用，下次会再次询问。",
   "identity.appsNone": "还没有应用请求过您的姓名、头像或通讯录。",
-  "identity.appsForget": "忘记 {app}",
-  "identity.personLine": "联系人看到的你的名字",
-  "identity.personNone": "尚未设置（首次邀请时询问）",
-  "identity.personBtn": "更改我的名字",
-  "identity.personNote": "你的邀请和联系人卡片会带上它，在你所有设备上都一样。你在会议中的名字可以不同。",
-  "identity.personSave": "保存"
+  "identity.appsForget": "忘记 {app}"
 }

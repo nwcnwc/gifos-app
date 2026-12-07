@@ -270,21 +270,18 @@
   // Invite someone: one link (and its QR). They open it and we are connected: the first time we are both online I am
   // asked once ("<name> wants to be your contact": Accept) and we both get our private room (js/meet-myroom.js invite()).
   // My personal room is made first if I have none: nothing to set up.
-  // MY NAME, ONCE: the link carries my PERSON's name (js/meet-myroom.js personName: kept in Me & My Contacts, the same on
-  // all my devices), never this device's screen name ("Ada laptop"). With none set yet it is asked here, the first time,
-  // offered as this device's screen name; a device with no screen name takes it as that too.
+  // A device with no name yet asks for it here: the link carries it, so the person who opens it reads who is asking.
   function openCard(label) {
-    const devName = (lsGet('gifos_name') || '').trim(), named = !!MR().personName();
+    const named = !!(lsGet('gifos_name') || '').trim();
     sheet('Invite someone', '<p class="quiet">Send them the link. They open it on any device and you’re connected: our private room, which only the two of you can use and which rings either of you. You accept them once. The link works once.</p>' +
-      (named ? '' : '<label for="card-me">Your name, as your contacts see it</label><input id="card-me" maxlength="' + ((GifOS.link && GifOS.link.NAME_MAX) || 24) + '" autocomplete="name" value="' + esc(devName) + '"><p class="quiet" id="card-me-note">Asked once. It goes with your invites, the same on all your devices. Change it in Settings.</p>') +
+      (named ? '' : '<label for="card-me">Your name (they see it)</label><input id="card-me" maxlength="' + ((GifOS.link && GifOS.link.NAME_MAX) || 24) + '" autocomplete="name">') +
       '<label for="card-label">Who is it for? (optional, only you see this)</label><input id="card-label" maxlength="40" autocomplete="off" value="' + esc(label) + '">' +
       '<div id="card-out" hidden><input id="card-link" readonly aria-label="Invite link"><div id="card-qr" class="qr"></div></div>',
       '<button type="button" id="card-share" hidden>Share</button><button type="button" class="go" id="card-go">Make invite link</button>');
-    if ($('card-me')) { try { $('card-me').focus(); $('card-me').select(); } catch (e) {} }   // typing replaces the device's name
     const go = async () => {
       if (!$('card-out').hidden) return copy($('card-link').value, $('card-go'));
       const me = $('card-me');
-      if (me) { const n = MR().setPersonName(me.value); if (!n) { me.placeholder = 'Your name, so they know who it is'; me.focus(); return; } if (!devName) lsSet('gifos_name', n); }
+      if (me) { const n = me.value.trim(); if (!n) { me.placeholder = 'Your name, so they know who it is'; me.focus(); return; } lsSet('gifos_name', n); }
       const link = await MR().invite($('card-label').value.trim(), lsGet('gifos_name') || '', root.location.origin);
       try { if (GifOS.ringHere) GifOS.ringHere.sync(); } catch (e) {}   // a door now stands in my personal room for whoever opens it
       $('card-link').value = link; $('card-out').hidden = false; $('card-go').textContent = 'Copy link';
