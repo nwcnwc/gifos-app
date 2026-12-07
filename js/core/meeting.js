@@ -3911,7 +3911,7 @@
     // note of every seat, bot or person, together.
     function tileBlurWhy(id, st, where) {
       if (!st) return '';
-      const tileShows = !!st.scr && !st.rb && !shareOnlyStage(id);   // the tile shows a screen share (not the camera of a Row sharer)
+      const tileShows = !!st.scr && !st.rb && (where === 'stage' || !shareOnlyStage(id));   // a screen share: any Stage view of it, or a grid tile unless that tile is the camera of a Row sharer
       if (st.camOff && !tileShows && !st.rb) return '';
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
