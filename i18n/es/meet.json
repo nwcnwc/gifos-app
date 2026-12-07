@@ -749,6 +749,7 @@
   "meet.stCaptionsForEveryoneWereTurned": "Se desactivaron los subtítulos para todos.",
   "meet.stCaptionsAreOnlyOnYour": "Los subtítulos solo están en tu pantalla. La transcripción ya está activa para todos.",
   "meet.stRecordingSaved": "Grabación guardada.",
+  "meet.stRecordingKept": "Grabación guardada en este dispositivo.",
   "meet.stSavingYourRecordingThenRejoining": "Guardando tu grabación y luego volverás a entrar a la reunión.",
   "meet.stABotDoesNotUse": "Un bot no usa cámara ni habla.",
   "meet.stStillAskingForTheCamera": "Aún se está pidiendo la cámara y el micrófono…",

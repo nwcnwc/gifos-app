@@ -749,6 +749,7 @@
  "meet.stCaptionsForEveryoneWereTurned": "所有人的字幕已关闭。",
  "meet.stCaptionsAreOnlyOnYour": "字幕只在你的屏幕上显示。文字记录已为所有人开启。",
  "meet.stRecordingSaved": "录制已保存。",
+ "meet.stRecordingKept": "录制内容已保存在此设备上。",
  "meet.stSavingYourRecordingThenRejoining": "正在保存你的录制，然后重新加入会议。",
  "meet.stABotDoesNotUse": "机器人不使用摄像头，也不说话。",
  "meet.stStillAskingForTheCamera": "仍在请求使用摄像头和麦克风…",

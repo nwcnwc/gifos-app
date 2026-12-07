@@ -21,8 +21,8 @@
 <meta name="referrer" content="same-origin">
 <!--@/shared:frame-guard-->
 <!--@shared:link-->
-<!-- THE ROOM LINK: the one reader and writer of room=, v=, code= (js/core/link.js). Parser-
-     blocking and ES5: the channel loader and the entry chrome below read the address with it before anything else. -->
+<!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
+     the loader and entry chrome read the address with it first. -->
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <meta name="robots" content="noindex">
@@ -668,6 +668,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <!-- The lobby's scripts come first: everything the meeting reads until the lobby is on screen. A published
      copy (.github/scripts/bundle/bundle.mjs) loads the scripts above the end mark as one bundle with the page
      and the ones below it as a second bundle, right after the lobby starts. Keep that order here. -->
+<script src="js/site-env.js" defer></script>
 <script src="js/sw-register.js" defer></script>
 <script src="js/build.js" defer></script>
 <script src="js/build-badge.js" defer></script>
@@ -1249,8 +1250,6 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
         </div>
         <p class="set-help set-row set-wide" data-scope="action" id="ccall-row" style="display:none"><button data-t="setCcAllOff" id="ccall" class="seg" style="border:1px solid var(--border,#2a2a3f);border-radius:.4rem">Captions for everyone: off</button> <span data-t="ccallNote" id="ccall-note">Hosts only — every screen shows captions. Anyone can tap Captions to hide them.</span></p>
       </section>
-      <!-- Debug: a log of this page kept on this device only, for finding
-           problems. Nothing leaves the device unless the person exports it. -->
       <section class="set-group" id="set-g-bots">
         <h4 data-t="setGroupBots">AI assistants</h4>
         <div class="set-row set-wide" data-scope="you">
@@ -1743,8 +1742,12 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
   <script src="js/meet-carry.js" defer></script>
   <script src="js/meet-status.js" defer></script>
   <script src="js/meet-progress.js" defer></script>
+  <script src="js/gifos-atrest.js" defer></script>
   <script src="js/meet-subs.js" defer></script>
+  <script src="js/gifos-care.js" defer></script>
+  <script src="js/care-audit.js" defer></script>
   <script src="js/core/view/subs.js" defer></script>
+  <script src="js/core/view/care.js" defer></script>
   <script src="js/gifos-library.js" defer></script>
   <script src="js/meet-leave.js" defer></script>
   <script src="js/meet-meters.js" defer></script>
@@ -1752,12 +1755,14 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
   <script src="js/meet-content.js" defer></script>
   <script src="js/meet-agenda.js" defer></script>
   <script src="js/meet-agent.js" defer></script>
+  <script src="js/meet-camwatch.js" defer></script>
   <script src="js/gifos-identity.js" defer></script>
   <script src="js/gifos-identity-ui.js" defer></script>
   <script src="js/meet-myroom.js" defer></script>
   <script src="js/calendar-bridge.js" defer></script>
   <script src="js/core/view/myroom.js" defer></script>
   <script src="js/meet-bell.js" defer></script>
+  <script src="js/meet-bodycam.js" defer></script>
   <script src="js/ring-standby.js" defer></script>
   <script src="js/core/view/bell.js" defer></script>
   <script src="js/camera-studio.js" defer></script>

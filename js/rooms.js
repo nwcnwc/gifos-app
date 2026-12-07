@@ -274,7 +274,7 @@
   function openCard(label) {
     const named = !!(lsGet('gifos_name') || '').trim();
     sheet('Invite someone', '<p class="quiet">Send them the link. They open it on any device and you’re connected: our private room, which only the two of you can use and which rings either of you. You accept them once. The link works once.</p>' +
-      (named ? '' : '<label for="card-me">Your name (they see it)</label><input id="card-me" maxlength="24" autocomplete="name">') +
+      (named ? '' : '<label for="card-me">Your name (they see it)</label><input id="card-me" maxlength="' + ((GifOS.link && GifOS.link.NAME_MAX) || 24) + '" autocomplete="name">') +
       '<label for="card-label">Who is it for? (optional, only you see this)</label><input id="card-label" maxlength="40" autocomplete="off" value="' + esc(label) + '">' +
       '<div id="card-out" hidden><input id="card-link" readonly aria-label="Invite link"><div id="card-qr" class="qr"></div></div>',
       '<button type="button" id="card-share" hidden>Share</button><button type="button" class="go" id="card-go">Make invite link</button>');
@@ -295,7 +295,7 @@
   }
   function drawQr(text) {
     const box = $('card-qr'); if (!box) return;
-    const draw = () => { try { const q = root.qrcode(0, 'L'); q.addData(text); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); } catch (e) { box.textContent = ''; } };
+    const draw = () => { try { const q = root.qrcode(0, 'M'); q.addData(text); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); } catch (e) { box.textContent = ''; } };
     if (typeof root.qrcode === 'function') return draw();
     const s = doc.createElement('script'); s.src = 'js/vendor/qrcode.js'; s.onload = draw; doc.head.appendChild(s);
   }

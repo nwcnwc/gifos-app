@@ -8,4 +8,13 @@
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
   GifOS.viewSurface = { name: 'meet', page: 'meet.html' };
+  // The care environment (GifOS.env.care, baked into that site only) warns when a room name looks like it names a patient
+  // (js/care-names.js). The public page never loads it.
+  try {
+    if (GifOS.env && GifOS.env.care && root.document && !GifOS.careNames) {
+      var s = root.document.createElement('script');
+      s.src = 'js/care-names.js';
+      root.document.head.appendChild(s);
+    }
+  } catch (e) {}
 })(typeof window !== 'undefined' ? window : globalThis);
