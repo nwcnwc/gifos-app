@@ -127,6 +127,7 @@
   "js/gifos-grants.js",
   "js/runtime.js",
   "js/meet-subs.js",
+  "js/gifos-care.js",
   "js/gifos-identity.js",
   "js/meet-myroom.js",
   "js/meet-bell.js"
@@ -141,6 +142,7 @@
   "meet.html": [
    "js/core/view/shareshots.js",
    "js/core/view/subs.js",
+   "js/core/view/care.js",
    "js/core/view/view.js",
    "js/gifos-identity-ui.js",
    "js/core/view/myroom.js",
@@ -152,6 +154,7 @@
   "cast.html": [
    "js/core/view/shareshots.js",
    "js/core/view/subs.js",
+   "js/core/view/care.js",
    "js/core/view/view.js",
    "js/gifos-identity-ui.js",
    "js/core/view/myroom.js",
@@ -162,6 +165,7 @@
   ],
   "run.html": [
    "js/core/view/subs.js",
+   "js/core/view/care.js",
    "js/core/view/audio.js",
    "js/calendar-bridge.js",
    "js/calendar-remind.js"

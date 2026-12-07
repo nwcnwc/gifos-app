@@ -60,6 +60,8 @@
     CAL_RX_PER_MIN: 30,   // count
     CAL_RX_WINDOW_MS: 60000,   // ms
     CAL_SNOOZE_MS: 300000,   // ms
+    CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
     CATCH_MAX_MS: 500,   // ms

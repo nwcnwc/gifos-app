@@ -120,7 +120,7 @@
     // code, and only an explicit s.kick() (the app changed something: new
     // password, deliberate re-join) re-arms. CROWD codes (full / rate-limited /
     // no host yet) keep retrying on a longer leash.
-    const FATAL_CLOSES = [1008, 4000, 4001, 4003, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4014, 4020]; // 4013: no key proof; 4014: a frame outside the relay's message types — update GifOS; 4020: the meeting is full (the relay's own answer rode the socket first): this attempt is over, and the page knocks again on its own when a right arrives or the person taps it — a fast retry loop against a full meeting is billed wakes and changes nothing
+    const FATAL_CLOSES = [1008, 4000, 4001, 4003, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4014, 4020, 4021];   // 4021: a care organization stopped this device (its care pass was revoked): no retry // 4013: no key proof; 4014: a frame outside the relay's message types — update GifOS; 4020: the meeting is full (the relay's own answer rode the socket first): this attempt is over, and the page knocks again on its own when a right arrives or the person taps it — a fast retry loop against a full meeting is billed wakes and changes nothing
     const SLOW_CLOSES = [1011, 1013, 4015]; // 4015: the relay's spend breaker is tripped; it lets joins in again on its own
     // Join-ticket codes (relay lockdown): 4016 the token failed (expired, other
     // room or device), and 4010 whose reason names the join token (this relay
