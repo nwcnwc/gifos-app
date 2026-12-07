@@ -725,7 +725,7 @@
     // the lane. Only a first model's cost is charged (a look that went on to the deeper models pays those from fullReadyAt).
     // Kept per picture, the share grew with the
     // pictures: a phone in a three-person meeting (its own camera and two others) spent about four times its share.
-    let laneFreeAt = 0;
+    let laneFreeAt = 0, laneSkipped = false;   // laneSkipped: the last pick left a routine look for the lane's rest
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -1056,6 +1056,7 @@
       const t = now();
       let best = null, bk = Infinity, bc = Infinity;
       const cb = -1;
+      laneSkipped = false;
       const due = Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
       for (const src of a) {
         const el = elOf(src);
@@ -1068,7 +1069,7 @@
         if (r.warm && !r.sus && t < fullReadyAt) continue;
         const overdue = !r.at || t - r.at >= (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);   // never looked at, or unlooked for the longest gap
         const urgent = (r.pend && !r.sus && !r.tripped) || hot || overdue;
-        if (!urgent && t < laneFreeAt) continue;   // a routine look waits for the lane's rest
+        if (!urgent && t < laneFreeAt) { laneSkipped = true; continue; }   // a routine look waits for the lane's rest
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
         // held back as new (no blur while it waits), never chased by a change burst, and looked at no more often than the loop's
         // longest regular gap, unless it is hot (a suspect or a trip, which needs its looks to decide or lift).
@@ -1121,10 +1122,10 @@
           abandon = null;
           if (p && !stopped) { able(''); fails = 0; }   // a look worked: this device can check
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
-          // A suspect or a held-back picture: look again soon whatever the duty limit says. A changed picture: as soon as the lane
-          // has rested (its burst is routine).
+          // A suspect or a held-back picture: look again soon whatever the duty limit says. A routine look the lane held back: as
+          // soon as the lane has rested.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
-          for (const r of recs.values()) if (r.changed) { wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, laneFreeAt - now())); break; }
+          if (laneSkipped) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, laneFreeAt - now()));
           for (const r of recs.values()) if (r.at) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, r.at + (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS) - now()));   // wake for the next overdue picture
         }
       } catch (e) {
