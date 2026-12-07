@@ -12,13 +12,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
+<script src="js/site-env.js"></script>
 <script src="js/sw-register.js" defer></script>
 <!-- CHANNEL LOADER (copied from meet.html by gifos scripts/build-pages.mjs): this page's clean address
      (gifos.app/rooms, /receipt) reopens the right build on a reload, the live release or the Settings pin,
      exactly as /meet and /run do. The one link module comes first (parser-blocking), as on every loader page. -->
 <!--@shared:link-->
-<!-- THE ROOM LINK: the one reader and writer of room=, v=, code= (js/core/link.js). Parser-
-     blocking and ES5: the channel loader and the entry chrome below read the address with it before anything else. -->
+<!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
+     the loader and entry chrome read the address with it first. -->
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <!--@shared:channel-loader-->

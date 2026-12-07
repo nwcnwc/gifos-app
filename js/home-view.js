@@ -16,12 +16,17 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const KEY = 'gifos_home_view';
   const LOOK_IDS = ['glass', 'orbit', 'pulse'];   // THE REGISTRY: one id per look file in js/home-looks/
   const TV = { room: 'gifos-tv', v: 'cc51c5e4f4418c66aa52a486' };   // the GifOS TV channel
   const available = () => true;   // every build offers the looks; Glass is the default
+  // The try-out line (W.pickFoot) is for the edge build only: a release Home Screen is a /versions/<x>/ snapshot (its
+  // document base, set by archive-version.sh), and people on a release are never told they are on a test build.
+  const testBuild = () => { let b = ''; try { b = doc.baseURI || ''; } catch (e) {} return !/\/versions\/[^/]+\//.test(b) && String(root.location && root.location.pathname || '').indexOf('/versions/') < 0; };
+  const tryout = () => (testBuild() ? W.pickFoot : '');
   const lsGet = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) {} };
   const lsJson = (k) => { try { const a = JSON.parse(lsGet(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
@@ -148,7 +153,15 @@
   }
   // The launchers a look already is (Meeting, Rooms, Broadcast) are left out of its short app rows.
   const BUILT_IN = /^(meeting|meet|rooms|broadcast|video|me|my identity)$/i;
-  const shortApps = (n) => apps(null).filter((it) => it.kind !== 'folder' && !BUILT_IN.test(plain(it.name))).slice(0, n);
+  // The dock: a site's profile may name its apps and their order (GifOS.env.profile.defaultApps.dock, appIds); else the
+  // first apps of the Home Screen that are not built in.
+  const dockIds = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.dock) ? p.defaultApps.dock : null; };
+  const shortApps = (n) => {
+    const ids = dockIds();
+    if (!ids) return apps(null).filter((it) => it.kind !== 'folder' && !BUILT_IN.test(plain(it.name))).slice(0, n);
+    const all = apps(null).filter((it) => it.kind !== 'folder');
+    return ids.map((id) => all.find((it) => it._appId === id)).filter(Boolean).slice(0, n);
+  };
 
   // ---- the actions: each ends in the page the Desktop's own icon opens ------------------------------------------------
   const page = (name) => { const H = hook(); return (H && H.systemPage(name)) || (name === 'broadcast' ? 'cast.html' : name + '.html'); };
@@ -225,13 +238,15 @@
   // own re-read periods (gifos.tv names it in the answer: config.pollMs; this page keeps no copy). Every read is a
   // billed Worker request: once a minute, this strip alone would pass gifos-tv's daily budget at ~17k users (HOMETV).
   // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
-  const TV_API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
-  let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false;
+  const TV_API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
+  let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
+      if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
       if (tvReading) return tvReading;
       tvReading = root.fetch(TV_API + '/api/list', { credentials: 'omit' }).then((r) => r.json()).then((j) => {
         tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));
+        tvThumbBase = String((j && j.config && j.config.thumbBase) || '').replace(/\/+$/, '');
         const ls = Array.isArray(j && j.listings) ? j.listings : [];
         return ls.map((l) => Object.assign({}, l, { url: TV_API + '/' + l.name + '/' + l.v16 }));
       }).finally(() => { tvReading = null; });
@@ -245,7 +260,10 @@
   }
   // A listing's thumbnail is drawn only after THIS device has checked it (js/thumb-gate.js: explicit check first, once per
   // picture, nothing sent anywhere). Until then, and for a refused one, the row keeps its icon.
-  const tvThumbUrl = (l) => TV_API + '/api/thumb/' + encodeURIComponent(l.id) + '.jpg?h=' + encodeURIComponent(l.thumb);
+  // The picture comes straight from gifos.tv's public picture host (config.thumbBase, a plain cached file: no Worker
+  // request); the older /api/thumb address only when the index names no host.
+  const tvThumbUrl = (l) => (tvThumbBase ? tvThumbBase + '/' + encodeURIComponent(l.id) + '/' + encodeURIComponent(l.thumb) + '.jpg'
+    : TV_API + '/api/thumb/' + encodeURIComponent(l.id) + '.jpg?h=' + encodeURIComponent(l.thumb));
   function tvThumbs(ls) {
     const G = GifOS.thumbGate;
     if (!G) return;
@@ -381,13 +399,13 @@
       const fill = () => {
         body.querySelectorAll('.hv-pick').forEach((b) => { const id = b.dataset.look; b.querySelector('.hv-pick-t b').textContent = lookName(id); b.querySelector('.hv-pick-t span').textContent = id === 'classic' ? W['look.classic.sub'] : lookSub(id); });
         const note = body.querySelector('.hv-quiet'); if (note) note.textContent = first ? W.pickFirstNote : W.pickNote;
-        const foot = body.querySelector('.hv-quiet:last-child'); if (foot) foot.textContent = W.pickFoot;
+        const foot = body.querySelector('.hv-foot'); if (foot) foot.textContent = tryout();
         if (popEl) { const h = popEl.querySelector('h2'); if (h) h.textContent = first ? W.pickFirst : W.pickTitle; }
       };
       body.innerHTML = '<p class="hv-quiet">' + esc(first ? W.pickFirstNote : W.pickNote) + '</p><div class="hv-picks">' +
         ['classic'].concat(LOOK_IDS).map((id) => '<button type="button" class="hv-pick' + (id === cur && !first ? ' on' : '') + '" data-act="view:' + id + '" data-look="' + id + '" aria-pressed="' + (id === cur && !first) + '">' +
           '<span data-prev="' + id + '"></span><span class="hv-pick-t"><b>' + esc(lookName(id)) + '</b><span></span></span></button>').join('') + '</div>' +
-        '<p class="hv-quiet">' + esc(W.pickFoot) + '</p>';
+        (testBuild() ? '<p class="hv-quiet hv-foot">' + esc(W.pickFoot) + '</p>' : '');
       body.querySelectorAll('[data-prev]').forEach((n) => preview(n, n.dataset.prev));   // each sized at once; filled as its look arrives
       fill(); needWords().then(fill); needAllLooks().then(fill);
     }, 'pick');
@@ -543,7 +561,7 @@
   // Settings → Look: the same choice as the bar's button, as a list. scopeTag is the Desktop's scope mark (this device only).
   function settingsHtml(scopeTag) {
     const cur = current();
-    return '<div class="set-group">' + esc(W.setTitle) + (scopeTag ? scopeTag(false) : '') + '</div><div class="set-card set-pad hv-set"><p class="add-help">' + esc(W.setNote) + '</p>' +
+    return '<div class="set-group">' + esc(W.setTitle) + (scopeTag ? scopeTag(false) : '') + '</div><div class="set-card set-pad hv-set"><p class="add-help">' + esc(W.setNote) + (testBuild() ? ' ' + esc(W.pickFoot) : '') + '</p>' +
       ['classic'].concat(LOOK_IDS).map((id) => '<label class="hv-set-row"><input type="radio" name="hv-view" value="' + id + '"' + (id === cur ? ' checked' : '') + '><span><b>' + esc(lookName(id)) + '</b> <span class="hv-set-sub">' + esc(id === 'classic' ? W['look.classic.sub'] : lookSub(id)) + '</span></span></label>').join('') +
       '<button type="button" id="hv-set-pick">' + esc(W.setPreview) + '</button></div>';
   }

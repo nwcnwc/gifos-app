@@ -1540,6 +1540,46 @@
       return md.getUserMedia({ audio: true }).then((stream) => ({ stream, camErr: e }));
     }));
     def('camVideoConstraints', () => true);
+    // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, on this device. A Node camera's raw
+    // frames are I420 (the track's raw source: latest() -> { data, w, h }); the look reads a 64 x 48 grey frame off the Y
+    // plane, and the still is a small grey BMP (no image encoder here). A track with no raw frames (an encoded camera)
+    // gives no look: the watchers see its status and its video, never a guess.
+    const camEye = { prev: null };
+    function camGrey(W, H) {
+      const t = C.localStream && C.localStream.getVideoTracks()[0];
+      const f = live(t) && t.raw && typeof t.raw.latest === 'function' ? t.raw.latest() : null;
+      if (!f || !f.data || !(f.w > 0) || !(f.h > 0)) return null;
+      const g = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) { const sy = Math.min(f.h - 1, Math.floor((y + 0.5) * f.h / H)) * f.w; for (let x = 0; x < W; x++) g[y * W + x] = f.data[sy + Math.min(f.w - 1, Math.floor((x + 0.5) * f.w / W))]; }
+      return { g, fw: f.w, fh: f.h };
+    }
+    def('camLook', () => {
+      const W = 64, H = 48, r = camGrey(W, H);
+      if (!r) { camEye.prev = null; return null; }
+      let sum = 0, moved = 0;
+      for (let i = 0; i < W * H; i++) { sum += r.g[i]; if (camEye.prev && Math.abs(r.g[i] - camEye.prev[i]) > 24) moved++; }
+      const score = camEye.prev ? moved / (W * H) : NaN;
+      camEye.prev = r.g;
+      return { score, lum: sum / (W * H * 255), acc: null };
+    });
+    def('camThumb', (lv) => {
+      const W = 80, probe = camGrey(8, 6); if (!probe) return null;
+      const H = Math.max(8, Math.min(320, Math.round(W * probe.fh / probe.fw)));
+      // Blurred like a browser camera's still: read tiny, then spread back up.
+      const sw = lv >= 2 ? 6 : lv === 1 ? 16 : W, sh = lv > 0 ? Math.max(2, Math.round(sw * H / W)) : H;
+      const small = camGrey(sw, sh); if (!small) return null;
+      const row = (W + 3) & ~3, pal = 1024, off = 54 + pal, size = off + row * H;
+      const b = new Uint8Array(size), dv = new DataView(b.buffer);
+      b[0] = 0x42; b[1] = 0x4d; dv.setUint32(2, size, true); dv.setUint32(10, off, true);
+      dv.setUint32(14, 40, true); dv.setInt32(18, W, true); dv.setInt32(22, H, true); dv.setUint16(26, 1, true); dv.setUint16(28, 8, true);
+      dv.setUint32(34, row * H, true); dv.setUint32(46, 256, true);
+      for (let i = 0; i < 256; i++) { b[54 + 4 * i] = i; b[55 + 4 * i] = i; b[56 + 4 * i] = i; }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) b[off + (H - 1 - y) * row + x] = small.g[Math.min(sh - 1, Math.floor(y * sh / H)) * sw + Math.min(sw - 1, Math.floor(x * sw / W))];
+      let d;
+      if (typeof Buffer !== 'undefined') d = Buffer.from(b).toString('base64');
+      else { let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); d = btoa(bin); }
+      return { w: W, h: H, t: 'bmp', d };
+    });
     // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.
     def('tuneCfg', () => { try { const t = root.GIFOS_TUNE || JSON.parse(root.localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; } });
     // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): no camera chooser is open; my camera is the track the

@@ -72,7 +72,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.109';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.110';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -561,18 +561,38 @@
       for (const g of list) { if (g < 0 || g === raw.id || raw.l16Ask.includes(g)) continue; raw.l16Ask.push(g); const w = GifOS.meshMsg.newMsg('WHOHOME'); w.from = raw.id; w.ttl = 60; raw.emit(g, w); raw.l33NoSockAsk(g); raw.l3115Knock(g); n++; }
       if (opts.trace) { try { opts.trace('{"t":' + (env.TICK | 0) + ',"s":' + raw.id + ',"e":"TREEMEM-ASK","c":null,"d":"doors=' + n + '"}'); } catch (e) {} }
     }
-    function sendHeldByes() {
-      if (!preLeave || !raw || raw.dead || raw.state !== 3 || !raw.hasCoord) return false;
-      const msgM = GifOS.meshMsg; let out = [];
+    // The plain goodbye each far end would get now, from the pre-signed one: [peer id, wire frame, what it says (its core with no
+    // signing stamp, as refreshPreLeave's body)]; null when none is pre-signed for what I would say.
+    function heldByeWire() {
+      if (!preLeave || !raw || raw.dead || raw.state !== 3 || !raw.hasCoord) return null;
+      const msgM = GifOS.meshMsg; const out = [];
       try {
         for (const m of goodbyeFrames(false)) {
+          m.sigAt = 0; const say = coreOf(msgM, m);
           m.sigAt = preLeave.at; if (m.sigL >= 0) m.sigL = preLeave.at;
-          const s4 = preLeave.s4.get(coreOf(msgM, m)); if (!s4) return false;
-          out.push([m.to, { t: 'MW2', f: toWire(msgM.writeMsg(m)), s4, rh: 1 }]);
+          const s4 = preLeave.s4.get(coreOf(msgM, m)); if (!s4) return null;
+          const pid = layer.ids.pid(m.to); if (pid) out.push([pid, { t: 'MW2', f: toWire(msgM.writeMsg(m)), s4, rh: 1 }, say]);
         }
-      } catch (e) { return false; }
-      if (!out.length) return false;
-      for (const [to, fr] of out) { const pid = layer.ids.pid(to); if (pid && (typeof opts.dcOpen !== 'function' || opts.dcOpen(pid))) deliver(pid, fr); }
+      } catch (e) { return null; }
+      return out.length ? out : null;
+    }
+    // THE GOODBYE IS SEALED AHEAD (REJOIN, 2026-12-06). The page seals every channel frame with WebCrypto, and Safari runs no
+    // crypto answer once pagehide has returned: a page that navigated away or closed sent no goodbye, and its far ends read a
+    // crash (its tile stayed for the lease; its return waited the crash path's reclaim wait, RC_WAIT). Each tick the page is
+    // handed the goodbye I would hold out now (opts.preseal) and seals it; at unload a far end whose goodbye saying the same is
+    // sealed gets that copy at once (opts.sentSealed), any other the ordinary send.
+    function presealByes() {
+      if (typeof opts.preseal !== 'function' || stopped) return;
+      try { opts.preseal(heldByeWire() || []); } catch (e) {}
+    }
+    function sendHeldByes() {
+      const out = heldByeWire(); if (!out) return false;
+      for (const [pid, fr, say] of out) {
+        if (typeof opts.dcOpen === 'function' && !opts.dcOpen(pid)) continue;
+        if (typeof opts.excluded === 'function') { try { if (opts.excluded(String(pid))) continue; } catch (e) {} }
+        if (typeof opts.sentSealed === 'function') { let sent = false; try { sent = opts.sentSealed(pid, say); } catch (e) {} if (sent) continue; }
+        deliver(pid, fr);
+      }
       return true;
     }
     function refreshPreLeave() {
@@ -585,7 +605,7 @@
       const forms = new Map(); for (const m of frames) { m.sigAt = at; forms.set(coreOf(msgM, m), relayCoreOf(msgM, m)); }
       preLeaveBusy = true;
       Promise.all(Array.from(forms, ([c, rc]) => Promise.all([sign(c), rc ? sign(rc) : null]).then(([sig, r]) => { const b = { ts, sig, pub: identity.pubB64 }; if (r) b.r = r; return [c, b]; })))
-        .then((signed) => { preLeaveBusy = false; preLeave = { body, at, s4: new Map(signed), signedAt: Date.now() }; }, () => { preLeaveBusy = false; });
+        .then((signed) => { preLeaveBusy = false; preLeave = { body, at, s4: new Map(signed), signedAt: Date.now() }; presealByes(); }, () => { preLeaveBusy = false; });   // sealed the moment it is signed: the copy sent at unload trails the signature by the seal alone (BYE_PRE_T has no slack for a tick)
     }
     // ingest(m): the S4 verification gate on the way IN. A signed fill is
     // verified against the TOFU-pinned participant key (FIFO-chained so crypto
@@ -1272,7 +1292,7 @@
             if (w.absent > 0) { try { penv.absence(w.absent); } catch (e) {} }
           } else lastTickAt = nowT;
           for (let i = 0; i < n && !stopped; i++) { penv.tick(); env.TICK = penv.world.TICK; layer.afterTick(); }
-          treeMemAsk(); refreshPreLeave();
+          treeMemAsk(); refreshPreLeave(); presealByes();
         } else lastTickAt = 0;
         if (seat.stranded && !strandedFired) { strandedFired = true; if (opts.onStranded) opts.onStranded(); }
         // Socket lifecycle, as the seat's socketed(): a joiner until seated, a greeter while it is one, a seat lost from the mesh that knocks. Anyone else is done with the relay: drop after a grace.

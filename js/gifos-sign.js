@@ -594,6 +594,13 @@
     const keys = [], why = ['', ''];
     let hit = null;
     const take = async (k) => { keys.push(k); if (!hit && opts.accept && await opts.accept(k)) hit = k; };
+    // A site of its own (GifOS.env, its host not the signer's domain) carries its core signer's key pinned: it never asks
+    // the signer's domain or DNS for it, so it does not depend on the public site. On the signer's own site nothing changes.
+    const env = root.GifOS && root.GifOS.env;
+    if (env && env.signerKey && domain === env.signer && env.host !== env.signer && !opts.fileUrl && !opts.doh) {
+      await take(parseDomainKey(env.signerKey));
+      return { keys, hit };
+    }
     const fromFile = async () => {
       const url = opts.fileUrl ? opts.fileUrl(domain) : 'https://' + domain + '/gifos.key';
       let r;

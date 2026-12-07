@@ -22,11 +22,14 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const store = GifOS.store;
   const gif = GifOS.gif;
 
   const $ = (id) => document.getElementById(id);
   const browseEl = $('browse'), detailEl = $('detail');
+  // A site without the App Store (GifOS.env.features.store false) says so and loads no catalog.
+  if (siteEnv().features && siteEnv().features.store === false) { if (browseEl) browseEl.textContent = 'The App Store is not offered on this site.'; return; }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // The store's own words (i18n/<locale>/store.json). rich() is for a sentence
@@ -148,7 +151,7 @@
     } catch (e) {}
     if (pin) return pin;
     if (chan === 'edge') return null;                           // opted into the root build
-    if (!/(^|\.)gifos\.app$/.test(location.hostname)) return null;  // localhost/preview: the root IS the build
+    if (!siteEnv().onSite(location.hostname)) return null;  // localhost/preview: the root IS the build
     if (cur) return cur;                                        // default channel, fast path
     // FIRST VISIT — nothing in localStorage yet, which is exactly the visitor
     // who followed a shared /store/<slug> link. The channel loader would
@@ -1109,6 +1112,9 @@
     try {
       const r = await fetch('/apps/index.json', { cache: 'no-cache' });
       catalog = await r.json();
+      // A site's store policy (GifOS.env.profile.storePolicy, gifos-install.js storeAllows): a curated site lists only its own.
+      const sp = siteEnv().profile && siteEnv().profile.storePolicy;
+      if (sp && sp.mode === 'curated' && catalog && Array.isArray(catalog.apps)) catalog.apps = catalog.apps.filter((a) => (sp.allow || []).indexOf(a.slug) >= 0);
     } catch (e) {
       $('grid').innerHTML = '<p class="err">' + esc(T('store.err.catalog')) + '</p>';
       return;

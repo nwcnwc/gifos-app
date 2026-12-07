@@ -42,11 +42,12 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   if (GifOS.payBroker) return;
 
   // ---- config ----------------------------------------------------------------
   const WORKER_KEY = 'gifos_pay_worker';           // localStorage override, for tests/self-hosters
-  const DEFAULT_WORKER = 'https://pay.gifos.app';
+  const DEFAULT_WORKER = siteEnv().pay;
   const POLICY_KEY = 'gifos_pay_policy';           // { "<appId>": { maxAmount: "<units>" } }
   // The per-call ceiling an app gets before anyone touches Settings. $25 in
   // USDC base units (6 decimals) — high enough for real unlocks, low enough
@@ -98,7 +99,7 @@
   // rail closed and this OS does not offer it: a third-party app is paid in
   // USDC only. An app signed by gifos.app is paid in full and keeps PayPal.
   const PAYPAL_PARTNER = 'pending';
-  const isGifosSigner = (s) => !!s && s.type === 'domain' && String(s.id || '').toLowerCase() === 'gifos.app';
+  const isGifosSigner = (s) => !!s && s.type === 'domain' && String(s.id || '').toLowerCase() === siteEnv().signer;
   const paypalFor = (signer) => PAYPAL_PARTNER === 'approved' || isGifosSigner(signer);
   // The rails this OS will offer out of a list (the author's, or the Worker's).
   // signer is the app's signing identity ({type, id}). With no signer, PayPal
@@ -378,7 +379,7 @@
   function sheetNote(sheetData) {
     const rails = (sheetData && sheetData.rails) || {};
     const live = sheetData && sheetData.mode === 'LIVE';
-    const gifos = sheetData && sheetData.payingToType === 'domain' && String(sheetData.payingTo || '').toLowerCase() === 'gifos.app';
+    const gifos = sheetData && sheetData.payingToType === 'domain' && String(sheetData.payingTo || '').toLowerCase() === siteEnv().signer;
     const parts = [];
     if (rails.paypal && live) {
       parts.push(gifos

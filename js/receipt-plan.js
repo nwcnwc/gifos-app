@@ -13,9 +13,10 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = root.GifOS || (root.GifOS = {});
   const SELLER_NAME = 'Crowd Concepts, Inc.';
-  const SUPPORT = 'support@gifos.app';
+  const SUPPORT = siteEnv().support;
   const PAYPAL_ACTIVITY = 'https://www.paypal.com/myaccount/activities';
   const PAYPAL_AUTOPAY = 'https://www.paypal.com/myaccount/autopay/';
   // Short product names. The long catalog line is a sales sentence; the
@@ -64,7 +65,7 @@
   }
   function b64(u8) { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); }
   function fromB64(s) { return Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0)); }
-  function payBase() { return String(root.GIFOS_PAY_URL || 'https://pay.gifos.app').replace(/\/$/, ''); }
+  function payBase() { return String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, ''); }
 
   function knownName(id) {
     if (typeof id !== 'string' || !id) return '';

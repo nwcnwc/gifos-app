@@ -764,6 +764,7 @@
   "meet.stCaptionsForEveryoneWereTurned": "Captions for everyone were turned off.",
   "meet.stCaptionsAreOnlyOnYour": "Captions are only on your screen. The transcript is already on for everyone.",
   "meet.stRecordingSaved": "Recording saved.",
+  "meet.stRecordingKept": "Recording kept on this device.",
   "meet.stSavingYourRecordingThenRejoining": "Saving your recording, then rejoining the meeting.",
   "meet.stABotDoesNotUse": "A bot does not use a camera or speak.",
   "meet.stStillAskingForTheCamera": "Still asking for the camera and microphone…",
@@ -1419,5 +1420,18 @@
   "meet.setXvInOn": "On",
   "meet.setXvInHelp": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.",
   "meet.setXvInHelpPaid": "Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host’s setting.",
-  "meet.subRenewIsOff": "Auto-renew is off. Your plan keeps working until {date}. You won't be charged again."
+  "meet.subRenewIsOff": "Auto-renew is off. Your plan keeps working until {date}. You won't be charged again.",
+  "meet.setGroupFiles": "Saved files",
+  "meet.setAtRest": "Save recordings and transcripts encrypted",
+  "meet.setAtRestHelp": "Recordings, transcripts, screenshot zips and the list of who was here are saved as encrypted .gifosseal files. A file browser, a backup or anyone who finds the file sees only scrambled bytes. They open here, on a device that holds your Me & My Contacts or your plan or pass file. Keep a copy of that file: without it these files cannot be opened.",
+  "meet.setAtRestOpen": "Open an encrypted file",
+  "meet.setAtRestKey": "Organization recovery key (for your organization’s records officer):",
+  "meet.setAtRestKeyAl": "Organization recovery key",
+  "meet.setAtRestReq": "Required by your organization: files are encrypted, and your organization’s recovery key can also open them.",
+  "meet.setAtRestOn": "On: recordings, transcripts and screenshot zips are saved encrypted.",
+  "meet.setAtRestOpening": "Opening…",
+  "meet.setAtRestOpened": "Opened and saved as {name}. That copy is not encrypted.",
+  "meet.setAtRestSigned": "Its signature checks out.",
+  "meet.setAtRestFail": "This file could not be opened.",
+  "meet.setAtRestPickFile": "Now pick the encrypted file."
 }

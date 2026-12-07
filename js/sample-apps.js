@@ -5,6 +5,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
 
   const NOTES_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -3331,7 +3332,7 @@ function syncDebug(){
 </style><div class="card"><h2 data-i18n="title">Meeting</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed near your camera or
 microphone, so this icon opens the built-in meeting page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to start a meeting.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to start a meeting.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3344,7 +3345,7 @@ i18nStart(function(){});</script>`;
 </style><div class="card"><h2>Rooms</h2>
 <p>This one is built into GifOS. Your rooms' keys stay on this device, where ordinary apps are never allowed,
 so this icon opens the built-in Rooms page instead of running here.</p>
-<p>Open this GIF on your Home Screen at <code>gifos.app</code> to see your rooms.</p></div>`;
+<p>Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to see your rooms.</p></div>`;
 
   // Same idea for Broadcast: the Meet page wearing its broadcast skin — one
   // host live on the Stage, unlimited viewers, chat as the back-channel.
@@ -3355,7 +3356,7 @@ so this icon opens the built-in Rooms page instead of running here.</p>
 </style><div class="card"><h2 data-i18n="title">Broadcast</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed near your camera or
 microphone, so this icon opens the built-in broadcast page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to go live.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to go live.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3369,7 +3370,7 @@ i18nStart(function(){});</script>`;
 </style><div class="card"><h2 data-i18n="title">App Store</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed to put things on your
 Home Screen, so this icon opens the built-in store page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to browse apps.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to browse apps.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3476,7 +3477,7 @@ i18nStart(function(){});</script>`;
     '  This GIF has no index.html inside, so GifOS shows you its files',
     '  instead of running it — like an open folder on a web server.',
     '',
-    'gifos.app — Apps are GIFs. Data is GIFs. Everything is just files.',
+    siteEnv().host + ' — Apps are GIFs. Data is GIFs. Everything is just files.',
   ].join('\n');
 
   // The one default app that reaches the internet: it pulls a line of advice
@@ -6806,8 +6807,12 @@ i18nStart(async()=>{
 
   // opts.only: appIds to encode; the rest are left out (the meeting's Run app
   // installs one starter app without baking every other one).
+  // A site's deployment profile may name its Home Screen apps (GifOS.env.profile.defaultApps.home: seed appIds and 'monitor';
+  // defaultApps.fromStore come from the store, gifos-install.js): then only those are seeded, and a folder left empty is not made.
+  const profileHome = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.home) ? p.defaultApps.home : null; };
   function build(opts) {
-    const only = opts && Array.isArray(opts.only) ? opts.only : null;
+    const home = profileHome();
+    const only = opts && Array.isArray(opts.only) ? opts.only : home;
     const want = (a) => !only || only.indexOf(a.appId) >= 0;
     const gif = GifOS.gif;
     // Apps that hand-author their theming with CSS variables take 'vars' —
@@ -7722,6 +7727,12 @@ The Store itself does not keep a shopping cart in this icon.
       files: withHelp('appstore', { 'manifest.json': manifest('appstore', 'App Store', [123, 92, 255], { system: 'store', widgets: [{ id: 'apps', name: 'Apps', sizes: ['medium', 'wide', 'small'] }] }),
                'index.html': themeHtml(STORE_FALLBACK_HTML, 'full') }),
     }];
+    // The Monitor launcher (monitor.html, a system page): only on a site whose profile names it.
+    if (home && home.indexOf('monitor') >= 0) loose.push({
+      name: 'Monitor.gif', appId: 'monitor', accent: [60, 160, 200],
+      files: { 'manifest.json': manifest('monitor', 'Monitor', [60, 160, 200], { system: 'monitor' }),
+               'index.html': themeHtml(ROOMS_FALLBACK_HTML.replace(/Rooms/g, 'Monitor'), 'full') },
+    });
     // Clock and Calendar: system apps whose widgets fill the looks of the Home Screen (js/home-view.js). They ride with
     // Calendar is assembled from js/calendar (the page inlines the library). A failed read skips Calendar and still seeds the rest.
     var calendarReady = Promise.resolve(null);
@@ -7753,11 +7764,14 @@ The Store itself does not keep a shopping cart in this icon.
       Promise.all(g.apps.filter(want).map(enc)),
       Promise.all((g.sub || []).map(encGroup)),
     ]).then((r) => ({ name: g.name, apps: r[0], sub: r[1] }));
+    // a profile's own list: a folder holding none of its apps is left out
+    const full = (f) => f.apps.length || f.sub.some(full);
+    const keepFolders = (list) => (home && !(opts && opts.only) ? list.filter(full).map((f) => Object.assign(f, { sub: keepFolders(f.sub) })) : list);
     // opts.retired: also the games that once had their own ids, built as the game that took their place, opening on one
     // phone (desktop.js uses them to move a saved launcher over). Not part of the catalog.
     const retired = opts && opts.retired ? (GifOS.irl ? GifOS.irl.retired : []) : [];
     return Promise.all([
-      Promise.all(groups.map(encGroup)).then(function (folders) {
+      Promise.all(groups.map(encGroup)).then(keepFolders).then(function (folders) {
         // Calendar sits in the Tools folder beside Clock.
         return calendarReady.then(function (cal) {
           var tools = folders.find(function (f) { return f.name === 'Tools'; });

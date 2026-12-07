@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- FRAME GUARD. GitHub Pages sends no X-Frame-Options and a <meta> cannot
+     carry frame-ancestors, so this is the only thing that keeps a third-party
+     page from framing GifOS at opacity 0 and steering a click onto Allow,
+     Install or Approve. Same-origin framing (booted images, app mounts) is
+     allowed; anything else sees a link to open the page itself. Parser-
+     blocking and ES5 on purpose: it runs before any chrome paints.
+     Guarded by test/unit/frame-guard.js. -->
+<script id="gifos-frame-guard">(function(){try{if(window.top===window.self)return;var ok=false;try{ok=window.top.location.origin===window.location.origin}catch(e){}if(ok)return;var h=document.documentElement;h.style.visibility='hidden';function show(){var b=document.body;if(!b)return;while(b.firstChild)b.removeChild(b.firstChild);var p=document.createElement('p');p.style.cssText='font:16px system-ui,sans-serif;padding:24px;color:#eee;background:#111;margin:0';p.appendChild(document.createTextNode('GifOS does not run inside another site\'s page. '));var a=document.createElement('a');a.href=location.href;a.target='_blank';a.rel='noopener';a.textContent='Open it in its own tab';a.style.color='#9db4ff';p.appendChild(a);b.appendChild(p);h.style.visibility='';}if(document.body)show();else document.addEventListener('DOMContentLoaded',show);}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>GifOS</title>
+<!-- THE ORGANIZATION'S GATE (js/org-gate.js). On a site whose deployment profile says homeRequiresOrgIdentity, this page
+     is served as the site's index.html (scripts/render-env.mjs --site) and the Home Screen as home.html. It loads no
+     Home Screen, desktop, store, library or app code: only the site's environment, the room-link reader and the pass
+     checker. A meeting link goes straight to its meeting page; a device holding the organization's Identity file goes on
+     to the Home Screen; any other device sees this page and a way to load the file. Every word and colour comes from
+     the site's profile (GifOS.env.profile.branding). -->
+<script src="js/site-env.js"></script>
+<script src="js/core/link.js"></script>
+<style>
+:root { --bg: #0f1220; --fg: #f3f4f8; --accent: #5c9dff; --muted: #a8aec2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 34rem; margin: 0 auto; padding: 12vh 1.25rem 2rem; text-align: center; }
+#g-logo { width: 4.5rem; height: 4.5rem; object-fit: contain; display: none; margin: 0 auto 1.25rem; }
+h1 { font-size: 1.45rem; margin: 0 0 .6rem; font-weight: 650; }
+p { color: var(--muted); margin: .4rem 0 1.4rem; }
+#g-drop { border: 2px dashed var(--accent); border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 1rem; padding: 1.4rem 1rem; }
+#g-drop.over { background: rgba(127, 127, 127, .15); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+button { font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: .7rem; padding: .7rem 1.3rem; cursor: pointer; }
+#g-msg { min-height: 1.5em; margin-top: 1rem; color: var(--fg); }
+#g-msg.bad { color: #ff8a8a; }
+footer { margin-top: 2.2rem; font-size: .85rem; color: var(--muted); }
+footer a { color: inherit; }
+.hidden { display: none; }
+</style>
+</head>
+<body class="hidden">
+<main>
+  <img id="g-logo" alt="">
+  <h1 id="g-title"></h1>
+  <p id="g-sub">Install your organization identity file to continue.</p>
+  <div id="g-drop">
+    <button id="g-pick" type="button">Load identity file</button>
+    <input id="g-file" type="file" accept=".gif,image/gif" class="hidden">
+    <div id="g-msg" role="status" aria-live="polite"></div>
+  </div>
+  <footer id="g-foot"></footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var env = (window.GifOS && GifOS.env) || {};
+  var b = (env.profile && env.profile.branding) || {};
+  var name = b.name || 'GifOS';
+  // A meeting, broadcast or invite link never needs the Identity: on to its page before anything else.
+  var L = window.GifOSLink, loc = location;
+  var pm = L ? L.route(loc.pathname, loc.search, loc.hash) : null;
+  if (pm) {
+    var pk = L.read(loc.pathname, loc.search, loc.hash).route;
+    loc.replace((pk === 'cast' ? '/cast' : pk === 'meet' ? '/meet' : '/run.html') + '#' + pm);
+    return;
+  }
+  var c = b.colors || {}, st = document.documentElement.style;
+  if (c.bg) st.setProperty('--bg', c.bg);
+  if (c.fg) st.setProperty('--fg', c.fg);
+  if (c.accent) st.setProperty('--accent', c.accent);
+  if (c.muted) st.setProperty('--muted', c.muted);
+  document.title = name;
+  document.getElementById('g-title').textContent = 'This is ' + name + (/s$/i.test(name) ? '\u2019' : '\u2019s') + ' GifOS.';
+  if (b.logo) { var lg = document.getElementById('g-logo'); lg.src = b.logo; lg.style.display = 'block'; }
+  var sup = b.support || env.support;
+  if (sup) { var f = document.getElementById('g-foot'), a = document.createElement('a'); a.href = 'mailto:' + sup; a.textContent = sup; f.textContent = 'Need a file? Ask '; f.appendChild(a); }
+  // The checker loads now, not in the markup: a meeting link above never fetches it.
+  var deps = ['js/timings.js', 'js/gifos-gif.js', 'js/gifos-ed.js', 'js/gifos-sub.js', 'js/org-gate.js'];
+  function next(i, done) {
+    if (i >= deps.length) { done(); return; }
+    var s = document.createElement('script'); s.src = deps[i]; s.async = false;
+    s.onload = function () { next(i + 1, done); }; s.onerror = function () { say('This page could not load. Check your connection and reload.', true); show(); };
+    document.head.appendChild(s);
+  }
+  var msg = document.getElementById('g-msg');
+  function say(t, bad) { msg.textContent = t; msg.className = bad ? 'bad' : ''; }
+  function show() { document.body.className = ''; }
+  function home() { loc.replace(GifOS.orgGate.HOME + loc.search + loc.hash); }
+  var WORDS = {
+    notIdentity: 'That file is not an identity file.',
+    wrongOrg: 'That identity file is not from ' + name + '.',
+    revoked: 'That identity file was revoked by ' + name + '.',
+    invalid: 'The identity file on this device is no longer valid. Load a new one.',
+  };
+  next(0, function () {
+    var G = GifOS.orgGate;
+    G.check().then(function (r) {
+      if (r.ok) { home(); return; }
+      if (WORDS[r.reason]) say(WORDS[r.reason], true);
+      show();
+    }, show);
+    var input = document.getElementById('g-file');
+    function take(file) {
+      if (!file) return;
+      say('Checking…');
+      file.arrayBuffer().then(function (buf) { return G.load(new Uint8Array(buf)); }).then(function (r) {
+        if (r.ok) { say('Welcome.'); home(); } else say(WORDS[r.reason] || WORDS.notIdentity, true);
+      }, function () { say(WORDS.notIdentity, true); });
+    }
+    document.getElementById('g-pick').onclick = function () { input.click(); };
+    input.onchange = function () { take(input.files && input.files[0]); input.value = ''; };
+    var drop = document.getElementById('g-drop');
+    drop.ondragover = function (e) { e.preventDefault(); drop.className = 'over'; };
+    drop.ondragleave = function () { drop.className = ''; };
+    drop.ondrop = function (e) { e.preventDefault(); drop.className = ''; take(e.dataTransfer.files && e.dataTransfer.files[0]); };
+  });
+})();
+</script>
+</body>
+</html>

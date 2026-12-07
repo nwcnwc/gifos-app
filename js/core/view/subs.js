@@ -32,8 +32,8 @@
   const PLAN_NAME = { room20: 'planNameRoom20', unlimited: 'planNameUnlimited', streamer: 'planNameStreamer', free: 'planNameFree',
     family: 'planNameFamily', smallBusiness: 'planNameSmallBusiness', business: 'planNameBusiness', largeBusiness: 'planNameLargeBusiness', enterprise: 'planNameEnterprise' };
   // How many meetings at once the subscription powers, in Settings (n from the license's line items).
-  const meetingsWords = (n) => (n > 1 ? fill(tx('subMeetingsN', 'Your plan works on all your devices, in up to {n} meetings at once. Joining one more takes the place of the oldest. To use it on another device, choose Copy my plan to another device on gifos.app/subscription.'), { n })
-    : tx('subMeetings1', 'Your plan works on all your devices, in one meeting at a time. Joining a meeting on any of them uses it there. To use it on another device, choose Copy my plan to another device on gifos.app/subscription.'));
+  const meetingsWords = (n) => (n > 1 ? fill(tx('subMeetingsN', 'Your plan works on all your devices, in up to {n} meetings at once. Joining one more takes the place of the oldest. To use it on another device, choose Copy my plan to another device on ' + root.GifOS.env.host + '/subscription.'), { n })
+    : tx('subMeetings1', 'Your plan works on all your devices, in one meeting at a time. Joining a meeting on any of them uses it there. To use it on another device, choose Copy my plan to another device on ' + root.GifOS.env.host + '/subscription.'));
   const planName = (tier, t) => (PLAN_NAME[tier] ? tx(PLAN_NAME[tier], t.name) : t.name);
   const planShort = (tier) => { const x = PLAN_SHORT[tier]; return x ? tx(x[0], x[1]) : tx('planNone', 'No plan'); };
   const clockOf = (s) => { try { return new Date(s * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -105,9 +105,9 @@
     const p = el('p', { class: 'set-help', id });
     const a = (href, t) => { const x = el('a', { href, target: '_blank', rel: 'noopener' }, t); return x; };
     p.appendChild(document.createTextNode(tx('payAgreePre', 'By paying you agree to the ') ));
-    p.appendChild(a('https://gifos.app/terms/meet', tx('payTerms', 'Terms')));
+    p.appendChild(a(root.GifOS.env.origin + '/terms/meet', tx('payTerms', 'Terms')));
     p.appendChild(document.createTextNode(tx('payAnd', ' and ')));
-    p.appendChild(a('https://gifos.app/privacy/meet', tx('payPrivacy', 'Privacy policy')));
+    p.appendChild(a(root.GifOS.env.origin + '/privacy/meet', tx('payPrivacy', 'Privacy policy')));
     p.appendChild(document.createTextNode(inApp ? '' : '. '));
     if (!inApp) p.appendChild(document.createTextNode(tx('payCharges', 'Charges show as Crowd Concepts (the company behind GifOS).')));
     return p;

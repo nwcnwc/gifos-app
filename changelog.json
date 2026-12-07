@@ -2,6 +2,21 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.110",
+      "date": "2026-12-07",
+      "headline": "Your own invite link takes you straight to your room",
+      "features": [
+        "Rename a contact from Home (People) or from Rooms."
+      ],
+      "fixes": [
+        "Opening the invite link you just shared takes you straight into your own room as its host, and never adds you as your own contact.",
+        "When the person you invited is already in the meeting with you, their ask to be your contact stays open instead of running out.",
+        "A cut-short or changed invite link now says so, instead of opening a plain visit.",
+        "Someone alone in a meeting no longer sees \"Connecting to everyone again\" for a long time after an update.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.109",
       "date": "2026-12-06",
       "headline": "Rows keep hearing each other when a head freezes",
