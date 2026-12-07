@@ -4203,6 +4203,8 @@
     }
     yield 530;
     function displayName(pid) {
+      const staffed = pid !== myId && GifOS.care && GifOS.care.peerLabel ? GifOS.care.peerLabel(pid) : null;
+      if (staffed) return staffed;   // CARE: a far seat that proved its staff identity on its own link shows the signed name
       const renamed = hostRename(pid);
       if (renamed) return renamed;
       if (pid === myId) return myName() || '\u2026';
@@ -4416,7 +4418,9 @@
         }
       }
       if (!isMe && t.label) {
-        const renamed = hostRename(id);
+        // CARE: a far seat that proved its staff identity on its own link wears the signed name with a check mark.
+        const staffed = GifOS.care && GifOS.care.peerLabel ? GifOS.care.peerLabel(id) : null;
+        const renamed = staffed || hostRename(id);
         if (renamed && t.label.textContent !== renamed) {
           t.label.textContent = renamed;
           if (t.avatar) {
@@ -7822,7 +7826,7 @@
       if (meshNode && !(opts && opts.scope)) txStats.roomFlood = (txStats.roomFlood || 0) + 1; // room-wide floods I ORIGINATED (flags a message sent to everyone instead of its own section)
       if (meshNode) meshNode.gossip({ a: 1, msg }, opts); // opts: { scope: 'section', ephemeral } for the heartbeat — see THE STATUS PLANE
     }
-    const myName = () => window.__gifosMeetName || GifOS.store.identity().name || 'Guest';
+    const myName = () => (GifOS.care && GifOS.care.myName && GifOS.care.myName()) || window.__gifosMeetName || GifOS.store.identity().name || 'Guest';   // a care device is its signed staff name
 
     // Exactly ONE side initiates each pairing, chosen by peer-id order — the
     // same rule no matter who joined, rejoined, or reloaded first. No glare.
@@ -11338,6 +11342,8 @@
     function relayRefusalOf(code) {
       const plain = (m) => String(m).replace(/^(?:[\u2600-\u27BF]|[\uD83C-\uD83E][\uDC00-\uDFFF])\uFE0F?\s*/, '');
       if (code === 4010 || code === 4013 || code === 4014) return { code, words: plain(uiText('stThisMeetingNeedsTheCurrent', '\u26d4 This meeting needs the current GifOS. Reload the page to update.')) };   // 4010: the version floor, or no key proof; 4013: a failed key proof; 4014: a frame outside the relay's types
+      // 4021: a care organization stopped this device (its care pass was revoked): the device locks and leaves its care pass.
+      if (code === 4021) { try { if (GifOS.care) GifOS.care.stopped('relay'); } catch (e) {} return { code, words: plain(uiText('stCareStopped', '\u26d4 Your organization stopped GifOS care on this device.')) }; }
       if (code === 4011) return { code, words: plain(uiText('stThisRoomAlreadyHasYou', '\u26d4 This room already has you connected from another device. Close it there, or reload here.')) };
       // 4000 'replaced' (WELCOMESTUCK, 0.9.28.39 live): the relay keeps one socket per device in a room, and the same meeting opened
       // again on this device (another tab or window) took this tab's. The code is final (gifos-net FATAL_CLOSES), so the socket never
@@ -16276,6 +16282,9 @@
         // can take as mine (a status that lands before its proof is read as unproven), so its media is never held for it.
         const att = myIpAtt && typeof myIpAtt === 'object' && seatTells(p.id) ? { ip: myIp, ipa: myIpAtt } : {};   // a seated page tells a member only
         dcSend(p, Object.assign({ k: 'dcauth', sp, sig, pub: myIdentity.pubB64 }, att));
+        // CARE: a staff device shows the far seat who it is, on this link only: its meeting ticket (signed by the organization's
+        // key, naming the staff member) and its pass key's signature over this link's own statement (js/gifos-care.js).
+        if (GifOS.care && GifOS.care.staff && GifOS.care.staff()) GifOS.care.proofFor(subsMeetId(), sp).then((cs) => { if (cs && p.dc === dc && dc.readyState === 'open') dcSend(p, { k: 'carestaff', sp, cs }); }).catch(() => {});
       }).catch(() => {});
     }
     function dcAuthRecv(p, dc, m) {
@@ -16894,6 +16903,13 @@
         if (dc && dc.__authBy === p.id && m.why === 'kick' && !hasAdminRoom()) { kickByesIn.add(p.id); if (typeof clog === 'function') clog('kick-heard ' + String(p.id).slice(0, 6) + ' of ' + kickByesIn.size); updateStatus(); }
       } else if (m.k === 'dcauth') {
         dcAuthRecv(p, dc, m);   // §DCAUTH: the peer proves it is the far end of THIS channel
+      } else if (m.k === 'carestaff') {
+        // CARE: the far seat's staff identity, bound to this channel: its statement names this link's two certificates and me.
+        let sp = null; try { sp = typeof m.sp === 'string' ? JSON.parse(m.sp) : null; } catch (e) { sp = null; }
+        const fps = dc ? dcAuthFps(p, dc.__pc || p.pc) : null;
+        if (GifOS.care && GifOS.care.checkPeer && sp && sp.t === 'dcauth' && sp.from === p.id && sp.to === myId && fps && fps.rfp && sp.fp === fps.rfp && (sp.rfp == null || sp.rfp === fps.fp)) {
+          GifOS.care.checkPeer(p.id, subsMeetId(), m.cs, m.sp).then((ok) => { if (ok) { try { updateTile(p.id); } catch (e) {} try { paintRosterSoon(); } catch (e) {} } }).catch(() => {});
+        }
       } else if (m.k === 'mesh') {
         // Mesh control frames (mesh.js) ride the pair's DC like all control.
         p.meshRxAt = Date.now(); p.tlFired = false; // the starve detector's proof of a LIVE pair (see the hb beat)
