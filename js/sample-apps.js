@@ -6807,9 +6807,9 @@ i18nStart(async()=>{
 
   // opts.only: appIds to encode; the rest are left out (the meeting's Run app
   // installs one starter app without baking every other one).
-  // A site's deployment profile may name its Home Screen apps (GifOS.env.profile.apps.home: seed appIds, 'monitor', and
-  // store slugs desktop.js installs itself): then only those are seeded, and a folder left empty is not made.
-  const profileHome = () => { const p = siteEnv().profile; return p && p.apps && Array.isArray(p.apps.home) ? p.apps.home : null; };
+  // A site's deployment profile may name its Home Screen apps (GifOS.env.profile.defaultApps.home: seed appIds and 'monitor';
+  // defaultApps.fromStore come from the store, gifos-install.js): then only those are seeded, and a folder left empty is not made.
+  const profileHome = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.home) ? p.defaultApps.home : null; };
   function build(opts) {
     const home = profileHome();
     const only = opts && Array.isArray(opts.only) ? opts.only : home;
