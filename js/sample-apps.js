@@ -5,6 +5,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
 
   const NOTES_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -3331,7 +3332,7 @@ function syncDebug(){
 </style><div class="card"><h2 data-i18n="title">Meeting</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed near your camera or
 microphone, so this icon opens the built-in meeting page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to start a meeting.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to start a meeting.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3344,7 +3345,7 @@ i18nStart(function(){});</script>`;
 </style><div class="card"><h2>Rooms</h2>
 <p>This one is built into GifOS. Your rooms' keys stay on this device, where ordinary apps are never allowed,
 so this icon opens the built-in Rooms page instead of running here.</p>
-<p>Open this GIF on your Home Screen at <code>gifos.app</code> to see your rooms.</p></div>`;
+<p>Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to see your rooms.</p></div>`;
 
   // Same idea for Broadcast: the Meet page wearing its broadcast skin — one
   // host live on the Stage, unlimited viewers, chat as the back-channel.
@@ -3355,7 +3356,7 @@ so this icon opens the built-in Rooms page instead of running here.</p>
 </style><div class="card"><h2 data-i18n="title">Broadcast</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed near your camera or
 microphone, so this icon opens the built-in broadcast page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to go live.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to go live.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3369,7 +3370,7 @@ i18nStart(function(){});</script>`;
 </style><div class="card"><h2 data-i18n="title">App Store</h2>
 <p data-i18n="why">This one is built into GifOS. Ordinary apps are never allowed to put things on your
 Home Screen, so this icon opens the built-in store page instead of running here.</p>
-<p data-i18n-html="open">Open this GIF on your Home Screen at <code>gifos.app</code> to browse apps.</p></div>
+<p data-i18n-html="open">Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to browse apps.</p></div>
 <script>${I18N_BOOT_C}
 i18nStart(function(){});</script>`;
 
@@ -3476,7 +3477,7 @@ i18nStart(function(){});</script>`;
     '  This GIF has no index.html inside, so GifOS shows you its files',
     '  instead of running it — like an open folder on a web server.',
     '',
-    'gifos.app — Apps are GIFs. Data is GIFs. Everything is just files.',
+    siteEnv().host + ' — Apps are GIFs. Data is GIFs. Everything is just files.',
   ].join('\n');
 
   // The one default app that reaches the internet: it pulls a line of advice

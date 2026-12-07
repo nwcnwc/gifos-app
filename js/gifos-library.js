@@ -48,6 +48,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   const SUB = () => GifOS.sub;
   const SUBS = () => GifOS.meetSubs;
@@ -69,7 +70,9 @@
   function base() {
     let b = null;
     try { b = store() && store().getItem('gifos_files'); } catch (e) { b = null; }
-    return String(b || root.GIFOS_FILES_URL || 'https://files.gifos.app').replace(/\/$/, '');
+    const u = String(b || root.GIFOS_FILES_URL || siteEnv().files).replace(/\/$/, '');
+    if (!u) throw new Error('My library is not offered on this site');   // GifOS.env.files empty: nothing is sent anywhere
+    return u;
   }
   const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
   const b64u = (u8) => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -372,7 +375,7 @@
   // Everything after # stays in the browser that opens it.
   function linkFor(serverUrl, d) {
     const token = String(serverUrl).split('/s/')[1] || '';
-    const site = (root.location && root.location.origin && /^https?:/.test(root.location.origin)) ? root.location.origin : 'https://gifos.app';
+    const site = (root.location && root.location.origin && /^https?:/.test(root.location.origin)) ? root.location.origin : siteEnv().origin;
     const q = new URLSearchParams({ share: token, k: d.k, t: d.t || '', n: d.n || '', p: String(d.p), s: String(d.s) });
     return site + '/library#' + q.toString();
   }

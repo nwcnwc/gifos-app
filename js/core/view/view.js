@@ -8994,7 +8994,7 @@
       if (blocked) t = '⚠ ' + blocked;
       else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + (0, /*()*/__C.uiText)('setCcLocalReady', 'Ready. The speech model is on this phone.');
       else if (__C.model.chat.ccLocal().state === 'loading') t = __C.model.chat.ccLocal().cached ? (0, /*()*/__C.uiText)('setCcLocalStarting', 'Starting the speech model…') : (0, /*()*/__C.uiText)('setCcLocalLoading', 'Downloading the speech model: {pct}% of {mb} MB, once.').replace('{pct}', String(__C.model.chat.ccLocal().total ? Math.floor(100 * __C.model.chat.ccLocal().loaded / __C.model.chat.ccLocal().total) : 0)).replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total)));
-      else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from gifos.app the first time your microphone is on, and stays on this phone.');
+      else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
       if (el.textContent !== t) el.textContent = t;
     }
     yield 2799;
@@ -9055,7 +9055,7 @@
       }
       // A failed install offers Retry on the status line above; one button, not two.
       const failed = !__M.whisperInstalling && !!__M.wspInst.err;
-      state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from gifos.app the first time captions run, and stays on this device.')
+      state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
         + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (__M.whisperInstalling ? ' disabled' : '') + '>' + (0, /*()*/__C.uiText)('setCcInstall', 'Install it now') + '</button> ')
         + '<span id="ccwhisper-prog">' + (__M.whisperInstalling ? (0, /*()*/__C.esc)(__M.wspInst.note) : '') + '</span> <a href="/store#app=' + __M.WHISPER_APP_ID + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + (0, /*()*/__C.uiText)('setCcStore', 'or from the App Store') + '</a>';
       const ib = document.getElementById('ccwhisper-install');
@@ -11486,7 +11486,7 @@
       const noun = 'broadcast';
       const name = String(__C.model.room.LINK().room || '').trim();
       const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GifOS//Broadcast//EN', 'BEGIN:VEVENT',
-        'UID:' + at + '-' + name.replace(/[^a-z0-9]/gi, '') + '@gifos.app', 'DTSTAMP:' + stamp(Date.now()),
+        'UID:' + at + '-' + name.replace(/[^a-z0-9]/gi, '') + '@' + GifOS.env.host, 'DTSTAMP:' + stamp(Date.now()),
         'DTSTART:' + stamp(at), 'DTEND:' + stamp(at + 90 * 60000),
         'SUMMARY:' + esc((name ? name + ' · ' : '') + 'live ' + noun),
         'DESCRIPTION:' + esc('Watch here: ' + link), 'URL:' + link,

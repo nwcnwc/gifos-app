@@ -43,6 +43,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   const TM = GifOS.timings || require('./timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
   const SUB = GifOS.sub;
@@ -89,7 +90,7 @@
   }
   const RAIL = () => (GifOS.storeRail && GifOS.storeRail.present() ? GifOS.storeRail : null);
   function safeStore() { try { return root.localStorage; } catch (e) { return null; } }
-  const payBase = () => String(root.GIFOS_PAY_URL || 'https://pay.gifos.app').replace(/\/$/, '');
+  const payBase = () => String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, '');
   const nowS = () => Math.floor(Date.now() / 1000);
   const b64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
   const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

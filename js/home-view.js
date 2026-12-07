@@ -16,6 +16,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const KEY = 'gifos_home_view';
@@ -225,10 +226,11 @@
   // own re-read periods (gifos.tv names it in the answer: config.pollMs; this page keeps no copy). Every read is a
   // billed Worker request: once a minute, this strip alone would pass gifos-tv's daily budget at ~17k users (HOMETV).
   // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
-  const TV_API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
+  const TV_API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
+      if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
       if (tvReading) return tvReading;
       tvReading = root.fetch(TV_API + '/api/list', { credentials: 'omit' }).then((r) => r.json()).then((j) => {
         tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));

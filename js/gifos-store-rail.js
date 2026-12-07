@@ -37,15 +37,16 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   const SUB = () => GifOS.sub;
   const native = () => root.GifosNative || null;
   const info = () => { const n = native(); try { return (n && n.info && n.info()) || {}; } catch (e) { return {}; } };
   const store = () => { const i = info(); return i.payments === true && (i.store === 'play' || i.store === 'appstore') ? i.store : null; };
   const present = () => !!(store() && native() && typeof native().request === 'function');
-  const payBase = () => String(root.GIFOS_PAY_URL || 'https://pay.gifos.app').replace(/\/$/, '');
+  const payBase = () => String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, '');
   const nowS = () => Math.floor(Date.now() / 1000);
-  const PAYEE = () => (GifOS.storeSkus && GifOS.storeSkus.payee) || 'gifos.app';
+  const PAYEE = () => (GifOS.storeSkus && GifOS.storeSkus.payee) || siteEnv().signer;
 
   // appPay: an app in the meeting asked to be paid. {store} is the store's name.
   const TEXT = {

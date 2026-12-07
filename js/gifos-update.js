@@ -53,6 +53,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   // A CORE FILE (js/core/files.json "core"): a meeting decides its own moves on every host. A host with no page
   // (GifOS.host.page false, set before any script runs: js/core/node.js) has no document, bar or address bar: the page
@@ -262,7 +263,7 @@
     if (!PAGE) return null;
     const loc = root.location, d = root.document;
     try {
-      if (!loc || !/(^|\.)gifos\.app$/.test(loc.hostname)) return null;
+      if (!loc || !siteEnv().onSite(loc.hostname)) return null;
       if (typeof root.gifosPinTarget !== 'function' && !root.__gifosEmbed) return null;
       // A framed page (a booted image, an app mount) is not an address anyone sees; an embed's own page is.
       if (root.top !== root.self && !root.__gifosEmbed) return null;

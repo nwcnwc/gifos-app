@@ -12,6 +12,7 @@
  */
 (function (root) {
   const GifOS = root.GifOS;
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const store = GifOS.store, gif = GifOS.gif;
   // People never see ".gif": it stays in the stored name (the OS needs it on download) but is hidden in every label.
   const dispName = (n) => String(n == null ? '' : n).replace(/\.gif$/i, '');
@@ -83,7 +84,7 @@
   // Copy-paste onramp: paste into any AI, it learns the format then asks what
   // to build, and returns a single index.html you paste back to make an app.
   const AI_PROMPT = [
-    'Build an app for GifOS (https://gifos.app) and deliver it as a REAL, FINISHED .gif FILE I can download — not just code. A GifOS app is a genuine animated GIF with a tiny filesystem (the app) hidden inside; I will drop the file onto my GifOS Home Screen and it runs.',
+    'Build an app for GifOS (' + siteEnv().origin + ') and deliver it as a REAL, FINISHED .gif FILE I can download — not just code. A GifOS app is a genuine animated GIF with a tiny filesystem (the app) hidden inside; I will drop the file onto my GifOS Home Screen and it runs.',
     '',
     'APP RULES',
     '1. The entry point is index.html. Single-file is simplest, but multi-file is fully supported: app.js, style.css, assets/… referenced normally (<script src="app.js">, <link href="style.css">) all travel inside the GIF — just include them in the files dict when packing. The ONLY hard rule: nothing external at load time. No CDNs, frameworks, remote images, or web fonts — GifOS sandboxes apps and blocks all outside network access. Inline SVG and emoji are fine. (Live data IS possible at RUNTIME: declare the hosts under capabilities.network and call gifos.fetch(url) → { ok, status, json(), text(), arrayBuffer(), blob() }. Binary is fine — an image/tile/audio body comes back byte-exact, and URL.createObjectURL(await r.blob()) gives a blob: URL an <img> or <audio> can use. For a public site/API that sends no CORS headers, pass gifos.fetch(url, { proxy:true }) to route through the GifOS CORS proxy — no key, no config. The user sees and can revoke each declared host.)',
@@ -124,13 +125,13 @@
     '   Attach the resulting "My App.gif" for me to download. Remember: when the host GIF is mine, the result still looks and animates EXACTLY like my original everywhere — that is the point.',
     'B. If you cannot run code: reply with a complete single-file index.html in a ```html code block (the paste box takes one file; multi-file needs a .zip) and tell me to paste it into GifOS → ＋ Add → the app builder.',
     '',
-    'SIGNING (optional, recommended when I plan to share the app): after delivering the .gif, mention that I can sign it at https://gifos.app/sign with my domain (publishes a key at https://mydomain/gifos.key or in a DNS TXT record _gifos.mydomain) or my email (my own PGP key via keys.openpgp.org — Ed25519 or RSA), so everyone who receives it sees "Signed by me" — and tampering is detected. Signing is done BY ME on that page, after the GIF is final. NEVER ask for my private key.',
+    'SIGNING (optional, recommended when I plan to share the app): after delivering the .gif, mention that I can sign it at ' + siteEnv().origin + '/sign with my domain (publishes a key at https://mydomain/gifos.key or in a DNS TXT record _gifos.mydomain) or my email (my own PGP key via keys.openpgp.org — Ed25519 or RSA), so everyone who receives it sees "Signed by me" — and tampering is detected. Signing is done BY ME on that page, after the GIF is final. NEVER ask for my private key.',
     'IDENTITY (manifest "shortName" and "version"): set "shortName" to a compact label (≤ ~20 chars, e.g. "Chess" for "Chess Grandmaster") and "version" to a short string like "1.0" or "2.3". On the Home Screen the shortName becomes the tile\'s NAMEPLATE, taking the place of the filename entirely — a tidy tile shows the name you signed, not whatever the file was saved as — and the version rides the tile\'s "new" pill until the app is first used, then bows out. Both appear again in the app\'s runtime header. ALL OF THIS ONLY ONCE THE APP IS SIGNED: an unsigned GIF could claim any name, so GifOS never vouches for one, and its tile just shows the filename. Bump "version" whenever you ship a change.',
     '',
     'MODDING IS ENCOURAGED: if I hand you an EXISTING GifOS app .gif and ask for changes, do not rebuild from scratch — extract its files, apply my changes, and splice them back into the SAME GIF so its animation and my saved data survive. To extract (Python): find b"\\x21\\xff\\x0bGIFOS1.0GOS" in the bytes; after those 14 header bytes read length-prefixed sub-blocks until a zero byte; the joined payload (skipping its first flag byte) is raw-deflate JSON {"files": {path: base64}}. Cut that whole block out of the GIF, modify the files, keep every ".state/…" entry unchanged (my data), then run pack_gifos on the remaining bytes. Cut out any "GIFOSSIG" block the same way — a mod is a new work I can re-sign.',
     '',
     'First, ask me: "What app do you want to build? Or is there an existing GifOS app you want me to MOD — if so, just upload its .gif." — and in the same message ask whether I have a GIF of my own to use for its animation (if yes, use it UNCHANGED; if no, ask what kind of cute animation I would like you to draw; if I am modding, the app\'s own GIF already IS the animation — keep it).',
-    'After I answer, deliver the finished .gif (path A or B) with one line of instructions: open gifos.app, tap ＋ Add (or drag the file in), double-click the new icon.',
+    'After I answer, deliver the finished .gif (path A or B) with one line of instructions: open ' + siteEnv().host + ', tap ＋ Add (or drag the file in), double-click the new icon.',
   ].join('\n');
 
   let items = [];                 // all desktop items (files + folders)
@@ -3565,7 +3566,7 @@
   // calls gifos.api(name, …); the runtime attaches the key and only ever sends
   // it to that API's own host. The app never sees the key.
   const API_LS = 'gifos_api_config';
-  const API_PROXY_DEFAULT = 'https://cors-proxy.gifos.app';
+  const API_PROXY_DEFAULT = siteEnv().corsProxy;
   const AUTH_TYPES = [
     { v: 'bearer', lk: 'settings.accounts.auth.bearer' },
     { v: 'token', lk: 'settings.accounts.auth.token' },
@@ -4032,7 +4033,7 @@
     // The field shows the address that is in effect: on gifos.app only one this field saved (gifos_relay_chosen,
     // the rule of js/relay-config.js GIFOS_storedRelay, which index.html does not load).
     let relay = '';
-    try { const v = localStorage.getItem('gifos_relay') || ''; relay = (!/(^|\.)gifos\.app$/i.test(location.hostname) || localStorage.getItem('gifos_relay_chosen') === v) ? v : ''; } catch (e) {}
+    try { const v = localStorage.getItem('gifos_relay') || ''; relay = (!siteEnv().onSite(location.hostname) || localStorage.getItem('gifos_relay_chosen') === v) ? v : ''; } catch (e) {}
 
     // Storage facts for the Advanced section.
     const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
@@ -4345,7 +4346,7 @@
       const out = box.querySelector('#set-relay-status');
       // index.html does not load relay-config.js, so a blank field still means
       // the standard connection the apps use.
-      let url = box.querySelector('#set-relay').value.trim() || root.GIFOS_RELAY || 'wss://relay.gifos.app';
+      let url = box.querySelector('#set-relay').value.trim() || root.GIFOS_RELAY || siteEnv().relay;
       out.textContent = ST('settings.conn.testing', { url });
       let done = false;
       const finish = (msg) => { if (!done) { done = true; out.textContent = msg; } };
