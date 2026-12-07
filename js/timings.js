@@ -463,6 +463,8 @@
     XV_RESUME_MS: 15000,   // ms
     XV_RETRY_MAX_MS: 120000,   // ms
     XV_RETRY_MS: 30000,   // ms
+    XV_SAME_EPS: 0.02,   // ratio
+    XV_SAME_LUMA: 4,   // count
     XV_SENSE_DIFF: 10,   // count
     XV_SENSE_MS: 250,   // ms
     XV_STALL_MS: 30000,   // ms
