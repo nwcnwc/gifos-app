@@ -131,5 +131,10 @@
   "home.w.appstore.apps": "应用",
   "home.w.clock.now": "时钟",
   "home.w.calendar.today": "今天",
-  "home.w.calendar.month": "本月"
+  "home.w.calendar.month": "本月",
+  "home.rename": "重命名",
+  "home.renameTitle": "重命名联系人",
+  "home.renameLabel": "通讯录中的名字",
+  "home.renameNote": "只有你能看到这个名字。{name} 保留自己的名字。",
+  "home.save": "保存"
 }

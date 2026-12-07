@@ -233,7 +233,8 @@
         }
       } else if (ringing) { ringing = null; show($('mr-ring'), false); ringStop(); }
       // My personal room is my bell tower: calls ring here, and Answer goes to the call's own room.
-      if (st.standby && !barShut) bar(ringBlocked() ? 'Your personal room rings for your calls. Turn on the ringer so they can ring here.' : 'Your personal room rings for your calls. Answer takes you to the room for that call.', ringBlocked() ? () => { try { ringCtx().resume(); } catch (e) {} paint(); } : null, 'Turn on the ringer', true);
+      if (ownNote && !barShut) bar(ownNote, null, '', true);   // my own invite or card, opened here: said first, until closed
+      else if (st.standby && !barShut) bar(ringBlocked() ? 'Your personal room rings for your calls. Turn on the ringer so they can ring here.' : 'Your personal room rings for your calls. Answer takes you to the room for that call.', ringBlocked() ? () => { try { ringCtx().resume(); } catch (e) {} paint(); } : null, 'Turn on the ringer', true);
       else if (!barShut) bar('');
       return;
     }
@@ -296,6 +297,7 @@
     show($('mr-pick'), true);
   }
   async function giveBack(pid, label) { try { await part.give(pid, label); } catch (e) {} bar('Card given. ' + label + ' can call you now.', null, '', true); }
+  let ownNote = '';   // my own invite link (or card) opened on this page: nobody's contact, and the bar says so
   function onEvent(ev) {
     if (ev.type === 'offer') { offer = ev; openOffer(); }
     else if (ev.type === 'missed') toast('Missed call from ' + ev.label + ', ' + timeOf(ev.at));
@@ -315,6 +317,7 @@
     else if (ev.type === 'swap-saved') { toast(ev.invite ? 'You’re connected with ' + ev.name + '. Our private room is in your Contacts.' : ev.name + ' is in your Contacts.'); return; }
     else if (ev.type === 'invite-known') { barShut = false; bar('You’re already connected with ' + (ev.name || 'them') + '.', () => { const to = { room: ev.room, v: ev.v }; try { root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', to.room + '.' + to.v); } catch (e) {} openRoom(to.room, to.v); }, 'Call', true); return; }
     else if (ev.type === 'inv-again') { toast(againWords(ev)); return; }
+    else if (ev.type === 'own-card') { barShut = false; ownNote = ev.inv ? 'This is your own invite link: send it to the person you’re inviting. When they open it, you’re asked to accept them.' : 'This is a card to your own room: give it to the person it is for.'; }
     else if (ev.type === 'swapping') { barShut = false; bar('Swapping cards with ' + (ev.name || 'them') + '…', null, '', true); return; }
     else if (ev.type === 'asking') { barShut = false; bar('Asking ' + (ev.name || 'them') + ' to your private room…', null, '', true); show($('mr-pick'), false); return; }
     else if (ev.type === 'asked-no') { toast('Not now, they said.'); return; }
@@ -548,7 +551,7 @@
       makeLink().then(() => { $('mr-make-go').textContent = 'Copy link'; }, () => {});
     });
     on('mr-bar-act', () => { if (barAct) barAct(); });
-    on('mr-bar-x', () => { if (offerUp) offerNo(); barShut = true; bar(''); });
+    on('mr-bar-x', () => { if (offerUp) offerNo(); ownNote = ''; barShut = true; bar(''); });
     // "Invite a contact" in the meeting's Invite menu: ring a contact's room with my card for it, naming this meeting.
     const copy = $('copy');
     if (copy && canSchedule() && !$('mr-share-sched')) {

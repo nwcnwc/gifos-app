@@ -131,5 +131,10 @@
   "home.w.appstore.apps": "Приложения",
   "home.w.clock.now": "Часы",
   "home.w.calendar.today": "Сегодня",
-  "home.w.calendar.month": "Месяц"
+  "home.w.calendar.month": "Месяц",
+  "home.rename": "Переименовать",
+  "home.renameTitle": "Переименовать контакт",
+  "home.renameLabel": "Имя в ваших контактах",
+  "home.renameNote": "Это имя видите только вы. У {name} останется своё.",
+  "home.save": "Сохранить"
 }

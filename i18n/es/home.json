@@ -131,5 +131,10 @@
   "home.w.appstore.apps": "Apps",
   "home.w.clock.now": "Reloj",
   "home.w.calendar.today": "Hoy",
-  "home.w.calendar.month": "Mes"
+  "home.w.calendar.month": "Mes",
+  "home.rename": "Renombrar",
+  "home.renameTitle": "Renombrar contacto",
+  "home.renameLabel": "Nombre en tus contactos",
+  "home.renameNote": "Solo tú ves este nombre. {name} conserva el suyo.",
+  "home.save": "Guardar"
 }

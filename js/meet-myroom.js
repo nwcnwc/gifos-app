@@ -286,7 +286,15 @@
     return c;
   }
   function forget(room, v) { const k = roomKey(room, v); writeJson(KEY.contacts, contacts().filter((c) => roomKey(c.room, c.v) !== k)); }
-  function rename(room, v, name) { const c = contactFor(room, v); if (c) keep(Object.assign({}, c, { name })); }
+  // rename(room, v, name): the name this device shows for a contact (our private room, and the card I hold for their room).
+  // Only my own word for them: nothing is sent, and they keep their own name for me.
+  function rename(room, v, name) {
+    const n = String(name || '').trim().slice(0, 40); if (!n) return false;
+    let done = false;
+    if (privFor(room, v)) { patchPrivate(room, v, { name: n }); done = true; }
+    const c = contactFor(room, v); if (c) { keep(Object.assign({}, c, { name: n })); done = true; }
+    return done;
+  }
   // A renewal: the same card (id) with a later expiry; the seed stays the one this device holds.
   async function renew(room, v, c) {
     const was = contactFor(room, v); if (!was) return false;
@@ -482,8 +490,8 @@
 // me), people() ([{id, name}] seated here besides me), now().
   function make(host) {
     const listeners = [];
-    let lastOffer = null;   // an offer made before anyone listened (the address's card is read at boot) is handed to the first listener
-    const emit = (ev) => { if (ev.type === 'offer' && !listeners.length) lastOffer = ev; for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
+    let lastOffer = null;   // an offer (or my own card) read before anyone listened (the address's card is read at boot) is handed to the first listener
+    const emit = (ev) => { if ((ev.type === 'offer' || ev.type === 'own-card') && !listeners.length) lastOffer = ev; for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
     const room = host.room(), v = String(host.v() || '').toLowerCase();
     const hosted = !!(room && v);
     // My identity's device-to-device copy (js/gifos-identity.js) rides this channel: every frame whose op starts with 'id'
@@ -1365,6 +1373,9 @@
     // A card the address carried: kept for this visit (it rings with it), offered to Contacts.
     async function takeLinkCard(token) {
       if (!hosted || !token) return null;
+      // A card to a room this device holds the host key of is my own card (my invite, opened on this device or on another
+      // device of mine that follows my identity): it is nobody's contact. Nothing is kept and nothing knocks; I am told.
+      if (hostSecret(room, v)) { let inv = false; try { const t = parseToken(token); inv = !!(t && JSON.parse(t.c.sp).inv); } catch (e) {} emit({ type: 'own-card', inv }); return null; }
       const f = await readCard(token, room, v); if (!f) return null;
       if (f.inv) {   // an invite: kept as a pending contact (no question: opening it was the yes), with my asker key for it
         const known = viaInvite(f.id);

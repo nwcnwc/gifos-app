@@ -67,6 +67,11 @@ body.hv-on .menubar .brand-btn { background: none; border: 0; box-shadow: none; 
   background: var(--h-card); border: 1px solid var(--h-line); white-space: nowrap; transition: transform .15s ease, background .15s ease; }
 .hv .hv-pill:active, .hv-pop .hv-pill:active { transform: scale(.95); }
 .hv .hv-pill.hot, .hv-pop .hv-pill.hot { background: var(--h-acc); border-color: transparent; color: var(--h-on); }
+/* Rename a contact: one field, its Save in the popup's actions */
+.hv-pop .hv-label { display: block; font-size: .85rem; font-weight: 600; margin: 0 0 .35rem; }
+.hv-pop .hv-input { display: block; width: 100%; box-sizing: border-box; height: 2.6rem; padding: 0 .9rem; margin: 0 0 .6rem; border: 1px solid var(--h-line); border-radius: .8rem; background: var(--h-card); color: var(--h-ink); font: inherit; font-size: 1rem; user-select: text; }
+.hv-pop .hv-input:focus { outline: 0; border-color: var(--h-acc); }
+.hv-pop .hv-row.person .hv-pill + .hv-pill { margin-left: .4rem; }
 
 .hv-av { display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; flex: 0 0 auto; font-weight: 700; font-size: 1.15rem; color: #fff; overflow: hidden;
   background: linear-gradient(135deg, hsl(var(--h, 250) 80% 62%), hsl(calc(var(--h, 250) + 50) 85% 52%)); }
