@@ -8419,6 +8419,14 @@
       const c = meshCoord(), s = meshSeat(); if (!c || !s || c.i === 0 || !s.rowHeir) return false;
       return rowActing(c) === myId || (rowAct.holdUntil > Date.now() && s.rowHeir() === myId);
     }
+    // SUB.4.1.2: my head's mix for my pipe end to h (its sdxu) plays: a live sound track on a claim the plane does not read dark.
+    // The end forwards it when it plays and builds its own mix only when it does not, so one of the two is listed, never both.
+    function headPipeMixPlays(h) {
+      const rel = mosIn.get('sdxu:' + h);
+      if (!rel || rel.deadAt || !rel.stream || typeof rel.stream.getAudioTracks !== 'function') return false;
+      const a = rel.stream.getAudioTracks()[0];
+      return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h);
+    }
     // ---- mesh early-probe intake (healing-laws D5) --------------------------
     // Transport death is MY first-hand evidence: when my DataChannel to a peer
     // closes, or its pc lands in a hard state ('closed', or 'failed' persisting
@@ -20148,6 +20156,17 @@
           own: 'stage',
         });
       }
+      // SUB.4.1.2: the fail-back hold keeps my stand-in ROW copies on, never my pipe end's mix. A mate-held end's one mix is a
+      // row product whose maker is the row's acting head by the word (SUB.4.1.1): with the head back I send it the far end's
+      // sound again at once, and forward its sdxu as soon as that plays; mixIn keeps my own mix to h only until then.
+      if (actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now() && beyondRow) {
+        const headPid = rowHeadPid(c);
+        for (const h of pipePeers()) {
+          const uf = mosIn.get('subu:' + h);
+          if (uf) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
+          if (headPipeMixPlays(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
+        }
+      }
       if (!iAmHead && !actHead) {
         const headPid = rowHeadPid(c);
         const pipes = beyondRow ? pipePeers() : [];
@@ -20542,8 +20561,11 @@
           const h = mk.slice(5);
           if (uf.via !== h && rowMatePid(uf.via) && pipes.indexOf(h) < 0) matePipes.push(h);
         }
+        const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
         for (let i = 0; i < pipes.length; i++) {
-          const h = pipes[i], parts = mixOf(true, 'u' + h);
+          const h = pipes[i];
+          if (holdOnly && headPipeMixPlays(h)) continue;   // carryIn forwards my head's mix for this end
+          const parts = mixOf(true, 'u' + h);
           if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
