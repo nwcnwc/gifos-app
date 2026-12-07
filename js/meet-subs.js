@@ -663,11 +663,26 @@
     const lic = await verifiedLicense();
     return SUB.rightsOf(lic, nowS());   // no license: the defaults
   }
-  // What is in effect now: the best of the subscription and a live pass.
+  // What is in effect now: the best of the subscription and a live pass, plus every add-on held beside them (its own
+  // subscription: its line items add by key, e.g. agentHost).
   async function rights() {
     const base = await planRights();
     const lp = await livePass();
-    return lp ? SUB.heldRights([base, SUB.passRights(lp.o)]) : base;
+    const adds = await addOnRights();
+    const all = [base].concat(lp ? [SUB.passRights(lp.o)] : [], adds);
+    return all.length > 1 ? SUB.heldRights(all) : base;
+  }
+  // The verified licenses of held records other than the plan in use whose line items carry agentHost (the add-ons).
+  async function addOnRights() {
+    const out = [], cur = activeRec(), n = nowS();
+    for (const r of botRecs()) {
+      if (cur && r.subId === cur.subId) continue;
+      const lic = liveLicense(r, n);
+      if (!lic) continue;
+      const ok = await SUB.verifyLicense({ licenseJson: r.licenseJson, sig: r.sig }, verifyPay, n).catch(() => null);
+      if (ok) out.push(SUB.rightsOf(ok, n));
+    }
+    return out;
   }
 
   async function post(path, body) {
