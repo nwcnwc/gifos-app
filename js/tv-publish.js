@@ -26,26 +26,20 @@
  * and never calls the relay.
  *
  * ONLY A ROOM THIS DEVICE LISTED EVER TALKS TO GIFOS.TV. "Listed" is remembered on this device per room
- * (localStorage gifos_tv:<room>); until the admin presses Publish, and after they stop listing, this file makes no
- * request of any kind. While the admin of a listed room is in it, the page sends:
- *   - an "on air" note when it joins (signed, with proof of work);
- *   - a signed keep-alive every period gifos.tv names in its answer (5 minutes): a listing shows live only while its
- *     keep-alive is fresh, so a page that crashes drops off by itself within minutes;
- *   - an "off air" note when it leaves (signed in advance with each keep-alive, so it can go out as the page closes).
- * Passwords, the room key, chat and media never go to gifos.tv: only the room's name and verifier (which the listing
- * page needs to show the embed), the public title, description, thumbnail and optional tip address.
+ * (localStorage gifos_tv:<room>); until the admin presses Publish, and after they stop listing, nothing is sent.
+ * Going on air, the keep-alives and the off-air note are the Core's (js/meet-tvair.js, GifOS.tvAir), so every host keeps
+ * a listed room live, a page or a host with no screen; this file is the Publish dialog: the listing, the thumbnail and
+ * Stop listing. Passwords, the room key, chat and media never go to gifos.tv: only the room's name and verifier (which
+ * the listing page needs to show the embed), the public title, description, thumbnail and optional tip address.
  *
  *   GifOS.tvPublish.paint(ctx)   the view calls it on each paint of the Stream link card. ctx:
  *     show()        is this the admin of a hosted room, on the broadcast page, with the card up
- *     admin()       does this page hold the room's admin key right now
- *     inMeeting()   is this page in the meeting
  *     room()        the room's name; roomKey() "<name>.<verifier>"
  *     sign(act, x)  Promise<{sp, sig, pub}>: an order signed with the room's admin key
  *     text(k, en)   a translated string (English fallback)
  *     hasPassword() does the room have a password now (prefills "Password needed"; the password never leaves)
  *     lang()        this page's language (pre-fills the listing's language)
  *     kind()        'live' | 'pre' | 'bot': what the Stage carries now (see above)
- *     askCount()    ask the relay for its signed count of the room's door; the answer comes to heardCount
  */
 (function (root) {
   'use strict';
@@ -53,8 +47,9 @@
   var GifOS = root.GifOS = root.GifOS || {};
   if (GifOS.tvPublish) return;
 
-  var API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
-  if (!API) return;   // no TV directory on this site (GifOS.env.tv empty): no GifOS.tvPublish, so no Publish button
+  var AIR = GifOS.tvAir;   // the on-air cycle and the gifos.tv wire (js/meet-tvair.js, Core), loaded before this file
+  if (!AIR) return;   // no TV directory on this site (GifOS.env.tv empty): no GifOS.tvPublish, so no Publish button
+  var API = AIR.api;
   // The on-device picture check (js/gifos-explicit.js) sits beside this file; it is loaded only when a host first picks
   // a thumbnail, so a page that never publishes never loads it.
   var HERE = (function () { try { var s = root.document.currentScript; if (s && s.src) return s.src.replace(/[^/]*$/, ''); } catch (e) {} return '/js/'; })();
@@ -78,120 +73,24 @@
   var CATS = [['talk', 'Talk & Podcasts'], ['music', 'Music'], ['gaming', 'Gaming'], ['faith', 'Faith & Community'], ['family', 'Family'], ['education', 'Education & How-to'], ['news', 'News & Politics'], ['sports', 'Sports'], ['tech', 'Tech & AI'], ['art', 'Art & Making'], ['business', 'Business'], ['film', 'Film & Clips'], ['chat', 'Just Chatting']];
   // Languages offered for a listing (the page's own is added when it is not here); names in this page's language.
   var LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'bn', 'id', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
-  var ctx = null, onAirFor = '', keepTimer = 0, keepDue = 0, offNote = null, busy = false, dlg = null, ticket = null, doorCnt = null;
-  var dev = Array.from(root.crypto.getRandomValues(new Uint8Array(6))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  var ctx = null, busy = false, dlg = null;
 
   function T(k, en) { try { return (ctx && ctx.text && ctx.text(k, en)) || en; } catch (e) { return en; } }
-  function storeKey() { return 'gifos_tv:' + ctx.roomKey(); }
-  function listed() {
-    try { var v = JSON.parse(root.localStorage.getItem(storeKey()) || 'null'); return v && v.url ? v : null; } catch (e) { return null; }
-  }
-  function setListed(v) {
-    try { if (v) root.localStorage.setItem(storeKey(), JSON.stringify(v)); else root.localStorage.removeItem(storeKey()); } catch (e) {}
-  }
-  function hosted() {
-    var rk = ctx && ctx.roomKey && ctx.roomKey();
-    var L = root.GifOS && root.GifOS.link, k = rk && L ? L.splitKey(String(rk)) : null;   // the room-name rule is js/core/link.js
-    return !!(k && k.v.length >= 24 && L.roomName(k.room) === k.room);
-  }
+  function listed() { return ctx ? AIR.listed(ctx.roomKey()) : null; }
+  function setListed(v) { if (ctx) AIR.setListed(ctx.roomKey(), v); }
+  function hosted() { return !!(ctx && ctx.roomKey && AIR.hosted(ctx.roomKey())); }
 
-  // ---- the wire ----------------------------------------------------------------
-  function tokenFor() {
-    if (!ticket) ticket = GifOS.net.relayTicket({ relayBase: API + '/api', sid: 'tv' });
-    return ticket.prepare(dev).then(function () { return ticket.token(dev); });
-  }
+  // ---- the wire (the listing and the thumbnail; on air is GifOS.tvAir's) ----------
+  function tokenFor() { return AIR.token(); }
   function postOrder(w, withToken) {
     return (withToken ? tokenFor() : Promise.resolve('')).then(function (jt) {
       return root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined }) });
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
   function kindNow() { try { var k = ctx.kind && ctx.kind(); return k === 'pre' || k === 'bot' ? k : 'live'; } catch (e) { return 'live'; } }
-  // The door's count: asked before each on-air note and keep-alive; the newest answer the relay gave rides along
-  // (gifos.tv checks its signature and age; a stale or missing one just means no count).
-  // askCount() resolves when the answer comes, or after TV_COUNT_WAIT_MS (timings.json) without one: a relay that does
-  // not answer (no key, an older relay, asked too soon) only delays the note, and the note then goes without a count.
-  var countWaiters = [];
-  function askCount() {
-    try { if (ctx.askCount) ctx.askCount(); else return Promise.resolve(); } catch (e) { return Promise.resolve(); }
-    var wait = Number(GifOS.timings && GifOS.timings.TV_COUNT_WAIT_MS) || 0;
-    return new Promise(function (res) { countWaiters.push(res); setTimeout(res, wait); });
-  }
-  function heardCount(m) {
-    if (m && typeof m.sp === 'string' && typeof m.sig === 'string') doorCnt = { sp: m.sp, sig: m.sig };
-    var w = countWaiters.splice(0); w.forEach(function (f) { f(); });
-  }
-  function postAir(w, withToken) {
-    return (withToken ? tokenFor() : Promise.resolve('')).then(function (jt) {
-      return root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined, dc: doorCnt || undefined }) });
-    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
-  }
   function sha256hex(buf) {
     return root.crypto.subtle.digest('SHA-256', buf).then(function (d) { return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); });
   }
-
-  // ---- on air, keep-alive, off air (listed rooms only) -----------------------------
-  function signOff() {
-    return ctx.sign('tvair', { on: 0 }).then(function (w) { offNote = w; }).catch(function () {});
-  }
-  function sendOff(beacon) {
-    var w = offNote; offNote = null;
-    stopKeep();
-    if (!w) return;
-    var body = JSON.stringify({ w: w });
-    try {
-      // sendBeacon says false when the browser did not queue it (its size or queue limit): that falls through to the keepalive fetch
-      if (beacon && root.navigator.sendBeacon && root.navigator.sendBeacon(API + '/api/order', new Blob([body], { type: 'text/plain' }))) return;
-    } catch (e) {}
-    try { root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', keepalive: true, headers: { 'content-type': 'text/plain' }, body: body }).catch(function () {}); } catch (e) {}
-  }
-  function stopKeep() { if (keepTimer) clearTimeout(keepTimer); keepTimer = 0; keepDue = 0; onAirFor = ''; }
-  function schedule(ms) {
-    if (keepTimer) clearTimeout(keepTimer);
-    var wait = Math.max(30000, Number(ms) || 0);   // gifos.tv names the period; never faster than every 30 s
-    keepDue = Date.now() + wait;
-    keepTimer = setTimeout(keepAlive, wait);
-  }
-  function goOnAir() {
-    var rk = ctx.roomKey();
-    onAirFor = rk;
-    if (!offNote) signOff();   // the off-air note is ready from the first second, not only after the first answer: a tab closed early still sends it
-    return askCount().then(function () { return ctx.sign('tvair', { on: 1, k: kindNow() }); }).then(function (w) {
-      return postAir(w, true);
-    }).then(function (j) {
-      if (onAirFor !== rk) return j;
-      if (j.status === 403 && j.pow && ticket) { ticket.drop(); onAirFor = ''; return j; }
-      if (j.status === 404) { setListed(null); stopKeep(); paint(); return j; }   // no longer listed (stopped elsewhere)
-      if (!j.ok) { onAirFor = ''; return j; }
-      if (j.delisted) { var l = listed(); if (l) { l.delisted = true; setListed(l); } }
-      schedule(j.next);
-      return signOff().then(function () { return j; });
-    }).catch(function (e) { onAirFor = ''; return { ok: false, error: String(e && e.message || e) }; });
-  }
-  function keepAlive() {
-    // One keep-alive at a time: nothing is due until its answer schedules the next one, so a paint while it is in
-    // flight (tick) or a held-back timer firing late sends no second one.
-    if (keepTimer) clearTimeout(keepTimer);
-    keepTimer = 0; keepDue = 0;
-    if (!ctx || !listed() || !ctx.inMeeting() || !ctx.admin()) { if (onAirFor) sendOff(false); return; }
-    askCount().then(function () { return ctx.sign('tvkeep', { k: kindNow() }); }).then(function (w) { return postAir(w, false); }).then(function (j) {
-      if (j.ok) { schedule(j.next); return signOff(); }
-      if (j.status === 404) { onAirFor = ''; return goOnAir(); }   // the listing went off air (an off note, or it lapsed): say on air again
-      schedule(60000);
-    }).catch(function () { schedule(60000); });
-  }
-  function tick() {
-    // Called on every paint: start or stop the on-air cycle for a listed room. Nothing at all for an unlisted one.
-    if (!ctx || busy) return;
-    var on = hosted() && !!listed() && ctx.inMeeting() && ctx.admin();
-    // A listed room blocks explicit video on every viewer's device, even where its host had turned that off.
-    if (on && typeof ctx.keepBlock === 'function') { try { ctx.keepBlock(); } catch (e) {} }
-    if (on && onAirFor !== ctx.roomKey()) goOnAir();
-    else if (!on && onAirFor) sendOff(false);
-    else if (on && keepDue && Date.now() > keepDue + 5000) keepAlive();   // a timer the browser held back (a background tab)
-  }
-  root.addEventListener('pagehide', function () { if (onAirFor) sendOff(true); });
-  root.document.addEventListener('visibilitychange', function () { if (!root.document.hidden) tick(); });
-  root.addEventListener('pageshow', function (e) { if (e && e.persisted) tick(); });   // a page the browser kept and brought back: on air again
 
   // ---- the thumbnail ----------------------------------------------------------------
   function drawCover(src, sw, sh) {
@@ -419,7 +318,7 @@
       ui.next();
       return tokenFor();
     }).then(function (jt) {
-      if (!jt && !(ticket && ticket.mode() === 'off')) throw new Error(T('tvPowFail', 'The person check did not finish. Try again.'));
+      if (!jt && !AIR.tokenOff()) throw new Error(T('tvPowFail', 'The person check did not finish. Try again.'));
       ui.next();
       return (blob ? blob.arrayBuffer().then(function (ab) { bytes = ab; return sha256hex(ab); }).then(function (sha) { return ctx.sign('tvthumb', { sha: sha, chk: f.verdict }); }) : Promise.resolve(null));
     }).then(function (tw) {
@@ -437,8 +336,7 @@
       url = j.url;
       setListed({ url: url, at: Date.now(), delisted: !!j.delisted });
       ui.next();
-      onAirFor = '';
-      return goOnAir().then(function (a) { check(a, T('tvAirFail', 'Could not go on air.')); });
+      return AIR.goOnAir().then(function (a) { check(a, T('tvAirFail', 'Could not go on air.')); });
     }).then(function () {
       ui.next();
       var p = url.replace(/^https?:\/\/[^/]+/, '');
@@ -463,7 +361,7 @@
     ctx.sign('tvunlist', {}).then(function (w) { return postOrder(w, false); }).then(function (j) {
       busy = false;
       if (!j.ok) throw new Error(j.error || T('tvStopFail', 'Could not stop listing. Try again.'));
-      setListed(null); stopKeep(); offNote = null;
+      setListed(null); AIR.stop();
       body.textContent = ''; foot.textContent = '';
       body.appendChild(el('p', { cls: 'ok', text: T('tvStopped', 'No longer listed on gifos.tv.') }));
       var done = el('button', { type: 'button', cls: 'go', text: T('tvDone', 'Done') }); done.onclick = close; foot.appendChild(done);
@@ -489,10 +387,9 @@
         if (!btn.__tv) { btn.__tv = 1; btn.addEventListener('click', openDialog); }
       }
     }
-    try { tick(); } catch (e) {}
     return card;
   }
   // listedHere(): this device listed the room it is in (the host's page).
   function listedHere() { return !!(ctx && hosted() && listed()); }
-  GifOS.tvPublish = { paint: paint, api: API, heardCount: heardCount, cats: CATS, listedHere: listedHere, _state: function () { return { onAirFor: onAirFor, keepDue: keepDue, listed: ctx ? listed() : null, hasOff: !!offNote, count: doorCnt }; } };
+  GifOS.tvPublish = { paint: paint, api: API, cats: CATS, listedHere: listedHere, _state: AIR._state };
 })(typeof window !== 'undefined' ? window : globalThis);
