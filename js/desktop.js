@@ -4047,7 +4047,6 @@
     const curColor = (prefs && prefs.bg && prefs.bg.color) || '#0a0a0f';
 
     const nameNow = (store.identity().name || '').trim();
-    const personNameNow = () => { try { return (GifOS.identity && GifOS.identity.personName && GifOS.identity.personName()) || ''; } catch (e) { return ''; } };
     const aiN = AI_TYPES.filter((t) => { const c = aiCfgAll()[t.key] || {}; return !!(c.url || c.app); }).length;
     const apiN = Object.keys(apiCfgAll()).length;
     const payN = Object.keys(payLedger()).length;
@@ -4091,11 +4090,6 @@
           '<p class="add-help">' + escapeHtml(ST('settings.you.intro')) + '</p>' +
           '<label class="set-label" for="set-name">' + escapeHtml(ST('settings.you.name')) + scopeTag(true) + '</label>' +
           '<input id="set-name" maxlength="' + GifOS.link.NAME_MAX + '" aria-label="' + escapeHtml(ST('settings.you.name')) + '" placeholder="' + escapeHtml(ST('settings.you.namePh')) + '" value="' + escapeHtml(store.identity().name) + '">' +
-          // MY NAME, AS MY CONTACTS SEE IT (js/gifos-identity.js personName): the name invites and contact cards carry, one for
-          // the person on all their devices; the name above is the one each meeting shows for this device.
-          '<label class="set-label" for="set-person-name">' + escapeHtml(ST('settings.you.personName')) + scopeTag(true) + '</label>' +
-          '<p class="add-help">' + escapeHtml(ST('settings.you.personHelp')) + '</p>' +
-          '<input id="set-person-name" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="name" aria-label="' + escapeHtml(ST('settings.you.personName')) + '" placeholder="' + escapeHtml(store.identity().name || ST('settings.you.namePh')) + '" value="' + escapeHtml(personNameNow()) + '">' +
           '<label class="set-label" for="set-avatar-file">' + escapeHtml(ST('settings.you.picture')) + scopeTag(true) + '</label>' +
           '<p class="add-help">' + escapeHtml(ST('settings.you.pictureHelp')) + '</p>' +
           '<div class="set-avatar-row">' +
@@ -4184,7 +4178,6 @@
     };
     const readDeferred = () => ({
       name: (box.querySelector('#set-name') || {}).value || '',
-      person: (box.querySelector('#set-person-name') || {}).value || '',
       avatar: avatarHashNow(),
       relay: (box.querySelector('#set-relay') || {}).value || '',
       ai: AI_TYPES.map((t) => {
@@ -4292,7 +4285,7 @@
     const markDirty = (e) => {
       const t = e.target;
       if (!t || !t.matches) return;
-      if (t.matches('#set-name, #set-person-name, #set-relay, #set-avatar-file, .ai-f, .ai-src')) {
+      if (t.matches('#set-name, #set-relay, #set-avatar-file, .ai-f, .ai-src')) {
         const note = box.querySelector('#set-save-note');
         if (note && note.textContent === ST('settings.saved')) note.textContent = '';
         paintActions();
@@ -4384,8 +4377,6 @@
         else { localStorage.removeItem('gifos_relay'); localStorage.removeItem('gifos_relay_chosen'); }
       } catch (e) {}
       if (nameEl) store.setName(nameEl.value);
-      const personEl = box.querySelector('#set-person-name');
-      if (personEl && GifOS.identity && GifOS.identity.setPersonName) personEl.value = GifOS.identity.setPersonName(personEl.value);
       if (box._avatarDraft !== undefined) {
         store.setAvatar(box._avatarDraft);
         box._avatarDraft = undefined;
@@ -4403,8 +4394,6 @@
       const nameEl = box.querySelector('#set-name');
       const relayEl = box.querySelector('#set-relay');
       if (nameEl) nameEl.value = snap.name || '';
-      const personEl = box.querySelector('#set-person-name');
-      if (personEl) personEl.value = snap.person || '';
       if (relayEl) relayEl.value = snap.relay || '';
       box._avatarDraft = undefined;
       paintAvatar();

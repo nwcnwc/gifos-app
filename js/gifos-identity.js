@@ -125,7 +125,6 @@
   const okAvatar = (t) => { try { const o = JSON.parse(t); return !!o && AV_MIMES.indexOf(o.mime) >= 0 && typeof o.b64 === 'string' && o.b64.length <= 349528 && /^[0-9a-f]{64}$/.test(o.hash || ''); } catch (e) { return false; } };
   const FOLLOW = {
     gifos_name: (t) => t.length > 0 && t.length <= 40,                       // my name on my tile
-    gifos_person_name: (t) => t.length > 0 && t.length <= NAME_MAX() && !/[\u0000-\u001f\u007f]/.test(t),   // my name as my contacts see it (meet-myroom.js personName)
     gifos_avatar: okAvatar,                                                  // my picture (gifos-store.js's own bounds)
     gifos_locale: (t) => t.length <= 200 && /^[\x20-\x7e]*$/.test(t),        // the language I read, my clock style
     gifos_cc_lang: (t) => /^(auto|[a-z]{2,3}([-_][a-z0-9]{2,8})*)$/i.test(t), // the language I speak (my captions)
@@ -137,15 +136,6 @@
   };
   const DEVICE_ONLY = ['gifos_sync_status', 'gifos_ui_scale', 'gifos_meet_bar', 'gifos_bar_pos_v1', 'gifos_self_view_v1', 'gifos_mix', 'gifos_vq', 'gifos_myroom_stay', 'gifos_bell',
     'gifos_bell_handles', 'gifos_cc_engine', 'gifos_cc_words', 'gifos_cc_ears', 'gifos_cc_whisper_model', 'gifos_cc_stt_url', 'gifos_pin', 'gifos_channel', 'gifos_home_view', 'gifos_home_widgets'];
-  // MY NAME, AS MY CONTACTS SEE IT: the person's name (one per identity), apart from each device's screen name. The key and
-  // its rule are the ones js/meet-myroom.js personName/setPersonName read and write (that file runs on pages without this one).
-  const PERSON = 'gifos_person_name';
-  function personName() { try { const s = store(); const t = s ? String(s.getItem(PERSON) || '').trim() : ''; return t && FOLLOW[PERSON](t) ? t : ''; } catch (e) { return ''; } }
-  function setPersonName(name) {
-    const n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX());
-    try { const s = store(); if (s) { if (n) s.setItem(PERSON, n); else s.removeItem(PERSON); } } catch (e) {}
-    return n;
-  }
   const setKey = (rid) => (rid.indexOf('set/') === 0 ? rid.slice(4) : '');
   const okSetting = (k, v) => !!FOLLOW[k] && (v === null || (typeof v === 'string' && FOLLOW[k](v)));
 
@@ -801,7 +791,6 @@
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,
     noteSaved, noteLater, nudge,
     newCode, tidyCode, showCode, codeKeys, copier, deviceName, bundle,
-    personName, setPersonName,
   };
   dropHostPw();   // the one-time cleanup: runs on every page that loads the identity (Home, meet, cast)
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.identity;
