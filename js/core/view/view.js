@@ -6565,6 +6565,8 @@
     yield 1710;
     helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.style.display = 'none'; };
     document.getElementById('who-dl').onclick = async () => {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'people') : null;   // CARE: only roles that save
+      if (careNo) return (0, /*()*/__C.setStatus)(careNo);
       try { await (0, /*()*/__C.whoObserve)(); } catch (e) {}
       const stamp = new Date().toISOString();
       let blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
@@ -7762,6 +7764,8 @@
       const dl = e.target.dataset.dl, del = e.target.dataset.del;
       if (dl) {
         const f = __C.model.room.files().get(dl); if (!f || !f.bytes) return;
+        const careNo = GifOS.care ? GifOS.care.allow('export', 'file') : null;   // CARE: only roles that save
+        if (careNo) return (0, /*()*/__C.setStatus)(careNo);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
         a.download = f.name; a.click();
@@ -9262,11 +9266,16 @@
     const ccDockBtn = document.getElementById('ccdock');
     yield 2883;
     // The same download the embed's Transcript panel runs (js/core/view/kit.js trDownload).
-    document.getElementById('trdl').onclick = () => GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
+    document.getElementById('trdl').onclick = () => {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'transcript') : null;   // CARE: only roles that save
+      if (careNo) return (0, /*()*/__C.setStatus)(careNo);
+      return GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
+    };
     yield 2888;
     const recBtn = document.getElementById('recbtn');
     yield 2902;
     function showRecReplay(saved) {
+      try { if (GifOS.care) GifOS.care.note('view', { what: 'recording' }); } catch (e) {}   // CARE: a recording looked at, for the audit log
       const old = document.getElementById('rec-replay');
       if (old) old.remove();
       const already = !!(saved && saved.saved);

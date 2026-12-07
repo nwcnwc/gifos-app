@@ -1268,6 +1268,7 @@
     leaveMeeting(!!(pmeet && pmeet.room === room));
     hooks = keep || {};
     const m = meet = { room, tag: null, subId: null, tier: null, ticket: null, exp: 0, gen: 0, timer: null, moved: null, joining: null, pending: true };
+    careNoteRoom('join', room);
     // COUNTS STACK: the subscription goes first; a pass held too joins this meeting only when the subscription has no
     // place for it, or when the pass grants more here (so a pass place is never spent on a meeting the plan covers).
     m.joining = (async () => {
@@ -1316,7 +1317,7 @@
     })().catch(() => null).then((t) => { m.pending = false; return t; });
     return m.joining;
   }
-  function leaveMeeting(keepPass) { stopTimer(); meet = null; hooks = {}; if (!keepPass) { passStop(); pmeet = null; } }
+  function leaveMeeting(keepPass) { if (meet && !keepPass) careNoteRoom('leave', meet.room); stopTimer(); meet = null; hooks = {}; if (!keepPass) { passStop(); pmeet = null; } }
   // The subscription on this browser changed (signed up, or a file opened):
   // the meeting this page is in joins with it now.
   // upgrade: a new subscription just arrived, so the meeting joins again with it (the room then carries what it grants).
@@ -1365,6 +1366,7 @@
       const j = await post('/gifos/pass/renew', await passSigned('pass-renew:' + m.tag + ':' + m.gen, { meeting: m.tag, gen: m.gen }));
       if (pmeet !== m) return;
       if (j.moved) return passLose(m, 'moved');
+      if (j.revoked) { careStopped('renew'); return passLose(m, 'revoked'); }   // CARE: the organization stopped this device's pass
       if (j.ended || !j.active) {
         // The window ran out; a pass bought since may carry on (a new join).
         if (await livePass().catch(() => null)) { passJoin(m.room, true, true); return; }
@@ -1391,6 +1393,7 @@
       const j = await post('/gifos/pass/join', await passSigned('pass-join:' + m.tag, Object.assign({ meeting: m.tag, passes: w.passes, ifFree }, drop ? { drop } : {})));
       if (pmeet !== m) return null;
       if (j.full) { m.moved = 'full'; m.full = { keep: j.keep || 1, overflow: j.overflow === 'keep' ? 'keep' : 'ask', meetings: j.meetings || [] }; return null; }
+      if (j.revoked) { m.moved = 'revoked'; careStopped('join'); return null; }   // CARE: no ticket for a revoked pass
       if (!j.active) { m.moved = 'inactive'; return null; }
       passTake(m, j);
       return m.ticket;
@@ -1627,6 +1630,77 @@
   // starts them when its view says the page is ready (boot(), called by js/core/view/subs.js).
   if (NOPAGE) boot();
 
+  // ---- CARE: the staff member this device is (js/gifos-care.js reads it here) -------------------------------------
+  // A care organization mints one pass per device with the care line items (GifOS.sub careRole, staffId, staffName,
+  // idleLockMin), signed by its own license key. Nothing here asks a server: the pass is checked against the site's
+  // pay key, as every pass is. The device's staff identity is the newest live pass carrying a careRole, in the wallet
+  // in use or a kept one. careStopped/careNoteRoom tell js/gifos-care.js (when it is loaded) what the payment service
+  // said and which meeting this device joins or leaves.
+  function careStopped(why) { try { if (GifOS.care && GifOS.care.stopped) GifOS.care.stopped(why); } catch (e) {} }
+  function careNoteRoom(kind, room) {
+    try { if (!GifOS.care || !GifOS.care.noteRoom || !room) return; SUB.meetingTag(room).then((tag) => GifOS.care.noteRoom(kind, tag)).catch(() => {}); } catch (e) {}
+  }
+  // careStaff() -> {role, staffId, staffName, idleLockMin, pid, key (the pass key, base64), seed (its wallet's seed), pass
+  // (the pass as the organization signed it: {passJson, sig})} or null.
+  async function careStaff() {
+    const n = nowS();
+    const ws = [SUB.walletOk(readJson(WALLET_KEY))].concat(keptWallets()).filter(Boolean);
+    let best = null;
+    for (const w of ws) {
+      for (const o of await walletPasses(w).catch(() => [])) {
+        const c = SUB.careOf(o.grants);
+        if (!c || !SUB.passLive(o, n)) continue;
+        if (!best || (o.paid || 0) > (best.o.paid || 0)) best = { o, c, w };
+      }
+    }
+    if (!best) return null;
+    const raw = best.w.passes.find((p) => { const x = passOf(p); return !!x && x.id === best.o.id; });
+    return Object.assign({}, best.c, { pid: best.o.id, key: best.o.buyerKey, seed: best.w.seed, pass: raw ? { passJson: raw.passJson, sig: raw.sig } : null });
+  }
+  // careSign(text) -> base64 Ed25519 signature by the care pass's own key (the audit log's signer), or null.
+  async function careSign(text) {
+    const st = await careStaff();
+    if (!st) return null;
+    const k = await GifOS.ed.keysFromSeed(fromB64(st.seed));
+    return { sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))), key: st.key, pid: st.pid };
+  }
+  // careProof(room, text) -> {tk, ps}: this device's meeting right for the room (it names the staff member, signed by the
+  // organization's key) and the pass key's signature over text (the link's own proof statement), or null.
+  async function careProof(room, text) {
+    const st = await careStaff();
+    if (!st) return null;
+    const tk = await currentPassTicket(room).catch(() => null);
+    if (!tk) return null;
+    let o = null; try { o = JSON.parse(tk.ticketJson); } catch (e) { return null; }
+    if (!o || o.buyerKey !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's
+    const k = await GifOS.ed.keysFromSeed(fromB64(st.seed));
+    return { tk, ps: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.careProofMessage(text)))) };
+  }
+  // careCheck(room, proof, text) -> the far seat's verified staff {role, staffId, staffName} or null: its meeting right
+  // for THIS room, signed by the pay key, current, carrying a careRole, and its pass key's signature over text.
+  async function careCheck(room, proof, text) {
+    if (!proof || typeof proof.ps !== 'string' || !proof.tk) return null;
+    const t = await SUB.meetingRight(proof.tk, verifyPay, nowS(), await SUB.meetingTag(room)).catch(() => null);
+    const c = t && SUB.careOf(t.grants);
+    if (!c || !t.buyerKey) return null;
+    let ok = false;
+    try { ok = !!(await verifyKey(t.buyerKey, fromB64(proof.ps), new TextEncoder().encode(SUB.careProofMessage(text)))); } catch (e) { ok = false; }
+    return ok ? { role: c.role, staffId: c.staffId, staffName: c.staffName } : null;
+  }
+  // careWipe(pid) -> how many wallets were removed: every wallet (in use or kept) holding a care pass, or the pass pid,
+  // leaves this device, with its key. Used once the organization revoked this device's pass.
+  function careWipe(pid) {
+    const isCare = (w) => (w.passes || []).some((p) => { const x = passOf(p); return !!x && (x.id === pid || !!SUB.careOf(x.grants)); });
+    let n = 0;
+    const cur = SUB.walletOk(readJson(WALLET_KEY));
+    if (cur && isCare(cur)) { writeJson(WALLET_KEY, null); n++; }
+    const kept = keptRaw();
+    const left = kept.filter((w) => !isCare(w));
+    if (left.length !== kept.length) { n += kept.length - left.length; writeJson(WALLET_HISTORY_KEY, left); }
+    walletMemo = { seed: null, p: null }; passCheck.clear();
+    if (pmeet) { passStop(); pmeet.ticket = null; pmeet.moved = 'revoked'; }
+    return n;
+  }
   // ---- files saved encrypted on this device (js/gifos-atrest.js) ------------------------------------------------
   // Every plan and pass key this browser holds gives a device key (from the plan's library seed, which survives a plan
   // move, or the pass key's seed), so a sealed file opens wherever the same subscription or pass file is. The file is
@@ -1682,6 +1756,7 @@
     pendingCheckout, checkPending, dismissPending, continueCheckout, receiptSets, purchases, hidePurchase, continuePurchase,
     passMeeting: () => (pmeet ? { grants: pmeet.grants || null, room: pmeet.room, gen: pmeet.gen, exp: pmeet.exp, until: pmeet.until, moved: pmeet.moved, held: !!pmeet.ticket } : null),
     currentPassTicket,
+    careStaff, careSign, careProof, careCheck, careWipe,
     meeting: () => (meet ? { room: meet.room, gen: meet.gen, exp: meet.exp, moved: meet.moved, held: !!meet.ticket, tier: meet.tier, grants: meet.grants || null, paid: !!(meet.ticket && meet.grants && meet.grants.admitAtFullDoor) } : null),
   };
 })(typeof window !== 'undefined' ? window : globalThis);
