@@ -149,6 +149,8 @@ jobs:
           # stamp below, which then covers the lobby bundle's tag too.
           npm ci --prefix .github/scripts/bundle --no-audit --no-fund
           node .github/scripts/bundle/bundle.mjs dist --sw
+          # Core-mode agents run a served core only as signed: the root and every snapshot match their core.sig.json.
+          node .github/scripts/check-core-sig.mjs dist
           SHA="${GITHUB_SHA::8}"
           find dist -path dist/versions -prune -o -name '*.html' -print0 \
             | xargs -0 sed -i -E "s/(href|src)=\"([^\":?]+\.(css|js))\"/\1=\"\2?v=${SHA}\"/g"

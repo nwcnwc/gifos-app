@@ -160,7 +160,8 @@
         var joinMsg = {
           ns: NS, op: 'join', id: id,
           room: opts.room || '', link: opts.link || '', password: opts.password || '',
-          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen, media: !noMedia
+          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen, media: !noMedia,
+          hb: (opts.hb && typeof opts.hb.claim === 'string') ? { claim: opts.hb.claim } : undefined   // a seat joined for its host's summon (the claim it shows)
         };
         if (d.op === 'ready' && !sess.ready) {
           sess.ready = true;
@@ -584,7 +585,9 @@
   function hbWalk(info, rights, deps) {
     deps = deps || {};
     var cred = rights[0].cred;
-    var wake = { link: String(info.link || ''), password: String(info.password || ''), tok: String(info.tok || ''), host: String(info.host || ''), room: String(info.room || '') };
+    // password may be a function: the room's password as it is when this walk is sent (a re-key since the first summon)
+    var pw = typeof info.password === 'function' ? info.password() : info.password;
+    var wake = { link: String(info.link || ''), password: String(pw || ''), tok: String(info.tok || ''), host: String(info.host || ''), room: String(info.room || '') };
     var s = { id: hbB64u(root.crypto.getRandomValues(new Uint8Array(16))), at: hbNow(), wake: wake, result: null, bot: { name: String(info.name || '').slice(0, (root.GifOS.link && root.GifOS.link.NAME_MAX) || 24), lang: String(info.lang || '') } };
     var full = [], boxes;
     return (deps.pool || hbPool)().then(function (pool) { return hbOrder(pool.boxes, cred.subId); }).then(function (o) {
