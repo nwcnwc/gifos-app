@@ -249,6 +249,13 @@
   //                    a private meeting with a room password not listed on GifOS.tv, and only while this credential
   //                    proves it in the room (xblkOffRight). Without it both stay on. Every paid plan and pass carries it
   //                    (Nathan 2026-12-04). Optional, false when absent, written only when true; holder-scoped (never the room's).
+  //   standingCamera   (care sites, HIPAA P8) the holder's device keeps its camera on in a hosted room it hosts, day and
+  //                    night, without a tap at each join or reload: the monitored person's STANDING CONSENT, recorded by
+  //                    the agency, made a signed item so no page turns a camera on by itself without it. Every look-in is
+  //                    announced on that device (a notice and a tone). Optional, false when absent, written only when true;
+  //                    holder-scoped. Minted by hand (careMonitor), never sold.
+  //   monitorRecord    (care sites) the agency allows recording in a standing-camera room its holder hosts. Without it no
+  //                    honest page offers Record while a standing camera is in the room. Optional, false when absent.
   // Every word but the optional ones must be present: `meetings` missing reads as 1, `agentHost` missing as 0, `overflow`
   // missing as 'ask' (Nathan 2026-11-22). ISSUED CREDENTIALS NEVER BREAK (Nathan: "we cannot break people's credentials"): the flag every right
   // signed before 0.9.28.x carries, `oneMeeting`, is read forever as what it meant: true = meetings 1, false = no limit
@@ -263,8 +270,8 @@
   const ROOM_LIMIT_MAX = 25;   // a signed room line is 1..25 people, or null: no line (Nathan 2026-11-20)
   const MEETINGS_MAX = 1000000;   // a signed meeting count is 1..1,000,000
   const AGENT_HOST_MAX = 1000;
-  const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff']);
-  const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false });
+  const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff', 'standingCamera', 'monitorRecord']);
+  const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false, standingCamera: false, monitorRecord: false });
   const OVERFLOWS = Object.freeze(['ask', 'keep']);   // word -> what it reads as when the set does not name it
   // read forever (issued credentials), never written: oneMeeting (-> meetings), clearStageWithoutPassword (the Stage item's
   // first name, minted only by hand in tests: read as clearStageInAdminRoom)
@@ -275,7 +282,8 @@
     if (!x) return DEFAULTS;
     return { roomLimit: x.roomLimit === null ? null : Math.max(x.roomLimit, DEFAULTS.roomLimit), admitAtFullDoor: !!x.admitAtFullDoor, captureOpenRoom: !!x.captureOpenRoom,
       turnVideoLinks: Math.max(x.turnVideoLinks | 0, DEFAULTS.turnVideoLinks), storage: !!x.storage, meetings: Math.max(x.meetings | 0, DEFAULTS.meetings),
-      agentHost: Math.max(x.agentHost | 0, 0), overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearWithoutPassword: x.clearWithoutPassword === true, clearStageInAdminRoom: x.clearStageInAdminRoom === true || x.clearStageWithoutPassword === true, explicitBlockOff: x.explicitBlockOff === true };
+      agentHost: Math.max(x.agentHost | 0, 0), overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearWithoutPassword: x.clearWithoutPassword === true, clearStageInAdminRoom: x.clearStageInAdminRoom === true || x.clearStageWithoutPassword === true, explicitBlockOff: x.explicitBlockOff === true,
+      standingCamera: x.standingCamera === true, monitorRecord: x.monitorRecord === true };
   }
   const meetingsOk = (v) => intS(v) && v >= 1 && v <= MEETINGS_MAX;
   // grantsOk(x) -> a clean copy in today's words (meetings always written, the legacy oneMeeting turned into it;
@@ -295,13 +303,15 @@
     if (!(intS(agentHost) && agentHost >= 0 && agentHost <= AGENT_HOST_MAX)) return null;
     const overflow = 'overflow' in x ? x.overflow : OPTIONAL_WORDS.overflow;
     if (OVERFLOWS.indexOf(overflow) < 0) return null;
-    for (const k of ['clearWithoutPassword', 'clearStageInAdminRoom', 'clearStageWithoutPassword', 'explicitBlockOff']) if (k in x && typeof x[k] !== 'boolean') return null;
+    for (const k of ['clearWithoutPassword', 'clearStageInAdminRoom', 'clearStageWithoutPassword', 'explicitBlockOff', 'standingCamera', 'monitorRecord']) if (k in x && typeof x[k] !== 'boolean') return null;
     const out = { roomLimit: x.roomLimit, admitAtFullDoor: x.admitAtFullDoor, captureOpenRoom: x.captureOpenRoom, turnVideoLinks: x.turnVideoLinks, storage: x.storage, meetings };
     if (agentHost) out.agentHost = agentHost;   // written only when granted
     if (overflow === 'keep') out.overflow = overflow;   // written only when not the default
     if (x.clearWithoutPassword === true) out.clearWithoutPassword = true;   // written only when granted
     if (x.clearStageInAdminRoom === true || x.clearStageWithoutPassword === true) out.clearStageInAdminRoom = true;
     if (x.explicitBlockOff === true) out.explicitBlockOff = true;   // written only when granted
+    if (x.standingCamera === true) out.standingCamera = true;   // written only when granted
+    if (x.monitorRecord === true) out.monitorRecord = true;   // written only when granted
     return out;
   }
   // parseGrantList("roomLimit=12,captureOpenRoom,turnVideoLinks=6") -> { grants } | { error }: the text form of a hand-picked
@@ -355,7 +365,7 @@
   function grantsRights(signed, label, until, key) {
     const x = effective(signed);
     return { signed: !!signed, key: signed && key || null, tier: label || null, subscribed: x.admitAtFullDoor, adminRooms: true, openRooms: true, roomLimit: x.roomLimit, turnAudio: true, turnVideo: x.turnVideoLinks > 0,
-      storage: null, bypassLimit: x.admitAtFullDoor, until, vouches: x.turnVideoLinks, capture: x.captureOpenRoom, meetings: x.meetings, agentHost: x.agentHost || 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearNoPw: x.clearWithoutPassword === true, clearStage: x.clearStageInAdminRoom === true, xblkOff: x.explicitBlockOff === true, grants: signed || null };
+      storage: null, bypassLimit: x.admitAtFullDoor, until, vouches: x.turnVideoLinks, capture: x.captureOpenRoom, meetings: x.meetings, agentHost: x.agentHost || 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearNoPw: x.clearWithoutPassword === true, clearStage: x.clearStageInAdminRoom === true, xblkOff: x.explicitBlockOff === true, standingCam: x.standingCamera === true, monRec: x.monitorRecord === true, grants: signed || null };
   }
   // What everyone has with no signed right: the defaults, in the rights shape.
   const FREE = Object.freeze(grantsRights(null, null, 0));
@@ -682,6 +692,10 @@
     // meeting at a time (several sessions of one pass in the SAME meeting all renew: sibling bots may share one pass).
     // The ONLY preset that captures an open room (our welcome bots keep /welcome).
     staff: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { captureOpenRoom: true })), seconds: () => null, sold: false }),
+    // Care sites (HIPAA P8), minted by hand with the care site's own key, never sold: the monitored device of a 24/7 room.
+    // Unlimited's room rights, the standing camera (its person's recorded consent), no recording unless the agency mints
+    // monitorRecord in by hand; never ends (a quiet year must not drop the camera: a lost device is revoked instead).
+    careMonitor: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { standingCamera: true })), seconds: () => null, sold: false }),
   });
   // presetPass(name, start) -> {plan, grants, end} for a new pass of that preset.
   function presetPass(name, start) {
@@ -907,9 +921,12 @@
     if (clearStage) grants.clearStageInAdminRoom = true;
     const xblkOff = held.some((r) => r.xblkOff === true);
     if (xblkOff) grants.explicitBlockOff = true;
+    const standingCam = held.some((r) => r.standingCam === true), monRec = held.some((r) => r.monRec === true);
+    if (standingCam) grants.standingCamera = true;
+    if (monRec) grants.monitorRecord = true;
     const until = Math.min.apply(null, held.map((r) => (r.until == null ? Infinity : r.until)));
     return Object.assign({}, top, { signed: true, roomLimit, subscribed: any('subscribed'), bypassLimit: grants.admitAtFullDoor, turnVideo: vouches > 0, vouches, capture: grants.captureOpenRoom,
-      meetings, agentHost, overflow, clearNoPw, clearStage, xblkOff, grants, storage: top.storage || (held.find((r) => r.storage) || {}).storage || null, until: top.until, unionUntil: until,
+      meetings, agentHost, overflow, clearNoPw, clearStage, xblkOff, standingCam, monRec, grants, storage: top.storage || (held.find((r) => r.storage) || {}).storage || null, until: top.until, unionUntil: until,
       sources: held.map((r) => ({ tier: r.tier, pass: !!r.pass, key: r.key, until: r.until })) });
   }
 
@@ -922,6 +939,7 @@
     return { signed: !!x.signed, label: x.tier || null, roomLimit: x.roomLimit, admitAtFullDoor: !!x.bypassLimit, captureOpenRoom: !!x.capture,
       turnVideoLinks: x.vouches | 0, storage: !!(x.grants && x.grants.storage), meetings: x.meetings || 1, agentHost: x.agentHost | 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask',
       clearWithoutPassword: x.clearNoPw === true, clearStageInAdminRoom: x.clearStage === true, explicitBlockOff: x.xblkOff === true,
+      standingCamera: x.standingCam === true, monitorRecord: x.monRec === true,
       until: x.signed ? endJson(x.until) : null,
       sources: (x.sources || (x.signed ? [{ tier: x.tier, pass: !!x.pass, until: x.until }] : [])).map((s) => ({ label: s.tier || null, pass: !!s.pass, until: endJson(s.until) })) };
   }
@@ -1148,7 +1166,10 @@
   // applies to rooms that the license owner hosts, otherwise an admin who is expecting their stage to be blurry may
   // suddenly have their stage cleared"); 'holder' = only its holder, never the room.
   const ACL_SCOPE = Object.freeze({ roomLimit: 'room', admitAtFullDoor: 'holder', captureOpenRoom: 'holder', storage: 'holder', clearWithoutPassword: 'holder',
-    clearStageInAdminRoom: 'host', turnVideoLinks: 'holder', meetings: 'holder', agentHost: 'holder', overflow: 'holder', explicitBlockOff: 'holder' });
+    clearStageInAdminRoom: 'host', turnVideoLinks: 'holder', meetings: 'holder', agentHost: 'holder', overflow: 'holder', explicitBlockOff: 'holder',
+    // care sites (HIPAA P8): a room its host's standing camera watches is a monitor room for every page in it (no Record
+    // offered), unless the same host also shows monitorRecord
+    standingCamera: 'host', monitorRecord: 'host' });
   // The room's flags (room- and host-scoped), in bit order (a new one is appended, never reordered).
   const ACL_FLAGS = Object.freeze(Object.keys(ACL_SCOPE).filter((k) => ACL_SCOPE[k] !== 'holder' && k !== 'roomLimit'));
   const aclSame = (a, n) => !!a && n.l === a.l && n.f === (a.f | 0);
