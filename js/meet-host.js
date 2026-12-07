@@ -451,7 +451,7 @@
   // record says where: 'hosted', summon() hands the same wake to a pool box instead of a tab on this device. Nothing
   // here names a box: the boxes come from the signed pool list (<site>/hostbot-pool.json, signed by the site's pinned
   // signer key, GifOS.env.signerKey). The box asks no server either: it believes the signed meeting tickets the page
-  // carries (one per held credential whose line items carry agentHost, js/meet-subs.js botTickets) and the host's
+  // carries (one summon per held credential whose line items carry agentHost, js/meet-subs.js botTickets) and the host's
   // signed recording order it sees in the room. The result comes back sealed (js/gifos-atrest.js) to a one-time key
   // that only devices holding that credential can unwrap.
   var POOL_URL = 'hostbot-pool.json', POOL_CTX = 'gifos-hostbot-pool-v1\0', REPLY_CTX = 'gifos-hostbot-reply-v1\0';
@@ -635,7 +635,21 @@
       return Promise.resolve(info.rights ? info.rights() : []).catch(function () { return []; }).then(function (rights) {
         if (!hosting()) return { how: 'stopped' };
         if (!rights || !rights.length) return { how: 'refused', word: 'no-right', retryS: null };
-        return hbWalk(info, rights, deps).catch(function (e) { return { how: 'refused', word: (e && e.word) || 'unreachable', retryS: null }; });
+        // A summon is for ONE credential: the box caps it by that credential's own agentHost and walks that
+        // credential's box order. Several held credentials are tried one after another; the first box that accepts
+        // ends it. All refused: the first credential's answer, with the soonest retry any box named.
+        var k = 0, firstNo = null, soonest = null;
+        var one = function () {
+          if (k >= rights.length || !hosting()) return Object.assign({}, firstNo || { how: 'refused', word: 'no-right' }, { retryS: soonest });
+          var r = rights[k++];
+          return hbWalk(info, [r], deps).catch(function (e) { return { how: 'refused', word: (e && e.word) || 'unreachable', retryS: null }; }).then(function (a) {
+            if (a.how !== 'refused') return a;
+            if (!firstNo) firstNo = a;
+            if (a.retryS != null && (soonest == null || a.retryS < soonest)) soonest = a.retryS;
+            return one();
+          });
+        };
+        return one();
       }).then(function (a) {
         busy = false;
         if (a.how === 'hosted') { tries = 0; seen = false; goneAt = 0; }
