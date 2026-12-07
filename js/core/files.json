@@ -154,6 +154,8 @@
    "js/ring-standby.js",
    "js/core/view/bell.js",
    "js/calendar-bridge.js",
+   "js/raise-ear.js",
+   "js/ear-mode.js",
    "js/core/view/meet.js"
   ],
   "cast.html": [
@@ -166,7 +168,7 @@
    "js/ring-standby.js",
    "js/core/view/bell.js",
    "js/calendar-bridge.js",
-   "js/core/view/cast.js"
+   "js/raise-ear.js", "js/ear-mode.js", "js/core/view/cast.js"
   ],
   "run.html": [
    "js/core/view/subs.js",
