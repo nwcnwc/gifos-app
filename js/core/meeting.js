@@ -20486,10 +20486,12 @@
             // column mate does. The heir holds no pc to the other rows' heads (they are off its rook), so an empty column
             // cell left those rows and the heir deaf to each other until a seat moved (tl fix3: 41 s).
             const linked = (p) => { const q = p ? peers.get(p) : null; return !!(q && q.connected); };
+            // L2.7.1.4: the column cell's seat carries only over a link; a seat there I hold no pc to (a frozen or stale holder the
+            // heir compacted onto) gets the row's x2 nowhere, so a linked seat of that row carries it, bridge first.
             const carrier = (cm) => {
-              const own = occPid(cm); if (own) return own;
+              const own = occPid(cm); if (own && linked(own)) return own;
               const inRow = []; for (let j = 0; j < Cn; j++) { const p = occPid({ pc: 0, r: cm.r, i: j }); if (p && p !== myId && linked(p)) inRow.push(p); }
-              return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || null;
+              return inRow.find((p) => bridges.indexOf(p) >= 0) || inRow[0] || own || null;
             };
             const sentTo = new Set(T.colMates(hc).map((hm) => occPid(hm)).concat(bridges));
             if (actHead || rowAct.healUntil > Date.now()) for (const cm of T.colMates(c)) { const to = carrier(cm); if (to) sentTo.add(to); push('x2', to, Object.assign({}, direct, base), { pack: 'prod' }, null); }
