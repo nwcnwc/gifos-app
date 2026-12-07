@@ -160,7 +160,8 @@
         var joinMsg = {
           ns: NS, op: 'join', id: id,
           room: opts.room || '', link: opts.link || '', password: opts.password || '',
-          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen, media: !noMedia
+          name: opts.name || '', bot: sess.bot, control: sess.control, guest: !!opts.guest, listen: !!opts.listen, media: !noMedia,
+          hb: (opts.hb && typeof opts.hb.claim === 'string') ? { claim: opts.hb.claim } : undefined   // a seat joined for its host's summon (the claim it shows)
         };
         if (d.op === 'ready' && !sess.ready) {
           sess.ready = true;

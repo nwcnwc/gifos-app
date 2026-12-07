@@ -1488,6 +1488,7 @@
         // is a room password, or a pasted invite when it contains : / or #.
         // opts.bot defaults to true (no camera, bot badge). opts.control marks
         // the one meeting whose chat may carry remote commands (capabilities.remote).
+        // opts.hb ({ claim } from a host's wake, onHostWake): the seat shows it so that host knows its bot is in the room.
         meet: {
           join: function(room, passwordOrLink, name, opts){
             opts = opts || {};
@@ -1501,7 +1502,8 @@
             var roomArg = room == null ? '' : String(room);
             if (!link && roomArg && /[:\/#]/.test(roomArg)) { link = roomArg; roomArg = ''; }
             return rpc({ type:'meet', op:'join', room: roomArg, link: link, password: password,
-              name: name == null ? '' : String(name), bot: opts.bot !== false, control: !!opts.control, guest: !!opts.guest });
+              name: name == null ? '' : String(name), bot: opts.bot !== false, control: !!opts.control, guest: !!opts.guest,
+              hb: (opts.hb && typeof opts.hb.claim === 'string') ? { claim: String(opts.hb.claim) } : undefined });
           },
           leave: function(id){ return rpc({ type:'meet', op:'leave', meetingId: id }); },
           startRecording: function(id){ return rpc({ type:'meet', op:'startRecording', meetingId: id }); },
@@ -5171,7 +5173,7 @@
             reply({ ok: false, error: capDisabled(manifest, 'remote') ? CAP_OFF_MSG('remote') : 'This app did not declare the Remote ability.' });
           } else {
             const done = (p) => Promise.resolve(p).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
-            if (op === 'join') done(host.join({ room: d.room, link: d.link, password: d.password, name: d.name, bot: d.bot !== false, control: !!d.control && !remoteNo, guest: !!d.guest }));
+            if (op === 'join') done(host.join({ room: d.room, link: d.link, password: d.password, name: d.name, bot: d.bot !== false, control: !!d.control && !remoteNo, guest: !!d.guest, hb: (d.hb && typeof d.hb.claim === 'string') ? { claim: d.hb.claim } : undefined }));
             else if (op === 'leave') done(host.leave(d.meetingId));
             else if (op === 'startRecording') done(host.startRecording(d.meetingId));
             else if (op === 'stopRecording') done(host.stopRecording(d.meetingId));

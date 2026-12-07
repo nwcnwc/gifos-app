@@ -862,30 +862,98 @@
       } catch (e) { return null; }
     }
     // The host's page: a bot set up on this device ("join and transcribe every meeting I host")
-    // is ordered in once per room and woken through the OS (GifOS.hostBot); a reload of the
-    // host's page finds the order standing and does not wake a second bot.
-    let hostBotAsked = '';
+    // is ordered in once per room and woken through the OS (GifOS.hostBot).
+    // THE HOST KEEPS ITS ORDER'S BOT (docs §LOCK): while the order stands and the seat it named is not in the room, this
+    // page summons that bot again with the room's password as it is now, device to device, never through the room. A
+    // password change sends the bot to the door like everyone else; the summon is how it hears the new password, as a
+    // person hears it from the host another way. Its seat is known by a claim only the summon carried: the bot's status
+    // shows hbc = H(claim | its own id), which no other seat can make (hostBotSeat). The claim stays in this tab, so a
+    // reload of the host's page keeps the bot it already has (present: no wake) and finds one that is gone (a wake).
+    const hostBotKeep = (() => {
+      const st = { asked: '', at: 0, pw: null, mine: null };
+      const KEY = 'gifos_hbclaim', seen = new Map();   // pid -> { c: the claim it was checked against, h: its hbc, ok }
+      // This order's claim, kept in this tab (a reload of the host's page keeps it); mint: make one for a new order.
+      function claim(tok, mint) {
+        let o = null;
+        try { o = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+        if (o && o.room === roomKey() && o.tok === tok && typeof o.c === 'string' && o.c) return o.c;
+        if (!mint) return '';
+        const c = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+        try { sessionStorage.setItem(KEY, JSON.stringify({ room: roomKey(), tok, c })); } catch (e) {}
+        return c;
+      }
+      const hbcOf = (c, pid) => net.sha256hex('gifos-hostbot|' + roomKey() + '|' + c + '|' + pid).then((h) => h.slice(0, 24));
+      // The seat in the room that proves the claim, or ''. A seat not checked yet is checked now (the next beat reads it).
+      function seat(c) {
+        let found = '';
+        for (const p of roomPeople()) {
+          if (p.me) continue;
+          const sp = statusOf.get(p.id);
+          if (!sp || typeof sp.hbc !== 'string') continue;
+          const k = seen.get(p.id);
+          if (k && k.c === c && k.h === sp.hbc) { if (k.ok) found = p.id; continue; }
+          const want = { c, h: sp.hbc, ok: false };
+          seen.set(p.id, want);
+          hbcOf(c, p.id).then((h) => { want.ok = h === want.h; }, () => {});
+        }
+        return found;
+      }
+      function summon(HB, o, c) {
+        st.at = Date.now(); st.pw = roomPw || '';
+        if (typeof clog === 'function') clog('hostbot wake tok=' + o.tok + ' ep=' + pwEpoch);
+        HB.summon({ link: shareLink, password: roomPw || '', tok: o.tok, claim: c, host: myName(), room: String(room || '') }).then((res) => {
+          if (typeof clog === 'function') clog('hostbot summon ' + res.how);
+          if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
+        }, () => {});
+      }
+      // The host's page, on the beat (hostBotTick decides when an order is made).
+      function keep(HB, rec, key) {
+        if (st.asked !== key) {
+          st.asked = key;
+          if (!hostRecOrder()) {
+            const tok = uid('hr');
+            const r = modTable['*'] = modTable['*'] || {};
+            r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
+            hostFlood();
+            try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+            summon(HB, r.hrec, claim(tok, true));
+            return;
+          }
+          // This page came back to an order already standing: the bot it summoned before gets a wake's life to show
+          // itself before it is woken again (a password change wakes it at once).
+          st.at = Date.now(); st.pw = roomPw || '';
+        }
+        const o = hostRecOrder();
+        if (!o) return;
+        const c = claim(o.tok, false);
+        if (!c) return;   // an order this tab did not summon for (another device of the host's) is that device's to keep
+        if (seat(c)) return;
+        if ((roomPw || '') === st.pw && Date.now() - st.at < GifOS.timings.HOSTBOT_NOTE_MS) return;   // asked already, with this password: one wake per wake life
+        summon(HB, o, c);
+      }
+      // The bot's seat (a session joined for a summon) shows the claim it was given, bound to its own id, so its host can
+      // tell its seat from any other; the claim itself never leaves this page.
+      function seatTick() {
+        const m = st.mine;
+        if (!m || !myId || m.id === myId) return;
+        m.id = myId;
+        hbcOf(m.claim, myId).then((h) => { if (st.mine !== m || m.id !== myId) return; myStatus.hbc = h; try { broadcastStatus(); } catch (e) {} }, () => {});
+      }
+      // The seat of this page's standing order, or '' (pwBan: banning it withdraws the order).
+      const orderSeat = () => { const o = hostRecOrder(), c = o && claim(o.tok, false); return c ? seat(c) : ''; };
+      return { keep, seatTick, orderSeat, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
+    })();
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
       const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
       const rec = HB && HB.get();
       if (!rec || !rec.on) return;
       const key = roomKey();
-      if (!key || hostBotAsked === key) return;
+      if (!key) return;
       // Only once the host holds a seat through the relay: a bot woken earlier reached the relay first and founded the
       // room on the open key, and the host's lock then sent it back to the door (pw-boot), so it never heard the order.
       if (!relayUp() || !meshCoord()) return;
-      hostBotAsked = key;
-      if (hostRecOrder()) return;
-      const tok = uid('hr');
-      const r = modTable['*'] = modTable['*'] || {};
-      r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
-      hostFlood();
-      try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
-      HB.summon({ link: shareLink, password: roomPw || '', tok, host: myName(), room: String(room || '') }).then((res) => {
-        if (typeof clog === 'function') clog('hostbot summon ' + res.how);
-        if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
-      }, () => {});
+      hostBotKeep.keep(HB, rec, key);
     }
     // The host withdraws the order: the bot stops recording, and every page drops the notice.
     function hostBotStop() {
@@ -12326,6 +12394,8 @@
     let pwBanChain = Promise.resolve();
     function pwBan(id) {
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwBanChain;
+      // Banning the seat that holds this page's recording order withdraws the order: nothing wakes that bot again.
+      try { if (hostBotKeep.orderSeat() === id) hostBotStop(); } catch (e) {}
       pwBanChain = pwBanChain.then(() => pwBanNow(id)).catch((err) => pwChainFailed(err, false));
       return pwBanChain;
     }
@@ -14741,7 +14811,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -24579,6 +24649,8 @@
             for (const a of ['enterpictureinpicture', 'togglemicrophone', 'togglecamera', 'hangup']) { try { ms.setActionHandler(a, null); } catch (e) {} }
           }
           if (msg && msg.guest) window.__gifosNoHost = true;   // the host's own bot: a guest seat, no host powers
+          // A seat joined for its host's summon shows the summon's claim (hostBotSeatTick), so its host knows it is here.
+          if (msg && msg.hb && typeof msg.hb.claim === 'string' && msg.hb.claim) hostBotKeep.mine(msg.hb.claim);
           capClosed = false;   // a new meeting may open devices again
           return new Promise((resolve, reject) => {
             preflighted(() => {
@@ -24615,10 +24687,13 @@
           });
         },
         // A recording bot: the host's order as this page verified it, per-speaker clips, the share pictures.
+        // Three answers: the order stands (on), the order this seat SEES was withdrawn (on false, with its tok), or this seat
+        // cannot tell (inRoom false: it is at the door, or reloading after a password change): absence is not withdrawal.
         hostOrder() {
           const o = hostRecOrder();
-          if (!o) return { on: false };
-          return { on: true, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
+          const inRoom = !!meshCoord() && !pwBlocked;
+          if (!o) { const h = inRoom && hasAdminRoom() ? (modTable['*'] || {}).hrec : null; return { on: false, tok: (h && typeof h.tok === 'string') ? h.tok : '', inRoom }; }
+          return { on: true, inRoom, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
         },
         speakers(msg) {
           const on = !!(msg && msg.on);
@@ -26543,7 +26618,7 @@
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
       embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
-      hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey() }),
+      hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey(), botSeat: hostBotKeep.orderSeat(), wakeAt: hostBotKeep.at(), hbc: myStatus.hbc || '' }),
       debugDump: () => {
         const s = meshSeat(), c = meshCoord(), now = Date.now();
         const coordOfPeer = new Map(); if (s) for (const [k, v] of s.occ) coordOfPeer.set(v, k);
