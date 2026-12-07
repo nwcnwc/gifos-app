@@ -3836,7 +3836,10 @@
     // xvOffMine: this host turned the room's outgoing check off and its page signs that off into the room's plan order.
     const XV_IN_KEY = 'gifos_xv_in';
     let xvInOff = (() => { try { return localStorage.getItem(XV_IN_KEY) === '0'; } catch (e) { return false; } })(), xvInPermit = false, xvPermitAsk = null, xvPermitSeen = false, xvOffMine = false;
-    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null; // clearForTest: a test stands in for a consented password room
+    // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
+    // camera while it is open (-1: no agent camera). Like an app's pick for its rebroadcast (view paintRbNow), it is picked
+    // again when a clear right comes on after it (blurHold 'repick'): clearNoPwTick.
+    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
     // with the camera on: soft in a soft room, clear in a clear one. The same
@@ -24958,8 +24961,12 @@
       let app = null;
       for (const p of people) { const st = p.me ? myStatus : statusOf.get(p.id); if (st && st.app && st.app.name) { app = { running: { id: p.id, name: String(st.app.name) }, room: null }; break; } }
       const left = bannedOut ? 'removed' : doorLeft || (leftDialogUp() ? 'manual' : '');
+      let blurNow = null;
+      if (!myStatus.camOff) { blurNow = { level: 2, why: '' }; try { blurNow.level = blurLevelFor('me', false, false, 'stage') | 0; blurNow.why = tileBlurWhy('me', myStatus, 'stage') || (blurNow.level ? 'own' : ''); } catch (e) {} }
       return {
-        me: Object.assign({}, mine, { hand: !!myStatus.hand, camera: !myStatus.camOff, muted: !!myStatus.muted }),
+        // blur: my camera's picture on the Stage now: level 0 clear, 1-2 blurred; why: what holds it above the pick (tileBlurWhy:
+        // 'repick', 'checking', 'cantcheck', 'nopw', ...), 'own' for my own pick, '' when clear. Camera off: null.
+        me: Object.assign({}, mine, { hand: !!myStatus.hand, camera: !myStatus.camOff, muted: !!myStatus.muted, blur: blurNow }),
         room: { id: room ? String(room) : '', kind: hasAdminRoom() ? 'admin' : 'open', locked: !!roomPw, aiNotes: aiNotesSetting() },
         joined: !!mediaJoined && !left, progress: last ? { step: last.x, of: last.y, text: last.text } : null, password: !!pwBlocked || !!(0, /*()*/__V.atPwPrompt)(),   // the door asks for a password: the core's own state (a host with no screen has no prompt)
         people: people, stage: { ids: stageIds(), mode: hasAdminRoom() ? 'host' : 'open' }, agenda: agenda, app: app, video: agentVideoList(),
@@ -24988,6 +24995,7 @@
         const vt = localStream && localStream.getVideoTracks()[0];
         if (vt) { try { localStream.removeTrack(vt); } catch (e) {} }
         myStatus.camOff = true;
+        agentCamPick = -1;
         try { (0, /*()*/__V.paintControls)(); (0, /*()*/__M.refreshOutbound)(); broadcastStatus(); reactRoomState(); updateTile('me'); } catch (e) {}
         return agentOk();
       }
@@ -24998,7 +25006,9 @@
       if (!localStream.getVideoTracks().includes(track)) localStream.addTrack(track);
       track.enabled = true;
       myStatus.camOff = false;
-      try { setPersonalBlur(blurLevel(blur)); } catch (e) {}
+      // The agent's own pick in the meeting (video.out.open blur): it counts as consent, as a person's chooser pick does.
+      agentCamPick = blurLevel(blur);
+      try { setPersonalBlur(agentCamPick, true); } catch (e) {}
       try { (0, /*()*/__M.attachLocalTracks)(); } catch (e) {}
       try { if (meTile && meTile.video) meTile.video.style.display = ''; (0, /*()*/__V.paintControls)(); (0, /*()*/__M.refreshOutbound)(); broadcastStatus(); reactRoomState(); updateTile('me'); updateMediaSession(); } catch (e) {}
       return agentOk();
@@ -27384,6 +27394,9 @@
       try { if (av) subsRoomTier(); } catch (e) {}
       try { xvTick(); } catch (e) {}
       const m = clearNoPwMode();
+      // THE AGENT CAMERA'S STANDING PICK: an agent that opened its camera with No blur picks it again once the right that came on
+      // after its pick reaches it (a tick after the edge, so the pick is later than clearSince), as an app's rebroadcast does.
+      if (agentCamPick === 0 && !myStatus.camOff && m && m === clearMode && blurHold('me', 'stage', true) === 'repick') { try { setPersonalBlur(0, true); } catch (e) {} }
       if (m === clearMode) return;
       clearMode = m; clearTap = false; clearSince = Date.now();
       try { reactRoomState(); } catch (e) {}
