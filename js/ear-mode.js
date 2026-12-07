@@ -38,7 +38,7 @@
     var s = document.createElement('style');
     s.id = 'earmode-css';
     s.textContent =
-      '#earmode{position:fixed;inset:0;z-index:2147483646;background:#000;touch-action:none;-webkit-user-select:none;user-select:none;' +
+      '#earmode{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:#000;touch-action:none;-webkit-user-select:none;user-select:none;' +
       '-webkit-touch-callout:none;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:default}' +
       '#earmode .em-hint{color:#555;font:500 17px/1.4 system-ui,sans-serif;text-align:center;padding:0 24px;transition:opacity .6s}' +
       '#earmode .em-hint.off{opacity:0}' +
