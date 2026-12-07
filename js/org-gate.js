@@ -41,6 +41,17 @@
 
   function fromB64(s) { var b = atob(String(s)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
+  // need(): the pass checker's scripts, loaded on demand where the page has not loaded them (the Home Screen has no
+  // gifos-sub.js). -> true when they are there.
+  var DEPS = [['timings', 'js/timings.js'], ['ed', 'js/gifos-ed.js'], ['gif', 'js/gifos-gif.js'], ['sub', 'js/gifos-sub.js']];
+  function need() {
+    var missing = DEPS.filter(function (d) { return !GifOS[d[0]]; });
+    if (!missing.length || !root.document) return Promise.resolve(DEPS.every(function (d) { return !!GifOS[d[0]]; }));
+    return missing.reduce(function (p, d) {
+      return p.then(function () { return new Promise(function (res) { var s = root.document.createElement('script'); s.src = '/' + d[1]; s.onload = s.onerror = res; root.document.head.appendChild(s); }); });
+    }, Promise.resolve()).then(function () { return DEPS.every(function (d) { return !!GifOS[d[0]]; }); });
+  }
+
   // verify(pass) -> the pass (GifOS.sub's checked copy) when the organization's key signed it, it is live and it says
   // orgMember; else null.
   async function verify(pass) {
@@ -71,6 +82,7 @@
   async function check() {
     var r = stored();
     if (!r) return { ok: false, reason: 'none' };
+    if (!(await need())) return { ok: true, unchecked: true };   // the checker could not load (offline): the kept record stands
     var o = await verify(r.pass);
     if (!o || o.id !== r.id) { lsSet(KEY, null); return { ok: false, reason: 'invalid' }; }
     var rv = await revoked(o.id);
@@ -80,6 +92,7 @@
 
   // load(bytes) -> { ok, reason }: an Identity file (a credentials GIF) read, checked and kept.
   async function load(bytes) {
+    if (!(await need())) return { ok: false, reason: 'notIdentity' };
     var GIF = GifOS.gif, SUB = GifOS.sub;
     var arc = null; try { arc = await GIF.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); } catch (e) { arc = null; }
     var w = arc && SUB.walletFromFiles(arc.files);

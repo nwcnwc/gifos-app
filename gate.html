@@ -71,7 +71,7 @@ footer a { color: inherit; }
   if (c.accent) st.setProperty('--accent', c.accent);
   if (c.muted) st.setProperty('--muted', c.muted);
   document.title = name;
-  document.getElementById('g-title').textContent = 'This is ' + name + '’s GifOS.';
+  document.getElementById('g-title').textContent = 'This is ' + name + (/s$/i.test(name) ? '\u2019' : '\u2019s') + ' GifOS.';
   if (b.logo) { var lg = document.getElementById('g-logo'); lg.src = b.logo; lg.style.display = 'block'; }
   var sup = b.support || env.support;
   if (sup) { var f = document.getElementById('g-foot'), a = document.createElement('a'); a.href = 'mailto:' + sup; a.textContent = sup; f.textContent = 'Need a file? Ask '; f.appendChild(a); }
