@@ -7640,7 +7640,7 @@
     // At unload: the far end's goodbye, sealed ahead, if it says what mine says now under the key I seal with now. Sent at once.
     function sentSealed(pid, say) {
       const e = sealedAhead.get(pid), r = e && e.ready, p = peers.get(pid);
-      if (!r || r.say !== say || r.mark !== seatSealMark() || !p || !p.dc || p.dc.readyState !== 'open') return false;
+      if (!r || r.say !== say || r.mark !== seatSealMark() || !p || !p.dc || p.dc.readyState !== 'open' || standbyHolds(p, { k: 'mesh' })) return false;
       for (const s0 of r.strs) { try { p.dc.send(s0); } catch (e2) {} }
       return true;
     }
@@ -11967,7 +11967,7 @@
       if (seatHeldRx.length) { const now = Date.now(); for (const h of seatHeldRx.splice(0)) { if (now - h.at > REKEY_HOLD_MS) continue; if (seatKeys.has(h.env.s)) seatTake(h.p, h.dc, h.env, h.read, false); else seatHeldRx.push(h); } }
     }
     // Seal one frame for a channel: the door key for a door kind, else the seat key. null: no seat key yet (the caller holds the frame).
-    function seatSealMark() { return seatCur + ':' + seatRev; }   // the key I seal with now and its generation: a copy sealed ahead under another is sealed again
+    function seatSealMark() { return seatMark(); }   // seatMark for the parts outside this block (that name is a Map out there): a copy sealed ahead under another key or generation is sealed again
     function seatSeal(msg) {
       if (seatDoorKind(msg)) return net.seal(roomE2E, msg);
       return seatDerived.then(() => { const k = seatKeys.get(seatCur); if (!k) return null; const kid = seatCur; return net.seal(k.cur, msg).then((env) => { if (env) env.s = kid; return env; }); });
@@ -23323,9 +23323,13 @@
     // its own eyes, while every peer had let it go. A phone that merely
     // LOCKS or app-switches fires visibilitychange, NOT pagehide — stepping
     // away keeps your seat (the away/absentSince machinery above handles it).
-    // If a browser does fire pagehide and the page is only entering bfcache
-    // (persisted), that is the same kind of step-away: pageHideLeaves keeps
-    // the seat so the voices are still here when the page is shown again.
+    // A page that enters the back/forward cache (persisted) leaves the same way
+    // (REJOIN, 2026-12-06): it is navigating away, not stepping aside, and
+    // WebKit closes its peer connections there. Safari on iOS keeps such pages:
+    // before, its leaver said no goodbye at all, the far ends kept a ghost for
+    // the lease and its return waited the crash path's reclaim wait (13-15 s on
+    // a real iPhone). Its goodbye is the reload mark: the cell is held for it,
+    // and a page shown again from the cache reloads into it (pageshow below).
     let leftMesh = false;
     // THE FAREWELL IS SECTION-SCOPED (2026-10-03). A room-wide 'bye' cost every
     // seat one delivery per departure, O(churn × N) a minute for tiles almost
@@ -23359,7 +23363,6 @@
       try { meshNode && meshNode.leave(); } catch (e) {}
     }
     function pageHideLeaves(e) {
-      if (e && e.persisted) return;
       sendMeshLeave(e);
     }
     window.addEventListener('pagehide', pageHideLeaves);
