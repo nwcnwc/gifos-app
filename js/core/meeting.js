@@ -20497,6 +20497,20 @@
           const h = l14Heads[i]; if (pipes.indexOf(h) >= 0) continue;
           push('sdn', h, roomMeta, roomPic, { mix: 'u' + h, parts: mixOf(true, 'u' + h) });
         }
+        // SUB.4.1: a free pipe's one mix carries the Stage, whichever Section-1 seat ends it: my own stage and every live stage
+        // feed I hold, but never a feed that came over that pipe (split horizon). At my own end I know that side from the far
+        // end's announcements (pipeStg); a mate's end is built here too (sdxu), and there the feed's path tells it: a copy
+        // whose path names the far end came through it. The far end's own feed (no path: a stager's own feed carries none)
+        // never goes back to it either.
+        const stageParts = (parts, h) => {
+          if (amStager) { const ref = { own: 'stage' }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['g' + myId, ref]); }
+          for (const [mk, sf] of mosIn) {
+            if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
+            const o = mk.slice(4).split('^')[0];
+            if (o === myId || o === h || pipeStg.get(o) === h || stgPath(sf).indexOf(vpId(h)) >= 0 || parts.some((p) => p[0] === 'g' + o)) continue;
+            parts.push(['g' + o, { in: mk }]);
+          }
+        };
         const matePipes = [];
         for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0 || !uf || !uf.meta || uf.meta.pipe !== 1) continue;
@@ -20505,15 +20519,7 @@
         }
         for (let i = 0; i < pipes.length; i++) {
           const h = pipes[i], parts = mixOf(true, 'u' + h);
-          if (!pipeVideo(h)) {
-            if (amStager) { const ref = { own: 'stage' }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['g' + myId, ref]); }
-            for (const [mk, sf] of mosIn) {
-              if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
-              const o = mk.slice(4).split('^')[0];
-              if (o === myId || pipeStg.get(o) === h || parts.some((p) => p[0] === 'g' + o)) continue;
-              parts.push(['g' + o, { in: mk }]);
-            }
-          }
+          if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = video ? Object.assign({}, pk.meta || {}, { alag: 0 }) : { n: 0, cols: 0, alag: 0 };
@@ -20531,6 +20537,7 @@
           if (!uf || !uf.via) continue;
           const parts = mixOf(true, 'u' + h);
           const kidV = ((uf.meta || {}).pv === 1);
+          if (!kidV) stageParts(parts, h);
           const pk = kidV ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = Object.assign({ via: h }, video ? (pk.meta || {}) : { n: 0, cols: 0 }, { alag: 0 });
