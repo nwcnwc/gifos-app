@@ -73,7 +73,7 @@
 (function (root) {
   'use strict';
   const GifOS = root.GifOS = root.GifOS || {};
-  const KEY = { mine: 'gifos_myroom', contacts: 'gifos_contacts', missed: 'gifos_myroom_missed', issued: 'gifos_myroom_cards', revoked: 'gifos_myroom_revoked', stay: 'gifos_myroom_stay', priv: 'gifos_private' };
+  const KEY = { mine: 'gifos_myroom', contacts: 'gifos_contacts', missed: 'gifos_myroom_missed', issued: 'gifos_myroom_cards', revoked: 'gifos_myroom_revoked', stay: 'gifos_myroom_stay', priv: 'gifos_private', person: 'gifos_person_name' };
   const MAX_TOKEN = 2048;
   const CAL_ICS_MAX = 65536;   // one calendar note, no bigger (a flood bound, before it is kept)
   const VER_RE = /^[a-f0-9]{16,64}$/;
@@ -95,6 +95,16 @@
   function useStore(k) { keeper = k && typeof k.getItem === 'function' && typeof k.setItem === 'function' && typeof k.removeItem === 'function' ? k : null; return !!keeper; }
   function readJson(k, dflt) { try { const s = store(); const v = s ? JSON.parse(s.getItem(k) || 'null') : null; return v == null ? dflt : v; } catch (e) { return dflt; } }
   function writeJson(k, v) { try { const s = store(); if (s) s.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // MY NAME, AS MY CONTACTS SEE IT (docs/myroom.md "Your name"): one name for the person, kept in the identity (a setting
+  // about me, gifos-identity.js FOLLOW: the same on every device that holds Me & My Contacts), apart from each device's
+  // screen name in meetings (gifos_name: "Ada laptop"). Invites, cards, swap asks and the Doorbell note carry it; with none
+  // set they carry the screen name, as before. personName() -> '' when not set; setPersonName(n) -> the name kept ('' clears).
+  function personName() { try { const s = store(); return s ? String(s.getItem(KEY.person) || '').trim().slice(0, NAME_MAX()) : ''; } catch (e) { return ''; } }
+  function setPersonName(name) {
+    const n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX());
+    try { const s = store(); if (s) { if (n) s.setItem(KEY.person, n); else s.removeItem(KEY.person); } } catch (e) {}
+    return n;
+  }
   const net = () => GifOS.net;
   const enc = (s) => new TextEncoder().encode(s);
   const hex = (u) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -343,13 +353,15 @@
 
   // ---- the invite: ONE LINK and we are contacts (docs/myroom.md "One link") ----------------------------------------
   // invite(label, myName, origin) -> the link. It is a card to My Room marked inv (made first if this device has none),
-  // carrying my name. Whoever opens it knocks at My Room with it; the first time we are both online my page asks me
+  // carrying my name (my person's name when I have one, else myName, this device's screen name: the card's n is a plain
+  // name either way, as older pages read it). Whoever opens it knocks at My Room with it; the first time we are both online my page asks me
   // ("<name> wants to be your contact": Accept), and Accept runs the same swap as in a meeting: our private room, a fresh
   // member key each. Used once: the invite is spent at that swap and anyone who opens it later is told so (and I am told
   // that someone did). Only the device that made it honours it (its record is here).
   async function invite(label, myName, origin) {
-    const m = await ensureMine(myName); if (!m) throw new Error('This browser could not keep your room.');
-    const r = await mint(hostSecret(m.room, m.v), m.room, m.v, label, { inv: 1, n: myName });
+    const n = (personName() || String(myName || '').trim()).slice(0, NAME_MAX());
+    const m = await ensureMine(n); if (!m) throw new Error('This browser could not keep your room.');
+    const r = await mint(hostSecret(m.room, m.v), m.room, m.v, label, { inv: 1, n });
     noteIssued(m.room, m.v, r.id, label, r.exp, '', { inv: 1 });
     return cardLink(origin, m.room, m.v, r.token);
   }
@@ -494,6 +506,9 @@
     const emit = (ev) => { if ((ev.type === 'offer' || ev.type === 'own-card' || ev.type === 'bad-card') && !listeners.length) lastOffer = ev; for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
     const room = host.room(), v = String(host.v() || '').toLowerCase();
     const hosted = !!(room && v);
+    // The name every frame that names me to a contact carries (card, bring, swap and pair asks, the Doorbell note): my
+    // PERSON's name, else this device's screen name (personName above). The meeting tile keeps the screen name.
+    const meName = () => (personName() || String(host.myName() || '').trim()).slice(0, NAME_MAX());
     // My identity's device-to-device copy (js/gifos-identity.js) rides this channel: every frame whose op starts with 'id'
     // is its own. It asks the pages this one can talk to: seats that proved the host key, and a door that holds it.
     const idSeen = new Set();
@@ -570,7 +585,7 @@
       // An invite: my asker key's word for it (the owner's page accepts one person per invite), and whether a person is
       // looking at this page (lv) or it is a hidden door knocking for them (then nobody is taken anywhere).
       const iv = mc.inv && PK_RE.test(String(mc.ak || '')) ? { ak: await signWord(mc.ak, 'inv|' + cid, host.myId(), host.now()), lv: hiddenDoor() ? 0 : 1 } : {};
-      host.send(pid, Object.assign({ op: 'card', c: mc.c, p, n: String(host.myName() || '').slice(0, NAME_MAX()) }, iv));
+      host.send(pid, Object.assign({ op: 'card', c: mc.c, p, n: meName() }, iv));
       if (!call) { call = newCall(mc, host.now()); emit({ type: 'call', call }); }
     }
 
@@ -630,14 +645,14 @@
     }
     function tick() {
       const now = host.now();
-      if (mineLater && host.myName() && !appearOpen()) { mineLater = false; ensureMine(host.myName()).catch(() => null); }
+      if (mineLater && host.myName() && !appearOpen()) { mineLater = false; ensureMine(meName()).catch(() => null); }
       if (idCopy) idCopy.tick();
       if (syncPart) syncPart.tick();
       if (hosted && !host.owner() && inviteVia) bringTick(now);
       if (hosted && !host.owner() && !inviteVia) {
         const mc = myCard();
         if (mc) {
-          if (!call) { call = newCall(mc, now); emit({ type: 'call', call }); if (GifOS.bell && !mc.inv) GifOS.bell.press(room, v, host.myName(), callId).then((r) => emit({ type: 'bell', r }), () => {}); }
+          if (!call) { call = newCall(mc, now); emit({ type: 'call', call }); if (GifOS.bell && !mc.inv) GifOS.bell.press(room, v, meName(), callId).then((r) => emit({ type: 'bell', r }), () => {}); }
           // The owner may be a seat I reach that is no host to me (yet): its hidden door stands in its personal room. A room of one
           // seats its first caller at once, so no door ever said "held" (the knock that shows the card), and no host is known.
           // Then the card goes to the seats I reach, as the held door would have had it, again each tick until one answers.
@@ -690,7 +705,7 @@
       const k = await memberOf(rec); if (!k) return;
       const h = await blindTo(callId, inviteVia), other = invite && invite !== inviteVia;
       const w = await signWord(k.seed, 'bell|' + roomKey(room, v), host.myId(), host.now(), Object.assign({ c: callId, h }, other ? { to: invite } : {}, other && invitePv ? { pv: 1 } : {}));
-      host.send(pid, { op: 'bring', h, w, n: String(host.myName() || '').slice(0, NAME_MAX()) });
+      host.send(pid, { op: 'bring', h, w, n: meName() });
     }
     // A ROOM MADE FOR ONE CALL with a card holder who is no contact yet (the bellman's Answer): the caller carries the
     // one-time ticket its 'acc' named; the page that made the room lets that knocker in through the waiting room.
@@ -740,7 +755,7 @@
     function bellPress(rec, now) {
       if (belled || (answering && !call.out) || !call || call.state !== 'waiting' || !GifOS.bell || typeof GifOS.bell.press !== 'function' || !(call.out || now - call.at >= (T().BELL_ALONE_MS || 0))) return;
       belled = true;
-      try { GifOS.bell.press(room, v, rec.name || '', callId).then((r) => emit({ type: 'bell', r }), () => {}); } catch (e) {}
+      try { GifOS.bell.press(room, v, meName(), callId).then((r) => emit({ type: 'bell', r }), () => {}); } catch (e) {}
     }
     function privTick(now) {
       const rec = privFor(room, v); if (!rec) return;
@@ -911,7 +926,7 @@
       if (rings.has(pid)) { sendSigned(pid, 'ringing'); return; }
       // Renew while together: a card issued more than a day ago gets a fresh year (same id, same key).
       if (now - (+o.iat || 0) >= (T().MYROOM_RENEW_AFTER_MS || 0)) {
-        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab } }); host.send(pid, { op: 'card', c: r.c, from: String(host.myName() || '') }); noteIssued(room, v, o.id, label, r.exp); emit({ type: 'renewed', pid, label }); } catch (e) {}
+        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab } }); host.send(pid, { op: 'card', c: r.c, from: meName() }); noteIssued(room, v, o.id, label, r.exp); emit({ type: 'renewed', pid, label }); } catch (e) {}
       }
       // A card from a page that is neither held at my door nor seated yet (its knock is still under way) is not answered:
       // the holder shows it again next tick, by when the door holds it (a ring, or its name in the waiting room) or the
@@ -1009,7 +1024,7 @@
     async function give(pid, label) {
       // ONE PATH: handing a person who is here my card is the swap (our private room, and my personal-room card bound to
       // their member key), the same swap an invite link ends in. No room on this device: it is made first. They need none.
-      if (!(await ensureMine(host.myName()))) return false;
+      if (!(await ensureMine(meName()))) return false;
       const r = await swap(pid, label, { share: true });
       if (!r || r.err) return false;
       if (!host.owner()) { given.add(pid); emit({ type: 'gave', pid }); }
@@ -1028,7 +1043,7 @@
       const aw = opts.inv ? await host.signAdm('mrsask', { to: String(pid), sid, card: String(opts.inv) }) : null;
       const w = await new Promise((resolve) => {
         swapWaits.set(sid, resolve);
-        host.send(pid, Object.assign({ op: 'sask', sid, pa: k.pubB64, n: String(host.myName() || '').slice(0, NAME_MAX()) }, aw ? { aw } : {}));
+        host.send(pid, Object.assign({ op: 'sask', sid, pa: k.pubB64, n: meName() }, aw ? { aw } : {}));
         setTimeout(() => { if (swapWaits.get(sid) === resolve) { swapWaits.delete(sid); resolve(null); } }, 2 * (T().MYROOM_TICK_MS || 0));
       });
       if (!w || !(await wordOk(w, 'swap|' + sid, pid, host.now()))) return { err: 'noanswer' };
@@ -1042,7 +1057,7 @@
       if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, label, { bind: w.pub }); noteIssued(m.room, m.v, r.id, label, r.exp, w.pub); c = r.c; } }
       swaps.set(sid, { pid, label, K, seed, pp, pub: k.pubB64, go: !!opts.go && !ad, at, ad, inv: opts.inv || '', ak: opts.ak || '' });
       const bt = myBt();
-      host.send(pid, Object.assign({ op: 'sroom', sid, to, pk: K, pp, w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) }, bt ? { bt } : {}, c ? { c } : {}, opts.go && !ad ? { go: 1 } : {}, ad ? { ad: 1 } : {}));
+      host.send(pid, Object.assign({ op: 'sroom', sid, to, pk: K, pp, w: kw, n: meName() }, bt ? { bt } : {}, c ? { c } : {}, opts.go && !ad ? { go: 1 } : {}, ad ? { ad: 1 } : {}));
       emit({ type: 'swapping', pid, name: label });
       return { sid, to };
     }
@@ -1053,20 +1068,20 @@
       const o = p.offer;
       const rec = await keepPrivate(o.pk, o.pp, p.pub, name, p.seed, o.ad ? room : ''); if (!rec) return false;
       setBt(rec.room, rec.v, o.bt);
-      await ensureMine(host.myName()).catch(() => null);   // a contact rings me at my bell tower: I have one from now on
+      await ensureMine(meName()).catch(() => null);   // a contact rings me at my bell tower: I have one from now on
       ringDefault();
       if (p.auto) {   // my invite, accepted: the pending card goes (spent), the room remembers which invite made it
         writeJson(KEY.priv, privates().map((x) => (roomKey(x.room, x.v) === roomKey(rec.room, rec.v) ? Object.assign({}, x, { via: p.auto }) : x)));
         const c = contactFor(room, v); if (c && c.inv && c.id === p.auto) forget(room, v);
         linkCard = null; try { root.sessionStorage.removeItem(SS); } catch (e) {}
-        ensureMine(host.myName()).catch(() => null); ringDefault();
+        ensureMine(meName()).catch(() => null); ringDefault();
         if (call) { call.state = 'connected'; emit({ type: 'call', call }); }
       }
       if (o.card) keep(Object.assign({}, o.card, { name }));
       const bt = myBt();
       host.send(p.pid, Object.assign({ op: 'sdone', sid }, bt ? { bt } : {}));   // first: the giver then keeps my card (below) under the name it gave me
       const m = share ? mine() : null;
-      if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, name, { bind: p.pa }); noteIssued(m.room, m.v, r.id, name, r.exp, p.pa); host.send(p.pid, { op: 'card', c: r.c, nb: 1, from: String(host.myName() || '').slice(0, NAME_MAX()) }); } }
+      if (m) { const MK = hostSecret(m.room, m.v); if (MK) { const r = await mint(MK, m.room, m.v, name, { bind: p.pa }); noteIssued(m.room, m.v, r.id, name, r.exp, p.pa); host.send(p.pid, { op: 'card', c: r.c, nb: 1, from: meName() }); } }
       emit({ type: 'swap-saved', name, invite: !!p.auto });
       if (o.go) emit(Object.assign({ type: 'go', room: rec.room, v: rec.v, label: name, priv: true }, p.auto ? { quiet: true } : {}));   // by an invite: I arrive muted
       return true;
@@ -1108,7 +1123,7 @@
       if (known.length === 1) {
         const rec = known[0], to = roomKey(rec.room, rec.v), kw = await myWord(rec); if (!kw) return { err: 'nokey' };
         asking.set(pid, to);
-        host.send(pid, { op: 'pask', to, w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
+        host.send(pid, { op: 'pask', to, w: kw, n: meName() });
         emit({ type: 'asking', pid, name, to });
         return { to };
       }
@@ -1122,7 +1137,7 @@
       const to = roomKey(rec.room, rec.v), PK = hostSecret(rec.room, rec.v);
       const kw = await keyWord(rec.room, rec.v, host.myId(), host.now()); if (!PK || !kw) return { err: 'nokey' };
       asking.set(pid, to);
-      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
+      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: meName() });
       emit({ type: 'asking', pid, name, to });
       return { to };
     }
@@ -1434,6 +1449,7 @@
     contacts, contactFor, keep, forget, rename, issued, revoke, revoked, missed, noteMissed, clearMissed, cardLink, roomKey,
     privName, privates, privFor, pairWith, keepPrivate, mintPrivate, contactPub, issuedTo, cutPrivate, cardIn, memberOf, signWord, wordOk,
     roomFor, roomForMint, setBt, myBt, freshCalls, isFresh, blindTo, touchPrivate, useStore, dropMine, invite, ensureMine, viaInvite, updateIssued, seatRoles,
+    personName, setPersonName,
   };
   GifOS.seatRoles = seatRoles;
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.meetMyRoom;
