@@ -83,6 +83,7 @@
     CATCH_MAX_MS: 500,   // ms
     CATCH_MIN_MS: 30,   // ms
     CC_BURST_MS: 2000,   // ms
+    CC_COVER_LEAD_MS: 3000,   // ms
     CC_COVER_MIN_MS: 1500,   // ms
     CC_COVER_WAIT_MS: 8000,   // ms
     CC_DEAF_MS: 60000,   // ms

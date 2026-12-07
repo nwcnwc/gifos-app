@@ -22696,8 +22696,10 @@
       if (c && c.at) return true;
       const st = statusOf.get(pid); return !!(st && st.cap === 1);
     }
-    // Did a line of the voice's own arrive at or after t (this page's clock)?
-    function capAnswered(pid, t) { const c = capOwnMap && capOwnMap.get(pid); return !!(c && c.at && c.at >= t); }
+    // Did a line of the voice's own arrive at or after t (this page's clock)? The speaker's page writes its line when it
+    // hears the speech end, which this page hears later (the call's audio path, then the clip's own cut): a line that came
+    // up to CC_COVER_LEAD_MS before t answers speech from t too.
+    function capAnswered(pid, t) { const c = capOwnMap && capOwnMap.get(pid); return !!(c && c.at && c.at >= t - GifOS.timings.CC_COVER_LEAD_MS); }
     // The voice's own lines did not follow its speech: it is uncovered from now (a held clip is written by the plane).
     function capMiss(pid) {
       const c = capRec(pid);
@@ -22711,7 +22713,7 @@
       const c = capRec(pid), now = Date.now();
       if (on) { if (!c.talkFrom) c.talkFrom = now; return; }
       if (!c.talkFrom) return;
-      if (now - c.talkFrom >= GifOS.timings.CC_COVER_MIN_MS && !c.miss && capCovered(pid)) { c.pend.push({ from: c.talkFrom, to: now }); if (c.pend.length > 8) c.pend.shift(); }
+      if (now - c.talkFrom >= GifOS.timings.CC_COVER_MIN_MS && !c.miss && capCovered(pid) && !capAnswered(pid, c.talkFrom)) { c.pend.push({ from: c.talkFrom, to: now }); if (c.pend.length > 8) c.pend.shift(); }
       c.talkFrom = 0;
     }
     // A stretch of a voice nobody captions, that this page did not write: a breadcrumb in the transcript (TR_NOTES gap),
