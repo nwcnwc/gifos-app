@@ -20068,8 +20068,10 @@
             if (mk.indexOf('x2:') !== 0 || !xf || xf.deadAt || !xf.meta || xf.meta.row == null || xf.meta.row === c.r) continue;
             if (!xf.via || xf.via === xPid) continue;
             // L2.7.1.2: or a third row's product carried to me over my bridge (the far end's own row's product is carried on, never answered)
+            // L2.7.1.3: except an acting heir's own product (its maker, not its row's head cell): a heir that left my column keeps its
+            // L2.7.1 answer when our link turns into a bridge; without it the heir's row is deaf to my row until it returns to my column
             if (s1Far.indexOf(xf.via) < 0) { if (String(xf.meta.src) !== String(xf.via)) continue; }
-            else { let own = false; for (let j = 0; j < C; j++) if (occPid({ pc: 0, r: xf.meta.row, i: j }) === xf.via) own = true; if (own) continue; }
+            else if (String(xf.meta.src) !== String(xf.via) || occPid({ pc: 0, r: xf.meta.row, i: 0 }) === xf.via) { let own = false; for (let j = 0; j < C; j++) if (occPid({ pc: 0, r: xf.meta.row, i: j }) === xf.via) own = true; if (own) continue; }
             emitFull('x2', xf.via, 'x1', Object.assign({ row: x1.meta.row, h: xh, src: x1.meta && x1.meta.src }, blockMeta(x1)), 'x1', x1.stream, false);
           }
         }
