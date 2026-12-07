@@ -43,7 +43,8 @@
     const had = new Set(before || []);
     return (now || []).filter((id) => id && id !== self && !had.has(id));
   }
-  const lookInText = (name) => (name ? String(name).slice(0, 40) : 'Someone') + ' is looking in';
+  // the name as the meeting shows it (already held to the one screen-name cap)
+  const lookInText = (name) => (name ? String(name) : 'Someone') + ' is looking in';
 
   // The look-in tone: two soft notes (660 Hz, 880 Hz), 150 ms each with a short gap, quiet enough not to startle.
   const TONE = Object.freeze({ notes: [660, 880], noteMs: 150, gapMs: 60, gain: 0.12 });
