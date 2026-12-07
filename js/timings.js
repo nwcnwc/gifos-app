@@ -45,6 +45,7 @@
     BLUR_MAX_FRAC: 0.045,   // ratio
     BLUR_MIN_FRAC: 0.018,   // ratio
     BLUR_NOTE_MS: 7000,   // ms
+    BLUR_PIPE_STALL_MS: 3000,   // ms
     BLUR_PYRAMID_K: 0.6,   // ratio
     BLUR_REST_MAX_MS: 1000,   // ms
     BLUR_VIEW_MAX_FRAC: 0.0225,   // ratio
@@ -440,6 +441,7 @@
     XV_REFLAG_LOOKS: 3,   // count
     XV_REFLAG_LOOK_MS: 10000,   // ms
     XV_RESUME_MS: 15000,   // ms
+    XV_RETRY_MAX_MS: 120000,   // ms
     XV_RETRY_MS: 30000,   // ms
     XV_SENSE_DIFF: 10,   // count
     XV_SENSE_MS: 250,   // ms

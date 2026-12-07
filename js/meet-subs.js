@@ -1701,6 +1701,47 @@
     if (pmeet) { passStop(); pmeet.ticket = null; pmeet.moved = 'revoked'; }
     return n;
   }
+  // ---- files saved encrypted on this device (js/gifos-atrest.js) ------------------------------------------------
+  // Every plan and pass key this browser holds gives a device key (from the plan's library seed, which survives a plan
+  // move, or the pass key's seed), so a sealed file opens wherever the same subscription or pass file is. The file is
+  // signed with the key the credential names (the one carrying an organization recovery key first, then the plan in
+  // use, then the pass key). A well-signed pass or the current license that carries `recoveryKey` (an organization's
+  // public recovery key, SUB.recoveryKeyOk) makes sealing required here and adds that key to every file. A pass counts
+  // after it ends too: a care device keeps sealing.
+  async function atRestKeys() {
+    const A = GifOS.atRest;
+    if (!A) return null;
+    const out = { keys: [], signer: null, recovery: [] };
+    const seen = new Set();
+    const addKey = async (seed, ctx) => { if (!seed || seen.has(seed)) return; seen.add(seed); out.keys.push(await A.deviceKey(fromB64(seed), ctx)); };
+    const signWith = async (seed, by, rank) => {
+      if (out.signer && out.signer.rank >= rank) return;
+      const k = await GifOS.ed.keysFromSeed(fromB64(seed));
+      out.signer = { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by, rank };
+    };
+    const subs = readLedger().subs;
+    for (const id of Object.keys(subs)) {
+      const ks = Array.isArray(subs[id].keys) ? subs[id].keys : [];
+      for (const k of ks) if (k && typeof k.seed === 'string') await addKey(k.libSeed || k.seed, 'plan\x00' + id);
+    }
+    const c = await credential().catch(() => null);
+    if (c) {
+      await signWith(c.seed, 'plan', 3);
+      const lic = await verifiedLicense().catch(() => null);
+      if (lic && SUB.recoveryKeyOk(lic.recoveryKey)) { out.recovery.push(lic.recoveryKey); await signWith(c.seed, 'plan', 4); }
+    }
+    const ws = [SUB.walletOk(readJson(WALLET_KEY))].concat(keptWallets()).filter(Boolean);
+    for (const w of ws) {
+      await addKey(w.seed, 'pass');
+      const ps = await walletPasses(w).catch(() => []);
+      const rk = ps.map((o) => o.recoveryKey).filter((r) => SUB.recoveryKeyOk(r));
+      for (const r of rk) if (out.recovery.indexOf(r) < 0) out.recovery.push(r);
+      if (rk.length) await signWith(w.seed, 'pass', 4);
+      else if (ps.length) await signWith(w.seed, 'pass', 2);
+    }
+    return out;
+  }
+  (GifOS.atRestSources = GifOS.atRestSources || []).push(atRestKeys);
 
   // THE one rights call every interface reads (SDKs, MCP, the hosted-bot host): the union held now, as plain JSON.
   GifOS.rights = async () => SUB.rightsJson(await rights());

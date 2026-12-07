@@ -34,5 +34,10 @@
   "identity.appsBtn": "Apps que te conocen",
   "identity.appsIntro": "Qué puede tener cada app de Me & My Contacts. Si olvidas una app, volverá a preguntar la próxima vez.",
   "identity.appsNone": "Ninguna app ha pedido tu nombre, tu foto o tus contactos todavía.",
-  "identity.appsForget": "Olvidar {app}"
+  "identity.appsForget": "Olvidar {app}",
+  "identity.personLine": "Tu nombre, como lo ven tus contactos",
+  "identity.personNone": "aún sin poner (se pregunta en tu primera invitación)",
+  "identity.personBtn": "Cambiar mi nombre",
+  "identity.personNote": "Lo llevan tus invitaciones y tarjetas de contacto, igual en todos tus dispositivos. Tu nombre en las reuniones puede ser otro.",
+  "identity.personSave": "Guardar"
 }

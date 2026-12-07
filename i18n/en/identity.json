@@ -34,5 +34,10 @@
   "identity.appsBtn": "Apps that know you",
   "identity.appsIntro": "What each app may have from Me & My Contacts. Forget an app and it is asked again next time.",
   "identity.appsNone": "No app has asked for your name, your picture or your contacts yet.",
-  "identity.appsForget": "Forget {app}"
+  "identity.appsForget": "Forget {app}",
+  "identity.personLine": "Your name, as your contacts see it",
+  "identity.personNone": "not set yet (asked at your first invite)",
+  "identity.personBtn": "Change my name",
+  "identity.personNote": "Your invites and contact cards carry it, the same on all your devices. Your name in meetings can differ.",
+  "identity.personSave": "Save"
 }

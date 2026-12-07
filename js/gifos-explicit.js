@@ -136,7 +136,9 @@
     meter.fns.forEach((f) => { try { f(); } catch (e) {} });
   }
   function readBody(r, pin) {
-    if (!pin.first || !r.body || typeof r.body.getReader !== 'function') return r.arrayBuffer();
+    // Every download says when its last bytes came (meter.at: a look waiting on a slow download is not a stalled look); only the
+    // files the first check waits on are counted in the meter.
+    if (!r.body || typeof r.body.getReader !== 'function') return r.arrayBuffer();
     const rd = r.body.getReader(), parts = [];
     let n = 0;
     const step = () => rd.read().then((x) => {
@@ -146,7 +148,8 @@
         for (const c of parts) { out.set(c, at); at += c.length; }
         return out.buffer;
       }
-      parts.push(x.value); n += x.value.length; note(x.value.length);
+      parts.push(x.value); n += x.value.length;
+      if (pin.first) note(x.value.length); else if (x.value.length) meter.at = Date.now();
       return step();
     });
     return step();
@@ -705,7 +708,8 @@
     const mobile = opts.mobile != null ? !!opts.mobile : mobileUa();
     const duty = (mobile ? T.XV_DUTY_PHONE_PCT : T.XV_DUTY_DESK_PCT) / 100;
     const fduty = (mobile ? T.XV_FIRST_DUTY_PHONE_PCT : T.XV_FIRST_DUTY_DESK_PCT) / 100;
-    const open = opts.engine ? () => Promise.resolve(opts.engine) : () => { urgent = true; return videoOpen(opts); };
+    // opts.engine: a scripted engine (an object), or a maker called at each (re)open (a function: a fresh engine after a failure)
+    const open = opts.engine ? () => Promise.resolve(typeof opts.engine === 'function' ? opts.engine() : opts.engine) : () => { urgent = true; return videoOpen(opts); };
     const log = typeof opts.log === 'function' ? opts.log : () => {};
     const gate = opts.gate !== false;   // a picture new to this page is held back until its first look passes (FASTTRIP 4)
     const recs = new Map();   // id -> per-picture record (see rec)
@@ -719,6 +723,13 @@
     // to opts.onAble(why): the page holds every picture it must check blurred until a look works again. An error is
     // never a pass.
     let cant = null, busyAt = 0;
+    // NEVER STUCK (XVSTUCK, 2026-12-06: a phone held its own picture blurred until the camera was turned off and on). A look or a
+    // load that does not report is ABANDONED at its bound (sense below), never waited on for good: gen ends the abandoned job (its
+    // late answer changes nothing), the check is dropped (a worker that died or hung is replaced by a fresh one) and the loop
+    // tries again after XV_RETRY_MS, longer after each failure in a row (fails, up to XV_RETRY_MAX_MS). Meanwhile every
+    // picture it must check stays held (can't check), and the first look that works lifts that by itself.
+    let gen = 0, abandon = null, fails = 0;
+    const bounded = (p) => new Promise((ok, bad) => { abandon = bad; Promise.resolve(p).then(ok, bad); });
     const onAble = typeof opts.onAble === 'function' ? opts.onAble : null;
     function able(why) {
       if (cant === why) return;
@@ -727,6 +738,7 @@
       if (onAble) { try { onAble(why); } catch (e) {} }
     }
     function failKind(m, opening) {
+      if (/^xv (load|look) stalled/.test(m)) return /load/.test(m) ? 'load' : 'stall';
       if (/does not match its pin|do not add up/.test(m)) return 'tamper';
       if (/cannot run the video check/.test(m)) return 'engine';
       if (/download failed|failed to fetch|networkerror|load failed|network/i.test(m)) return 'load';
@@ -750,14 +762,43 @@
       let v = hidden.get(src.track);
       if (!v) {
         v = root.document.createElement('video');
-        v.muted = true; v.playsInline = true; v.setAttribute('aria-hidden', 'true');
-        v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
-        v.srcObject = new root.MediaStream([src.track]);
-        try { (root.document.body || root.document.documentElement).appendChild(v); } catch (e) {}
-        const p = v.play(); if (p && p.catch) p.catch(() => {});
+        v.muted = true; v.playsInline = true; v.setAttribute('aria-hidden', 'true'); v.setAttribute('playsinline', '');
+        // iOS Safari stops decoding a <video> it does not render (opacity 0, display none: one frame, then frozen) and will not
+        // play one track in two elements at once: a picture of our own is a CLONE of the track, all but invisible, like the
+        // blur pipe's own source. Without that the look kept judging one stale frame (a held picture never lifted) or took
+        // the frames away from another element showing the same camera.
+        v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
         hidden.set(src.track, v);
+        bindOwn(v, src.track);
+        try { (root.document.body || root.document.documentElement).appendChild(v); } catch (e) {}
       }
       return v;
+    }
+    // (Re)bind a picture of our own to a fresh clone of its track and start it. Also the cure for one that stopped decoding.
+    function bindOwn(v, track) {
+      let t = track;
+      try { if (typeof track.clone === 'function') t = track.clone(); } catch (e) { t = track; }
+      const old = v.__xvClone;
+      v.__xvClone = t !== track ? t : null; v.__xvBound = now(); v.__xvT = -1; v.__xvTAt = now();
+      try { v.srcObject = new root.MediaStream([t]); } catch (e) {}
+      if (old) { try { old.stop(); } catch (e) {} }
+      const p = v.play(); if (p && p.catch) p.catch(() => {});
+    }
+    function dropOwn(v) {
+      try { v.srcObject = null; v.remove(); } catch (e) {}
+      if (v.__xvClone) { try { v.__xvClone.stop(); } catch (e) {} v.__xvClone = null; }
+    }
+    // A picture of our own that brings no frames (never ready, paused, or its time standing still while its track is live and
+    // not muted) for XV_STALL_MS while the page is shown is bound again: a held picture is judged on live frames, never on one
+    // frozen frame, and never waits for a first frame that will not come.
+    function kickOwn(track, v) {
+      if (!v || (root.document && root.document.hidden)) return;
+      const t = now();
+      if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      const ct = +v.currentTime || 0;
+      if (ct !== v.__xvT) { v.__xvT = ct; v.__xvTAt = t; }
+      if (track.readyState !== 'live' || track.muted) { v.__xvTAt = t; return; }   // nothing to bring: the camera's own watch handles a muted camera
+      if (t - Math.max(v.__xvTAt, v.__xvBound) > T.XV_STALL_MS) { log('xv rebind (no frames ' + Math.round((t - v.__xvTAt) / 1000) + 's)'); bindOwn(v, track); }
     }
     function list() {
       let a = [];
@@ -765,7 +806,7 @@
       const ids = new Set(a.map((x) => x.id)), tracks = new Set(a.map((x) => x.track).filter(Boolean));
       // A picture that is no longer shown or sent is forgotten: a trip on it ends with it.
       for (const [id, r] of recs) if (!ids.has(id)) { recs.delete(id); if (r.kind) log('xv lift ' + String(id).slice(0, 8) + ' gone'), tell(id, '', 'gone'); }
-      for (const [t, v] of hidden) if (!tracks.has(t)) { try { v.srcObject = null; v.remove(); } catch (e) {} hidden.delete(t); }
+      for (const [t, v] of hidden) if (!tracks.has(t)) { dropOwn(v); hidden.delete(t); }
       return a;
     }
     function tell(id, kind, why) {
@@ -867,6 +908,7 @@
       try {
         for (const src of list()) {
           const el = elOf(src);
+          if (src.track && !src.el) kickOwn(src.track, el);
           if (!ready(el)) continue;
           const r = rec(src.id), t = now();
           r.el = el;
@@ -885,10 +927,12 @@
         }
         // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
         // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
+        // It is then ABANDONED (XVSTUCK): the loop drops the check and tries again, rather than waiting on it for good.
         if (busy && busyAt && !(root.document && root.document.hidden)) {
           const t = now();
-          if (!eng) { if (t - Math.max(busyAt, meter.at) > T.XV_STALL_MS) able('load'); }
-          else if (t - busyAt > T.XV_STALL_MS) able('stall');
+          let why = '';
+          if (t - Math.max(busyAt, meter.at) > T.XV_STALL_MS) why = eng ? 'stall' : 'load';   // bytes still arriving (a model on a slow line) is no stall
+          if (why) { able(why); if (abandon) { const a = abandon; abandon = null; a(new Error('xv ' + (why === 'load' ? 'load' : 'look') + ' stalled ' + Math.round((t - busyAt) / 1000) + 's')); } }
         }
       } catch (e) {}
       if (kick && !busy && eng) { if (timer) clearTimeout(timer); timer = setTimeout(tick); }
@@ -897,11 +941,13 @@
     // A burst: a few first-model looks a moment apart. ONE look over the suspect line trips (the hold is scaled to the
     // score, so a weak blip is a short blur); the burst ends at that look.
     async function burstJob(src, el, r) {
-      const t0 = now(), sc = [];
+      const t0 = now(), sc = [], g = gen, e = eng;   // this job's own engine and turn: an abandoned job changes nothing
       r.changed = false; bursts++;
       for (let i = 0; i < (mobile ? T.XV_BURST_N_PHONE : T.XV_BURST_N) && !stopped; i++) {
         if (i) await sleep(T.XV_BURST_FRAME_MS);
-        const x = await eng.first(el);
+        if (g !== gen) return;
+        const x = await e.first(el);
+        if (g !== gen) return;
         sc.push(x.v);
         if (x.v >= (eng.suspectLine == null ? 1 : eng.suspectLine)) break;
       }
@@ -918,9 +964,10 @@
     // THE CONFIRMING LOOK: a picture held on a weak first look (below XV_STRONG) gets the confirming model at once. Explicit: it
     // becomes a strong trip (the long hold). Clean: it lifts, and its weak band stays benign for a while (see setSus).
     async function confirmJob(src, el, r) {
+      const g = gen, e = eng;
       r.confirm = false;
-      const res = await eng.confirm(el);
-      if (stopped) return;
+      const res = await e.confirm(el);
+      if (stopped || g !== gen) return;
       r.at = now();
       if (!r.sus || r.tripped) { log('xv confirm ' + String(src.id).slice(0, 8) + ' v=' + Math.round(res.v * 1e4) / 1e4 + ' ignored'); return; }
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
@@ -985,6 +1032,7 @@
       timer = null;
       if (stopped || busy) return;
       busy = true; busyAt = now();
+      const g = ++gen;
       let wait = T.XV_FIRST_GAP_MIN_MS;
       try {
         const a = list();
@@ -995,31 +1043,35 @@
           eng = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
         }
         if (a.length) {
-          if (!eng) { eng = await open(); err = ''; engAt = now(); busyAt = engAt; }
+          if (!eng) { const e1 = await bounded(open()); if (g !== gen) return; eng = e1; err = ''; engAt = now(); busyAt = engAt; }
           if (!preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           const p = pick(a);
-          if (p && p.job === 'confirm') await confirmJob(p.src, p.el, p.r);
-          else if (p && p.job === 'burst') await burstJob(p.src, p.el, p.r);
+          if (p && p.job === 'confirm') await bounded(confirmJob(p.src, p.el, p.r));
+          else if (p && p.job === 'burst') await bounded(burstJob(p.src, p.el, p.r));
           else if (p) {
             p.r.at = now();
-            const res = await eng.frame(p.el, (v) => {
+            const e = eng;
+            const res = await bounded(e.frame(p.el, (v) => {
               // One first look over the suspect line trips at once (a miss is far worse than a short false blur).
-              const sl = eng.suspectLine == null ? 1 : eng.suspectLine;
-              if (v >= sl) setSus(p.src.id, p.r, v);
-            });
-            if (stopped) return;
+              const sl = e.suspectLine == null ? 1 : e.suspectLine;
+              if (v >= sl && g === gen) setSus(p.src.id, p.r, v);
+            }));
+            if (stopped || g !== gen) return;
             frames++;
             const deeper = res.s.length > 1;
             if (deeper) { avg = avg ? avg * 0.8 + res.ms * 0.2 : res.ms; fullReadyAt = now() + Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_GAP_MIN_MS, res.ms / duty)); }
             else avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms;
             feed(p.src.id, p.r, res, 'chain');
           }
-          if (p && !stopped) able('');   // a look worked: this device can check
+          abandon = null;
+          if (p && !stopped) { able(''); fails = 0; }   // a look worked: this device can check
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.changed || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
         }
       } catch (e) {
+        abandon = null;
+        if (stopped || g !== gen) return;
         err = String((e && e.message) || e);
         log('xv error ' + err.slice(0, 160));
         if (/no picture to check/.test(err)) {
@@ -1028,9 +1080,16 @@
           wait = T.XV_FIRST_GAP_MIN_MS;
         } else {
           able(failKind(err, !eng));   // first: every picture this page must check is held before any first-look hold ends
-          eng = null;
-          for (const [id, r] of recs) if (r.pend) { r.pend = false; emit(id, r, 'error'); }
-          wait = T.XV_RETRY_MS;
+          gen++;   // whatever the failed look still does when it answers changes nothing
+          // DROP THE CHECK, NOT ONLY THIS LOOP'S HOLD ON IT (XVSTUCK): the page keeps one loaded check (videoOpen's chain), and a
+          // worker that died (memory pressure on a phone) or hung keeps failing every look made through it. The next try opens
+          // a fresh one (the files come from Cache Storage).
+          eng = null; tierNow = ''; preloaded = false;
+          if (!opts.engine) videoUnload();
+          // A picture waiting for its first look stays held through the failure (the can't-check hold covers it): an error is
+          // never a look, so it is let go only by a look that works.
+          fails++;
+          wait = Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, fails - 2), 4)));   // two tries at XV_RETRY_MS, then doubling
         }
       }
       busy = false; lookEnd = now();
@@ -1079,8 +1138,9 @@
         if (senseTimer) clearTimeout(senseTimer);
         for (const [id, r] of recs) if (r.kind) tell(id, '', 'stopped');
         recs.clear();
-        for (const v of hidden.values()) { try { v.srcObject = null; v.remove(); } catch (e) {} }
+        for (const v of hidden.values()) dropOwn(v);
         hidden.clear();
+        gen++; if (abandon) { const a = abandon; abandon = null; try { a(new Error('stopped')); } catch (e) {} }
       },
     };
   }
