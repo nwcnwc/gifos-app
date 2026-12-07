@@ -322,7 +322,7 @@
   // Rename a contact: the name this device shows for them (My Room's rename: our private room and their card). Only my
   // word for them; nothing is sent.
   function openRename(room, v, was) {
-    sheet('Rename', '<label for="rn-name">Name in your Contacts</label><input id="rn-name" maxlength="40" autocomplete="off" value="' + esc(was || '') + '"><p class="quiet">Only you see this name. ' + esc(was || 'They') + ' keeps their own.</p>',
+    sheet('Rename', '<label for="rn-name">Name in your Contacts</label><input id="rn-name" maxlength="' + L().NAME_MAX + '" autocomplete="off" value="' + esc(was || '') + '"><p class="quiet">Only you see this name. ' + esc(was || 'They') + ' keeps their own.</p>',
       '<button type="button" id="rn-keep">Cancel</button><button type="button" class="go" id="rn-go">Save</button>');
     const go = () => { const n = $('rn-name').value.trim(); if (!n) { $('rn-name').focus(); return; } MR().rename(room, v, n); closeSheet(); paint(); };
     $('rn-keep').onclick = closeSheet;

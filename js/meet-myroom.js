@@ -289,7 +289,7 @@
   // rename(room, v, name): the name this device shows for a contact (our private room, and the card I hold for their room).
   // Only my own word for them: nothing is sent, and they keep their own name for me.
   function rename(room, v, name) {
-    const n = String(name || '').trim().slice(0, 40); if (!n) return false;
+    const n = String(name || '').trim().slice(0, NAME_MAX()); if (!n) return false;
     let done = false;
     if (privFor(room, v)) { patchPrivate(room, v, { name: n }); done = true; }
     const c = contactFor(room, v); if (c) { keep(Object.assign({}, c, { name: n })); done = true; }

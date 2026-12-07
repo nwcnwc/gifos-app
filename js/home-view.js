@@ -318,7 +318,7 @@
   function renamePopup(i) {
     const p = people().list[+i]; if (!p) return;
     popup(W.renameTitle, (body, bg) => {
-      body.innerHTML = '<label class="hv-label" for="hv-rename">' + esc(W.renameLabel) + '</label><input id="hv-rename" class="hv-input" maxlength="40" autocomplete="off" value="' + esc(p.name) + '"><p class="hv-quiet">' + esc(T('renameNote', { name: p.name })) + '</p>';
+      body.innerHTML = '<label class="hv-label" for="hv-rename">' + esc(W.renameLabel) + '</label><input id="hv-rename" class="hv-input" maxlength="' + L().NAME_MAX + '" autocomplete="off" value="' + esc(p.name) + '"><p class="hv-quiet">' + esc(T('renameNote', { name: p.name })) + '</p>';
       const acts = bg.querySelector('.hv-pop-actions'), save = doc.createElement('button');
       save.type = 'button'; save.className = 'hv-pill hot'; save.dataset.act = 'rename-save:' + i; save.textContent = W.save;
       const close = acts.querySelector('[data-act="pop-close"]'); if (close) close.className = 'hv-pill';

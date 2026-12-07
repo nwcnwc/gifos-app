@@ -1350,6 +1350,11 @@
       try { seen = sessionStorage.getItem('gifos_appear_ok') === '1' || sessionStorage.getItem('gifos_appeared') === '1'; } catch (e) {}
       const me0 = GifOS.store.identity();
       if (seen && me0.name) return Promise.resolve(me0);
+      // My own invite or card link (this device holds the room's host key): I am its host coming in, by the name I
+      // already gave; no card asks it again.
+      let ownLink = false;
+      try { ownLink = !!MR_LINK_CARD && !!LINK.room && !!LINK.v && !!localStorage.getItem('gifos_vadm_' + LINK.room + '.' + String(LINK.v).toLowerCase()); } catch (e) { ownLink = false; }
+      if (ownLink && me0.name) { try { sessionStorage.setItem('gifos_appear_ok', '1'); } catch (e) {} return Promise.resolve(me0); }
       // A broadcast host came through the Broadcast lobby, which showed how
       // they appear: a blank name there is a guest name, not a second card.
       if (seen && BROADCAST && !me0.name) {
