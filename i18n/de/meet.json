@@ -1226,6 +1226,7 @@
   "meet.trNoteWho": "[unklar, wer sprach]",
   "meet.trNoteEcho": "[Echo?]",
   "meet.trNoteHard": "[schwer zu verstehen]",
+  "meet.trNoteGap": "[nicht mitgeschrieben: dieses Gerät war ausgelastet]",
   "meet.stCaptionsOtherMic": "Die Untertitel hören auf ein anderes Mikrofon als Ihr Anruf. Machen Sie Ihr Anrufmikrofon zum Systemstandard oder schalten Sie Whisper unter Einstellungen > Untertitel ein.",
   "meet.setCcLocal": "Untertitel auf diesem Handy",
   "meet.setCcLocalHelp": "Ein Sprachmodell in deinem Browser schreibt deine Untertitel. Deine Stimme verlässt das Handy nie; nur der Text geht an das Meeting.",

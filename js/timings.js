@@ -83,8 +83,13 @@
     CATCH_MAX_MS: 500,   // ms
     CATCH_MIN_MS: 30,   // ms
     CC_BURST_MS: 2000,   // ms
+    CC_COVER_MIN_MS: 1500,   // ms
+    CC_COVER_WAIT_MS: 8000,   // ms
     CC_DEAF_MS: 60000,   // ms
+    CC_FILL_DUTY_DESK_PCT: 50,   // pct
+    CC_FILL_DUTY_PHONE_PCT: 10,   // pct
     CC_GATE_TAIL_MS: 900,   // ms
+    CC_SPOT_CLIPS: 3,   // count
     CHAT_PER_10S: 20,   // count
     CHAT_SLOW_LAG_MS: 30000,   // ms
     CHAT_SLOW_MS: 10000,   // ms
