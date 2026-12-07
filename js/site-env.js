@@ -4,7 +4,8 @@
  *
  * Every address this site and its core reach, and the names and keys they trust, in one record: the site's origin, its
  * relay, TURN, pay, Doorbell, files, models, proxy and TV services, the support address, the core signer and its key, and
- * the pay key. Nothing else in js/ names a host of its own. One codebase serves the public site and a site of its own for
+ * the pay key, the features it offers and whether it is a care organization's site (care). Nothing else in js/ names a
+ * host of its own. One codebase serves the public site and a site of its own for
  * an organization: this file is baked at deploy from that site's environment, like js/build.js. The copy committed here
  * is the public site's (gifos.app). Do not edit by hand.
  */
@@ -32,7 +33,8 @@
       "library": true,
       "corsProxy": true,
       "store": true
-    }
+    },
+    "care": false
   };
   // onSite(host): this site's own host or one of its subdomains (its relay, mirrors and theme hosts).
   env.onSite = function (host) {
