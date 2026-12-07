@@ -10140,9 +10140,10 @@
       }
       const t = __C.localStream && __C.localStream.getVideoTracks()[0];
       if (!t || t.readyState !== 'live') { s.v = null; s.t = null; s.prev = null; return null; }
-      // My own tile already plays my camera (the face binds it); a look reads its frames and binds nothing of its own.
+      // My own tile already plays my camera (the face binds it: the camera, or the camera through my own blur); a look reads
+      // its frames and binds nothing of its own.
       const mv = __C.meTile && __C.meTile.video, so = mv && mv.srcObject;
-      const shows = !!(so && typeof so.getVideoTracks === 'function' && so.getVideoTracks().indexOf(t) >= 0);
+      const shows = !!(so && typeof so.getVideoTracks === 'function' && so.getVideoTracks().some((x) => x.readyState === 'live'));
       if (!shows) { s.v = null; s.prev = null; return { score: NaN, lum: null, acc: s.acc }; }
       if (s.t !== t || s.v !== mv) { s.t = t; s.v = mv; s.prev = null; }
       const v = s.v;

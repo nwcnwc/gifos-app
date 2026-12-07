@@ -68,7 +68,7 @@
   //   acc    the device's acceleration magnitude in m/s² (with gravity), or null where there is no sensor
   // o: { motion, burst, darkLum, stillMs, fallStillMs, fallWinMs, darkMs } (thresholds and waits; js/timings.js holds the waits)
   function detector(o) {
-    o = Object.assign({ motion: 0.02, burst: 0.18, darkLum: 0.04, stillMs: 600000, fallStillMs: 4000, fallWinMs: 3000, darkMs: 5000 }, o || {});
+    o = Object.assign({ motion: 0.02, burst: 0.3, darkLum: 0.04, stillMs: 600000, fallStillMs: 4000, fallWinMs: 3000, darkMs: 5000 }, o || {});
     let lastMotion = 0, stillSaid = false, burstAt = 0, burstEnd = 0, freeAt = 0, impactAt = 0, darkSince = 0, darkSaid = false, started = 0, fallSaid = 0;
     function feed(x) {
       const t = +x.t || 0, out = [];
@@ -83,7 +83,10 @@
         lastMotion = t; stillSaid = false;
         if (s >= o.burst) { if (!burstAt || t - burstEnd > o.fallWinMs) burstAt = t; burstEnd = t; }
       }
-      // A FALL, from the picture: a burst of large change (a body dropping through the frame), then stillness for a while.
+      // A FALL, from the picture: a burst of large change (a body dropping through the frame: at least `burst` of the frame
+      // in one look, more than a person talking or turning, measured at 0.1-0.23 on talking heads), then stillness for a while.
+      // A heuristic: a person who sits down hard and stays still reads the same. The motion sensor below is the stronger
+      // signal on a worn phone; an on-device pose model is the next step for fixed cameras.
       if (burstEnd && !moving && t - burstEnd >= o.fallStillMs && t - lastMotion >= o.fallStillMs) {
         if (burstEnd - burstAt <= o.fallWinMs && burstEnd > fallSaid) { fallSaid = burstEnd; out.push({ k: 'fall', at: t }); }
         burstAt = 0; burstEnd = 0;
@@ -132,6 +135,7 @@
     const T = host.T || {};
     const opened = new Set();         // WATCH: the cameras this seat has opened (full video)
     const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }
+    const stats = { asks: 0, sent: 0, got: 0, why: '' };   // what this seat did (debug export, tests)
     let det = null, timer = null, thumbBusy = false, evN = 0, motionBeatAt = 0, listening = true, lastEvents = [];
     const cw = () => { const s = host.status(); if (!s.cw) s.cw = { on: 1, m: 0 }; return s.cw; };
 
@@ -155,6 +159,7 @@
       let l = null;
       try { l = await host.look(); } catch (e) { l = null; }
       const now = Date.now();
+      if (host.debug && l) { const r = stats.looks || (stats.looks = []); r.push([Math.round((l.score || 0) * 1000) / 1000, l.lum == null ? null : Math.round(l.lum * 100) / 100]); if (r.length > 240) r.shift(); }   // debug: the look series
       const evs = det.feed({ t: now, score: l ? l.score : NaN, lum: l ? l.lum : null, acc: l && l.acc != null ? l.acc : null });
       for (const ev of evs) say(ev);
       // The last movement rides the ordinary beat; a fresh one is said at most once per CAM_MOTION_BEAT_MS on its own.
@@ -174,10 +179,11 @@
       thumbBusy = true;
       try {
         const lv = host.myBlur();
-        if (lv < 0) return;   // my camera sends no picture now (off, a share, held): no still either
+        if (lv < 0) { stats.why = 'no-picture'; return; }   // my camera sends no picture now (off, a share, held): no still either
         const t = await host.thumb(lv);
-        if (!t) return;
-        for (const p of due) { p.thumbAt = now; host.send(p, { k: 'thumb', w: t.w, h: t.h, t: t.t || 'jpeg', d: t.d }); }
+        if (!t) { stats.why = 'no-still'; return; }
+        stats.why = '';
+        for (const p of due) { p.thumbAt = now; stats.sent++; host.send(p, { k: 'thumb', w: t.w, h: t.h, t: t.t || 'jpeg', d: t.d }); }
       } catch (e) {} finally { thumbBusy = false; }
     }
 
@@ -196,12 +202,12 @@
       if (!p || !m) return;
       if (m.k === 'thumb') {
         if (!host.watch) return;
-        const t = cleanThumb(m); if (t) thumbs.set(p.id, t);
+        const t = cleanThumb(m); if (t) { stats.got++; thumbs.set(p.id, t); }
       }
     }
 
     // A peer's park ask carried a thumbnail period (or not): kept on the peer record the sender reads.
-    function onParkAsk(p, m) { if (p) { p.thumbAsk = m && m.park ? thumbAsk(m.th, T) : 0; if (!p.thumbAsk) p.thumbAt = 0; } }
+    function onParkAsk(p, m) { if (p) { if (m && m.park && m.th) stats.asks++; p.thumbAsk = m && m.park ? thumbAsk(m.th, T) : 0; if (!p.thumbAsk) p.thumbAt = 0; } }
     function dropPeer(pid) { thumbs.delete(pid); opened.delete(pid); }
 
     // WATCH: the parks this seat asks for, and the thumbnail period its park frames carry.
@@ -239,7 +245,7 @@
     function mic(on) { try { return Promise.resolve(host.mic(!!on)).then(() => ok({ mic: !!on })); } catch (e) { return fail(e && e.message || e); } }
     // DEBUG only (the page passes force only with debug on): play an event as if this camera saw it, to test the watchers.
     function force(k) { if (!host.camera || !EVENTS[k]) return fail('Not a camera seat, or no such event.'); say({ k }); return ok({ n: evN }); }
-    const api = { v: VERSION, state, open, record, listen, mic, events: () => lastEvents.slice() };
+    const api = { v: VERSION, state, open, record, listen, mic, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(stats)) };
     if (host.debug) api.force = force;
 
     return { start, tick, onFrame, onParkAsk, dropPeer, parks, thumbEvery, api, opened, thumbs };

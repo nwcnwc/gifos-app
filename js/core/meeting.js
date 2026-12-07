@@ -27832,7 +27832,7 @@
           myBlur: () => { const c = mainVideoChoice(); return c.src === 'own-cam' ? (c.blur | 0) : -1; },   // a still wears what my video wears
           recording: () => !!(__M.recRec && __M.recRec.state !== 'inactive'),
           record: (on) => {
-            if (on) return (0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true });
+            if (on) return (0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true });   // kept on this device: no save picker (a watcher's Record is not a tap in this frame)
             try { if (__M.recRec && __M.recRec.state !== 'inactive') __M.recRec.stop(); } catch (e) {}
             return null;
           },
