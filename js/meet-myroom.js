@@ -111,8 +111,9 @@
     const raw = await root.crypto.subtle.digest('SHA-256', enc('gifos-card-label|' + K));
     return root.crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
   }
-  async function sealLabel(K, label) {
-    const iv = new Uint8Array(12); root.crypto.getRandomValues(iv);
+  // iv: a card's own nonce (12 bytes derived from its unique id, so the short link need not carry it), else a random one.
+  async function sealLabel(K, label, iv) {
+    if (!iv) { iv = new Uint8Array(12); root.crypto.getRandomValues(iv); }
     const ct = new Uint8Array(await root.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await labelKey(K), enc(String(label || '').slice(0, 40))));
     const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
     return b64(out);
@@ -127,8 +128,9 @@
 
   // ---- cards --------------------------------------------------------------------------------------------------------
   // mint(K, room, v, label, opts) -> { token, id, exp }. opts.renew = an old card's {id, cpub, lab}: same id and key,
-  // a later expiry (the holder keeps its seed). The token is what a link and Contacts carry: base64url of
-  // [sp, sig, pub, seed]; a renewal's token has no seed.
+  // a later expiry (the holder keeps its seed). The token is what Contacts and the frames carry: base64url of
+  // [sp, sig, pub, seed]; a renewal's token has no seed. A fresh bearer card also has `short`: the same signed card
+  // spelled for a link (shortToken below), the one a link carries.
   // mintFor(room, v, label, opts): the same, with the host secret this device keeps for that hosted room. The page's cards
   // screen asks for a card by room; the host secret never leaves this file.
   async function mintFor(room, v, label, opts) {
@@ -143,18 +145,80 @@
     if (hk.verifier !== String(v).toLowerCase()) throw new Error('not this room\'s host key');
     // cpub is who may ring with the card. Bound (opts.bind: the holder's own room key, given while together): only that
     // room's key proves a ring, so a forwarded card rings nobody. Bearer: the card's own key, whose seed travels with it.
-    let seed = '', cpub = '', id = '', lab = '', b = 0;
+    let seed = '', cpub = '', id = '', lab = '', b = 0, s16 = null, iat = now;
     if (opts.renew) { id = opts.renew.id; cpub = opts.renew.cpub; lab = opts.renew.lab; b = opts.renew.b ? 1 : 0; }
-    else { id = randHex(8); lab = await sealLabel(K, label); }
+    else if (opts.bind) { id = randHex(8); lab = await sealLabel(K, label); }
+    else {
+      // A fresh bearer card (the kind a link carries): everything but the 16 random bytes s16 is derived from them (its
+      // seed, key, id and label nonce), and its times are whole seconds, so the short spelling rebuilds sp byte for byte.
+      s16 = new Uint8Array(16); root.crypto.getRandomValues(s16);
+      const d = await shortParts(s16); seed = d.seed; id = d.id;
+      lab = String(label || '') ? await sealLabel(K, label, d.iv) : '';
+      iat = Math.floor(now / 1000) * 1000;
+    }
     if (opts.bind) { cpub = opts.bind; b = 1; }
-    else if (!cpub) { seed = randHex(32); cpub = (await N.edKeysFromSeedHex(seed)).pubB64; }
-    const exp = now + (T().MYROOM_CARD_LIFE_MS || 0);
+    else if (!cpub) cpub = (await N.edKeysFromSeedHex(seed)).pubB64;
+    const exp = iat + (T().MYROOM_CARD_LIFE_MS || 0);
     // inv: an invite (js/rooms.js "Invite someone"): opening it connects us (the swap, once the owner accepts); n: the
-    // giver's own name, shown to the person who opens it.
-    const sp = JSON.stringify(Object.assign({ act: 'card', room: roomKey(room, v), id, cpub, iat: now, exp, lab }, b ? { b: 1 } : {}, opts.inv ? { inv: 1, n: String(opts.n || '').slice(0, NAME_MAX()) } : {}));
+    // giver's own name, shown to the person who opens it (well-formed text: it is signed, and the link spells it UTF-8).
+    const sp = cardSp(roomKey(room, v), id, cpub, iat, exp, lab, b, opts.inv ? wellFormed(String(opts.n || '').slice(0, NAME_MAX())) : null);
     const sig = await N.edSign(hk.priv, sp);
     const token = b64u(JSON.stringify(seed ? [sp, sig, hk.pubB64, seed] : [sp, sig, hk.pubB64]));
-    return { token, id, exp, iat: now, cpub, lab, b, c: { sp, sig, pub: hk.pubB64 } };
+    const r = { token, id, exp, iat, cpub, lab, b, c: { sp, sig, pub: hk.pubB64 } };
+    if (s16) r.short = shortToken(s16, sp, sig, hk.pubB64, room);
+    return r;
+  }
+  // THE ONE SIGNED CARD STATEMENT: mint and the short spelling's reader build it here, so the bytes are the same.
+  const cardSp = (rk, id, cpub, iat, exp, lab, b, n) => JSON.stringify(Object.assign({ act: 'card', room: rk, id, cpub, iat, exp, lab }, b ? { b: 1 } : {}, n != null ? { inv: 1, n } : {}));
+  const wellFormed = (t) => new TextDecoder().decode(enc(t));   // a lone surrogate (a name cut mid-pair) becomes U+FFFD
+  // What a fresh bearer card derives from its 16 random bytes: its private seed (64 hex), id (16 hex), label nonce (12 bytes).
+  async function shortParts(s16) {
+    const h = async (tag) => new Uint8Array(await root.crypto.subtle.digest('SHA-256', Uint8Array.from([...enc('gifos-card-' + tag + '|'), ...s16])));
+    return { seed: hex(await h('seed')), id: hex((await h('id')).slice(0, 8)), iv: (await h('iv')).slice(0, 12) };
+  }
+
+  // ---- THE SHORT SPELLING of a card (what a link carries; L6) -------------------------------------------------------
+  // The same signed card as the token, packed: no field the reader can rebuild is carried. The room and verifier are the
+  // link's own (room=..&v=..); cpub, id, the seed and the label's nonce come from s16; n is left out when it is the room's
+  // name. The reader rebuilds sp exactly (cardSp) and checks the same Ed25519 signature by the same host key, so a
+  // tampered, cut or misplaced short card fails exactly as a tampered token does. Bytes (base64url):
+  //   [0] 0x10 | 1 inv | 2 n-is-the-room   [1..16] s16   [17..20] iat s   [21..24] exp s   (big-endian)
+  //   [25..56] host pub   [57..120] sig   [121] label length L   [122..] the sealed label without its nonce, then n (UTF-8)
+  // A token in the old spelling (base64url JSON, "WyJ...") is read as it always was: issued links keep working.
+  const SHORT_V = 0x10, SHORT_MIN = 122;
+  function shortToken(s16, sp, sig, pub, room) {
+    const o = JSON.parse(sp), n = o.inv ? String(o.n || '') : '';
+    const nRoom = !!o.inv && n === String(room);
+    const lab = o.lab ? unb64(o.lab).slice(12) : new Uint8Array(0), nb = o.inv && !nRoom ? enc(n) : new Uint8Array(0);
+    if (lab.length > 255) throw new Error('label too long');
+    const u = new Uint8Array(SHORT_MIN + lab.length + nb.length), dv = new DataView(u.buffer);
+    u[0] = SHORT_V | (o.inv ? 1 : 0) | (nRoom ? 2 : 0); u.set(s16, 1);
+    dv.setUint32(17, o.iat / 1000); dv.setUint32(21, o.exp / 1000);
+    u.set(unb64(pub), 25); u.set(unb64(sig), 57); u[121] = lab.length; u.set(lab, 122); u.set(nb, 122 + lab.length);
+    let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return root.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  const isShort = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]+$/.test(t) && t.charAt(0) === 'E';   // 0x10..0x13 spell "E"
+  // expandShort(token, room, v) -> the card's token in the one stored spelling ([sp, sig, pub, seed]); a token in that
+  // spelling comes back as it is; a short one that does not parse is ''. Its signature is checked later, by check(), as any.
+  async function expandShort(token, room, v) {
+    if (!isShort(token)) return token;
+    try {
+      if (token.length > MAX_TOKEN) return '';
+      const u = unb64(token.replace(/-/g, '+').replace(/_/g, '/')), dv = new DataView(u.buffer);
+      if (u.length < SHORT_MIN || (u[0] & 0xfc) !== SHORT_V || !ROOM_RE.test(room) || !VER_RE.test(String(v || ''))) return '';
+      const inv = !!(u[0] & 1), nRoom = !!(u[0] & 2), L = u[121];
+      if (u.length < SHORT_MIN + L || (L && L < 16) || (!inv && (nRoom || u.length !== SHORT_MIN + L))) return '';
+      const s16 = u.slice(1, 17), d = await shortParts(s16);
+      const iat = dv.getUint32(17) * 1000, exp = dv.getUint32(21) * 1000;
+      const pub = b64(u.slice(25, 57)), sig = b64(u.slice(57, 121));
+      const lab = L ? (() => { const x = new Uint8Array(12 + L); x.set(d.iv); x.set(u.slice(122, 122 + L), 12); return b64(x); })() : '';
+      let n = null;
+      if (inv) { n = nRoom ? String(room) : new TextDecoder('utf-8', { fatal: true }).decode(u.slice(122 + L)); if (nRoom && u.length !== SHORT_MIN + L) return ''; }
+      const cpub = (await net().edKeysFromSeedHex(d.seed)).pubB64;
+      const sp = cardSp(roomKey(room, v), d.id, cpub, iat, exp, lab, 0, n);
+      return b64u(JSON.stringify([sp, sig, pub, d.seed]));
+    } catch (e) { return ''; }
   }
   function parseToken(token) {
     if (typeof token !== 'string' || !token || token.length > MAX_TOKEN) return null;
@@ -307,6 +371,7 @@
   }
   // A card handed to me (a link or a frame): checked, then returned for the person to save.
   async function readCard(token, room, v) {
+    token = await expandShort(token, room, v);   // a link's short spelling is kept in the one stored spelling
     const t = parseToken(token); if (!t) return null;
     const o = await check(t.c, room, v); if (!o) return null;
     if (o.b) { if (!seedFor(o.cpub, await myKey())) return null; return { room, v: String(v).toLowerCase(), token, id: o.id, exp: o.exp, bound: true }; }   // bound to a key of mine: mine to use
@@ -351,7 +416,7 @@
     const m = await ensureMine(myName); if (!m) throw new Error('This browser could not keep your room.');
     const r = await mint(hostSecret(m.room, m.v), m.room, m.v, label, { inv: 1, n: myName });
     noteIssued(m.room, m.v, r.id, label, r.exp, '', { inv: 1 });
-    return cardLink(origin, m.room, m.v, r.token);
+    return cardLink(origin, m.room, m.v, r.short);
   }
   // My personal room, made silently when it is needed (an invite, a swap): no name to pick, no password.
   async function ensureMine(name) {
@@ -1377,6 +1442,7 @@
     // A card the address carried: kept for this visit (it rings with it), offered to Contacts.
     async function takeLinkCard(token) {
       if (!hosted || !token) return null;
+      token = await expandShort(token, room, v);   // a short link's card, spelled as every stored card is (cut short: '')
       // A card to a room this device holds the host key of is my own card (my invite, opened on this device or on another
       // device of mine that follows my identity): it is nobody's contact. Nothing is kept and nothing knocks; I am told.
       if (hostSecret(room, v)) { let inv = false; try { const t = parseToken(token); inv = !!(t && JSON.parse(t.c.sp).inv); } catch (e) {} emit({ type: 'own-card', inv }); return null; }
@@ -1429,7 +1495,7 @@
   }
 
   GifOS.meetMyRoom = {
-    KEY, make, mint, mintFor, check, parseToken, prove, proofOk, myKey, keyWord, keyWordOk, sealLabel, openLabel, readCard, renew,
+    KEY, make, mint, mintFor, check, parseToken, expandShort, prove, proofOk, myKey, keyWord, keyWordOk, sealLabel, openLabel, readCard, renew,
     mine, isMine, create, createHosted, adopt, hosted, stayOn, setStay,
     contacts, contactFor, keep, forget, rename, issued, revoke, revoked, missed, noteMissed, clearMissed, cardLink, roomKey,
     privName, privates, privFor, pairWith, keepPrivate, mintPrivate, contactPub, issuedTo, cutPrivate, cardIn, memberOf, signWord, wordOk,

@@ -263,7 +263,7 @@
     REF_STALE: 20,   // tick
     REKEY_HOLD_MS: 10000,   // ms
     RELAY_BUSY_SHOW_MS: 40000,   // ms
-    RELAY_BUSY_WAIT_MS: 30000,   // ms
+    RELAY_BUSY_WAIT_MS: 60000,   // ms
     RELAY_NOSOCK_MS: 30000,   // ms
     RELAY_TICKET_PREP_MS: 60000,   // ms
     RELAY_TOKEN_SLACK_MS: 20000,   // ms

@@ -226,12 +226,13 @@
   // billed Worker request: once a minute, this strip alone would pass gifos-tv's daily budget at ~17k users (HOMETV).
   // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
   const TV_API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
-  let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false;
+  let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
       if (tvReading) return tvReading;
       tvReading = root.fetch(TV_API + '/api/list', { credentials: 'omit' }).then((r) => r.json()).then((j) => {
         tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));
+        tvThumbBase = String((j && j.config && j.config.thumbBase) || '').replace(/\/+$/, '');
         const ls = Array.isArray(j && j.listings) ? j.listings : [];
         return ls.map((l) => Object.assign({}, l, { url: TV_API + '/' + l.name + '/' + l.v16 }));
       }).finally(() => { tvReading = null; });
@@ -245,7 +246,10 @@
   }
   // A listing's thumbnail is drawn only after THIS device has checked it (js/thumb-gate.js: explicit check first, once per
   // picture, nothing sent anywhere). Until then, and for a refused one, the row keeps its icon.
-  const tvThumbUrl = (l) => TV_API + '/api/thumb/' + encodeURIComponent(l.id) + '.jpg?h=' + encodeURIComponent(l.thumb);
+  // The picture comes straight from gifos.tv's public picture host (config.thumbBase, a plain cached file: no Worker
+  // request); the older /api/thumb address only when the index names no host.
+  const tvThumbUrl = (l) => (tvThumbBase ? tvThumbBase + '/' + encodeURIComponent(l.id) + '/' + encodeURIComponent(l.thumb) + '.jpg'
+    : TV_API + '/api/thumb/' + encodeURIComponent(l.id) + '.jpg?h=' + encodeURIComponent(l.thumb));
   function tvThumbs(ls) {
     const G = GifOS.thumbGate;
     if (!G) return;
