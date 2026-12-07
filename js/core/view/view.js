@@ -6567,10 +6567,16 @@
     document.getElementById('who-dl').onclick = async () => {
       try { await (0, /*()*/__C.whoObserve)(); } catch (e) {}
       const stamp = new Date().toISOString();
-      const blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
+      let blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
+      let name = 'gifos-meeting-' + __C.model.room.room() + '-' + stamp.replace(/[:.]/g, '-') + '.txt';
+      // The list of who was here is saved encrypted too when encrypted saving is on (js/gifos-atrest.js).
+      if (GifOS.atRest) {
+        try { const f = await GifOS.atRest.forDownload(blob, name, 'attendance'); blob = f.blob; name = f.name; }
+        catch (e) { (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The list was not saved.'); return; }
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'gifos-meeting-' + __C.model.room.room() + '-' + stamp.replace(/[:.]/g, '-') + '.txt';
+      a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
@@ -8623,6 +8629,55 @@
         const s = (0, /*()*/__C.dlogStoreGet)(); if (s) { try { await s.clear(); } catch (e) {} }
         paintDebugLog();
       });
+      // ---- Settings > Saved files: encrypted saving. js/gifos-atrest.js holds the keys and the format; this paints the
+      // group, the switch and hands picked files over. A seal an organization's credential requires keeps the switch on.
+      const AR = GifOS.atRest, bots = document.getElementById('set-g-bots');
+      if (AR && bots && !document.getElementById('set-g-files')) {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const grp = document.createElement('section');
+        grp.className = 'set-group'; grp.id = 'set-g-files';
+        grp.innerHTML = '<h4></h4><div class="set-row set-wide" data-scope="device"><label class="rec-opt"><input type="checkbox" id="atrest-on" role="switch"><span><b></b><small></small></span></label><p class="set-help" id="atrest-state" role="status"></p></div>'
+          + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p></div></div>';
+        const dev = ' <small class="set-scope">' + (0, /*()*/__C.esc)(T('setScopeDevice', 'This device only')) + '</small>';
+        grp.querySelector('h4').textContent = T('setGroupFiles', 'Saved files');
+        grp.querySelector('label b').innerHTML = (0, /*()*/__C.esc)(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
+        grp.querySelector('label > span > small').textContent = T('setAtRestHelp', 'Recordings, transcripts, screenshot zips and the list of who was here are saved as encrypted .gifosseal files. A file browser, a backup or anyone who finds the file sees only scrambled bytes. They open here, on a device that holds your Me & My Contacts or your plan or pass file. Keep a copy of that file: without it these files cannot be opened.');
+        grp.querySelector('.atr-open').innerHTML = (0, /*()*/__C.esc)(T('setAtRestOpen', 'Open an encrypted file')) + dev;
+        grp.querySelector('.atr-keyl').textContent = T('setAtRestKey', 'Organization recovery key (for your organization\u2019s records officer):');
+        grp.querySelector('#atrest-file').setAttribute('aria-label', T('setAtRestOpen', 'Open an encrypted file'));
+        grp.querySelector('#atrest-key').setAttribute('aria-label', T('setAtRestKeyAl', 'Organization recovery key'));
+        bots.parentNode.insertBefore(grp, bots);
+        const sw = grp.querySelector('#atrest-on'), st = grp.querySelector('#atrest-state');
+        const pick = grp.querySelector('#atrest-file'), keyPick = grp.querySelector('#atrest-key'), ost = grp.querySelector('#atrest-open-state');
+        const paint = () => AR.wanted().then((w) => {
+          sw.checked = w.on; sw.disabled = w.required;
+          st.textContent = w.required ? T('setAtRestReq', 'Required by your organization: files are encrypted, and your organization\u2019s recovery key can also open them.')
+            : w.on ? T('setAtRestOn', 'On: recordings, transcripts and screenshot zips are saved encrypted.') : '';
+        }).catch(() => {});
+        paint();
+        const sb = document.getElementById('setbtn'); if (sb) sb.addEventListener('click', paint);
+        sw.addEventListener('change', () => { AR.choose(sw.checked); setTimeout(paint, 60); });
+        let recoveryFile = null;
+        const openPicked = async (file) => {
+          if (!file) return;
+          ost.textContent = T('setAtRestOpening', 'Opening…');
+          try {
+            const o = await AR.open(file, recoveryFile ? { recoveryKey: recoveryFile } : {});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(o.blob); a.download = o.name; a.style.display = 'none';
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 60000);
+            ost.textContent = T('setAtRestOpened', 'Opened and saved as {name}. That copy is not encrypted.').split('{name}').join(o.name) + (o.signer ? ' ' + T('setAtRestSigned', 'Its signature checks out.') : '');
+          } catch (e) { ost.textContent = e && e.message ? e.message : T('setAtRestFail', 'This file could not be opened.'); }
+          recoveryFile = null;
+        };
+        pick.addEventListener('change', () => { const f = pick.files && pick.files[0]; pick.value = ''; openPicked(f); });
+        // Break-glass: the organization's recovery key file first, then the sealed file. Only js/gifos-atrest.js reads it.
+        keyPick.addEventListener('change', () => {
+          recoveryFile = (keyPick.files && keyPick.files[0]) || null; keyPick.value = '';
+          if (recoveryFile) { ost.textContent = T('setAtRestPickFile', 'Now pick the encrypted file.'); pick.click(); }
+        });
+      }
     }
     const setModal = document.getElementById('set-modal');
     document.getElementById('setbtn').onclick = () => {
@@ -9207,7 +9262,7 @@
     const ccDockBtn = document.getElementById('ccdock');
     yield 2883;
     // The same download the embed's Transcript panel runs (js/core/view/kit.js trDownload).
-    document.getElementById('trdl').onclick = () => GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho);
+    document.getElementById('trdl').onclick = () => GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
     yield 2888;
     const recBtn = document.getElementById('recbtn');
     yield 2902;

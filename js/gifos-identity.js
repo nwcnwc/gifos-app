@@ -125,6 +125,7 @@
   const okAvatar = (t) => { try { const o = JSON.parse(t); return !!o && AV_MIMES.indexOf(o.mime) >= 0 && typeof o.b64 === 'string' && o.b64.length <= 349528 && /^[0-9a-f]{64}$/.test(o.hash || ''); } catch (e) { return false; } };
   const FOLLOW = {
     gifos_name: (t) => t.length > 0 && t.length <= 40,                       // my name on my tile
+    gifos_person_name: (t) => t.length > 0 && t.length <= NAME_MAX() && !/[\u0000-\u001f\u007f]/.test(t),   // my name as my contacts see it (meet-myroom.js personName)
     gifos_avatar: okAvatar,                                                  // my picture (gifos-store.js's own bounds)
     gifos_locale: (t) => t.length <= 200 && /^[\x20-\x7e]*$/.test(t),        // the language I read, my clock style
     gifos_cc_lang: (t) => /^(auto|[a-z]{2,3}([-_][a-z0-9]{2,8})*)$/i.test(t), // the language I speak (my captions)
@@ -136,6 +137,15 @@
   };
   const DEVICE_ONLY = ['gifos_sync_status', 'gifos_ui_scale', 'gifos_meet_bar', 'gifos_bar_pos_v1', 'gifos_self_view_v1', 'gifos_mix', 'gifos_vq', 'gifos_myroom_stay', 'gifos_bell',
     'gifos_bell_handles', 'gifos_cc_engine', 'gifos_cc_words', 'gifos_cc_ears', 'gifos_cc_whisper_model', 'gifos_cc_stt_url', 'gifos_pin', 'gifos_channel', 'gifos_home_view', 'gifos_home_widgets'];
+  // MY NAME, AS MY CONTACTS SEE IT: the person's name (one per identity), apart from each device's screen name. The key and
+  // its rule are the ones js/meet-myroom.js personName/setPersonName read and write (that file runs on pages without this one).
+  const PERSON = 'gifos_person_name';
+  function personName() { try { const s = store(); const t = s ? String(s.getItem(PERSON) || '').trim() : ''; return t && FOLLOW[PERSON](t) ? t : ''; } catch (e) { return ''; } }
+  function setPersonName(name) {
+    const n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX());
+    try { const s = store(); if (s) { if (n) s.setItem(PERSON, n); else s.removeItem(PERSON); } } catch (e) {}
+    return n;
+  }
   const setKey = (rid) => (rid.indexOf('set/') === 0 ? rid.slice(4) : '');
   const okSetting = (k, v) => !!FOLLOW[k] && (v === null || (typeof v === 'string' && FOLLOW[k](v)));
 
@@ -760,6 +770,26 @@
     return { on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }, offer, ask, stop, tick, onMsg, onHeld, state: () => ({ give: give ? { state: give.state, code: give.code, name: give.name || '' } : null, get: get ? { state: get.state, back: !!get.back } : null }) };
   }
 
+  // Files saved encrypted on this device (js/gifos-atrest.js): the identity's master key gives a device key and a
+  // signing key, so a sealed recording opens on every device that holds this identity. The keys are made here, from
+  // the master key, and only the derived keys are handed over.
+  let atRestMemo = { mk: null, p: null };
+  function atRestKeys() {
+    const sh = shadow(), A = GifOS.atRest;
+    if (!sh || !A) return Promise.resolve(null);
+    if (atRestMemo.mk !== sh.mk) {
+      const mk = sh.mk, id = sh.id;
+      atRestMemo = { mk, p: (async () => {
+        const seed = unb64(mk);
+        const dk = await A.deviceKey(seed, 'identity\x00' + id);
+        const k = await GifOS.ed.keysFromSeed(await A.signSeed(seed, 'identity\x00' + id));
+        return { keys: [dk], signer: { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by: 'identity', rank: 1 }, recovery: [] };
+      })().catch(() => null) };
+    }
+    return atRestMemo.p;
+  }
+  (GifOS.atRestSources = GifOS.atRestSources || []).push(atRestKeys);
+
   GifOS.identity = {
     SHADOW, DOC_PATH, CLEAR_PATH, CODE_LEN,
     useStore, collect, put, canon, mergeRecs,
@@ -771,6 +801,7 @@
     pack, look, open, sync, fileBytes, FILE_ID, FILE_NAME, MANIFEST,
     noteSaved, noteLater, nudge,
     newCode, tidyCode, showCode, codeKeys, copier, deviceName, bundle,
+    personName, setPersonName,
   };
   dropHostPw();   // the one-time cleanup: runs on every page that loads the identity (Home, meet, cast)
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.identity;
