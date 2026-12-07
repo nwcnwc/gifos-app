@@ -147,7 +147,7 @@
   // An add-on is its own subscription (its own id, key and license) whose PRESET is the defaults plus its own line items:
   // it gives a room nothing beyond the defaults, so it is never the plan a room or a door reads (meet-subs picks the plan
   // in use by line items), and heldRights adds its words to whatever else is held. grants: the words it adds (display).
-  const ADDONS = Object.freeze({ hostedBot: Object.freeze({ id: 'hostedBot', name: 'Hosted bot', cents: Object.freeze({ monthly: 300 }), price: usd(300), soon: true, grants: Object.freeze({ agentHost: 1 }), preset: g(FREE_LIMIT, false, false, 0, false, 1, 1) }) });
+  const ADDONS = Object.freeze({ hostedBot: Object.freeze({ id: 'hostedBot', name: 'Hosted bot', cents: Object.freeze({ monthly: 300 }), price: usd(300), soon: false, grants: Object.freeze({ agentHost: 1 }), preset: g(FREE_LIMIT, false, false, 0, false, 1, 1) }) });
   // Which surface sells which plan (Nathan 2026-11-13, 2026-11-25): Meet sells every plan but Streamer (Meet has no
   // My library to manage its storage in); the Broadcast app (the /cast skin of the meeting page) and the general plans
   // page (/subscription, the same PayPal web rail) sell every plan, Streamer and its storage included. The native

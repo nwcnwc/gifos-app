@@ -914,7 +914,8 @@
   // opts.from: the unfinished checkout this one continues (its row then says it was started again, and names this one).
   async function subscribe(tier, period, say, opts) {
     if (RAIL()) return subscribeInApp(tier, period, say || (() => {}));
-    const upgrade = await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
+    // opts.beside: an add-on, bought as its own subscription beside the plan in use (never an upgrade of it)
+    const upgrade = opts && opts.beside ? null : await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
     const seed = new Uint8Array(32); crypto.getRandomValues(seed);
     const k = await GifOS.ed.keysFromSeed(seed);
     const buyerKey = b64(k.pubRaw);

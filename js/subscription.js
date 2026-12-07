@@ -146,15 +146,19 @@
     });
     return b;
   }
-  function subscribeTo(id, period) {
-    return MS().subscribe(id, period, say).then(function (r) {
+  function subscribeTo(id, period, beside) {
+    return MS().subscribe(id, period, say, beside ? { beside: true } : undefined).then(function (r) {
       return r && r.licenseJson ? t('thanks') : r && r.status === 'APPROVAL_PENDING' ? SUB.TEXT.pending : t('notConfirmed');
     });
   }
 
   function paint() {
     // The license first (as Settings does): the page's boot may still be fetching it, and the held plan is read from it.
-    return MS().keepFresh().catch(function () {}).then(function () { return MS().credentialsNow(); }).catch(function () { return { sub: null, passes: [], now: { why: 'none' } }; }).then(function (c) {
+    // An add-on held here (its own subscription beside the plan): its row is marked held and offers no second one.
+    var addonsHeld = {};
+    return MS().keepFresh().catch(function () {}).then(function () { return MS().botCreds ? MS().botCreds().catch(function () { return []; }) : []; }).then(function (bc) {
+      if (bc && bc.length) addonsHeld.hostedBot = true;
+    }).then(function () { return MS().credentialsNow(); }).catch(function () { return { sub: null, passes: [], now: { why: 'none' } }; }).then(function (c) {
       var subTier = c.sub && c.sub.tier && SUB.TIERS[c.sub.tier] ? c.sub.tier : null;
       var from = subTier ? { tier: subTier, period: c.sub.period || 'monthly' } : null;
       // A cancelled plan is not replaced: a new plan is simply bought (it runs out by itself).
@@ -216,7 +220,7 @@
       };
       rows().forEach(function (r) {
         var list = lists[groupOf(r)];
-        var isHeld = r.id === subTier || r.id === passRow || (r.id === 'free' && !subTier && !passRow);
+        var isHeld = r.id === subTier || r.id === passRow || (r.id === 'free' && !subTier && !passRow) || (r.kind === 'addon' && !!addonsHeld[r.id]);
         var li = el('li', 'plan' + (isHeld ? ' held' : '') + (r.kind === 'addon' ? ' addon' : ''));
         li.dataset.plan = r.id;
         if (isHeld) li.setAttribute('aria-current', 'true');
@@ -260,6 +264,11 @@
             acts.appendChild(buyButton(label, function () { return subscribeTo(r.id, per); }, per === r.row.periods[r.row.periods.length - 1]));
           });
           if (!offered) acts.appendChild(el('span', 'quiet', included ? t('included') : t('notUpgrade')));
+        } else if (r.kind === 'addon' && !isHeld && !r.row.soon) {
+          // An add-on is bought on its own (its own subscription and key), beside whatever plan is held.
+          Object.keys(r.row.cents).forEach(function (per) {
+            acts.appendChild(buyButton(t('subscribe') + ': ' + t('perMonth', { price: r.row.price }), function () { return subscribeTo(r.id, per, true); }, true));
+          });
         } else if (r.kind === 'pass' && !isHeld) {
           acts.appendChild(buyButton(t('buyPass', { price: r.row.price }), function () {
             return MS().buyPass(say).then(function (x) { return x && x.passJson ? t('passThanks') : t('notConfirmed'); });
@@ -306,13 +315,13 @@
   }
   function whatOf(r) {
     if (r.kind === 'pass') return t('pass.name');
-    var name = r.tier && SUB.TIERS[r.tier] ? t(r.tier + '.name') : (r.tier || '?');
+    var name = r.tier && (SUB.TIERS[r.tier] || SUB.ADDONS[r.tier]) ? t(r.tier + '.name') : (r.tier || '?');
     return name + ' · ' + (r.period === 'yearly' ? t('txYearly') : r.period === 'monthly12' ? t('receipt.period.monthly12') : t('txMonthly'));
   }
   function amountOf(r) {
     if (r.price) return '$' + r.price + ' ' + (r.currency || 'USD');
     // No charge recorded here (a web plan): the catalog price for its period, said as the list price.
-    var row = r.kind === 'pass' ? SUB.PASS_PRESETS.pass4h : (r.tier && SUB.TIERS[r.tier]) || null;
+    var row = r.kind === 'pass' ? SUB.PASS_PRESETS.pass4h : (r.tier && (SUB.TIERS[r.tier] || SUB.ADDONS[r.tier])) || null;
     if (!row) return '';
     var p = r.kind === 'pass' ? row.price : r.period === 'yearly' ? row.priceYear : row.price;
     return p ? t('txListPrice', { price: p }) : '';
