@@ -491,7 +491,7 @@
   function make(host) {
     const listeners = [];
     let lastOffer = null;   // an offer (or my own card) read before anyone listened (the address's card is read at boot) is handed to the first listener
-    const emit = (ev) => { if ((ev.type === 'offer' || ev.type === 'own-card') && !listeners.length) lastOffer = ev; for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
+    const emit = (ev) => { if ((ev.type === 'offer' || ev.type === 'own-card' || ev.type === 'bad-card') && !listeners.length) lastOffer = ev; for (const f of listeners.slice()) { try { f(ev); } catch (e) {} } };
     const room = host.room(), v = String(host.v() || '').toLowerCase();
     const hosted = !!(room && v);
     // My identity's device-to-device copy (js/gifos-identity.js) rides this channel: every frame whose op starts with 'id'
@@ -842,7 +842,11 @@
       }
       for (const [pid, r] of Array.from(rings)) {
         const gone = !host.held(pid) && !host.isHere(pid);
-        if (gone || now - r.at >= (T().MYROOM_RING_MS || 0)) {
+        // The person who opened my invite is in this meeting with me (they sat down before I came): we are talking, so the
+        // ask is no ring that runs out. It stays until I answer it (Accept or Not now) or they leave.
+        const sitting = !!r.ask && !gone && !host.held(pid) && host.isHere(pid);
+        if (sitting !== !!r.here) { r.here = sitting; emit({ type: 'ask-here', pid, here: sitting }); }
+        if (gone || (!sitting && now - r.at >= (T().MYROOM_RING_MS || 0))) {
           endCall(r, 'missed'); rings.delete(pid);
           if (!r.ask) noteMissed(room, v, r.label, r.at);   // an invite not accepted asks again next time: no missed call
           if (!gone) sendSigned(pid, 'missed');
@@ -1376,7 +1380,8 @@
       // A card to a room this device holds the host key of is my own card (my invite, opened on this device or on another
       // device of mine that follows my identity): it is nobody's contact. Nothing is kept and nothing knocks; I am told.
       if (hostSecret(room, v)) { let inv = false; try { const t = parseToken(token); inv = !!(t && JSON.parse(t.c.sp).inv); } catch (e) {} emit({ type: 'own-card', inv }); return null; }
-      const f = await readCard(token, room, v); if (!f) return null;
+      const f = await readCard(token, room, v);
+      if (!f) { emit({ type: 'bad-card' }); return null; }   // cut short on the way, edited, or run out: said, never a silent plain visit
       if (f.inv) {   // an invite: kept as a pending contact (no question: opening it was the yes), with my asker key for it
         const known = viaInvite(f.id);
         if (known) { emit({ type: 'invite-known', name: known.name || f.from, room: known.room, v: known.v }); return f; }
@@ -1419,7 +1424,7 @@
       drop: (pid, w) => why(pid, w),
       identity: idCopy,
       people: () => host.people(), gaveTo: (pid) => given.has(pid), hostIds: () => host.hosts(), myName: () => String(host.myName() || ''),
-      state: () => ({ room, v, owner: !!host.owner(), mine: isMine(room, v), standby, live: !!(hosted && host.live()), whys: Array.from(whys), call: call ? Object.assign({}, call) : null, rings: Array.from(rings, ([pid, r]) => ({ pid, label: r.label, at: r.at, to: r.to || '', pair: !!r.pair, ask: !!r.ask, for: r.for || '', others: r.others || 0, live: !!r.live })), holdsCard: !!myCard(), priv: !!privFor(room, v), proved: Array.from(proved.keys()), pasks: Array.from(pasks.keys()), asking: Array.from(asking.values()), pendingGo: !!pendingGo, listening: listening(), listeners: Array.from(listeners2), bring: inviteVia ? { via: inviteVia, to: invite } : null, fresh: !!freshHint, tk: !!freshTk, rx: Object.assign({}, rx) }),
+      state: () => ({ room, v, owner: !!host.owner(), mine: isMine(room, v), standby, live: !!(hosted && host.live()), whys: Array.from(whys), call: call ? Object.assign({}, call) : null, rings: Array.from(rings, ([pid, r]) => ({ pid, label: r.label, at: r.at, to: r.to || '', pair: !!r.pair, ask: !!r.ask, here: !!r.here, for: r.for || '', others: r.others || 0, live: !!r.live })), holdsCard: !!myCard(), priv: !!privFor(room, v), proved: Array.from(proved.keys()), pasks: Array.from(pasks.keys()), asking: Array.from(asking.values()), pendingGo: !!pendingGo, listening: listening(), listeners: Array.from(listeners2), bring: inviteVia ? { via: inviteVia, to: invite } : null, fresh: !!freshHint, tk: !!freshTk, rx: Object.assign({}, rx) }),
     };
   }
 

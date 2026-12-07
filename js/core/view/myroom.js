@@ -219,7 +219,8 @@
             $('mr-ring-title').textContent = askTitle(r);
             $('mr-ring-note').textContent = askNote(r);
             $('mr-answer').textContent = 'Accept'; $('mr-decline').textContent = 'Not now';
-            show($('mr-ring'), true); ringStart();
+            show($('mr-ring'), true);
+            if (r.here) ringBrief(1); else ringStart();   // they are here with me: one chime, not a ring
             return;
           }
           $('mr-decline').textContent = 'Decline';
@@ -230,7 +231,7 @@
           $('mr-answer').textContent = where ? 'Join' : 'Answer';
           show($('mr-ring'), true);
           ringStart();
-        }
+        } else if (r.ask && r.here) ringStop();   // the invite's opener sat down with me while it rang: no more ringing
       } else if (ringing) { ringing = null; show($('mr-ring'), false); ringStop(); }
       // My personal room is my bell tower: calls ring here, and Answer goes to the call's own room.
       if (ownNote && !barShut) bar(ownNote, null, '', true);   // my own invite or card, opened here: said first, until closed
@@ -317,6 +318,7 @@
     else if (ev.type === 'swap-saved') { toast(ev.invite ? 'You’re connected with ' + ev.name + '. Our private room is in your Contacts.' : ev.name + ' is in your Contacts.'); return; }
     else if (ev.type === 'invite-known') { barShut = false; bar('You’re already connected with ' + (ev.name || 'them') + '.', () => { const to = { room: ev.room, v: ev.v }; try { root.sessionStorage.setItem('gifos_join_av', JSON.stringify({ v: 1, cam: false, mic: false, at: Date.now() })); root.sessionStorage.setItem('gifos_mr_mic', to.room + '.' + to.v); } catch (e) {} openRoom(to.room, to.v); }, 'Call', true); return; }
     else if (ev.type === 'inv-again') { toast(againWords(ev)); return; }
+    else if (ev.type === 'bad-card') { barShut = false; bar('This invite link is incomplete or has run out, so it can’t connect you. Ask the person who sent it for a new one (send the whole link).', null, '', true); return; }
     else if (ev.type === 'own-card') { barShut = false; ownNote = ev.inv ? 'This is your own invite link: send it to the person you’re inviting. When they open it, you’re asked to accept them.' : 'This is a card to your own room: give it to the person it is for.'; }
     else if (ev.type === 'swapping') { barShut = false; bar('Swapping cards with ' + (ev.name || 'them') + '…', null, '', true); return; }
     else if (ev.type === 'asking') { barShut = false; bar('Asking ' + (ev.name || 'them') + ' to your private room…', null, '', true); show($('mr-pick'), false); return; }
