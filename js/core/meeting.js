@@ -930,7 +930,10 @@
           // itself before it is woken again (a password change wakes it at once).
           st.at = Date.now(); st.pw = roomPw || '';
         }
-        if (rec.where === 'hosted') return;   // a pool box's seat is kept by its handle (watched above), with the password as it is now
+        if (rec.where === 'hosted') {   // a pool box's seat is kept by its handle (watched above); a new room password wakes it at once
+          if (hs && hs.key === key && (roomPw || '') !== st.pw) { st.pw = roomPw || ''; try { if (hs.handle.again) hs.handle.again(); } catch (e) {} }
+          return;
+        }
         const o = hostRecOrder();
         if (!o) return;
         const c = claim(o.tok, false);
@@ -953,6 +956,7 @@
           hosting: () => { const h = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!h && h.tok === tok; },
           onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
         };
+        st.pw = roomPw || '';
         if (typeof clog === 'function') clog('hostbot wake tok=' + tok + ' ep=' + pwEpoch + ' hosted');
         HB.summon(info).then((res) => {
           if (typeof clog === 'function') clog('hostbot summon ' + res.how);
