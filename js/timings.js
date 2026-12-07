@@ -49,6 +49,13 @@
     BLUR_REST_MAX_MS: 1000,   // ms
     BLUR_VIEW_MAX_FRAC: 0.0225,   // ratio
     BLUR_VIEW_MIN_FRAC: 0.009,   // ratio
+    BODYCAM_AUDIO_SEG_MS: 300000,   // ms
+    BODYCAM_CHUNK_MS: 1000,   // ms
+    BODYCAM_LOC_AGE_MS: 30000,   // ms
+    BODYCAM_LOC_WAIT_MS: 10000,   // ms
+    BODYCAM_PURGE_MS: 600000,   // ms
+    BODYCAM_SEG_MS: 60000,   // ms
+    BODYCAM_TICK_MS: 2000,   // ms
     BOT_THINK_MS: 60000,   // ms
     BUSY_DELAY_MS: 600,   // ms
     BYE_STRAY_MS: 800,   // ms

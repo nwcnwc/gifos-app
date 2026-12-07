@@ -1520,7 +1520,36 @@
         try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
       },
     };
-    const statusOf = new Map();  // peerId -> { muted, camOff, blur, scr }
+    const statusOf = new Map(),  // peerId -> { muted, camOff, blur, scr }
+      // BODYCAM MODE (js/meet-bodycam.js): the Core hands the bodycam policy what it records from and how its recording
+      // shows. The policy decides when (a trigger, a peer's rec turning on) and what it keeps; the meeting itself is
+      // unchanged. Attached lazily, once this seat is in a meeting: the policy file loads after the core.
+      bodycamCore = {
+        joined: () => !!mediaJoined,
+        room: () => LINK.room || '',
+        tracks: () => ({ video: (localStream && localStream.getVideoTracks()[0]) || null, audio: (localStream && localStream.getAudioTracks()[0]) || null }),
+        recOn: () => !!myStatus.rec,
+        // The recording chip is the consent: this seat's rec shows while either recorder runs (the meeting's or the bodycam's).
+        setRec(on) {
+          myStatus.rec = !!on || !!(__M.recRec && __M.recRec.state !== 'inactive');
+          try { updateTile('me'); broadcastStatus(); } catch (e) {}
+          try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+        },
+        // A van seat records the meeting it is in, with the meeting's own recorder (kept on the device, no picker).
+        meetingRec(on) {
+          if (on) return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true }));
+          try { if (__M.recRec && __M.recRec.state !== 'inactive') __M.recRec.stop(); } catch (e) {}
+          return Promise.resolve();
+        },
+        nameOf: (pid) => nameForPeer(pid),
+        log: (e) => { if (DEBUG_ON) { try { ((L) => { L.push(Object.assign({ bc: 1 }, e)); if (L.length > 400) L.shift(); })(window.__bodycamTrace || (window.__bodycamTrace = [])); } catch (x) {} } },
+      },
+      bodycamAttach = () => {
+        const B = GifOS.bodycam;
+        if (!B || B.__core === bodycamCore || !B.settings().on) return;
+        B.__core = bodycamCore;
+        B.attach(bodycamCore);
+      };
     // A seat's caption facts (cap, lang, trs) change what this page writes
     // down: the next 2 s tick re-syncs the captures (wspSync, ccMixSync).
     function noteStatusFlags(prev, next) {
@@ -10023,6 +10052,7 @@
       if (!cur && from !== myId) scheduleNewPeerBeat(); // the first status from a person I held none for: answer with my own beat, whatever path carried theirs
       else if (cur && from !== myId && st.rx - (cur.rx || 0) > 30000 && !(typeof saidGone === 'object' && saidGone && saidGone.has(from)) && !(typeof bannedSeat === 'object' && bannedSeat && bannedSeat.has(from))) scheduleNewPeerBeat(); // 30 s: past a pocketed phone's 12-16 s beat; never for a member that said goodbye or was banned
       statusOf.set(from, st);
+      if (from !== myId && GifOS.bodycam) { try { bodycamAttach(); GifOS.bodycam.peerStatus(from, cur, st); } catch (e) {} } // a peer's rec turning on is a bodycam trigger
       if (DEBUG_ON && window.__capTrace && DLOG && DLOG.capPeerMoved && DLOG.capPeerMoved(cur, st)) { try { DLOG.capPush(window.__capTrace, DLOG.capPeerRec(from, st)); } catch (e) {} }
       if (DEBUG_ON && (!cur || !!cur.bcend !== !!st.bcend || !!cur.bce !== !!st.bce || !!cur.rec !== !!st.rec || !!cur.stg !== !!st.stg)) { try { ((L) => { L.push({ t: Date.now(), ev: 'st', from: String(from).slice(0, 8), bcend: st.bcend || 0, bce: st.bce || 0, rec: !!st.rec, stg: st.stg || 0, cam: !st.camOff }); if (L.length > 400) L.shift(); })(window.__bcTrace = window.__bcTrace || []); } catch (e) {} }
       try { noteBcEnd(st); } catch (e) {} // a viewer keeps the host's ended word past its seat
@@ -11444,6 +11474,7 @@
       // is, so the host's Admit, or the ticket my Answer gave it (js/meet-myroom.js 'tk'), lets it in. Nothing else does.
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
+      if (mediaJoined && GifOS.bodycam) { try { bodycamAttach(); } catch (e) {} }
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
       // SUB.9.3 (held() above): a seat of another room that speaks first-hand no more keeps no tile of its own either (the fold shows that room); its tile is back when it is my pipe's end again
       try { const hid = held.apart || (held.apart = new Set()); for (const [pid, r] of memberRows) { if (r.why !== 'named' || !(r.door >= 0)) continue; const q = peers.get(pid); if (!q) continue; const apart = !q.connected && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); if (apart && !hid.has(pid)) { hid.add(pid); if (hid.size > 64) hid.delete(hid.values().next().value); doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (!apart && hid.has(pid) && q.connected) { hid.delete(pid); restoreDoorTile(q); } } } catch (e) {}
@@ -23494,6 +23525,7 @@
       if (!bcSeeding && bcSeedOnLeave()) return endServiceKeepSeat();
       leftBehind = Math.max(0, headCount() - 1);
       try { if (window.GifOS && GifOS.meetSubs) GifOS.meetSubs.leaveMeeting(); } catch (e) {}   // this meeting stops renewing its subscription ticket
+      try { if (GifOS.bodycam && GifOS.bodycam.__core === bodycamCore) { GifOS.bodycam.__core = null; GifOS.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
       const flushing = stopLocalCapture();
       sendMeshLeave();
       try { if (typeof stopRoomClocks === 'function') stopRoomClocks(); } catch (e) {}
