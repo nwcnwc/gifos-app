@@ -717,6 +717,15 @@
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
     let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
     let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0, lookEnd = 0;
+    // ONE FIRST LANE FOR ALL PICTURES: the first model's share of one processor (fduty) is the page's, not each picture's. After
+    // every first-model job (a look or a burst) the lane rests cost * (1 / fduty - 1), and a look that is only routine (a picture
+    // due for its regular look, one that changed, the longest unlooked) waits for it. What never waits: a new picture and a picture
+    // never looked at or unlooked for the longest idle gap (XV_GAP_MAX_PHONE_MS on a phone): they spend the lane; a suspect, a trip,
+    // a recent hit and a confirm: they keep their own pace (a picture that stays suspect cannot take the others' looks), outside
+    // the lane. Only a first model's cost is charged (a look that went on to the deeper models pays those from fullReadyAt).
+    // Kept per picture, the share grew with the
+    // pictures: a phone in a three-person meeting (its own camera and two others) spent about four times its share.
+    let laneFreeAt = 0, laneSkipped = false;   // laneSkipped: the last pick left a routine look for the lane's rest
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -1087,6 +1096,7 @@
       const t = now();
       let best = null, bk = Infinity, bc = Infinity;
       const cb = -1;
+      laneSkipped = false;
       const due = Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
       for (const src of a) {
         const el = elOf(src);
@@ -1097,6 +1107,9 @@
         if (r.confirm && r.sus && !r.tripped && now() >= confirmDue(r) && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
+        const overdue = !r.at || t - r.at >= (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);   // never looked at, or unlooked for the longest gap
+        const urgent = (r.pend && !r.sus && !r.tripped) || hot || overdue;
+        if (!urgent && t < laneFreeAt) { laneSkipped = true; continue; }   // a routine look waits for the lane's rest
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
         // held back as new (no blur while it waits), never chased by a change burst, and looked at no more often than the loop's
         // longest regular gap, unless it is hot (a suspect or a trip, which needs its looks to decide or lift).
@@ -1127,10 +1140,11 @@
           if (!eng) { const e1 = await bounded(open()); if (g !== gen) return; eng = e1; err = ''; engAt = now(); busyAt = engAt; }
           if (!preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           const p = pick(a);
+          const j0 = now(), hotJob = !!p && (p.r.sus || p.r.tripped || p.r.hotUntil > j0);   // a hot look keeps its own pace, outside the lane
           if (p && p.job === 'confirm') await bounded(confirmJob(p.src, p.el, p.r));
-          else if (p && p.job === 'burst') await bounded(burstJob(p.src, p.el, p.r));
+          else if (p && p.job === 'burst') { await bounded(burstJob(p.src, p.el, p.r)); if (stopped || g !== gen) return; if (!hotJob) laneRest(now() - j0); }
           else if (p) {
-            p.r.at = now();
+            p.r.at = now(); p.r.changed = false;   // this look sees the picture as it is now: a change before it is looked at
             const e = eng;
             const res = await bounded(e.frame(p.el, (v) => {
               // One first look over the suspect line trips at once (a miss is far worse than a short false blur).
@@ -1140,6 +1154,7 @@
             if (stopped || g !== gen) return;
             frames++;
             const deeper = res.s.length > 1;
+            if (!hotJob) laneRest(deeper ? (avgF || res.ms) : now() - j0);
             if (deeper) { avg = avg ? avg * 0.8 + res.ms * 0.2 : res.ms; fullReadyAt = now() + Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_GAP_MIN_MS, res.ms / duty)); }
             else avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms;
             feed(p.src.id, p.r, res, 'chain');
@@ -1147,9 +1162,12 @@
           abandon = null;
           if (p && !stopped) { able(''); fails = 0; }   // a look worked: this device can check
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
-          // A suspect or a held-back picture: look again soon whatever the duty limit says.
-          for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.changed || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
-          // A still borderline picture's confirm comes when it is due, not at the next look's turn (XVFAST).
+          // A suspect or a held-back picture: look again soon whatever the duty limit says. A routine look the lane held back: as
+          // soon as the lane has rested.
+          for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
+          if (laneSkipped) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, laneFreeAt - now()));
+          for (const r of recs.values()) if (r.at) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, r.at + (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS) - now()));   // wake for the next overdue picture
+          // A still borderline picture's confirm comes when it is due, not at the next look's turn (XVFAST). Applied last.
           if (confirmable()) for (const src of a) { const r = recs.get(src.id); if (r && r.confirm && r.sus && !r.tripped && fastReady(r) && ready(elOf(src))) wait = Math.min(wait, Math.max(0, confirmDue(r) - now())); }   // only what pick can take
         }
       } catch (e) {
@@ -1179,6 +1197,8 @@
       gap = wait;
       if (!stopped) timer = setTimeout(tick, wait);
     }
+    // The lane's rest after a first-model job of this cost (ms): the cost at the lane's share.
+    function laneRest(cost) { laneFreeAt = now() + cost * (1 / fduty - 1); }
     // poke(): something changed (a picture started being shown clear): look now rather than at the end of the gap.
     function poke() { if (stopped || busy || !timer || !(gap > T.XV_FIRST_GAP_MIN_MS)) return; clearTimeout(timer); timer = setTimeout(tick); }
     // PRELOAD (XVLAZY): nothing loads when the loop starts. The first picture there is to check opens the check (that picture
