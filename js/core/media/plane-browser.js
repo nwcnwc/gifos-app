@@ -749,7 +749,16 @@
       // correct, smooth path on iOS/Safari) — and ALSO on the worker metronome,
       // which keeps ticking when the tab is hidden and main-thread timers are
       // clamped (a backgrounded phone used to broadcast a near-frozen blur).
-      const onFrame = () => { if (pipe.dead) return; pipe.rvfcN = (pipe.rvfcN || 0) + 1; paint(); if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame); };
+      // THE FRAME DRIVER NEVER DIES OF A PAINT (XVSTUCK 2026-12-06: a phone's room saw one blurred picture, frozen, until the
+      // camera went off and on). The next frame callback is asked for BEFORE the paint, and a paint that throws is caught:
+      // a throw used to skip the re-request, and while the tab is shown nothing else paints, so the room kept the last frame.
+      const safePaint = () => {
+        try { paint(); } catch (e) {
+          pipe.throws = (pipe.throws || 0) + 1;
+          if (pipe.throws === 1 || pipe.throws % 100 === 0) { try { (0, /*()*/__C.clog)('blurpipe paint threw x' + pipe.throws + ': ' + String((e && e.message) || e).slice(0, 80)); } catch (x) {} }
+        }
+      };
+      const onFrame = () => { if (pipe.dead) return; pipe.rvfcN = (pipe.rvfcN || 0) + 1; if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame); safePaint(); };
       // The source never stays paused. Chrome pauses every playing <video>
       // when it resumes a tab it froze in the background (a phone after an
       // app switch). A paused source brings no frame callbacks, and while the
@@ -791,7 +800,7 @@
       // A still screen (a slide, a document) brings rVFC no new frames, so the
       // metronome keeps painting a shared screen whatever the tab state.
       const rvfcDrives = !!src.requestVideoFrameCallback && !pipe.screen;
-      const tick = () => { if (!pipe.dead) { pipe.metroN = (pipe.metroN || 0) + 1; paint(); } };
+      const tick = () => { if (!pipe.dead) { pipe.metroN = (pipe.metroN || 0) + 1; safePaint(); } };
       let metroOff = null;
       const syncMetro = () => {
         if (pipe.dead) return;
@@ -821,7 +830,20 @@
         if (src.requestVideoFrameCallback) pipe.rvfc = src.requestVideoFrameCallback(onFrame);
         return true;
       };
-      paint();
+      // The pipe's watchdog (blurPipeWatch) starts the frame driver again: the source playing, one frame callback asked for.
+      // It paints nothing itself, so a camera that brings no frames still reads as stopped.
+      pipe.kick = () => {
+        if (pipe.dead) return;
+        keepPlaying();
+        if (src.requestVideoFrameCallback) {
+          if (pipe.rvfc && src.cancelVideoFrameCallback) { try { src.cancelVideoFrameCallback(pipe.rvfc); } catch (e) {} }
+          pipe.rvfc = src.requestVideoFrameCallback(onFrame);
+        }
+      };
+      // A canvas whose context the browser lost (its GPU process went down under memory pressure) draws nothing and ships
+      // nothing while every paint "works": the watchdog builds a new pipe at once.
+      canvas.addEventListener('contextlost', () => { if (!pipe.dead) { pipe.lost = true; try { (0, /*()*/__C.clog)('blurpipe context lost'); } catch (e) {} } });
+      safePaint();
       return pipe.track;
     }
     // CAMERA OFF SENDS NO VIDEO. A seat whose camera is off is a card: every viewer draws it itself, the person's
@@ -1754,6 +1776,42 @@
           if (!shade) revives = 0;
         }
       }, 1000);
+      // THE OUTGOING PICTURE NEVER STAYS FROZEN (XVSTUCK 2026-12-06: a room saw one still, blurred picture of a person until they
+      // turned their camera off and on). While the page is shown and the camera is on and bringing frames (live, not muted: a
+      // muted camera is blackCamWatch's), the blur canvas that IS my outgoing camera must keep painting. With no new frame for
+      // BLUR_PIPE_STALL_MS the watchdog acts, one step each time the stall lasts that long again: (1) start the frame driver
+      // again, (2) build a new pipe (what turning the camera off and on did), (3) grab the camera again. A lost canvas
+      // context goes straight to (2). Three such episodes in a row without a painting pipe in between, then it leaves the
+      // camera alone (a camera that will not come back is the fail line's, not a loop's).
+      function blurPipeWatch() {
+        let last = -1, lastAt = 0, step = 0, lastPipe = null, episodes = 0, ours = false;   // ours: the pipe changed by this watch's own rebuild (the episode goes on)
+        const STALL = GifOS.timings.BLUR_PIPE_STALL_MS;
+        const rebuild = (why) => {
+          try { (0, /*()*/__C.clog)('blurpipe ' + why + ': new pipe'); } catch (e) {}
+          try { if (!window.__pipeWatchLog) window.__pipeWatchLog = []; window.__pipeWatchLog.push({ t: Date.now(), why }); if (window.__pipeWatchLog.length > 20) window.__pipeWatchLog.shift(); } catch (e) {}
+          ours = true; stopBlurPipe(); refreshOutbound();
+        };
+        setInterval(() => {
+          const pipe = blurPipe;
+          if (!pipe || pipe.dead || pipe.screen || pipe.tc || document.hidden || !__C.localStream || __C.myStatus.camOff || camGrabbing) { last = -1; step = 0; return; }
+          if (pipe.lost) { pipe.lost = false; last = -1; rebuild('context lost'); return; }
+          const t = Date.now(), n = pipe.painted | 0;
+          if (pipe !== lastPipe) { lastPipe = pipe; last = n; lastAt = t; if (!ours) step = 0; ours = false; return; }
+          if (n !== last) {
+            if (step) { episodes = 0; try { (0, /*()*/__C.clog)('blurpipe painting again after step ' + step); } catch (e) {} }
+            last = n; lastAt = t; step = 0; return;
+          }
+          const st = pipe.srcTrack;
+          if (!st || st.readyState !== 'live' || st.muted) { lastAt = t; return; }   // nothing to paint from: the camera's own watch
+          if (t - lastAt < STALL || episodes >= 3) return;
+          lastAt = t; step++;
+          try { if (!window.__pipeWatchLog) window.__pipeWatchLog = []; window.__pipeWatchLog.push({ t, why: 'stall step ' + step }); } catch (e) {}
+          if (step === 1) { try { (0, /*()*/__C.clog)('blurpipe stalled ' + STALL + 'ms: frame driver restarted'); } catch (e) {} if (pipe.kick) pipe.kick(); }
+          else if (step === 2) rebuild('stalled');
+          else { episodes++; step = 0; ours = true; regrabCamera('blackCamWatch:pipe-stall'); }
+        }, GifOS.timings.BLUR_REST_MAX_MS);   // sampled once per the governor's longest rest
+      }
+      blurPipeWatch();
     })();
     yield 1610;
     // devicechange also fires for a camera plug and for the label refresh
