@@ -7,12 +7,12 @@
       "headline": "Shorter invite links, and a blurred camera that never gets stuck",
       "features": [
         "Invite links are about a third as long, so they are easy to text and scan.",
-        "Invites show your name as your contacts know it, not your device's name.",
         "Recordings and transcripts can be saved encrypted on your device."
       ],
       "fixes": [
         "The video safety check and the blurred camera no longer get stuck on a frozen picture.",
         "GifOS TV pictures on the Home Screen load with fewer requests.",
+        "A Doorbell ring names who is calling, not the room being called.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
     },
