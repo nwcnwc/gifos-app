@@ -10,6 +10,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
 
   // The words of Help live in i18n/<locale>/help.json. The English given here is
   // what a page without the catalog loader (or before the catalog lands) shows.
@@ -280,7 +281,7 @@
     if (app) lines.push('**App:** ' + app + (ver ? ' ' + ver : '') + (ctx.appId && mdText(ctx.appId).toLowerCase() !== app.toLowerCase() ? ' (`' + mdText(ctx.appId) + '`)' : ''));
     if (slug) {
       lines.push('**Source:** ' + APP_TREE + slug);
-      lines.push('**Store:** https://gifos.app/store/' + slug);
+      lines.push('**Store:** ' + siteEnv().origin + '/store/' + slug);
     }
     const from = mdText(ctx.from);
     if (from) lines.push('**From:** ' + from);

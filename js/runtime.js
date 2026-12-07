@@ -20,6 +20,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const gif = GifOS.gif;
   const store = GifOS.store;
@@ -452,7 +453,7 @@
   // else (local dev, custom relays). page 'meet' or legacy 'video' formats /meet#room=<sid> here; run.html builds the real meeting link itself.
   function buildJoinUrl(page, sid, lsec, relay) {
     const meet = page === 'video' || page === 'meet'; // 'video' kept as a legacy alias
-    const onProd = /(^|\.)gifos\.app$/.test(location.hostname) && relay === root.GIFOS_RELAY;
+    const onProd = siteEnv().onSite(location.hostname) && relay === root.GIFOS_RELAY;
     const L = GifOS.link;   // the one link grammar (js/core/link.js)
     if (meet) {
       return onProd ? location.origin + '/meet#' + L.hash({ room: sid })
@@ -1744,8 +1745,8 @@
   function canonHost(h) { return String(h == null ? '' : h).toLowerCase().replace(/\.+$/, ''); }
   function firstPartyHost(host) {
     host = canonHost(host);
-    // gifos.app and *.gifos.app (relay/mirrors) are always off-limits.
-    if (host === 'gifos.app' || host.endsWith('.gifos.app')) return true;
+    // This site's host and its subdomains (relay/mirrors; GifOS.env.host) are always off-limits.
+    if (siteEnv().onSite(host)) return true;
     // Custom deployments can protect their own sibling services by setting
     // window.GIFOS_FIRST_PARTY = ['example.com', ...] — each entry blocks that
     // host and its subdomains (mirrors the relay's configurable ALLOWED_ORIGINS).
@@ -1827,7 +1828,7 @@
     // — so it can't turn the bridge into an exfiltration channel; the operator can
     // override the base once via window.GIFOS_CORS_PROXY on a self-hosted copy.
     // The host allow-list above still gates WHICH sites the app may reach.
-    const viaProxy = !!d.proxy;
+    const viaProxy = !!d.proxy && !!(root.GIFOS_CORS_PROXY || API_PROXY_DEFAULT);   // no shared proxy on this site (GifOS.env.corsProxy empty): fetch directly
     const headers = Object.assign({}, d.headers);
     // Proxied requests all share ONE URL (the proxy origin) with the real target
     // in the x-gifos-target header, so the browser's HTTP cache — which keys on
@@ -3667,7 +3668,7 @@
   // send it anywhere but that API's own origin, so a key can never be leaked to
   // an app or redirected to another host.
   const API_KEY = 'gifos_api_config';
-  const API_PROXY_DEFAULT = 'https://cors-proxy.gifos.app';
+  const API_PROXY_DEFAULT = siteEnv().corsProxy;
   function apiConfig() { try { return JSON.parse(root.localStorage.getItem(API_KEY) || '{}') || {}; } catch (e) { return {}; } }
 
   /*

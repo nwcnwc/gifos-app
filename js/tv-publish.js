@@ -49,10 +49,12 @@
  */
 (function (root) {
   'use strict';
+  var siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   var GifOS = root.GifOS = root.GifOS || {};
   if (GifOS.tvPublish) return;
 
-  var API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
+  var API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
+  if (!API) return;   // no TV directory on this site (GifOS.env.tv empty): no GifOS.tvPublish, so no Publish button
   // The on-device picture check (js/gifos-explicit.js) sits beside this file; it is loaded only when a host first picks
   // a thumbnail, so a page that never publishes never loads it.
   var HERE = (function () { try { var s = root.document.currentScript; if (s && s.src) return s.src.replace(/[^/]*$/, ''); } catch (e) {} return '/js/'; })();
@@ -166,7 +168,10 @@
     }).catch(function (e) { onAirFor = ''; return { ok: false, error: String(e && e.message || e) }; });
   }
   function keepAlive() {
-    keepTimer = 0;
+    // One keep-alive at a time: nothing is due until its answer schedules the next one, so a paint while it is in
+    // flight (tick) or a held-back timer firing late sends no second one.
+    if (keepTimer) clearTimeout(keepTimer);
+    keepTimer = 0; keepDue = 0;
     if (!ctx || !listed() || !ctx.inMeeting() || !ctx.admin()) { if (onAirFor) sendOff(false); return; }
     askCount().then(function () { return ctx.sign('tvkeep', { k: kindNow() }); }).then(function (w) { return postAir(w, false); }).then(function (j) {
       if (j.ok) { schedule(j.next); return signOff(); }

@@ -12,16 +12,16 @@
  * For local testing you can override without editing this file:
  *   localStorage.setItem('gifos_relay', 'ws://127.0.0.1:8790');
  */
-window.GIFOS_RELAY = 'wss://relay.gifos.app';
+window.GIFOS_RELAY = window.GifOS.env.relay;   // js/site-env.js: this site's relay
 
-// WHICH STORED ADDRESS COUNTS. On gifos.app the address in gifos_relay counts
+// WHICH STORED ADDRESS COUNTS. On this site's own host (GifOS.env.host and its subdomains) the address in gifos_relay counts
 // only when Settings → Your own connection wrote it: Settings writes the same
 // address to gifos_relay_chosen, and nothing else does. An address left there
 // by a test harness or an older page is ignored, so a dead one can never hold
 // a join at the door. A local test site (any other host) reads gifos_relay as
 // before. ?relay= in the page's own link is read by the page and wins over both.
 window.GIFOS_relayProd = function (host) {
-  try { return /(^|\.)gifos\.app$/i.test(String(host == null ? window.location.hostname : host)); } catch (e) { return false; }
+  try { return window.GifOS.env.onSite(host == null ? window.location.hostname : host); } catch (e) { return false; }
 };
 window.GIFOS_storedRelay = function () {
   try {

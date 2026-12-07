@@ -6565,12 +6565,20 @@
     yield 1713;
     helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.style.display = 'none'; };
     document.getElementById('who-dl').onclick = async () => {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'people') : null;   // CARE: only roles that save
+      if (careNo) return (0, /*()*/__C.setStatus)(careNo);
       try { await (0, /*()*/__C.whoObserve)(); } catch (e) {}
       const stamp = new Date().toISOString();
-      const blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
+      let blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
+      let name = 'gifos-meeting-' + __C.model.room.room() + '-' + stamp.replace(/[:.]/g, '-') + '.txt';
+      // The list of who was here is saved encrypted too when encrypted saving is on (js/gifos-atrest.js).
+      if (GifOS.atRest) {
+        try { const f = await GifOS.atRest.forDownload(blob, name, 'attendance'); blob = f.blob; name = f.name; }
+        catch (e) { (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The list was not saved.'); return; }
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'gifos-meeting-' + __C.model.room.room() + '-' + stamp.replace(/[:.]/g, '-') + '.txt';
+      a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
@@ -7756,6 +7764,8 @@
       const dl = e.target.dataset.dl, del = e.target.dataset.del;
       if (dl) {
         const f = __C.model.room.files().get(dl); if (!f || !f.bytes) return;
+        const careNo = GifOS.care ? GifOS.care.allow('export', 'file') : null;   // CARE: only roles that save
+        if (careNo) return (0, /*()*/__C.setStatus)(careNo);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
         a.download = f.name; a.click();
@@ -8623,6 +8633,55 @@
         const s = (0, /*()*/__C.dlogStoreGet)(); if (s) { try { await s.clear(); } catch (e) {} }
         paintDebugLog();
       });
+      // ---- Settings > Saved files: encrypted saving. js/gifos-atrest.js holds the keys and the format; this paints the
+      // group, the switch and hands picked files over. A seal an organization's credential requires keeps the switch on.
+      const AR = GifOS.atRest, bots = document.getElementById('set-g-bots');
+      if (AR && bots && !document.getElementById('set-g-files')) {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const grp = document.createElement('section');
+        grp.className = 'set-group'; grp.id = 'set-g-files';
+        grp.innerHTML = '<h4></h4><div class="set-row set-wide" data-scope="device"><label class="rec-opt"><input type="checkbox" id="atrest-on" role="switch"><span><b></b><small></small></span></label><p class="set-help" id="atrest-state" role="status"></p></div>'
+          + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p></div></div>';
+        const dev = ' <small class="set-scope">' + (0, /*()*/__C.esc)(T('setScopeDevice', 'This device only')) + '</small>';
+        grp.querySelector('h4').textContent = T('setGroupFiles', 'Saved files');
+        grp.querySelector('label b').innerHTML = (0, /*()*/__C.esc)(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
+        grp.querySelector('label > span > small').textContent = T('setAtRestHelp', 'Recordings, transcripts, screenshot zips and the list of who was here are saved as encrypted .gifosseal files. A file browser, a backup or anyone who finds the file sees only scrambled bytes. They open here, on a device that holds your Me & My Contacts or your plan or pass file. Keep a copy of that file: without it these files cannot be opened.');
+        grp.querySelector('.atr-open').innerHTML = (0, /*()*/__C.esc)(T('setAtRestOpen', 'Open an encrypted file')) + dev;
+        grp.querySelector('.atr-keyl').textContent = T('setAtRestKey', 'Organization recovery key (for your organization\u2019s records officer):');
+        grp.querySelector('#atrest-file').setAttribute('aria-label', T('setAtRestOpen', 'Open an encrypted file'));
+        grp.querySelector('#atrest-key').setAttribute('aria-label', T('setAtRestKeyAl', 'Organization recovery key'));
+        bots.parentNode.insertBefore(grp, bots);
+        const sw = grp.querySelector('#atrest-on'), st = grp.querySelector('#atrest-state');
+        const pick = grp.querySelector('#atrest-file'), keyPick = grp.querySelector('#atrest-key'), ost = grp.querySelector('#atrest-open-state');
+        const paint = () => AR.wanted().then((w) => {
+          sw.checked = w.on; sw.disabled = w.required;
+          st.textContent = w.required ? T('setAtRestReq', 'Required by your organization: files are encrypted, and your organization\u2019s recovery key can also open them.')
+            : w.on ? T('setAtRestOn', 'On: recordings, transcripts and screenshot zips are saved encrypted.') : '';
+        }).catch(() => {});
+        paint();
+        const sb = document.getElementById('setbtn'); if (sb) sb.addEventListener('click', paint);
+        sw.addEventListener('change', () => { AR.choose(sw.checked); setTimeout(paint, 60); });
+        let recoveryFile = null;
+        const openPicked = async (file) => {
+          if (!file) return;
+          ost.textContent = T('setAtRestOpening', 'Opening…');
+          try {
+            const o = await AR.open(file, recoveryFile ? { recoveryKey: recoveryFile } : {});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(o.blob); a.download = o.name; a.style.display = 'none';
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 60000);
+            ost.textContent = T('setAtRestOpened', 'Opened and saved as {name}. That copy is not encrypted.').split('{name}').join(o.name) + (o.signer ? ' ' + T('setAtRestSigned', 'Its signature checks out.') : '');
+          } catch (e) { ost.textContent = e && e.message ? e.message : T('setAtRestFail', 'This file could not be opened.'); }
+          recoveryFile = null;
+        };
+        pick.addEventListener('change', () => { const f = pick.files && pick.files[0]; pick.value = ''; openPicked(f); });
+        // Break-glass: the organization's recovery key file first, then the sealed file. Only js/gifos-atrest.js reads it.
+        keyPick.addEventListener('change', () => {
+          recoveryFile = (keyPick.files && keyPick.files[0]) || null; keyPick.value = '';
+          if (recoveryFile) { ost.textContent = T('setAtRestPickFile', 'Now pick the encrypted file.'); pick.click(); }
+        });
+      }
     }
     const setModal = document.getElementById('set-modal');
     document.getElementById('setbtn').onclick = () => {
@@ -8935,7 +8994,7 @@
       if (blocked) t = '⚠ ' + blocked;
       else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + (0, /*()*/__C.uiText)('setCcLocalReady', 'Ready. The speech model is on this phone.');
       else if (__C.model.chat.ccLocal().state === 'loading') t = __C.model.chat.ccLocal().cached ? (0, /*()*/__C.uiText)('setCcLocalStarting', 'Starting the speech model…') : (0, /*()*/__C.uiText)('setCcLocalLoading', 'Downloading the speech model: {pct}% of {mb} MB, once.').replace('{pct}', String(__C.model.chat.ccLocal().total ? Math.floor(100 * __C.model.chat.ccLocal().loaded / __C.model.chat.ccLocal().total) : 0)).replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total)));
-      else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from gifos.app the first time your microphone is on, and stays on this phone.');
+      else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
       if (el.textContent !== t) el.textContent = t;
     }
     yield 2802;
@@ -8996,7 +9055,7 @@
       }
       // A failed install offers Retry on the status line above; one button, not two.
       const failed = !__M.whisperInstalling && !!__M.wspInst.err;
-      state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from gifos.app the first time captions run, and stays on this device.')
+      state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
         + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (__M.whisperInstalling ? ' disabled' : '') + '>' + (0, /*()*/__C.uiText)('setCcInstall', 'Install it now') + '</button> ')
         + '<span id="ccwhisper-prog">' + (__M.whisperInstalling ? (0, /*()*/__C.esc)(__M.wspInst.note) : '') + '</span> <a href="/store#app=' + __M.WHISPER_APP_ID + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + (0, /*()*/__C.uiText)('setCcStore', 'or from the App Store') + '</a>';
       const ib = document.getElementById('ccwhisper-install');
@@ -9207,11 +9266,16 @@
     const ccDockBtn = document.getElementById('ccdock');
     yield 2886;
     // The same download the embed's Transcript panel runs (js/core/view/kit.js trDownload).
-    document.getElementById('trdl').onclick = () => GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho);
+    document.getElementById('trdl').onclick = () => {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'transcript') : null;   // CARE: only roles that save
+      if (careNo) return (0, /*()*/__C.setStatus)(careNo);
+      return GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
+    };
     yield 2891;
     const recBtn = document.getElementById('recbtn');
     yield 2905;
     function showRecReplay(saved) {
+      try { if (GifOS.care) GifOS.care.note('view', { what: 'recording' }); } catch (e) {}   // CARE: a recording looked at, for the audit log
       const old = document.getElementById('rec-replay');
       if (old) old.remove();
       const already = !!(saved && saved.saved);
@@ -11422,7 +11486,7 @@
       const noun = 'broadcast';
       const name = String(__C.model.room.LINK().room || '').trim();
       const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GifOS//Broadcast//EN', 'BEGIN:VEVENT',
-        'UID:' + at + '-' + name.replace(/[^a-z0-9]/gi, '') + '@gifos.app', 'DTSTAMP:' + stamp(Date.now()),
+        'UID:' + at + '-' + name.replace(/[^a-z0-9]/gi, '') + '@' + GifOS.env.host, 'DTSTAMP:' + stamp(Date.now()),
         'DTSTART:' + stamp(at), 'DTEND:' + stamp(at + 90 * 60000),
         'SUMMARY:' + esc((name ? name + ' · ' : '') + 'live ' + noun),
         'DESCRIPTION:' + esc('Watch here: ' + link), 'URL:' + link,

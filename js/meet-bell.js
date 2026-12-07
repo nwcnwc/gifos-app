@@ -27,9 +27,10 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = root.GifOS = root.GifOS || {};
   const KEY = { me: 'gifos_bell', handles: 'gifos_bell_handles', held: 'gifos_bell_held' };
-  const BASE = () => String(root.GIFOS_BELL_URL || 'https://bell.gifos.app');
+  const BASE = () => String(root.GIFOS_BELL_URL || siteEnv().bell);
   const T = () => GifOS.timings || {};
   const net = () => GifOS.net;
   const MR = () => GifOS.meetMyRoom;

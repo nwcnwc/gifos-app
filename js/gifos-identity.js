@@ -760,6 +760,26 @@
     return { on: (f) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }, offer, ask, stop, tick, onMsg, onHeld, state: () => ({ give: give ? { state: give.state, code: give.code, name: give.name || '' } : null, get: get ? { state: get.state, back: !!get.back } : null }) };
   }
 
+  // Files saved encrypted on this device (js/gifos-atrest.js): the identity's master key gives a device key and a
+  // signing key, so a sealed recording opens on every device that holds this identity. The keys are made here, from
+  // the master key, and only the derived keys are handed over.
+  let atRestMemo = { mk: null, p: null };
+  function atRestKeys() {
+    const sh = shadow(), A = GifOS.atRest;
+    if (!sh || !A) return Promise.resolve(null);
+    if (atRestMemo.mk !== sh.mk) {
+      const mk = sh.mk, id = sh.id;
+      atRestMemo = { mk, p: (async () => {
+        const seed = unb64(mk);
+        const dk = await A.deviceKey(seed, 'identity\x00' + id);
+        const k = await GifOS.ed.keysFromSeed(await A.signSeed(seed, 'identity\x00' + id));
+        return { keys: [dk], signer: { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by: 'identity', rank: 1 }, recovery: [] };
+      })().catch(() => null) };
+    }
+    return atRestMemo.p;
+  }
+  (GifOS.atRestSources = GifOS.atRestSources || []).push(atRestKeys);
+
   GifOS.identity = {
     SHADOW, DOC_PATH, CLEAR_PATH, CODE_LEN,
     useStore, collect, put, canon, mergeRecs,
