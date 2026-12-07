@@ -13,5 +13,8 @@
   "install.signer.author": "его автором",
   "install.progress.start": "Загрузка «{name}»…",
   "install.progress.bytes": "Загрузка «{name}»… {got} из {total} МБ",
-  "install.progress.checking": "Проверка «{name}»…"
+  "install.progress.checking": "Проверка «{name}»…",
+  "install.error.notOffered": "Этот сайт не предлагает {slug}.",
+  "install.error.notPinned": "Этот сайт закрепляет {slug} за другой сборкой, чем в магазине. Ничего не установлено.",
+  "install.error.unsignedHere": "Этот сайт устанавливает только приложения, подписанные {signers}."
 }

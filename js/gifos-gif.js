@@ -1164,7 +1164,8 @@
   // opened a release build's frozen store, after the host's 308.
   // 'rooms' = the Rooms app (rooms.html): the device's room keys and contacts live in this origin's storage, which a
   // sandboxed app never reads.
-  const SYSTEM_PAGES = { meet: 'meet.html', video: 'meet.html', broadcast: 'cast.html', store: '/store', rooms: 'rooms.html' };
+  // 'monitor' = the Monitor (monitor.html), seeded only where a site's profile names it (GifOS.env.profile.apps.home).
+  const SYSTEM_PAGES = { meet: 'meet.html', video: 'meet.html', broadcast: 'cast.html', store: '/store', rooms: 'rooms.html', monitor: 'monitor.html' };
   function systemPage(system, dbName) {
     if (typeof system !== 'string' || !Object.prototype.hasOwnProperty.call(SYSTEM_PAGES, system)) return null;
     // The store installs INTO a computer, so it has to land on the one this

@@ -1270,6 +1270,7 @@
   // function, so every view of the Home Screen opens an item the same way.
   function primeItem(it, file, art) {
     it._isApp = !!(file && file.isApp && file.kind === 'gif');
+    it._appId = (file && file.appId) || null;   // a site profile's dock names its apps by appId (home-view.js)
     it._receipt = isReceiptFile(file);
     it._identity = isIdentityFile(file);
     it._sysPage = (art && art.isDefault === true && art.system) ? gif.systemPage(art.system, store.dbName) : null;
@@ -2993,6 +2994,17 @@
   const fileInput = document.getElementById('file-input');
   const restoreInput = document.getElementById('restore-input');
   const sysBtn = document.getElementById('sys-menu-btn');
+  // A SITE'S BRANDING (GifOS.env.profile.branding; none on the public site): its name and logo on the menubar and the
+  // tab, its accent on the name. The person's own theme still colors the rest of the Home Screen.
+  (function brandBar() {
+    const b = siteEnv().profile && siteEnv().profile.branding;
+    const el = b && sysBtn && sysBtn.querySelector('.brand');
+    if (!el) return;
+    el.textContent = b.name || el.textContent;
+    if (b.logo) { const img = document.createElement('img'); img.src = b.logo; img.alt = ''; img.style.cssText = 'height:1.15em;width:auto;vertical-align:-.2em;margin-right:.35em'; el.insertBefore(img, el.firstChild); }
+    if (b.colors && b.colors.accent) el.style.color = b.colors.accent;
+    if (b.name) document.title = b.name;
+  })();
   const addBtn = document.getElementById('add-btn');
 
   // FULL SCREEN — the whole document, so the Home Screen takes the entire glass

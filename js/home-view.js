@@ -153,7 +153,15 @@
   }
   // The launchers a look already is (Meeting, Rooms, Broadcast) are left out of its short app rows.
   const BUILT_IN = /^(meeting|meet|rooms|broadcast|video|me|my identity)$/i;
-  const shortApps = (n) => apps(null).filter((it) => it.kind !== 'folder' && !BUILT_IN.test(plain(it.name))).slice(0, n);
+  // The dock: a site's profile may name its apps and their order (GifOS.env.profile.defaultApps.dock, appIds); else the
+  // first apps of the Home Screen that are not built in.
+  const dockIds = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.dock) ? p.defaultApps.dock : null; };
+  const shortApps = (n) => {
+    const ids = dockIds();
+    if (!ids) return apps(null).filter((it) => it.kind !== 'folder' && !BUILT_IN.test(plain(it.name))).slice(0, n);
+    const all = apps(null).filter((it) => it.kind !== 'folder');
+    return ids.map((id) => all.find((it) => it._appId === id)).filter(Boolean).slice(0, n);
+  };
 
   // ---- the actions: each ends in the page the Desktop's own icon opens ------------------------------------------------
   const page = (name) => { const H = hook(); return (H && H.systemPage(name)) || (name === 'broadcast' ? 'cast.html' : name + '.html'); };

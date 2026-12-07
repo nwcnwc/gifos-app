@@ -40,20 +40,39 @@
   };
   if (GifOS.i18n && GifOS.i18n.load) GifOS.i18n.load('install');
 
-  const defaults = [
+  const builtInDefaults = [
     // The meeting's on-device captions engine (docs/meeting.md, apps/offline-stt-whisper).
     // 13 MB; the Whisper models themselves arrive on first use as optional pins.
     { slug: 'offline-stt-whisper', folder: 'sys_providers', role: 'stt' },
   ];
+  // A SITE'S DEPLOYMENT PROFILE (GifOS.env.profile; none on the public site): its store policy decides which listings
+  // this site installs at all (storePolicy.mode 'gifos' = the whole store, 'curated' = only storePolicy.allow, 'off' =
+  // none), its pinnedApps hold a listing to one exact build (slug -> sha256), its extraSigners are the signers whose
+  // apps it accepts beside its own core signer, and defaultApps.fromStore are the listings every Home Screen gets.
+  const profile = () => (GifOS.env && GifOS.env.profile) || null;
+  function storeAllows(slug) {
+    const p = profile(); if (!p || !p.storePolicy) return true;
+    const sp = p.storePolicy;
+    return sp.mode === 'gifos' || (sp.mode === 'curated' && Array.isArray(sp.allow) && sp.allow.indexOf(slug) >= 0);
+  }
+  const defaults = (function () {
+    const p = profile();
+    if (!p || !p.defaultApps) return builtInDefaults;
+    const own = (p.defaultApps.fromStore || []).map((slug) => ({ slug, folder: null }));
+    return builtInDefaults.filter((d) => storeAllows(d.slug)).concat(own.filter((d) => storeAllows(d.slug)));
+  })();
   const stampKey = (slug) => 'gifos_store_default_' + slug;
 
   function listing(slug) {
     slug = String(slug || '').replace(/[^a-z0-9-]/gi, '');
     if (!slug) return Promise.reject(new Error(tr('install.error.noApp', 'No app named.')));
+    if (!storeAllows(slug)) return Promise.reject(new Error(tr('install.error.notOffered', 'This site does not offer {slug}.', { slug })));
     return root.fetch('/apps/' + slug + '/app.json', { cache: 'no-store' })
       .then((r) => { if (!r.ok) throw new Error(tr('install.error.noListing', 'The App Store has no listing for {slug} ({status}).', { slug, status: String(r.status) })); return r.json(); })
       .then((app) => {
         if (!app || !app.appId || !app.gif) throw new Error(tr('install.error.incomplete', 'The listing for {slug} is incomplete.', { slug }));
+        const pin = profile() && profile().pinnedApps && profile().pinnedApps[slug];
+        if (pin && app.sha256 !== pin) throw new Error(tr('install.error.notPinned', 'This site holds {slug} to another build than the store lists. Nothing was installed.', { slug }));
         if (app.minBuild && Number(root.GIFOS_BUILD) && Number(root.GIFOS_BUILD) < Number(app.minBuild)) throw new Error(tr('install.error.needsNewer', '{name} needs a newer GifOS than this page is running.', { name: app.name || slug }));
         return app;
       });
@@ -88,6 +107,7 @@
         }, () => null) // no subtle crypto (an insecure origin): the structural checks below still run
         : Promise.resolve();
       return hashP
+        .then(() => signersOk(bytes))
         .then(() => (app.signature && GifOS.sign && GifOS.sign.verify)
           ? GifOS.sign.verify(bytes).then((v) => { if (v && (v.status === 'tampered' || v.status === 'unsigned')) throw new Error(tr('install.error.signature', 'This app is listed as signed by {signer}, but the signature did not verify. Nothing was installed.', { signer: app.signature.id || tr('install.signer.author', 'its author') })); }, () => null)
           : null)
@@ -108,5 +128,16 @@
     });
   }
 
-  GifOS.install = { defaults, stampKey, listing, fetchApp };
+  // On a site with a profile naming extraSigners, an installed app must be signed by the site's core signer or one of
+  // them (a client signs its own apps with its own domain key, accepted alongside gifos.app).
+  function signers() { const p = profile(); return p && Array.isArray(p.extraSigners) ? [GifOS.env.signer].concat(p.extraSigners) : null; }
+  function signersOk(bytes) {
+    const ok = signers();
+    if (!ok) return Promise.resolve();
+    if (!(GifOS.sign && GifOS.sign.verify)) return Promise.reject(new Error(tr('install.error.unsignedHere', 'This site installs only apps signed by {signers}.', { signers: ok.join(', ') })));
+    return GifOS.sign.verify(bytes).then((v) => {
+      if (!v || v.status !== 'valid' || v.type !== 'domain' || ok.indexOf(v.id) < 0) throw new Error(tr('install.error.unsignedHere', 'This site installs only apps signed by {signers}.', { signers: ok.join(', ') }));
+    });
+  }
+  GifOS.install = { defaults, stampKey, listing, fetchApp, storeAllows, signers };
 })(typeof window !== 'undefined' ? window : globalThis);

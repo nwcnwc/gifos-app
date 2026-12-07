@@ -1112,6 +1112,9 @@
     try {
       const r = await fetch('/apps/index.json', { cache: 'no-cache' });
       catalog = await r.json();
+      // A site's store policy (GifOS.env.profile.storePolicy, gifos-install.js storeAllows): a curated site lists only its own.
+      const sp = siteEnv().profile && siteEnv().profile.storePolicy;
+      if (sp && sp.mode === 'curated' && catalog && Array.isArray(catalog.apps)) catalog.apps = catalog.apps.filter((a) => (sp.allow || []).indexOf(a.slug) >= 0);
     } catch (e) {
       $('grid').innerHTML = '<p class="err">' + esc(T('store.err.catalog')) + '</p>';
       return;
