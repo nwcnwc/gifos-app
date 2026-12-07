@@ -805,7 +805,8 @@
     function bellPress(rec, now) {
       if (belled || (answering && !call.out) || !call || call.state !== 'waiting' || !GifOS.bell || typeof GifOS.bell.press !== 'function' || !(call.out || now - call.at >= (T().BELL_ALONE_MS || 0))) return;
       belled = true;
-      try { GifOS.bell.press(room, v, rec.name || '', callId).then((r) => emit({ type: 'bell', r }), () => {}); } catch (e) {}
+      // The Doorbell note names the CALLER: this device's own screen name (gifos_name), never rec.name (the callee's room).
+      try { GifOS.bell.press(room, v, String(host.myName() || '').slice(0, NAME_MAX()), callId).then((r) => emit({ type: 'bell', r }), () => {}); } catch (e) {}
     }
     function privTick(now) {
       const rec = privFor(room, v); if (!rec) return;
