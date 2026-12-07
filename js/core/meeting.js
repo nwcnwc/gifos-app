@@ -861,36 +861,135 @@
       } catch (e) { return null; }
     }
     // The host's page: a bot set up on this device ("join and transcribe every meeting I host")
-    // is ordered in once per room and woken through the OS (GifOS.hostBot); a reload of the
-    // host's page finds the order standing and does not wake a second bot.
-    let hostBotAsked = '';
+    // is ordered in once per room and woken through the OS (GifOS.hostBot).
+    // THE HOST KEEPS ITS ORDER'S BOT (docs §LOCK): while the order stands and the seat it named is not in the room, this
+    // page summons that bot again with the room's password as it is now, device to device, never through the room. A
+    // password change sends the bot to the door like everyone else; the summon is how it hears the new password, as a
+    // person hears it from the host another way. Its seat is known by a claim only the summon carried: the bot's status
+    // shows hbc = H(claim | its own id), which no other seat can make (hostBotSeat). The claim stays in this tab, so a
+    // reload of the host's page keeps the bot it already has (present: no wake) and finds one that is gone (a wake).
+    const hostBotKeep = (() => {
+      const st = { asked: '', at: 0, pw: null, mine: null, hosted: null };   // hosted: { key, tok, handle } of a pool box this page summoned
+      const KEY = 'gifos_hbclaim', seen = new Map();   // pid -> { c: the claim it was checked against, h: its hbc, ok }
+      // This order's claim, kept in this tab (a reload of the host's page keeps it); mint: make one for a new order.
+      function claim(tok, mint) {
+        let o = null;
+        try { o = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+        if (o && o.room === roomKey() && o.tok === tok && typeof o.c === 'string' && o.c) return o.c;
+        if (!mint) return '';
+        const c = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+        try { sessionStorage.setItem(KEY, JSON.stringify({ room: roomKey(), tok, c })); } catch (e) {}
+        return c;
+      }
+      const hbcOf = (c, pid) => net.sha256hex('gifos-hostbot|' + roomKey() + '|' + c + '|' + pid).then((h) => h.slice(0, 24));
+      // The seat in the room that proves the claim, or ''. A seat not checked yet is checked now (the next beat reads it).
+      function seat(c) {
+        let found = '';
+        for (const p of roomPeople()) {
+          if (p.me) continue;
+          const sp = statusOf.get(p.id);
+          if (!sp || typeof sp.hbc !== 'string') continue;
+          const k = seen.get(p.id);
+          if (k && k.c === c && k.h === sp.hbc) { if (k.ok) found = p.id; continue; }
+          const want = { c, h: sp.hbc, ok: false };
+          seen.set(p.id, want);
+          hbcOf(c, p.id).then((h) => { want.ok = h === want.h; }, () => {});
+        }
+        return found;
+      }
+      function summon(HB, o, c) {
+        st.at = Date.now(); st.pw = roomPw || '';
+        if (typeof clog === 'function') clog('hostbot wake tok=' + o.tok + ' ep=' + pwEpoch);
+        HB.summon({ link: shareLink, password: roomPw || '', tok: o.tok, claim: c, host: myName(), room: String(room || '') }).then((res) => {
+          if (typeof clog === 'function') clog('hostbot summon ' + res.how);
+          if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
+        }, () => {});
+      }
+      // The host's page, on the beat (hostBotTick decides when an order is made).
+      function keep(HB, rec, key) {
+        // A hosted bot (a pool box) is watched here: its seat seen and then gone while the order stands is summoned again
+        // by the OS layer (its handle); the roster says whether a declared bot seat of that name is in the room.
+        const hs = st.hosted;
+        if (hs && hs.key === key) {
+          const ho = hostRecOrder();
+          if (ho && ho.tok === hs.tok) { try { hs.handle.seat(rosterRows().some((r) => !r.me && r.bot && r.name === ho.bot)); } catch (e) {} }
+        }
+        if (st.asked !== key) {
+          st.asked = key;
+          if (!hostRecOrder()) {
+            const tok = uid('hr');
+            const r = modTable['*'] = modTable['*'] || {};
+            r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
+            hostFlood();
+            try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+            if (rec.where === 'hosted') hosted(HB, rec, r.hrec, key); else summon(HB, r.hrec, claim(tok, true));
+            return;
+          }
+          // This page came back to an order already standing: the bot it summoned before gets a wake's life to show
+          // itself before it is woken again (a password change wakes it at once).
+          st.at = Date.now(); st.pw = roomPw || '';
+        }
+        if (rec.where === 'hosted') return;   // a pool box's seat is kept by its handle (watched above), with the password as it is now
+        const o = hostRecOrder();
+        if (!o) return;
+        const c = claim(o.tok, false);
+        if (!c) return;   // an order this tab did not summon for (another device of the host's) is that device's to keep
+        if (seat(c)) return;
+        if ((roomPw || '') === st.pw && Date.now() - st.at < GifOS.timings.HOSTBOT_NOTE_MS) return;   // asked already, with this password: one wake per wake life
+        summon(HB, o, c);
+      }
+      // A hosted bot (a pool box): the OS layer keeps it (its handle summons it again when its seat is gone while the
+      // order stands); the wake reads the room's password when it is sent, so a re-summon after a re-key carries the new one.
+      function hosted(HB, rec, o, key) {
+        const tok = o.tok;
+        // Hosted: the box checks each meeting ticket for this meeting's id (the one the payment service names), and the OS
+        // layer retries politely while this page still hosts under this order.
+        const meetId = subsMeetId();
+        let cardOnce = false;   // the card opens once; later refusals only update it while it is open
+        const info = {
+          link: shareLink, password: () => roomPw || '', tok, host: myName(), room: meetId, lang: uiLang(),
+          rights: () => (GifOS.meetSubs && GifOS.meetSubs.botTickets ? GifOS.meetSubs.botTickets(meetId) : Promise.resolve([])),
+          hosting: () => { const h = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!h && h.tok === tok; },
+          onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
+        };
+        if (typeof clog === 'function') clog('hostbot wake tok=' + tok + ' ep=' + pwEpoch + ' hosted');
+        HB.summon(info).then((res) => {
+          if (typeof clog === 'function') clog('hostbot summon ' + res.how);
+          if (res.handle) st.hosted = { key, tok, handle: res.handle };
+          if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
+        }, () => {});
+      }
+      // The bot's seat (a session joined for a summon) shows the claim it was given, bound to its own id, so its host can
+      // tell its seat from any other; the claim itself never leaves this page.
+      function seatTick() {
+        const m = st.mine;
+        if (!m || !myId || m.id === myId) return;
+        m.id = myId;
+        hbcOf(m.claim, myId).then((h) => { if (st.mine !== m || m.id !== myId) return; myStatus.hbc = h; try { broadcastStatus(); } catch (e) {} }, () => {});
+      }
+      // The seat of this page's standing order, or '' (pwBan: banning it withdraws the order).
+      const orderSeat = () => { const o = hostRecOrder(), c = o && claim(o.tok, false); return c ? seat(c) : ''; };
+      const stopHosted = () => { if (st.hosted) { try { st.hosted.handle.stop(); } catch (e) {} st.hosted = null; } };
+      return { keep, seatTick, orderSeat, stopHosted, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
+    })();
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
       const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
       const rec = HB && HB.get();
       if (!rec || !rec.on) return;
       const key = roomKey();
-      if (!key || hostBotAsked === key) return;
+      if (!key) return;
       // Only once the host holds a seat through the relay: a bot woken earlier reached the relay first and founded the
       // room on the open key, and the host's lock then sent it back to the door (pw-boot), so it never heard the order.
       if (!relayUp() || !meshCoord()) return;
-      hostBotAsked = key;
-      if (hostRecOrder()) return;
-      const tok = uid('hr');
-      const r = modTable['*'] = modTable['*'] || {};
-      r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
-      hostFlood();
-      try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
-      HB.summon({ link: shareLink, password: roomPw || '', tok, host: myName(), room: String(room || '') }).then((res) => {
-        if (typeof clog === 'function') clog('hostbot summon ' + res.how);
-        if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
-      }, () => {});
+      hostBotKeep.keep(HB, rec, key);
     }
     // The host withdraws the order: the bot stops recording, and every page drops the notice.
     function hostBotStop() {
       if (!amAdmin || !hasAdminRoom()) return false;
       const o = hostRecOrder();
       if (!o) return false;
+      hostBotKeep.stopHosted();
       modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: Date.now(), by: myName(), byId: myId };
       hostFlood();
       try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
@@ -8161,7 +8260,7 @@
       if (BC_SEAT && !bcMayPublishAv()) return { src: 'none', blur: 0 };
       const scr = screenStream && screenStream.getVideoTracks()[0];
       if (!scr || scr.readyState !== 'live' || !mayShareScreen('me')) return { src: 'none', blur: 0 };
-      return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me') };
+      return { src: 'own-screen', blur: blurLevelFor('me', false, false, 'stg'), text: !modBlurOn('me') };   // 'stg': this picture's own outgoing check ('me:stg')
     }
     // DEBUG: each plan that differs from the last goes into the trace once ('plan' line, peers by their first 6 characters),
     // and the last plan and the plane's last report stay readable (mediaPlanForTest).
@@ -12347,6 +12446,8 @@
     let pwBanChain = Promise.resolve();
     function pwBan(id) {
       if (!amAdmin || !hasAdminRoom() || !id || id === myId) return pwBanChain;
+      // Banning the seat that holds this page's recording order withdraws the order: nothing wakes that bot again.
+      try { if (hostBotKeep.orderSeat() === id) hostBotStop(); } catch (e) {}
       pwBanChain = pwBanChain.then(() => pwBanNow(id)).catch((err) => pwChainFailed(err, false));
       return pwBanChain;
     }
@@ -14762,7 +14863,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -19142,7 +19243,10 @@
       // sdx: my column's child-branch ingredient (direct, or the 'sdx^x' copy a
       // carrier row-mate hands me — same slot, second pipe in the row). sdxc: a
       // NEIGHBOUR column's copy I carry sideways to its target seat.
-      if (key.indexOf('sdxu:') === 0) return !iAmHead ? key.slice(0, 69) : null; // L14 / SUB.4: my head's send for a branch I serve, one job per branch
+      // L14 / SUB.4: my head's send for a branch I serve, one job per branch. SUB.4.1.2: a mate that ends a pipe takes its head's
+      // mix for that pipe also while only the fail-back hold keeps it standing in (the head is back by the word): the hold never
+      // holds a pipe end's mix, so the end forwards that copy as soon as it lands.
+      if (key.indexOf('sdxu:') === 0) return c.i !== 0 && (!iAmHead || (!!meta && isPipePeer(meta.via) && !rowAct.wasOut && rowAct.holdUntil > Date.now())) ? key.slice(0, 69) : null;
       if (key === 'sdx' || key === 'sdx^x') return !iAmHead && meta && meta.col === c.i ? 'sdx' : null;
       if (key === 'sdxc') return !iAmHead && meta && meta.col != null && meta.col !== c.i ? 'sdxc:' + meta.col : null;
       if (key === 'sdn') return iAmHead && !BROADCAST ? 'sdn' : null;  // my branch's outside-world ingredient (from above)
@@ -20083,6 +20187,7 @@
       const beyondRow = roomBeyondRow();
       const iAmHead = c.i === 0;
       const actHead = !iAmHead && iActAsHead();
+      const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
       const T = net.topo, C = SCALE.C;
       function side(rk, sb) { const o = { in: rk }; if (sb) o.sb = 1; return o; }
       function liveKind(stream, kind) {
@@ -20146,6 +20251,20 @@
           audio: { own: 'stage' },
           own: 'stage',
         });
+      }
+      // SUB.4.1.2: the fail-back hold keeps my stand-in ROW copies on, never my pipe end's mix. A mate-held end's one mix is a
+      // row product whose maker is the row's acting head by the word (SUB.4.1.1): with the head back I send it the far end's
+      // sound again at once, and forward its sdxu as soon as I hold it; mixIn keeps my own mix to h only until then.
+      // I hold my head's mix for my end to h (its sdxu): a claim not dead with a live sound track. The same test in mixIn lists
+      // my own mix only when I do not, so one of the two is listed, never both.
+      const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };
+      if (holdOnly && beyondRow) {
+        const headPid = rowHeadPid(c);
+        for (const h of pipePeers()) {
+          const uf = mosIn.get('subu:' + h);
+          if (uf) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
+          if (headPipeMixHeld(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
+        }
       }
       if (!iAmHead && !actHead) {
         const headPid = rowHeadPid(c);
@@ -20541,8 +20660,12 @@
           const h = mk.slice(5);
           if (uf.via !== h && rowMatePid(uf.via) && pipes.indexOf(h) < 0) matePipes.push(h);
         }
+        const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
+        const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };   // as carryIn's
         for (let i = 0; i < pipes.length; i++) {
-          const h = pipes[i], parts = mixOf(true, 'u' + h);
+          const h = pipes[i];
+          if (holdOnly && headPipeMixHeld(h)) continue;   // carryIn forwards my head's mix for this end
+          const parts = mixOf(true, 'u' + h);
           if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
@@ -24601,6 +24724,8 @@
             for (const a of ['enterpictureinpicture', 'togglemicrophone', 'togglecamera', 'hangup']) { try { ms.setActionHandler(a, null); } catch (e) {} }
           }
           if (msg && msg.guest) window.__gifosNoHost = true;   // the host's own bot: a guest seat, no host powers
+          // A seat joined for its host's summon shows the summon's claim (hostBotSeatTick), so its host knows it is here.
+          if (msg && msg.hb && typeof msg.hb.claim === 'string' && msg.hb.claim) hostBotKeep.mine(msg.hb.claim);
           capClosed = false;   // a new meeting may open devices again
           return new Promise((resolve, reject) => {
             preflighted(() => {
@@ -24637,10 +24762,13 @@
           });
         },
         // A recording bot: the host's order as this page verified it, per-speaker clips, the share pictures.
+        // Three answers: the order stands (on), the order this seat SEES was withdrawn (on false, with its tok), or this seat
+        // cannot tell (inRoom false: it is at the door, or reloading after a password change): absence is not withdrawal.
         hostOrder() {
           const o = hostRecOrder();
-          if (!o) return { on: false };
-          return { on: true, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
+          const inRoom = !!meshCoord() && !pwBlocked;
+          if (!o) { const h = inRoom && hasAdminRoom() ? (modTable['*'] || {}).hrec : null; return { on: false, tok: (h && typeof h.tok === 'string') ? h.tok : '', inRoom }; }
+          return { on: true, inRoom, bot: o.bot, tok: o.tok, by: o.by || '', byId: o.byId || '', at: o.at || 0, hostHere: !!(o.byId && peers.has(o.byId)), people: roomPeople().filter((x) => !x.me && !x.bot).length };
         },
         speakers(msg) {
           const on = !!(msg && msg.on);
@@ -26572,7 +26700,7 @@
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
       embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
-      hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey() }),
+      hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey(), botSeat: hostBotKeep.orderSeat(), wakeAt: hostBotKeep.at(), hbc: myStatus.hbc || '' }),
       debugDump: () => {
         const s = meshSeat(), c = meshCoord(), now = Date.now();
         const coordOfPeer = new Map(); if (s) for (const [k, v] of s.occ) coordOfPeer.set(v, k);
@@ -27505,15 +27633,20 @@
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
     function xvHeld(id, where) {
       const me = id === 'me' || id === myId;
+      // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
+      // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
+      // one never clears the other: an unchecked screen never goes out clear behind a checked camera, and a screen never waits
+      // for good on a look that only ever sees the camera card.
+      const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
-      const trip = me ? xvTrip.has('me') : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
+      const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
       if (trip && !xvSoft.has(id)) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? 'me' : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
-    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && String(id).indexOf('pk:') !== 0) return true; return false; }
+    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }
     // The media plane's word on this device's check (its loop, or no loop at all): why it cannot check ('' = it can), and
     // whether the Stadium I am shown is too small per person to check (each undefined: unchanged). Every surface repaints at once.
     function xvCantSet(why, sdBig) {

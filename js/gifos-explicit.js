@@ -568,7 +568,7 @@
         meter.ready = true; meter.done = meter.total; note(0);
         // THE TIER (decided once per page, on the first need or at the preload): the GPU model when this device passes its self-test,
         // else the chain's second stage on WebAssembly.
-        let tierP = null;
+        let tierP = null, tierOk = false;
         const tier = () => {
           if (!tierP) {
             tierP = (async () => {
@@ -578,7 +578,7 @@
               await ready(stages[1]);
               return { kind: 'wasm', m: stages[1], w, ms: stages[1].ms, why: g.why };
             })();
-            tierP.catch(() => { tierP = null; });
+            tierP.then(() => { tierOk = true; }, () => { tierP = null; });
           }
           return tierP;
         };
@@ -642,6 +642,7 @@
             }, (e) => ({ ms: Math.round(performance.now() - t0), err: String((e && e.message) || e) }));
           },
           tier: () => tier().then((t) => ({ kind: t.kind, id: t.m.id, ms: t.ms, why: t.why })),
+          confirmReady: () => tierOk,   // the confirming model is loaded: a confirm costs inference only
           suspectLine: stages[0].suspect == null ? stages[0].line : stages[0].suspect,
           warmLine: stages[0].line,
           close() { w.close(); if (tierP) tierP.then((t) => { if (t.kind === 'gpu') t.w.close(); }, () => {}); if (chainP === mine) chainP = null; },
@@ -752,7 +753,7 @@
     // 'checking' for pend alone | 'unsafe').
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, same: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -858,6 +859,7 @@
         else if (v0 < (eng && eng.suspectLine != null ? eng.suspectLine : 0.25) - r.shift * T.XV_FUSE_LINE_GAIN) return;
       }
       if (r.sus || r.tripped) { r.susClean = 0; if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); } return; }
+      if (r.same) { if (sameAs(r, v0)) return; log('xv same ' + String(id).slice(0, 8) + ' forgot v0=' + Math.round(v0 * 1e4) / 1e4); r.same = null; }   // THE SAME PICTURE (see confirmJob): no new suspect; anything else ends the memory for good
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
       r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
@@ -870,6 +872,7 @@
       const o = r.t.feed(res.hit ? 1 : 0);
       if (res.hit || o.changed) log('xv ' + lane + ' ' + String(id).slice(0, 8) + ' ' + (res.hit ? 'hit' : 'clean') + ' s=' + JSON.stringify(res.s) + ' ' + res.ms + 'ms');
       r.tripped = r.t.state().tripped;
+      if (r.tripped && r.same) { r.same = null; log('xv same ' + String(id).slice(0, 8) + ' forgot (trip)'); }   // the chain tripped it: no memory outlives a trip
       if (eng) {
         r.m0 = res.s[0];
         const sl = eng.suspectLine == null ? 1 : eng.suspectLine;
@@ -899,6 +902,26 @@
       } catch (e) { return null; }
     }
     const lumaDiff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+    // Two luma pictures of the same picture: the mean difference under XV_SAME_LUMA AND no 4x4 block (of the 32x32) moved by the
+    // sense's own change step, so a small part of the frame replaced whole is a different picture too. null is never the same.
+    function lumaSame(a, b) {
+      if (!a || !b || a.length !== 1024 || b.length !== 1024) return false;
+      if (lumaDiff(a, b) >= T.XV_SAME_LUMA) return false;
+      for (let by = 0; by < 32; by += 4) for (let bx = 0; bx < 32; bx += 4) {
+        let t = 0;
+        for (let y = by; y < by + 4; y++) for (let x = bx; x < bx + 4; x++) t += Math.abs(a[y * 32 + x] - b[y * 32 + x]);
+        if (t / 16 >= T.XV_SENSE_DIFF) return false;
+      }
+      return true;
+    }
+    // THE SAME PICTURE: is this look of a remembered benign picture (r.same, set in confirmJob) still that very picture, judged by
+    // the same models? Every one of: the same loaded check and confirming tier, inside XV_BENIGN_MIN_MS of the verdict (the life of
+    // a barely clean verdict), a first-model score within XV_SAME_EPS of the one the verdict was given on (either way), and a luma
+    // picture taken NOW the same as the verdict's own (anchored there, so a slow drift adds up).
+    function sameAs(r, v0) {
+      const m = r.same;
+      return !!m && m.e === eng && m.tier === tierNow && now() < m.until && v0 < T.XV_STRONG && Math.abs(v0 - m.m) <= T.XV_SAME_EPS && lumaSame(r.el ? luma(r.el) : null, m.l);
+    }
     // The sense: runs on its own short clock. A picture new to the page, or whose picture changed a lot, asks for a burst
     // of first-model looks now; a new one is held back (pend) until the burst passes, at most XV_PEND_MAX_MS.
     function sense() {
@@ -923,6 +946,7 @@
           const l = luma(el);
           if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
+          if (r.same && !lumaSame(l, r.same.l)) { r.same = null; log('xv same ' + String(src.id).slice(0, 8) + ' forgot (moved)'); }   // the picture moved off the remembered one: forgotten for good
           if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
         // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
@@ -966,6 +990,7 @@
     async function confirmJob(src, el, r) {
       const g = gen, e = eng;
       r.confirm = false;
+      const l0 = luma(el), tier0 = tierNow, sh0 = r.shift;   // the picture the confirming look is given, the tier judging it, the scene's shift before it
       const res = await e.confirm(el);
       if (stopped || g !== gen) return;
       r.at = now();
@@ -996,6 +1021,19 @@
       if (r.S >= 0) { r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, res.ms / duty); return; }   // keep: ask again, within the duty share
       r.lifts.push(now());
       r.sus = false; r.strong = false; r.S = null;
+      // THE SAME PICTURE: a still picture (a plain slide) the first model scores over its suspect line and the confirming model just
+      // over its own was lifted benign and suspected again at the very next look: blurred about 10 s of every 11. The fused verdict
+      // is remembered for THIS picture only, so its next first look over the line does not start a new suspect. Only when all of:
+      // c = 0 (the confirming model at or over its own line) and no scene shift helped (a surer clean has that shift as its memory
+      // and is left exactly as it was); this look's own fused score s is under 0 (the frame remembered is one the fuse lifts by
+      // itself, not one carried by earlier looks); the score the verdict rests on is over the suspect line (a picture that would
+      // re-suspect itself at once; a verdict on a lower frame remembers nothing); the picture did not move while the confirming
+      // model looked. See sameAs for what keeps it; anything else forgets it, a chain trip forgets it, and the chain's own trip
+      // is never held back by it.
+      const sl = eng && eng.suspectLine != null ? eng.suspectLine : 1;
+      r.same = (c === 0 && sh0 === 0 && r.shift === 0 && s < 0 && eng === e && tierNow === tier0 && r.m0 >= sl && r.m0 < T.XV_STRONG && lumaSame(l0, luma(el)))
+        ? { m: r.m0, l: l0, e, tier: tier0, until: now() + T.XV_BENIGN_MIN_MS } : null;
+      if (r.same) log('xv same ' + String(src.id).slice(0, 8) + ' kept m=' + Math.round(r.m0 * 1e4) / 1e4);
       emit(src.id, r, 'benign');
     }
     // The next picture to look at, in this order: (0) a new picture held back for its first look; (1) a HOT picture (a suspect
@@ -1004,6 +1042,7 @@
     // stays suspect cannot hold every look); (2) a picture that changed (a change burst, which never goes ahead of the above:
     // scene cuts in film must not spend the looks an explicit picture needs); (3) the one looked at longest ago. A warm picture
     // (past the first model's line: its looks reach the slow models) waits for the full lane's duty budget.
+    const confirmable = () => !eng || typeof eng.confirmReady !== 'function' || !!eng.confirmReady();
     function pick(a) {
       const t = now();
       let best = null, bk = Infinity, bc = Infinity;
@@ -1013,7 +1052,9 @@
         const el = elOf(src);
         if (!ready(el)) continue;
         const r = rec(src.id);
-        if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
+        // A confirm waits for its model, never the loop for it: while the confirming model is still on its way (a big download on a
+        // slow line, or one that failed and is tried again) the suspect picture stays held and every other picture is still looked at.
+        if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
@@ -1089,7 +1130,7 @@
           // A picture waiting for its first look stays held through the failure (the can't-check hold covers it): an error is
           // never a look, so it is let go only by a look that works.
           fails++;
-          wait = Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, fails - 2), 4)));   // two tries at XV_RETRY_MS, then doubling
+          wait = backoff(fails);
         }
       }
       busy = false; lookEnd = now();
@@ -1101,10 +1142,17 @@
     // PRELOAD (XVLAZY): nothing loads when the loop starts. The first picture there is to check opens the check (that picture
     // is held until its first look) and readies the confirming model beside it, so a suspect picture's second look costs
     // inference only.
+    // A preload that failed (the confirming model did not arrive) is tried again after XV_RETRY_MS, doubling up to
+    // XV_RETRY_MAX_MS: a suspect picture waits held for its confirm, never for good.
+    let preFails = 0;
+    // after n failures in a row: two tries at XV_RETRY_MS, then doubling up to XV_RETRY_MAX_MS
+    function backoff(n) { return Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, n - 2), 4))); }
     function preloadNow(e) {
       const t0 = performance.now();
       e.preload().then((r) => {
         if (stopped) return;
+        if (r.err) { preFails++; setTimeout(() => { if (!stopped && eng === e) preloaded = false; }, backoff(preFails)); }
+        else preFails = 0;
         if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
         log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
       }, (x) => log('xv preload skipped ' + String((x && x.message) || x).slice(0, 100)));

@@ -161,7 +161,11 @@
     HOME_TV_REFRESH_MS: 600000,   // ms
     HOME_UNDO_MS: 8000,   // ms
     HOSTBOT_ACK_MS: 700,   // ms
+    HOSTBOT_GONE_MS: 60000,   // ms
+    HOSTBOT_HTTP_MS: 15000,   // ms
     HOSTBOT_NOTE_MS: 120000,   // ms
+    HOSTBOT_RETRY_MAX_MS: 240000,   // ms
+    HOSTBOT_RETRY_MS: 15000,   // ms
     HOST_KNOCK_REFRESH_MS: 150000,   // ms
     HOST_PROOF_MS: 300000,   // ms
     HOT_VOID_MS: 12000,   // ms
@@ -459,6 +463,8 @@
     XV_RESUME_MS: 15000,   // ms
     XV_RETRY_MAX_MS: 120000,   // ms
     XV_RETRY_MS: 30000,   // ms
+    XV_SAME_EPS: 0.02,   // ratio
+    XV_SAME_LUMA: 4,   // count
     XV_SENSE_DIFF: 10,   // count
     XV_SENSE_MS: 250,   // ms
     XV_STALL_MS: 30000,   // ms
