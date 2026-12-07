@@ -1411,5 +1411,22 @@
   "meet.setXvInOn": "Activado",
   "meet.setXvInHelp": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. No se envía nada a ninguna parte. Los planes de pago pueden desactivarlo.",
   "meet.setXvInHelpPaid": "Revisa el video que recibes, en este dispositivo, y difumina las imágenes sexualmente explícitas. Tu plan te permite desactivarlo. Solo cambia lo que ves: lo que envías sigue el ajuste del anfitrión.",
-  "meet.subRenewIsOff": "La renovación automática está desactivada. Tu plan sigue funcionando hasta el {date}. No se te volverá a cobrar."
+  "meet.subRenewIsOff": "La renovación automática está desactivada. Tu plan sigue funcionando hasta el {date}. No se te volverá a cobrar.",
+  "meet.setAtRest": "Guardar grabaciones y transcripciones cifradas",
+  "meet.setAtRestHelp": "Las grabaciones, las transcripciones, los zips de capturas de pantalla y la lista de quién estuvo se guardan como archivos .gifosseal cifrados. Un explorador de archivos, una copia de seguridad o cualquiera que encuentre el archivo solo ve bytes ininteligibles. Se abren aquí, en un dispositivo que tenga tu Me & My Contacts o tu archivo de plan o pase. Guarda una copia de ese archivo: sin él, estos archivos no se pueden abrir.",
+  "meet.setAtRestOpen": "Abrir un archivo cifrado",
+  "meet.setAtRestKey": "Clave de recuperación de la organización (para el responsable de registros de tu organización):",
+  "meet.setAtRestKeyAl": "Clave de recuperación de la organización",
+  "meet.setAtRestReq": "Lo exige tu organización: los archivos se cifran y la clave de recuperación de tu organización también puede abrirlos.",
+  "meet.setAtRestOn": "Activado: las grabaciones, las transcripciones y los zips de capturas de pantalla se guardan cifrados.",
+  "meet.setAtRestOpening": "Abriendo…",
+  "meet.setAtRestOpened": "Abierto y guardado como {name}. Esa copia no está cifrada.",
+  "meet.setAtRestSigned": "Su firma es correcta.",
+  "meet.setAtRestFail": "No se pudo abrir este archivo.",
+  "meet.setAtRestPickFile": "Ahora elige el archivo cifrado.",
+  "meet.recEnc": "Guardar esta grabación cifrada",
+  "meet.recEncHelp": "Se guarda como un archivo .gifosseal cifrado. Ábrelo en Ajustes > Abrir un archivo cifrado.",
+  "meet.recEncReq": "Lo exige tu organización: esta grabación se guarda cifrada.",
+  "meet.recEncNoKey": "Este dispositivo aún no tiene ninguna clave. Activa «Guardar grabaciones y transcripciones cifradas» en Ajustes (eso crea Me & My Contacts) o carga tu archivo de plan o pase.",
+  "meet.recEncNoReplay": "Una grabación cifrada no se puede reproducir en el teléfono ni retransmitir."
 }
