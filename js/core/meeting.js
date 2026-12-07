@@ -8379,7 +8379,10 @@
       if (out && !rowAct.wasOut) {
         const s = meshSeat();
         const why = s && s.headGoneView ? 'out:gone' : rowDeaf && String(rowDeaf.pid) === String(head) ? 'out:deaf' : 'out:mute';
-        if (typeof clog === 'function') clog('row-head ' + why + ' ' + String(head).slice(0, 6) + ' acting ' + String(a).slice(0, 6));
+        // the out edge names its cause (L4.3.7): the head cell's stamp age, who made it, who holds the cell, transport loss
+        let cause = '';
+        try { const r0 = meshNode && meshNode.raw, r = typeof r0 === 'function' ? r0() : r0; if (r && r.coord && r.live) { const hk = r.coord.pc * 65536 + r.coord.r * 256, lt = r.live.get(hk); cause = ' cell=' + hk + ' age=' + (lt === undefined ? '-' : r.TICK - lt) + ' by=' + (r.liveBy.has(hk) ? r.liveBy.get(hk) : '-') + ' occ=' + r.occGet(hk) + ' tl=' + (r.translost.has(hk) ? 1 : 0); } } catch (e) {}
+        if (typeof clog === 'function') clog('row-head ' + why + ' ' + String(head).slice(0, 6) + ' acting ' + String(a).slice(0, 6) + cause);
         const cur = mosIn.get('sdm'), keep = !!(cur && cur.via === a && !(cur.meta && cur.meta.src && cur.meta.src !== a));
         rowAct.wasOut = out; (0, /*()*/__M.rowEdge)(why, keep);
       } else if (!out && rowAct.wasOut) {
@@ -26208,6 +26211,20 @@
       stageAudioForTest: async () => { let b = 0; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || !v.stream) continue; const tr = v.stream.getAudioTracks(); const p = peers.get(v.via); if (!p || !p.pc) continue; for (const t of tr) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") b += x.packetsReceived || 0; }); } } return b; },
       turnState: () => turnDebug(), turnPathsForTest: () => turnPaths(),   // TURN links (js/meet-turn.js): state, and each pair's path and bytes
       turnDirectNoteForTest: (pid) => { if (!DEBUG_ON || !pid) return null; turnDirect.set(String(pid), Date.now()); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} return true; },   // DEBUG=on only: a direct note this page never proved (a stale one), and its own network's word, so its pairs are tried first
+      // DEBUG=on only (LEAVEGAP lever, L4.3.7): plants the STATE, not the path: a stamp of my row's head cell 40 ticks old made by
+      // another seat than its holder (pipekill pk-n1 reached it by a take landing before the old holder's goodbye, then a row move;
+      // the id here is invented), then my acting-head edge is read at once
+      staleHeadStampForTest: (read) => {
+        if (!DEBUG_ON) return null;
+        const r0 = meshNode && meshNode.raw, r = typeof r0 === 'function' ? r0() : r0, c = meshCoord();
+        if (!r || !c || c.i === 0 || !r.live || !r.liveBy) return { none: !r ? 'no-seat' : !c ? 'no-coord' : c.i === 0 ? 'head' : 'no-live' };
+        if (read) return { acting: iActAsHead(), hold: Math.max(0, rowAct.holdUntil - Date.now()) };   // read only: do I stand in for my row's head now
+        const rc = r.coord || c, hk = rc.pc * 65536 + rc.r * 256, holder = r.occGet(hk); if (holder == null || holder < 0) return { none: 'no-holder', hk: hk };   // the seat's own cell key (mesh/topo.js ckey, column 0)
+        const held = new Set([...r.occ.values()]); let was = holder + 1; while (held.has(was)) was++;
+        r.live.set(hk, r.TICK - 40); r.liveBy.set(hk, was);
+        const acting = rowActing(c);
+        return { cell: hk, holder: holder, was: was, dark: !!r.darkMate(hk), acting: String(acting).slice(0, 8), me: String(myId).slice(0, 8) };
+      },
       uplinkForTest: () => { const r = meshNode && meshNode.raw; if (!r) return null; let conn = false, dc = false; for (const p of peers.values()) { if (parseInt(String(p.id).slice(2, 15), 16) === r.u2Id) { conn = !!p.connected; dc = !!(p.dc && p.dc.readyState === "open"); } } let stgStd = false, upStd = false; for (const k of mosIn.keys()) { if (mosStandby.has(k)) { if (k.startsWith("stg:") || k === "sgs") stgStd = true; else upStd = true; } } return { u2: r.u2Id, conn, dc, ackAge: r.u2AckAt >= 0 ? r.TICK - r.u2AckAt : -1, hot: r.u2Hot, stgStd, upStd }; },
       gcForTest: (pid) => { onRelayFrame({ t: "greeter-gone", peer: pid }); return true; },
       upForTest: () => { const r = meshNode && meshNode.raw; const f = []; for (const [k, v] of mosIn) { const d = mosStandby.get(k); f.push(k + ":" + String(v.via).slice(0, 8) + (d ? "|" + String(d.via).slice(0, 8) : "")); } return { e1dn: r ? r.e1Dn : null, hot: r ? r.u2Hot : null, u2: r ? r.u2Id : null, f }; },

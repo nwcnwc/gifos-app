@@ -39,9 +39,9 @@
  *   signature covers every byte before it, so verify() needs no key.
  *
  * GifOS.atRest
- *   wanted()                    -> {on, required, chosen}
+ *   wanted()                    -> {on, required, chosen, haveKey}
  *   choose(on)                  the person's own choice for this device (a required seal stays on)
- *   prepare(meta)               -> null (off) | a sealer for one file: {name, type, sink(w), blob(b)}
+ *   prepare(meta)               (meta.want true/false: this file only) -> null (off) | a sealer for one file: {name, type, sink(w), blob(b)}
  *   forDownload(blob, name, kind) -> {blob, name, sealed}: what a download should save
  *   open(file, {recoveryKey})   -> {blob, name, type, kind, at, signer, via}; recoveryKey: the organization's private
  *                                  key file (JWK text, a File or a Blob)
@@ -163,7 +163,7 @@
   async function wanted() {
     const ring = await keyring();
     const required = ring.recovery.length > 0;
-    return { on: required || chosen(), required, chosen: chosen(), ring };
+    return { on: required || chosen(), required, chosen: chosen(), haveKey: ring.keys.length > 0, ring };
   }
 
   // ---- sealing ---------------------------------------------------------------------------------------------------
@@ -385,11 +385,16 @@
   //   name/type: what to save it as; sink(w): a writer like a FileSystemWritableFileStream ({write, close, abort}) that
   //   seals what is written to it into w; blob(b) -> Promise<Blob>: one whole file at once.
   // A required seal with no device key refuses (the caller saves nothing rather than a clear file).
+  // meta.want is one file's own choice (the record dialog): true seals it, false saves it clear, anything else follows the
+  // device's choice. It never changes that choice. A required seal wins over false; true with no key refuses, never clear.
   async function prepare(meta) {
     const w = await wanted();
-    if (!w.on) return null;
+    const want = meta && typeof meta.want === 'boolean' ? meta.want : null;
+    if (meta && 'want' in meta) { meta = Object.assign({}, meta); delete meta.want; }
+    if (want === false && !w.required) return null;
+    if (want === null && !w.on) return null;
     let ring = w.ring;
-    if (!ring.keys.length && !w.required && GifOS.identity && typeof GifOS.identity.begin === 'function') {
+    if (!ring.keys.length && !w.required && want === null && GifOS.identity && typeof GifOS.identity.begin === 'function') {
       try { GifOS.identity.begin(); } catch (e) {}
       ring = await keyring();
     }

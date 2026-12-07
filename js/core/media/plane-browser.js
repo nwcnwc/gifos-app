@@ -8634,7 +8634,7 @@
     // records as the same folded mosaic you see. Scope picks which tiers ride
     // along; "match my mix" scales each bus's audio by your own fader.
     let recRec = null, recTimer = null, recDraw = null, recStart = 0, recSrcs = new Map(), recDest = null, recSink = null;
-    let recMode = null, recRestart = null, recMatchMix = true, recQuality = 'std', recType = 'video/webm'; // recType = the container MediaRecorder writes; recMode = scope; recRestart = opts after a stop
+    let recMode = null, recRestart = null, recMatchMix = true, recEncrypt, recQuality = 'std', recType = 'video/webm'; // recType = the container MediaRecorder writes; recMode = scope; recRestart = opts after a stop
     let recToLib = false;   // this recording goes to My library (Streamer) when it stops
     let recStarting = false, recReloadAfterStop = false, recIndWatch = null;
     yield 2893;
@@ -8691,7 +8691,7 @@
       if (__C.myStatus.bot && !(tile && tile.querySelector(':scope > .botbadge')) && text.indexOf('bot') < 0) return false;
       return true;
     }
-    async function recOpenSink(name, quiet) {
+    async function recOpenSink(name, quiet, want) {
       // A bot session is the meeting page itself, stamped before boot. It keeps
       // the bytes on the page. A normal meeting has no stamp and opens the picker.
       if (window.__gifosMb === '1') {
@@ -8714,7 +8714,7 @@
       // file the person picks, to the browser's private storage and in memory alike, so no clear copy is ever kept.
       // Sealing that is required but cannot be done (no key on this device) records nothing rather than a clear file.
       let seal = null;
-      try { seal = window.GifOS && GifOS.atRest ? await GifOS.atRest.prepare({ name: name, type: String(recType || ''), kind: 'recording' }) : null; }
+      try { seal = window.GifOS && GifOS.atRest ? await GifOS.atRest.prepare({ name: name, type: String(recType || ''), kind: 'recording', want: want }) : null; }
       catch (e) { return { kind: 'refused', why: e && e.message }; }
       const fileName = seal ? seal.name : name;
       const sealed = (w) => (seal ? seal.sink(w) : w);
@@ -9208,6 +9208,7 @@
         // first try and put "nothing to record" on the live host's line.
         if (__C.BROADCAST && scope !== 'app' && scope !== 'program') scope = 'stage';
         recMatchMix = opts.matchMix !== false;
+        recEncrypt = typeof opts.encrypt === 'boolean' ? opts.encrypt : undefined;   // this recording's own seal choice (record dialog); Settings stays as it was
         recQuality = REC_QUALITY[opts.quality] ? opts.quality : (0, /*()*/__C.recDefaultQuality)(__C.IS_MOBILE);
         recToLib = !!opts.toLibrary;
         const q = REC_QUALITY[recQuality];
@@ -9237,7 +9238,7 @@
         }
         // opts.sink: the caller keeps the file on this device itself (Bodycam mode's recorder seat: its own storage, sealed when
         // encrypted saving is on); the recording is never offered as a download.
-        const opened = typeof opts.sink === 'function' ? await opts.sink(recFileName(), String(recType || 'video/webm').split(';')[0]).then((f) => recStreamSink('device', f.w, async () => ({ kept: true, name: f.name }))).catch(() => ({ kind: 'cancel' })) : await recOpenSink(recFileName(), !!opts.keep || recToLib);
+        const opened = typeof opts.sink === 'function' ? await opts.sink(recFileName(), String(recType || 'video/webm').split(';')[0]).then((f) => recStreamSink('device', f.w, async () => ({ kept: true, name: f.name }))).catch(() => ({ kind: 'cancel' })) : await recOpenSink(recFileName(), !!opts.keep || recToLib, typeof opts.encrypt === 'boolean' ? opts.encrypt : undefined);
         if (!opened || opened.kind === 'cancel' || opened.kind === 'refused') {
           if (opened && opened.abort) { try { opened.abort(); } catch (e) {} }
           recDest = null; recMode = null;
@@ -9407,7 +9408,7 @@
       const close = openModal(bg, () => { if (bg.parentNode) bg.remove(); });
       bg.querySelector('#rw-keep').onclick = () => close();
       bg.querySelector('#rw-restart').onclick = () => {
-        close(); recRestart = { scope: 'app', quality: recQuality, matchMix: recMatchMix, toLibrary: recToLib };
+        close(); recRestart = { scope: 'app', quality: recQuality, matchMix: recMatchMix, toLibrary: recToLib, encrypt: recEncrypt };
         if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} }
       };
     }

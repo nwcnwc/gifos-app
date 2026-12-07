@@ -1433,5 +1433,10 @@
   "meet.setAtRestOpened": "Opened and saved as {name}. That copy is not encrypted.",
   "meet.setAtRestSigned": "Its signature checks out.",
   "meet.setAtRestFail": "This file could not be opened.",
-  "meet.setAtRestPickFile": "Now pick the encrypted file."
+  "meet.setAtRestPickFile": "Now pick the encrypted file.",
+  "meet.recEnc": "Save this recording encrypted",
+  "meet.recEncHelp": "Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.",
+  "meet.recEncReq": "Required by your organization: this recording is saved encrypted.",
+  "meet.recEncNoKey": "This device holds no key yet. Turn on \u201cSave recordings and transcripts encrypted\u201d in Settings (it starts Me & My Contacts), or load your plan or pass file.",
+  "meet.recEncNoReplay": "An encrypted recording cannot be replayed on the phone or rebroadcast."
 }
