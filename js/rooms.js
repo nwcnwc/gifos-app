@@ -309,14 +309,25 @@
       '<p class="quiet">Our private room: only you and ' + esc(n) + ' can use it, and it rings either of you. Call takes you there and rings ' + esc(n) + '’s devices.</p>' +
       '<div class="stack"><button type="button" class="go wide" id="p-call">Call</button>' +
       (card ? '<button type="button" class="wide" id="p-visit">' + esc(n) + '’s personal room</button>' : '') +
-      (canSchedule() ? '<button type="button" class="wide" id="p-sched">Schedule</button>' : '') + '</div>' +
+      (canSchedule() ? '<button type="button" class="wide" id="p-sched">Schedule</button>' : '') + '<button type="button" class="wide" id="p-rename">Rename</button></div>' +
       '<button type="button" class="danger wide" id="p-remove">Remove ' + esc(n) + '…</button>', '');
     $('p-call').onclick = () => callOurs(k);
+    $('p-rename').onclick = () => openRename(room, v, n);
     if ($('p-sched')) $('p-sched').onclick = () => schedule(room, v, n);
     if (card) $('p-visit').onclick = () => launch(card.room, card.v);
     $('p-remove').onclick = () => confirmSheet('Remove ' + n + '?',
       'Our private room is deleted from this device and stops ringing you: its key goes, the Doorbell stops taking ' + esc(n) + '’s rings, and the personal-room cards between you are dropped.',
       () => M.cutPrivate(room, v));
+  }
+  // Rename a contact: the name this device shows for them (My Room's rename: our private room and their card). Only my
+  // word for them; nothing is sent.
+  function openRename(room, v, was) {
+    sheet('Rename', '<label for="rn-name">Name in your Contacts</label><input id="rn-name" maxlength="' + L().NAME_MAX + '" autocomplete="off" value="' + esc(was || '') + '"><p class="quiet">Only you see this name. ' + esc(was || 'They') + ' keeps their own.</p>',
+      '<button type="button" id="rn-keep">Cancel</button><button type="button" class="go" id="rn-go">Save</button>');
+    const go = () => { const n = $('rn-name').value.trim(); if (!n) { $('rn-name').focus(); return; } MR().rename(room, v, n); closeSheet(); paint(); };
+    $('rn-keep').onclick = closeSheet;
+    $('rn-go').onclick = go;
+    $('rn-name').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   }
   // A card to someone's room, with no private room of ours.
   function openCardContact(k) {
@@ -324,9 +335,10 @@
     sheet(c.name + (c.bound ? ' ✓' : ''),
       '<p class="quiet">You hold a card to ' + esc(c.name) + '’s room: Call rings it. Swap cards in a meeting to get a private room.</p>' +
       '<div class="stack"><button type="button" class="go wide" id="p-call">Call</button>' +
-      (M.mine() ? '<button type="button" class="wide" id="p-card">Give ' + esc(c.name) + ' a card</button>' : '') + '</div>' +
+      (M.mine() ? '<button type="button" class="wide" id="p-card">Give ' + esc(c.name) + ' a card</button>' : '') + '<button type="button" class="wide" id="p-rename">Rename</button></div>' +
       '<button type="button" class="danger wide" id="p-remove">Remove ' + esc(c.name) + '…</button>', '');
     $('p-call').onclick = () => callCard(k);
+    $('p-rename').onclick = () => openRename(room, v, c.name);
     if ($('p-card')) $('p-card').onclick = () => openCard(c.name);
     $('p-remove').onclick = () => confirmSheet('Remove ' + c.name + '?', 'The card you hold for ' + esc(c.name) + '’s room is deleted from this device.', () => M.forget(room, v));
   }

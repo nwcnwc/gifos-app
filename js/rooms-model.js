@@ -35,7 +35,9 @@
     const ours = privs.filter((x) => x.pubs.length === 1 && x.me).map((p) => ({ p, card: M.cardIn(p) }));
     const viaPriv = new Set(ours.filter((x) => x.card).map((x) => M.roomKey(x.card.room, x.card.v)));   // shown with our private room
     // A card to someone's room with no private room of ours (a card link, or from before the swap made one).
-    const cards = M.contacts().filter((c) => !viaPriv.has(M.roomKey(c.room, c.v))).map((c) => {
+    // A card to a room this device hosts is my own card (an invite of mine I opened myself): nobody to call.
+    const own = new Set(M.hosted().map((h) => M.roomKey(h.room, h.v)));
+    const cards = M.contacts().filter((c) => !viaPriv.has(M.roomKey(c.room, c.v)) && !own.has(M.roomKey(c.room, c.v))).map((c) => {
       const pub = M.contactPub(c);
       return { c, pair: pub ? M.pairWith(pub) : null };
     });

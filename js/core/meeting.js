@@ -1350,6 +1350,11 @@
       try { seen = sessionStorage.getItem('gifos_appear_ok') === '1' || sessionStorage.getItem('gifos_appeared') === '1'; } catch (e) {}
       const me0 = GifOS.store.identity();
       if (seen && me0.name) return Promise.resolve(me0);
+      // My own invite or card link (this device holds the room's host key): I am its host coming in, by the name I
+      // already gave; no card asks it again.
+      let ownLink = false;
+      try { ownLink = !!MR_LINK_CARD && !!LINK.room && !!LINK.v && !!localStorage.getItem('gifos_vadm_' + LINK.room + '.' + String(LINK.v).toLowerCase()); } catch (e) { ownLink = false; }
+      if (ownLink && me0.name) { try { sessionStorage.setItem('gifos_appear_ok', '1'); } catch (e) {} return Promise.resolve(me0); }
       // A broadcast host came through the Broadcast lobby, which showed how
       // they appear: a blank name there is a guest name, not a second card.
       if (seen && BROADCAST && !me0.name) {
@@ -11203,6 +11208,7 @@
       }
       let greeters = 0, list = false;
       if (r) {
+        if (progRun && progRun.flow === 'reconnect' && !relayUp()) progListAt = r.TICK;   // out of reach: only a later answer counts
         const me = meshNode && meshNode.nidOf ? meshNode.nidOf(myId) : -1;
         for (const g of r.lastGreeters || []) if (g >= 0 && g !== me) greeters++;
         list = r.greetersAt >= 0 && r.greetersAt >= progListAt;
@@ -11237,7 +11243,10 @@
       const P = window.GifOS && GifOS.meetProgress;
       if (!P) return null;
       progRun = P.createRun(flow, Date.now()); progNAtRelay = 0;
-      const r = turnRaw(); progListAt = r && flow === 'reconnect' ? r.TICK : -1;
+      // the way back needs a door answer newer than the last time the relay was out of reach (progressFacts moves the mark
+      // while it is): a seat whose socket never dropped holds a door answer that still stands, and a lone seat does not
+      // ask the door again (D6c.9), so asking for a newer one would wait for good
+      const r = turnRaw(); progListAt = r && flow === 'reconnect' && !relayUp() ? r.TICK : -1;
       return progRun;
     }
     // progressTick(): judge the facts now; true when the words changed
@@ -11294,7 +11303,13 @@
       if (typeof relaySaidNo === 'function' && relaySaidNo()) { if (progRun) { progRun = null; progMend = false; if (typeof clog === 'function') clog('progress dropped: the relay said no for good'); } try { (0, /*()*/__V.paintProgressSteps)(null); } catch (e) {} return null; }
       if (!progRun && !progEndedJoin) progressStart(updateResume ? 'update' : 'join');
       else if (!progRun && progEndedJoin) {
-        const linkDown = !!(statusLinkDownAt && now - statusLinkDownAt >= GifOS.timings.STATUS_RECONNECT_QUIET_MS);
+        // the room link is down NOW and has been for the quiet time. The beat keeps the down clock itself: the status line
+        // that also keeps it does not run while a notice holds the line (a held sound after an update reload), and a mark
+        // left from the boot's own wait for the relay then read as a drop the moment the way in ended, so a seat alone,
+        // seated and connected showed "Connecting to everyone again" for good.
+        const downNow = !(relayUp() || (seated && meshCoord() && meshCoord().pc !== 0));
+        if (!downNow) statusLinkDownAt = 0; else if (!statusLinkDownAt) statusLinkDownAt = now;
+        const linkDown = downNow && now - statusLinkDownAt >= GifOS.timings.STATUS_RECONNECT_QUIET_MS;
         // lost: the seat is gone, or it is kept and I am alone while my room's joining connection is made again (wayBack)
         const mending = seated && wayBack();
         const lost = (!seated || mending) && !leaving && !(!seated && !progSat && stageFed());   // a joiner that hears the Stage from its door before its first cell has lost nothing

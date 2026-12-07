@@ -209,6 +209,7 @@
     : '<button type="button" class="hv-invite" data-act="invite"><span class="hv-av ghost">' + svg('plus') + '</span><span class="hv-row-t"><b>' + esc(W.addPeople) + '</b><span>' + esc(W.addPeopleSub) + '</span></span></button>');
   const peopleRows = (ppl) => (ppl.list.length ? '<div class="hv-rows">' + ppl.list.map((p, i) =>
     '<div class="hv-row person">' + face(p.name) + '<span class="hv-row-t"><b>' + esc(p.name) + (p.ok ? ' <i class="hv-ok" title="' + esc(W.swapped) + '">✓</i>' : '') + '</b><span>' + esc(p.kind === 'p' ? W.privateRoom : W.cardRoom) + (isMissed(ppl, p) ? ' · ' + esc(W.missedCall) : '') + '</span></span>' +
+    '<button type="button" class="hv-pill" data-act="rename:' + i + '">' + esc(W.rename) + '</button>' +
     '<button type="button" class="hv-pill hot" data-act="call:' + i + '">' + svg('phone') + esc(W.call) + '</button></div>').join('') + '</div>' : '<p class="hv-quiet">' + esc(W.noPeople) + '</p>');
   const roomKind = (r) => (r.v ? W.hosted : W.majority);
   const roomRow = (r, i, kind) =>
@@ -311,6 +312,27 @@
     popup(W.people, (body) => {
       body.innerHTML = peopleRows(ppl) + '<div class="hv-sheet-foot"><button type="button" class="hv-pill" data-act="invite">' + svg('people') + esc(W.addSomeone) + '</button></div>';
     });
+  }
+  // Rename a contact: the name this device shows for them (My Room's rename). The Save sits with Close in the popup's
+  // actions, always on screen.
+  function renamePopup(i) {
+    const p = people().list[+i]; if (!p) return;
+    popup(W.renameTitle, (body, bg) => {
+      body.innerHTML = '<label class="hv-label" for="hv-rename">' + esc(W.renameLabel) + '</label><input id="hv-rename" class="hv-input" maxlength="' + L().NAME_MAX + '" autocomplete="off" value="' + esc(p.name) + '"><p class="hv-quiet">' + esc(T('renameNote', { name: p.name })) + '</p>';
+      const acts = bg.querySelector('.hv-pop-actions'), save = doc.createElement('button');
+      save.type = 'button'; save.className = 'hv-pill hot'; save.dataset.act = 'rename-save:' + i; save.textContent = W.save;
+      const close = acts.querySelector('[data-act="pop-close"]'); if (close) close.className = 'hv-pill';
+      acts.appendChild(save);
+      const inp = body.querySelector('input');
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
+      root.requestAnimationFrame(() => { inp.focus(); inp.select(); });
+    });
+  }
+  function renameSave(i) {
+    const p = people().list[+i], inp = doc.getElementById('hv-rename'), M = MR(); if (!p || !inp || !M) return;
+    const n = inp.value.trim(); if (!n) { inp.focus(); return; }
+    M.rename(p.room, p.v, n);
+    closePopup(); queuePaint();
   }
   const meetRows = (ppl) => '<div class="hv-rows"><button type="button" class="hv-row" data-act="myroom"><span class="hv-row-ic">' + svg('home') + '</span><span class="hv-row-t"><b>' + esc(ppl.mine ? W.myRoom : W.makeMyRoom) + '</b><span>' + esc(ppl.mine ? T('myRoomStands', { room: ppl.mine.room }) : W.myRoomSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>' +
     '<button type="button" class="hv-row" data-act="lobby"><span class="hv-row-ic">' + svg('key') + '</span><span class="hv-row-t"><b>' + esc(W.host) + '</b><span>' + esc(W.hostSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>' +
@@ -415,6 +437,8 @@
     const H = hook();
     switch (verb) {
       case 'call': A.call(d.ppl.list[+arg]); break;
+      case 'rename': renamePopup(arg); break;
+      case 'rename-save': renameSave(arg); break;
       case 'room': { const r = d.rooms[+arg]; if (r) A.room(r.room, r.v); break; }
       case 'cast': { const r = d.casts[+arg]; if (r) A.watch(r.room, r.v); break; }
       case 'tv': A.watch(TV.room, TV.v); break;
