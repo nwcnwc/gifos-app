@@ -655,6 +655,11 @@
       // the camera path (a phone died on its charger running it full-size).
       const paint = () => {
         const now = performance.now();
+        if (__C.DEBUG_ON && !pipe.screen) {   // TEST ONLY (DEBUG=on): forced failures of the outgoing pipe (gate2 rooms/xvstuck)
+          if (window.__xvsPaintThrow > 0) { window.__xvsPaintThrow--; throw new Error('forced paint failure (test)'); }
+          if (window.__xvsCtxLost && !pipe.ctxGone) { window.__xvsCtxLost = false; pipe.ctxGone = true; try { const ev = document.createEvent('Event'); ev.initEvent('contextlost', false, false); canvas.dispatchEvent(ev); } catch (e) {} }
+          if (pipe.ctxGone) { pipe.painted = (pipe.painted || 0) + 1; pipe.lastPaintAt = Date.now(); return; }   // a lost context: every draw "works" and nothing changes
+        }
         // PAINT NO FASTER THAN WE SEND (2026-07-30 power work). The floor was a
         // flat 66ms (15fps) regardless of what the encoder was actually
         // allowed to emit — but adapt() caps the sender at the rung's fps, now
