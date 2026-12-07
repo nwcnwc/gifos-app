@@ -26,7 +26,7 @@
   "js/gifos-explicit.js": "61636770d9c258832ddcca43450b2300d4ee8df17d312414d14a1b2f0925a0ae",
   "js/gifos-gif.js": "41608ffbf042ac043e666a3fb45560493d7e8920e6f85b425412b1de00f1b6b7",
   "js/gifos-grants.js": "fb3d62ea1f191be592ee2420f44933436d40a436000478f1f71e4a446f940ff8",
-  "js/gifos-identity.js": "64790da45ce11f1f47b18bdc3a0db1252ce4a83cd4e95338922e3dd83150354b",
+  "js/gifos-identity.js": "aece9b6bfabfcd16a207cad21f208c96be6627763e948064e9d78659842b35b1",
   "js/gifos-net.js": "e4581b9ba8f6d5b01355ed1102633c890c87227816e8c8d4b6afc282d8376a3e",
   "js/gifos-sign.js": "eb81ca9dcaf099ebf5c65a10ca6d52b2761cbd9d3be16ee5a1a7952b9ab68eda",
   "js/gifos-store.js": "39be8330acc3effffd443de7e334835829ef52c589a8291f3f7e1ebc0faabb8b",
@@ -44,7 +44,7 @@
   "js/meet-layout.js": "3c36e4b59fd7972256dd65a3487a8b6d6fb6c7644d56054138e10b524305f704",
   "js/meet-leave.js": "92f60bb18199ffee5e6d8a1a8fc8783c53fa41732f4a5d3c4c2409843e814d50",
   "js/meet-meters.js": "de65337255ff5c85bd2fac0186405abfa597c9f93f739f1a44ae6cd6ea0f9939",
-  "js/meet-myroom.js": "7097d33c9ad99dabae10cca6be164b8292c25fb1c822aa963baeb66f5cf78d7e",
+  "js/meet-myroom.js": "5f280ce8e5c3189bc11bc6296f8a302d95e099023c20b0e510be541a61b5d9d1",
   "js/meet-pack.js": "f4342e4b596a07d2f3f36667824a084fb5891520d597246345df63dc9752699e",
   "js/meet-power.js": "f23923b8751fc84762516e07ac345ad88d88fe1c05f69b1408c5c4a6d3d4be29",
   "js/meet-progress.js": "4544b950a5c9411efd147d71ee73328822274bc702b6d5807b57732a1c310dc7",
@@ -124,5 +124,5 @@
   "js/site-env.js": "4380e23bd3aff4439bc97980e16efdce6aa733e3ca59bf2e190a385e801aa21d",
   "js/timings.js": "624560101aa7ddcba90717ca4227d2cfe2d42f9778bb30a65efd471e6fb65ae6"
  },
- "sig": "rI5ooQncsDJ8TIVWmD5r/nxyYPO6gSdkwUp2B8IR/+sCKLXI9oD5G6yFVC7PnBLn39aFlswnByWSiXaBmh8UCg=="
+ "sig": "zKEIRVGSSotv12PcM62meC8tR0H6+06Q844s3qvFaJUPD8ly13bA99o0tY/4lBEVuG05lB1lBKxv2rndCbO1Aw=="
 }
