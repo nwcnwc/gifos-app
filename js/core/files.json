@@ -90,6 +90,7 @@
   "js/meet-content.js",
   "js/meet-agenda.js",
   "js/meet-agent.js",
+  "js/meet-camwatch.js",
   "js/core/host.js",
   "js/core/meeting.js"
  ],

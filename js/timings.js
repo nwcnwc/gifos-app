@@ -60,6 +60,14 @@
     CAL_RX_PER_MIN: 30,   // count
     CAL_RX_WINDOW_MS: 60000,   // ms
     CAL_SNOOZE_MS: 300000,   // ms
+    CAM_DARK_MS: 5000,   // ms
+    CAM_FALL_STILL_MS: 4000,   // ms
+    CAM_FALL_WIN_MS: 3000,   // ms
+    CAM_LOOK_MS: 500,   // ms
+    CAM_MOTION_BEAT_MS: 5000,   // ms
+    CAM_STILL_MS: 600000,   // ms
+    CAM_THUMB_MAX_MS: 60000,   // ms
+    CAM_THUMB_MS: 5000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
     CATCH_MAX_MS: 500,   // ms
