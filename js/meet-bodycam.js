@@ -22,6 +22,7 @@
  *   event-<start>-<seg>-<at>.webm   the wearer's camera + microphone while an event records, BODYCAM_SEG_MS segments
  *   event-<start>.json              why it started (manual / peer / app), who, when it stopped, location if allowed
  *   audio-<at>.webm                 shift audio, BODYCAM_AUDIO_SEG_MS segments, dropped after audioDays
+ *   meeting-<start>-<name>.webm     a van seat's recording of the meeting (the meeting recorder, one file per event)
  *   Each file is sealed by GifOS.atRest (encrypted at rest and signed) when that module is present and on; otherwise
  *   it is kept as recorded. Events are never dropped by this file.
  *
@@ -127,10 +128,10 @@
   function segRecorder(o) {
     // o: {stream(), mime, opts, segMs, name(at), onSeg(file)}
     let cur = null, timer = null, stopped = false, n = 0;
-    const self = { segs: 0, bytes: 0, stop };
+    const self = { segs: 0, bytes: 0, noAudio: false, stop };
     function startSeg() {
       if (stopped) return;
-      const stream = o.stream();
+      const stream = o.stream(self);
       if (!stream || !stream.getTracks().length) { note('rec-no-tracks', { what: o.what }); return; }
       const at = Date.now(), name = o.name(at, n++);
       let mr;
@@ -152,6 +153,15 @@
       if (old) { try { old.mr.stop(); } catch (e) {} }
       clearTimeout(timer);
       timer = setTimeout(startSeg, o.segMs);
+      // A microphone that hands the recorder no samples (taken by another app, a dead device) stalls the whole file: the
+      // WebM muxer waits for both kinds. Three chunk slices with no byte: the picture goes on alone, and the note says so.
+      const kinds = stream.getTracks().map((t) => t.kind);
+      if (kinds.length > 1) setTimeout(() => {
+        if (cur !== seg || seg.size > 0 || stopped) return;
+        note('audio-stalled', { what: o.what });
+        self.noAudio = true;
+        startSeg();
+      }, 3 * T().BODYCAM_CHUNK_MS);
     }
     function stop() {
       stopped = true; clearTimeout(timer);
@@ -233,7 +243,11 @@
     note('event-start', { why: event.why, from: event.from, kind: s.kind });
     if (s.kind === 'van') {
       event.van = true;
-      try { await core.meetingRec(true); } catch (e) { note('van-rec-fail', { err: String(e && e.message || e) }); }
+      // The meeting recorder writes into this file's storage: kept on the device (sealed when on), never a download.
+      try {
+        const err = await core.meetingRec(true, (name, type) => openFile('meeting-' + since + '-' + name, type).then((f) => { note('van-file', { name: f.name, sealed: f.sealed }); return f; }));
+        if (typeof err === 'string' && err) note('van-rec-fail', { err });
+      } catch (e) { note('van-rec-fail', { err: String(e && e.message || e) }); }
     } else {
       // The ⏺ first: everyone sees this seat records before a byte is written (as the meeting recorder does).
       try { core.setRec(true); } catch (e) {}
@@ -241,7 +255,7 @@
       const m = mime('video');
       const ext = m.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
       event.rec = segRecorder({ what: 'event', mime: m, opts: { videoBitsPerSecond: 1500000, audioBitsPerSecond: 32000 }, segMs: T().BODYCAM_SEG_MS,
-        stream: () => { const v = videoTrack(), a = live(audioClone) ? audioClone : null; return new root.MediaStream([v, a].filter(Boolean)); },
+        stream: (r) => { const v = videoTrack(), a = live(audioClone) && !(r.noAudio && v) ? audioClone : null; return new root.MediaStream([v, a].filter(Boolean)); },
         name: (at, i) => 'event-' + since + '-' + i + '-' + at + ext });
     }
     const meta = { v: 1, kind: s.kind, why: event.why, from: event.from, fromName: '', room: '', since };

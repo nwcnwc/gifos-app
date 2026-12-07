@@ -1535,9 +1535,9 @@
           try { updateTile('me'); broadcastStatus(); } catch (e) {}
           try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
         },
-        // A van seat records the meeting it is in, with the meeting's own recorder (kept on the device, no picker).
-        meetingRec(on) {
-          if (on) return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true }));
+        // A van seat records the meeting it is in, with the meeting's own recorder, into the bodycam's own storage (sink).
+        meetingRec(on, sink) {
+          if (on) return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true, sink }));
           try { if (__M.recRec && __M.recRec.state !== 'inactive') __M.recRec.stop(); } catch (e) {}
           return Promise.resolve();
         },
