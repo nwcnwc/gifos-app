@@ -373,8 +373,10 @@
 
     // C++: mesh_island.inc:Seat::islandNotMine
     islandNotMine() {
-      if (!roomTerm(this, 1) || !this.hasCoord || this.state !== 3) { if (this.noneSince.size) this.noneSince.clear(); this.doorCarry = false; return; }
-      const ol = ownedLinks(this.coord), n = ol.length; const cur = new Set(); let dc = false;
+      if (!this.hasCoord || this.state !== 3) { if (this.noneSince.size) this.noneSince.clear(); this.doorCarry = false; return; }
+      const isl = roomTerm(this, 1);
+      if (!isl) { if (this.noneSince.size) this.noneSince.clear(); this.doorCarry = false; if (this.coord.pc !== 0) return; }   // L3.2.1: the echo read below is every Section-1 seat's, island or not
+      const ol = isl ? ownedLinks(this.coord) : [], n = ol.length; const cur = new Set(); let dc = false;
       for (let q = 0; q < n; q++) {
         const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id) continue; cur.add(x);
         { const ls = this.f.fabricLinkState(this.id, x); if (this.coord.pc !== 0 && (ls === LS_NONE || ls === LS_CLOSED) && this.f.fabricDialFails(this.id, x) > 0) dc = true; }   // L33.14: a mate I name, heard through friends, whose pc my dials never opened
@@ -387,14 +389,17 @@
         if (this.coord.pc !== 0 && this.coord.i === 0 && ol[q].pc === this.coord.pc && ol[q].r === this.coord.r && ol[q].i !== 0 && this.f.fabricLinkState(this.id, x) === LS_NONE && this.f.fabricDialFails(this.id, x) > 0) { this.l20Out.set(k, [x, this.TICK]); if (this.l20Out.size > C) eraseFirst(this.l20Out); }
         this.noneSince.delete(x); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.noChan.add(x);
       }
-      this.doorCarry = dc;   // L33.14 (read by socketed(): the door socket stays while such a mate is named)
-      for (const key of this.noneSince.keys()) { if (!cur.has(key)) this.noneSince.delete(key); }
-      if (this.noneSince.size > 4 * MAXLINKS) this.noneSince.clear();
+      if (isl) {
+        this.doorCarry = dc;   // L33.14 (read by socketed(): the door socket stays while such a mate is named)
+        for (const key of this.noneSince.keys()) { if (!cur.has(key)) this.noneSince.delete(key); }
+        if (this.noneSince.size > 4 * MAXLINKS) this.noneSince.clear();
+      }
       if (this.earShut()) return;   // L8.48: a second-hand echo is not silence while my own ear is shut
       if ((this.TICK % 8) !== 0) return;
       const gone = [];
       for (const [k, v] of this.occ) {
-        if (ckPc(k) !== 0 || v < 0 || v === this.id || k === ckey(this.coord) || this.ownedLinkCell(k)) continue;
+        if (ckPc(k) !== 0 || v < 0 || v === this.id || k === ckey(this.coord)) continue;
+        if (this.ownedLinkCell(k)) { if (this.coord.pc !== 0 || this.TICK - this.seatedAt <= K.NOTMINE_WAIT || this.translost.has(k) || this.softSitting(k) || this.sitting.has(k)) continue; const lv = this.live.get(k); if (lv !== undefined && lv >= this.seatedAt) continue; }   // L3.2.1: a Section-1 name on my own link that I have dialled NOTMINE_WAIT and never heard since I sat is held second-hand too: with no owner's report it is nobody
         const sn = this.s1seen.get(k); if (sn !== undefined && this.TICK - sn <= K.NOTMINE_ECHO) continue;
         if (this.live.has(k) && this.TICK - this.live.get(k) <= K.NOTMINE_ECHO) continue;
         const b = this.born.get(k); if (b !== undefined && this.LT() - b <= K.NOTMINE_ECHO) continue;
