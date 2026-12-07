@@ -7635,20 +7635,16 @@
     // "Block explicit content in video I receive" (Settings, this device only; XBLOCK2): the viewer's own check of the
     // video they are shown, on by default in every room whatever the host chose. Only a holder of explicitBlockOff (every
     // paid plan) may turn it off; for anyone else it shows on and locked, with the reason. It never changes what they send.
+    // Built here (meet.html is on a size ratchet) with the page's one checkbox-row markup: .set-row > label.rec-opt, as Hide bots.
     (() => {
       const after = document.getElementById('set-stage-video');
       if (!after || document.getElementById('set-xv-in')) return;
-      const row = document.createElement('div'); row.className = 'set-sec set-row'; row.id = 'set-xv-in'; row.dataset.scope = 'device';
-      const h = document.createElement('b'); h.textContent = (0, /*()*/__C.uiText)('setXvIn', 'Block explicit content in video I receive') + ' ';
-      const sm = document.createElement('small'); sm.textContent = (0, /*()*/__C.uiText)('setScopeDevice', 'This device only'); h.appendChild(sm);
-      const ctl = document.createElement('div'); ctl.className = 'set-ctl';
-      const lab = document.createElement('label'); lab.className = 'admopt';
-      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'xv-in'; cb.checked = true;
-      const on = document.createElement('span'); on.textContent = (0, /*()*/__C.uiText)('setXvInOn', 'On');
-      lab.appendChild(cb); lab.appendChild(on);
-      const help = document.createElement('p'); help.className = 'set-help'; help.id = 'xv-in-help';
-      ctl.appendChild(lab); ctl.appendChild(help); row.appendChild(h); row.appendChild(ctl);
+      const row = document.createElement('div'); row.className = 'set-row set-wide'; row.id = 'set-xv-in'; row.dataset.scope = 'device';
+      row.innerHTML = '<label class="rec-opt"><input type="checkbox" id="xv-in" role="switch" checked><span><b></b><small id="xv-in-help"></small></span></label>';
+      const h = row.querySelector('b'); h.textContent = (0, /*()*/__C.uiText)('setXvIn', 'Block explicit content in video I receive') + ' ';
+      const sm = document.createElement('small'); sm.textContent = (0, /*()*/__C.uiText)('setScopeDevice', 'This device only'); sm.setAttribute('data-t', 'setScopeDevice'); h.appendChild(sm);
       after.insertAdjacentElement('afterend', row);
+      const cb = row.querySelector('#xv-in');
       cb.onchange = () => { if (!(0, /*()*/__C.xvInSet)(!!cb.checked)) cb.checked = true; paintXvIn(); };
     })();
     function paintXvIn() {
@@ -7658,6 +7654,7 @@
       const permit = !!(0, /*()*/__C.xvSwitches)().permit;
       cb.checked = !!(0, /*()*/__C.xvInOn)();
       cb.disabled = cb.checked && !permit;
+      if (cb.parentNode) cb.parentNode.classList.toggle('is-locked', cb.disabled);
       if (help) help.textContent = permit
         ? (0, /*()*/__C.uiText)('setXvInHelpPaid', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host\u2019s setting.')
         : (0, /*()*/__C.uiText)('setXvInHelp', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.');
