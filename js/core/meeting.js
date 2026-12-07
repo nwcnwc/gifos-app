@@ -27719,6 +27719,7 @@
     }
     function xvOutClear() {
       if (xvLv('me') === 0) return true;   // my camera, share or rebroadcast leaves clear
+      if (shareOnlyStage('me') && xvLv('me', 'stg') === 0) return true;   // the screen I share from the Row leaves clear through the Stage feed ('me:stg')
       try { for (const id of peers.keys()) if (id !== myId && xvLv(id) === 0) return true; } catch (e) { return true; }   // a face a head rolls into a pack, clear
       return false;
     }
