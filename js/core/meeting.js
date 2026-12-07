@@ -8141,7 +8141,7 @@
       if (BC_SEAT && !bcMayPublishAv()) return { src: 'none', blur: 0 };
       const scr = screenStream && screenStream.getVideoTracks()[0];
       if (!scr || scr.readyState !== 'live' || !mayShareScreen('me')) return { src: 'none', blur: 0 };
-      return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me') };
+      return { src: 'own-screen', blur: blurLevelFor('me', false, false, 'stg'), text: !modBlurOn('me') };   // 'stg': this picture's own outgoing check ('me:stg')
     }
     // DEBUG: each plan that differs from the last goes into the trace once ('plan' line, peers by their first 6 characters),
     // and the last plan and the plane's last report stay readable (mediaPlanForTest).
@@ -27456,15 +27456,20 @@
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
     function xvHeld(id, where) {
       const me = id === 'me' || id === myId;
+      // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
+      // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
+      // one never clears the other: an unchecked screen never goes out clear behind a checked camera, and a screen never waits
+      // for good on a look that only ever sees the camera card.
+      const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
-      const trip = me ? xvTrip.has('me') : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
+      const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
       if (trip && !xvSoft.has(id)) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? 'me' : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
-    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && String(id).indexOf('pk:') !== 0) return true; return false; }
+    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }
     // The media plane's word on this device's check (its loop, or no loop at all): why it cannot check ('' = it can), and
     // whether the Stadium I am shown is too small per person to check (each undefined: unchanged). Every surface repaints at once.
     function xvCantSet(why, sdBig) {

@@ -32,44 +32,88 @@
   // than CHANGE (a new slide, a new page). A scroll or a video never holds still, so it takes nothing while it moves;
   // the screen it stops on is one picture. A slide shown again is not taken twice (RECENT pictures are compared).
   // GAP_MS and PER_MIN keep a fast flicker of real changes from filling the transcript.
+  // A PICTURE IS TAKEN ONLY ONCE IT IS FINISHED:
+  //   settled   the screen must hold still against the FIRST still sample at a fine tolerance (PIX_SETTLE), not only
+  //             sample to sample: a slow fade, or a picture the video is still sharpening after a change, drifts a little
+  //             each second and is never taken half-way;
+  //   not soft  a frame as soft as a blur (a sender's privacy or safety blur: a spread of tones with no edges) shows
+  //             nothing; it is never taken, and the clear screen after it is a new picture;
+  //   sharper   a screen that later shows the same scene sharper (the video caught up, a sender's blur lifted) replaces
+  //             the last picture of that share in place, at its time (REFINE_MAX times at most).
   var W = 64, H = 36;
   var T = GifOS.timings || {};   // js/timings.js (SHARESHOT_*), loaded before this file
-  var DEF = { pix: 18, still: 0.004, change: 0.012, settle: 2, gapMs: T.SHARESHOT_GAP_MS, perMin: 10, winMs: T.SHARESHOT_CAP_WINDOW_MS, recent: 8 };
+  var DEF = { pix: 18, pixSettle: 8, still: 0.004, change: 0.012, settle: 2, gapMs: T.SHARESHOT_GAP_MS, perMin: 10, winMs: T.SHARESHOT_CAP_WINDOW_MS, recent: 8, refineMax: 3 };
   function frac(a, b, pix) {
     var n = a.length, c = 0;
     for (var i = 0; i < n; i++) { var d = a[i] - b[i]; if (d > pix || d < -pix) c++; }
     return c / n;
   }
+  // SOFT AS A BLUR: tones spread over the screen (not one flat colour: a blank slide is a picture) and almost no edge
+  // anywhere (mean |Laplacian| of the 64x36 luma, raw and over the spread). Text, lines, photos and UI all have edges.
+  // Measured on this sampling of real shared slides: blurred frames raw 0.75-1.13 (norm 0.07-0.11), clear ones raw 4.6
+  // and up (norm 0.28 and up), a half-blurred one included.
+  var SOFT_SPREAD = 3, SOFT_RAW = 3, SOFT_NORM = 0.2;
+  function softness(l, w, h) {
+    w = w || W; h = h || H;
+    var n = w * h, sum = 0, sq = 0, lap = 0;
+    for (var i = 0; i < n; i++) { sum += l[i]; sq += l[i] * l[i]; }
+    for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) { var j = y * w + x; lap += Math.abs(4 * l[j] - l[j - 1] - l[j + 1] - l[j - w] - l[j + w]); }
+    lap /= (w - 2) * (h - 2);
+    var m = sum / n, sd = Math.sqrt(Math.max(0, sq / n - m * m));
+    return { sd: sd, lap: lap, soft: sd >= SOFT_SPREAD && lap < SOFT_RAW && lap / (sd + 4) < SOFT_NORM };
+  }
   function detector(opts) {
     var o = {}; var k; for (k in DEF) o[k] = DEF[k]; if (opts) for (k in opts) o[k] = opts[k];
-    var prev = null, still = 0, since = null, shots = [], times = [];
+    var prev = null, still = 0, since = null, shots = [], times = [], cand = null, refines = 0;
     return {
       opts: o,
       // luma: an array of W*H values 0..255; now: ms. Returns { at } when a picture should be taken now (at: when the
-      // screen last moved: a new slide's arrival, a scroll's stop), else null. why: the last decision, for the trace.
+      // screen last moved: a new slide's arrival, a scroll's stop), { at: null, refine: true } when the last picture should
+      // be taken again in place (the same scene, now sharper), else null. why: the last decision, for the trace.
       feed: function (luma, now) {
         var r = this;
-        if (!prev || prev.length !== luma.length) { prev = luma; still = 0; since = now; r.why = 'first'; return null; }
+        if (!prev || prev.length !== luma.length) { prev = luma; still = 0; since = now; cand = null; r.why = 'first'; return null; }
         var dPrev = frac(luma, prev, o.pix); prev = luma; r.dPrev = dPrev;
-        if (dPrev > o.still) { since = now; still = 0; r.why = 'moving'; return null; }   // the picture is timed at the last move: the screen it shows began then
-        still++;
+        if (dPrev > o.still) { since = now; still = 0; cand = null; r.why = 'moving'; return null; }   // the picture is timed at the last move: the screen it shows began then
+        if (!cand || frac(luma, cand, o.pixSettle) > o.still) { cand = luma; still = 1; }   // still drifting (a fade, a sharpening): settle from here
+        else still++;
         if (still < o.settle) { r.why = 'settling'; return null; }
-        var dShot = 1;
-        for (var i = 0; i < shots.length; i++) dShot = Math.min(dShot, frac(luma, shots[i], o.pix));
+        if (softness(luma).soft) { r.why = 'soft'; return null; }
+        var dShot = 1, near = -1;
+        for (var i = 0; i < shots.length; i++) { var d = frac(luma, shots[i], o.pix); if (d < dShot) { dShot = d; near = i; } }
         r.dShot = dShot;
-        if (shots.length && dShot <= o.change) { r.why = 'same'; return null; }
+        if (shots.length && dShot <= o.change) {
+          // the same scene as a picture already taken: the last one is taken again when this screen shows it finer
+          if (near === shots.length - 1 && refines < o.refineMax && frac(luma, shots[near], o.pixSettle) > o.still && sharper(luma, shots[near], o.pixSettle)) {
+            shots[near] = luma; refines++; r.why = 'refine'; return { at: null, refine: true };
+          }
+          r.why = 'same'; return null;
+        }
         if (times.length && now - times[times.length - 1] < o.gapMs) { r.why = 'gap'; return null; }
         while (times.length && now - times[0] > o.winMs) times.shift();
         if (times.length >= o.perMin) { r.why = 'cap'; return null; }
         shots.push(luma); if (shots.length > o.recent) shots.shift();
-        times.push(now);
+        times.push(now); refines = 0;
         r.why = 'shot';
         return { at: since === null ? now : since };
       },
-      reset: function () { prev = null; still = 0; since = null; shots = []; times = []; },
+      reset: function () { prev = null; still = 0; since = null; shots = []; times = []; cand = null; refines = 0; },
       // a new sampling baseline (the share's picture now comes by another path); the screenshots already taken still count
-      rebase: function () { prev = null; still = 0; since = null; }
+      rebase: function () { prev = null; still = 0; since = null; cand = null; }
     };
+  }
+  // b shows the scene with more edge than a where the two differ (the cells that changed: a block the video sharpened, a
+  // part a blur left): its summed |Laplacian| there at least SHARPER times a's
+  var SHARPER = 1.15;
+  function sharper(b, a, pix) {
+    var w = W, h = H, eb = 0, ea = 0;
+    for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) {
+      var j = y * w + x, d = b[j] - a[j];
+      if (d <= pix && d >= -pix) continue;
+      eb += Math.abs(4 * b[j] - b[j - 1] - b[j + 1] - b[j - w] - b[j + w]);
+      ea += Math.abs(4 * a[j] - a[j - 1] - a[j + 1] - a[j - w] - a[j + w]);
+    }
+    return eb > 0 && eb >= ea * SHARPER;
   }
 
   // ---- the page side --------------------------------------------------------------------------------------------
@@ -131,7 +175,8 @@
     }
     return out;
   }
-  function take(v, w, sh, at) {
+  // old: the picture this one replaces in place (a refine), else a new one
+  function take(v, w, sh, at, old) {
     var vw = v.videoWidth, vh = v.videoHeight;
     var cw = Math.min(MAX_W, vw), ch = Math.max(1, Math.round(vh * cw / vw));
     var c = document.createElement('canvas'); c.width = cw; c.height = ch;
@@ -140,7 +185,16 @@
       try { c.toBlob(function (b) { res(b); }, 'image/jpeg', QUALITY); } catch (e) { res(null); }
     }).then(function (blob) {
       if (!blob || !src || !src.keep()) return;
+      if (old) {
+        if (shots.indexOf(old) < 0) return;   // forgotten meanwhile
+        try { URL.revokeObjectURL(old.url); } catch (e) {}
+        old.w = cw; old.h = ch; old.blob = blob; old.url = URL.createObjectURL(blob); old.bytes = blob.size;
+        note('refine', { sid: String(sh.sid).slice(0, 8), bytes: blob.size, at: old.at });
+        try { src.changed(); } catch (e) {}
+        return;
+      }
       var s = { id: 'ss' + (++seq), sid: sh.sid, name: sh.name || '', mine: !!sh.mine, at: at, w: cw, h: ch, blob: blob, url: URL.createObjectURL(blob), bytes: blob.size };
+      w.last = s;
       shots.push(s);
       shots.sort(function (a, b) { return a.at - b.at; });
       note('shot', { sid: String(sh.sid).slice(0, 8), w: cw, h: ch, bytes: blob.size, at: at });
@@ -187,6 +241,7 @@
       w.quiet = w.det.why === 'same' ? (w.quiet || 0) + 1 : 0;
       var dc = performance.now() - c0; cost.n++; cost.ms += dc; if (dc > cost.max) cost.max = dc;
       note('tick', { sid: String(sh.sid).slice(0, 8), why: w.det.why, d: w.det.dPrev != null ? +w.det.dPrev.toFixed(4) : null, s: w.det.dShot != null ? +w.det.dShot.toFixed(4) : null });
+      if (hit && hit.refine) { if (w.last) jobs.push(take(v, w, sh, w.last.at, w.last)); continue; }
       if (hit) {
         if (shots.length >= MAX_SHOTS) { note('full', { sid: String(sh.sid).slice(0, 8) }); continue; }
         jobs.push(take(v, w, sh, hit.at));
@@ -312,7 +367,7 @@
     return exportFiles(lines, title, label, pics || shots).then(function (files) { return new Blob([zipStore(files)], { type: 'application/zip' }); });
   }
   GifOS.shareShots = {
-    detector: detector, attach: attach, list: list, open: open, exportZip: exportZip, exportFiles: exportFiles, zipStore: zipStore,
+    detector: detector, softness: softness, attach: attach, list: list, open: open, exportZip: exportZip, exportFiles: exportFiles, zipStore: zipStore,
     trace: function () { return trace.slice(); }, tick: tick,
     cost: function () { var own = 0; watch.forEach(function (w) { if (w.own) own++; }); return { n: cost.n, totalMs: +cost.ms.toFixed(1), avgMs: cost.n ? +(cost.ms / cost.n).toFixed(2) : 0, maxMs: +cost.max.toFixed(2), own: own }; }, W: W, H: H, TICK_MS: TICK_MS,
     label: function (id, words) { var s = byId(id); if (s) s.label = words; }

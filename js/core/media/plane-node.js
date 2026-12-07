@@ -870,6 +870,7 @@
       const lv = (id) => { try { return C.xvLv(id) | 0; } catch (e) { return 2; } };
       const own = xvOwnPic(xvOwnTrack());
       if (own && own.el && (held('me') || lv('me') < 2)) out.push({ id: 'me', el: own.el });
+      // 'me:stg' (a screen shared from the Row, its own outgoing picture) has no source here: this plane sends no screen.
       const P = root.xvPort;
       if (P) {
         const seen = new Set();

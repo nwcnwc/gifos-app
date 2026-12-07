@@ -5111,6 +5111,11 @@
           else if (ch.src === 'rebroadcast') raw = __C.rbNow && __C.rbNow.v;
         } catch (e) { raw = null; }
         if (raw && raw.readyState === 'live' && (held('me') || lv('me') < 2)) out.push({ id: 'me', track: raw });
+        // the screen I share from the Row leaves through the Stage feed (the core's stageVideoChoice): its own outgoing picture
+        let scr = null;
+        try { if ((0, /*()*/__C.stageVideoChoice)().src === 'own-screen') scr = __C.screenStream && __C.screenStream.getVideoTracks()[0]; } catch (e) { scr = null; }
+        let slv = 2; try { slv = (0, /*()*/__C.xvLv)('me', 'stg') | 0; } catch (e) { slv = 2; }
+        if (scr && scr.readyState === 'live' && (held('me:stg') || slv < 2)) out.push({ id: 'me:stg', track: scr });
       }
       const rolled = outOn ? xvRolled() : new Map();
       for (const [pid, p] of __C.peers) {
