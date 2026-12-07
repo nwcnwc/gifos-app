@@ -3757,8 +3757,10 @@
     // where that promise is enforced).
     //
     // Nothing else. No room-wide guest blur, no floors, no pinning.
-    // A share's own TILE is clear when the room is (blurLevelFor), but the sharer's seat consents only by its camera,
-    // like every seat. Bots follow the same rule (camera off = no consent).
+    // A SCREEN SHARE IS ITS OWN ASK (Nathan 2026-12-07): sharing asks for the share to be clear. Its tile skips the
+    // consent terms above (it needs no camera, its sharer's or anyone's); the password, moderator blocks, the host's
+    // presence in an admin room, the Clear Stage tap and the explicit-content checks gate it as they gate any picture.
+    // The sharer's seat still consents only by its camera, so the share clears no face. Bots follow the same rule.
     // CONSENT (Nathan 2026-11-27): the camera is ON and the person's own choice leaves the FOREGROUND clear: No blur, or a
     // background effect (st.bg: the person is always clear, only the room behind is replaced or blurred). A camera that is
     // off never consents (bots too: same rule). A share or a rebroadcast alone is not consent: the sharer consents like everyone.
@@ -3846,7 +3848,9 @@
     //   cantcheck  this picture must be checked and this device cannot check (xvHeld, xvCant): blurred at Max with no tap
     // where: 'stage' when the picture is a Stage view (a Stage face box), 'stadium' for a face read for the Stadium picture,
     // else a grid or row picture.
-    function blurHold(id, where, noXv) {
+    // share: the picture is a screen share (shareAsks). SHARING IS THE ASK (Nathan 2026-12-07): starting a screen share asks
+    // for that share to be clear, so it needs no No blur pick and no room-wide camera consent; every other reason holds it.
+    function blurHold(id, where, noXv, share) {
       if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
       const m = modOf(id).blur;
       const order = (m && m.on) ? ((hasAdminRoom() && modTable['*'] && modTable['*'].blur === m) ? 'guests' : 'forall') : '';
@@ -3858,7 +3862,7 @@
         if (order) return order;
         if (id === 'me') {
           if (mode === 'stage' && !meOnStage()) return 'stageonly';
-          if (!(myNoBlurAt > clearSince)) return 'repick';   // a share or rebroadcast too: only a No blur picked after the right came on
+          if (!share && !(myNoBlurAt > clearSince)) return 'repick';   // a rebroadcast too: only a No blur picked after the right came on; a share is its own ask
         } else {
           if (mode === 'stage' && !(where === 'stage' && personOnStage(id))) return 'stageonly';
           if (hasAdminRoom() && !adminPresent()) return 'noadmin';   // the room's own rule first: no tap is offered that could not clear
@@ -3867,8 +3871,11 @@
       }
       if (order) return order;
       if (hasAdminRoom()) return adminPresent() ? '' : 'noadmin';
-      return allConsent() ? '' : 'ready';
+      return (share || allConsent()) ? '' : 'ready';
     }
+    // A screen share (not a rebroadcast, which can carry a face) asks to be clear by being shared. cameraOnly callers strip
+    // st.scr first: the camera of a person sharing from the Row keeps the camera's rule.
+    const shareAsks = (st) => !!st && !!st.scr && !st.rb;
     // One table: [key, English] for the tile note and for the message the
     // sender reads after picking No blur. uiText translates both.
     const BLUR_WHY = {
@@ -3906,18 +3913,20 @@
     // the one decision blurLevelFor also reads: a reason added there (a content block, say) reaches the level and the
     // note of every seat, bot or person, together.
     function tileBlurWhy(id, st, where) {
-      if (!st || (st.camOff && !st.scr && !st.rb)) return '';
+      if (!st) return '';
+      const tileShows = shareAsks(st) && !shareOnlyStage(id);   // the tile shows the share (not the camera of a Row sharer)
+      if (st.camOff && !tileShows && !st.rb) return '';
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
         // A real trip explains itself whatever the sender picked. A first look still pending (models loading, new picture) is
         // a calm "Preparing to show clear video" only on a tile that would go clear, and so is "this device can't check"; any
         // other hold keeps its own reason.
         if (xh === 'unsafe') return 'unsafe';
-        if (!st.scr && !st.rb && !consents(st)) return '';
-        return blurHold(id, where, true) || xh;
+        if (!tileShows && !st.rb && !consents(st)) return '';
+        return blurHold(id, where, true, tileShows) || xh;
       }
-      if (!st.scr && !st.rb && !consents(st)) return '';
-      return blurHold(id, where);
+      if (!tileShows && !st.rb && !consents(st)) return '';
+      return blurHold(id, where, false, tileShows);
     }
     // clearTap: THIS viewer chose to unblur in a no-password room with a clear right (memory only: a reload, another
     // room, or the right going away or changing ends it). clearSince: when the current mode began; myNoBlurAt: when I
@@ -3984,9 +3993,11 @@
       // cameraOnly: the camera of a person sharing from the Row keeps that person's own blur.
       if (cameraOnly && st.scr) st = Object.assign({}, st, { scr: 0 });
       // A screen share or a rebroadcast is that seat's video with its own blur
-      // at None (it is consent). Every other rule below still applies to it,
-      // exactly as to a camera: no password, a room short of unanimity, a
-      // moderator's blur all keep it blurred.
+      // at None. A rebroadcast still waits for the room's unanimity like a camera.
+      // A screen share is its own ask (shareAsks): it needs nobody's camera, but
+      // no password, a moderator's blur, a hosted room with no host, an untapped
+      // Clear Stage and the explicit-content check all keep it blurred.
+      const share = shareAsks(st);
       if (st.scr || st.rb) st = Object.assign({}, st, { camOff: false, blur: 0 });
       // (This rule applies UNCHANGED in broadcast rooms — Nathan's call,
       // 2026-08-03. An admin room is born UNLOCKED; the host locking it with
@@ -4007,7 +4018,7 @@
       // No blur counts only when picked after the right came on.)
       // The room's part is blurHold (password, moderator block, admin here,
       // everyone ready); an admin room clears per tile, so its own consent too.
-      const hold = blurHold(id, where);
+      const hold = blurHold(id, where, false, share);
       // A trip is Max blur for everyone it reaches, my own outgoing picture included (it leaves fully blurred: no cut).
       if (hold === 'unsafe' || hold === 'checking' || hold === 'cantcheck') return 2;
       const clear = !hold && consents(st);
@@ -4322,7 +4333,7 @@
         }
         if (s.where === 'row' && s.pic === 'cam') {
           if (isMe) return { bl: 0, text: false };
-          const bl = blurLevelFor(id) | 0, st = (typeof shownStatus === 'function' ? shownStatus(id) : statusOf.get(id)) || {};
+          const bl = blurLevelFor(id, false, shareOnlyStage(id)) | 0, st = (typeof shownStatus === 'function' ? shownStatus(id) : statusOf.get(id)) || {};
           return { bl, text: !!(bl && !s.dark && st.scr && !shareOnlyStage(id) && !modBlurOn(id)) };
         }
       } catch (e) {}
