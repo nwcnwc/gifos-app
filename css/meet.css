@@ -159,6 +159,8 @@
   @media (max-width: 700px) {
     .name-box.rec-box .rec-opt small,
     .name-box.rec-box .rec-scroll > p { display: none; }
+    /* The encrypted row's line says why it is locked or what it costs (no phone replay); it stays on a phone. */
+    .name-box.rec-box #rec-enc-row small { display: block; }
     .name-box.rec-box .rec-actions { flex-direction: column; }
     /* At a large text size the device note would take the room Start needs. */
     html.ui-large .name-box.rec-box .rec-note { display: none; }

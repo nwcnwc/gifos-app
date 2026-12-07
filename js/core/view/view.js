@@ -9433,6 +9433,7 @@
         (__C.model.consts.IS_MOBILE() ? '<p>On a phone, 720p is the default. 1080p is drawn on the processor and fills memory fast.</p>' : '') +
         '</div>' +
         '<label class="rec-opt inline" style="margin-top:.3rem"><input type="checkbox" id="rec-matchmix" checked> Match my sound mix (record what I hear)</label>' +
+        '<label class="rec-opt" id="rec-enc-row" hidden><input type="checkbox" id="rec-enc" role="switch"><span><b></b><small></small></span></label>' +
         '<div id="rec-lib"></div>' +
         '</div>' +
         '<p id="rec-err" hidden></p>' +
@@ -9441,6 +9442,33 @@
         '<button id="ro-cancel" class="appear-secondary" type="button">Cancel</button></div></div>';
       document.body.appendChild(bg);
       (0, /*()*/__M.recLibraryOption)(bg);
+      // Encrypted: starts as the Settings > Saved files choice and is this recording's own pick from there; it never writes that
+      // setting. A required seal is on and fixed; with no key on this device it cannot be picked (Settings starts one).
+      const AR = GifOS.atRest, encRow = bg.querySelector('#rec-enc-row'), enc = bg.querySelector('#rec-enc');
+      const encHelp = () => {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const h = bg.querySelector('#rec-enc-row small'), w = encRow._w;
+        let t = T('recEncHelp', 'Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.');
+        if (w && w.required) t = T('recEncReq', 'Required by your organization: this recording is saved encrypted.');
+        else if (w && !w.haveKey && !w.chosen) t = T('recEncNoKey', 'This device holds no key yet. Turn on \u201cSave recordings and transcripts encrypted\u201d in Settings (it starts Me & My Contacts), or load your plan or pass file.');
+        else if (enc.checked) t += ' ' + T('recEncNoReplay', 'An encrypted recording cannot be replayed on the phone or rebroadcast.');
+        h.textContent = t;
+      };
+      if (AR && encRow) {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        encRow.querySelector('b').textContent = T('recEnc', 'Save this recording encrypted');
+        encRow.hidden = false;
+        enc.addEventListener('change', encHelp);
+        AR.wanted().then((w) => {
+          encRow._w = w;
+          enc.checked = !!w.on;
+          enc.disabled = !!w.required || (!w.haveKey && !w.chosen);
+          if (!w.haveKey && !w.chosen && !w.required) enc.checked = false;
+          encRow.classList.toggle('is-locked', enc.disabled);
+          encHelp();
+        }).catch(() => { encRow.hidden = true; });
+        encHelp();
+      }
       const paintScope = () => {
         const picked = bg.querySelector('input[name=rec-scope]:checked');
         const line = bg.querySelector('#rec-now');
@@ -9455,7 +9483,8 @@
         const quality = bg.querySelector('input[name=rec-q]:checked').value;
         const matchMix = bg.querySelector('#rec-matchmix').checked;
         const lib = bg.querySelector('#rec-tolib');
-        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked) });
+        const encOn = bg.querySelector('#rec-enc');
+        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
         if (typeof err === 'string' && err) {
           const el = bg.querySelector('#rec-err');
           if (el) { el.hidden = false; el.textContent = err; }
