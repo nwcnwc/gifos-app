@@ -916,13 +916,14 @@
             r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
             hostFlood();
             try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
-            summon(HB, r.hrec, claim(tok, true));
+            if (rec.where === 'hosted') hosted(HB, rec, r.hrec, key); else summon(HB, r.hrec, claim(tok, true));
             return;
           }
           // This page came back to an order already standing: the bot it summoned before gets a wake's life to show
           // itself before it is woken again (a password change wakes it at once).
           st.at = Date.now(); st.pw = roomPw || '';
         }
+        if (rec.where === 'hosted') return;   // a pool box's seat is kept by its handle (hostBotTick), with the password as it is now
         const o = hostRecOrder();
         if (!o) return;
         const c = claim(o.tok, false);
@@ -930,6 +931,27 @@
         if (seat(c)) return;
         if ((roomPw || '') === st.pw && Date.now() - st.at < GifOS.timings.HOSTBOT_NOTE_MS) return;   // asked already, with this password: one wake per wake life
         summon(HB, o, c);
+      }
+      // A hosted bot (a pool box): the OS layer keeps it (its handle summons it again when its seat is gone while the
+      // order stands); the wake reads the room's password when it is sent, so a re-summon after a re-key carries the new one.
+      function hosted(HB, rec, o, key) {
+        const tok = o.tok;
+        // Hosted: the box checks each meeting ticket for this meeting's id (the one the payment service names), and the OS
+        // layer retries politely while this page still hosts under this order.
+        const meetId = subsMeetId();
+        let cardOnce = false;   // the card opens once; later refusals only update it while it is open
+        const info = {
+          link: shareLink, password: () => roomPw || '', tok, host: myName(), room: meetId, lang: uiLang(),
+          rights: () => (GifOS.meetSubs && GifOS.meetSubs.botTickets ? GifOS.meetSubs.botTickets(meetId) : Promise.resolve([])),
+          hosting: () => { const h = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!h && h.tok === tok; },
+          onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
+        };
+        if (typeof clog === 'function') clog('hostbot wake tok=' + tok + ' ep=' + pwEpoch + ' hosted');
+        HB.summon(info).then((res) => {
+          if (typeof clog === 'function') clog('hostbot summon ' + res.how);
+          if (res.handle) hostBotHosted = { key, tok, handle: res.handle };
+          if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
+        }, () => {});
       }
       // The bot's seat (a session joined for a summon) shows the claim it was given, bound to its own id, so its host can
       // tell its seat from any other; the claim itself never leaves this page.
@@ -943,6 +965,7 @@
       const orderSeat = () => { const o = hostRecOrder(), c = o && claim(o.tok, false); return c ? seat(c) : ''; };
       return { keep, seatTick, orderSeat, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
     })();
+    let hostBotHosted = null;   // { key, tok, handle } of a hosted order this page summoned
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
       const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
@@ -950,6 +973,12 @@
       if (!rec || !rec.on) return;
       const key = roomKey();
       if (!key) return;
+      // A hosted bot (a pool box) is watched from here: its seat seen and then gone while the order stands is summoned
+      // again by the OS layer (its handle); the roster says whether a declared bot seat of that name is in the room.
+      if (hostBotHosted && hostBotHosted.key === key) {
+        const o = hostRecOrder();
+        if (o && o.tok === hostBotHosted.tok) { try { hostBotHosted.handle.seat(rosterRows().some((r) => !r.me && r.bot && r.name === o.bot)); } catch (e) {} }
+      }
       // Only once the host holds a seat through the relay: a bot woken earlier reached the relay first and founded the
       // room on the open key, and the host's lock then sent it back to the door (pw-boot), so it never heard the order.
       if (!relayUp() || !meshCoord()) return;
@@ -960,6 +989,7 @@
       if (!amAdmin || !hasAdminRoom()) return false;
       const o = hostRecOrder();
       if (!o) return false;
+      if (hostBotHosted) { try { hostBotHosted.handle.stop(); } catch (e) {} hostBotHosted = null; }
       modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: Date.now(), by: myName(), byId: myId };
       hostFlood();
       try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
@@ -8209,7 +8239,7 @@
       if (BC_SEAT && !bcMayPublishAv()) return { src: 'none', blur: 0 };
       const scr = screenStream && screenStream.getVideoTracks()[0];
       if (!scr || scr.readyState !== 'live' || !mayShareScreen('me')) return { src: 'none', blur: 0 };
-      return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me') };
+      return { src: 'own-screen', blur: blurLevelFor('me', false, false, 'stg'), text: !modBlurOn('me') };   // 'stg': this picture's own outgoing check ('me:stg')
     }
     // DEBUG: each plan that differs from the last goes into the trace once ('plan' line, peers by their first 6 characters),
     // and the last plan and the plane's last report stay readable (mediaPlanForTest).
@@ -27548,15 +27578,20 @@
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
     function xvHeld(id, where) {
       const me = id === 'me' || id === myId;
+      // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
+      // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
+      // one never clears the other: an unchecked screen never goes out clear behind a checked camera, and a screen never waits
+      // for good on a look that only ever sees the camera card.
+      const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
-      const trip = me ? xvTrip.has('me') : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
+      const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
       if (trip && !xvSoft.has(id)) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? 'me' : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
-    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && String(id).indexOf('pk:') !== 0) return true; return false; }
+    function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }
     // The media plane's word on this device's check (its loop, or no loop at all): why it cannot check ('' = it can), and
     // whether the Stadium I am shown is too small per person to check (each undefined: unchanged). Every surface repaints at once.
     function xvCantSet(why, sdBig) {

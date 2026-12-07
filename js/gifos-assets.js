@@ -255,6 +255,18 @@
       .catch((e) => { throw new Error('Asset "' + a.path + '": ' + (e && e.message || e)); });
   }
 
+  // ONE DOWNLOAD PER DEVICE. Two tabs of this computer that need the same pin
+  // at once (two meeting bots on one box, each loading Whisper) share the asset
+  // store, so only one of them downloads: the pin's lock (Web Locks, held across
+  // tabs) goes to the first, and the second looks in the store again once it
+  // gets the lock, finding the file there. Without Web Locks (or a store) each
+  // tab downloads on its own, as before.
+  function fetchPinOnce(a, files, cache, say, ofN) {
+    const locks = root.navigator && root.navigator.locks;
+    if (!locks || typeof locks.request !== 'function' || !cache) return fetchPin(a, files, cache, say, ofN);
+    return locks.request('gifos-asset:' + a.sha256, () => cache.has(a.path, a).then((have) => (have ? null : fetchPin(a, files, cache, say, ofN))));
+  }
+
   // Download every missing asset, hash-verified, into the cache.
   //
   // Default is serial: install/boot of required pins, and gifos.assets() of
@@ -293,7 +305,7 @@
         const runHost = (host) => {
           let chain = Promise.resolve();
           split.groups[host].forEach((a) => {
-            chain = chain.then(() => fetchPin(a, files, cache, (text, frac) => {
+            chain = chain.then(() => fetchPinOnce(a, files, cache, (text, frac) => {
               active[host] = text.replace(/…$/, '');
               report(frac);
             }, '').then(() => {
@@ -318,7 +330,7 @@
       need.forEach((a, i) => {
         chain = chain.then(() => {
           const ofN = need.length > 1 ? ' — ' + (i + 1) + '/' + need.length : '';
-          return fetchPin(a, files, cache, sayAll, ofN);
+          return fetchPinOnce(a, files, cache, sayAll, ofN);
         });
       });
       return chain.then(() => ({ changed: true, fetched: need.length, failed: 0, total }));
@@ -364,6 +376,6 @@
 
   GifOS.assets = {
     DIR, list, missing, ensure, ensurePath, backfill, key, normPath, assetCache, rowMatches,
-    assetHost, groupByHost, sourceUrl, MIRROR_ORIGIN,
+    assetHost, groupByHost, sourceUrl, MIRROR_ORIGIN, fetchPinOnce,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

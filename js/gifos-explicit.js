@@ -568,7 +568,7 @@
         meter.ready = true; meter.done = meter.total; note(0);
         // THE TIER (decided once per page, on the first need or at the preload): the GPU model when this device passes its self-test,
         // else the chain's second stage on WebAssembly.
-        let tierP = null;
+        let tierP = null, tierOk = false;
         const tier = () => {
           if (!tierP) {
             tierP = (async () => {
@@ -578,7 +578,7 @@
               await ready(stages[1]);
               return { kind: 'wasm', m: stages[1], w, ms: stages[1].ms, why: g.why };
             })();
-            tierP.catch(() => { tierP = null; });
+            tierP.then(() => { tierOk = true; }, () => { tierP = null; });
           }
           return tierP;
         };
@@ -642,6 +642,7 @@
             }, (e) => ({ ms: Math.round(performance.now() - t0), err: String((e && e.message) || e) }));
           },
           tier: () => tier().then((t) => ({ kind: t.kind, id: t.m.id, ms: t.ms, why: t.why })),
+          confirmReady: () => tierOk,   // the confirming model is loaded: a confirm costs inference only
           suspectLine: stages[0].suspect == null ? stages[0].line : stages[0].suspect,
           warmLine: stages[0].line,
           close() { w.close(); if (tierP) tierP.then((t) => { if (t.kind === 'gpu') t.w.close(); }, () => {}); if (chainP === mine) chainP = null; },
@@ -1004,6 +1005,7 @@
     // stays suspect cannot hold every look); (2) a picture that changed (a change burst, which never goes ahead of the above:
     // scene cuts in film must not spend the looks an explicit picture needs); (3) the one looked at longest ago. A warm picture
     // (past the first model's line: its looks reach the slow models) waits for the full lane's duty budget.
+    const confirmable = () => !eng || typeof eng.confirmReady !== 'function' || !!eng.confirmReady();
     function pick(a) {
       const t = now();
       let best = null, bk = Infinity, bc = Infinity;
@@ -1013,7 +1015,9 @@
         const el = elOf(src);
         if (!ready(el)) continue;
         const r = rec(src.id);
-        if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
+        // A confirm waits for its model, never the loop for it: while the confirming model is still on its way (a big download on a
+        // slow line, or one that failed and is tried again) the suspect picture stays held and every other picture is still looked at.
+        if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
@@ -1089,7 +1093,7 @@
           // A picture waiting for its first look stays held through the failure (the can't-check hold covers it): an error is
           // never a look, so it is let go only by a look that works.
           fails++;
-          wait = Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, fails - 2), 4)));   // two tries at XV_RETRY_MS, then doubling
+          wait = backoff(fails);
         }
       }
       busy = false; lookEnd = now();
@@ -1101,10 +1105,17 @@
     // PRELOAD (XVLAZY): nothing loads when the loop starts. The first picture there is to check opens the check (that picture
     // is held until its first look) and readies the confirming model beside it, so a suspect picture's second look costs
     // inference only.
+    // A preload that failed (the confirming model did not arrive) is tried again after XV_RETRY_MS, doubling up to
+    // XV_RETRY_MAX_MS: a suspect picture waits held for its confirm, never for good.
+    let preFails = 0;
+    // after n failures in a row: two tries at XV_RETRY_MS, then doubling up to XV_RETRY_MAX_MS
+    function backoff(n) { return Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, n - 2), 4))); }
     function preloadNow(e) {
       const t0 = performance.now();
       e.preload().then((r) => {
         if (stopped) return;
+        if (r.err) { preFails++; setTimeout(() => { if (!stopped && eng === e) preloaded = false; }, backoff(preFails)); }
+        else preFails = 0;
         if (r.tier) tierNow = r.tier + (r.frameMs ? ' ' + r.frameMs + 'ms' : '') + (r.why ? ' (' + r.why + ')' : '');
         log('xv preload ' + (r.err ? 'error ' + r.err.slice(0, 100) : 'ready, confirming model on ' + tierNow) + ' ' + Math.round(performance.now() - t0) + 'ms');
       }, (x) => log('xv preload skipped ' + String((x && x.message) || x).slice(0, 100)));

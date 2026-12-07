@@ -401,6 +401,32 @@
     // The host's bot could not be opened without a tap (the browser blocks a new tab nobody
     // asked for): one card for the host, Start opens it, Not this time withdraws the order.
     function hostBotCard(res) {
+      // The hosted bot could not join (a pool box answered with a refusal, or none could be reached): one plain card that
+      // says why and when it tries again; the OS layer keeps re-summoning politely while this page hosts. Without the
+      // add-on the card offers it. Not this time stops the order (and so the retries).
+      const HOSTED_WHY = { 'no-right': 'this device holds no Hosted bot add-on', 'full-everywhere': 'every hosted bot is busy right now', 'over-concurrent': 'your add-on is already running a bot in another meeting', 'over-hours': 'your add-on has used this month\u2019s hours', revoked: 'this pass was stopped', unreachable: 'the hosted bot service could not be reached', 'no-pool': 'the hosted bot list could not be read' };
+      function hostedBotCard(res) {
+        const old = document.getElementById('hostbot-card');
+        if (old) old.remove();
+        if (res.how === 'hosted' || (!old && res.update)) return;   // accepted: the card goes; a later refusal only updates an open card
+        const bg = document.createElement('div');
+        bg.id = 'hostbot-card';
+        bg.className = 'name-modal';
+        bg.setAttribute('role', 'dialog');
+        bg.setAttribute('aria-modal', 'true');
+        bg.setAttribute('aria-labelledby', 'hostbot-card-title');
+        const offer = res.word === 'no-right';
+        bg.innerHTML = '<div class="name-box appear-box"><h3 id="hostbot-card-title"></h3><p id="hostbot-card-why"></p><div class="appear-actions">' +
+          '<button id="hostbot-card-no" type="button" class="appear-secondary">Not this time</button>' +
+          (offer ? '<a id="hostbot-card-go" class="appear-primary" href="/subscription#hostedBot" target="_blank" rel="noopener">Hosted bot add-on</a>' : '<button id="hostbot-card-go" type="button" class="appear-primary">OK</button>') + '</div></div>';
+        bg.querySelector('#hostbot-card-title').textContent = (res.name || 'Your hosted bot') + ' could not join';
+        bg.querySelector('#hostbot-card-why').textContent = 'Your hosted bot could not join: ' + (HOSTED_WHY[res.word] || 'the hosted bot service said no (' + String(res.word || 'unknown') + ')') + '.' +
+          (Number.isFinite(res.retryIn) ? ' Trying again in ' + res.retryIn + ' s.' : '');
+        bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); (0, /*()*/__C.hostBotStop)(); };
+        bg.querySelector('#hostbot-card-go').onclick = () => { bg.remove(); };
+        document.body.appendChild(bg);
+      }
+      if (res && res.where === 'hosted') return hostedBotCard(res);
       const old = document.getElementById('hostbot-card');
       if (old) old.remove();
       const bg = document.createElement('div');
@@ -9433,6 +9459,7 @@
         (__C.model.consts.IS_MOBILE() ? '<p>On a phone, 720p is the default. 1080p is drawn on the processor and fills memory fast.</p>' : '') +
         '</div>' +
         '<label class="rec-opt inline" style="margin-top:.3rem"><input type="checkbox" id="rec-matchmix" checked> Match my sound mix (record what I hear)</label>' +
+        '<label class="rec-opt" id="rec-enc-row" hidden><input type="checkbox" id="rec-enc" role="switch"><span><b></b><small></small></span></label>' +
         '<div id="rec-lib"></div>' +
         '</div>' +
         '<p id="rec-err" hidden></p>' +
@@ -9441,6 +9468,33 @@
         '<button id="ro-cancel" class="appear-secondary" type="button">Cancel</button></div></div>';
       document.body.appendChild(bg);
       (0, /*()*/__M.recLibraryOption)(bg);
+      // Encrypted: starts as the Settings > Saved files choice and is this recording's own pick from there; it never writes that
+      // setting. A required seal is on and fixed; with no key on this device it cannot be picked (Settings starts one).
+      const AR = GifOS.atRest, encRow = bg.querySelector('#rec-enc-row'), enc = bg.querySelector('#rec-enc');
+      const encHelp = () => {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const h = bg.querySelector('#rec-enc-row small'), w = encRow._w;
+        let t = T('recEncHelp', 'Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.');
+        if (w && w.required) t = T('recEncReq', 'Required by your organization: this recording is saved encrypted.');
+        else if (w && !w.haveKey && !w.chosen) t = T('recEncNoKey', 'This device holds no key yet. Turn on \u201cSave recordings and transcripts encrypted\u201d in Settings (it starts Me & My Contacts), or load your plan or pass file.');
+        else if (enc.checked) t += ' ' + T('recEncNoReplay', 'An encrypted recording cannot be replayed on the phone or rebroadcast.');
+        h.textContent = t;
+      };
+      if (AR && encRow) {
+        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        encRow.querySelector('b').textContent = T('recEnc', 'Save this recording encrypted');
+        encRow.hidden = false;
+        enc.addEventListener('change', encHelp);
+        AR.wanted().then((w) => {
+          encRow._w = w;
+          enc.checked = !!w.on;
+          enc.disabled = !!w.required || (!w.haveKey && !w.chosen);
+          if (!w.haveKey && !w.chosen && !w.required) enc.checked = false;
+          encRow.classList.toggle('is-locked', enc.disabled);
+          encHelp();
+        }).catch(() => { encRow.hidden = true; });
+        encHelp();
+      }
       const paintScope = () => {
         const picked = bg.querySelector('input[name=rec-scope]:checked');
         const line = bg.querySelector('#rec-now');
@@ -9455,7 +9509,8 @@
         const quality = bg.querySelector('input[name=rec-q]:checked').value;
         const matchMix = bg.querySelector('#rec-matchmix').checked;
         const lib = bg.querySelector('#rec-tolib');
-        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked) });
+        const encOn = bg.querySelector('#rec-enc');
+        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
         if (typeof err === 'string' && err) {
           const el = bg.querySelector('#rec-err');
           if (el) { el.hidden = false; el.textContent = err; }
