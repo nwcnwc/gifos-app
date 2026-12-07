@@ -19143,7 +19143,10 @@
       // sdx: my column's child-branch ingredient (direct, or the 'sdx^x' copy a
       // carrier row-mate hands me — same slot, second pipe in the row). sdxc: a
       // NEIGHBOUR column's copy I carry sideways to its target seat.
-      if (key.indexOf('sdxu:') === 0) return !iAmHead ? key.slice(0, 69) : null; // L14 / SUB.4: my head's send for a branch I serve, one job per branch
+      // L14 / SUB.4: my head's send for a branch I serve, one job per branch. SUB.4.1.2: a mate that ends a pipe takes its head's
+      // mix for that pipe also while only the fail-back hold keeps it standing in (the head is back by the word): the hold never
+      // holds a pipe end's mix, so the end forwards that copy as soon as it lands.
+      if (key.indexOf('sdxu:') === 0) return c.i !== 0 && (!iAmHead || (!!meta && isPipePeer(meta.via) && !rowAct.wasOut && rowAct.holdUntil > Date.now())) ? key.slice(0, 69) : null;
       if (key === 'sdx' || key === 'sdx^x') return !iAmHead && meta && meta.col === c.i ? 'sdx' : null;
       if (key === 'sdxc') return !iAmHead && meta && meta.col != null && meta.col !== c.i ? 'sdxc:' + meta.col : null;
       if (key === 'sdn') return iAmHead && !BROADCAST ? 'sdn' : null;  // my branch's outside-world ingredient (from above)
@@ -20084,6 +20087,7 @@
       const beyondRow = roomBeyondRow();
       const iAmHead = c.i === 0;
       const actHead = !iAmHead && iActAsHead();
+      const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
       const T = net.topo, C = SCALE.C;
       function side(rk, sb) { const o = { in: rk }; if (sb) o.sb = 1; return o; }
       function liveKind(stream, kind) {
@@ -20150,16 +20154,16 @@
       }
       // SUB.4.1.2: the fail-back hold keeps my stand-in ROW copies on, never my pipe end's mix. A mate-held end's one mix is a
       // row product whose maker is the row's acting head by the word (SUB.4.1.1): with the head back I send it the far end's
-      // sound again at once, and forward its sdxu as soon as that plays; mixIn keeps my own mix to h only until then.
-      // My head's mix for my end to h (its sdxu) plays: a live sound track on a claim the plane does not read dark. The same
-      // test in mixIn lists my own mix only when it does not, so one of the two is listed, never both.
-      const headPipeMixPlays = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };
-      if (actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now() && beyondRow) {
+      // sound again at once, and forward its sdxu as soon as I hold it; mixIn keeps my own mix to h only until then.
+      // I hold my head's mix for my end to h (its sdxu): a claim not dead with a live sound track. The same test in mixIn lists
+      // my own mix only when I do not, so one of the two is listed, never both.
+      const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };
+      if (holdOnly && beyondRow) {
         const headPid = rowHeadPid(c);
         for (const h of pipePeers()) {
           const uf = mosIn.get('subu:' + h);
           if (uf) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
-          if (headPipeMixPlays(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
+          if (headPipeMixHeld(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
         }
       }
       if (!iAmHead && !actHead) {
@@ -20557,10 +20561,10 @@
           if (uf.via !== h && rowMatePid(uf.via) && pipes.indexOf(h) < 0) matePipes.push(h);
         }
         const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
-        const headPipeMixPlays = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
+        const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };   // as carryIn's
         for (let i = 0; i < pipes.length; i++) {
           const h = pipes[i];
-          if (holdOnly && headPipeMixPlays(h)) continue;   // carryIn forwards my head's mix for this end
+          if (holdOnly && headPipeMixHeld(h)) continue;   // carryIn forwards my head's mix for this end
           const parts = mixOf(true, 'u' + h);
           if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
