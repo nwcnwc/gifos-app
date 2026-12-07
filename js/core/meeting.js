@@ -870,7 +870,7 @@
     // shows hbc = H(claim | its own id), which no other seat can make (hostBotSeat). The claim stays in this tab, so a
     // reload of the host's page keeps the bot it already has (present: no wake) and finds one that is gone (a wake).
     const hostBotKeep = (() => {
-      const st = { asked: '', at: 0, pw: null, mine: null };
+      const st = { asked: '', at: 0, pw: null, mine: null, hosted: null };   // hosted: { key, tok, handle } of a pool box this page summoned
       const KEY = 'gifos_hbclaim', seen = new Map();   // pid -> { c: the claim it was checked against, h: its hbc, ok }
       // This order's claim, kept in this tab (a reload of the host's page keeps it); mint: make one for a new order.
       function claim(tok, mint) {
@@ -908,6 +908,13 @@
       }
       // The host's page, on the beat (hostBotTick decides when an order is made).
       function keep(HB, rec, key) {
+        // A hosted bot (a pool box) is watched here: its seat seen and then gone while the order stands is summoned again
+        // by the OS layer (its handle); the roster says whether a declared bot seat of that name is in the room.
+        const hs = st.hosted;
+        if (hs && hs.key === key) {
+          const ho = hostRecOrder();
+          if (ho && ho.tok === hs.tok) { try { hs.handle.seat(rosterRows().some((r) => !r.me && r.bot && r.name === ho.bot)); } catch (e) {} }
+        }
         if (st.asked !== key) {
           st.asked = key;
           if (!hostRecOrder()) {
@@ -949,7 +956,7 @@
         if (typeof clog === 'function') clog('hostbot wake tok=' + tok + ' ep=' + pwEpoch + ' hosted');
         HB.summon(info).then((res) => {
           if (typeof clog === 'function') clog('hostbot summon ' + res.how);
-          if (res.handle) hostBotHosted = { key, tok, handle: res.handle };
+          if (res.handle) st.hosted = { key, tok, handle: res.handle };
           if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
         }, () => {});
       }
@@ -963,9 +970,9 @@
       }
       // The seat of this page's standing order, or '' (pwBan: banning it withdraws the order).
       const orderSeat = () => { const o = hostRecOrder(), c = o && claim(o.tok, false); return c ? seat(c) : ''; };
-      return { keep, seatTick, orderSeat, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
+      const stopHosted = () => { if (st.hosted) { try { st.hosted.handle.stop(); } catch (e) {} st.hosted = null; } };
+      return { keep, seatTick, orderSeat, stopHosted, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
     })();
-    let hostBotHosted = null;   // { key, tok, handle } of a hosted order this page summoned
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
       const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
@@ -973,12 +980,6 @@
       if (!rec || !rec.on) return;
       const key = roomKey();
       if (!key) return;
-      // A hosted bot (a pool box) is watched from here: its seat seen and then gone while the order stands is summoned
-      // again by the OS layer (its handle); the roster says whether a declared bot seat of that name is in the room.
-      if (hostBotHosted && hostBotHosted.key === key) {
-        const o = hostRecOrder();
-        if (o && o.tok === hostBotHosted.tok) { try { hostBotHosted.handle.seat(rosterRows().some((r) => !r.me && r.bot && r.name === o.bot)); } catch (e) {} }
-      }
       // Only once the host holds a seat through the relay: a bot woken earlier reached the relay first and founded the
       // room on the open key, and the host's lock then sent it back to the door (pw-boot), so it never heard the order.
       if (!relayUp() || !meshCoord()) return;
@@ -989,7 +990,7 @@
       if (!amAdmin || !hasAdminRoom()) return false;
       const o = hostRecOrder();
       if (!o) return false;
-      if (hostBotHosted) { try { hostBotHosted.handle.stop(); } catch (e) {} hostBotHosted = null; }
+      hostBotKeep.stopHosted();
       modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: Date.now(), by: myName(), byId: myId };
       hostFlood();
       try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
