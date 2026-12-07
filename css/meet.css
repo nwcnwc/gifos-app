@@ -131,6 +131,7 @@
   .rec-opt small { display: block; color: var(--muted, #8888aa); font-size: .77rem; margin-top: .05rem; }
   .rec-opt span b { font-weight: 600; }
   .rec-opt > span { flex: 1; }
+  .rec-opt.is-locked { opacity: .65; cursor: default; }
   /* Higher specificity than `.name-box input { width:100% }` (which is defined
      later in the sheet) so radios/checkboxes stay small and native, not full-width. */
   .name-box .rec-opt input { width: 16px; min-width: 16px; height: 16px; flex: none; padding: 0; margin: .18rem 0 0; border: none; background: none; }
