@@ -864,13 +864,19 @@
     // The host's page: a bot set up on this device ("join and transcribe every meeting I host")
     // is ordered in once per room and woken through the OS (GifOS.hostBot); a reload of the
     // host's page finds the order standing and does not wake a second bot.
-    let hostBotAsked = '';
+    let hostBotAsked = '', hostBotHosted = null;
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
       const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
       const rec = HB && HB.get();
       if (!rec || !rec.on) return;
       const key = roomKey();
+      // A hosted bot (a pool box) is watched from here: its seat seen and then gone while the order stands is summoned
+      // again by the OS layer (its handle); the roster says whether a declared bot seat of that name is in the room.
+      if (hostBotHosted && hostBotHosted.key === key) {
+        const o = hostRecOrder();
+        if (o && o.tok === hostBotHosted.tok) { try { hostBotHosted.handle.seat(rosterRows().some((r) => !r.me && r.bot && r.name === o.bot)); } catch (e) {} }
+      }
       if (!key || hostBotAsked === key) return;
       // Only once the host holds a seat through the relay: a bot woken earlier reached the relay first and founded the
       // room on the open key, and the host's lock then sent it back to the door (pw-boot), so it never heard the order.
@@ -882,8 +888,23 @@
       r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
       hostFlood();
       try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
-      HB.summon({ link: shareLink, password: roomPw || '', tok, host: myName(), room: String(room || '') }).then((res) => {
+      // Hosted: the box checks each meeting ticket for this meeting's id (the one the payment service names), and the OS
+      // layer retries politely while this page still hosts under this order.
+      const hosted = rec.where === 'hosted';
+      const info = { link: shareLink, password: roomPw || '', tok, host: myName(), room: hosted ? subsMeetId() : String(room || '') };
+      if (hosted) {
+        const meetId = subsMeetId();
+        let cardOnce = false;   // the card opens once; later refusals only update it while it is open
+        Object.assign(info, {
+          lang: uiLang(),
+          rights: () => (GifOS.meetSubs && GifOS.meetSubs.botTickets ? GifOS.meetSubs.botTickets(meetId) : Promise.resolve([])),
+          hosting: () => { const o = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!o && o.tok === tok; },
+          onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
+        });
+      }
+      HB.summon(info).then((res) => {
         if (typeof clog === 'function') clog('hostbot summon ' + res.how);
+        if (res.handle) hostBotHosted = { key, tok, handle: res.handle };
         if (res.how === 'blocked') { try { (0, /*()*/__V.hostBotCard)(res); } catch (e) {} }
       }, () => {});
     }
@@ -892,6 +913,7 @@
       if (!amAdmin || !hasAdminRoom()) return false;
       const o = hostRecOrder();
       if (!o) return false;
+      if (hostBotHosted) { try { hostBotHosted.handle.stop(); } catch (e) {} hostBotHosted = null; }
       modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: Date.now(), by: myName(), byId: myId };
       hostFlood();
       try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}

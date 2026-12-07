@@ -132,10 +132,16 @@
     const lic = licOf(r.licenseJson), k = recKey(r);
     return !!lic && lic.subId === r.subId && !!k && (!k.buyerKey || lic.buyerKey === k.buyerKey) && Number.isInteger(lic.exp) && lic.exp > n ? lic : null;
   }
+  // A record's line items: its license's (the current one, else the last). A record with no license yet reads none.
+  const recGrants = (r) => { const l = licOf(r && (r.licenseJson || r.lastLicenseJson)); return SUB.grantsOk(l && l.grants) || null; };
+  // A record whose line items give a room nothing beyond the defaults (an add-on such as the hosted bot) is held beside
+  // the plan: never the plan in use, so never the room's order, a door right or the plan Settings shows.
+  const sizesRooms = (r) => { const g = recGrants(r); return !g || !SUB.covers(SUB.DEFAULTS, g); };
+  const carriesBot = (r) => { const g = recGrants(r); return !!g && (g.agentHost | 0) > 0; };
   function activeRec(l) {
     l = l || readLedger();
     const n = nowS();
-    const held = Object.keys(l.subs).map((id) => l.subs[id]).filter((r) => r && r.state !== 'pending' && recCred(r));
+    const held = Object.keys(l.subs).map((id) => l.subs[id]).filter((r) => r && r.state !== 'pending' && recCred(r) && sizesRooms(r));
     const live = held.filter((r) => liveLicense(r, n));
     if (live.length) {
       return live.reduce((a, b) => {
@@ -657,11 +663,26 @@
     const lic = await verifiedLicense();
     return SUB.rightsOf(lic, nowS());   // no license: the defaults
   }
-  // What is in effect now: the best of the subscription and a live pass.
+  // What is in effect now: the best of the subscription and a live pass, plus every add-on held beside them (its own
+  // subscription: its line items add by key, e.g. agentHost).
   async function rights() {
     const base = await planRights();
     const lp = await livePass();
-    return lp ? SUB.heldRights([base, SUB.passRights(lp.o)]) : base;
+    const adds = await addOnRights();
+    const all = [base].concat(lp ? [SUB.passRights(lp.o)] : [], adds);
+    return all.length > 1 ? SUB.heldRights(all) : base;
+  }
+  // The verified licenses of held records other than the plan in use whose line items carry agentHost (the add-ons).
+  async function addOnRights() {
+    const out = [], cur = activeRec(), n = nowS();
+    for (const r of botRecs()) {
+      if (cur && r.subId === cur.subId) continue;
+      const lic = liveLicense(r, n);
+      if (!lic) continue;
+      const ok = await SUB.verifyLicense({ licenseJson: r.licenseJson, sig: r.sig }, verifyPay, n).catch(() => null);
+      if (ok) out.push(SUB.rightsOf(ok, n));
+    }
+    return out;
   }
 
   async function post(path, body) {
@@ -1318,7 +1339,7 @@
     })().catch(() => null).then((t) => { m.pending = false; return t; });
     return m.joining;
   }
-  function leaveMeeting(keepPass) { if (meet && !keepPass) careNoteRoom('leave', meet.room); stopTimer(); meet = null; hooks = {}; if (!keepPass) { passStop(); pmeet = null; } }
+  function leaveMeeting(keepPass) { if (meet && !keepPass) careNoteRoom('leave', meet.room); stopTimer(); meet = null; hooks = {}; botLeave(); if (!keepPass) { passStop(); pmeet = null; } }
   // The subscription on this browser changed (signed up, or a file opened):
   // the meeting this page is in joins with it now.
   // upgrade: a new subscription just arrived, so the meeting joins again with it (the room then carries what it grants).
@@ -1702,6 +1723,104 @@
     if (pmeet) { passStop(); pmeet.ticket = null; pmeet.moved = 'revoked'; }
     return n;
   }
+  // ---- THE HOSTED BOT: every held credential whose line items carry agentHost ------------------------------------------
+  // Each such credential (the hosted bot add-on is its own subscription) takes ONE MORE meeting ticket for the meeting
+  // this page hosts, through the normal join (the payment service checks payment there) and renewals; that ticket is
+  // never the room's order or a door right. The OS layer (js/meet-host.js) proves it to a pool box, wraps the one-time
+  // result key under the credential's device key and signs result requests through the handles below: no seed leaves.
+  const WRAP_AD = 'gifos-hostbot-result-v1\x00';
+  const botMeets = new Map();   // subId -> {room, c, tag, ticket, exp, gen, timer, joining}
+  const botAsked = new Set();   // subId|room: a record without a license asked for one in this meeting
+  function botRecs() { const l = readLedger(); return Object.keys(l.subs).map((id) => l.subs[id]).filter((r) => r && r.state !== 'pending' && recCred(r) && carriesBot(r)); }
+  async function botCred(r) {
+    const c = recCred(r);
+    const k = await keyOfSeed(c.seed);
+    const A = GifOS.atRest;
+    const te = new TextEncoder();
+    const devKey = (seed) => A.deviceKey(fromB64(seed), 'plan\x00' + c.subId);
+    return {
+      subId: c.subId, buyerKey: k.pub, agentHost: recGrants(r).agentHost | 0,
+      sign: async (text) => b64(await GifOS.ed.sign(k.priv, te.encode(text))),
+      // wrap(bytes, bind) -> iv | AES-GCM under this credential's device key (the key its sealed files use), AAD bound to `bind`
+      wrap: async (bytes, bind) => {
+        const dk = await devKey(c.libSeed || c.seed);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(WRAP_AD + String(bind || '')) }, dk.key, bytes));
+        const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+      },
+      // unwrap(bytes, bind) -> the clear bytes, under any key this record ever held here (a re-keyed plan keeps its old
+      // results readable), or null.
+      unwrap: async (u8, bind) => {
+        const seeds = (Array.isArray(r.keys) ? r.keys : []).map((x) => x && (x.libSeed || x.seed)).filter((x) => typeof x === 'string').reverse();
+        for (const seed of seeds) {
+          try { const dk = await devKey(seed); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12), additionalData: te.encode(WRAP_AD + String(bind || '')) }, dk.key, u8.slice(12))); } catch (e) {}
+        }
+        return null;
+      },
+    };
+  }
+  // botCreds() -> a handle per held credential carrying agentHost (results are fetched with these, in a meeting or not).
+  async function botCreds() { const out = []; for (const r of botRecs()) { try { out.push(await botCred(r)); } catch (e) {} } return out; }
+  function botStop(m) { if (m && m.timer) { clearTimeout(m.timer); m.timer = null; } }
+  function botLeave() { botMeets.forEach(botStop); botMeets.clear(); }
+  function botTake(m, j) {
+    m.ticket = { ticketJson: j.ticketJson, sig: j.sig }; m.exp = j.exp; m.gen = j.gen;
+    botStop(m); m.timer = setTimeout(() => botRenew(m), (j.renewEvery || SUB.RENEW_EVERY_S) * 1000);
+  }
+  async function botRenew(m) {
+    if (botMeets.get(m.c.subId) !== m || !m.ticket) return;
+    try {
+      const j = await post('/gifos/sub/renew', Object.assign(await signedBy(m.c, 'renew:' + m.tag + ':' + m.gen), { meeting: m.tag, gen: m.gen }));
+      if (botMeets.get(m.c.subId) !== m) return;
+      if (j.moved || j.ended || !j.active) { m.ticket = null; return; }
+      botTake(m, j);
+    } catch (e) {
+      if (botMeets.get(m.c.subId) !== m) return;
+      if (nowS() >= (m.exp || 0)) m.ticket = null;
+      botStop(m); m.timer = setTimeout(() => botRenew(m), RETRY_MS);
+    }
+  }
+  async function botJoin(m) {
+    m.tag = await SUB.meetingTag(m.room);
+    const j = await post('/gifos/sub/join', Object.assign(await signedBy(m.c, 'join:' + m.tag), { meeting: m.tag }));
+    if (botMeets.get(m.c.subId) !== m) return;
+    if (j.active && j.ticketJson && j.sig) botTake(m, j);
+  }
+  // botTickets(room) -> [{ticket:{ticketJson,sig}, cred}] for the meeting this page hosts: one per credential carrying
+  // agentHost (the plan in use reuses its own ticket when it carries agentHost itself). A credential the service does
+  // not answer for (lapsed, unreachable) is left out; the next call asks again.
+  async function botTickets(room) {
+    if (!room) return [];
+    // A held record with no current license here yet (an add-on just copied to this device) is asked about once per
+    // meeting, so its line items are known before it is left out.
+    const l0 = readLedger(), n0 = nowS();
+    for (const id of Object.keys(l0.subs)) {
+      const r = l0.subs[id];
+      if (!r || r.state === 'pending' || !recCred(r) || liveLicense(r, n0) || botAsked.has(id + '|' + room)) continue;
+      botAsked.add(id + '|' + room);
+      try { await refresh(id); } catch (e) {}
+    }
+    const out = [];
+    for (const r of botRecs()) {
+      const c = recCred(r);
+      let t = null;
+      if (meet && meet.room === room && meet.subId === c.subId) t = await currentTicket(room);
+      else {
+        let m = botMeets.get(c.subId);
+        if (m && (m.room !== room || (!m.ticket && !m.pending))) { botStop(m); m = null; }
+        if (!m) {
+          m = { room, c, tag: null, ticket: null, exp: 0, gen: 0, timer: null, pending: true };
+          botMeets.set(c.subId, m);
+          m.joining = botJoin(m).catch(() => {}).then(() => { m.pending = false; });
+        }
+        await m.joining;
+        t = m.ticket && nowS() < m.exp ? m.ticket : null;
+      }
+      if (t) out.push({ ticket: t, cred: await botCred(r) });
+    }
+    return out;
+  }
+
   // ---- files saved encrypted on this device (js/gifos-atrest.js) ------------------------------------------------
   // Every plan and pass key this browser holds gives a device key (from the plan's library seed, which survives a plan
   // move, or the pass key's seed), so a sealed file opens wherever the same subscription or pass file is. The file is
@@ -1756,7 +1875,7 @@
     keepReceipt, subReceiptFiles,
     pendingCheckout, checkPending, dismissPending, continueCheckout, receiptSets, purchases, hidePurchase, continuePurchase,
     passMeeting: () => (pmeet ? { grants: pmeet.grants || null, room: pmeet.room, gen: pmeet.gen, exp: pmeet.exp, until: pmeet.until, moved: pmeet.moved, held: !!pmeet.ticket } : null),
-    currentPassTicket,
+    currentPassTicket, botCreds, botTickets,
     careStaff, careSign, careProof, careCheck, careWipe,
     meeting: () => (meet ? { room: meet.room, gen: meet.gen, exp: meet.exp, moved: meet.moved, held: !!meet.ticket, tier: meet.tier, grants: meet.grants || null, paid: !!(meet.ticket && meet.grants && meet.grants.admitAtFullDoor) } : null),
   };

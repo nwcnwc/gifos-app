@@ -373,7 +373,7 @@
   function hbSet(rec) {
     if (!rec || !rec.appId) return null;
     var hash = String(rec.hash || '').replace(/(^|&)hb=[^&]*/g, '').replace(/^#?&?/, '#');
-    var out = { appId: String(rec.appId), name: String(rec.name || '').slice(0, 40), hash: hash, on: !!rec.on, at: Date.now() };
+    var out = { appId: String(rec.appId), name: String(rec.name || '').slice(0, 40), hash: hash, on: !!rec.on, where: rec.where === 'hosted' ? 'hosted' : 'local', at: Date.now() };
     try { root.localStorage.setItem(HB_KEY, JSON.stringify(out)); } catch (e) {}
     return out;
   }
@@ -387,9 +387,15 @@
     return !!w;
   }
   // Meet page side. info: { link, password, tok, host, room }. -> { how: 'none' | 'running' | 'opened' | 'blocked', open() }
+  // A record set to where: 'hosted' summons a pool box instead (summonHosted below): -> { how: 'hosted' | 'refused' |
+  // 'stopped', word, retryIn, handle } where handle keeps retrying politely while the page hosts.
   function hbSummon(info) {
     var rec = hbGet();
     if (!rec || !rec.on) return Promise.resolve({ how: 'none' });
+    if (rec.where === 'hosted') {
+      var h = hbSummonHosted(Object.assign({ name: rec.name }, info));
+      return h.first.then(function (a) { return Object.assign({ where: 'hosted', name: rec.name, appId: rec.appId, handle: h }, a); });
+    }
     var id = hbId();
     var ch = hbChannel();
     return new Promise(function (resolve) {
@@ -438,6 +444,318 @@
       deliver(d.info || {});
     };
     return function () { try { ch.close(); } catch (e) {} };
+  }
+
+  // THE HOSTED BOT (the same bot, run on a pool box: the hosted bot add-on, line item agentHost). When the host-bot
+  // record says where: 'hosted', summon() hands the same wake to a pool box instead of a tab on this device. Nothing
+  // here names a box: the boxes come from the signed pool list (<site>/hostbot-pool.json, signed by the site's pinned
+  // signer key, GifOS.env.signerKey). The box asks no server either: it believes the signed meeting tickets the page
+  // carries (one per held credential whose line items carry agentHost, js/meet-subs.js botTickets) and the host's
+  // signed recording order it sees in the room. The result comes back sealed (js/gifos-atrest.js) to a one-time key
+  // that only devices holding that credential can unwrap.
+  var POOL_URL = 'hostbot-pool.json', POOL_CTX = 'gifos-hostbot-pool-v1\0', REPLY_CTX = 'gifos-hostbot-reply-v1\0';
+  var SUMMON_INFO = 'gifos-hostbot-summon-v1', SUMMON_AAD = 'HBS1\0', HB_SEEN = 'gifos_hb_pool_issued', HB_JOBS = 'gifos_hb_jobs';
+  var BOX_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/, P256_RE = /^[A-Za-z0-9_-]{87}$/, JOB_RE = /^[A-Za-z0-9_-]{22}$/;
+  var HB_JOBS_MAX = 200;
+  var te = { encode: function (x) { return new root.TextEncoder().encode(x); } };   // made when used: a realm without one loads this file
+  function hbNow() { return Math.floor(Date.now() / 1000); }
+  function hbSubtle() { return root.crypto.subtle; }
+  function hbB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function hbUnb64(s) { var b = atob(String(s)); var u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function hbB64u(u) { return hbB64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function hbUnb64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return hbUnb64(s); }
+  function hbHex(u) { var h = ''; for (var i = 0; i < u.length; i++) h += (u[i] < 16 ? '0' : '') + u[i].toString(16); return h; }
+  function hbSha(x) { return hbSubtle().digest('SHA-256', typeof x === 'string' ? te.encode(x) : x).then(function (b) { return new Uint8Array(b); }); }
+  function hbEdOk(pubB64) { try { return hbUnb64(pubB64).length === 32; } catch (e) { return false; } }
+  function hbVerify(pubB64, sigB64, text) {
+    var ed = root.GifOS && root.GifOS.ed;
+    if (!ed) return Promise.resolve(false);
+    try { return Promise.resolve(ed.verify(hbUnb64(pubB64), hbUnb64(sigB64), te.encode(text))).then(function (ok) { return !!ok; }, function () { return false; }); }
+    catch (e) { return Promise.resolve(false); }
+  }
+  function hbErr(word, msg) { var e = new Error(msg || word); e.word = word; return e; }
+
+  // readPool({poolJson, sig}, signerKeyB64, nowS, minIssued) -> the pool or null: signed by the pinned signer, current,
+  // not from the future, not older than a list this device already saw, every box well formed and named once.
+  function hbReadPool(p, signerKey, now, minIssued) {
+    if (!p || typeof p.poolJson !== 'string' || typeof p.sig !== 'string' || !hbEdOk(signerKey)) return Promise.resolve(null);
+    return hbVerify(signerKey, p.sig, POOL_CTX + p.poolJson).then(function (ok) {
+      if (!ok) return null;
+      var o; try { o = JSON.parse(p.poolJson); } catch (e) { return null; }
+      var SUB = root.GifOS && root.GifOS.sub, win = (SUB && SUB.ASK_WINDOW_S) || 300;
+      if (!o || o.v !== 1 || o.kind !== 'gifos-hostbot-pool' || !Number.isInteger(o.issued) || !Number.isInteger(o.exp) || !Array.isArray(o.boxes)) return null;
+      if (!(now < o.exp) || o.issued > now + win || o.issued < (minIssued | 0)) return null;
+      var ids = {};
+      for (var i = 0; i < o.boxes.length; i++) {
+        var b = o.boxes[i];
+        if (!b || typeof b.id !== 'string' || !BOX_ID_RE.test(b.id) || ids[b.id] || typeof b.url !== 'string' || !/^https?:\/\//.test(b.url) || typeof b.seal !== 'string' || !P256_RE.test(b.seal) || typeof b.sign !== 'string' || !hbEdOk(b.sign)) return null;
+        ids[b.id] = 1;
+      }
+      return o;
+    });
+  }
+  var hbPoolMem = null;
+  function hbSeenIssued() { try { return parseInt(root.localStorage.getItem(HB_SEEN) || '0', 10) || 0; } catch (e) { return 0; } }
+  // pool() -> the current pool list (fetched only when needed, kept in memory only).
+  function hbPool() {
+    if (hbPoolMem && hbNow() < hbPoolMem.exp) return Promise.resolve(hbPoolMem);
+    var env = (root.GifOS && root.GifOS.env) || {};
+    return hbFetch(POOL_URL, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw hbErr('no-pool', 'The hosted bot list could not be read.');
+      return r.json();
+    }).then(function (j) { return hbReadPool(j, env.signerKey, hbNow(), hbSeenIssued()); }).then(function (o) {
+      if (!o) throw hbErr('no-pool', 'The hosted bot list could not be checked.');
+      try { if (o.issued > hbSeenIssued()) root.localStorage.setItem(HB_SEEN, String(o.issued)); } catch (e) {}
+      hbPoolMem = o;
+      return o;
+    });
+  }
+  // order(boxes, credKey) -> the boxes sorted by SHA-256(credKey + "\0" + box.id), hex ascending (the box checks the same).
+  function hbOrder(boxes, credKey) {
+    return Promise.all(boxes.map(function (b) { return hbSha(String(credKey) + '\0' + b.id).then(function (h) { return { b: b, h: hbHex(h) }; }); }))
+      .then(function (xs) { return xs.sort(function (x, y) { return x.h < y.h ? -1 : x.h > y.h ? 1 : 0; }).map(function (x) { return x.b; }); });
+  }
+  function hbFetch(url, opts) {
+    var ac = typeof root.AbortController === 'function' ? new root.AbortController() : null;
+    var t = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, TM.HOSTBOT_HTTP_MS) : null;
+    return root.fetch(url, Object.assign({}, opts || {}, ac ? { signal: ac.signal } : {})).then(function (r) { if (t) clearTimeout(t); return r; }, function (e) { if (t) clearTimeout(t); throw e; });
+  }
+  // A signed box reply -> the reply object (box, at, summon...) or null: signed by that box's key in the list, about
+  // that box, fresh.
+  function hbReply(box, r, summonId) {
+    if (!r || typeof r.replyJson !== 'string' || typeof r.sig !== 'string') return Promise.resolve(null);
+    return hbVerify(box.sign, r.sig, REPLY_CTX + r.replyJson).then(function (ok) {
+      if (!ok) return null;
+      var o; try { o = JSON.parse(r.replyJson); } catch (e) { return null; }
+      var SUB = root.GifOS && root.GifOS.sub, win = (SUB && SUB.ASK_WINDOW_S) || 300;
+      if (!o || o.box !== box.id || !Number.isInteger(o.at) || Math.abs(hbNow() - o.at) > win) return null;
+      if (summonId && o.summon !== summonId) return null;
+      return o;
+    });
+  }
+  function hbPost(url, body) {
+    return hbFetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw hbErr('unreachable', 'The hosted bot service answered ' + r.status + '.');
+      return r.json();
+    });
+  }
+  // seal(box, plain, full) -> the summon body: AES-256-GCM under HKDF(ECDH(one-time key, box seal key), salt = the
+  // one-time public key), AAD "HBS1\0" + box id.
+  function hbSeal(box, plain, full) {
+    var S = hbSubtle(), eph, epk;
+    return S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']).then(function (k) {
+      eph = k; return S.exportKey('raw', k.publicKey);
+    }).then(function (raw) {
+      epk = new Uint8Array(raw);
+      return S.importKey('raw', hbUnb64u(box.seal), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    }).then(function (peer) { return S.deriveBits({ name: 'ECDH', public: peer }, eph.privateKey, 256); })
+      .then(function (bits) { return S.importKey('raw', bits, 'HKDF', false, ['deriveKey']); })
+      .then(function (ikm) { return S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: epk, info: te.encode(SUMMON_INFO) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt']); })
+      .then(function (key) {
+        var iv = root.crypto.getRandomValues(new Uint8Array(12));
+        return S.encrypt({ name: 'AES-GCM', iv: iv, additionalData: te.encode(SUMMON_AAD + box.id) }, key, te.encode(JSON.stringify(plain))).then(function (ct) {
+          return { v: 1, box: box.id, epk: hbB64u(epk), iv: hbB64u(iv), ct: hbB64u(new Uint8Array(ct)), full: full || [] };
+        });
+      });
+  }
+  // The one-time result key: a P-256 pair; its private JWK wrapped under the credential's device key.
+  function hbResultKey(cred) {
+    var S = hbSubtle(), kp;
+    return S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']).then(function (k) {
+      kp = k; return Promise.all([S.exportKey('raw', k.publicKey), S.exportKey('jwk', k.privateKey)]);
+    }).then(function (x) {
+      var j = x[1], jwk = { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d };
+      return cred.wrap(te.encode(JSON.stringify(jwk)), 'hostbot').then(function (w) { return { pub: hbB64u(new Uint8Array(x[0])), wrap: hbB64u(w) }; });
+    });
+  }
+  // build(box, s, rights) -> the summon's plaintext for one box. s: {id, at, wake, result, bot}. Each right's proof is its
+  // ticket key over proofMessage('hostbot:' + box, 'summon:' + id + ':' + at + ':' + H), H binding the wake and the
+  // result key: b64u(SHA-256(JSON.stringify({wake, result}))) cut to 22 characters.
+  function hbBuild(box, s, rights) {
+    var SUB = root.GifOS.sub;
+    return hbSha(JSON.stringify({ wake: s.wake, result: s.result })).then(function (h) {
+      var H = hbB64u(h).slice(0, 22);
+      return Promise.all(rights.map(function (r) { return r.cred.sign(SUB.proofMessage('hostbot:' + box.id, 'summon:' + s.id + ':' + s.at + ':' + H)).then(function (proof) { return { ticket: r.ticket, proof: proof }; }); }));
+    }).then(function (signed) { return { id: s.id, at: s.at, wake: s.wake, rights: signed, result: s.result, bot: s.bot }; });
+  }
+  // walk(info, rights) -> {how:'hosted', box, job, until} | {how:'refused', word, retryS}. Tries the boxes in the
+  // credential's order; a signed full note moves on to the next box carrying every full note so far. A box that cannot
+  // be reached stops the walk (the next box would refuse a summon that skipped it).
+  function hbWalk(info, rights, deps) {
+    deps = deps || {};
+    var cred = rights[0].cred;
+    var wake = { link: String(info.link || ''), password: String(info.password || ''), tok: String(info.tok || ''), host: String(info.host || ''), room: String(info.room || '') };
+    var s = { id: hbB64u(root.crypto.getRandomValues(new Uint8Array(16))), at: hbNow(), wake: wake, result: null, bot: { name: String(info.name || '').slice(0, (root.GifOS.link && root.GifOS.link.NAME_MAX) || 24), lang: String(info.lang || '') } };
+    var full = [], boxes;
+    return (deps.pool || hbPool)().then(function (pool) { return hbOrder(pool.boxes, cred.subId); }).then(function (o) {
+      boxes = o;
+      if (!boxes.length) return { how: 'refused', word: 'full-everywhere', retryS: null };
+      return hbResultKey(cred).then(function (rk) {
+        s.result = rk;
+        var i = 0;
+        var next = function () {
+          if (i >= boxes.length) return { how: 'refused', word: 'full-everywhere', retryS: null };
+          var box = boxes[i++];
+          return hbBuild(box, s, rights).then(function (plain) { return hbSeal(box, plain, full.slice()); })
+            .then(function (body) { return (deps.post || hbPost)(box.url.replace(/\/+$/, '') + '/summon', body); })
+            .then(function (raw) {
+              return hbReply(box, raw, s.id).then(function (o) {
+                if (!o) return { how: 'refused', word: 'bad-reply', retryS: null, box: box.id };
+                if (o.ok === true && typeof o.job === 'string' && JOB_RE.test(o.job)) { hbKeepJob({ box: box.id, job: o.job, subId: cred.subId, at: Date.now(), room: wake.room }); return { how: 'hosted', box: box.id, job: o.job, until: o.until || null, summon: s.id }; }
+                if (o.full === true) { full.push(raw); return next(); }
+                return { how: 'refused', word: typeof o.refused === 'string' ? o.refused : 'bad-reply', retryS: Number.isFinite(o.retryS) ? o.retryS : null, box: box.id };
+              });
+            }, function (e) { return { how: 'refused', word: (e && e.word) || 'unreachable', retryS: null, box: box.id }; });
+        };
+        return next();
+      });
+    });
+  }
+  // The {box, job} list this device keeps (the summoning device asks those boxes for results first).
+  function hbJobs() { try { var a = JSON.parse(root.localStorage.getItem(HB_JOBS) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.box === 'string' && typeof x.job === 'string'; }) : []; } catch (e) { return []; } }
+  function hbKeepJob(j) { var a = hbJobs().filter(function (x) { return !(x.box === j.box && x.job === j.job); }); a.push(j); try { root.localStorage.setItem(HB_JOBS, JSON.stringify(a.slice(-HB_JOBS_MAX))); } catch (e) {} }
+  function hbDropJob(box, job) { try { root.localStorage.setItem(HB_JOBS, JSON.stringify(hbJobs().filter(function (x) { return !(x.box === box && x.job === job); }))); } catch (e) {} }
+
+  // summonHosted(info) -> a handle {first: Promise of the first walk's answer, stop(), seat(present)}. info: the wake
+  // ({link, password, tok, host, room}) plus rights() -> Promise of [{ticket, cred}] (meet-subs botTickets), hosting()
+  // -> whether this page still hosts under this order, onState(answer) for the card, name and lang of the bot. A
+  // refusal is retried politely (backoff, never faster than the box's retryS) while the page still hosts; seat(present)
+  // from the page's roster: a bot seat seen and then gone for HOSTBOT_GONE_MS while the order stands is summoned again.
+  function hbSummonHosted(info, deps) {
+    deps = deps || {};
+    var stopped = false, timer = null, tries = 0, seen = false, goneAt = 0, busy = false, last = null;
+    var hosting = function () { try { return !stopped && (!info.hosting || !!info.hosting()); } catch (e) { return false; } };
+    var tell = function (a) { last = a; try { if (info.onState) info.onState(a); } catch (e) {} return a; };
+    function attempt() {
+      if (!hosting()) return Promise.resolve(tell({ how: 'stopped' }));
+      busy = true;
+      return Promise.resolve(info.rights ? info.rights() : []).catch(function () { return []; }).then(function (rights) {
+        if (!hosting()) return { how: 'stopped' };
+        if (!rights || !rights.length) return { how: 'refused', word: 'no-right', retryS: null };
+        return hbWalk(info, rights, deps).catch(function (e) { return { how: 'refused', word: (e && e.word) || 'unreachable', retryS: null }; });
+      }).then(function (a) {
+        busy = false;
+        if (a.how === 'hosted') { tries = 0; seen = false; goneAt = 0; }
+        else if (a.how === 'refused') {
+          var wait = Math.min(TM.HOSTBOT_RETRY_MAX_MS, TM.HOSTBOT_RETRY_MS * Math.pow(2, Math.min(tries++, 16)));
+          if (a.retryS != null && a.retryS * 1000 > wait) wait = a.retryS * 1000;
+          a.retryIn = Math.round(wait / 1000);
+          if (hosting()) timer = setTimeout(function () { timer = null; attempt(); }, wait);
+        }
+        return tell(a);
+      });
+    }
+    var first = attempt();
+    return {
+      first: first,
+      last: function () { return last; },
+      stop: function () { stopped = true; if (timer) { clearTimeout(timer); timer = null; } },
+      seat: function (present) {
+        if (stopped || busy || timer || !last || last.how !== 'hosted') return;
+        if (present) { seen = true; goneAt = 0; return; }
+        if (!seen) return;
+        if (!goneAt) { goneAt = Date.now(); return; }
+        if (Date.now() - goneAt >= TM.HOSTBOT_GONE_MS) { seen = false; goneAt = 0; attempt(); }
+      }
+    };
+  }
+
+  // results(opts) -> Promise of [{box, job, name, bytes (the zip), meta, at, job.json fields}]: the sealed results the
+  // pool holds for this device's credentials, opened, checked and deleted on the box. Every request is signed by the
+  // credential's key (askMessage('hostbot-results:<op>:<job>', subId, at)); a result opens with the one-time key its wrap
+  // gives under the credential's device key, and counts only when it is sealed by that box's own key in the list. Only
+  // then is it deleted on the box (deliver(item) first files it; a filing that fails keeps it on the box).
+  // opts.all: ask every box in the list (the app's "Look for results"); else the boxes this device summoned, and the
+  // first box of each credential's order.
+  // The sealed-file module (js/gifos-atrest.js): the meeting page loads it; the app runtime's page loads it here when
+  // a result is first fetched.
+  var hbAtRestP = null;
+  function hbAtRest() {
+    if (root.GifOS && root.GifOS.atRest) return Promise.resolve(root.GifOS.atRest);
+    if (!hbAtRestP) hbAtRestP = new Promise(function (resolve, reject) {
+      var d = root.document, el = d && d.createElement ? d.createElement('script') : null;
+      if (!el) { reject(hbErr('unavailable', 'Encrypted files cannot be opened here.')); return; }
+      el.src = 'js/gifos-atrest.js'; el.async = true;
+      el.onload = function () { if (root.GifOS && root.GifOS.atRest) resolve(root.GifOS.atRest); else reject(hbErr('unavailable', 'Encrypted files cannot be opened here.')); };
+      el.onerror = function () { hbAtRestP = null; reject(hbErr('unavailable', 'Encrypted files cannot be opened here.')); };
+      d.head.appendChild(el);
+    });
+    return hbAtRestP;
+  }
+  function hbResults(opts, deps) {
+    opts = opts || {}; deps = deps || {};
+    var S = root.GifOS && root.GifOS.meetSubs, SUB = root.GifOS && root.GifOS.sub;
+    if (!S || !S.botCreds || !SUB) return Promise.reject(hbErr('unavailable', 'Hosted results need the meeting page.'));
+    var out = [];
+    return hbAtRest().then(function () { return Promise.all([S.botCreds(), (deps.pool || hbPool)()]); }).then(function (x) {
+      var creds = x[0], pool = x[1], byId = {};
+      pool.boxes.forEach(function (b) { byId[b.id] = b; });
+      var kept = hbJobs();
+      return creds.reduce(function (p, cred) {
+        return p.then(function () { return hbOrder(pool.boxes, cred.subId); }).then(function (order) {
+          var ask = opts.all ? order.slice() : [];
+          if (!opts.all) {
+            kept.forEach(function (k) { if (k.subId === cred.subId && byId[k.box] && ask.indexOf(byId[k.box]) < 0) ask.push(byId[k.box]); });
+            if (order[0] && ask.indexOf(order[0]) < 0) ask.push(order[0]);
+          }
+          return ask.reduce(function (q, box) { return q.then(function () { return hbFromBox(box, cred, opts, deps, out); }).catch(function () {}); }, Promise.resolve());
+        });
+      }, Promise.resolve());
+    }).then(function () { return out; });
+  }
+  function hbAsk(box, cred, op, job, deps) {
+    var SUB = root.GifOS.sub, at = hbNow();
+    return cred.sign(SUB.askMessage('hostbot-results:' + op + ':' + (job || ''), cred.subId, at)).then(function (sig) {
+      var body = { op: op, subId: cred.subId, buyerKey: cred.buyerKey, at: at, sig: sig };
+      if (job) body.job = job;
+      return (deps.post || hbPost)(box.url.replace(/\/+$/, '') + '/results', body);
+    });
+  }
+  function hbDeleteOn(box, cred, job, deps) {
+    return hbAsk(box, cred, 'delete', job, deps).then(function (raw) { return hbReply(box, raw, null); }).then(function (d) {
+      var ok = !!(d && d.deleted === true);
+      if (ok) hbDropJob(box.id, job);
+      return ok;
+    });
+  }
+  // done({box, job, subId}) -> true when the box deleted that result (after the caller filed it).
+  function hbDone(item, deps) {
+    deps = deps || {};
+    var S = root.GifOS && root.GifOS.meetSubs;
+    if (!item || typeof item.box !== 'string' || typeof item.job !== 'string' || !JOB_RE.test(item.job) || !S || !S.botCreds) return Promise.resolve(false);
+    return hbAtRest().then(function () { return Promise.all([S.botCreds(), (deps.pool || hbPool)()]); }).then(function (x) {
+      var cred = x[0].filter(function (c) { return c.subId === item.subId; })[0];
+      var box = x[1].boxes.filter(function (b) { return b.id === item.box; })[0];
+      return cred && box ? hbDeleteOn(box, cred, item.job, deps) : false;
+    });
+  }
+  function hbFromBox(box, cred, opts, deps, out) {
+    var A = root.GifOS.atRest;
+    return hbAsk(box, cred, 'list', null, deps).then(function (raw) { return hbReply(box, raw, null); }).then(function (o) {
+      var jobs = (o && Array.isArray(o.jobs) ? o.jobs : []).filter(function (j) { return j && typeof j.job === 'string' && JOB_RE.test(j.job); });
+      return jobs.reduce(function (p, j) {
+        return p.then(function () { return hbAsk(box, cred, 'get', j.job, deps); }).then(function (g) {
+          var w = g && typeof g.wrap === 'string' ? g.wrap : null, sealed = g && typeof g.sealed === 'string' ? g.sealed : null;
+          if (!w || !sealed) return null;
+          return cred.unwrap(hbUnb64u(w), 'hostbot').then(function (clear) {
+            if (!clear) return null;
+            var jwk; try { jwk = JSON.parse(new root.TextDecoder().decode(clear)); } catch (e) { return null; }
+            return A.openBytes(hbUnb64(sealed), { recoveryKey: jwk }).then(function (f) {
+              // Sealed by THAT box: its own sign key in the list, naming itself.
+              if (!f.signer || hbB64(hbUnb64u(f.signer.pub)) !== hbB64(hbUnb64(box.sign)) || f.signer.by !== 'hostbot:' + box.id) return null;
+              var item = { box: box.id, job: j.job, subId: cred.subId, at: j.at || f.at, name: f.name, type: f.type, kind: f.kind, bytes: f.bytes };
+              // opts.keep: hand the opened result over and leave it on the box until done(item) (an app files it first).
+              if (opts.keep) { out.push(item); return null; }
+              return Promise.resolve(opts.deliver ? opts.deliver(item) : true).then(function (filed) {
+                if (filed === false) return null;
+                out.push(item);
+                return hbDeleteOn(box, cred, j.job, deps).then(function (ok) { item.deleted = ok; });
+              });
+            }, function () { return null; });
+          });
+        }).catch(function () { return null; });
+      }, Promise.resolve());
+    });
   }
 
   // SPEAKER CLIPS (a bot seat that records for a transcript). One recorder per person, cut at the
@@ -558,7 +876,10 @@
       drop: function () { clips.length = 0; }
     };
   }
-  root.GifOS.hostBot = { get: hbGet, set: hbSet, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen };
+  root.GifOS.hostBot = { get: hbGet, set: hbSet, summon: hbSummon, takeNote: hbTakeNote, listen: hbListen,
+    results: hbResults, done: hbDone, jobs: hbJobs, pool: hbPool,
+    // the hosted parts, for the unit checks
+    hosted: { readPool: hbReadPool, order: hbOrder, seal: hbSeal, build: hbBuild, walk: hbWalk, summon: hbSummonHosted, reply: hbReply, resultKey: hbResultKey } };
   root.GifOS.speakerRec = { segmenter: segmenter, start: speakerRec };
 
   // Child side. The parent installs nothing here; run.html calls install()
