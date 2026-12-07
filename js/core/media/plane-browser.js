@@ -7806,10 +7806,12 @@
         // A device that runs Whisper only by override rests as long as the clip
         // took before the next one, so inference holds at most half its processor.
         const rest = (typeof WSP_WEAK !== 'undefined' && WSP_WEAK && !local) ? Math.min(10000, Date.now() - t0) : 0;
-        // the model time this clip took, charged to its kind; another voice's clip makes the fill-in lane rest
+        // the model time this clip took, charged to its kind; another voice's clip makes the fill-in lane rest. A clip that
+        // waited for the model to load (the first answer of this meeting: a download, a compile) is not inference time and
+        // rests nothing (that wait would hold the lane shut for many minutes on a phone)
         const cost = Math.max(0, Date.now() - t0);
         if (wspQ.kinds && job.kind && typeof wspQ.kinds[job.kind] === 'number') { wspQ.kinds[job.kind]++; wspQ.kinds[job.kind + 'Ms'] += cost; }
-        if (job.kind && job.kind !== 'own' && !job.keep && typeof wspDuty === 'function') { const d = wspDuty(); wspQ.duty = d; wspQ.fillFreeAt = Date.now() + cost * (100 / d - 1); }
+        if (warm && job.kind && job.kind !== 'own' && !job.keep && typeof wspDuty === 'function') { const d = wspDuty(); wspQ.duty = d; wspQ.fillFreeAt = Date.now() + cost * (100 / d - 1); }
         const go = () => {
           wspQ.busy = false;
           if (!wspQ.items.length && !wspPaused) {
