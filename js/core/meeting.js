@@ -18782,6 +18782,7 @@
     function dropMosIn(rk) {
       const c = mosIn.get(rk); if (!c) return;
       mosIn.delete(rk);
+      if (rk.indexOf('sdxu:') === 0) __M.mosFb.delete(rk);   // SUB.4.1.3: the flow watch of a head's pipe mix ends with its claim
       (0, /*()*/__M.unbindClaim)(rk, c);
     }
     function dropStandby(rk) {
@@ -20061,6 +20062,8 @@
         if (cur) dropMosIn(rk);
         const entry = { via: from, streamId: ann.streamId, stream: st, el: null, meta: annMeta(ann) };
         mosIn.set(rk, entry);
+        // SUB.4.1.3: my head's mix for my pipe end is watched for flow (no standby, no wake): the end's path choice reads it
+        if (rk.indexOf('sdxu:') === 0) { const fb = mkFb(); fb.claimAt = Date.now(); __M.mosFb.set(rk, fb); }
         if (mosNeedsVideo(rk)) (0, /*()*/__M.bindClaim)(rk, entry);
       }
       // A structural slot (sub, x1, x2, sdxc) has no second announcer
@@ -20155,15 +20158,16 @@
       // SUB.4.1.2: the fail-back hold keeps my stand-in ROW copies on, never my pipe end's mix. A mate-held end's one mix is a
       // row product whose maker is the row's acting head by the word (SUB.4.1.1): with the head back I send it the far end's
       // sound again at once, and forward its sdxu as soon as I hold it; mixIn keeps my own mix to h only until then.
-      // I hold my head's mix for my end to h (its sdxu): a claim not dead with a live sound track. The same test in mixIn lists
-      // my own mix only when I do not, so one of the two is listed, never both.
-      const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };
+      // I hold my head's mix for my end to h (its sdxu) and it flows: a claim not dead with a live sound track that the flow
+      // watch has not read dark (SUB.4.1.3: flowed and stopped, a crashed head). The same test in mixIn lists my own mix only
+      // when it fails, so one of the two is listed, never both.
+      const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };
       if (holdOnly && beyondRow) {
         const headPid = rowHeadPid(c);
         for (const h of pipePeers()) {
           const uf = mosIn.get('subu:' + h);
           if (uf) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
-          if (headPipeMixHeld(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
+          if (headPipeMixFlows(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
         }
       }
       if (!iAmHead && !actHead) {
@@ -20180,6 +20184,7 @@
         if (beyondRow) for (const h of l14Heads) {
           const rel = mosIn.get('sdxu:' + h);
           if (!rel || !rel.stream) continue;
+          if (pipes.indexOf(h) >= 0 && !headPipeMixFlows(h)) continue;   // SUB.4.1.3: a pipe end whose head's mix stopped sends its own (mixIn)
           emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false);
         }
         // plane 5613: sub of subraw to the row head
@@ -20457,6 +20462,22 @@
       function push(key, to, meta, video, audio) {
         out.push({ key: key, to: to == null ? null : to, upKey: null, meta: meta || {}, active: !chainBornParked(key, null), video: video || null, audio: audio });
       }
+      const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
+      const stagers = stageIds(), amStager = stagers.indexOf(myId) >= 0;
+      // SUB.4.1: a free pipe's one mix carries the Stage, whichever Section-1 seat ends it: my own stage and every live stage
+      // feed I hold, but never a feed that came over that pipe (split horizon). At my own end I know that side from the far
+      // end's announcements (pipeStg); a mate's end is built here too (sdxu), and there the feed's path tells it: a copy
+      // whose path names the far end came through it. The far end's own feed (no path: a stager's own feed carries none)
+      // never goes back to it either.
+      const stageParts = (parts, h) => {
+        if (amStager) { const ref = { own: 'stage' }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['g' + myId, ref]); }
+        for (const [mk, sf] of mosIn) {
+          if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
+          const o = mk.slice(4).split('^')[0];
+          if (o === myId || o === h || pipeStg.get(o) === h || stgPath(sf).indexOf(vpId(h)) >= 0 || parts.some((p) => p[0] === 'g' + o)) continue;
+          parts.push(['g' + o, { in: mk }]);
+        }
+      };
       if (head && beyondRow) {
         const ready = (0, /*()*/__M.mixReady)();
         const pipes = pipePeers();
@@ -20495,7 +20516,6 @@
           const dn = mosIn.get('sdn');
           if (dn && dn.stream && !dn.deadAt && !(0, /*()*/__M.slotDark)('sdn')) outA.push(['dn', { in: 'sdn' }]);
         }
-        const stagers = stageIds(), amStager = stagers.indexOf(myId) >= 0;
         for (let j = 0; j < Cn; j++) {
           const fp0 = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
           const fp = fp0 && stagers.indexOf(fp0) >= 0 ? null : fp0;
@@ -20540,20 +20560,6 @@
           const h = l14Heads[i]; if (pipes.indexOf(h) >= 0) continue;
           push('sdn', h, roomMeta, roomPic, { mix: 'u' + h, parts: mixOf(true, 'u' + h) });
         }
-        // SUB.4.1: a free pipe's one mix carries the Stage, whichever Section-1 seat ends it: my own stage and every live stage
-        // feed I hold, but never a feed that came over that pipe (split horizon). At my own end I know that side from the far
-        // end's announcements (pipeStg); a mate's end is built here too (sdxu), and there the feed's path tells it: a copy
-        // whose path names the far end came through it. The far end's own feed (no path: a stager's own feed carries none)
-        // never goes back to it either.
-        const stageParts = (parts, h) => {
-          if (amStager) { const ref = { own: 'stage' }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['g' + myId, ref]); }
-          for (const [mk, sf] of mosIn) {
-            if (mk.indexOf('stg:') !== 0 || stgEnded(mk) || !sf || !sf.stream) continue;
-            const o = mk.slice(4).split('^')[0];
-            if (o === myId || o === h || pipeStg.get(o) === h || stgPath(sf).indexOf(vpId(h)) >= 0 || parts.some((p) => p[0] === 'g' + o)) continue;
-            parts.push(['g' + o, { in: mk }]);
-          }
-        };
         const matePipes = [];
         for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0 || !uf || !uf.meta || uf.meta.pipe !== 1) continue;
@@ -20561,10 +20567,9 @@
           if (uf.via !== h && rowMatePid(uf.via) && pipes.indexOf(h) < 0) matePipes.push(h);
         }
         const holdOnly = actHead && !rowAct.wasOut && rowAct.holdUntil > Date.now();   // SUB.4.1.2: the head is back, I only hold
-        const headPipeMixHeld = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended'); };   // as carryIn's
         for (let i = 0; i < pipes.length; i++) {
           const h = pipes[i];
-          if (holdOnly && headPipeMixHeld(h)) continue;   // carryIn forwards my head's mix for this end
+          if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
           const parts = mixOf(true, 'u' + h);
           if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
@@ -20589,6 +20594,25 @@
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
           const meta = Object.assign({ via: h }, video ? (pk.meta || {}) : { n: 0, cols: 0 }, { alag: 0 });
           if (video || parts.length || ready) push('sdxu:' + h, uf.via, meta, video, { mix: 'r' + h, parts: parts });
+        }
+      }
+      // SUB.4.1.3: a mate that ends a pipe and does not act as head forwards its head's mix for it (carryIn) while that copy
+      // flows. When it does not (no copy yet, or a crashed head: its copy reads dark within a second, the word names the head
+      // out only 16 ticks later) the end sends its own mix: its voice and each row mate's it holds, and the Stage (never the far
+      // end's own sound), audio only. A path choice: no head duty (sub, the rows' products) before the word (L2.7.1).
+      if (!head && beyondRow) {
+        const ready = (0, /*()*/__M.mixReady)();
+        for (const h of pipePeers()) {
+          if (headPipeMixFlows(h)) continue;
+          const parts = [];
+          for (let j = 0; j < Cn; j++) {
+            const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
+            if (!fp || stagers.indexOf(fp) >= 0) continue;
+            const ref = fp === myId ? { own: 'mic' } : { seat: fp };
+            if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
+          }
+          if (!pipeVideo(h)) stageParts(parts, h);
+          if (parts.length || ready) push('sdn', h, { n: 0, cols: 0, alag: 0 }, null, { mix: 'u' + h, parts: parts });
         }
       }
       if (c.pc === 0 && rowMixOpen()) {

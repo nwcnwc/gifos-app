@@ -4632,7 +4632,7 @@
         { const sv = (0, /*()*/__C.meshSeat)(), hot = !!(sv && sv.u2Hot); if (hot !== dogU2Hot) { dogU2Hot = hot; schedReconcile(); } } // L2.7
         dogPass++;
         for (const [rk, pri] of __C.mosIn) {
-          if (!(0, /*()*/__C.isRedun)(rk)) continue;
+          if (!(0, /*()*/__C.isRedun)(rk) && rk.indexOf('sdxu:') !== 0) continue;   // SUB.4.1.3: a head's pipe mix at its mate end is watched for flow
           const fb = mosFb.get(rk); if (!fb) continue; // claimRedun mints it; no claim, no watch
           // Stage audio sets the fast beat; every other slot keeps its own, one pass in three.
           if (dogEvery === 300 && dogVoiceFast && dogPass % 3 && !fb.dark && !fb.wakeAt && !stgVoiceClaim(rk, pri)) continue;
@@ -4644,7 +4644,9 @@
           if (mosHeld(pri)) continue; // parked on purpose while its decoder restarts (mosDecoderSweep): this silence is not death
           if (fb.rest) continue; // asked to rest (nobody here takes it): this silence is not death either
           if (rk.indexOf('stg:') === 0) await stgPicCheck(rk, pri, fb, now);
-          const bytes = await pipeBytes(pri, rk.indexOf('stg:') === 0);
+          // SUB.4.1.3: a head's pipe mix (sdxu) is a voice pipe too: a mix sends packets continuously, so flowed-and-stopped is dark
+          const voicePipe = rk.indexOf('stg:') === 0 || rk.indexOf('sdxu:') === 0;
+          const bytes = await pipeBytes(pri, voicePipe);
           // THE PRIMARY'S PICTURE ON THE WIRE: when its video bytes last advanced (claimRedun reads it too). A stage slot is
           // judged on its voice, and a stager can send no voice packets at all while it stays on stage (a microphone the
           // device has paused, a page with no running audio source). The stager's OWN copy carries every packet of voice the
@@ -4728,7 +4730,7 @@
           // live voice pipe sends packets even when muted, so bytes flat for MOS_DARK_MS after any advance are not a routine
           // freeze. The count (and its doubling after a false fire) earns the watchdog for every other pipe; on a stage claim
           // whose receiver had just been rebuilt (count back near zero) it kept the standby parked for 5 s of silence.
-          } else if (!fb.dark && ((fb.q || 0) >= (MOS_QUALIFY << Math.min(3, fb.fp || 0)) || (rk.indexOf('stg:') === 0 && (fb.q || 0) > 0))) {
+          } else if (!fb.dark && ((fb.q || 0) >= (MOS_QUALIFY << Math.min(3, fb.fp || 0)) || (voicePipe && (fb.q || 0) > 0))) {
             // QUALIFICATION (v2b — the gate-box bench conviction): some healthy
             // pipes freeze bytes for SECONDS while alive (a throttled
             // producer's canvas repack, a carrier copy, low-fps shares) —
@@ -4746,7 +4748,7 @@
             // territory (known-unfixed.sh FAILOVER-WAKE) and moves to the
             // sender-side campaign. flowSince stays as pure forensics.)
             const std = __C.mosStandby.get(rk);
-            if (!fb.suspect && ((std && std.key) || rk.indexOf('stg:') === 0) && fb.lastAdvanceAt
+            if (!fb.suspect && ((std && std.key) || voicePipe) && fb.lastAdvanceAt
                 && now - fb.lastAdvanceAt > MOS_DARK_MS
                 && now - fb.lastAdvanceAt < MOS_FLOWED_RECENT) {
               fb.dark = true; stgFoNote(rk, 'dark', std && std.via, 'bytes flat ' + (now - fb.lastAdvanceAt) + 'ms');
@@ -4820,11 +4822,11 @@
         // silence, and the fast path still exists exactly when it can act.
         let urgent = false, watchable = false; dogVoiceFast = false;
         for (const [rk, pv] of __C.mosIn) {
-          if (!(0, /*()*/__C.isRedun)(rk)) continue;
+          if (!(0, /*()*/__C.isRedun)(rk) && rk.indexOf('sdxu:') !== 0) continue;
           const fb = mosFb.get(rk); if (!fb) continue;
           if (stgVoiceClaim(rk, pv)) dogVoiceFast = true;
           if ((fb.dark || fb.wakeAt) && !fb.suspect) { urgent = true; break; }
-          if (fb.suspect || __C.mosStandby.get(rk) || rk.indexOf('stg:') === 0) watchable = true;
+          if (fb.suspect || __C.mosStandby.get(rk) || rk.indexOf('stg:') === 0 || rk.indexOf('sdxu:') === 0) watchable = true;
         }
         dogEvery = (urgent || dogVoiceFast) ? 300 : (watchable ? 900 : 3000);
       } catch (e) {}
