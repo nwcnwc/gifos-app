@@ -353,7 +353,9 @@
     // C++: mesh.cpp:Seat::firstHandLive
     firstHandLive(ck) { const it = this.live.get(ck); return it !== undefined && this.TICK - it <= 60; },
     // C++: mesh.cpp:Seat::darkMate
-    darkMate(k) { if (this.hasCoord && ckey(this.coord) === k) return false; if (this.translost.has(k)) return true; const it = this.live.get(k); return it !== undefined && this.TICK - it > 16; },
+    // L4.3.7: a silence is read of the seat heard, never of the cell: a stamp another seat made there (the cell's holder changed
+    // in my view before that seat's goodbye landed) says nothing of the holder now, as no stamp at all does
+    darkMate(k) { if (this.hasCoord && ckey(this.coord) === k) return false; if (this.translost.has(k)) return true; const it = this.live.get(k); if (it === undefined) return false; const lb = this.liveBy.get(k), x = this.occ.get(k); if (lb !== undefined && x !== undefined && lb !== x) return false; return this.TICK - it > 16; },
     // C++: mesh.cpp:Seat::noteBye
     noteBye(x) {
       if (x < 0 || x === this.id) return;
