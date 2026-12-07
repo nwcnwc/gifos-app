@@ -22,8 +22,8 @@
 <meta name="referrer" content="same-origin">
 <!--@/shared:frame-guard-->
 <!--@shared:link-->
-<!-- THE ROOM LINK: the one reader and writer of room=, v=, code= (js/core/link.js). Parser-
-     blocking and ES5: the channel loader and the entry chrome below read the address with it before anything else. -->
+<!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
+     the loader and entry chrome read the address with it first. -->
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <meta name="robots" content="noindex">
@@ -669,6 +669,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <!-- The lobby's scripts come first: everything the meeting reads until the lobby is on screen. A published
      copy (.github/scripts/bundle/bundle.mjs) loads the scripts above the end mark as one bundle with the page
      and the ones below it as a second bundle, right after the lobby starts. Keep that order here. -->
+<script src="js/site-env.js" defer></script>
 <script src="js/sw-register.js" defer></script>
 <script src="js/build.js" defer></script>
 <script src="js/build-badge.js" defer></script>

@@ -22,6 +22,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const store = GifOS.store;
   const gif = GifOS.gif;
 
@@ -148,7 +149,7 @@
     } catch (e) {}
     if (pin) return pin;
     if (chan === 'edge') return null;                           // opted into the root build
-    if (!/(^|\.)gifos\.app$/.test(location.hostname)) return null;  // localhost/preview: the root IS the build
+    if (!siteEnv().onSite(location.hostname)) return null;  // localhost/preview: the root IS the build
     if (cur) return cur;                                        // default channel, fast path
     // FIRST VISIT — nothing in localStorage yet, which is exactly the visitor
     // who followed a shared /store/<slug> link. The channel loader would

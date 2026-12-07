@@ -55,6 +55,7 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   if (GifOS.assets) return;
 
   const DIR = '.assets/';
@@ -134,7 +135,7 @@
   // against the same pin. Each path holds the hash, so a file never changes
   // in place. A pin listed here is fetched ONLY from here: if this host
   // fails, the download fails and the app says so (no second host is tried).
-  const MIRROR_ORIGIN = 'https://models.gifos.app';
+  const MIRROR_ORIGIN = siteEnv().models;
   const MIRROR = {
     // Offline Captions (Whisper): onnx-community int8 exports.
     '2af4a414ca47aa30f61246017e5fe82b0a8d229281d1255ba666a2a7f6b84d19': 'whisper-tiny/2af4a414ca47aa30f61246017e5fe82b0a8d229281d1255ba666a2a7f6b84d19/encoder_model_quantized.onnx',

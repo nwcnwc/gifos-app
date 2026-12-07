@@ -15119,7 +15119,7 @@
       const relay = relayUrl();
       const custom = relay && relay !== window.GIFOS_RELAY;
       const atBit = BROADCAST && /^\d+$/.test(params.get('at') || '') ? params.get('at') : '';
-      const pretty = /(^|\.)gifos\.app$/.test(location.hostname) && !custom;
+      const pretty = GifOS.env.onSite(location.hostname) && !custom;
       // One grammar (link.js): the address bar, the shared link and the page's own fragment name the room the same way.
       const roomHashOf = (withRelay) => LINKS.hash({ room, v: av, rest: { at: atBit, relay: withRelay ? relay : '' } });
       // The link we hand out keeps the room in the FRAGMENT, which a browser
@@ -15224,7 +15224,7 @@
     // sitting in — every form a broadcast link can take (a /cast address, the
     // fragment's cast flag) says so plainly (link.js).
     function isCastEntry(e) {
-      try { const u = new URL(String((e && e.url) || ''), 'https://gifos.app'); return LINKS.read(u.pathname, '', u.hash).cast; } catch (err) { return false; }
+      try { const u = new URL(String((e && e.url) || ''), GifOS.env.origin); return LINKS.read(u.pathname, '', u.hash).cast; } catch (err) { return false; }
     }
     // Everything written before the split went into the meeting keys, so sort the
     // two lists on every boot: broadcasts out of Meeting, meetings out of
@@ -15716,7 +15716,7 @@
         loadPw();
         const relay = relayUrl();
         const custom = relay && relay !== window.GIFOS_RELAY;
-        const pretty = /(^|\.)gifos\.app$/.test(location.hostname) && !custom;
+        const pretty = GifOS.env.onSite(location.hostname) && !custom;
         const appLink = j.owned ? { room: j.short, v: j.av, code: j.k } : { code: j.k };
         const prettyPath = '/join#' + LINKS.hash(appLink); // fragment: never sent to a server
         const hashForm = MEET_PATH + '#' + LINKS.hash(appLink);
@@ -23229,7 +23229,7 @@
       const V = await mintHostedRoom(chosen, pass, guestPw);
       const relay = relayUrl();
       const custom = relay && relay !== window.GIFOS_RELAY;
-      const pretty = /(^|\.)gifos\.app$/.test(location.hostname) && !custom;
+      const pretty = GifOS.env.onSite(location.hostname) && !custom;
       const newLink = pretty
         ? location.origin + '/meet#' + LINKS.hash({ room: chosen, v: V })
         : location.origin + MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V, rest: { relay } });
@@ -24213,7 +24213,7 @@
     // S16 (Nathan 2026-11-17): an official run link (https://gifos.app/?run=connect-four, or this site's own /?run= or
     // #run=) names an app, not a GIF file. It is read the way GifOS Home reads it (desktop.js resolveRunTarget): a slug
     // is that app in this site's /apps/, a GitHub page link is its raw file. null: not a run link.
-    const RUN_HOSTS = ['gifos.app', 'www.gifos.app'];
+    const RUN_HOSTS = [GifOS.env.host, 'www.' + GifOS.env.host];
     function runLinkTarget(raw) {
       let u; try { u = new URL(raw); } catch (e) { return null; }
       if (RUN_HOSTS.indexOf(u.hostname) < 0 && u.host !== location.host) return null;
@@ -24222,7 +24222,7 @@
       if (!v) return null;
       if (/^[a-z0-9][a-z0-9-]{0,63}$/i.test(v)) {
         const slug = v.toLowerCase();
-        return { slug, url: location.origin + '/apps/' + slug + '/' + slug + '.gif', official: 'https://gifos.app/apps/' + slug + '/' + slug + '.gif' };
+        return { slug, url: location.origin + '/apps/' + slug + '/' + slug + '.gif', official: GifOS.env.origin + '/apps/' + slug + '/' + slug + '.gif' };
       }
       const gh = /^https?:\/\/(?:www\.)?github\.com\/([^\/?#]+)\/([^\/?#]+)\/(?:blob|raw)\/([^?#]+)$/i.exec(v);
       return { slug: null, url: gh ? 'https://raw.githubusercontent.com/' + gh[1] + '/' + gh[2] + '/' + gh[3] : v };
@@ -24245,7 +24245,7 @@
         return importGif(a.bytes, d.name);
       }
       let r = await fetchGifFromUrl(location.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
-      if (r.error && location.hostname !== 'gifos.app') r = await fetchGifFromUrl('https://gifos.app/apps/' + d.appId + '/' + d.appId + '.gif');
+      if (r.error && location.hostname !== GifOS.env.host) r = await fetchGifFromUrl(GifOS.env.origin + '/apps/' + d.appId + '/' + d.appId + '.gif');
       if (r.error) return r;
       return importGif(r.bytes, d.name);
     }
@@ -27537,7 +27537,7 @@
       if (!c || !c.subId) return 'none';
       const cred = { subId: c.subId };
       if (c.pid) cred.pid = c.pid;
-      const base = String(window.GIFOS_PAY_URL || 'https://pay.gifos.app').replace(/\/$/, '');
+      const base = String(window.GIFOS_PAY_URL || GifOS.env.pay).replace(/\/$/, '');
       // cat: 'illegal' | 'sexual' | 'offensive' | 'copyright' | 'other' (the sheet's choice); ref: the page this came from (the embedding site for an
       // embed), no query or hash. Both optional; the server adds the reporter's IP for abuse review (privacy policy).
       const body = { v: 1, cred };

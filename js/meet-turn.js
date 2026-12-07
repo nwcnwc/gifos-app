@@ -49,12 +49,13 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   const isNode = typeof module === 'object' && !!module.exports && typeof require === 'function';
   const meshTurn = () => GifOS.meshTurn || (isNode ? require('./mesh/turn.js') : null);
   const meshConsts = () => GifOS.meshConsts || (isNode ? require('./mesh/consts.js') : null);
 
-  const DEFAULT_WORKER = 'https://turn.gifos.app';
+  const DEFAULT_WORKER = siteEnv().turn; 
   const WORKER_KEY = 'gifos_turn_worker'; // localStorage override: a self-hosted or test credential service
   const TM = (root.GifOS && root.GifOS.timings) || (isNode ? require('./timings.js') : {});   // every wait: js/timings.js, loaded before this file
   const FETCH_TIMEOUT_MS = TM.TURN_FETCH_TIMEOUT_MS;   // a credential answer slower than this is no answer

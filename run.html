@@ -21,8 +21,8 @@
 <meta name="referrer" content="same-origin">
 <!--@/shared:frame-guard-->
 <!--@shared:link-->
-<!-- THE ROOM LINK: the one reader and writer of room=, v=, code= (js/core/link.js). Parser-
-     blocking and ES5: the channel loader and the entry chrome below read the address with it before anything else. -->
+<!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
+     the loader and entry chrome read the address with it first. -->
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <!-- THE APP RUNTIME. This page runs apps: an app on its own (#id=), an app room (a link with a code)
@@ -621,6 +621,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <!--@/shared:load-gate-->
 <!-- The first scripts: everything the page reads until the app is on screen. A published copy bundles the scripts
      above the end mark, then the rest, in page order. -->
+<script src="js/site-env.js" defer></script>
 <script src="js/sw-register.js" defer></script>
 <script src="js/build.js" defer></script>
 <script src="js/build-badge.js" defer></script>

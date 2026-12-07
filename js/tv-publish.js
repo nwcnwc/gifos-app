@@ -49,10 +49,11 @@
  */
 (function (root) {
   'use strict';
+  var siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   var GifOS = root.GifOS = root.GifOS || {};
   if (GifOS.tvPublish) return;
 
-  var API = String(root.GIFOS_TV_API || 'https://gifos.tv').replace(/\/+$/, '');
+  var API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
   // The on-device picture check (js/gifos-explicit.js) sits beside this file; it is loaded only when a host first picks
   // a thumbnail, so a page that never publishes never loads it.
   var HERE = (function () { try { var s = root.document.currentScript; if (s && s.src) return s.src.replace(/[^/]*$/, ''); } catch (e) {} return '/js/'; })();

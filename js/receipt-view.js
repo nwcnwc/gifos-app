@@ -19,6 +19,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = root.GifOS || {};
   const I = GifOS.i18n;
   // The receipt words live in i18n/<locale>/charge.json; draw once it landed.
@@ -58,7 +59,7 @@
     try { receipt = await GifOS.payBroker.verifyReceipt(wrapped.receiptJson, wrapped.sig); } catch (e) { receipt = null; }
     if (!receipt) {
       head(tr('charge.receipt.title', 'GifOS Receipt'), '');
-      line('seal bad', tr('charge.receiptView.unverified', 'This receipt does not verify against gifos.app’s key. It proves nothing and grants nothing.'), 'rv-seal');
+      line('seal bad', tr('charge.receiptView.unverified', 'This receipt does not verify against ' + siteEnv().signer + '’s key. It proves nothing and grants nothing.'), 'rv-seal');
       if (plan && plan.mount) plan.mount($('rv'), plan.rows(files, { tr, money: false }));
       doc.documentElement.dataset.receipt = 'bad';
       return;
@@ -67,7 +68,7 @@
     const item = rows.filter((r) => r.id === 'item')[0];
     head(String(receipt.appId || tr('charge.receipt.title', 'GifOS Receipt')), item ? item.value : '');
     plan.mount($('rv'), rows);
-    line('seal ok', '✓ ' + tr('charge.receiptView.verified', 'Signed by gifos.app and verified on this computer.'), 'rv-seal');
+    line('seal ok', '✓ ' + tr('charge.receiptView.verified', 'Signed by ' + siteEnv().signer + ' and verified on this computer.'), 'rv-seal');
     // Registering is what opening the file always did; a refusal (one
     // payment, one purchase) is said, and the receipt above still stands.
     const st = line('note', '', 'rv-restore');
@@ -75,7 +76,7 @@
       await GifOS.payBroker.ingestReceiptFiles(files);
       st.textContent = receipt.sku ? tr('charge.receiptView.restored', 'The purchase is registered on this computer.') : '';
     } catch (e) { st.textContent = String((e && e.message) || e); }
-    line('note', tr('charge.receipt.proof', 'This file IS the proof: it carries a receipt signed by gifos.app, and opening it on any GifOS computer verifies the signature and registers the purchase there. Sharing it shares your license — the app treats whoever holds this receipt as the same buyer (same saves, same identity). Keep it with your backups.'));
+    line('note', tr('charge.receipt.proof', 'This file IS the proof: it carries a receipt signed by ' + siteEnv().signer + ', and opening it on any GifOS computer verifies the signature and registers the purchase there. Sharing it shares your license — the app treats whoever holds this receipt as the same buyer (same saves, same identity). Keep it with your backups.'));
     doc.documentElement.dataset.receipt = 'purchase';
   }
 
@@ -99,7 +100,7 @@
     plan.mount($('rv'), rows, { files, tr });
     const c = GifOS.sub && GifOS.sub.credentialOk ? GifOS.sub.credentialOk(json(files, 'subscription.json')) : null;
     const lic = c ? await licenseOf(files) : null;
-    if (lic) line('seal ok', '✓ ' + tr('charge.receiptView.licenseOk', 'The plan’s license in this file is signed by gifos.app.'), 'rv-seal');
+    if (lic) line('seal ok', '✓ ' + tr('charge.receiptView.licenseOk', 'The plan’s license in this file is signed by ' + siteEnv().signer + '.'), 'rv-seal');
     plan.foot($('rv'), tr);
     doc.documentElement.dataset.receipt = 'subscription';
   }

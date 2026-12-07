@@ -7,6 +7,7 @@
  */
 (function (root) {
   'use strict';
+  const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   var GifOS = root.GifOS = root.GifOS || {};
   var LIFE_MS = (GifOS.timings || require('./timings.js')).MOVE_PAGE_LIFE_MS;   // timings.json (the mailbox's life; required where there is no page)
 
@@ -44,7 +45,7 @@
     for (i = 0; i < parts.length; i++) { o.set(parts[i], p); p += parts[i].length; }
     return o;
   }
-  function payBase() { return String(root.GIFOS_PAY_URL || 'https://pay.gifos.app').replace(/\/$/, ''); }
+  function payBase() { return String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, ''); }
 
   async function sha256(bytes) { return new Uint8Array(await subtle().digest('SHA-256', bytes)); }
 

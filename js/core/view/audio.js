@@ -39,7 +39,7 @@
       try { if (GifOS.store.identity().name) { sessionStorage.setItem('gifos_appear_ok', '1'); sessionStorage.setItem('gifos_appeared', '1'); } } catch (e) {}
       // the page beside this one: the document base (a snapshot pins it), not the address, which the meeting may move
       var base = new URL('.', document.baseURI);
-      var ours = /(^|\.)gifos\.app$/.test(location.hostname) && base.pathname.indexOf('/versions/') !== -1;
+      var ours = GifOS.env.onSite(location.hostname) && base.pathname.indexOf('/versions/') !== -1;
       var page = 'meet';   // an app-first meeting's full view is the meeting page (a link names no view)
       return base.pathname + page + (ours ? '' : '.html') + location.search + '#' + p.toString();
     }

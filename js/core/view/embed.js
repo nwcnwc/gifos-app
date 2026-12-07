@@ -327,7 +327,7 @@
       if (!allowed) {
         perm.textContent = '';
         perm.appendChild(document.createTextNode(mic ? tr('devMicBlocked', 'This website has not allowed the microphone in its player. You can still listen and chat here, or ') : tr('devCamBlocked', 'This website has not allowed the camera in its player. You can still listen and chat here, or ')));
-        var a = document.createElement('a'); a.href = meetLink(); a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('devOpenMeet', 'join from gifos.app');
+        var a = document.createElement('a'); a.href = meetLink(); a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('devOpenMeet', 'join from ' + root.GifOS.env.host);
         perm.appendChild(a); perm.appendChild(document.createTextNode('.'));
       }
       $('emb-dev-card').hidden = false;
@@ -1192,7 +1192,7 @@
       row('emb-m-audioonly', 'audioOnly', 'Audio only');
       row('emb-m-inset', 'stagePic', 'Stage picture');
       row('emb-m-names', 'showNames', 'Show names');
-      set('emb-watch', 'viewOn', 'View on gifos.app');
+      set('emb-watch', 'viewOn', 'View on ' + root.GifOS.env.host);
       set('emb-audionote-txt', 'audioOnly', 'Audio only');
       set('emb-card-title', 'cardTitle', 'Watch clearly');
       set('emb-pw', 'pwPh', 'Password', 'placeholder'); set('emb-pw', 'pwAria', 'Room password', 'aria-label');
