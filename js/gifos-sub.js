@@ -280,9 +280,9 @@
   const MEETINGS_MAX = 1000000;   // a signed meeting count is 1..1,000,000
   const AGENT_HOST_MAX = 1000;
   const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff',
-    'careRole', 'staffId', 'staffName', 'idleLockMin', 'standingCamera', 'monitorRecord']);
+    'careRole', 'staffId', 'staffName', 'idleLockMin', 'standingCamera', 'monitorRecord', 'orgMember']);
   const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false,
-    careRole: null, staffId: null, staffName: null, idleLockMin: null, standingCamera: false, monitorRecord: false });
+    careRole: null, staffId: null, staffName: null, idleLockMin: null, standingCamera: false, monitorRecord: false, orgMember: false });
   // ---- CARE: roles as line items (careRole and its staff words above) --------------------------------------------------
   // What each role may do. A care decision reads the holder's signed careRole only: caregiver and admin record and save
   // (export) recordings, transcripts and the meeting's files; a dispatcher looks in (joins and watches) without
@@ -360,7 +360,7 @@
     if (!(intS(agentHost) && agentHost >= 0 && agentHost <= AGENT_HOST_MAX)) return null;
     const overflow = 'overflow' in x ? x.overflow : OPTIONAL_WORDS.overflow;
     if (OVERFLOWS.indexOf(overflow) < 0) return null;
-    for (const k of ['clearWithoutPassword', 'clearStageInAdminRoom', 'clearStageWithoutPassword', 'explicitBlockOff', 'standingCamera', 'monitorRecord']) if (k in x && typeof x[k] !== 'boolean') return null;
+    for (const k of ['clearWithoutPassword', 'clearStageInAdminRoom', 'clearStageWithoutPassword', 'explicitBlockOff', 'standingCamera', 'monitorRecord', 'orgMember']) if (k in x && typeof x[k] !== 'boolean') return null;
     const out = { roomLimit: x.roomLimit, admitAtFullDoor: x.admitAtFullDoor, captureOpenRoom: x.captureOpenRoom, turnVideoLinks: x.turnVideoLinks, storage: x.storage, meetings };
     if (agentHost) out.agentHost = agentHost;   // written only when granted
     if (overflow === 'keep') out.overflow = overflow;   // written only when not the default
@@ -369,6 +369,9 @@
     if (x.explicitBlockOff === true) out.explicitBlockOff = true;   // written only when granted
     if (x.standingCamera === true) out.standingCamera = true;   // written only when granted
     if (x.monitorRecord === true) out.monitorRecord = true;   // written only when granted
+    // ORG IDENTITY: the holder belongs to the organization whose key signed this (a site with homeRequiresOrgIdentity opens
+    // its Home Screen only to such a holder: js/org-gate.js). Grants nothing in meetings.
+    if (x.orgMember === true) out.orgMember = true;   // written only when granted
     const care = careWordsOk(x);
     if (!care) return null;
     Object.assign(out, care);   // the care words, written only when minted

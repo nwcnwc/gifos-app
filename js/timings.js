@@ -211,6 +211,7 @@
     NEW_PEER_BEAT_GAP_MS: 2000,   // ms
     NEW_PEER_BEAT_MS: 400,   // ms
     NOSOCK_WIN: 40,   // tick
+    ORG_REVOKED_ASK_MS: 2200,   // ms
     OWED_SAMPLE_MS: 400,   // ms
     PACK_CELL_MIN_PX: 56,   // count
     PACK_CELL_PX: 112,   // count
