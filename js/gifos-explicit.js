@@ -753,7 +753,7 @@
     // 'checking' for pend alone | 'unsafe').
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, same: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -858,11 +858,14 @@
         if (v0 >= r.shiftRef + T.XV_BENIGN_MARGIN) r.shift = 0;
         else if (v0 < (eng && eng.suspectLine != null ? eng.suspectLine : 0.25) - r.shift * T.XV_FUSE_LINE_GAIN) return;
       }
+      if (r.still && Math.abs(v0 - r.still.m) > T.XV_SAME_EPS) r.still = null;   // THE STILL PICTURE (see confirmJob): a look off its score ends it for this hold
       if (r.sus || r.tripped) { r.susClean = 0; if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); } return; }
       if (r.same) { if (sameAs(r, v0)) return; log('xv same ' + String(id).slice(0, 8) + ' forgot v0=' + Math.round(v0 * 1e4) / 1e4); r.same = null; }   // THE SAME PICTURE (see confirmJob): no new suspect; anything else ends the memory for good
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
       r.sus = true; r.susClean = 0; r.pend = false; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
+      const l1 = r.el ? luma(r.el) : null;
+      r.still = l1 && r.shift === 0 ? { m: v0, l: l1, at: now(), n: 1, c: 0, e: eng, tier: tierNow } : null;   // THE STILL PICTURE (see confirmJob): what this hold began on (no luma, or a scene shift: never still)
       log('xv suspect ' + String(id).slice(0, 8) + ' v0=' + Math.round(v0 * 1e4) / 1e4 + ' hold=' + Math.round(h.hold) + 'ms clean=' + h.clean);
       emit(id, r, 'suspect');
     }
@@ -872,6 +875,7 @@
       const o = r.t.feed(res.hit ? 1 : 0);
       if (res.hit || o.changed) log('xv ' + lane + ' ' + String(id).slice(0, 8) + ' ' + (res.hit ? 'hit' : 'clean') + ' s=' + JSON.stringify(res.s) + ' ' + res.ms + 'ms');
       r.tripped = r.t.state().tripped;
+      if (r.tripped) r.still = null;
       if (r.tripped && r.same) { r.same = null; log('xv same ' + String(id).slice(0, 8) + ' forgot (trip)'); }   // the chain tripped it: no memory outlives a trip
       if (eng) {
         r.m0 = res.s[0];
@@ -879,6 +883,7 @@
         r.warm = res.s.length > 1 || res.s[0] >= (eng.warmLine == null ? 0.05 : eng.warmLine);
         if (res.s[0] >= sl) r.hotUntil = now() + T.XV_HOT_MS;
         if (r.sus) {
+          if (r.still && r.at > r.still.at) { if (Math.abs(res.s[0] - r.still.m) <= T.XV_SAME_EPS) r.still.n++; else r.still = null; }   // a later look at the held picture: the same score again, or not still
           if (res.s[0] >= sl) setSus(id, r, res.s[0]); else r.susClean++;
           if (r.tripped || (r.S == null && r.susClean >= r.need && now() >= r.holdUntil)) { r.sus = false; r.strong = false; r.S = null; }   // a picture the confirming model weighs in on is kept or lifted by its score S alone
         } else if (!r.tripped && res.s[0] >= sl) setSus(id, r, res.s[0]);   // the chain's trip lifted on a picture still suspect: stay blurred, no blink
@@ -946,6 +951,7 @@
           const l = luma(el);
           if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
+          if (r.still && !lumaSame(l, r.still.l)) r.still = null;   // the held picture moved: not the still picture its hold began on
           if (r.same && !lumaSame(l, r.same.l)) { r.same = null; log('xv same ' + String(src.id).slice(0, 8) + ' forgot (moved)'); }   // the picture moved off the remembered one: forgotten for good
           if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
@@ -991,8 +997,10 @@
       const g = gen, e = eng;
       r.confirm = false;
       const l0 = luma(el), tier0 = tierNow, sh0 = r.shift;   // the picture the confirming look is given, the tier judging it, the scene's shift before it
+      const early = now() < r.confirmAt;   // asked before the duty share's wait (a still borderline picture, paid from the lane's credit)
       const res = await e.confirm(el);
       if (stopped || g !== gen) return;
+      spend(res.ms);   // every confirm is paid from the confirm lane's credit (see spend)
       r.at = now();
       if (!r.sus || r.tripped) { log('xv confirm ' + String(src.id).slice(0, 8) + ' v=' + Math.round(res.v * 1e4) / 1e4 + ' ignored'); return; }
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
@@ -1006,7 +1014,18 @@
       // confirming model has called this picture explicit within XV_FUSE_HIT_KEEP_MS, every look counts as one again (the
       // cautious count), so a clip the confirmer has flagged is never lifted faster than before. At one look a second nothing changes.
       if (res.v >= ln) r.fHitAt = now();
-      const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
+      // THE STILL CLASS holds only while every confirm of THIS hold is borderline (at or over the confirming line) and lifts by itself (s < 0),
+      // with no scene shift, on the check and tier the hold began with; anything else ends it for this hold.
+      if (r.still) { if (res.v >= ln && s < 0 && sh0 === 0 && r.shift === 0 && e === r.still.e && tierNow === r.still.tier) r.still.c++; else r.still = null; }
+      // THE STILL PICTURE (XVFAST, Nathan 2026-12-07: the first decision "as fast as possible"). The cautious count below exists for a
+      // MOVING picture: a slow device sees fewer of its frames than the desktop's one look a second. A picture that has stayed still
+      // since its hold began (see stillNow) shows those looks nothing but itself, so a borderline one (the confirming model at or over
+      // its line) is weighed by held time, as the desktop would weigh its looks of that time. A surer clean is untouched.
+      const still = stillNow(r) && lumaSame(l0, r.still.l) && lumaSame(luma(el), r.still.l);
+      // A confirm taken early that finds the picture no longer the still class counts for nothing (fail closed): the next one comes at the
+      // duty share's time, so nothing is ever decided sooner than before outside the class.
+      if (early && !still) { r.still = null; r.confirm = true; log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' early, not still: not counted'); return; }
+      const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS && !still ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
       const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
       r.S = lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s; r.Sat = now();
       log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' m=' + Math.round(r.m0 * 1e3) / 1e3 + ' s=' + Math.round(s * 100) / 100 + ' S=' + Math.round(r.S * 100) / 100 + ' ' + res.ms + 'ms');
@@ -1018,9 +1037,9 @@
         r.shift = Math.max(-T.XV_FUSE_SHIFT_MAX, r.shift - T.XV_FUSE_STEP * c);
         r.shiftUntil = now() + T.XV_BENIGN_MIN_MS + (T.XV_BENIGN_MS - T.XV_BENIGN_MIN_MS) * c;
       }
-      if (r.S >= 0) { r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, res.ms / duty); return; }   // keep: ask again, within the duty share
+      if (r.S >= 0) { r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, res.ms / duty); return; }   // keep: ask again, within the duty share (a still borderline picture: within the lane's credit)
       r.lifts.push(now());
-      r.sus = false; r.strong = false; r.S = null;
+      r.sus = false; r.strong = false; r.S = null; r.still = null;
       // THE SAME PICTURE: a still picture (a plain slide) the first model scores over its suspect line and the confirming model just
       // over its own was lifted benign and suspected again at the very next look: blurred about 10 s of every 11. The fused verdict
       // is remembered for THIS picture only, so its next first look over the line does not start a new suspect. Only when all of:
@@ -1043,6 +1062,27 @@
     // scene cuts in film must not spend the looks an explicit picture needs); (3) the one looked at longest ago. A warm picture
     // (past the first model's line: its looks reach the slow models) waits for the full lane's duty budget.
     const confirmable = () => !eng || typeof eng.confirmReady !== 'function' || !!eng.confirmReady();
+    // THE STILL BORDERLINE PICTURE (XVFAST): held since its suspect look on one picture (its luma unmoved, checked by the sense), two later
+    // first looks at it in a row within XV_SAME_EPS of that score (any look off it ends the class, so a moving picture is not still by chance),
+    // and every confirm of this hold borderline and lifting by itself, no scene shift, the same check and tier (see confirmJob; a surer
+    // clean is not this class, and a flag from an earlier hold never counts): the class the same-picture memory (confirmJob) keeps.
+    // fastReady: one such confirm so far (its next confirm may come sooner); stillNow: two or more (weighed by held time from then on).
+    const fastReady = (r) => !!r.still && r.still.n >= 3 && r.still.c >= 1 && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && r.shift === 0 && r.still.e === eng && r.still.tier === tierNow;
+    const stillNow = (r) => fastReady(r) && r.still.c >= 2;
+    // When a held picture's next confirm is due: the duty share's wait, or for a still borderline picture the lane's credit (see spend).
+    const confirmDue = (r) => (fastReady(r) ? Math.min(r.confirmAt, fastAt) : r.confirmAt);
+    // THE CONFIRM LANE'S CREDIT (XVFAST): the lane earns its duty share of wall time, up to what it earns in XV_BENIGN_MIN_MS (the life of
+    // a barely clean verdict, so a still picture decided again at each expiry is paid for by the time between); each confirm spends its
+    // own cost. A still borderline picture with credit for its next look is asked again XV_GAP_MIN_MS after the last (the fit's own
+    // cadence); without, the wait is what earns it. A loop starts with the lane idle (full credit). Other pictures keep the duty wait.
+    // The early time is the LANE's (fastAt), not a picture's: two still pictures take turns behind it, never back to back.
+    let credit = null, creditAt = 0, fastAt = 0;
+    function spend(ms) {
+      const t = now(), cap = duty * T.XV_BENIGN_MIN_MS;
+      credit = credit == null ? cap : Math.min(cap, credit + (t - creditAt) * duty);
+      creditAt = t; credit -= ms;
+      fastAt = t + Math.max(T.XV_GAP_MIN_MS, credit >= ms ? 0 : (ms - credit) / duty);
+    }
     function pick(a) {
       const t = now();
       let best = null, bk = Infinity, bc = Infinity;
@@ -1054,7 +1094,7 @@
         const r = rec(src.id);
         // A confirm waits for its model, never the loop for it: while the confirming model is still on its way (a big download on a
         // slow line, or one that failed and is tried again) the suspect picture stays held and every other picture is still looked at.
-        if (r.confirm && r.sus && !r.tripped && now() >= r.confirmAt && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
+        if (r.confirm && r.sus && !r.tripped && now() >= confirmDue(r) && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
@@ -1109,6 +1149,8 @@
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.changed || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
+          // A still borderline picture's confirm comes when it is due, not at the next look's turn (XVFAST).
+          if (confirmable()) for (const src of a) { const r = recs.get(src.id); if (r && r.confirm && r.sus && !r.tripped && fastReady(r) && ready(elOf(src))) wait = Math.min(wait, Math.max(0, confirmDue(r) - now())); }   // only what pick can take
         }
       } catch (e) {
         abandon = null;
