@@ -583,6 +583,7 @@
   // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
   // The plain .txt as the media plane writes it; with this device's screenshots (js/core/view/shareshots.js) it is the
   // .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
+  // With encrypted saving on, either one is saved as a sealed .gifosseal file.
   // f is the media plane's transcriptFile() result; who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
   function trDownload(C, f, who) {
     var blob = f.blob, name = f.name, SS = null, zipped = Promise.resolve();
@@ -592,7 +593,12 @@
       var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
       zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
     }
+    // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made
+    // saves nothing (the core says why on the status line).
+    var AR = null; try { AR = GifOS.atRest; } catch (e) {}
     return zipped.then(function () {
+      return AR ? AR.forDownload(blob, name, /\.zip$/.test(name) ? 'transcript-zip' : 'transcript').then(function (f) { blob = f.blob; name = f.name; }) : null;
+    }).then(function () {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = name;

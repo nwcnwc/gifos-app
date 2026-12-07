@@ -8703,15 +8703,23 @@
           abort() { chunks.length = 0; return Promise.resolve(); },
         };
       }
+      // ENCRYPTED AT REST (js/gifos-atrest.js): when sealing is on, every byte is sealed before it is written, to the
+      // file the person picks, to the browser's private storage and in memory alike, so no clear copy is ever kept.
+      // Sealing that is required but cannot be done (no key on this device) records nothing rather than a clear file.
+      let seal = null;
+      try { seal = window.GifOS && GifOS.atRest ? await GifOS.atRest.prepare({ name: name, type: String(recType || ''), kind: 'recording' }) : null; }
+      catch (e) { return { kind: 'refused', why: e && e.message }; }
+      const fileName = seal ? seal.name : name;
+      const sealed = (w) => (seal ? seal.sink(w) : w);
       // quiet: a kept service starts without a tap, so no picker can open.
       if (!quiet && typeof window.showSaveFilePicker === 'function') {
         try {
           const handle = await window.showSaveFilePicker({
-            suggestedName: name,
-            types: String(recType).indexOf('mp4') >= 0 ? [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] : [{ description: 'WebM video', accept: { 'video/webm': ['.webm'] } }],
+            suggestedName: fileName,
+            types: seal ? [{ description: 'Encrypted GifOS file', accept: { [seal.type]: [GifOS.atRest.EXT] } }] : String(recType).indexOf('mp4') >= 0 ? [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] : [{ description: 'WebM video', accept: { 'video/webm': ['.webm'] } }],
           });
-          const writable = await handle.createWritable();
-          return recStreamSink('file', writable, async () => ({ saved: true, name: handle.name || name }));
+          const writable = sealed(await handle.createWritable());
+          return recStreamSink('file', writable, async () => ({ saved: true, name: handle.name || fileName, sealed: !!seal }));
         } catch (e) {
           if (e && e.name === 'AbortError') return { kind: 'cancel' };
         }
@@ -8720,24 +8728,27 @@
         const storage = navigator.storage;
         if (storage && typeof storage.getDirectory === 'function') {
           const root = await storage.getDirectory();
-          const handle = await root.getFileHandle(name, { create: true });
-          const writable = await handle.createWritable();
+          const handle = await root.getFileHandle(fileName, { create: true });
+          const writable = sealed(await handle.createWritable());
           // drop: the OPFS file is origin storage the person never sees, so
           // recDeliver deletes it once the download has had its minute.
           return recStreamSink('opfs', writable, async () => {
             const file = await handle.getFile();
-            return { href: URL.createObjectURL(file), name: name, drop: () => root.removeEntry(name) };
+            return { href: URL.createObjectURL(file), name: fileName, sealed: !!seal, drop: () => root.removeEntry(fileName) };
           });
         }
       } catch (e) {}
       const chunks = [];
+      const mem = sealed({ write(b) { chunks.push(b); return Promise.resolve(); }, close() { return Promise.resolve(); }, abort() { return Promise.resolve(); } });
       return {
         kind: 'ram',
-        write(blob) { chunks.push(blob); return Promise.resolve(); },
+        write(blob) { return mem.write(blob); },
         finish() {
-          const blob = new Blob(chunks, { type: String(recType || 'video/webm').split(';')[0] });
-          chunks.length = 0;
-          return Promise.resolve({ href: URL.createObjectURL(blob), name: name });
+          return Promise.resolve(mem.close()).then(() => {
+            const blob = new Blob(chunks, { type: seal ? seal.type : String(recType || 'video/webm').split(';')[0] });
+            chunks.length = 0;
+            return { href: URL.createObjectURL(blob), name: fileName, sealed: !!seal };
+          });
         },
         abort() { chunks.length = 0; return Promise.resolve(); },
       };
@@ -8788,7 +8799,7 @@
         let blob;
         try { blob = await fetch(saved.href).then((r) => r.blob()); } catch (e) { recDeliver(saved); return; }
         // A broadcast host's recording stays what Rebroadcast > Last service plays, as recDeliver keeps it.
-        try { if (__C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcLastService = { blob: Promise.resolve(blob), name: saved.name || '' }; } catch (e) {}
+        try { if (!saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcLastService = { blob: Promise.resolve(blob), name: saved.name || '' }; } catch (e) {}
         try { URL.revokeObjectURL(saved.href); } catch (e) {}
         recLibProgress(0);
         let file;
@@ -8852,12 +8863,12 @@
     function recDeliver(saved) {
       if (saved && saved.held) return 'held';
       // The host's kept service is what Rebroadcast > Last service plays.
-      if (saved && saved.href && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
+      if (saved && saved.href && !saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
         const blob = fetch(saved.href).then((r) => r.blob());
         blob.catch(() => {});
         __C.bcLastService = { blob: blob, name: saved.name || '' };
       }
-      if (saved && saved.href && __C.bcSeeding) {
+      if (saved && saved.href && !saved.sealed && __C.bcSeeding) {
         // A service is never replayed on demand. The host's choices are to
         // play it again live into this room (the normal fan-out; viewers see
         // Prerecorded), keep the file, or leave.
@@ -8865,7 +8876,8 @@
         (0, /*()*/__V.showServiceEnded)(saved);
         return 'ended';
       }
-      if (saved && saved.href && recOnPhone()) {
+      // A sealed recording does not play in place: it is saved, and opens in Settings > Open an encrypted file.
+      if (saved && saved.href && !saved.sealed && recOnPhone()) {
         (0, /*()*/__V.showRecReplay)(saved);
         return saved.saved ? 'saved' : 'replay';
       }
@@ -9209,10 +9221,10 @@
           stopVideo = () => { for (const t of disp.getTracks()) { try { t.stop(); } catch (e) {} } };
         }
         const opened = await recOpenSink(recFileName(), !!opts.keep || recToLib);
-        if (!opened || opened.kind === 'cancel') {
+        if (!opened || opened.kind === 'cancel' || opened.kind === 'refused') {
           if (opened && opened.abort) { try { opened.abort(); } catch (e) {} }
           recDest = null; recMode = null;
-          return fail('Recording not started.');
+          return fail(opened && opened.kind === 'refused' ? (opened.why || 'Recording not started.') : 'Recording not started.');
         }
         recSink = opened;
         // The chip is the consent. Paint it and refuse to construct a
