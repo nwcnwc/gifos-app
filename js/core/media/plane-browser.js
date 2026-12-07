@@ -8760,6 +8760,8 @@
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
     function recDownload(saved) {
+      const careNo = GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
       const a = document.createElement('a');
       a.href = saved.href;
       a.download = saved.name || recFileName();
@@ -9182,6 +9184,8 @@
       // status line is rewritten by the meeting census, so it cannot be the
       // only place an error lives.
       const fail = (msg) => { (0, /*()*/__C.setStatus)(msg); return msg; };
+      const careNo = GifOS.care ? GifOS.care.allow('record', 'recording') : null;   // CARE: only roles that record (caregiver, admin)
+      if (careNo) { recStarting = false; return fail(careNo); }
       try {
         opts = opts || { scope: 'all', quality: (0, /*()*/__C.recDefaultQuality)(__C.IS_MOBILE), matchMix: true };
         if (!(0, /*()*/__C.ensureAc)()) return fail('This browser cannot record sound.');
@@ -9287,6 +9291,7 @@
         recDraw = armDraw ? armDraw() : null;
         recRec.ondataavailable = (e) => { if (e.data && e.data.size && recSink) recSink.write(e.data); };
         recRec.onstop = async () => {
+          try { if (GifOS.care) { GifOS.care.recording(false); GifOS.care.note('record-stop', { what: 'recording' }); } } catch (e) {}
           // Detach this session before the first await. onstop used to be
           // synchronous, so a second start could not land in the middle of it.
           const sink = recSink;
@@ -9333,6 +9338,7 @@
         catch (e) { return fail('This browser cannot record the meeting.'); }
         armed = true;
         recStart = Date.now();
+        try { if (GifOS.care) GifOS.care.recording(true); } catch (e) {}   // CARE: a recording seat keeps recording behind the lock
         __V.recBtn.classList.add('on');
         recTimer = setInterval(() => {
           const sec = ((Date.now() - recStart) / 1000) | 0;

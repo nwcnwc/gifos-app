@@ -249,6 +249,15 @@
   //                    a private meeting with a room password not listed on GifOS.tv, and only while this credential
   //                    proves it in the room (xblkOffRight). Without it both stay on. Every paid plan and pass carries it
   //                    (Nathan 2026-12-04). Optional, false when absent, written only when true; holder-scoped (never the room's).
+  //   careRole         CARE: the holder's role in a care organization: caregiver | dispatcher | admin | visitor. Signed by the
+  //                    organization's own license key (the key its care site trusts), one pass per device, so a lost device
+  //                    is stopped by revoking that pass alone. Every care decision reads it (careMay below), never a plan.
+  //                    caregiver, dispatcher and admin name a staff member: staffId and staffName are required with them.
+  //   staffId          CARE: the organization's own id for the staff member (letters, digits, . _ -; up to 40)
+  //   staffName        CARE: the staff member's name as rooms show it once verified (1 to 60 characters)
+  //   idleLockMin      CARE: minutes without a touch before the device locks (1..60; care default CARE_IDLE_MIN)
+  //                    The four CARE words are optional, absent unless minted, holder-scoped, and only a care
+  //                    organization's license key mints them; without them nothing about the product changes.
   // Every word but the optional ones must be present: `meetings` missing reads as 1, `agentHost` missing as 0, `overflow`
   // missing as 'ask' (Nathan 2026-11-22). ISSUED CREDENTIALS NEVER BREAK (Nathan: "we cannot break people's credentials"): the flag every right
   // signed before 0.9.28.x carries, `oneMeeting`, is read forever as what it meant: true = meetings 1, false = no limit
@@ -263,8 +272,56 @@
   const ROOM_LIMIT_MAX = 25;   // a signed room line is 1..25 people, or null: no line (Nathan 2026-11-20)
   const MEETINGS_MAX = 1000000;   // a signed meeting count is 1..1,000,000
   const AGENT_HOST_MAX = 1000;
-  const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff']);
-  const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false });
+  const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff',
+    'careRole', 'staffId', 'staffName', 'idleLockMin']);
+  const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false,
+    careRole: null, staffId: null, staffName: null, idleLockMin: null });
+  // ---- CARE: roles as line items (careRole and its staff words above) --------------------------------------------------
+  // What each role may do. A care decision reads the holder's signed careRole only: caregiver and admin record and save
+  // (export) recordings, transcripts and the meeting's files; a dispatcher looks in (joins and watches) without
+  // recording or saving; a visitor (a patient or family member: no signed role at all on a care site) takes part only.
+  // admin also exports the device's audit log for the organization. Off a care site with no careRole held, nothing is
+  // asked: careMay answers true and the product is unchanged.
+  const CARE_ROLES = Object.freeze(['caregiver', 'dispatcher', 'admin', 'visitor']);
+  const CARE_MAY = Object.freeze({
+    caregiver: Object.freeze({ record: true, export: true, lookIn: true, auditExport: false }),
+    dispatcher: Object.freeze({ record: false, export: false, lookIn: true, auditExport: false }),
+    admin: Object.freeze({ record: true, export: true, lookIn: true, auditExport: true }),
+    visitor: Object.freeze({ record: false, export: false, lookIn: false, auditExport: false }),
+  });
+  const CARE_IDLE_MIN = 5;   // a care device locks after 5 idle minutes unless its pass says otherwise (idleLockMin)
+  const STAFF_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+  const staffNameOk = (v) => typeof v === 'string' && v === v.trim() && v.length >= 1 && v.length <= 60 && !/[\u0000-\u001f\u007f<>]/.test(v);
+  // careWordsOk(x) -> the care words of a line-item set, clean, or null when they break a rule; {} when none is named.
+  function careWordsOk(x) {
+    const has = (k) => k in x && x[k] !== null && x[k] !== undefined;
+    const out = {};
+    if (!has('careRole')) return has('staffId') || has('staffName') || has('idleLockMin') ? null : out;
+    if (CARE_ROLES.indexOf(x.careRole) < 0) return null;
+    out.careRole = x.careRole;
+    const staff = x.careRole !== 'visitor';
+    if (staff && !(has('staffId') && has('staffName'))) return null;
+    if (has('staffId')) { if (typeof x.staffId !== 'string' || !STAFF_ID_RE.test(x.staffId)) return null; out.staffId = x.staffId; }
+    if (has('staffName')) { if (!staffNameOk(x.staffName)) return null; out.staffName = x.staffName; }
+    if (has('idleLockMin')) { if (!(intS(x.idleLockMin) && x.idleLockMin >= 1 && x.idleLockMin <= 60)) return null; out.idleLockMin = x.idleLockMin; }
+    return out;
+  }
+  // careOf(grants) -> {role, staffId, staffName, idleLockMin} from a signed set's care words, or null (no careRole).
+  function careOf(g) {
+    const x = g && grantsOk(g);
+    if (!x || !x.careRole) return null;
+    return { role: x.careRole, staffId: x.staffId || null, staffName: x.staffName || null, idleLockMin: x.idleLockMin || CARE_IDLE_MIN };
+  }
+  // careProofMessage(text): what a care seat's pass key signs to show a far seat its staff identity on one link (text:
+  // that link's own signed proof statement, so the signature names this link and nothing else).
+  const careProofMessage = (text) => 'gifos-care-staff\x00' + String(text);
+  // careMay(role, act) -> may a holder of this role do act (record | export | lookIn | auditExport)? role null: no care
+  // rule applies (true). An unknown act is refused under any role.
+  function careMay(role, act) {
+    if (role == null) return true;
+    const r = CARE_MAY[role];
+    return !!(r && r[act] === true);
+  }
   const OVERFLOWS = Object.freeze(['ask', 'keep']);   // word -> what it reads as when the set does not name it
   // read forever (issued credentials), never written: oneMeeting (-> meetings), clearStageWithoutPassword (the Stage item's
   // first name, minted only by hand in tests: read as clearStageInAdminRoom)
@@ -302,6 +359,9 @@
     if (x.clearWithoutPassword === true) out.clearWithoutPassword = true;   // written only when granted
     if (x.clearStageInAdminRoom === true || x.clearStageWithoutPassword === true) out.clearStageInAdminRoom = true;
     if (x.explicitBlockOff === true) out.explicitBlockOff = true;   // written only when granted
+    const care = careWordsOk(x);
+    if (!care) return null;
+    Object.assign(out, care);   // the care words, written only when minted
     return out;
   }
   // parseGrantList("roomLimit=12,captureOpenRoom,turnVideoLinks=6") -> { grants } | { error }: the text form of a hand-picked
@@ -314,7 +374,8 @@
     const g = { roomLimit: FREE_LIMIT, admitAtFullDoor: false, captureOpenRoom: false, turnVideoLinks: 0, storage: false, meetings: 1 };
     const seen = {};
     for (const raw of text.split(',')) {
-      const m = /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(raw.trim());
+      const t = raw.trim();
+      const m = /^(careRole|staffId|staffName)=(.+)$/.exec(t) || /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(t);   // a care word's value is text (a name)
       if (!m) return { error: 'bad item "' + raw.trim() + '"' };
       const k = m[1], v = m[2];
       if (GRANT_WORDS.indexOf(k) < 0) return { error: 'unknown item "' + k + '" (known: ' + GRANT_WORDS.join(', ') + ')' };
@@ -333,6 +394,12 @@
       } else if (k === 'overflow') {
         if (v === 'ask' || v === 'keep') g.overflow = v;
         else return { error: 'overflow needs ask or keep' };
+      } else if (k === 'careRole' || k === 'staffId' || k === 'staffName') {
+        if (v === undefined) return { error: k + ' needs a value' };
+        g[k] = v;
+      } else if (k === 'idleLockMin') {
+        if (v !== undefined && /^[0-9]{1,2}$/.test(v)) g.idleLockMin = +v;
+        else return { error: 'idleLockMin needs whole minutes 1-60' };
       } else if (k === 'agentHost') {
         if (v !== undefined && /^[0-9]{1,4}$/.test(v) && +v <= AGENT_HOST_MAX) g.agentHost = +v;
         else return { error: 'agentHost needs a whole number 0-' + AGENT_HOST_MAX };
@@ -355,7 +422,7 @@
   function grantsRights(signed, label, until, key) {
     const x = effective(signed);
     return { signed: !!signed, key: signed && key || null, tier: label || null, subscribed: x.admitAtFullDoor, adminRooms: true, openRooms: true, roomLimit: x.roomLimit, turnAudio: true, turnVideo: x.turnVideoLinks > 0,
-      storage: null, bypassLimit: x.admitAtFullDoor, until, vouches: x.turnVideoLinks, capture: x.captureOpenRoom, meetings: x.meetings, agentHost: x.agentHost || 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearNoPw: x.clearWithoutPassword === true, clearStage: x.clearStageInAdminRoom === true, xblkOff: x.explicitBlockOff === true, grants: signed || null };
+      storage: null, bypassLimit: x.admitAtFullDoor, until, vouches: x.turnVideoLinks, capture: x.captureOpenRoom, meetings: x.meetings, agentHost: x.agentHost || 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask', clearNoPw: x.clearWithoutPassword === true, clearStage: x.clearStageInAdminRoom === true, xblkOff: x.explicitBlockOff === true, care: careOf(signed), grants: signed || null };
   }
   // What everyone has with no signed right: the defaults, in the rights shape.
   const FREE = Object.freeze(grantsRights(null, null, 0));
@@ -918,7 +985,11 @@
     const xblkOff = held.some((r) => r.xblkOff === true);
     if (xblkOff) grants.explicitBlockOff = true;
     const until = Math.min.apply(null, held.map((r) => (r.until == null ? Infinity : r.until)));
-    return Object.assign({}, top, { signed: true, roomLimit, subscribed: any('subscribed'), bypassLimit: grants.admitAtFullDoor, turnVideo: vouches > 0, vouches, capture: grants.captureOpenRoom,
+    // CARE: one person per device: the care words come whole from one right (the top-ranked that carries any), never mixed.
+    const careR = held.filter((r) => r.care).sort((a, b) => rank(b) - rank(a))[0];
+    const care = careR ? careR.care : null;
+    if (care) { grants.careRole = care.role; if (care.staffId) grants.staffId = care.staffId; if (care.staffName) grants.staffName = care.staffName; grants.idleLockMin = care.idleLockMin; }
+    return Object.assign({}, top, { care, signed: true, roomLimit, subscribed: any('subscribed'), bypassLimit: grants.admitAtFullDoor, turnVideo: vouches > 0, vouches, capture: grants.captureOpenRoom,
       meetings, agentHost, overflow, clearNoPw, clearStage, xblkOff, grants, storage: top.storage || (held.find((r) => r.storage) || {}).storage || null, until: top.until, unionUntil: until,
       sources: held.map((r) => ({ tier: r.tier, pass: !!r.pass, key: r.key, until: r.until })) });
   }
@@ -1158,7 +1229,8 @@
   // applies to rooms that the license owner hosts, otherwise an admin who is expecting their stage to be blurry may
   // suddenly have their stage cleared"); 'holder' = only its holder, never the room.
   const ACL_SCOPE = Object.freeze({ roomLimit: 'room', admitAtFullDoor: 'holder', captureOpenRoom: 'holder', storage: 'holder', clearWithoutPassword: 'holder',
-    clearStageInAdminRoom: 'host', turnVideoLinks: 'holder', meetings: 'holder', agentHost: 'holder', overflow: 'holder', explicitBlockOff: 'holder' });
+    clearStageInAdminRoom: 'host', turnVideoLinks: 'holder', meetings: 'holder', agentHost: 'holder', overflow: 'holder', explicitBlockOff: 'holder',
+    careRole: 'holder', staffId: 'holder', staffName: 'holder', idleLockMin: 'holder' });
   // The room's flags (room- and host-scoped), in bit order (a new one is appended, never reordered).
   const ACL_FLAGS = Object.freeze(Object.keys(ACL_SCOPE).filter((k) => ACL_SCOPE[k] !== 'holder' && k !== 'roomLimit'));
   const aclSame = (a, n) => !!a && n.l === a.l && n.f === (a.f | 0);
@@ -1217,6 +1289,7 @@
     TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,
     passStart, passRights, meetingRight, heldRights, rank, rightsJson,
+    CARE_ROLES, CARE_MAY, CARE_IDLE_MIN, careOf, careMay, careProofMessage,
     ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, revokedSet, rightRevoked, captureRight, captureTicket,
     PASS_TICKET_KIND, PASS_REC_RE, passRecId, passTicketMessage, passChain, checkPassTicket, verifyPassTicket, isPassTicket,
     WALLET_KIND, walletOk,
