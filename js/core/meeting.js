@@ -930,7 +930,7 @@
           // itself before it is woken again (a password change wakes it at once).
           st.at = Date.now(); st.pw = roomPw || '';
         }
-        if (rec.where === 'hosted') return;   // a pool box's seat is kept by its handle (hostBotTick), with the password as it is now
+        if (rec.where === 'hosted') return;   // a pool box's seat is kept by its handle (watched above), with the password as it is now
         const o = hostRecOrder();
         if (!o) return;
         const c = claim(o.tok, false);
