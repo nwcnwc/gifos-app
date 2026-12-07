@@ -168,7 +168,10 @@
     }).catch(function (e) { onAirFor = ''; return { ok: false, error: String(e && e.message || e) }; });
   }
   function keepAlive() {
-    keepTimer = 0;
+    // One keep-alive at a time: nothing is due until its answer schedules the next one, so a paint while it is in
+    // flight (tick) or a held-back timer firing late sends no second one.
+    if (keepTimer) clearTimeout(keepTimer);
+    keepTimer = 0; keepDue = 0;
     if (!ctx || !listed() || !ctx.inMeeting() || !ctx.admin()) { if (onAirFor) sendOff(false); return; }
     askCount().then(function () { return ctx.sign('tvkeep', { k: kindNow() }); }).then(function (w) { return postAir(w, false); }).then(function (j) {
       if (j.ok) { schedule(j.next); return signOff(); }
