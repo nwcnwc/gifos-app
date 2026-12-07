@@ -132,8 +132,8 @@
     const lic = licOf(r.licenseJson), k = recKey(r);
     return !!lic && lic.subId === r.subId && !!k && (!k.buyerKey || lic.buyerKey === k.buyerKey) && Number.isInteger(lic.exp) && lic.exp > n ? lic : null;
   }
-  // A record's line items: its license's (the current one, else the last), else its product's preset (SUB.PLANS).
-  const recGrants = (r) => { const l = licOf(r && (r.licenseJson || r.lastLicenseJson)); return SUB.grantsOk(l && l.grants) || ((r && SUB.PLANS[r.tier]) || {}).grants || null; };
+  // A record's line items: its license's (the current one, else the last). A record with no license yet reads none.
+  const recGrants = (r) => { const l = licOf(r && (r.licenseJson || r.lastLicenseJson)); return SUB.grantsOk(l && l.grants) || null; };
   // A record whose line items give a room nothing beyond the defaults (an add-on such as the hosted bot) is held beside
   // the plan: never the plan in use, so never the room's order, a door right or the plan Settings shows.
   const sizesRooms = (r) => { const g = recGrants(r); return !g || !SUB.covers(SUB.DEFAULTS, g); };
@@ -1715,6 +1715,7 @@
   // result key under the credential's device key and signs result requests through the handles below: no seed leaves.
   const WRAP_AD = 'gifos-hostbot-result-v1\x00';
   const botMeets = new Map();   // subId -> {room, c, tag, ticket, exp, gen, timer, joining}
+  const botAsked = new Set();   // subId|room: a record without a license asked for one in this meeting
   function botRecs() { const l = readLedger(); return Object.keys(l.subs).map((id) => l.subs[id]).filter((r) => r && r.state !== 'pending' && recCred(r) && carriesBot(r)); }
   async function botCred(r) {
     const c = recCred(r);
@@ -1775,6 +1776,15 @@
   // not answer for (lapsed, unreachable) is left out; the next call asks again.
   async function botTickets(room) {
     if (!room) return [];
+    // A held record with no current license here yet (an add-on just copied to this device) is asked about once per
+    // meeting, so its line items are known before it is left out.
+    const l0 = readLedger(), n0 = nowS();
+    for (const id of Object.keys(l0.subs)) {
+      const r = l0.subs[id];
+      if (!r || r.state === 'pending' || !recCred(r) || liveLicense(r, n0) || botAsked.has(id + '|' + room)) continue;
+      botAsked.add(id + '|' + room);
+      try { await refresh(id); } catch (e) {}
+    }
     const out = [];
     for (const r of botRecs()) {
       const c = recCred(r);

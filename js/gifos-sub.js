@@ -217,10 +217,14 @@
   // ticket"): the DEFAULTS below, with no license, no record and nothing to cancel. This row only names it in the plan
   // list (display).
   const FREE_PLAN = Object.freeze({ id: 'free', name: 'Free: private meetings, up to 5 people', price: '$0', priceYear: '$0', meetings: 1, adminRooms: true, roomLimit: FREE_LIMIT, turnVideo: false, storage: false, vouches: 0, paid: false });
-  // every product a license or ticket may name (display/sales label): the plans, and each add-on with its preset as grants
-  const PLANS = Object.freeze(Object.assign({}, TIERS, Object.keys(ADDONS).reduce((o, id) => { const a = ADDONS[id]; o[id] = Object.freeze({ id, name: a.name, cents: a.cents, periods: Object.freeze(Object.keys(a.cents)), price: a.price, addon: true, paid: true, grants: a.preset }); return o; }, {})));
+  const PLANS = TIERS;   // every plan a license or ticket may name (display/sales label)
   const PLAN_IDS = Object.keys(PLANS);
-  const isPlan = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(PLANS, t);
+  // A product a credential may be: a plan, or an add-on (its own subscription). presetOf(id): the line items the payment
+  // service signs into its license and tickets when it is sold (sales only; nothing that decides reads it).
+  const own = (o, t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(o, t);
+  const PRODUCT_IDS = Object.freeze(PLAN_IDS.concat(Object.keys(ADDONS)));
+  function presetOf(t) { return own(TIERS, t) ? TIERS[t].grants : own(ADDONS, t) ? ADDONS[t].preset : null; }
+  const isPlan = (t) => own(PLANS, t) || own(ADDONS, t);
   const isPaid = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TIERS, t);
   // A license or ticket names its subscription: a PayPal id, or the store's (G-, A-).
   const idFits = (subId) => typeof subId === 'string' && SUB_ID_RE.test(subId);
@@ -1094,7 +1098,7 @@
     const w = wallet ? walletOk(wallet) : null;
     if (!ok && !w) throw new Error('not a subscription credential');
     if (c && !ok) throw new Error('not a subscription credential');
-    const t = ok ? PLANS[ok.tier] : null;
+    const t = ok ? (PLANS[ok.tier] || ADDONS[ok.tier]) : null;
     const files = {
       'manifest.json': JSON.stringify({
         gifos: '1.0', appId: 'gifos-subscription', name: 'GifOS subscription', entry: 'index.html',
@@ -1310,7 +1314,7 @@
   GifOS.sub = {
     ACL_FLAGS, ACL_SCOPE, aclAdd, aclJoin, aclLimit, aclHas, aclView, aclFromSay,
     TIERS, TIER_IDS, PERIODS, NEGOTIATED, ADDONS, usd, covers, upgradeOk, upgradeCharge, APP_TIERS, tiersSoldIn, tiersListed, GRANT_APPS, GRANT_LABELS, grantLabels, FREE, TEXT, PEOPLE_LIMIT, LICENSE_KIND, SELLER, KEY_RE, edKeyOk, edKeyWeak, edSigWeak, edVerify, SUB_ID_RE, ASK_WINDOW_S,
-    FREE_PLAN, FREE_LIMIT, PLANS, PLAN_IDS, isPlan, isPaid,
+    FREE_PLAN, FREE_LIMIT, PLANS, PLAN_IDS, PRODUCT_IDS, presetOf, isPlan, isPaid,
     checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh,
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
     TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
