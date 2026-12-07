@@ -28,6 +28,8 @@
 
   const $ = (id) => document.getElementById(id);
   const browseEl = $('browse'), detailEl = $('detail');
+  // A site without the App Store (GifOS.env.features.store false) says so and loads no catalog.
+  if (siteEnv().features && siteEnv().features.store === false) { if (browseEl) browseEl.textContent = 'The App Store is not offered on this site.'; return; }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // The store's own words (i18n/<locale>/store.json). rich() is for a sentence

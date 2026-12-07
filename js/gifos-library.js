@@ -70,7 +70,9 @@
   function base() {
     let b = null;
     try { b = store() && store().getItem('gifos_files'); } catch (e) { b = null; }
-    return String(b || root.GIFOS_FILES_URL || siteEnv().files).replace(/\/$/, '');
+    const u = String(b || root.GIFOS_FILES_URL || siteEnv().files).replace(/\/$/, '');
+    if (!u) throw new Error('My library is not offered on this site');   // GifOS.env.files empty: nothing is sent anywhere
+    return u;
   }
   const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
   const b64u = (u8) => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

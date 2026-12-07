@@ -1828,7 +1828,7 @@
     // — so it can't turn the bridge into an exfiltration channel; the operator can
     // override the base once via window.GIFOS_CORS_PROXY on a self-hosted copy.
     // The host allow-list above still gates WHICH sites the app may reach.
-    const viaProxy = !!d.proxy;
+    const viaProxy = !!d.proxy && !!(root.GIFOS_CORS_PROXY || API_PROXY_DEFAULT);   // no shared proxy on this site (GifOS.env.corsProxy empty): fetch directly
     const headers = Object.assign({}, d.headers);
     // Proxied requests all share ONE URL (the proxy origin) with the real target
     // in the x-gifos-target header, so the browser's HTTP cache — which keys on

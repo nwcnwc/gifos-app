@@ -26,13 +26,20 @@
     "support": "support@gifos.app",
     "signer": "gifos.app",
     "signerKey": "0Kv26DhQ3tTeGGjTjIAViSWlAgkXYM8xPxZu+AObDKY=",
-    "payKey": "WRwI2n/ztCDo6EsFAHfj0AVc1K2/GywGvNOfaEHW150="
+    "payKey": "WRwI2n/ztCDo6EsFAHfj0AVc1K2/GywGvNOfaEHW150=",
+    "features": {
+      "tv": true,
+      "library": true,
+      "corsProxy": true,
+      "store": true
+    }
   };
   // onSite(host): this site's own host or one of its subdomains (its relay, mirrors and theme hosts).
   env.onSite = function (host) {
     var h = String(host == null ? '' : host).toLowerCase();
     return h === env.host || h.slice(-(env.host.length + 1)) === '.' + env.host;
   };
+  Object.freeze(env.features);
   GifOS.env = Object.freeze(env);
   if (typeof module === 'object' && module && module.exports) module.exports = GifOS.env;   // required where there is no page
 })(typeof window !== 'undefined' ? window : globalThis);

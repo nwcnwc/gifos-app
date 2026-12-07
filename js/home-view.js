@@ -230,6 +230,7 @@
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false;
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
+      if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
       if (tvReading) return tvReading;
       tvReading = root.fetch(TV_API + '/api/list', { credentials: 'omit' }).then((r) => r.json()).then((j) => {
         tvEvery = Math.max(GifOS.timings.HOME_TV_REFRESH_MS, 2 * (Number(j && j.config && j.config.pollMs) || 0));
