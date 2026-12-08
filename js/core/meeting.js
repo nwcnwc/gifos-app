@@ -6711,7 +6711,7 @@
         directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked();
       }).then((v) => {
         if (gen !== directPathRun) return v; // a newer probe owns the verdict
-        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); if (directMeasured) reprobeBlocked(); return v;
+        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked(); return v;   // a 'blocked' at the limit is re-checked even while this probe still gathers: the next one owns the verdict
       });
     }
     try { window.addEventListener('online', () => { turnDirect.clear(); reprobeAt = 0; reprobeGap = 0; if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
