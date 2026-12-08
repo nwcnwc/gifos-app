@@ -35,6 +35,7 @@
   var R = null;            // the core's Remote Control routes (js/core/view/remotectl.js)
   var homeRec = null;      // { H, room, v }
   var cap = null;          // { stream, video, audio } the armed capture
+  var armFail = '';        // what the browser shared instead of this tab (debug read)
   var wakeLock = null;
   var epoch = 1, recv = null, challenge = '', peerId = '', pairingDev = null;
   var viewport = { w: 390, h: 844 };
@@ -98,7 +99,7 @@
     }).then(function (s) {
       var v = s.getVideoTracks()[0], a = s.getAudioTracks()[0] || null;
       var st = v && v.getSettings ? v.getSettings() : {};
-      if (!v || (st.displaySurface && st.displaySurface !== 'browser')) { s.getTracks().forEach(function (t) { t.stop(); }); throw new Error('not-this-tab'); }
+      if (!v || (st.displaySurface && st.displaySurface !== 'browser')) { s.getTracks().forEach(function (t) { t.stop(); }); armFail = st.displaySurface || 'none'; throw new Error('not-this-tab'); }
       try { v.contentHint = 'text'; } catch (e) {}
       return root.CropTarget.fromElement($('rc-frame')).then(function (ct) { return v.cropTo(ct); }).then(function () {
         cap = { stream: s, video: v, audio: a };
@@ -458,6 +459,6 @@
     refused: function (what) { send({ t: 'refused', what: what }); logNote('page', 'refused: ' + what); },
     boot: boot, attach: attach,
     // test reads (this page's own state only)
-    debug: function () { return { live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn }; },
+    debug: function () { return { armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

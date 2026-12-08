@@ -199,6 +199,8 @@ window.addEventListener('DOMContentLoaded', function () {
     viewport: function () { return { w: window.innerWidth, h: window.innerHeight }; },
     reload: function () { location.reload(); }
   };
+  // this page runs no apps: the meeting's header choice for app frames has nothing to read (as the Node host)
+  if (!GifOS.runtime) GifOS.runtime = { SYSTEM_HEADER: {} };
   var started = false;
   GifOS.rcStart = function () { if (started) return; started = true; GifOS.core.startPage(); };
   if (GifOS.rcEnd) GifOS.rcEnd.boot();
