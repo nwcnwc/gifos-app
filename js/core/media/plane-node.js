@@ -1620,6 +1620,20 @@
     def('poke', () => {});
     def('wkFwdNeeded', () => false);
     def('paintStageStrip', () => {});
+    // A STREAM THE HOST MADE as this seat's screen share (the browser plane's shareStream): the same orders (the host's
+    // video switch, the screen grant, a Stage seat), then the Stage carries it as the share.
+    def('shareStream', (s) => {
+      const vt = s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+      if (!vt || C.myStatus.scr) return false;
+      if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
+      if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
+      try { vt.contentHint = 'text'; } catch (e) {}
+      C.screenStream = s;
+      C.myStatus.scr = Date.now();
+      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      refreshOutbound();
+      return true;
+    });
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);
