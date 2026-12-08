@@ -1632,7 +1632,7 @@
       v.camChooserOpenForTest = () => M.camChooserOpen();
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);

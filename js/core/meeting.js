@@ -526,7 +526,7 @@
     // the agent contract and native hosts take the same table). Members are lazy, so this runs at any step.
     const model = Object.freeze({
       hands: Object.freeze(watched('hands', { queue: () => handQueue(), total: (q) => handTotal(q), rows: () => raisedHandRows() })),
-      chat: Object.freeze(watched('chat', { lines: () => chat, reacts: () => chatReacts, tombs: () => chatTombs, when: (at) => chatWhen(at), people: () => chatPeople(), off: () => chatOffInfo(), qaOn: () => qaChatOn(), mayReact: () => guestsMayReact(), qaList: () => qaList(), qaShownId: () => qaShownId(), qaShowOk: () => qaShowOk, soloShare: () => soloShare, ccShow: () => ccShow, capTrust: () => capTrust, capLang: () => capLang, ccLocal: () => ccLocal, ccLocalQ: () => ccLocalQ, capBusy: () => capBusy, trs: () => trs })),
+      chat: Object.freeze(watched('chat', { lines: () => chat, reacts: () => chatReacts, tombs: () => chatTombs, when: (at) => chatWhen(at), people: () => chatPeople(), off: () => chatOffInfo(), qaOn: () => qaChatOn(), mayReact: () => guestsMayReact(), qaList: () => qaList(), qaShownId: () => qaShownId(), qaShowOk: () => qaShowOk, soloShare: () => soloShare, ccShow: () => ccShow, capTrust: () => capTrust, capLang: () => capLang, ccLocal: () => ccLocal, ccLocalQ: () => ccLocalQ, capBusy: () => capBusy, trs: () => trs, shots: () => shotsNow(), shotShares: () => shotShares() })),
       admin: Object.freeze(watched('admin', { guestsMuted: () => allGuestsMuted(), guestsCamOff: () => allGuestsCamOff(), guestsBlocked: () => allGuestsBlocked(), guestsMayShare: () => guestsMayShare(), waitAdmitted: () => waitAdmitted })),
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder() })),
@@ -543,7 +543,7 @@
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // the media plane's reports (planMeasured), as it sent them: subscribe with onChanged('media.<kind>')
-      media: Object.freeze(watched('media', { devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share') })),
+      media: Object.freeze(watched('media', { devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots') })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -569,6 +569,7 @@
       careCamera: (what) => careCamPress(what),
       alarmAnswer: (v) => alarmAnswer(v),
       unsink: (el) => sinkDrop(el),
+      shots: (on) => shotsPick(on),
       faceReact: (emoji) => sendFaceReact(emoji),
       appCopyPainted: (done) => appCopyPainted(done),
       away: (hidden) => setAway(hidden),
@@ -4200,7 +4201,7 @@
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
     // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
     // 'repick'): clearNoPwTick.
-    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1, sessionViewOps = null; // clearForTest: a test stands in for a consented password room
+    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
     // with the camera on: soft in a soft room, clear in a clear one. The same
@@ -5467,6 +5468,30 @@
       // (null before the first). Declared here, before the plane's first report at load (the power facts).
       planMeasures = {},
       measured = (kind) => planMeasures[kind] || null,
+      // SCREEN SHOTS IN THE TRANSCRIPT, the rules (the media plane's sampler takes the pictures, js/core/media/shots.js, and
+      // reports them: model.media.shots()). Nothing is sent: each device that keeps a transcript takes its own.
+      //   keep  a transcript is kept (Transcript: Off keeps no lines, takes nothing and forgets every picture);
+      //   pick  the person's "Auto screenshots" box, remembered in this browser; until they pick, ticked in a meeting and
+      //         unticked in a broadcast (/cast, a broadcast room) and in the embed;
+      //   on    keep and pick (the embed: only in its hosted room).
+      shotsKey = () => (EMBED ? 'gifos.embed.trshots' : 'gifos_tr_shots'),
+      shotsNow = () => {
+        const keep = !!trKeeps(), v = lsGet(shotsKey());
+        const pick = v === 'on' ? true : v === 'off' ? false : !EMBED && !BROADCAST && SURFACE !== 'cast';
+        return { keep, pick, on: keep && pick && (!EMBED || (params.get('embed') === 'ok' && !!embedHosted())) };
+      },
+      shotsPick = (on) => lsSet(shotsKey(), on ? 'on' : 'off'),
+      // Which shares may be taken: every screen shared to this room that this page shows CLEAR (a share this viewer sees
+      // blurred, by the room's blur rules or a host's blur order, is never taken: the face rule's level); my own is mine.
+      shotShares = () => {
+        const out = [];
+        for (const sid of screenSharers()) {
+          const mine = sid === myId;
+          if (!mine && ((faceLevel({ id: sid, where: 'stage', pic: 'cam' }) || {}).bl | 0) !== 0) continue;
+          out.push({ sid, mine, name: mine ? '' : displayName(sid) });
+        }
+        return out;
+      },
       // DOWN: the person's screen share intents (act.share on or off, with the stop's reason; act.shareAgain, the prompt's
       // Share again after a reload). The plane captures; its report ('share') hands the stream back up.
       shareAct = (on, why) => { if (on) (0, /*()*/__M.startScreenShare)(); else (0, /*()*/__M.stopScreenShare)(why); },
@@ -16420,7 +16445,7 @@
     // SOLO is deliberately ungated: a solo app is one tab and no network, and
     // it works fine on a browser that could never meet.
     const preflighted = (f) => __G.host.whenSupported(f);
-    if (params.get('mb') === '1') sessionViewOps = (0, /*()*/__V.bootMeetSession)() || null;   // the view's own answers for the session (its screenshots)
+    if (params.get('mb') === '1') (0, /*()*/__V.bootMeetSession)();
     else if (ROOM.solo) bootSoloApp();
     else if (ROOM.kind === 'app') preflighted(bootAppRoom);
     else if (EMBED && EMBED.bad) { /* an embed that names no hosted broadcast joins nothing; its view says why */ }
@@ -25346,7 +25371,7 @@
           return r.take().then((clips) => ({ clips, held: r.held() }));
         },
         shots() {
-          const list = sessionViewOps && sessionViewOps.shots ? sessionViewOps.shots() : null;   // the surface's screenshots (js/core/view/shareshots.js), or null without them
+          const list = planMeasures.shots || null;   // the media plane's screenshots (js/core/media/shots.js), or null on a seat without the sampler
           const S = !!list;
           return Promise.all((list || []).map((x) => (x.blob ? x.blob.arrayBuffer() : Promise.resolve(null)).then((b) => ({ at: x.at, name: x.name || '', w: x.w || 0, h: x.h || 0, mime: (x.blob && x.blob.type) || 'image/jpeg', bytes: b }))))
             .then((shots) => ({ shots: shots.filter((x) => x.bytes), shareShots: !!S }));
@@ -28578,9 +28603,21 @@
       return true;
     }
     // THE SINKS: an element the view owns that media plays into is declared here with what it shows ({ role, id }; one per
-    // role and person: a newer element takes the place), and taken back when the view drops it. So far the Stage views.
-    function sinkAdd(el, facts) { if (el && facts && facts.role) sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) }); }
-    function sinkDrop(el) { for (const [k, s] of sinks) if (s.el === el) sinks.delete(k); }
+    // role and person: a newer element takes the place; an element shows one thing per role), and taken back when the view
+    // drops it. The Stage views ('stageView') and the shared screens ('share': the media plane binds the share's picture
+    // and its blur on each declaration and answers { from, live }; a drop unbinds it).
+    function sinkAdd(el, facts) {
+      if (!el || !facts || !facts.role) return null;
+      for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
+      sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) });
+      if (facts.role !== 'share') return null;
+      const r = (0, /*()*/__M.order)('sink', el, facts);
+      if (r && r.bound) ctNote('screen-src', { sid: String(facts.id).slice(0, 8), from: r.from });
+      return r;
+    }
+    function sinkDrop(el) {
+      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.facts.role === 'share') (0, /*()*/__M.order)('sink', el, null); }
+    }
     // The screen's facts the core decides on, reported by the view (G3c; Fable: a host fact reported up, never view state
     // the core reads behind its back): what panel, pane or full-screen view is open, what the person picked to look at.
     // One named intent with a fixed list: a name not on it is refused, so the view cannot write any other core state.
