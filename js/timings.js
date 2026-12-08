@@ -500,6 +500,7 @@
     XV_CHANGE_MIN_MS: 1500,   // ms
     XV_CLEAN_MAX: 4,   // count
     XV_CLEAN_MIN: 1,   // count
+    XV_CONFIRM_BAND: 0.6,   // ratio
     XV_CONFIRM_SURE: 0.001,   // ratio
     XV_DUTY_DESK_PCT: 20,   // pct
     XV_DUTY_PHONE_PCT: 10,   // pct
