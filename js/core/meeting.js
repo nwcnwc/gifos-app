@@ -15402,8 +15402,10 @@
       // link people actually share. Which build you are on is shown in the page
       // itself (js/build-badge.js), where that fact belongs.
       // An embed keeps its own address: /cast/.. framed is refused, so a reload must land on /embed again.
-      const canonical = EMBED ? location.pathname + location.search + location.hash : pretty ? prettyPath + prettyQs
-        : MEET_PATH + '#' + roomHashOf(custom);
+      // This seat's own mode switches (a camera seat, a watching seat) stay in its own address so a reload comes back the
+      // same kind of seat; the link handed out (shareLink) never carries them.
+      const canonical = EMBED ? location.pathname + location.search + location.hash : (pretty ? prettyPath + prettyQs
+        : MEET_PATH + '#' + roomHashOf(custom)) + (params.get('camera') === '1' ? '&camera=1' : '') + (params.get('watch') === '1' ? '&watch=1' : '');
       // A srcdoc session cannot always retarget its address. The mesh does
       // not depend on that; a thrown replaceState must not skip the knock.
       rejoinHref = canonical;
@@ -17067,7 +17069,7 @@
       } else if (m.k === 'thumb') {
         if (camWatch) camWatch.onFrame(p, m);   // CAMERA WATCH: a camera's still for a watcher
       } else if (m.k === 'cwbell') {
-        if (camWatch) camWatch.onBell(p, m);   // CAMERA WATCH: a Doorbell handle offered to (or asked of) a camera or a wall
+        if (camWatch) camWatch.onBell(p, m);   // a Doorbell handle asked of this seat by a camera or a wall, or given to one
       } else if (m.k === 'vkick') {
         // The far side sees my main video frozen on its tile (its frozen-tile
         // check). Re-seat the camera on that sender: a fresh encoder start
@@ -28320,21 +28322,29 @@
           log: (s) => { if (clog) clog(s); },
         };
       }
+      // THE DOORBELL'S IN-ROOM ENROLMENT on every seat: a camera or a watching seat asks the seats that may give it a handle;
+      // any seat whose Doorbell is on answers (nothing is sent by a seat whose Doorbell is off). A plain seat keeps it at the
+      // still's slow pace; a camera or watching seat ticks it with its own looks.
+      let bellT = null;
+      function startBell() {
+        if (bell || !(GifOS.bell && typeof GifOS.bell.part === 'function')) return;
+        try {
+          bell = GifOS.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: () => displayName(myId) || '',
+            send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
+            seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: GifOS.care && GifOS.care.peerStaff ? GifOS.care.peerStaff(r.id) : null })); } });
+        } catch (e) { bell = null; }
+        if (bell && !(isCamera() || watch)) bellT = setInterval(() => { try { bell.tick(); } catch (e) {} }, GifOS.timings.CAM_THUMB_MS);
+      }
       function start() {
+        startBell();
         if (part || !(isCamera() || watch)) return part;
+        if (bellT) { clearInterval(bellT); bellT = null; }   // the camera watch's own tick keeps the enrolment from now on
         if (!(window.GifOS && GifOS.camWatch && GifOS.timings)) {
           if (!wait) wait = setTimeout(() => { wait = null; start(); }, GifOS.timings.AGENT_TICK_MS);   // a deferred module still arriving: look again (as the agent does)
           return null;
         }
         part = GifOS.camWatch.make(host());
         window.gifosWatch = part.api;
-        if (GifOS.bell && typeof GifOS.bell.part === 'function') {
-          try {
-            bell = GifOS.bell.part({ room, v: av, ringer: true, label: () => displayName(myId) || '',
-              send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
-              seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: GifOS.care && GifOS.care.peerStaff ? GifOS.care.peerStaff(r.id) : null })); } });
-          } catch (e) { bell = null; }
-        }
         part.start();
         return part;
       }
@@ -28345,7 +28355,7 @@
         thumbEvery: () => (part ? part.thumbEvery() : 0),
         onParkAsk: (p, m) => { if (part) part.onParkAsk(p, m); },
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
-        onBell: (p, m) => { if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
+        onBell: (p, m) => { if (!bell) startBell(); if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };
     })();
     return __L.END;

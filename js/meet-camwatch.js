@@ -311,9 +311,11 @@
       } else { prevKp = null; upMovingAt = 0; }
       if (ps.p === 'up') { ref = { t, hip: ps.hip, h: ps.h, box: ps.box }; cand = null; return; }
       if (!cand) {
-        if (!ref || t - ref.t > o.gapMs || !(spikeAt >= ref.t)) return;
+        if (!ref || t - ref.t > o.gapMs) return;
+        // Down is the person's own joints: no change in the picture is needed (a small person far away barely changes it).
+        // Gone from the middle of the room needs the picture to have changed too: nobody vanishes without moving.
         const inside = ref.box[0] > P.edge && ref.box[2] < 1 - P.edge && ref.box[3] < 1 - P.edge;
-        if (ps.p === 'down' || (ps.p === 'none' && inside)) cand = { t, kp: kp || null };
+        if (ps.p === 'down' || (ps.p === 'none' && inside && spikeAt >= ref.t)) cand = { t, kp: kp || null };
         return;
       }
       // the check look, a stillness wait later: still down (or still gone) and not moving -> a fall
@@ -427,7 +429,11 @@
         stats.poses++; stats.poseMs += r.ms || 0;
         lane.done(Date.now(), why, r.ms);
         poseRes = { kp: r.kp || null, at: now };
-        if (host.debug) { const q = stats.pose || (stats.pose = []); q.push([why, Math.round(r.ms || 0), r.kp ? posture(r.kp, null).p : 'none']); if (q.length > 120) q.shift(); }
+        if (host.debug) {   // debug: each look, what the model saw (posture without a reference, torso score, views tried)
+          const q = stats.pose || (stats.pose = []), ps = r.kp ? posture(r.kp, null) : null;
+          q.push([why, Math.round(r.ms || 0), ps ? ps.p : 'none', ps ? Math.round(ps.sc * 100) : 0, r.views || 1, ps ? ps.hip.map((v) => Math.round(v * 100)) : null, ps ? Math.round(ps.h * 100) : 0, ps ? Math.round(ps.ang) : 0]);
+          if (q.length > 120) q.shift();
+        }
       }, () => { poseBusy = false; poseNone = true; poseRes = null; });
     }
 
