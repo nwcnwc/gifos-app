@@ -20,6 +20,7 @@
     AGENT_VOICE_TAIL_MS: 500,   // ms
     AGENT_WORDS_CUT_MS: 15000,   // ms
     AGE_GATE_MS: 120000,   // ms
+    ALARM_ACK_RING_MS: 30000,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
     APP_ROOM_BEAT_MS: 1000,   // ms
@@ -92,7 +93,6 @@
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
-    CARE_PAUSE_MS: 1800000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
@@ -248,6 +248,7 @@
     MOD_AHEAD_MS: 60000,   // ms
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
+    MON_JOIN_GAP_MS: 500,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms
@@ -326,6 +327,14 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ASK_MS: 60000,   // ms
+    RC_FLUSH_MS: 20,   // ms
+    RC_LINK_TICK_MS: 500,   // ms
+    RC_PAIR_MS: 300000,   // ms
+    RC_PRESS_MS: 500,   // ms
+    RC_SETTLE_MS: 500,   // ms
+    RC_STALE_MS: 2500,   // ms
+    RC_UNLOCK_MS: 60000,   // ms
     REACH_PROBE_MS: 2500,   // ms (REACH_PROBE)
     REACT_COALESCE_MS: 250,   // ms
     RECONNECT_CAP_MS: 5000,   // ms
