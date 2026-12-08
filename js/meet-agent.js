@@ -442,8 +442,9 @@
       function draw() {
         const s = host.videoSource(who);
         const el = s && s.el;
-        if (!el || !(el.videoWidth > 0)) return null;
-        const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
+        const pic = el && host.pic(el);   // the plane's reading of the picture (the core never reads an element's facts)
+        if (!pic || !(pic.w > 0)) return null;
+        const w = want, h = Math.max(2, Math.round(want * pic.h / pic.w));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
         const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture
