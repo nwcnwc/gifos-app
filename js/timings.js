@@ -55,10 +55,16 @@
     BLUR_VIEW_MAX_FRAC: 0.0225,   // ratio
     BLUR_VIEW_MIN_FRAC: 0.009,   // ratio
     BODYCAM_AUDIO_SEG_MS: 300000,   // ms
+    BODYCAM_BTN_AFTER_STOP_MS: 3000,   // ms
+    BODYCAM_BTN_GAP_MS: 400,   // ms
+    BODYCAM_BTN_LATE_MS: 30000,   // ms
+    BODYCAM_BTN_MARK_MS: 2000,   // ms
+    BODYCAM_BUF_MS: 300000,   // ms
     BODYCAM_CHUNK_MS: 1000,   // ms
     BODYCAM_EVENT_KEEP_MS: 2592000000,   // ms
     BODYCAM_LOC_AGE_MS: 30000,   // ms
     BODYCAM_LOC_WAIT_MS: 10000,   // ms
+    BODYCAM_PEER_REC_GAP_MS: 30000,   // ms
     BODYCAM_PURGE_MS: 600000,   // ms
     BODYCAM_SEG_MS: 60000,   // ms
     BODYCAM_TICK_MS: 2000,   // ms
