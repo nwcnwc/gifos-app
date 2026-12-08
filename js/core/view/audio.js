@@ -860,6 +860,7 @@
       names: names,
       setup: function () {
         paintBar(); paintWho();
+        K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
         try { names.paintControls(); } catch (e) {}
         try { names.applyRoomHelp(); } catch (e) {}
         setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
