@@ -129,7 +129,7 @@
   var airAsk = null;
   function goOnAir() {
     var rk = rkNow();
-    if (airAsk && airAsk.rk === rk) return airAsk.p;
+    if (airAsk && airAsk.rk === rk) { onAirFor = rk; return airAsk.p; }
     var p = goOnAirNow(rk);
     var mine = airAsk = { rk: rk, p: p };
     p.then(function () { if (airAsk === mine) airAsk = null; }, function () { if (airAsk === mine) airAsk = null; });
@@ -253,7 +253,7 @@
       var retry = had.h === h + '!';
       return (retry ? make() : Promise.resolve(null)).then(function (t) {
         if (t && t.jpeg && t.verdict) return order(t);
-        var air = onAirFor === rk && keepDue ? Promise.resolve({ ok: true }) : (onAirFor = '', goOnAir());   // keepDue: gifos.tv answered an on-air note
+        var air = onAirFor === rk && keepDue ? Promise.resolve({ ok: true }) : goOnAir();   // keepDue: gifos.tv answered an on-air note
         return air.then(function (a) {
           if (a && a.status === 404) return (t ? Promise.resolve(t) : make()).then(order);   // listed again in full, with its thumbnail
           return { ok: true, url: had.url, delisted: !!had.delisted, thumb: had.thumb || '', unchanged: true, thumbNote: t && t.note ? noteOf(t.note) : undefined };
@@ -295,7 +295,6 @@
         // on the next list() with the same fields, and sends nothing unless it then has one
         setListed(rk, { url: url, at: Date.now(), delisted: delisted, h: mode === 'auto' && !thumb && thumbMaker ? h + '!' : h, thumb: thumb });
         on();
-        onAirFor = '';
         return goOnAir().then(function (a) { answer(a, T('tvAirFail', 'Could not go on air.'), T); });
       }).then(function () {
         on();
