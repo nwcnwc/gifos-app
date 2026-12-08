@@ -84,8 +84,9 @@ picture in picture, when the browser supports it), chat (the chat button,
 while the host leaves chat on; a viewer gives a name the first time they
 post), transcript (the transcript button: the room's caption lines, a Download,
 and an Auto screenshots box that starts off), reactions (the reactions button, while the host lets guests react),
-watch (Watch on GifOS, a new tab). Nothing set means
-volume,audioonly,fullscreen,pip,chat,transcript,reactions. all turns every key on.
+replay (Replay 10 s in the gear: the last 10 seconds the viewer heard, faster, then back to live; only on
+that device, nothing is sent or kept), watch (Watch on GifOS, a new tab). Nothing set means
+volume,audioonly,fullscreen,pip,chat,transcript,reactions,replay. all turns every key on.
 none, or an empty value, leaves only the info button. Unknown keys are
 ignored. Script: data-controls="tabs,inset". Iframe:
 #room=ROOM&controls=tabs,inset. The password prompt, the not-hosted notice
