@@ -417,6 +417,7 @@
       if (!box.checked) { disarm(''); return; }
       say('rc-arm-state', 'Choose Share in the browser’s prompt…');
       arm().then(function () { say('rc-arm-state', 'On. Keep this window open and in front, and the screen on.'); }, function (e) {
+        armFail = armFail || String((e && (e.name + ': ' + e.message)) || e);
         box.checked = false;
         say('rc-arm-state', e && e.message === 'unsupported' ? 'This browser cannot do this: use Chrome or Edge.' : e && e.message === 'not-this-tab' ? 'Share THIS tab (Remote Control), not another one.' : 'Not on: the browser did not share this tab.');
       });
