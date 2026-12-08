@@ -25319,7 +25319,14 @@
     // The other seats present (a session room should hold exactly one: the person's other device).
     function rcSeats() { return rosterIds.filter((x) => x && x !== myId); }
     // A seat whose channel the core has authenticated to it, open now.
-    function rcLinked(pid) { const p = peers.get(pid); return !!(p && p.dc && p.dc.readyState === 'open' && p.dc.__authBy === pid); }
+    // An open channel is not yet a live link: a link whose path stopped answering (ICE disconnected, then failed) keeps its
+    // channel "open" for a while; the link counts as down from the first sign.
+    function rcLinked(pid) {
+      const p = peers.get(pid);
+      if (!(p && p.dc && p.dc.readyState === 'open' && p.dc.__authBy === pid)) return false;
+      const st = p.pc ? (p.pc.connectionState || p.pc.iceConnectionState || '') : '';
+      return st !== 'disconnected' && st !== 'failed' && st !== 'closed';
+    }
     // A seat that proved this room's host key (the verifier in the room's address commits to it): the phone's own home.
     function rcIsHost(pid) { try { return !!pid && pid !== myId && hasAdminRoom() && adminsNow().includes(pid); } catch (e) { return false; } }
     // A frame to ONE seat, on its authenticated channel only.
