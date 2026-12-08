@@ -1829,7 +1829,8 @@
       if (!st) return;
       if (typeof DEBUG_ON !== 'undefined' && DEBUG_ON) { try { ((L) => { L.push({ t: Date.now(), ev: 'drop', from: String(pid).slice(0, 8), bcend: st.bcend || 0 }); if (L.length > 400) L.shift(); })(window.__bcTrace = window.__bcTrace || []); } catch (e) {} }
       noteStatusFlags(st, null);
-      statusOf.delete(pid);
+      statusOf.delete(pid); stHeld.delete(pid);
+      if (meshNode && typeof meshNode.stForget === 'function') meshNode.stForget(pid);   // the table sync brings it back if it is still said
     }
     // IS THIS SEAT DARK? Not the same question as "is its camera off".
     // Sharing a screen with the camera off is the COMMON case — nobody puts
@@ -2565,7 +2566,23 @@
     const stSeen = (st) => (st ? (st.rx || st.at || 0) : 0); // when a status was said, on MY clock (takeStatus)
     let gossipAgeMs = 0; // set while a relayed gossip message is being handled
     const chatHereSince = Date.now(); // this page's arrival; a gossip line held longer than this was said before we got here
-    const freshSt = (id) => { const st = statusOf.get(id); return !!st && Date.now() - stSeen(st) <= 15000; };
+    // LAW ST.6 WHAT A HELD STATUS MAY BE READ FOR. A status is state, not a pulse: it speaks for its author while LAW M holds
+    // the author live or late and the author is in my section's table or beats to me directly; the Core keeps no status
+    // clock. Gone, or out of scope: the fold speaks (G9). An author with no member row is read by its receipt (15 s), as before.
+    const stHeld = new Map();   // pid -> the hash of the whole direct status I hold from it (its stubs name it)
+    let beatSet = new Set();   // my beat targets at my last beat (meshNode.beatTargets): the authors that beat to me directly
+    const freshSt = (id) => { const st = statusOf.get(id); if (!st) return false; const r = memberRows.get(id); if (!r) return Date.now() - stSeen(st) <= 15000; return (r.state === 'live' || r.state === 'late') && (id === myId || beatSet.has(id) || (!!meshNode && typeof meshNode.stKeeps === 'function' && meshNode.stKeeps(id))); };
+    // DEBUG=on only: how often ST.6 and the old reading (a status heard within 15 s) disagree, per author, sampled each beat.
+    function stReadSample() {
+      try {
+        const D = (window.__stRead = window.__stRead || { n: 0, both: 0, stOnly: 0, oldOnly: 0, by: {} }), now = Date.now();
+        for (const [id, st] of statusOf) {
+          if (id === myId) continue;
+          const a = freshSt(id), b = now - stSeen(st) <= 15000; D.n++;
+          if (a && b) D.both++; else if (a !== b) { if (a) D.stOnly++; else D.oldOnly++; const e = D.by[id] || (D.by[id] = { stOnly: 0, oldOnly: 0, first: now, last: 0, row: '' }); if (a) e.stOnly++; else e.oldOnly++; e.last = now; const r = memberRows.get(id); e.row = r ? r.state : '-'; }
+        }
+      } catch (e) {}
+    }
     const digStageEntry = (id) => { const d = digLists(); return d ? d.stage.find((e) => e.id === id) || null : null; };
     // ---- rows from COORDS (no more roster arithmetic, no deacons) ----------
     // My row is a fact of my SEAT: the occupants of (pc, r, 0..C-1). The old
@@ -2794,23 +2811,6 @@
     }
 
     let connBcastT = null;
-    // A NEWCOMER HEARS ME AT ONCE. A page learns a person's name and seat only
-    // from that person's status beat, and the beat is paced by the device: a
-    // phone in a pocket beats every 12 s, and a loaded one later still. A
-    // member who had just taken a seat waited that long to see such a person
-    // in its list. So the first status heard from an id this page has never
-    // listed is answered with this page's own status, once, a moment later
-    // (coalesced, and never more often than one answer every two seconds, so a
-    // flood of fresh ids cannot make a page beat on every frame). The trigger
-    // sits in takeStatus, the one door every status passes, whether it came
-    // over the pair's channel, by section gossip or by the fold.
-    let newPeerBeatT = null, newPeerBeatAt = 0;
-    const NEW_PEER_BEAT_MS = GifOS.timings.NEW_PEER_BEAT_MS, NEW_PEER_BEAT_GAP_MS = GifOS.timings.NEW_PEER_BEAT_GAP_MS;
-    function scheduleNewPeerBeat() {
-      if (newPeerBeatT) return;
-      const wait = Math.max(NEW_PEER_BEAT_MS, newPeerBeatAt + NEW_PEER_BEAT_GAP_MS - Date.now());
-      newPeerBeatT = setTimeout(() => { newPeerBeatT = null; newPeerBeatAt = Date.now(); try { broadcastStatus(true); } catch (e) {} }, wait);
-    }
     // A warm TURN standby is no link (TURN.9: keep-alives only, nothing crosses it): never a connection I report or a friend can use.
     const turnSb = (pid) => { try { return !!(turnLinks && turnLinks.standby(pid)); } catch (e) { return false; } };
     const myConns = () => Array.from(peers).filter(([pid, p]) => p.connected && !turnSb(pid)).map(([pid]) => pid);
@@ -2864,24 +2864,40 @@
     // room hears from my device: not muted (its tile lights when it talks). My own mute button and my own track are untouched.
     const carryStatusOut = (s) => { try { return s.muted && carryHosts.size && Array.from(carryHosts.values()).some((c) => c.mic) ? Object.assign({}, s, { muted: false }) : s; } catch (e) { return s; } };
     const statusPayload = () => { refreshNetTag(); const ft = myFtags(), c = linkCls(); return { kind: 'status', s: (typeof carryStatusOut === 'function' ? carryStatusOut(myStatus) : myStatus), conns: myConns(), tc: myTc(), nat: natWord(), sid: mySid(), mod: modTable, modw: gossipModW(), name: myName(), ip: myIp, dv: myDevHash || undefined, nt: netTagNow || undefined, cls: c || undefined, ft: ft.length ? ft : undefined }; };
-    function broadcastStatus(answer) {
+    // LAW ST: A STATUS IS SAID ONCE AND KEPT. My status is state, my latest word, not a pulse: its stamp `at` moves only when
+    // what it says changes (ST.1). It has two parts: what my section shows (sectionBeat: mute, camera, hand, share, name, the
+    // moderation table and its signed statement...) and my link facts, which go to my direct links only (BEAT_DIRECT_ONLY).
+    //   The section hears a change ONCE (ST.3): one state frame flooded to my section (the Mesh contract keeps one frame per
+    //     author, acks every copy and sends a lost one again on the next mesh tick, ST.5), and again when I take a seat in a
+    //     section. At rest nothing is flooded.
+    //   Each beat target (the Seat laws' beat targets, LAW M's liveness feed: their targets and period never change) gets,
+    //     every beat, a stub {at, h} (ST.2), h naming the whole direct status; the whole status goes instead when it changed
+    //     since the last whole copy to that channel, on the channel's first beat, when the peer asks (stask), when the channel
+    //     has not carried my address statement yet, and every ST_WHOLE_T ticks. A beat to a section link carries `sh`, my
+    //     section table's hash (ST.4): a peer whose table differs sends its pairs (stsv) and I push what it lacks.
+    let stLast = { key: null, h: '' }, stFlood = { key: null, pc: null };
+    const stHashOf = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
+    const stContent = (pl) => { const o = Object.assign({}, pl, { s: Object.assign({}, pl.s) }); delete o.s.at; delete o.s.rx; return o; };
+    // The whole direct status to one channel (with my address statement), noted as that channel's last whole copy.
+    function stWhole(p, payload, h) {
+      const m = myIpAtt && typeof myIpAtt === 'object' ? Object.assign({}, payload, { ipa: myIpAtt, h }) : Object.assign({}, payload, { h });
+      p.dc.__stW = { h, at: Date.now(), ipa: myIpAtt }; p.dc.__stAsk = false;
+      return m;
+    }
+    function broadcastStatus() {
       try { avSweep(); } catch (e) {}   // the debug export's line for a change of my own mic, camera or share
       if (!GifOS.meshConsts) return;   // a published lobby whose meeting scripts are still arriving: nobody to tell yet
-      if (pulseHalt && !answer) return; // the halt models a throttled clock; an answer to a newcomer is driven by its frame, not the clock
+      if (pulseHalt) return; // the halt models a throttled clock
       // A chosen background effect keeps the person clear (only the room behind changes): it rides the status as consent.
       { let bgOn = 0; try { bgOn = (GifOS.meetBgfx && GifOS.meetBgfx.wants()) ? 1 : 0; } catch (e) {} if (bgOn) myStatus.bg = 1; else delete myStatus.bg; }
-      myStatus.at = Date.now(); // timestamped: out-of-order gossip can't roll me back
       if (BROADCAST && typeof bcHostStored === 'function' && bcHostStored()) {
         const at0 = Number(params.get('at')) || 0;
         if (at0 > 0) myStatus.bcat = at0; else delete myStatus.bcat;
       }
-      // My SEAT rides the heartbeat: coord is the tree fact everything else
-      // (rows, links, Stage membership order) derives from. The old deck
-      // bookkeeping (leaf/cnt/tot/seen/branch/bl) is gone with the deck model —
-      // presence is the mesh occ map now, not counting-by-aggregation.
+      // My SEAT rides the status: coord is the tree fact everything else (rows, links, Stage membership order) derives from.
       const c = meshCoord();
       myStatus.seat = c ? { pc: c.pc, r: c.r, i: c.i } : undefined;
-      // My stage votes ride the pulse (open rooms): present targets only, so
+      // My stage votes ride the status (open rooms): present targets only, so
       // a departed target's entry never lingers in the payload; capped so a
       // hoarder can't bloat everyone's gossip.
       if (!hasAdminRoom()) {
@@ -2894,46 +2910,55 @@
         const vab = (myStatus.bot || myStageVotes.ab.has('*')) ? ['*'] : slice(myStageVotes.ab);
         if (vab.length) myStatus.vab = vab; else delete myStatus.vab;
       } else { delete myStatus.vup; delete myStatus.vdn; delete myStatus.vab; }
-      // The heartbeat also re-gossips room moderation (group mute/blur) and the
-      // admin guest-blur level. Both are timestamped and idempotent, so a lost
-      // 'mod' message heals on the next tick instead of leaving one phone
-      // blurred-forever while the rest went clear.
-      // Identity rides the SEALED status pulse (and sealed offers/answers) —
-      // never a relay query param or the relay-authored roster. The display
-      // name goes out encrypted under the room key, so the relay routes opaque
-      // peer ids over a roster whose identity fields it cannot read.
-      // MY ADDRESS GOES ONLY TO MY DIRECT LINKS. The beat's direct copy (my open pairs) carries my address, the relay's signed
-      // statement of it, and my network facts; the section's copy carries none of them (sectionBeat). Friend-hop reads those
-      // facts only of seats it holds a link to, as the mesh laws do: a beat lands only on its own channel there.
-      const payload = typeof modBeatThin === 'function' ? modBeatThin(statusPayload()) : statusPayload();
-      // The relay-signed address never changes, so it rides the first beats of every channel of mine (and the channel's own
-      // proof frame, dcAuthSend: a page takes it the moment the channel proves whose it is, so media on a new link is never
-      // held waiting for it), my first three beats, and one every 30 s: about 300 bytes, kept off the other beats.
-      const ipaDue = !!myIpAtt && typeof myIpAtt === 'object' && (ipaSends < 3 || Date.now() - ipaSentAt >= 30000);
-      if (ipaDue) { ipaSends++; ipaSentAt = Date.now(); }
-      let withIpa = null;
-      const directCopy = (p) => {
-        if (!myIpAtt || typeof myIpAtt !== 'object') return payload;
-        if (p.dc.__ipaOf !== myIpAtt) { p.dc.__ipaOf = myIpAtt; p.dc.__ipaN = 0; }
-        if (!ipaDue && p.dc.__ipaN >= IPA_LINK_BEATS) return payload;
-        p.dc.__ipaN++;
-        return withIpa || (withIpa = Object.assign({}, payload, { ipa: myIpAtt }));
-      };
-      // The mod table's authority is its SIGNATURE now (§9) — an admin's
-      // heartbeat rides the same free DC path as everyone else's; receivers
-      // verify the proof, not the transport.
+      // The status carries the room's moderation (group mute/blur, the admin guest-blur level) and its signed statement whole:
+      // a change of them is a change of my status, said once to my section and whole to each direct link (no thinning).
+      // Identity rides the SEALED status (and sealed offers/answers) — never a relay query param or the relay-authored roster.
+      // MY ADDRESS GOES ONLY TO MY DIRECT LINKS. The direct copy carries my address, the relay's signed statement of it (on
+      // every whole copy), and my network facts; the section's copy carries none of them (sectionBeat).
+      let payload = statusPayload();
+      const key = JSON.stringify(stContent(payload));
+      if (key !== stLast.key) {   // ST.1: the content changed, and only then does `at` move
+        myStatus.at = Math.max(Date.now(), (myStatus.at || 0) + 1);
+        payload = statusPayload();
+        stLast = { key, h: stHashOf(key) };
+      }
+      const h = stLast.h, now = Date.now();
       const scoped = digestMode();   // this page has a mesh node (the viewer beat and the admin beat below need one)
       // WHERE MY BEAT GOES DIRECT is the meeting's law, not this page's: meshNode.beatTargets (SUB.9.4, the Seat laws' beat
-      // targets) names every pair I hold open, heard-from or not, the same for a viewer as for anyone. A link both ends name,
-      // a door while its knocker is outside, a carry, and a joining connection (relayed, or moved to a direct path in place)
-      // keep it; a pair my page stops holding keeps it for the law's grace, then the beat stops riding it. Each gets one copy.
-      if (scoped) for (const pid of meshNode.beatTargets(beatIo())) { const p = peers.get(pid); if (p && p.dc && p.dc.readyState === 'open') { txStats.dcStatus++; dcSend(p, { k: 'sig', msg: directCopy(p) }); } }
-      // The section hears my beat by the mesh's own gossip (the status plane: section-scoped, ephemeral). A BROADCAST VIEWER
-      // floods nothing (Q79): nobody shows a viewer's tile, what the room needs from a viewer rides the fold, and a flood made
-      // every seat of the section, the host's included, pass on every viewer's beat.
-      if (!(scoped && bcViewerBeat())) fanOut(sectionBeat(payload), null, { scope: 'section', ephemeral: true });
+      // targets) names every pair I hold open, heard-from or not, the same for a viewer as for anyone. Each gets one copy.
+      if (scoped) {
+        const K = GifOS.meshConsts.consts, wholeMs = K.ST_WHOLE_T * meshNode.tickMs(), sh = meshNode.stHash();
+        const bs = new Set();
+        for (const pid of meshNode.beatTargets(beatIo())) {
+          bs.add(pid);
+          const p = peers.get(pid); if (!(p && p.dc && p.dc.readyState === 'open')) continue;
+          const w = p.dc.__stW, sec = meshNode.stIsSection(pid);
+          const whole = !w || w.h !== h || p.dc.__stAsk || now - w.at >= wholeMs || (!!myIpAtt && typeof myIpAtt === 'object' && w.ipa !== myIpAtt);
+          const m = whole ? stWhole(p, payload, h) : { kind: 'status', at: myStatus.at, h };
+          if (sec) m.sh = sh;
+          txStats.dcStatus++; if (whole) txStats.dcStatusWhole = (txStats.dcStatusWhole || 0) + 1;
+          dcSend(p, { k: 'sig', msg: m });
+        }
+        beatSet = bs;
+      }
+      // ST.3: the section hears my status when its section part changed, or when I took a seat in a section. A BROADCAST
+      // VIEWER floods nothing (Q79): nobody shows a viewer's tile, and what the room needs from a viewer rides the fold.
+      const sb = sectionBeat(payload), skey = JSON.stringify(stContent(sb));
+      if (c && !(scoped && bcViewerBeat()) && (skey !== stFlood.key || c.pc !== stFlood.pc)) {
+        stFlood = { key: skey, pc: c.pc };
+        fanOut(sb, null, { scope: 'section', state: true });
+      }
+      if (DEBUG_ON) stReadSample();
       if (digestMode()) pushLeaf();
       updateTile('me');
+    }
+    // A peer asked for my whole status (its held copy does not match my stub): it gets it at once, on our channel.
+    function stAnswer(p) {
+      if (!p || !p.dc || p.dc.readyState !== 'open' || !stLast.key) return;
+      const payload = statusPayload(), m = stWhole(p, payload, stLast.h);
+      if (meshNode && meshNode.stIsSection(p.id)) m.sh = meshNode.stHash();
+      txStats.dcStatus++; txStats.dcStatusWhole = (txStats.dcStatusWhole || 0) + 1;
+      dcSend(p, { k: 'sig', msg: m });
     }
     // My OWN room-global facts into the fold (healing-laws G9), and my own
     // first-hand consent — the only place a refusal is born (G3).
@@ -10402,13 +10427,6 @@
       const shareBit = !!(cur && cur.scr) !== !!st.scr;
       const waitBit = !cur || (cur.wt !== st.wt);
       if (typeof noteStatusFlags === 'function') noteStatusFlags(cur, st);
-      // ...and a person back after a silence past any throttled beat is a
-      // newcomer to me in the same way: their page dropped my status while
-      // they were cut off (a sever, a dark spell), and my next beat may be
-      // 12 s out. Without the answer a returner listed the room one beat at a
-      // time (0a07b6-room-six: Ivo saw a slowed row-mate 6 s after the rest).
-      if (!cur && from !== myId) scheduleNewPeerBeat(); // the first status from a person I held none for: answer with my own beat, whatever path carried theirs
-      else if (cur && from !== myId && st.rx - (cur.rx || 0) > 30000 && !(typeof saidGone === 'object' && saidGone && saidGone.has(from)) && !(typeof bannedSeat === 'object' && bannedSeat && bannedSeat.has(from))) scheduleNewPeerBeat(); // 30 s: past a pocketed phone's 12-16 s beat; never for a member that said goodbye or was banned
       statusOf.set(from, st);
       if (from !== myId && typeof GifOS !== 'undefined' && GifOS.bodycam) { try { bodycamAttach(); GifOS.bodycam.peerStatus(from, cur, st); } catch (e) {} } // a peer's rec turning on is a bodycam trigger (a page without the policy file has none)
       if (from !== myId && typeof camWatch === 'object' && camWatch) { try { camWatch.peerStatus(from, cur, st); } catch (e) {} } // a camera alarm's acknowledgement (camera) or its echo (acker)
@@ -10771,7 +10789,26 @@
           try { const r = p.pc.addIceCandidate(null); if (r && r.catch) r.catch(() => {}); } catch (e) {}
         }
       } else if (msg.kind === 'status') {
-        const took = takeStatus(from, msg.s || {}); // null: the same pulse again (the DC copy and the section-gossip copy of one beat)
+        // LAW ST.4: a section link's beat carries its table's hash; mine differs (and this pair of hashes is not answered yet):
+        // my pairs go back on that channel, and it pushes me each frame I lack.
+        if (sigVia === 'dc' && typeof msg.sh === 'string' && meshNode && meshNode.stIsSection(from)) {
+          const q = peers.get(from), mine = meshNode.stHash(), k = msg.sh + '|' + mine;
+          if (msg.sh !== mine && q && q.dc && q.dc.readyState === 'open' && q.dc.__stSv !== k) { q.dc.__stSv = k; dcSend(q, { k: 'sig', msg: { kind: 'stsv', pairs: meshNode.stPairs() } }); }
+        }
+        // LAW ST.2: a stub names the whole status by its hash. The one I hold: the same word again (its receipt only). One I
+        // cannot match: not taken; I ask on our channel, at most once a beat period, and the answer is the whole status.
+        if (msg.s === undefined && typeof msg.h === 'string') {
+          if (sigVia !== 'dc') return;
+          const cur = statusOf.get(from), q = peers.get(from);
+          if (cur && stHeld.get(from) === msg.h) {
+            cur.rx = Date.now();
+            whoHeard(from, msg, sigProven);
+            if (q) q.lastHeard = Date.now();
+          } else if (q && q.dc && q.dc.readyState === 'open' && !(q.dc.__stAskAt && Date.now() - q.dc.__stAskAt < SCALE.HB)) { q.dc.__stAskAt = Date.now(); dcSend(q, { k: 'sig', msg: { kind: 'stask' } }); }
+          return;
+        }
+        const took = takeStatus(from, msg.s || {}); // null: the same word again (a copy of a status I hold)
+        if (sigVia === 'dc' && typeof msg.h === 'string' && took !== false && statusOf.has(from)) stHeld.set(from, msg.h);   // the whole direct status its stubs will name
         if (msg.conns) setConns(from, msg.conns, msg.tc);
         takeNetWords(from, msg);   // nat; FHOP.8/9 nt, cls, ft
         // heartbeat re-gossip: moderation + guest-blur re-converge every tick
@@ -10821,10 +10858,12 @@
         if (took !== null) scheduleRoomReact();
       } else if (msg.kind === 'mod') {
         takeMod(from, msg); // signature-verified in admin rooms (§9)
-      } else if (msg.kind === 'modask') {
-        // A neighbour saw my beat name a signed table it never verified (modBeatThin): it gets the table, on our channel.
-        const q = peers.get(from), now = Date.now();
-        if (q && q.dc && q.dc.readyState === 'open' && !(q.modAnsAt && now - q.modAnsAt < SCALE.HB / 2)) { q.modAnsAt = now; dcSend(q, { k: 'sig', msg: { kind: 'mod', mod: modTable, modw: gossipModW() } }); }
+      } else if (msg.kind === 'stask') {
+        // LAW ST.2: a link could not match my stub (it holds no status of mine, or an older one): my whole status, on our channel.
+        if (sigVia === 'dc') { const q = peers.get(from); if (q && q.dc && q.dc.readyState === 'open' && !(q.dc.__stAskIn && Date.now() - q.dc.__stAskIn < SCALE.HB / 2)) { q.dc.__stAskIn = Date.now(); stAnswer(q); } }
+      } else if (msg.kind === 'stsv') {
+        // LAW ST.4: a section link's table differs from mine: it sent its pairs; I push it each kept frame newer or missing there.
+        if (sigVia === 'dc' && meshNode && meshNode.stIsSection(from)) meshNode.stPush(from, msg.pairs);
       } else if (msg.kind === 'appstop') {
         // Someone stopped the room's app. Open room: anyone may (anarchy,
         // attributed), signed with the stopper's own key: the name and the
@@ -11830,8 +11869,7 @@
       } // a ban's seat stays down even if a tick rebuilt it. The admin's signed statement is the goodbye a page that ignored the order will not send: the seat hears it as any leave
       // FRESHLY SEATED, ONE FLUSH. Before hasCoord is true, gossip() has no
       // section to speak to and drops the frame silently (sc === null) — so
-      // a status authored in that window, including scheduleNewPeerBeat's
-      // newcomer answer, never reaches the mesh at all. A two-hop neighbour
+      // a status authored in that window never reaches the mesh at all. A two-hop neighbour
       // then waited for the next phase-aligned heartbeat (up to SCALE.HB)
       // to hear of the newcomer. One broadcast the moment a coord lands
       // closes that gap (without it, a newcomer's status arrived at ~4.4 s
@@ -12442,9 +12480,7 @@
       if (!seatCur || !seatIn(p, dc)) return;
       dc.__greeted = true;
       try {
-        const st = statusPayload();
-        if (myIpAtt && typeof myIpAtt === 'object') { st.ipa = myIpAtt; if (dc.__ipaOf !== myIpAtt) { dc.__ipaOf = myIpAtt; dc.__ipaN = 0; } dc.__ipaN++; }   // the first beat of a new direct link carries my statement
-        dcSend(p, { k: 'sig', msg: st }); txStats.dcStatus++;
+        stAnswer(p);   // the first word on a new direct link is my whole status, my address statement with it (LAW ST.2)
       } catch (e) {}
       try { sendAvatarTo(p); } catch (e) {}
       if (amAdmin) { try { dcSend(p, { k: 'sig', msg: { kind: 'mod', mod: modTable, modw: gossipModW() } }); } catch (e) {} }
@@ -12872,13 +12908,12 @@
     let ipsOf = {};                          // peer -> network address, learned from SEALED gossip (never the relay roster)
     let myIp = '';                           // my own address — the relay tells me privately (whoami); I seal it to peers
     let myIpAtt = null, myIpAttV = null;     // the relay's SIGNED statement of my address (whoami.att) and its verified reading
-    let ipaSentAt = 0, ipaSends = 0;         // it rides my status on the first beats, then every 30 s (it never changes)
     // What rides my beat to my DIRECT links only, never the section's copy: my address (ip), the relay's signed statement of it
     // (ipa), my network tag and my links' tags (nt, ft: keyed hashes of networks), my NAT kind and link class (nat, cls), and
     // my links (conns, tc). A seat's address and the statement of it go only to its direct links, never the whole section;
-    // friend-hop reads the rest only of seats it holds a link to (the mesh laws' beat lands only on its own channel). IPA_LINK_BEATS: the first
-    // beats of each new channel that carry the statement, beside the channel's proof frame.
-    const BEAT_DIRECT_ONLY = ['ip', 'ipa', 'nt', 'ft', 'nat', 'cls', 'conns', 'tc'], IPA_LINK_BEATS = 2,
+    // friend-hop reads the rest only of seats it holds a link to (the mesh laws' beat lands only on its own channel). The statement
+    // rides every whole copy of my status to a channel, beside the channel's proof frame (LAW ST.2).
+    const BEAT_DIRECT_ONLY = ['ip', 'ipa', 'nt', 'ft', 'nat', 'cls', 'conns', 'tc'],
       sectionBeat = (payload) => { const o = Object.assign({}, payload); for (const k of BEAT_DIRECT_ONLY) delete o[k]; return o; };
     // THE WHO LOG (the "Who" panel). Everyone
     // this page has heard from in this meeting, KEPT AFTER THEY LEAVE, so the
@@ -13561,21 +13596,10 @@
         }
         return;
       }
-      // A beat that names the signed table its sender holds (modBeatThin). The one I verified: nothing to do. One I never
-      // saw: I ask the sender for it, on our own channel, at most once a beat period.
-      let named = null;
-      if (!msg.modw && typeof msg.mh === 'string' && msg.mh.length === 24) {
-        for (const [k, v] of modVer) { const a = k.indexOf('|'); if (k.substr(a + 1, 24) === msg.mh) { named = v; break; } }
-        if (!named) {
-          const q = peers.get(from), now = Date.now();
-          if (q && q.dc && q.dc.readyState === 'open' && !(q.modAskAt && now - q.modAskAt < SCALE.HB)) { q.modAskAt = now; dcSend(q, { k: 'sig', msg: { kind: 'modask' } }); }
-          return;
-        }
-      }
-      if (!msg.modw && !named) return;
+      if (!msg.modw) return;
       if (DEBUG_ON && window.__modDelayUntil && Date.now() < window.__modDelayUntil) return;   // DEBUG=on only: this page hears the admin's orders late (a test)
-      const key = named ? '' : String(msg.modw.pub) + '|' + String(msg.modw.sig) + '|' + String(msg.modw.sp);
-      if (named || modVer.get(key)) return;   // a table already proven and merged
+      const key = String(msg.modw.pub) + '|' + String(msg.modw.sig) + '|' + String(msg.modw.sp);
+      if (modVer.get(key)) return;   // a table already proven and merged
       admVerify(msg.modw, 'mod').then((o) => {
         if (!o || !o.mod) return;
         if (modVer.size >= MOD_VER_MAX) modVer.delete(modVer.keys().next().value);
@@ -14182,7 +14206,8 @@
           // that re-floods heartbeats room-wide — stale or hostile — is cut
           // off by its first honest neighbours.
           // Whatever this page's own state: an old page or a modified one that floods its status room-wide is refused here.
-          if (g.msg.kind === 'status' && !scoped) { rxStats.statusRefused = (rxStats.statusRefused || 0) + 1; return false; }
+          // LAW ST: and a status is state: only a section state frame (kept by number, one per author) carries one.
+          if (g.msg.kind === 'status' && scoped !== 'state') { rxStats.statusRefused = (rxStats.statusRefused || 0) + 1; return false; }
           // DEBUG-TREE (inert unless DEBUG=on rides the URL).
           if (g.msg.__probe) { if (DEBUG_ON && meshNode) meshNode.gossip({ a: 1, msg: { __ack: g.msg.__probe, r: meshSelfReport() } }); return; }
           if (g.msg.__ack) { if (DEBUG_ON) { const M = (window.__meshCensus = window.__meshCensus || {}); if (g.msg.r && g.msg.r.from) M[g.msg.r.from] = g.msg.r; } return; }
@@ -14484,7 +14509,7 @@
         if (!attOk) { myIpAtt = null; myIpAttV = null; }
         else {
           const a = { sp: m.att.sp, sig: m.att.sig }; // never cut: a cut statement no longer verifies, and reads as forged
-          myIpAtt = a; ipaSends = 0;
+          myIpAtt = a;   // each channel's next beat goes whole with it (LAW ST.2)
           verifyIpAtt(myId, a).then((v) => {
             if (myIpAtt !== a) return;
             myIpAttV = v && !v.forged ? v : null;
@@ -17080,7 +17105,7 @@
         // relay's stamp — a peer can't smuggle authority through its own
         // channel.
         const k2 = m.msg && m.msg.kind;
-        if (k2 === 'status' || k2 === 'offer' || k2 === 'answer' || k2 === 'ice' || k2 === 'appstop' || k2 === 'mod') {
+        if (k2 === 'status' || k2 === 'stask' || k2 === 'stsv' || k2 === 'offer' || k2 === 'answer' || k2 === 'ice' || k2 === 'appstop' || k2 === 'mod') {
           sigProven = !!dc && dc.__authBy === p.id; // §DCAUTH: this channel proved who is on it
           if (!sigProven && dc && k2 === 'status' && m.msg.ipa && typeof m.msg.ipa === 'object') dc.__ipaHeld = { ip: typeof m.msg.ip === 'string' ? m.msg.ip : '', ipa: m.msg.ipa };   // a statement before the proof: held for it (dcAuthRecv)
           // LAW M.1: this peer's status beat on its own channel (never gossip, a sponsor envelope, or pc state). AUTHORED by p: a 'sig'
@@ -28518,26 +28543,6 @@
     function viewRests(rk) { return (rk === 'sdm' || rk === 'sdn' || rk === 'sdx' || String(rk).indexOf('sdrow:') === 0) && !roomViewTaken(); }
     // A seat I feed began or stopped taking the room view: my own claims of it wake or rest now, not at the next sweep.
     function viewTakenChanged(key) { if (!roomViewShown() && roomViewKey(key)) { try { (0, /*()*/__M.schedClaim)(); (0, /*()*/__M.schedReconcile)(); } catch (e) {} } }
-    // THE MODERATION TABLE RIDES A BEAT ONLY WHEN IT TELLS SOMEONE SOMETHING. The table and its signed statement are most
-    // of a beat (about 2 KB of 2.5), and every seat passed them on with every beat, every few seconds, to its whole
-    // section. They change rarely. So a beat carries them whole on its first three sends, the three beats after they
-    // change, and one in every eight beat periods (about 30 s); an admin's own beat always carries them (its signed
-    // table is the proof it is here). A newcomer needs no beat for them: every seat it links to sends it the whole
-    // status, table included, the moment their channel opens. Every other
-    // beat names the signed statement by the start of its signature (mh): a receiver that verified that statement
-    // credits the admin's presence exactly as before, and one that never saw it asks the sender for the table on their
-    // own channel (modask). An open room's orders are signed one by one and merge; they ride the same whole beats.
-    function modBeatThin(payload) {
-      try {
-        const B = modBeatThin.B || (modBeatThin.B = { key: '', n: 0, at: 0 });
-        const w = payload.modw, sig = w && typeof w.sig === 'string' ? w.sig : '', key = sig + '|' + JSON.stringify(payload.mod || null), now = Date.now();
-        if (key !== B.key) { B.key = key; B.n = 0; }
-        if (amAdmin || B.n < 3 || now - B.at >= SCALE.HB * 8) { B.n++; B.at = now; return payload; }   // one whole beat in eight of mine
-        delete payload.mod; delete payload.modw;
-        if (sig) payload.mh = sig.slice(0, 24);
-      } catch (e) {}
-      return payload;
-    }
     // ---- CAMERA WATCH (js/meet-camwatch.js): #camera=1 is a camera seat that looks after a place, #watch=1 a seat that
     // watches cameras (GifOS Monitor). Both are ordinary seats; the part decides, this is its host. The camera's looks run in
     // the media plane on this device; what it decided rides my own status beat. A watcher parks every camera it has not
