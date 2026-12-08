@@ -17401,8 +17401,14 @@
             // feed on it. A slow page answers seconds late, so no wait tells a late answer from a lost one: I keep my
             // offer and drop theirs. An offer that lands while the answer to mine is being set was made after that answer
             // and is held as before.
-            const offerOut = () => { const so = p.neg.sentOffer, pc = p.pc; return !!(so && pc && so.pc === pc && (p.connected || (p.dc && p.dc.readyState === 'open'))
-              && pc.signalingState === 'have-local-offer' && pc.localDescription && so.sdp === pc.localDescription.sdp && p.neg.answerSeen !== so.oid); };
+            // An ICE restart of mine on the live pair (sendOffer: a TURN pool move, a renewal, a heal) is such an offer too: it
+            // went on the same channel (sendSig rides an open channel), so the far end reads it and rolls its own offer back.
+            // Missing it here held the crossing offer and applied it GLARE_YIELD_MS later, after the far end had answered my
+            // restart: a stale answer there, two m-line lists, the next offer threw and the pc was rebuilt (a pipe that a
+            // standby had just taken over went deaf until its pool move and video had settled on a new pc).
+            const restartOut = (pc) => !!(p.dc && p.dc.readyState === 'open' && p.offerSentPc === pc && p.offerSentKey && offerKeyOf(pc.localDescription) === p.offerSentKey);
+            const offerOut = () => { const so = p.neg.sentOffer, pc = p.pc; return !!(pc && (p.connected || (p.dc && p.dc.readyState === 'open')) && pc.signalingState === 'have-local-offer' && pc.localDescription
+              && ((so && so.pc === pc && so.sdp === pc.localDescription.sdp && p.neg.answerSeen !== so.oid) || restartOut(pc))); };
             if (offerOut()) { if (typeof clog === 'function') clog('roffer-crossed ' + String(p.id).slice(0, 6) + ': mine stands'); return; }
             p.neg.rofferYield = m;
             if (!p.neg.rofferYieldTimer) {
