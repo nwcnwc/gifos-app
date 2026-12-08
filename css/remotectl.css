@@ -1,4 +1,5 @@
 /* Remote Control (remotectl.html): the home computer's settings and session frame, and the phone's full-screen picture. */
+[hidden] { display: none !important; }
 :root { --rc-bg: #0d0d14; --rc-card: #16161f; --rc-line: #2a2a3a; --rc-text: #e8e8f2; --rc-muted: #a0a0b8; --rc-accent: #7b5cff; --rc-warn: #ff8a3d; }
 html, body { margin: 0; background: var(--rc-bg); color: var(--rc-text); font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
 #media-stubs { display: none; }
