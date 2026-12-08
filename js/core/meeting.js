@@ -2961,6 +2961,10 @@
       if (digestMode()) pushLeaf();
       updateTile('me');
     }
+    // A change of what my status says that does not pass through a beat (the room's moderation table, which rides it) is
+    // said at once, once for a burst of changes in one turn (LAW ST: no class of change waits for a beat).
+    let stSayQ = false;
+    function stSayNow() { if (stSayQ) return; stSayQ = true; Promise.resolve().then(() => { stSayQ = false; try { broadcastStatus(); } catch (e) {} }); }
     // A peer asked for my whole status (its held copy does not match my stub): it gets it at once, on our channel.
     function stAnswer(p) {
       if (!p || !p.dc || p.dc.readyState !== 'open' || !stLast.key) return;
@@ -3782,7 +3786,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; changed = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
-      if (changed) { try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); (0, /*()*/__V.paintControls)(); reactHandCall(); (0, /*()*/__V.paintChatGate)(); (0, /*()*/__V.paintStage)(); if (typeof __M.applyCcAll === 'function') (0, /*()*/__M.applyCcAll)(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
+      if (changed) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); (0, /*()*/__V.paintControls)(); reactHandCall(); (0, /*()*/__V.paintChatGate)(); (0, /*()*/__V.paintStage)(); if (typeof __M.applyCcAll === 'function') (0, /*()*/__M.applyCcAll)(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
     // confirmGone takes a departed target's orders out of the table so the
@@ -3885,6 +3889,7 @@
     // status still carries the table, so a late joiner learns it from its
     // neighbours.
     function modFlood() {
+      stSayNow();   // the table rides my status: my section hears the order at once (LAW ST.3)
       const m = { kind: 'mod', mod: modTable, modw: gossipModW() };
       if (roomPastSection() || deepInView()) { fanOut(m); return; }   // a small room keeps today's per-link send (G8); one joined by a pipe floods
       for (const pid of gossipIds()) sendSig(pid, m);
