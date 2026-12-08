@@ -266,7 +266,7 @@
     // so a small group still opens at the fader the person last set.
     // An embed opens muted: browsers only autoplay muted, and the page around it decides nothing for the viewer.
     let serviceHeard = !__C.EMBED;
-    yield 627;
+    yield 637;
     // A screen's picture: my own capture, else the sharer's stage feed, else
     // the stage strip (a seat that does not hold the feed paints the strip).
     function ctScreenTrack(sid) {
@@ -290,7 +290,7 @@
       if (t && t.readyState !== 'ended') return { track: t, from: 'strip' };
       return null;
     }
-    yield 732;
+    yield 742;
     // Where a carried voice is HEARD (docs/turn-carry.md). Every other voice plays through an element; a carried voice is
     // decoded in the page, so it plays from an AudioContext. The meeting context plays to no device where the browser allows
     // that, so there the voice gets a context of its own that plays to the speaker (and follows the speaker pick:
@@ -310,7 +310,7 @@
       }
       return carryOutAc;
     }
-    yield 742;
+    yield 752;
 
 
     // ---- sender-side blur: broadcast blurred pixels, not just CSS ------------
@@ -331,7 +331,7 @@
     // main-thread timers to ≥1s (which froze the blurred broadcast and
     // recordings), but a Web Worker's metronome keeps ticking.
     let wakeLock = null;
-    yield 744;
+    yield 754;
     async function keepAwake() {
       if (__C.idleNow) return; // a parked phone's screen is allowed to rest
       // Leave and the hostless close set leaving; stopLocalCapture released
@@ -827,7 +827,7 @@
     // crisp. AVATAR_W/H and avatarSharp size the local letter canvas a QA peer and the picture-in-picture card still use.
     const AVATAR_W = 640, AVATAR_H = 360;
     let avatarSharp = null;
-    yield 784;
+    yield 794;
     // A LOCAL PICTURE MUST START. These tracks are canvas streams made on this
     // page (my sent picture, the letter cards). WebKit now and then leaves a
     // muted <video> on a canvas stream at readyState 0 for good, whether it was
@@ -846,7 +846,7 @@
         if (n < 3) startLocalView(video, track, n + 1);
       }, 700 * (n + 1));
     }
-    yield 786;
+    yield 796;
     // A dark seat's tile shows no video: its card (the .avatar layer: the avatar still under the receiver's blur, or
     // the initial, never blurred) is the picture, on my own tile too. A seat with a picture plays its own stream: the
     // direct one, or the one a friend carries while the direct pair is down (relayVia); the dead direct stream must
@@ -878,7 +878,7 @@
     const SENDER_CROP_KEY = 'meet.crop.v1.self';
     let senderCropVal = null;
     try { const c = JSON.parse(localStorage.getItem(SENDER_CROP_KEY) || 'null'); if (c && typeof c === 'object') senderCropVal = c; } catch (e) {}
-    yield 793;
+    yield 803;
     function senderCrop() {
       const MZ = typeof GifOS !== 'undefined' && GifOS.meetZones;
       if (!senderCropVal || !MZ || MZ.isDefault(senderCropVal)) return null;
@@ -1001,7 +1001,7 @@
       if (typeof carryVoiceTrack !== 'undefined' && carryVoiceTrack && carryVoiceTrack.readyState === 'live') return carryVoiceTrack;
       return (__C.localStream && __C.localStream.getAudioTracks()[0]) || null;
     }
-    yield 812;
+    yield 822;
     // THE DUTY SENDERS, READ FOR THE PLAN'S REPORT: the track my job for that duty slot ('sdm' | 'sub' | 'sgs') to that peer
     // carries now, or null (no job, a parked job, a sender with no live track). Read only: the jobs stay reconcileMosaic's.
     function dutyTrack(pid, slot) {
@@ -1093,7 +1093,7 @@
       (0, /*()*/__C.reconcileMain)(plan, vt, mainAudioTrack(), kick, dutyTrack);   // duty slots: read off my mosaic jobs
       adapt(); // re-apply bitrate/resolution to the (possibly new) sender track
     }
-    yield 828;
+    yield 838;
     // Faces the page itself has put on screen (me, plus each real peer tile).
     // A cloned tile is not a person and is not in this set. The quiet stadium
     // rule compares it with the one count (members.count()); it counts nobody.
@@ -1123,10 +1123,10 @@
       if (typeof __C.rosterTiles === 'object' && __C.rosterTiles) for (const [pid, t] of __C.rosterTiles) take(pid, t); // a held "Reconnecting…" face is on screen
       return n;
     }
-    yield 837; // { charging, level } from the Battery API, or null where there is none
+    yield 847; // { charging, level } from the Battery API, or null where there is none
     // powerFacts: what this plane measured last (the Battery API's reading, and whether the phone is parked)
     const drainState = { losing: false, last: null, falls: 0, trip: null }, powerFacts = { battery: null, idle: false };
-    yield 839;
+    yield 849;
     // UP: the power facts as data (planMeasured 'power'); the core derives the power level and its dials from them.
     // touched: a touch or a return to the tab now (activity), else 0.
     function powerUpdate(touched) {
@@ -1458,7 +1458,7 @@
       (0, /*()*/__C.planMeasured)('rung', q);
       return q;
     }
-    yield 855; // the rung adapt() last applied — harness verification surface
+    yield 865; // the rung adapt() last applied — harness verification surface
     // The degradationPreference adapt() last applied per sender. Read back from
     // getParameters is not dependable (a browser may simply not echo it), and a
     // value that always looks unset would re-write every sender every sweep —
@@ -1473,14 +1473,14 @@
       return true;
     }
     const trackQ = { t: null, k: '', failK: '', failedAt: 0, noFps: '' };
-    yield 875;
+    yield 885;
     // A broadcast viewer with nothing on air: the
     // Stage says whether it has not started, when it starts (with a
     // countdown), or that it has ended. "Ended" is the host's one gossiped
     // flag, the schedule, or this tab having seen company and now alone.
     // The stage feed shows a picture (a row tile on #stagefeed).
     function stageFeedShows() { return !!document.querySelector('#stagefeed .rowtile'); }
-    yield 1384;   // read at load: the boot rewrites the hash later
+    yield 1393;   // read at load: the boot rewrites the hash later
     // MEM SAMPLES (DEBUG only): every 30 s one small record of what this page holds, so a long room shows what only grows.
     // JS heap (performance.memory where it exists), mesh/pc maps, pipe-worker queues, media element tracks, pcs by state.
     // It never calls into a live RTCPeerConnection (no getSenders/getReceivers) and never wraps Worker: suspected in a 40-page room whose renderers crashed (rtp_sender CHECK).
@@ -1492,7 +1492,7 @@
       for (const el of els) { const ms = el.srcObject; if (ms && ms.getTracks) { withStream++; for (const t of ms.getTracks()) { tracks++; if (t.readyState === 'live') liveTracks++; } } }
       return { mediaEls: els.length, elStreams: withStream, elTracks: tracks, elLiveTracks: liveTracks };
     }
-    yield 1609;
+    yield 1617;
 
     // ---- which camera: front or back (the standard mobile flip) -------------
     // facingMode is an IDEAL, so desktops with one webcam are unaffected.
@@ -1550,7 +1550,7 @@
     // model.media.devices().
     let flipChecked = false, devFacts = { speakers: [], flip: false },
       devicesReport = (o) => { Object.assign(devFacts, o); (0, /*()*/__C.planMeasured)('devices', Object.assign({}, devFacts)); };
-    yield 1617;
+    yield 1625;
     // A phone should offer flip before the camera permission dialog. Desktops
     // still wait until enumerateDevices reports a second camera.
     function phoneWantsFlip() {
@@ -1567,7 +1567,7 @@
       }).catch(() => {});
     }
     maybeShowFlip();
-    yield 1621;
+    yield 1629;
     // One grab at a time. The watchdog and a return-to-the-tab can both notice
     // the same dead track; a second getUserMedia would mint a new stage id.
     // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
@@ -1797,7 +1797,7 @@
       }
       blurPipeWatch();
     })();
-    yield 1626;
+    yield 1634;
     // devicechange also fires for a camera plug and for the label refresh
     // after the first grant. Neither is a new audio route. The mic restarts
     // only when an audioinput or audiooutput id appears or disappears, so
@@ -2221,7 +2221,7 @@
         }, () => { setMicMode(__C.micMode, true); kick(); });
       }, 400); // devices settle in a burst — act once
     }
-    yield 2017;
+    yield 2025;
     // Picture-only. Sound is the companion Audio (busVolume); the element has
     // to be muted BEFORE play or a late claim (no user gesture left) stays
     // paused and videoWidth never moves.
@@ -2437,7 +2437,7 @@
         if (tr) tr.addEventListener('mute', () => { if (video._wkPending === stream) { video._wkPending = null; wkBindPic(video, stream, 'muted'); } }, { once: true });
       }
     }
-    yield 2048;
+    yield 2056;
     // feed tiles: key -> { via, streamId, ids, names, stream } (3b)
     const compOf = new Map();
     // Ask the far side to re-offer when a mapped stream's m-lines never made it
@@ -2471,7 +2471,7 @@
     // discipline. All of it gates on beyondRow: a room that IS just my row
     // renders everyone directly on Channel R and pays nothing here.
     const MM = GifOS.meshMedia;
-    yield 2057;  // key + '>' + to -> { senders, trackList, active, sig, to, key, meta } (outbound ships)
+    yield 2065;  // key + '>' + to -> { senders, trackList, active, sig, to, key, meta } (outbound ships)
     const pipePacks = new Map();   // SUB.4: pipe peer -> the room pack without that pipe's part (a vouched pipe only)
     const pipePacksStop = (keep) => { for (const [h, pk] of [...pipePacks]) if (!keep || !keep(h)) { try { pk.stop(); } catch (e) {} pipePacks.delete(h); } };
     let prodPack = null, roomPack = null, sdView = null, stripPack = null; // GAPLESS packers (approach A); roomPack: Section 1's whole-room pack; sdView: my Stadium (the room less my row), painted here only
@@ -2494,7 +2494,7 @@
     }
     // test observability: {i, pid8} the head drew this sweep (stale-seat dup guard)
     let dbgRowFaces = [];
-    yield 2064;
+    yield 2072;
     let sdEmptyAt = 0;   // since when my Stadium view has been EMPTY (blank-tile grace)
     const downFolds = new Map();   // receiver key -> audio fold: the sound that rides the room pack to it, its own voices left out
     const downStreams = new Map(); // receiver key -> MediaStream [room picture, that receiver's sound], kept while the tracks stand
@@ -2756,7 +2756,7 @@
     // Every pc a forwarded track can arrive on: the peer links, and the loop.
     const pipePcs = () => { const out = [...__C.peers.values()].map((q) => q.pc).filter(Boolean); if (packLoop && packLoop.b) out.push(packLoop.b); return out; };
     const l14Packs = new Map();
-    yield 2092;
+    yield 2100;
     // STAGE AUDIO folds AT THE EAR (mix-minus): the strip is video-only; every
     // device sums the per-stager feeds it holds, skipping its OWN — a stager
     // never hears their own voice come back.
@@ -3075,7 +3075,7 @@
       }
       return selfShipMemo.stream;
     }
-    yield 2109;
+    yield 2117;
     const multiSection = () => { const s = (0, /*()*/__C.meshSeat)(); if (!s || !s.hasCoord) return false; for (const k of s.occ.keys()) if (!(k.charCodeAt(0) === 48 && k.charCodeAt(1) === 95)) return true; return false; };
     // END-STAGE-MOS-EL
     function mosVideo(stream) {
@@ -3195,7 +3195,7 @@
       }
     }
     setInterval(mosDecoderSweep, 1000);
-    yield 2121;
+    yield 2129;
     const pipeJobs = new Map(); // jk -> { srcId, carrier, srcTrack, w0, stale }
     const pipeDeny = new Set(); // jobs that must use the transcode path (mismatch / dead pipe)
     const pipeDenyUntil = new Map(); // jk -> ms when the deny lapses
@@ -3221,7 +3221,7 @@
       if (until && Date.now() >= until) { pipeDeny.delete(jk); pipeDenyUntil.delete(jk); return false; }
       return true;
     }
-    yield 2131;
+    yield 2139;
     if (__C.MPipe) __C.MPipe.on('codec-mismatch', (m) => {
       const jk = m.pipeId;
       const pj0 = pipeJobs.get(jk), job0 = __C.mosJobs.get(jk);
@@ -3229,7 +3229,7 @@
       if (pj0 && pj0.enc && !pj0.mis && job0) { pj0.mis = 1; let ok = false; for (let i = 0; i < job0.senders.length; i++) if (job0.trackList[i] === pj0.carrier.track) ok = encCodec(job0.senders[i]); if (ok) return; }
       if (pipeJobs.has(jk)) { if (__C.clog) (0, /*()*/__C.clog)('pipe-mismatch', jk, 'content=' + m.mime, 'link=' + m.tmplMime); pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); } // next sweep re-ships transcoded
     });
-    yield 2134; // mx-kf sets this for the duration of kfNeed(key)
+    yield 2142; // mx-kf sets this for the duration of kfNeed(key)
     const jiggleState = new WeakMap(); // sender -> { base, busy }
     function noteJiggleBase(sd, base) {
       const st = jiggleState.get(sd);
@@ -3319,7 +3319,7 @@
         }
       }
     }
-    yield 2147;
+    yield 2155;
     if (__C.MPipe) __C.MPipe.on('kf-need', (m) => { const job = __C.mosJobs.get(m.pipeId), pj = pipeJobs.get(m.pipeId); if (job && pj && !pj.enc) (0, /*()*/__C.kfNeed)(job.key); });
     // THE STRIP'S ENCODERS ARE JUDGED TOO. The composited Stage strip
     // ('sgs') has no pulse, but kfNeed jiggles its senders exactly like a
@@ -3836,7 +3836,7 @@
       for (const job of __C.mosJobs.values()) for (const t of job.trackList) used.add(t);
       for (const [ck, c] of [...wkFwdCopies]) if (!used.has(c.track)) { wkFwdCopies.delete(ck); c.stop(); }
     }
-    yield 2194;
+    yield 2202;
     function orphaned(job, p) {
       return !!(job && job.senders && job.senders.length && p && p.pc
         && typeof p.pc.getSenders === 'function' && !p.pc.getSenders().includes(job.senders[0]));
@@ -3927,7 +3927,7 @@
         else __C.MPipe.pausePipe(jk, false);
       } catch (e) {}
     }
-    yield 2206;
+    yield 2214;
     // END-CHAIN-PARK
     // A slow relay, for tests: while held, this seat starts no NEW relay of a
     // stage feed (a copy it already ships keeps going). DEBUG only.
@@ -3959,7 +3959,7 @@
       let sig = ''; for (const [jk, job] of __C.mosJobs) if ((0, /*()*/__C.dutyJob)(jk)) sig += jk + (dutyTrack(job.to, job.key) ? '+' : '-') + ',';
       if (sig !== dutyTick.sig) { dutyTick.sig = sig; refreshOutbound(); }
     }
-    yield 2214;
+    yield 2222;
     let leaseShown = false; const leaseJobs = new Set();
     function selfLeaseTick() {
       const on = (0, /*()*/__C.seatSelfLeased)(); if (on === leaseShown) return;
@@ -3969,12 +3969,12 @@
       try { refreshOutbound(); } catch (e) {}
     }
     GifOS.meshMedia.workerClock(1000, () => { try { selfLeaseTick(); } catch (e) {} try { dutyTick(); } catch (e) {} });
-    yield 2219;
+    yield 2227;
     // PICTURE-ONLY PARK (mx-idle v:1): the receiver restarts its decoder. Only the job's video stops (a piped picture at
     // the worker too); the job stays active, so its voice keeps flowing and the next want is no wake of a parked copy.
     function jobVideoAt(job, i) { return !!(job.trackList[i] && job.trackList[i].kind === 'video'); }
     const jobSendsAt = (job, i) => !(job.vParked && jobVideoAt(job, i));
-    yield 2223;
+    yield 2231;
     // STAGE-DOWN-SHIP
     // Below Section 1 the strip already carries the picture. A down hop ships
     // the stager's audio unless that stager is sharing a screen.
@@ -4251,7 +4251,7 @@
       if (nm) nm.style.display = css ? 'none' : 'flex';
       return !!css;
     }
-    yield 2242;
+    yield 2250;
     // Claim announced streams off the announcing peer's incoming list, and
     // RESOLVE each to its routing slot (the mosaic's whole routing table):
     //   sub (+col from a relaying row-mate) -> a head's stack slot
@@ -4273,7 +4273,7 @@
       if (why !== 'back' && !keep) { const fb = mosFb.get('sdm'); if (fb) fb.dark = true; }
       schedReconcile();
     }
-    yield 2245;
+    yield 2253;
     // THE OWED SLOTS, MEASURED (L29.5): every owed inbound duty slot of the core's inboundPlan, read on the receivers of the
     // stream its sender announced for it (owedStream): {video, audio}, each kind true when that kind's packets moved since
     // my last sample. Arrival, never level (L49.1); a slot with nothing announced or delivered reads not arriving.
@@ -4303,7 +4303,7 @@
         (0, /*()*/__C.planMeasured)('owed', out);
       } catch (e) {} finally { owedBusy = false; }
     });
-    yield 2249;
+    yield 2257;
     // UP FROM THE PLANE (media port v1): my row-view claim as this plane holds it, as plain data for the core (no stream,
     // track or element): who carries it, which stream, dead or not; and whether the watchdog holds the claim dark.
     function rowMeasure() {
@@ -4313,7 +4313,7 @@
         dark: !!(fb && fb.dark),
       };
     }
-    yield 2260;
+    yield 2268;
     // L49, THE PLANE'S HALF: it measures and decides nothing. The meters' slots, by what they sit on: q (the copy of row q's
     // mix I play), 'c' + q (that copy's level meter), 'h' + q (row q's head's own pipe), 'p' + key (a pulled mic).
     const rowSdLv = new Map();
@@ -4368,7 +4368,7 @@
         return Math.sqrt(dev / slot.data.length);
       } catch (e) { return -1; }
     }
-    yield 2267;
+    yield 2275;
     function rowMixNote() {
       const c = (0, /*()*/__C.meshCoord)(), vias = {}, nC = __C.SCALE.C, r = (0, /*()*/__C.rowMixRecord)();
       let rap = 0, rapRms = -1;
@@ -4387,7 +4387,7 @@
       }
       window.__rowMix = { dead: r.dead, pulls: r.pulls, heard: r.heard, elected: r.elected, deaf: r.deaf, ship: r.ship, hold: r.hold, vias, arm: r.arm, spk: __C.speakingOf.get('me') ? 1 : 0, why: r.why, rap, rapRms, rms: c && c.i === 0 ? r.rx : {}, hot: c && c.i === 0 ? r.hot : [], sent: rowMixSent, shipVia: r.shipVia.slice(0, 8) };
     }
-    yield 2269;
+    yield 2277;
     // ONE SAMPLE (every ROW_MIX_MS): the copies the core's election asks about (rowMixAsks), measured on my receivers and
     // meters, up to the core as data. Nothing is decided here.
     function rowMixSample() {
@@ -4413,7 +4413,7 @@
       const slot = rowSdLv.get('h' + q) || {}; rowSdLv.set('h' + q, slot);
       return rowMixArrives(slot, src);
     }
-    yield 2272;
+    yield 2280;
     setInterval(() => { try { rowMixSample(); } catch (e) { window.__rowMix = { err: String(e && e.message || e) }; } }, GifOS.timings.ROW_MIX_MS);
     // A NEW HEAD IN MY ROW: my jobs to my row's head ('sub', 'sdrow') follow rowHeadPid, which stays on the heir until my
     // seat hears the head cell's new occupant first-hand. Re-route them the moment that target moves (checked each mesh
@@ -4424,7 +4424,7 @@
       const c = (0, /*()*/__C.meshCoord)(); if (!c || c.i === 0 || !pid) return;
       if (pid === (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: 0 }) || pid === (0, /*()*/__C.rowHeadPid)(c)) schedReconcile();
     }
-    yield 2290;
+    yield 2298;
     function repaintRedun(rk, stream) {
       // Respect the same position guards reconcileMosaic paints under, so an
       // instant-failover repaint never clobbers a locally-ORIGINATED composite:
@@ -4492,7 +4492,7 @@
       if (l.length > 200) l.shift();
       if (__C.DEBUG_ON && rk.indexOf('stg:') === 0) swapPicNote(rk, e, why || '');
     }
-    yield 2300;
+    yield 2308;
     function stgPicOf(ent) {
       if (!ent) return null;
       const el = ent.el, st = ent.stream || (el && el.srcObject) || null, o = { via: String(ent.via || '').slice(0, 8) };
@@ -4796,7 +4796,7 @@
       } catch (e) { return -1; }
     }
     let dogT = setTimeout(mosWatchdog, 300);
-    yield 2311;
+    yield 2319;
     // END-STAGE-DARK-HOLD
     const MOS_GRACE = GifOS.timings.MOS_GRACE;
     const MOS_SETTLE = GifOS.timings.MOS_SETTLE; // failback hysteresis: preferred must be back this long
@@ -4811,7 +4811,7 @@
     const STG_ZERO_MS = GifOS.timings.STG_ZERO_MS;  // stage audio gets no grace: a stage copy with zero bytes this long after its claim, or after its wake, is dead
     const HOT_VOID_MS = GifOS.timings.HOT_VOID_MS; // hot-and-VOID: a hot primary with ZERO bytes this long is a husk, not a slow pipe (frza5)
     const mosFb = new Map();
-    yield 2327;
+    yield 2335;
     // A SECOND-ROOT COPY A RECEIVER PLAYS KEEPS ITS SOURCE. My parked standby is re-picked as paths come and go, and a
     // failover makes it my primary. Re-pointing a played copy at whatever I hold parked next changed its root under the
     // same stream id: the receiver kept playing what it took for the root it had chosen and heard a parked chain that
@@ -4828,7 +4828,7 @@
       (0, /*()*/__C.unshipJob)(jk, true); shipContainers.delete(jk); // the next copy gets a fresh id, never the one the receiver played
       return false;
     }
-    yield 2329;
+    yield 2337;
     // A copy flows only while its sender holds the feed (mesh_media.inc: the feed is a search
     // from a live source). Every copy I relay from this claim stops while the claim is dark or
     // gone, and starts again the moment it flows. Without this, Section 1's rook flood keeps a
@@ -4851,12 +4851,12 @@
       const fb = mosFb.get(rk);
       return !!(f.deadAt || (fb && fb.dark) || (0, /*()*/__C.stgStale)(rk));
     }
-    yield 2332;
+    yield 2340;
     // THE PICTURE KEEPALIVE. A stage feed is judged on its voice, because a still share legitimately sends no frames: frozen picture and still picture read the same at a
     // receiver. So the stager's beat says how many frames it encoded: low 12 bits of the signed value (old pages treat b as opaque). Frames made at the source while my decoder
     // stands still is a dead picture on my path; no new frames at the source is a still picture, and no verdict.
     const STG_PIC_FRAMES = GifOS.timings.STG_PIC_FRAMES, STG_PIC_DEAD_MS = GifOS.timings.STG_PIC_DEAD_MS, STG_PIC_RETRY_MS = GifOS.timings.STG_PIC_RETRY_MS;
-    yield 2335;
+    yield 2343;
     let stgPicCount = 0, stgPicSd = null, stgPicEnc = 0, stgPicKnown = false;
     function stgPicSample() {   // my own frames encoded, on one active stage job (its sender; a new sender re-baselines)
       let sd = null;
@@ -4891,7 +4891,7 @@
         if (now - fb.picDeadAt > STG_PIC_RETRY_MS) { fb.picDead = false; fb.picRef = null; schedReconcile(); }   // no copy showed a picture: judge afresh
       }
     }
-    yield 2351;
+    yield 2359;
     // My beat's value (the core signs and sends it): my clock, with the frames my stage job encoded when I can count them.
     function stgPicBeat(now) { stgPicSample(); return stgPicKnown ? now * __C.STG_PIC_WORD + stgPicCount : now; }
     // A packed mosaic's tile takes the SHAPE of its content: the packer sizes
@@ -4901,7 +4901,7 @@
       const set = () => { if (v.videoWidth && v.videoHeight) el.style.aspectRatio = (v.videoWidth / v.videoHeight).toFixed(4); };
       v.addEventListener('resize', set); v.addEventListener('loadedmetadata', set); set();
     }
-    yield 2365;
+    yield 2373;
     // A STAGER NEVER WATCHES ITSELF THROUGH ITS OWN COMPOSITE.
     //
     // When the Stage holds exactly ONE member and that member is me, the strip
@@ -5221,7 +5221,7 @@
       if (stageEar) { stageEar.fold.clear(); stageEar.sids.clear(); }
       (0, /*()*/__V.paintStadiumTile)(null); paintStageStrip(null);
     }
-    yield 2390;
+    yield 2398;
     // Questions mixIn asks. The element stays in this plane. packFor only reads a pack that already exists.
     function partStream(ref) {
       if (!ref) return null;
@@ -5260,9 +5260,9 @@
       const k = (w && h) ? Math.max(1, Math.round(Math.max(w, h) / Math.min(w, h))) : 1;
       return { n: k, cols: k };
     }
-    yield 2397;
+    yield 2405;
     function mixReady() { if (mixAc && mixAc.state !== 'closed') return true; return !!(__C.ac && __C.ac.state !== 'closed'); }
-    yield 2399;
+    yield 2407;
     // Questions packIn asks. The element stays in this plane. None of these writes.
     function faceLive(pid) {
       if (!pid) return false;
@@ -6037,7 +6037,7 @@
       for (const pk of l14Packs.values()) gatePack(pk);
       for (const pk of pipePacks.values()) gatePack(pk);
     }
-    yield 2496;
+    yield 2504;
 
     // ---- SCREEN SHARING (docs/media-plane.md Channel St; roadmap §4g) ---------
     //
@@ -6099,14 +6099,14 @@
       shareFacts = { can: canScreenShare(), on: false, ask: false, asked: 0 },
       shareReport = ((r) => (r({}), r))((o, stream) => { Object.assign(shareFacts, o); (0, /*()*/__C.planMeasured)('share', stream === undefined ? Object.assign({}, shareFacts) : Object.assign({ stream }, shareFacts)); }),
       shareAsk = () => { shareRecoverMode = false; shareReport({ ask: true, asked: shareFacts.asked + 1 }); };
-    yield 2500;
+    yield 2508;
     // A freeze reloads the tab. The note written here lets the next boot know the
     // person had joined and whether a screen share was up (one tap to share again).
     // It carries NO mic or camera state: a reload of any kind comes back camera off
     // and mic muted, stagers too (Nathan 2026-11-08: privacy first, always).
     let shareRecoverMode = false;
     let recoverShareTimer = 0;
-    yield 2504;
+    yield 2512;
     const RECOVER_MEDIA_TTL = GifOS.timings.RECOVER_MEDIA_TTL;
     function stashRecoverMedia(away) {
       // Only a person past the door leaves a note, whichever way out of the page wrote it. The note says
@@ -6149,7 +6149,7 @@
     document.addEventListener('freeze', () => {
       if (typeof __C.localStream !== 'undefined' && __C.localStream && !__C.leaving) stashRecoverMedia(true);
     });
-    yield 2511;
+    yield 2519;
     // peek: read the note without taking it.
     function takeRecoverMedia(peek) {
       let raw = null;
@@ -6178,7 +6178,7 @@
       micLetGo();
       try { (0, /*()*/__V.paintControls)(); (0, /*()*/__C.paintOnAir)(); refreshOutbound(); (0, /*()*/__C.broadcastStatus)(); syncSpeech(); (0, /*()*/__C.updateMediaSession)(); } catch (e) {}
     }
-    yield 2515;
+    yield 2523;
     function recoverScreenShare() {
       if (typeof __C.mayShareScreen === 'function' && !(0, /*()*/__C.mayShareScreen)(__C.myId)) return;
       if (typeof __C.forcedCamOff === 'function' && (0, /*()*/__C.forcedCamOff)('me')) return;
@@ -6304,7 +6304,7 @@
       const st = selfStageStream();
       if (st) paintStageStrip(st);
     }
-    yield 2537;
+    yield 2545;
     // o: { blob (or a promise of one), title, last, saved }. Called inside
     // the tap, so the sound can start without another one.
     // -> { ok, dur } once the film is on the stage, or { err, text }. The button ignores it; an app's rebroadcast
@@ -6389,7 +6389,7 @@
       if (typeof window.__gifosMeetEmit === 'function') { try { window.__gifosMeetEmit({ type: 'rebroadcast', state: 'started', title: r.title || '', pos: vid.currentTime || 0, dur: vid.duration || 0 }); } catch (e) {} }
       return { ok: true, dur: vid.duration || 0, pos: vid.currentTime || 0 };
     }
-    yield 2547;
+    yield 2555;
 
     // ---- audio: three buses, receiver-side (docs/media-plane.md) --------------
     // Stage / My row / The stadium are a grouping by LINK CLASS, not a sender
@@ -6425,7 +6425,7 @@
     // and the person is told. A separate sweep re-kicks any companion the
     // platform merely PAUSED (an interruption that ends without a rejection).
     const blockedAudio = new Set();
-    let audioKickArmed = false, audioNoteQueued = false;
+    let audioKickArmed = false, audioNoteQueued = false, playHeld = false;   // playHeld: CAMERA WATCH playout hold (playoutHold), no companion plays here
     function audioUnblocked(el) {
       blockedAudio.delete(el);
       soundHeldCheck();
@@ -6441,6 +6441,7 @@
     let ctxHeldSweeps = 0, soundHeldSaid = false;
     const ctxStopped = (c) => !!(c && c.state !== 'running' && c.state !== 'closed');
     function earCtxStopped() {
+      if (playHeld) return false;   // a watching seat that is not listening stops its context on purpose: no "sound held" then
       const ears = (typeof wkEar !== 'undefined' && wkEar) || (stageEar && stageEar.fold);
       return !!(ears && ctxStopped(__C.ac));
     }
@@ -6495,7 +6496,7 @@
     // Runs inside the person's tap or key: a resume() or play() outside a gesture is what a phone refuses.
     function audioKick() {
       for (const c of [__C.ac, mixAc]) {
-        if (!ctxStopped(c)) continue;
+        if (!ctxStopped(c) || (playHeld && c === __C.ac)) continue;   // the playout hold keeps the meeting context stopped
         try { const pr = c.resume(); if (pr && pr.then) pr.then(() => soundHeldCheck(), () => {}); } catch (e) {}
       }
       for (const el of Array.from(blockedAudio)) audioRetry(el);
@@ -6738,9 +6739,6 @@
       // A sound made here by a fold (a Section-1 head's Stadium ear) is heard through its parts, never as a WebAudio
       // track in an element: Chromium resamples such a track to catch up after a hiccup and the voices go up in
       // pitch (createFoldPlayer). A remote track keeps its plain companion.
-      const fd = foldOfStream(src);
-      if (el._aud && (fd ? el._aud.fold !== fd : !!el._aud.direct)) releaseAudio(el);
-      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked); else { el._aud = new Audio(); el._aud.autoplay = true; } }
       el.muted = true; // the <video> is picture-only, always — sound lives in the companion
       // Muting is what makes a late srcObject legal to play. The element is
       // often still paused from the unmuted autoplay attempt at claim time,
@@ -6751,6 +6749,12 @@
       const heldPid = heldTile && heldTile.dataset && heldTile.dataset.peer;
       const held = heldPid && heldPid !== __C.myId && typeof __C.mediaOk === 'function' && (0, /*()*/__C.mediaOk)(heldPid) === false;
       if (!held && el.srcObject && (el.paused || el.readyState === 0)) { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      // CAMERA WATCH playout hold: this device plays no room sound at all, so no companion plays (paused, detached, dropped:
+      // a muted element still costs the audio output); playoutHold(false) runs the buses again and this attaches a fresh one.
+      if (playHeld) { releaseAudio(el); return; }
+      const fd = foldOfStream(src);
+      if (el._aud && (fd ? el._aud.fold !== fd : !!el._aud.direct)) releaseAudio(el);
+      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked); else { el._aud = new Audio(); el._aud.autoplay = true; } }
       if (el._aud.srcObject !== src) {
         el._aud.srcObject = src;
         let pr = null; try { pr = el._aud.play(); } catch (e) { audioBlocked(el._aud, e); }
@@ -7072,7 +7076,7 @@
       window.addEventListener('focus', kick);
       setInterval(kick, 3000);
     }
-    yield 2648;
+    yield 2656;
 
     // ---- the grid: clock sync + per-stream delay alignment --------------------
     // Voices over the internet don't smear because they're LATE — they smear
@@ -7153,7 +7157,7 @@
         if (p.dc && p.dc.readyState === 'open') (0, /*()*/__C.dcSend)(p, { k: 'ck', t0: performance.now() });
       }
     }, GRID.CK_EVERY);
-    yield 2656;
+    yield 2664;
     const singLeaderName = () => {
       const pid = (0, /*()*/__C.stageIds)().find(__C.singOf);
       if (!pid || pid === __C.myId) return (0, /*()*/__C.myName)();
@@ -7177,7 +7181,9 @@
       // Gossiped (uncapped) so unison rooms can meet their slowest ear.
       let rowD = 0;
       for (const pid of __C.peers.keys()) if (stg.has(pid) || mates.has(pid)) rowD = Math.max(rowD, rttOf(pid) / 2 + GRID.JB_BASE);
-      __C.myStatus.gd = Math.ceil(gdOverride || rowD);
+      // My need rides my status only while the room sings in unison, the one mode that reads it (below). It moves with every
+      // round-trip sample, and a status is said again on every change, so in a talking room it stays off the status.
+      if (__C.timing === 'unison') __C.myStatus.gd = Math.ceil(gdOverride || rowD); else delete __C.myStatus.gd;
       // UNISON widens the target from MY need to the ROOM's: the max of every
       // near-field member's gossiped need — so all of us land each voice at the
       // same synced instant. CHAT keeps just my own. Both capped: one terrible
@@ -7329,7 +7335,7 @@
       // swapped stream re-feeds its companion there. This tick is the grid.
       if (typeof __C.updateMediaSession === 'function') (0, /*()*/__C.updateMediaSession)(); // keep the OS call card's count fresh
     }, GRID.APPLY_EVERY);
-    yield 2665;
+    yield 2673;
     const SONG_PILL_TITLE = 'Lead the room in song — steps you onto the stage with a music-grade mic and lines everyone\'s sound up to you; tap again to end (earbuds recommended for singers)';
     function paintTiming() {
       const sing = (0, /*()*/__C.roomSingOn)();
@@ -7364,7 +7370,7 @@
       }
       reactSing();
     }
-    yield 2772;
+    yield 2780;
     // ---- WHISPER CAPTIONS: the OS's speech-to-text provider, fed my own mic ----
     // (2026-10-02, the first customer meeting.) The browser engine listens in
     // ONE fixed language and cannot detect it, writes two-word fragments,
@@ -7397,7 +7403,7 @@
     const whisperAllowed = () => !WSP_WEAK || (0, /*()*/__C.lsGet)(CC_WHISPER_ANYWAY_KEY) === '1';
     function ccEngine() { return (phoneCaptions() ? 'browser' : (__C.CC_ON_PHONE ? 'local' : ((0, /*()*/__C.lsGet)(CC_ENGINE_KEY) === 'whisper' && whisperAllowed() ? 'whisper' : 'browser'))); }
     const WHISPER_APP_ID = 'offline-stt-whisper';
-    yield 2780;
+    yield 2788;
     // Can this browser run Whisper at all: allowed on this device, and an
     // audio graph to cut the voices from.
     function whisperSupported() { return whisperAllowed() && !!(window.AudioContext || window.webkitAudioContext); }
@@ -7417,7 +7423,10 @@
       kinds: { own: 0, fill: 0, spot: 0, covered: 0, skipped: 0, ownMs: 0, fillMs: 0, spotMs: 0 } };
     // The trust spot check of a covered voice: clips taken while its own captions are not yet judged (CC_SPOT_CLIPS at
     // most), again after it changes language. pid -> { n, lang }
-    const wspSpot = new Map();
+    // wspGone: pid -> a capture that stopped (the voice went quiet behind its mute, as a bot does after each stretch it
+    // speaks, or left the ears' set) while clips of it still wait for the voice's own line; those clips are judged as if
+    // it ran (wspHeldTick), and it is let go once they are.
+    const wspSpot = new Map(), wspGone = new Map();
     // A loopback http(s) address names a server on this device; anything else is ''.
     function wspLocalUrl(raw) {
       let u; try { u = new URL(String(raw || '')); } catch (e) { return ''; }
@@ -7468,7 +7477,7 @@
       "registerProcessor('wsp-capture', WspCaptureProcessor);"
     ].join('\n');
     let wspWorkletUrl = null;
-    yield 2793;
+    yield 2801;
     // The stage aux feed (mosIn 'stg:<id>') is the only audio a non-neighbour
     // stager still sends. Direct main audio is parked while they are on stage.
     function wspStageStream(id) {
@@ -7500,7 +7509,7 @@
       const now = Date.now();
       if (typeof __C.statusOf === 'undefined' || typeof __C.peers === 'undefined' || typeof __C.capCover !== 'function') return false;
       for (const [pid, st] of __C.statusOf) {
-        if (!st || (typeof __C.myId !== 'undefined' && pid === __C.myId) || st.muted || st.bot || queued.indexOf(pid) >= 0) continue;
+        if (!st || (typeof __C.myId !== 'undefined' && pid === __C.myId) || st.muted || queued.indexOf(pid) >= 0) continue;
         if (now - (st.rx || st.at || 0) > 15000) continue;
         const p = __C.peers.get(pid);
         if (p && p.connected && (0, /*()*/__C.wspSource)(pid)) continue;
@@ -7669,7 +7678,8 @@
     // later clip of that voice.
     function wspHeldTick() {
       const now = Date.now(), wait = GifOS.timings.CC_COVER_WAIT_MS, longest = GifOS.timings.WSP_MAX_S * 1000;
-      for (const [id, w] of wspCaps) {
+      for (const [id, w] of Array.from(wspCaps).concat(Array.from(wspGone))) {
+        if (wspGone.get(id) === w && (!w.held || !w.held.length)) { wspGone.delete(id); continue; }
         if (!w.held || !w.held.length) continue;
         while (w.held.length) {
           const h = w.held[0];
@@ -7694,6 +7704,10 @@
     }
     function wspStop(id) {
       const w = wspCaps.get(id); if (!w) return;
+      // What was said stays heard: the utterance in progress is cut here, and clips still waiting for the voice's own
+      // line outlive the capture (a stop is never a reason to lose words; missing is the worst caption failure).
+      if (w.utt) { const done = w.utt, at = w.uttStart; w.utt = null; if ((Date.now() - at) / 1000 >= WSP_MIN_S) wspCut(w, done, at); }
+      if (w.held && w.held.length && id !== 'me' && id !== 'fold') { const was = wspGone.get(id); if (was && was.held) w.held = was.held.concat(w.held); wspGone.set(id, w); }
       wspCaps.delete(id); if (id === 'me') wsp = null;
       (0, /*()*/__V.paintWspChip)();
       if (w.node) {
@@ -7713,7 +7727,7 @@
       wspSync();
     }
     function startWhisper() { return !wspPaused && wspStart('me'); }
-    function stopWhisper() { for (const id of Array.from(wspCaps.keys())) wspStop(id); wspQ.items.length = 0; }
+    function stopWhisper() { for (const id of Array.from(wspCaps.keys())) wspStop(id); wspGone.clear(); wspQ.items.length = 0; }
     // How much VOICE a clip holds: 20 ms frames at speech level (an RMS above
     // WSP_VOICE_RMS on the 16 kHz samples). Whisper asked about a clip with no
     // voice in it invents words ("Amen.", "Thank you."); the clip's own
@@ -7882,7 +7896,8 @@
       if (wspQ.busy || !wspQ.items.length) return;
       const job = typeof wspPick === 'function' ? wspPick() : wspQ.items.shift();
       if (!job) return;   // the fill-in lane rests; its timer drains again
-      if (!wspCaps.has(job.id)) { wspDrain(); return; } // its voice left while it waited
+      // its voice left while it waited (a voice still in the room that went quiet behind its mute keeps what it said)
+      if (!wspCaps.has(job.id) && (job.id === 'me' || job.id === 'fold' || !(__C.peers.has(job.id) || job.stage))) { wspDrain(); return; }
       wspQ.busy = true;
       const pcm = wspPcm16k(job.chunks, job.rate);
       job.voiced = wspVoiceFrames(pcm, 16000);
@@ -8049,7 +8064,7 @@
         // Words answered for a clip that held no voice are Whisper's own: dropped
         // by the audio, never by what the words are (a real "Thank you." stays).
         if (text && (job.voiced || 0) < WSP_VOICE_FRAMES) { if (__C.clog) (0, /*()*/__C.clog)('wsp hallucination', job.id, job.voiced, text.slice(0, 30)); text = ''; }
-        if (text && wspCaps.has(job.id)) {
+        if (text && (wspCaps.has(job.id) || (job.id !== 'me' && job.id !== 'fold' && (__C.peers.has(job.id) || job.stage)))) {
           // ld only when Whisper was asked to FIND the language: told a
           // language, it echoes it back, and told the wrong one for the
           // audio it writes a translation; neither is a detection.
@@ -8110,7 +8125,7 @@
         (0, /*()*/__C.setStatus)('Whisper captions failed: ' + msg.slice(0, 160), 10000);
       }).then(() => { if (!done) release(); });
     }
-    yield 2841;
+    yield 2849;
     // Translating everything to English, the page hears EVERY voice through
     // its own Whisper: my own (even with Send off, for my own captions),
     // every first-hand voice whether captioned or not, and the Stadium mix
@@ -8146,7 +8161,9 @@
         const consider = (pid) => {
           if (!pid || (typeof __C.myId !== 'undefined' && pid === __C.myId) || queued.indexOf(pid) >= 0) return;
           const st = __C.statusOf.get(pid) || {};
-          if (st.muted || st.bot || ((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on)) return;
+          // A bot is a voice like a person's (bots are people on stage): its own words cover it while they arrive (the
+          // cover rule), and a bot that says nothing in words (speech-to-speech, a phone bridge) is written by these ears.
+          if (st.muted || ((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on)) return;
           // The on-device ears leave a voice its own page captions (cap 1) to that page, except a voice whose own
           // captions this page distrusts, or that its user put on this device's ears: those
           // are heard full time, so the page shows what was really said and sees
@@ -8197,7 +8214,7 @@
       if (ccMix.dest) { ccMixSync(); if (!ccMix.ins.size) syncSpeech(); return; }
       if ((0, /*()*/__C.trWrites)() && !(ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) && !(speech && speech.input) && ccEarMayRun() && ccMixVoices().size) syncSpeech();
     }
-    setInterval(() => { trEnSync(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || ccEngine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); (0, /*()*/__V.paintTxMark)(); if (__C.capTrust) { __C.capTrust.tick(); (0, /*()*/__V.capCardRefresh)(); } }, 2000);
+    setInterval(() => { trEnSync(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid) || wspGone.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || ccEngine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); (0, /*()*/__V.paintTxMark)(); if (__C.capTrust) { __C.capTrust.tick(); (0, /*()*/__V.capCardRefresh)(); } }, 2000);
     // ONE TAP TO INSTALL. The provider is a signed 13 MB GIF on this very site:
     // GifOS.providers.install downloads, checks the catalog hash and the
     // gifos.app signature, files it into the Providers folder and we assign it
@@ -8254,7 +8271,7 @@
     function phoneCaptions() {
       try { const N = window.GifosNative; return !!(N && N.info && N.info().captions === 'device'); } catch (e) { return false; }
     }
-    yield 2856;
+    yield 2864;
     function whisperSeedBlocked() {
       // A phone or a weak computer, a data-saver flag, or a cellular link does not fetch the 13 MB app on its own.
       if (__C.IS_MOBILE || WSP_WEAK) return true;
@@ -8281,7 +8298,7 @@
       if (b) return { k: 'downloading', frac: b.frac };
       return { k: 'ready' };
     }
-    yield 2861;
+    yield 2869;
     // Which captions this device writes right now: Whisper, the browser's, or none.
     function capsRunningNow() {
       if (wspCaps.size) return 'whisper';
@@ -8289,14 +8306,14 @@
       if (browserCaptionsMissing()) return 'none';
       return (((0, /*()*/__C.capSend)() && !__C.myStatus.muted) || (0, /*()*/__C.trWrites)()) ? 'browser' : 'none';
     }
-    yield 2866;
+    yield 2874;
     // Retry: the install again, or Whisper again after it stood down.
     function wspRetry() {
       if (!(0, /*()*/__C.whisperReady)()) { wspInst.err = ''; installWhisper(true).catch(() => {}); }
       else { wspResume(); syncSpeech(); }
       (0, /*()*/__V.paintCcState)();
     }
-    yield 2872;
+    yield 2880;
     // THE MEETING COMES FIRST. A 250 ms tick that lands more than a second late
     // means the page missed its heartbeats and media work; on a phone the
     // provider runs on this very thread. Two such stalls within 30 s while
@@ -8304,7 +8321,7 @@
     // tick keeps the chip in step with the engine.
     const WSP_TICK_MS = GifOS.timings.WSP_TICK_MS, WSP_STARVE_MS = GifOS.timings.WSP_STARVE_MS, WSP_STARVE_N = GifOS.timings.WSP_STARVE_N, WSP_STARVE_WIN = GifOS.timings.WSP_STARVE_WIN;
     let wspTickAt = 0, wspStarved = [];
-    yield 2886;
+    yield 2894;
     // ---- THE ROOM EAR: one browser engine hears every voice ------------------
     // A browser runs ONE speech session at a time (a second start aborts the
     // first), so CC cannot open an engine per voice. Where start() takes a
@@ -8752,7 +8769,7 @@
       if (!mine && speechRunning()) stopSpeech();
       (0, /*()*/__C.capPublish)();
     }
-    yield 2922;
+    yield 2930;
     function paintCcButtons() { (0, /*()*/__V.paintCcView)(); }
     document.getElementById('ccbtn').onclick = () => {
       __C.ccShow = !__C.ccShow;
@@ -8772,7 +8789,7 @@
       const last = lines.length ? lines[lines.length - 1] : null;
       if (last) (0, /*()*/__V.showCaption)(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
     };
-    yield 2933;
+    yield 2941;
     // CAPTIONS FOR EVERYONE. Each person had to find CC alone, and one never
     // did. An admin's room-wide 'cc' order (pseudo-target '*', the same signed
     // table as the chat switch) turns captions on for every unmuted device at
@@ -8800,7 +8817,7 @@
       // the chat switch): every screen shows captions until someone taps CC off.
       btn.onclick = () => { (0, /*()*/__C.setMod)('*', 'cc', !ccAllInfo()); applyCcAll(); };
     })();
-    yield 2942;   // subscribes and paints now
+    yield 2950;   // subscribes and paints now
     // Every meeting download (transcript, recording) is filed as
     // <YYYY_MM_DD>_<Room>_gifos_<Kind>.<ext>: the LOCAL date the meeting (or
     // recording) started, then the room's name. Only the name is passed in —
@@ -8827,7 +8844,7 @@
       const lines = blocks.map((l) => '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + (0, /*()*/__C.trNote)(l) + l.text);
       return { blob: new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }), name: meetDownloadName('Transcript', __C.room, blocks.length ? blocks[0].at : 0, 'txt'), lines: lines.length };
     }
-    yield 2945;
+    yield 2953;
 
     // ---- recording: this meeting, composited ON YOUR DEVICE ---------------------
     // A popup asks WHAT to capture (scope) and at what QUALITY. Tiles are drawn
@@ -8845,7 +8862,7 @@
     let recMode = null, recRestart = null, recMatchMix = true, recEncrypt, recQuality = 'std', recType = 'video/webm'; // recType = the container MediaRecorder writes; recMode = scope; recRestart = opts after a stop
     let recToLib = false;   // this recording goes to My library (Streamer) when it stops
     let recStarting = false, recReloadAfterStop = false, recIndWatch = null;
-    yield 2951;
+    yield 2959;
     const REC_QUALITY = { low: { w: 1280, h: 720, v: 1000000 }, std: { w: 1920, h: 1080, v: 3000000 }, high: { w: 1920, h: 1080, v: 6000000 } };
     function recStadiumLabel(c) {
       const n = c && (c.cnt | 0);
@@ -8988,7 +9005,7 @@
         if (typeof saved.drop === 'function') { try { Promise.resolve(saved.drop()).catch(() => {}); } catch (e) {} }
       }, 60000);
     }
-    yield 2965;
+    yield 2973;
     // ---- My library (Streamer): the finished recording is uploaded, with the
     // transcript beside it. If the library refuses it (full, plan ended) or
     // the upload cannot be kept to finish later, the file is saved on this
@@ -9037,7 +9054,7 @@
       })();
       return 'library';
     }
-    yield 2970;
+    yield 2978;
     // An upload a reload interrupted finishes once the page has loaded.
     // Broadcast app only, like the choice that starts one.
     window.addEventListener('load', () => {
@@ -9568,7 +9585,7 @@
     }
     let recFloor = null;   // the silent source under the record mix (startRec)
     function recStopFloor() { const f = recFloor; recFloor = null; if (f) { try { f.stop(); } catch (e) {} try { f.disconnect(); } catch (e) {} } }
-    yield 2995;
+    yield 3003;
     function warnRecorderNewApp() {
       if (!(recRec && recRec.state !== 'inactive')) return;
       if (recMode === 'app' || !canScreenRecord()) return;
@@ -9603,7 +9620,7 @@
       }
       (0, /*()*/__V.showRecOptions)();
     };
-    yield 3051;
+    yield 3059;
 
     // A tap on a dead mic/cam button is the ONE moment we can ask again: a
     // getUserMedia call inside a user gesture re-prompts (or at least retries)
@@ -9624,7 +9641,7 @@
     // other control in that window joins the ask instead of being dropped, and
     // goes on with it when it lands (a room order still holds it off).
     let lateWant = null;
-    yield 3057; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
+    yield 3065; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
     // NO CAMERA IS NOT NO MICROPHONE. A combined camera+mic ask rejects as a
     // whole when the camera is missing, disabled by policy or held by another
     // app (NotFoundError / NotReadableError / OverconstrainedError), and the
@@ -9974,7 +9991,7 @@
       try { const sb = document.getElementById('spkbtn'); if (sb) sb.setAttribute('aria-expanded', 'false'); } catch (e) {}
       if (refocus && from) { try { from.focus(); } catch (e) {} }
     }
-    yield 3079;
+    yield 3087;
     { const sb = document.getElementById('spkbtn'); if (sb) sb.onclick = () => { if (micChooserOpen()) closeMicChooser(true); else openSpkChooser(); }; }
     function openSpkChooser() {
       const el = document.getElementById('micchooser'), sb = document.getElementById('spkbtn');
@@ -10156,7 +10173,7 @@
         closeMicChooser(false);
       }, true);
     }
-    yield 3096;
+    yield 3104;
     // The chooser is the only way on. A tap while the camera is off leaves it
     // off and asks Max blur / Min blur / No blur. A tap while it is on turns
     // it off at once. Dismissing the chooser turns nothing on.
@@ -10315,7 +10332,7 @@
       }
       openCamChooser(__V.camBtn);
     };
-    yield 3438;
+    yield 3446;
 
     // Test hook: lets the e2e suite observe mesh + quality state.
     // AUDIO-OUT FORENSICS (debugDump audio, read-only): where each voice should leave the page. Every media
@@ -10350,7 +10367,7 @@
         folds, comp, standby: sb,
       };
     }
-    yield 3515;
+    yield 3523;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
@@ -10380,7 +10397,7 @@
       { const tr = prodPack && prodPack.stream && prodPack.stream.getAudioTracks ? prodPack.stream.getAudioTracks()[0] : null; if (tr) out.push({ path: 'send', who: 'prod', track: tr, g: 1 }); }   // my row's product, as it leaves
       return out;
     }
-    yield 3547;
+    yield 3554;
     // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, here on the device; nothing leaves.
     // -> { score: the share of a small grey frame that changed since the last look (0..1), lum: how bright it is (0..1),
     //      acc: the device's acceleration with gravity in m/s² (null with no sensor) } or null with no live camera.
@@ -10438,11 +10455,14 @@
       return at > 0 ? { w: W, h: H, t: 'jpeg', d: url.slice(at + 1) } : null;
     }
     // CAMERA WATCH: a watching seat that is not listening plays no room sound on this device at all: every remote audio track
-    // it holds is switched off here (and on again when it listens). Local only: nothing is sent and nothing changes for anyone.
-    // -> how many tracks changed.
+    // it holds is switched off here (and on again when it listens), and no companion <audio> element plays (busVolume drops
+    // them while held; the buses run again on a change, so they are dropped or attached at once). Local only: nothing is sent
+    // and nothing changes for anyone. Called again on every look (tracks that arrived since are held too): a repeat costs one
+    // pass over the tracks, never a bus run. -> how many tracks changed.
     function playoutHold(on) {
       let n = 0;
       for (const [, p] of __C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; }
+      if (playHeld !== !!on) { playHeld = !!on; try { applyBuses(); } catch (e) {} }
       return n;
     }
     // CAMERA WATCH: where the person in my own camera's picture is, found on this device (js/meet-pose.js reads my camera
@@ -10453,7 +10473,7 @@
       if (!(window.GifOS && GifOS.pose)) return undefined;   // the helper is still arriving (a deferred script)
       return GifOS.pose.look(t);
     }
-    yield 3556;
+    yield 3563;
     // THE ORDER DOOR (LAYERDONE, decision D1): the core's commands to this plane that have no named call, by verb. The
     // verbs are one frozen table (orders), pinned in gifos thin-page.json routes.orders: a new verb is a reviewed change,
     // and a verb outside the table throws here and is red in the guard. plane-node.js keeps the same door.

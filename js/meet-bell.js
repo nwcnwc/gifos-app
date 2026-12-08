@@ -332,7 +332,7 @@
   const alarmCall = (id, round) => 'al' + String(id) + '-' + (round | 0);
   // pressAll(room, v, note, callId, tier) -> { sent, none, fail }: ring every owner whose handle for this room I hold
   // (tier: only that ring tier; 0 or none: all). note: { n: the room's label, a: an alarm word, id: the alarm's id,
-  // by: who acknowledged }. Each owner is rung once per call id.
+  // by: who acknowledged, ns/mn: on 'still', nobody seen and the limit in minutes }. Each owner is rung once per call id.
   async function pressAll(room, v, note, callId, tier) {
     const out = { sent: 0, none: 0, fail: 0 };
     const tr = +tier || 0;
@@ -345,6 +345,7 @@
     if (ALARM_WORDS[nt.a]) body.a = nt.a;
     if (nt.id != null) body.id = String(nt.id).slice(0, 24);
     if (nt.by) body.by = String(nt.by).slice(0, NAME_MAX());
+    if (body.a === 'still') { if (nt.ns === 1) body.ns = 1; const mn = Number(nt.mn); if (mn > 0 && mn <= 1440 && Math.floor(mn) === mn) body.mn = mn; }   // nobody seen, the limit in force
     for (const h of hs) {
       const key = h.r + '|' + h.h + '|' + c;
       if (pressed.has(key)) { out.sent++; continue; }
