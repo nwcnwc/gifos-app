@@ -5597,14 +5597,14 @@
         if (say) el.dataset.say = say;
         t.textContent = said; el.appendChild(t);
         // Subscribe is offered on every paused tile.
-        if (window.GifOS && GifOS.meetSubs && GifOS.sub) {
+        if (window.GifOS && GifOS.rights && GifOS.rights.offer) {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tpause-sub';
           b.textContent = (0, /*()*/__C.uiText)('turnSubscribeLink', 'Subscribe');
           b.addEventListener('click', async (e) => {
             e.stopPropagation(); b.disabled = true;
             try {
-              const r = await GifOS.meetSubs.subscribe('room20', 'monthly', (w) => { t.textContent = w; });
-              if (!(r && r.licenseJson)) { t.textContent = said; b.disabled = false; }
+              const r = await GifOS.rights.offer('turnVideoLinks', { buy: 'plan', say: (w) => { t.textContent = w; } });   // the cheapest plan that carries video over TURN
+              if (!r.ok) { t.textContent = said; b.disabled = false; }
             } catch (x) { t.textContent = said; b.disabled = false; }
           });
           el.appendChild(b);
@@ -5614,8 +5614,8 @@
           b4.addEventListener('click', async (e) => {
             e.stopPropagation(); b4.disabled = true; b.disabled = true;
             try {
-              const r = await GifOS.meetSubs.buyPass((w) => { t.textContent = w; });
-              if (!(r && r.passJson)) { t.textContent = said; b4.disabled = false; b.disabled = false; }
+              const r = await GifOS.rights.offer('turnVideoLinks', { buy: 'pass', say: (w) => { t.textContent = w; } });
+              if (!r.ok) { t.textContent = said; b4.disabled = false; b.disabled = false; }
             } catch (x) { t.textContent = said; b4.disabled = false; b.disabled = false; }
           });
           el.appendChild(b4);
@@ -5750,7 +5750,7 @@
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
-      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && GifOS.meetSubs.canCapture((0, /*()*/__C.subsMeetId)());
+      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && (() => { const m = GifOS.rights.in((0, /*()*/__C.subsMeetId)()); return !!m && m.can('captureOpenRoom'); })();
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
       if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? (0, /*()*/__C.uiText)('capYou', 'You have taken charge of this meeting') : (0, /*()*/__C.uiText)('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
@@ -11337,7 +11337,6 @@
         const post = !!(document.getElementById('inv-adm-post') && document.getElementById('inv-adm-post').checked);
         const guest = (document.getElementById('inv-adm-guest').value || '').trim();
         // Subscriptions: an admin room needs a plan.
-        if (window.GifOS && GifOS.meetSubs && !(await GifOS.meetSubs.mayCreateAdminRoom(__C.setStatus))) { invModal.style.display = 'none'; return; }
         go.disabled = true; go.textContent = 'Creating…';
         invModal.style.display = 'none';
         try {
@@ -11386,7 +11385,7 @@
     yield 3186;   // the subscription code is loaded (always on)
     // The Subscription entry in More (Settings and help): opens the Subscription dialog.
     {
-      const sb = document.getElementById('subbtn'); if (sb) sb.addEventListener('click', () => { if (window.GifOS && GifOS.meetSubs && GifOS.meetSubs.openSubscribe) GifOS.meetSubs.openSubscribe(); });
+      const sb = document.getElementById('subbtn'); if (sb) sb.addEventListener('click', () => { if (window.GifOS && GifOS.rights && GifOS.rights.offer) GifOS.rights.offer(); });
       // THE LICENSE (docs/relay-lockdown.md "Meeting size: who decides"): anyone in a hosted room can read the room's
       // permissions. The relay is the source (joined.acl and the answer to {t:'aclq'}). A seat at the door asks when
       // this opens; a deep seat shows the last value it saw, with how old that value is. No push, no timer.

@@ -51,7 +51,7 @@
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const GifOS = (root.GifOS = root.GifOS || {});
   const SUB = () => GifOS.sub;
-  const SUBS = () => GifOS.meetSubs;
+  const SUBS = () => (GifOS.rights && GifOS.rights.proofFor ? GifOS.rights : null);   // the Rights layer: the storage permission and its proof
   const TIMINGS = GifOS.timings || (typeof require === 'function' ? require('./timings.js') : {});
   const RETRY_MS = TIMINGS.LIBRARY_RETRY_MS;          // a part that failed on the network is sent again after this
   const TRIES = 5;                                    // tries per request before the upload pauses
@@ -92,18 +92,18 @@
   function enabled() { return !!SUBS(); }   // the meeting's subscription code is on this page
   async function signer() {
     const s = SUBS();
-    const sg = s && s.librarySigner ? await s.librarySigner() : null;
+    const sg = s ? await s.proofFor('storage') : null;
     if (!sg) throw fail('need-streamer', 'My library comes with the Streamer plan.');
     return sg;
   }
   async function status() {
     if (!enabled()) return 'none';
-    const r = await SUBS().rights().catch(() => null);
-    if (r && r.grants && r.grants.storage && r.storage) return 'storage';   // the license's signed storage line item
+    const r = await SUBS().all().catch(() => null);
+    if (r && r.storage) return 'storage';   // a held credential's signed storage line item
     // A plan that ended still reaches its library during the keep window.
-    const sg = SUBS().librarySigner ? await SUBS().librarySigner().catch(() => null) : null;
+    const sg = await SUBS().proofFor('storage').catch(() => null);
     if (sg && sg.grants && sg.grants.storage) return 'storage';
-    return r && r.subscribed ? 'other' : 'none';
+    return r && r.signed ? 'other' : 'none';
   }
 
   // ---- sealing ---------------------------------------------------------------
