@@ -126,6 +126,9 @@
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
       paint();
     }
+    // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
+    // answered nothing, so a gifos.tv viewer's own check never ran (found by ONETAP, 2026-12-07; since XVSCREEN e5ed62a6).
+    fn('xvShowsVideo', function () { return true; });
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
     // room's captor, present). Not hosted: the card, no picture, no sound (the media plane gates the sound on the same
     // check); hosted again: the picture comes back by itself, muted until a tap.
