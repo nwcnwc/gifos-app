@@ -131,7 +131,8 @@
       for (const p of s.people) {
         const k = tileKey(f.k, p.name);
         if (!p.cam && !last.has(k)) continue;   // a tile is a camera (a seat in camera mode); one whose picture went off stays
-        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
+        const was = last.get(k);
+        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
       }
       f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere;
     }
@@ -173,7 +174,7 @@
       if (a.level !== 'info') notify(a, t);
       else if (a.kind === 'ack' || a.kind === 'back') unnotify(t);
       if (a.level === 'alarm') { const api = t.f.api(); if (api && t.id) api.open(t.id, true); }   // an alarm shows full video until acknowledged
-      if (a.kind === 'offline' && t.cam) offl.set(a.key, { id: a.at, s: 'up', st: {}, room: t.f.r.room, v: t.f.r.v, label: labelOf(t) });
+      if (a.kind === 'offline' && t.wasCam) offl.set(a.key, { id: a.at, s: 'up', st: {}, room: t.f.r.room, v: t.f.r.v, label: labelOf(t) });
       if (a.kind === 'back' && offl.has(a.key)) offl.get(a.key).s = 'ack', offl.get(a.key).by = WORDS.back;
     }
   }
