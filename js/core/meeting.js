@@ -26840,7 +26840,7 @@
       memSamples: () => (window.__memSamples ? window.__memSamples.slice() : []),
       meshTraceDump: () => { const G = window.__meshTraceRing; return G ? G.ring.map((e) => e[1]) : []; },
       // SUB.11 (test read): the People panel's rows, the header count beside them, the connector's list and the fold's far names
-      peopleDump: () => { const r = rosterRows(); return { header: headCount(), n: r.length + (r.more || 0), more: r.more || 0, rows: r.map((x) => ({ id: x.id, name: x.name, far: !!x.far, fold: !!x.fold, me: !!x.me, muted: !!x.muted, camOff: !!x.camOff, hand: !!x.hand })), room: roomPeople(), far: farPeople() }; },
+      peopleDump: () => { const r = rosterRows(); return { header: headCount(), n: r.length + (r.more || 0), more: r.more || 0, rows: r.map((x) => ({ id: x.id, name: x.name, far: !!x.far, fold: !!x.fold, me: !!x.me, muted: !!x.muted, camOff: !!x.camOff, hand: !!x.hand, reconnecting: !!x.reconnecting })), room: roomPeople(), far: farPeople() }; },
       meshForensics: (since) => {
         const G = window.__meshTraceRing || { ring: [], seq: 0 }; const s = meshSeat(); if (!s) return null;
         const six = (x) => (x == null ? null : String(x).slice(0, 6));
