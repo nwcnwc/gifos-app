@@ -25064,7 +25064,9 @@
       let botSpeechAudio = null;
       let botSpeechUrl = '';
       let botSpeechCtx = null;
+      let botSpeechWords = null;   // the line now playing: its words are written as they sound (botSpeechPace)
       function stopBotSpeech() {
+        if (botSpeechWords) { try { botSpeechWords.stop(); } catch (e) {} botSpeechWords = null; }   // what has sounded stays said
         if (botSpeechAudio) { try { botSpeechAudio.pause(); } catch (e) {} botSpeechAudio = null; }
         if (botSpeechUrl) { try { URL.revokeObjectURL(botSpeechUrl); } catch (e) {} botSpeechUrl = ''; }
         if (__M.botVoiceTrack) { try { __M.botVoiceTrack.stop(); } catch (e) {} __M.botVoiceTrack = null; }
@@ -25119,16 +25121,40 @@
         rememberBotSpoken(msg && msg.text);
         const said = { spoken: true, text: (msg && msg.text) || '' };
         // A filler ("One moment…") is played, not written down. The answer is
-        // written when playback starts. A session frame is a few pixels tall,
+        // written as it sounds (botSpeechPace), line by line in a long reply. A session frame is a few pixels tall,
         // and play() can reject or never settle there: the words were already
         // handed over, so the room still gets the one line.
         const filler = !!(msg && msg.filler);
         let wrote = false;
         const writeOnce = () => { if (filler || wrote) return; wrote = true; try { writeBotSpoken(said.text); } catch (e) {} };
-        const go = () => audio.play().then(() => { if (!filler && !wrote) { wrote = true; try { writeBotSpoken(said.text); } catch (e) {} } return said; });
+        const go = () => audio.play().then(() => { if (!filler && !wrote) { wrote = true; botSpeechWords = botSpeechPace(audio, said.text); } return said; });
         const played = go().catch(() => ctx.resume().then(go)).catch(() => { writeOnce(); return said; });
         const late = new Promise((resolve) => setTimeout(() => { writeOnce(); resolve(said); }, 1500));
         return Promise.race([played, late]);
+      }
+      // THE WORDS OF A PLAYING LINE, AS THEY SOUND: the agent's say() rule (js/meet-agent.js) on the session frame's audio
+      // element. Every AGENT_WORDS_CUT_MS of the line that has played is written with its share of the words (wordsIn), the
+      // rest when it ends; a stop writes the share that played. So a long reply reaches the room while it speaks, and every
+      // stretch of the bot's voice has its own line in time (the cover rule on every listener: no ear line on top).
+      function botSpeechPace(audio, text) {
+        const cut = __G.timings.AGENT_WORDS_CUT_MS / 1000, t0 = Date.now() - Math.round((audio.currentTime || 0) * 1000);
+        const share = (GifOS.meetAgent && GifOS.meetAgent.wordsIn) || ((x, a) => (a === 0 ? x : ''));
+        let done = 0, over = false;
+        const upTo = (t, end) => {
+          const dur = audio.duration;
+          if (over || !(dur > 0)) { if (end && !over && !(dur > 0)) { over = true; try { writeBotSpoken(text, t0); } catch (e) {} } return; }
+          const to = end ? Math.min(dur, t) : t;
+          if (!end && to - done < cut) return;
+          const w = share(text, done / dur, end && to >= dur - 1e-3 ? 1 : to / dur);
+          const at = t0 + Math.round(done * 1000);
+          done = to; if (end) over = true;
+          if (w) { try { writeBotSpoken(w, at); } catch (e) {} }
+        };
+        const tick = () => upTo(audio.currentTime, false);
+        const ended = () => upTo(audio.duration, true);
+        audio.addEventListener('timeupdate', tick);
+        audio.addEventListener('ended', ended);
+        return { stop: () => { audio.removeEventListener('timeupdate', tick); audio.removeEventListener('ended', ended); upTo(audio.currentTime, true); } };
       }
       // The thought bubble on the bot's tile rides its status, so every
       // device draws it. The next spoken line ends it, and a driver that

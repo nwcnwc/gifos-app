@@ -7506,7 +7506,7 @@
       const now = Date.now();
       if (typeof __C.statusOf === 'undefined' || typeof __C.peers === 'undefined' || typeof __C.capCover !== 'function') return false;
       for (const [pid, st] of __C.statusOf) {
-        if (!st || (typeof __C.myId !== 'undefined' && pid === __C.myId) || st.muted || st.bot || queued.indexOf(pid) >= 0) continue;
+        if (!st || (typeof __C.myId !== 'undefined' && pid === __C.myId) || st.muted || queued.indexOf(pid) >= 0) continue;
         if (now - (st.rx || st.at || 0) > 15000) continue;
         const p = __C.peers.get(pid);
         if (p && p.connected && (0, /*()*/__C.wspSource)(pid)) continue;
@@ -8152,7 +8152,9 @@
         const consider = (pid) => {
           if (!pid || (typeof __C.myId !== 'undefined' && pid === __C.myId) || queued.indexOf(pid) >= 0) return;
           const st = __C.statusOf.get(pid) || {};
-          if (st.muted || st.bot || ((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on)) return;
+          // A bot is a voice like a person's (bots are people on stage): its own words cover it while they arrive (the
+          // cover rule), and a bot that says nothing in words (speech-to-speech, a phone bridge) is written by these ears.
+          if (st.muted || ((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on)) return;
           // The on-device ears leave a voice its own page captions (cap 1) to that page, except a voice whose own
           // captions this page distrusts, or that its user put on this device's ears: those
           // are heard full time, so the page shows what was really said and sees

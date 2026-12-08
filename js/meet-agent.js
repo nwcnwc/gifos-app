@@ -46,6 +46,19 @@
     return st === 'trusted' ? 'trusted' : 'unchecked';
   }
 
+  // THE WORDS OF A SPAN OF ONE VOICE. A voice that hands its words for a whole piece of audio (say(): one WAV and its
+  // text; a streamed chunk and its words) does not say where each word falls inside it: a word is placed by its share of
+  // the text, as speech runs at an even pace. -> the words that start in [from, to) of the piece (fractions 0..1), whole
+  // words only, so consecutive spans hold every word once.
+  function wordsIn(text, from, to) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    const out = [], re = /\S+/g;
+    let m;
+    while ((m = re.exec(t))) { const at = m.index / t.length; if (at >= from && (at < to || to >= 1)) out.push(m[0]); }
+    return out.join(' ');
+  }
+
   // Is a line addressed to this agent? Its name (the part before any "(owner's ...)"),
   // an @mention, a reply to one of my chat lines, or the room's wake words.
   const WAKE_RE = /^(?:hey |ok |hi |hello )?(?:bot|bart|bott|bots|assistant)\b/i;
@@ -262,9 +275,13 @@
     }
     function voiceStop(why) {
       if (!voice) { wordsWrite(); return; }
-      // What has sounded stays said: a chunk already started keeps its words; one that never started drops them.
+      // What has sounded stays said: a chunk already started keeps the share of its words that has played (wordsIn);
+      // one that never started drops them.
       const now = voice.ctx.currentTime;
-      for (const s of Array.from(voice.sources)) { if (s.words && s.startAt <= now) wordsJoin(s.words, s.startWall); s.words = ''; }
+      for (const s of Array.from(voice.sources)) {
+        if (s.words && s.startAt <= now) wordsJoin(wordsIn(s.words, 0, s.buffer.duration > 0 ? (now - s.startAt) / s.buffer.duration : 1), s.startWall);
+        s.words = '';
+      }
       wordsWrite();
       for (const s of Array.from(voice.sources)) { try { s.stop(); } catch (e) {} }
       voice.sources.clear();
@@ -281,12 +298,13 @@
     // off before it started takes its words with it. Words with no audio of their own (a model's transcript that comes
     // after its audio) join at once and are written after the same tail. The Core cuts a long line into caption lines.
     function wordsOf(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
-    function wordsJoin(text, at) {
+    function wordsJoin(text, at, end) {   // end: when the chunk that said them stopped sounding (wall clock)
       const t = wordsOf(text);
       if (!t) return;
       if (streamed.text && at - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();
       if (!streamed.text) streamed.at = at;
       streamed.text = streamed.text ? streamed.text + ' ' + t : t;
+      if (end - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();   // the line has run its length: written as it sounds
     }
     function wordsLate(text) {
       if (!wordsOf(text)) return;
@@ -312,11 +330,17 @@
       v.sources.add(src);
       src.onended = () => {
         v.sources.delete(src);
-        if (src.words) { wordsJoin(src.words, src.startWall); src.words = ''; }
+        if (src.words) { wordsJoin(src.words, src.startWall, src.startWall + Math.round(buf.duration * 1000)); src.words = ''; }
         if (!v.sources.size) voiceIdleSoon();
       };
       voiceLive();
       src.start(at);
+    }
+    function slice(ctx, buf, from, to) {   // seconds of an AudioBuffer as a buffer of its own
+      const rate = buf.sampleRate || ctx.sampleRate, a = Math.round(from * rate), b = Math.round(to * rate), chs = buf.numberOfChannels || 1;
+      const out = ctx.createBuffer(chs, Math.max(1, b - a), rate);
+      for (let c = 0; c < chs; c++) out.getChannelData(c).set(buf.getChannelData(c).subarray(a, b));
+      return out;
     }
     function hostVoiceGate() {
       if (host.hostMuted()) return fail('The host has muted you, so the agent cannot speak.');
@@ -340,9 +364,14 @@
       const id = 'say' + (++portSeq);
       v.sayId = id;
       v.interrupt = a.interrupt === 'never' ? 'never' : 'stop';
-      playBuffer(buf);
-      // The room's transcript gets the agent's words from the text: no speech-to-text of its own voice.
-      try { host.writeSpoken(text); } catch (e) {}
+      // The room's transcript gets the agent's words from the text (no speech-to-text of its own voice), written as the
+      // audio sounds, like a streamed voice's: the WAV plays as pieces of AGENT_WORDS_CUT_MS, each with its share of the
+      // text, so a long say() reaches the room line by line while it speaks, and a stop keeps only what was said.
+      const cut = T.AGENT_WORDS_CUT_MS / 1000, n = Math.max(1, Math.ceil(buf.duration / cut - 1e-9));
+      for (let k = 0; k < n; k++) {
+        const from = k * cut, to = Math.min(buf.duration, (k + 1) * cut);
+        playBuffer(n === 1 ? buf : slice(v.ctx, buf, from, to), wordsIn(text, from / buf.duration, k === n - 1 ? 1 : to / buf.duration));
+      }
       return ok({ id: id, ms: Math.round(buf.duration * 1000) });
     }
 
@@ -746,5 +775,5 @@
     if (hand) { const up = !!(st.me && st.me.hand); const t = up ? words('botLowerHand', 'Lower hand') : words('botRaiseHand', 'Raise hand'); if (hand.textContent !== t) hand.textContent = t; hand.setAttribute('aria-pressed', up ? 'true' : 'false'); }
   }
 
-  GifOS.meetAgent = { VERSION: VERSION, make: make, lineTrust: lineTrust, toMe: toMe, normLine: normLine, wantsPark: wantsPark, notesRule: notesRule, postMessageBridge: postMessageBridge, renderBotView: renderBotView, shortName: shortName };
+  GifOS.meetAgent = { VERSION: VERSION, make: make, wordsIn: wordsIn, lineTrust: lineTrust, toMe: toMe, normLine: normLine, wantsPark: wantsPark, notesRule: notesRule, postMessageBridge: postMessageBridge, renderBotView: renderBotView, shortName: shortName };
 })(typeof window !== 'undefined' ? window : globalThis);
