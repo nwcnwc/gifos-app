@@ -551,8 +551,8 @@
   async function bridgeSigner(request, opts) {
     opts = opts || {};
     const ROOT = 'gifos.bodycam.root', SIGN = 'gifos.bodycam.sign';
-    const make = async (name) => { const r = await request('key.make', { name, challenge: opts.challenge || '' }); if (!r || !r.pub) throw new Error('key.make ' + name + ': ' + (r && r.err || 'no key')); return r; };
-    const signWith = (name) => async (bytes) => { const r = await request('key.sign', { name, data: b64(bytes) }); if (!r || !r.sig) throw new Error('key.sign ' + name + ': ' + (r && r.err || 'no signature')); return unb64(r.sig); };
+    const make = async (name) => { const r = await request('key.make', { name, challenge: opts.challenge || '' }); if (!r || !r.pub) throw new Error('key.make ' + name + ': ' + (r && (r.error || r.err) || 'no key')); return r; };
+    const signWith = (name) => async (bytes) => { const r = await request('key.sign', { name, data: b64(bytes) }); if (!r || !r.sig) throw new Error('key.sign ' + name + ': ' + (r && (r.error || r.err) || 'no signature')); return unb64(r.sig); };
     const rootK = await make(ROOT), signK = await make(SIGN);
     let held = await request('key.cert', { name: SIGN });
     let certs = held && Array.isArray(held.certs) && held.certs.length ? held.certs.map(unb64) : null;
@@ -591,8 +591,14 @@
     await idb('readwrite', (st) => st.put({ root: s.keys.root, sign: s.keys.sign, certs: s.certs }, IDB.id));
     return s;
   }
+  // In the GifOS app the shell's hardware key signs (StrongBox / TEE on Android, Secure Enclave on iPhone: info().keys);
+  // a shell that cannot make one leaves the browser key in its place (the key store in every manifest says which).
+  function shellKeys() {
+    try { const N = root.GifosNative; return N && typeof N.request === 'function' && N.info && N.info().keys ? (c, a) => N.request(c, a) : null; } catch (e) { return null; }
+  }
   function signer() {
-    if (!deviceSigner) deviceSigner = makeDeviceSigner().catch((e) => { deviceSigner = null; throw e; });
+    const req = shellKeys();
+    if (!deviceSigner) deviceSigner = (req ? bridgeSigner(req).catch(() => makeDeviceSigner()) : makeDeviceSigner()).catch((e) => { deviceSigner = null; throw e; });
     return deviceSigner;
   }
 
