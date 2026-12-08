@@ -4,6 +4,7 @@
  * Out-parameters: l31Pick returns the cell or null. The measurement counters (L31_DOOR ...) are levers of the
  * shared world (w.lv). ADMIT_SITE, the label a seat gives its own admit decision (forensics only), is
  * w.ADMIT_SITE. gate() is a thread-pool fence in the C++ and is nothing here.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

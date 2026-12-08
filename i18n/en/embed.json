@@ -64,6 +64,7 @@
   "embed.stagePic": "Stage picture",
   "embed.tapUnblur": "Tap to unblur",
   "embed.tapUnmute": "Tap to unmute",
+  "embed.tapUnmuteUnblur": "Tap to unmute and unblur",
   "embed.unblur": "Unblur",
   "embed.unmute": "Unmute",
   "embed.volume": "Volume",
@@ -78,5 +79,8 @@
   "embed.trShotOf": "{name}'s screen, {time}",
   "embed.trShotWho": "{name}'s screen",
   "embed.msgEnded": "This broadcast just ended.",
-  "embed.msgOffAir": "This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back."
+  "embed.msgOffAir": "This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.",
+  "embed.replay": "Replay 10 s",
+  "embed.replayLive": "Back to live",
+  "embed.replayIn": "Live in {n} s"
 }

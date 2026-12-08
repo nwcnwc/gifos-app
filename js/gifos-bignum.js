@@ -1,5 +1,6 @@
 /*
  * gifos-bignum.js — exact integer arithmetic for money, on every browser.
+ * Layer: Core (files.json "pay").
  *
  * Money amounts are decimal integer strings of base units (USDC has 6
  * decimals: $1 = "1000000"), and a few can be uint256 (an x402 quote, a

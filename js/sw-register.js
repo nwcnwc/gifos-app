@@ -1,5 +1,6 @@
 /*
  * sw-register.js — register the GifOS offline service worker (sw.js).
+ * Layer: Surfaces (files.json "chrome").
  *
  * With it installed, the whole desktop and every app already saved on this
  * device keep working with no network at all (airplane mode). Networked

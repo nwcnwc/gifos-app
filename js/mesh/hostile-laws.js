@@ -2,6 +2,7 @@
  * hostile-laws.js: L24 receive pacing and L26 frame checks (C++: mesh_seat.inc, l24Take and l26Check). Methods
  * only, added to the Seat. gate() is a thread-pool fence in the C++ and is nothing here; L24_DROP and
  * HM_BIG_TAKEN are counters of the shared world (w.lv).
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

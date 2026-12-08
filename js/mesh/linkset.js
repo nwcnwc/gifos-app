@@ -1,5 +1,6 @@
 /*
  * linkset.js: the link set: link roles, link peers, the keep list (the page contract) (C++: mesh_linkset.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

@@ -1,6 +1,7 @@
 /*
  * burst.js: L44 a burst's refused placement does not unseat a seated seeker, seat side (C++: mesh_burst.inc).
  * lv: the measurement counters, levers of the shared world.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

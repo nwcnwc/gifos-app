@@ -15,6 +15,7 @@
  *   the note        "keep your identity file", after the first private room and when the kept file falls behind
  *
  * Attaches to `GifOS.identityUI`.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

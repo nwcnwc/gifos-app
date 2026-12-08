@@ -18,6 +18,7 @@
  * part reads as a placeholder that accepts any use (property, call, iteration) and does nothing, until the media
  * port is narrowed. Every use of a stand-in is counted (meeting.standIns()), so a host can see what the core asked
  * of a part it did not get.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

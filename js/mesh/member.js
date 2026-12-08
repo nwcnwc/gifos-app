@@ -7,6 +7,7 @@
  * writes no per-seat tapes (frames.jsonl and hash.jsonl only). heardFab is the replay of that input,
  * the way absence() is the replay of a frozen gap. PROOF_IN("said") / PROOF_IN("unsaid") (M.7, the Fabric's
  * words) are the same: saidFab / unsaidFab replay them.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

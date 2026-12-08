@@ -4,16 +4,20 @@
  * js/meet-subs.js holds the subscription's logic (the ledger, credentials, rights, tickets, passes, capture, door
  * proofs) and has no screen. This file is what a person sees of it: the Subscription group in Settings, the plan
  * table, the "now" line in the status bar, the full-room, move, overflow and host cards, and the lobby's link to
- * /subscription. It reads the logic only through GifOS.meetSubs, registers itself there with attachView (so the logic
+ * /subscription. It reads the logic only through its purchase handle, registers itself there with attachView (so the logic
  * can ask a question or announce a change without knowing a page), and adds the card entry points other code calls
  * (askMove, showOverflowNote, paintNow, paintSettings, openSettings, openSubscribe, applySubSelection, showFull,
- * hideFull, fullWaiting, showHostPrompt, hostTurned) to the same GifOS.meetSubs object.
+ * hideFull, fullWaiting, showHostPrompt, hostTurned) to the purchase handle it takes from the Rights layer (GifOS.takePurchases:
+ * the one screen of the meeting page allowed to read what a person bought).
  * Loaded by every page that has a screen, right after js/meet-subs.js.
  */
 (function (root) {
   'use strict';
   const GifOS = (root.GifOS = root.GifOS || {});
-  const M = GifOS.meetSubs;
+  const M = GifOS.takePurchases ? GifOS.takePurchases('view') : null;
+  // The purchase handle is for this page's purchase screens only, which take it as their scripts run: once the page
+  // has loaded it is gone.
+  try { document.addEventListener('DOMContentLoaded', () => { delete GifOS.takePurchases; }, { once: true }); } catch (e) {}
   if (!M || !M.attachView) return;   // the logic did not load: nothing to draw
   const SUB = GifOS.sub;
   const NOPAGE = !!(GifOS.host && GifOS.host.page === false);

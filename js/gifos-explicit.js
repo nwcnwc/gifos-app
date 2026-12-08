@@ -1,4 +1,5 @@
 /*
+// Layer: Media plane.
  * gifos-explicit.js: the ON-DEVICE EXPLICIT-PICTURE CHECK, one module for every page that needs it (the gifos.tv
  * thumbnail, and the video blocker). Copyright (c) 2026 Crowd Concepts, Inc.
  *

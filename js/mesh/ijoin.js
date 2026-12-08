@@ -1,5 +1,6 @@
 /*
  * ijoin.js: L43 a seat sent deep in a room of at most C*C does not wait out the big room's window, seat side (C++: mesh_ijoin.inc). Methods only, added to the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

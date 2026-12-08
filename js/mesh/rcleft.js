@@ -1,5 +1,6 @@
 /*
  * rcleft.js: L2.11 the head's vouch, L7.10 and L7.11 re-asks (C++: mesh_rcleft.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

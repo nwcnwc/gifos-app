@@ -17,6 +17,7 @@
  * a different namespace; use GifOS.store.namespace(name) to open another one.
  *
  * Attaches to `GifOS.store`.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});

@@ -4,6 +4,7 @@
  * Two notes for the harness: islandStandM has no seat to read the world from, so it takes the calling seat's world
  * levers (ISLAND_MODE, NETGRP) as its third argument, as the C++ reads its globals; and `fabric::NETG.size()` (the number of
  * net groups, mesh_net.inc) comes from hooks.netgSize, which the net harness unit sets.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
