@@ -147,7 +147,7 @@
     let seq = 0, primed = false, tickT = null, active = false, lastSig = {}, joinedSent = false, leftSent = false;
     let notesSubscribed = false;
     let voice = null;             // { ctx, dest, track, sources:Set, sayId, interrupt, tailT, pcmAt, rate }
-    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsJoin)
+    let streamed = { text: '', at: 0, end: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsJoin)
     let portSeq = 0;
 
     function emit(type, data) {
@@ -279,7 +279,7 @@
       // one that never started drops them.
       const now = voice.ctx.currentTime;
       for (const s of Array.from(voice.sources)) {
-        if (s.words && s.startAt <= now) wordsJoin(wordsIn(s.words, 0, s.buffer.duration > 0 ? (now - s.startAt) / s.buffer.duration : 1), s.startWall);
+        if (s.words && s.startAt <= now) wordsJoin(wordsIn(s.words, 0, s.buffer.duration > 0 ? (now - s.startAt) / s.buffer.duration : 1), s.startWall, Date.now());
         s.words = '';
       }
       wordsWrite();
@@ -292,7 +292,9 @@
     }
     // THE WORDS OF A STREAMED VOICE. audio.out may hand the words its audio says (write(pcm, { text })): a streaming
     // text-to-speech or a speech-to-speech model knows them. A line is what has sounded: the words ride their own chunk
-    // of audio and join the line when that chunk has played, timed from when the line's first chunk sounded. The line is
+    // of audio and join the line when that chunk has played, spanning from when its first chunk sounded to when its last
+    // one ended (the line carries that span, as a person's caption line carries its clip's: listeners' caption trust
+    // compares what their ears heard in that span). The line is
     // written once its stretch of voice ends (the voice tail, a stop, a clear or a close), or once it has run
     // AGENT_WORDS_CUT_MS, as say() writes its text: the room never gets speech-to-text of a bot's own voice. A chunk cut
     // off before it started takes its words with it. Words with no audio of their own (a model's transcript that comes
@@ -304,6 +306,7 @@
       if (streamed.text && at - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();
       if (!streamed.text) streamed.at = at;
       streamed.text = streamed.text ? streamed.text + ' ' + t : t;
+      streamed.end = Math.max(streamed.end || 0, end || at);
       if (end - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();   // the line has run its length: written as it sounds
     }
     function wordsLate(text) {
@@ -314,8 +317,8 @@
     function wordsWrite() {
       clearTimeout(wordsT); wordsT = null;
       const w = streamed;
-      streamed = { text: '', at: 0 };
-      if (w.text) { try { host.writeSpoken(w.text, w.at); } catch (e) {} }
+      streamed = { text: '', at: 0, end: 0 };
+      if (w.text) { try { host.writeSpoken(w.text, w.at, w.end > w.at ? w.end : 0); } catch (e) {} }
     }
     function voiceClose() { voiceStop('closed'); if (voice) { try { voice.ctx.close(); } catch (e) {} } voice = null; }
     function bargeIn() { if (voice && voice.sayId && voice.interrupt === 'stop') voiceStop('interrupted'); }

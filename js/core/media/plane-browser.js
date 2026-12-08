@@ -7439,7 +7439,10 @@
       kinds: { own: 0, fill: 0, spot: 0, covered: 0, skipped: 0, ownMs: 0, fillMs: 0, spotMs: 0 } };
     // The trust spot check of a covered voice: clips taken while its own captions are not yet judged (CC_SPOT_CLIPS at
     // most), again after it changes language. pid -> { n, lang }
-    const wspSpot = new Map();
+    // wspGone: pid -> a capture that stopped (the voice went quiet behind its mute, as a bot does after each stretch it
+    // speaks, or left the ears' set) while clips of it still wait for the voice's own line; those clips are judged as if
+    // it ran (wspHeldTick), and it is let go once they are.
+    const wspSpot = new Map(), wspGone = new Map();
     // A loopback http(s) address names a server on this device; anything else is ''.
     function wspLocalUrl(raw) {
       let u; try { u = new URL(String(raw || '')); } catch (e) { return ''; }
@@ -7691,7 +7694,8 @@
     // later clip of that voice.
     function wspHeldTick() {
       const now = Date.now(), wait = GifOS.timings.CC_COVER_WAIT_MS, longest = GifOS.timings.WSP_MAX_S * 1000;
-      for (const [id, w] of wspCaps) {
+      for (const [id, w] of Array.from(wspCaps).concat(Array.from(wspGone))) {
+        if (wspGone.get(id) === w && (!w.held || !w.held.length)) { wspGone.delete(id); continue; }
         if (!w.held || !w.held.length) continue;
         while (w.held.length) {
           const h = w.held[0];
@@ -7716,6 +7720,10 @@
     }
     function wspStop(id) {
       const w = wspCaps.get(id); if (!w) return;
+      // What was said stays heard: the utterance in progress is cut here, and clips still waiting for the voice's own
+      // line outlive the capture (a stop is never a reason to lose words; missing is the worst caption failure).
+      if (w.utt) { const done = w.utt, at = w.uttStart; w.utt = null; if ((Date.now() - at) / 1000 >= WSP_MIN_S) wspCut(w, done, at); }
+      if (w.held && w.held.length && id !== 'me' && id !== 'fold') { const was = wspGone.get(id); if (was && was.held) w.held = was.held.concat(w.held); wspGone.set(id, w); }
       wspCaps.delete(id); if (id === 'me') wsp = null;
       (0, /*()*/__V.paintWspChip)();
       if (w.node) {
@@ -7735,7 +7743,7 @@
       wspSync();
     }
     function startWhisper() { return !wspPaused && wspStart('me'); }
-    function stopWhisper() { for (const id of Array.from(wspCaps.keys())) wspStop(id); wspQ.items.length = 0; }
+    function stopWhisper() { for (const id of Array.from(wspCaps.keys())) wspStop(id); wspGone.clear(); wspQ.items.length = 0; }
     // How much VOICE a clip holds: 20 ms frames at speech level (an RMS above
     // WSP_VOICE_RMS on the 16 kHz samples). Whisper asked about a clip with no
     // voice in it invents words ("Amen.", "Thank you."); the clip's own
@@ -7904,7 +7912,8 @@
       if (wspQ.busy || !wspQ.items.length) return;
       const job = typeof wspPick === 'function' ? wspPick() : wspQ.items.shift();
       if (!job) return;   // the fill-in lane rests; its timer drains again
-      if (!wspCaps.has(job.id)) { wspDrain(); return; } // its voice left while it waited
+      // its voice left while it waited (a voice still in the room that went quiet behind its mute keeps what it said)
+      if (!wspCaps.has(job.id) && (job.id === 'me' || job.id === 'fold' || !(__C.peers.has(job.id) || job.stage))) { wspDrain(); return; }
       wspQ.busy = true;
       const pcm = wspPcm16k(job.chunks, job.rate);
       job.voiced = wspVoiceFrames(pcm, 16000);
@@ -8071,7 +8080,7 @@
         // Words answered for a clip that held no voice are Whisper's own: dropped
         // by the audio, never by what the words are (a real "Thank you." stays).
         if (text && (job.voiced || 0) < WSP_VOICE_FRAMES) { if (__C.clog) (0, /*()*/__C.clog)('wsp hallucination', job.id, job.voiced, text.slice(0, 30)); text = ''; }
-        if (text && wspCaps.has(job.id)) {
+        if (text && (wspCaps.has(job.id) || (job.id !== 'me' && job.id !== 'fold' && (__C.peers.has(job.id) || job.stage)))) {
           // ld only when Whisper was asked to FIND the language: told a
           // language, it echoes it back, and told the wrong one for the
           // audio it writes a translation; neither is a detection.
@@ -8221,7 +8230,7 @@
       if (ccMix.dest) { ccMixSync(); if (!ccMix.ins.size) syncSpeech(); return; }
       if ((0, /*()*/__C.trWrites)() && !(ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) && !(speech && speech.input) && ccEarMayRun() && ccMixVoices().size) syncSpeech();
     }
-    setInterval(() => { trEnSync(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || ccEngine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); (0, /*()*/__V.paintTxMark)(); if (__C.capTrust) { __C.capTrust.tick(); (0, /*()*/__V.capCardRefresh)(); } }, 2000);
+    setInterval(() => { trEnSync(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid) || wspGone.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((ccEngine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || ccEngine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); (0, /*()*/__V.paintTxMark)(); if (__C.capTrust) { __C.capTrust.tick(); (0, /*()*/__V.capCardRefresh)(); } }, 2000);
     // ONE TAP TO INSTALL. The provider is a signed 13 MB GIF on this very site:
     // GifOS.providers.install downloads, checks the catalog hash and the
     // gifos.app signature, files it into the Providers folder and we assign it

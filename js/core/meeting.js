@@ -22732,16 +22732,19 @@
     // What the bot SAYS is written down by the bot, from the words it was
     // handed: its microphone is never captioned (above), so this is the only
     // way the room's transcript holds the bot's side. One line per reply, to
-    // the whole room. Lines over a caption's TR_TEXT_MAX characters are cut at a space.
-    function writeBotSpoken(text, from) { // from: when the voice that says it began (a streamed voice), else now
+    // the whole room. Lines over a caption's TR_TEXT_MAX characters are cut at a space. A line carries the span its voice
+    // took (end), as a person's caption line carries its clip's, so listeners' caption trust compares their ears over it;
+    // a cut line's pieces share that span by their share of the words.
+    function writeBotSpoken(text, from, end) { // from: when the voice that says it began (a streamed voice), else now; end: when it stopped
       let rest = String(text || '').replace(/\s+/g, ' ').trim();
       if (!rest || !myStatus.bot) return;
-      const now = Date.now(), at = from > 0 && from <= now ? from : now;
-      for (let i = 0; rest; i++) {
+      const now = Date.now(), at = from > 0 && from <= now ? from : now, span = end > at ? Math.min(end, now) - at : 0, len = rest.length;
+      for (let i = 0, done = 0; rest; i++) {
         let cut = rest.length <= TR_TEXT_MAX ? rest.length : rest.lastIndexOf(' ', TR_TEXT_MAX);
         if (cut <= 0) cut = TR_TEXT_MAX;
-        const m = { id: uid('t'), byId: myId, by: myName(), at: at + i, text: rest.slice(0, cut).trim(), w: myId, src: 'mic', lang: trLang() };
-        rest = rest.slice(cut).trim();
+        const m = { id: uid('t'), byId: myId, by: myName(), at: at + (span ? Math.round(span * done / len) : 0) + i, text: rest.slice(0, cut).trim(), w: myId, src: 'mic', lang: trLang() };
+        done += cut; rest = rest.slice(cut).trim();
+        if (span) m.end = rest ? at + Math.round(span * Math.min(1, done / len)) : at + span;
         if (takeTr(m)) sendAll({ k: 'tr', m });
       }
       (0, /*()*/__V.renderTranscript)();
@@ -25191,7 +25194,7 @@
           const w = share(text, done / dur, end && to >= dur - 1e-3 ? 1 : to / dur);
           const at = t0 + Math.round(done * 1000);
           done = to; if (end) over = true;
-          if (w) { try { writeBotSpoken(w, at); } catch (e) {} }
+          if (w) { try { writeBotSpoken(w, at, t0 + Math.round(to * 1000)); } catch (e) {} }
         };
         const tick = () => upTo(audio.currentTime, false);
         const ended = () => upTo(audio.duration, true);
@@ -26044,7 +26047,7 @@
         speaking: () => Array.from(speakingOf.entries()).map(([k, on]) => { const id = k === 'me' ? myId : k; return { id: id, on: !!on, level: on ? 1 : 0, bot: k === 'me' ? !!myStatus.bot : !!(statusOf.get(k) || {}).bot }; }),
         state: agentState, joined: () => !!mediaJoined,
         hostMuted: () => typeof amGloballyMuted === 'function' && amGloballyMuted(), camForcedOff: () => !!forcedCamOff('me'),
-        playVoice: agentVoice, writeSpoken: (text, from) => { rememberBotSpoken(text); writeBotSpoken(text, from); },
+        playVoice: agentVoice, writeSpoken: (text, from, end) => { rememberBotSpoken(text); writeBotSpoken(text, from, end); },
         audioTracks: agentAudioTracks, videoSource: agentVideoSource,
         // A frame that leaves through video.in is blurred as the page blurs that picture, and at Max until this page's check has
         // looked at the very element it is drawn from (fail closed: a port can open before the loop has seen its picture).
