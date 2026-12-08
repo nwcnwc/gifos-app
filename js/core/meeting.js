@@ -2595,6 +2595,7 @@
       e.n++; if (a !== b) { if (a) e.stOnly++; else e.oldOnly++; e.last = now; } e.row = r ? r.state : '-';
     }
     function stReadSample() { try { window.__stRead = window.__stRead || { by: {} }; Array.from(statusOf.keys()).forEach(stReadOne); } catch (e) {} }
+    const digStageEntry = (id) => { const d = digLists(); return d ? d.stage.find((e) => e.id === id) || null : null; };
     // ---- rows from COORDS (no more roster arithmetic, no deacons) ----------
     // My row is a fact of my SEAT: the occupants of (pc, r, 0..C-1). The old
     // computeRows derived rows from relay-roster join order with row 0 as the
@@ -2889,6 +2890,17 @@
     let stLast = { key: null, h: '' }, stFlood = { key: null, pc: null };
     const stHashOf = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
     const stContent = (pl) => { const o = Object.assign({}, pl, { s: Object.assign({}, pl.s) }); delete o.s.at; delete o.s.rx; return o; };
+    // My status as it is now: `at` moves only when its content changed since I last said it (ST.1).
+    function stCurrent() {
+      let payload = statusPayload();
+      const key = JSON.stringify(stContent(payload));
+      if (key !== stLast.key) {   // ST.1: the content changed, and only then does `at` move
+        myStatus.at = Math.max(Date.now(), (myStatus.at || 0) + 1);
+        payload = statusPayload();
+        stLast = { key, h: stHashOf(key) };
+      }
+      return payload;
+    }
     // The whole direct status to one channel (with my address statement), noted as that channel's last whole copy.
     function stWhole(p, payload, h) {
       const m = myIpAtt && typeof myIpAtt === 'object' ? Object.assign({}, payload, { ipa: myIpAtt, h }) : Object.assign({}, payload, { h });
@@ -2926,13 +2938,7 @@
       // Identity rides the SEALED status (and sealed offers/answers) — never a relay query param or the relay-authored roster.
       // MY ADDRESS GOES ONLY TO MY DIRECT LINKS. The direct copy carries my address, the relay's signed statement of it (on
       // every whole copy), and my network facts; the section's copy carries none of them (sectionBeat).
-      let payload = statusPayload();
-      const key = JSON.stringify(stContent(payload));
-      if (key !== stLast.key) {   // ST.1: the content changed, and only then does `at` move
-        myStatus.at = Math.max(Date.now(), (myStatus.at || 0) + 1);
-        payload = statusPayload();
-        stLast = { key, h: stHashOf(key) };
-      }
+      const payload = stCurrent();
       const h = stLast.h, now = Date.now();
       const scoped = digestMode();   // this page has a mesh node (the viewer beat and the admin beat below need one)
       // WHERE MY BEAT GOES DIRECT is the meeting's law, not this page's: meshNode.beatTargets (SUB.9.4, the Seat laws' beat
@@ -2969,8 +2975,8 @@
     function stSayNow() { if (stSayQ) return; stSayQ = true; Promise.resolve().then(() => { stSayQ = false; try { broadcastStatus(); } catch (e) {} }); }
     // A peer asked for my whole status (its held copy does not match my stub): it gets it at once, on our channel.
     function stAnswer(p) {
-      if (!p || !p.dc || p.dc.readyState !== 'open' || !stLast.key) return;
-      const payload = statusPayload(), m = stWhole(p, payload, stLast.h);
+      if (!p || !p.dc || p.dc.readyState !== 'open') return;
+      const payload = stCurrent(), m = stWhole(p, payload, stLast.h);
       if (meshNode && meshNode.stIsSection(p.id)) m.sh = meshNode.stHash();
       txStats.dcStatus++; txStats.dcStatusWhole = (txStats.dcStatusWhole || 0) + 1;
       dcSend(p, { k: 'sig', msg: m });
