@@ -110,7 +110,7 @@
         cap = { stream: s, video: v, audio: a };
         v.onended = function () { disarm('the browser stopped sharing this tab'); };
         holdWake();
-        if (sess.live && sess.proven) startPicture();
+        if (sess.live && sess.proven) { startPicture(); banner(true); send({ t: 'armed' }); }
         return true;
       });
     });

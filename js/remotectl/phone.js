@@ -92,6 +92,7 @@
       send(mediaMsg());
     } else if (m.t === 'no') { state = 'refused'; startCard(m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + home.name + '. Pair it again at the computer.', 'OK', function () {}); }
     else if (m.t === 'epoch') sender.setEpoch(m.epoch);
+    else if (m.t === 'armed') say('');
     else if (m.t === 'ack') { var l = sender.ack(m.seq); stats.acks++; if (l != null) { stats.lat.push(l); if (stats.lat.length > 500) stats.lat.shift(); } }
     else if (m.t === 'stale') { stats.stale++; sender.setEpoch(m.epoch); say('The screen changed: tap again.'); setTimeout(function () { say(''); }, T().BANNER_HOLD); }
     else if (m.t === 'ask') askLocal(m.what, m.facing);
