@@ -86,6 +86,7 @@
       P().sign(dev, home.room, m.n).then(function (sig) { var v = vp(); send({ t: 'proof', dev: dev.id, sig: sig, w: v.w, h: v.h }); });
     } else if (m.t === 'paired') { pairCode = ''; state = 'hello'; send({ t: 'hello', dev: dev.id }); }
     else if (m.t === 'ok') {
+      if (m.w && m.h) shape = { w: m.w, h: m.h };
       state = 'on'; sender.setEpoch(m.epoch); sender.reconnected();
       R.proven(pid);   // the seat that answered this phone's proof: its own home
       say(m.armed ? '' : home.name + ' is not recording its screen: sound, microphone and control only.');
@@ -101,10 +102,27 @@
     else if (m.t === 'refused') { stats.refused.push(m.what); say(m.what === 'page' ? 'That page is not available over Remote Control.' : m.what === 'pay' ? 'Payments are not available over Remote Control. Do this at your computer.' : m.what === 'identity' ? 'Your identity cannot be exported over Remote Control.' : 'Not available over Remote Control.'); setTimeout(function () { say(''); }, T().BANNER_HOLD); }
     else if (m.t === 'bye') { state = 'ended'; startCard('The session ended' + (m.why ? ': ' + m.why : '') + '.', 'Connect again', connectTap); }
   }
+  // THE HOME PICTURE among the video the home seat sends: the meeting may also send this seat packed pictures (every seat
+  // carries media). The session frame has this phone's own shape, so the picture is the track whose frames have the
+  // shape of this screen; each candidate is measured once on a detached video element.
+  var cands = new Map(), shape = { w: 0, h: 0 };
+  function pickPicture(list) {
+    var best = null, bestScore = Infinity, want = shape.w && shape.h ? shape.w / shape.h : root.innerWidth / Math.max(1, root.innerHeight);
+    list.forEach(function (tr) {
+      var el = cands.get(tr);
+      if (!el) { el = doc.createElement('video'); el.muted = true; el.playsInline = true; el.srcObject = new MediaStream([tr]); el.play().catch(function () {}); cands.set(tr, el); }
+      if (!el.videoWidth || !el.videoHeight) return;
+      var score = Math.abs(el.videoWidth / el.videoHeight - want);
+      if (score < bestScore) { bestScore = score; best = tr; }
+    });
+    cands.forEach(function (el, tr) { if (list.indexOf(tr) < 0) { el.srcObject = null; cands.delete(tr); } });
+    return best;
+  }
+  function pictureDebug() { var out = []; cands.forEach(function (el, tr) { out.push({ id: tr.id.slice(0, 8), w: el.videoWidth, h: el.videoHeight, shown: !!(video && video.srcObject && video.srcObject.getVideoTracks()[0] === tr) }); }); return out; }
   function showPicture() {
     if (!R || !homePid) return;
     var t = R.tracks(homePid);
-    var v = t.video[t.video.length - 1] || null;
+    var v = pickPicture(t.video);
     if (!video) { video = doc.createElement('video'); video.autoplay = true; video.playsInline = true; video.muted = true; $('stagefeed').appendChild(video); }
     var cur = video.srcObject && video.srcObject.getVideoTracks()[0];
     if (v && cur !== v) { video.srcObject = new MediaStream([v]); video.play().catch(function () {}); }
@@ -225,6 +243,6 @@
     setInterval(function () { if (sender) sender.flush(); }, T().RC_FLUSH_MS);   // moves held while the channel was busy go out once it drains
   }
 
-  GifOS.rcPhone = { wants: wants, boot: boot, attach: attach, stats: function () { return { state: state, acks: stats.acks, stale: stats.stale, lat: stats.lat.slice(), refused: stats.refused.slice(), epoch: sender ? sender.epoch() : 0, homePid: homePid }; } };
+  GifOS.rcPhone = { wants: wants, boot: boot, attach: attach, stats: function () { return { state: state, acks: stats.acks, stale: stats.stale, lat: stats.lat.slice(), refused: stats.refused.slice(), pictures: pictureDebug(), epoch: sender ? sender.epoch() : 0, homePid: homePid }; } };
   GifOS.rcEnd = wants() ? GifOS.rcPhone : GifOS.rcHome;
 })(typeof window !== 'undefined' ? window : globalThis);
