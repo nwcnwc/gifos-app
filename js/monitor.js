@@ -2,15 +2,27 @@
  * monitor.js — GifOS Monitor: one screen that keeps an eye on many cameras. Copyright (c) 2026 Crowd Concepts, Inc.
  * All rights reserved. Layer: Surfaces (monitor.html's own view; it reads the meeting only through window.gifosWatch).
  *
- * Every room on the wall is an ordinary meeting this device may join, and the Monitor is an ordinary seat in each: the
- * meeting page itself (meet.html#room=…&watch=1), in a frame of its own. That seat brings no camera and no microphone,
+ * Every room on the wall is an ordinary meeting this device may join, and the Monitor is an ordinary seat in each, in a
+ * frame of its own: the meeting with its audio-only view (run.html#room=…&watch=1), which draws no grid of tiles, only
+ * the one camera the Monitor opens, full size, through the meeting's own tile and blur. That seat brings no camera and no microphone,
  * parks every camera it has not opened and takes a small still every few seconds instead (js/meet-camwatch.js), so a
  * wall of rooms costs a few kB a second. Open a camera and its full video flows at once; close it and it parks again.
  *
- * What each camera decided on its own device (movement, a possible fall, no movement for a long time, no picture) rides
- * its status; the Monitor turns changes into alerts: a fall, no movement, no video, camera offline, recording started.
- * An alarm (a fall) opens that camera's full video until someone acknowledges it. Alerts sound here and show as a
- * notification when this device allows notifications; the Doorbell's "Ring me on this device" sits below the wall.
+ * What each camera decided on its own device (movement, no picture) rides its status, and so does its ALARM (a possible
+ * fall, no movement for a long time, a call for help): one word in the camera's own status, which every watcher reads.
+ * Acknowledge here is this seat's word to that camera (gifosWatch.ack); the camera then says who acknowledged it, and
+ * every wall, phone and the resident's own screen shows that from the camera's word. An alarm opens that camera's full
+ * video until it is acknowledged. Tiles with an alarm come first, then cameras offline.
+ * Alerts sound here and show as a notification (in the GifOS Monitor app, a native one). The Doorbell's "Ring me on this
+ * device" sits below the wall.
+ *
+ * CAMERA OFFLINE RINGS FROM THE WALL. A camera that is gone cannot ring anyone, and no server watches it: the wall is a
+ * ringer too. When a camera goes offline the wall rings the people who gave this device their Doorbell handle for that
+ * room, on the same schedule as an alarm (GifOS.bell.ladder), until the camera is back or someone acknowledges it here.
+ *
+ * The wall starts its rooms one per MON_JOIN_GAP_MS, so a wall of many rooms never knocks everywhere at once. A watcher's
+ * Record is written to this device's care audit log (record-remote) where care is on, and is offered only where this
+ * device's care role may record and the room allows recording.
  *
  * The rooms: the hosted rooms this device holds (My Room's list) and the rooms added here by link. One link adds a
  * whole set (monitor#add=<link>|<link>…), so an organisation installs its wall in one step.
@@ -36,18 +48,22 @@
       if (p.here && !c.here) { say(k, 'offline', 'warn'); continue; }
       if (!p.here && c.here) say(k, 'back', 'info');
       if (!c.here) continue;
-      if (c.ev && (!p.ev || c.ev.n !== p.ev.n || c.ev.at !== p.ev.at)) {
-        if (c.ev.k === 'fall') say(k, 'fall', 'alarm');
-        else if (c.ev.k === 'still') say(k, 'still', 'warn');
-      }
+      // The camera's alarm word: a new alarm (or one that went up again) is an alarm here; an acknowledgement is news.
+      const live = (a) => !!a && (a.s === 'ask' || a.s === 'up');
+      if (live(c.alarm) && (!live(p.alarm) || p.alarm.id !== c.alarm.id)) say(k, WORDS[c.alarm.k] ? c.alarm.k : 'fall', 'alarm');
+      if (c.alarm && c.alarm.s === 'ack' && !(p.alarm && p.alarm.s === 'ack' && p.alarm.id === c.alarm.id)) say(k, 'ack', 'info');
       const noVid = (x) => !!x && x.here && (!x.camera || x.dark || (x.cam && x.parked && x.thumbAt && now - x.thumbAt > stale));
       if (noVid(c) && !noVid(p)) say(k, 'novideo', 'warn');
       if (c.rec && !p.rec) say(k, 'rec', 'info');
     }
     return out;
   }
-  const WORDS = { fall: 'Possible fall', still: 'No movement for a long time', novideo: 'No video', offline: 'Camera offline', rec: 'Recording started', back: 'Camera back online' };
-  GifOS.monitorRules = { alertsFor, tileKey, WORDS };
+  const WORDS = { fall: 'Possible fall', still: 'No movement for a long time', help: 'Call for help', ack: 'Acknowledged', novideo: 'No video', offline: 'Camera offline', rec: 'Recording started', back: 'Camera back online' };
+  // The wall's order: alarms first, then cameras offline, then the rest (each kept in the order it first appeared).
+  const rank = (t) => (t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm ? 0 : !t.here ? 1 : 2;
+  // Which rooms may start their frame now: one per MON_JOIN_GAP_MS (the join stagger).
+  const joinDue = (lastAt, now, T) => now - (lastAt || 0) >= ((T && T.MON_JOIN_GAP_MS) || 0);
+  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue };
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
@@ -83,24 +99,30 @@
 
   // ---- one frame per room ----------------------------------------------------------------------------------------
   const frames = new Map();   // roomKey -> { r, el, api() }
+  let joinAt = 0;   // when the last frame started (MON_JOIN_GAP_MS)
   const passOn = () => { const h = root.location.hash || ''; const q = root.location.search || ''; const dbg = /[#&?]DEBUG=on/.test(h + q) ? '&DEBUG=on' : ''; const rl = /[#&?]relay=([^&]+)/.exec(h + q); return dbg + (rl ? '&relay=' + rl[1] : ''); };
   function frameFor(r) {
     const k = roomKeyOf(r);
     let f = frames.get(k);
     if (f) return f;
+    const now = Date.now();
+    if (!joinDue(joinAt, now, T())) return null;
+    joinAt = now;
     const el = doc.createElement('iframe');
     el.className = 'mon-frame';
     el.title = 'Room ' + r.room;
     el.setAttribute('allow', 'microphone; autoplay; fullscreen');
-    el.src = 'meet.html#' + L().hash({ room: r.room, v: r.v || undefined }) + '&watch=1' + passOn();
+    el.src = 'run.html#' + L().hash({ room: r.room, v: r.v || undefined }) + '&watch=1' + passOn();
     doc.getElementById('frames').appendChild(el);
-    f = { r, k, el, api: () => { try { return el.contentWindow && el.contentWindow.gifosWatch; } catch (e) { return null; } } };
+    // win(): the room's page (same origin): this device's own seat there, with its care rules and audit log
+    f = { r, k, el, at: now, win: () => { try { return el.contentWindow || null; } catch (e) { return null; } }, api: () => { try { return el.contentWindow && el.contentWindow.gifosWatch; } catch (e) { return null; } } };
     frames.set(k, f);
     return f;
   }
 
   // ---- state, alerts, tiles --------------------------------------------------------------------------------------
-  let last = new Map(), open = null, alarms = new Map(), log = [];
+  let last = new Map(), open = null, log = [];
+  const offl = new Map();   // tile key -> { id, s, st (the ladder's state), label, room, v }: a camera offline that this wall rings for
   root.__monitorAlerts = log;   // what this page raised (time, tile, kind): read by tests and the debug export
   function readAll() {
     const cur = new Map();
@@ -108,14 +130,16 @@
       const a = f.api(); const s = a && a.state ? a.state() : null;
       if (!s) continue;
       for (const p of s.people) {
-        if (p.bot && !p.cam) continue;
         const k = tileKey(f.k, p.name);
-        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, ev: p.ev, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
+        if (!p.cam && !last.has(k)) continue;   // a tile is a camera (a seat in camera mode); one whose picture went off stays
+        const was = last.get(k);
+        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
       }
       f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere;
     }
     // a camera that was here and is gone stays on the wall, offline
     for (const [k, p] of last) if (!cur.has(k)) cur.set(k, Object.assign({}, p, { here: false, thumbAt: p.thumbAt }));
+    for (const [k, t] of cur) t.offAlarm = offl.has(k) && offl.get(k).s === 'up';
     return cur;
   }
   function beep(level) {
@@ -127,8 +151,20 @@
       o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (level === 'alarm' ? 0.6 : 0.2));
     } catch (e) {}
   }
+  // In the GifOS Monitor app the WebView has no web notifications: the app shows a native one (one per tile, updated).
+  const native = () => { try { return root.GifosNative && typeof root.GifosNative.request === 'function' ? root.GifosNative : null; } catch (e) { return null; } };
   function notify(a, t) {
-    try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(WORDS[a.kind] + ': ' + t.name, { body: 'Room ' + t.f.r.room, tag: a.key + a.kind }); } catch (e) {}
+    const title = WORDS[a.kind] + ': ' + labelOf(t), body = new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const N = native();
+    if (N) { N.request('monitor.alert', { tag: 'mon-' + t.k, title, body, level: a.level }).catch(() => {}); return; }
+    try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(title, { body, tag: 'mon-' + t.k }); } catch (e) {}
+  }
+  function unnotify(t) { const N = native(); if (N) N.request('monitor.clear', { tag: 'mon-' + t.k }).catch(() => {}); }
+  // A tile is named by its room (a place), never by a person: the camera's seat name only tells two cameras of one room apart.
+  function labelOf(t) {
+    let n = 0; for (const x of last.values()) if (x.f === t.f) n++;
+    const room = t.f.r.label || t.f.r.room;
+    return n > 1 && t.name ? room + ' · ' + t.name : room;
   }
   function raise(alerts, cur) {
     for (const a of alerts) {
@@ -137,8 +173,39 @@
       if (log.length > 500) log.shift();
       if (a.level !== 'info') beep(a.level);
       if (a.level !== 'info') notify(a, t);
-      if (a.level === 'alarm') { alarms.set(a.key, a); const api = t.f.api(); if (api && t.id) api.open(t.id, true); }   // an alarm shows full video until acknowledged
+      else if (a.kind === 'ack' || a.kind === 'back') unnotify(t);
+      if (a.level === 'alarm') { const api = t.f.api(); if (api && t.id) api.open(t.id, true); }   // an alarm shows full video until acknowledged
+      if (a.kind === 'offline' && t.wasCam) offl.set(a.key, { id: a.at, s: 'up', st: {}, room: t.f.r.room, v: t.f.r.v, label: labelOf(t) });
+      if (a.kind === 'back' && offl.has(a.key)) offl.get(a.key).s = 'ack', offl.get(a.key).by = WORDS.back;
     }
+  }
+  // An acknowledged (or ended) alarm parks that camera's video again unless it is the one open full size.
+  function settle(prev, cur) {
+    const live = (a) => !!a && (a.s === 'ask' || a.s === 'up');
+    for (const [k, t] of cur) {
+      const p = prev.get(k);
+      if (p && live(p.alarm) && !live(t.alarm) && !(open && open.k === k)) { const api = t.f.api(); if (api && t.id) api.open(t.id, false); }
+    }
+  }
+  // THE WALL RINGS FOR A CAMERA OFFLINE (no server watches cameras): the alarm schedule, with this device's handles.
+  let ringing = false;
+  async function ringOffline() {
+    const B = GifOS.bell; if (ringing || !B || !B.ladder || !B.pressAll) return;
+    ringing = true;
+    try {
+      const now = Date.now();
+      for (const [k, o] of offl) {
+        const step = B.ladder({ id: o.id, s: o.s }, o.st, now, T());
+        if (!step) { if (o.s !== 'up') offl.delete(k); continue; }
+        o.st = step.st;
+        for (const tier of step.tiers) {
+          const r = await B.pressAll(o.room, o.v, { n: o.label, a: step.ack ? 'ack' : 'offline', id: o.id, by: step.ack ? o.by : undefined }, B.alarmCall(o.id, step.round) + (step.ack ? 'a' : ''), tier).catch(() => null);
+          log.push({ at: now, key: k, name: o.label, room: o.room, kind: step.ack ? 'ring-end' : 'ring', level: 'info', tier, round: step.round, sent: r ? r.sent : 0 });
+          if (log.length > 500) log.shift();
+        }
+        if (step.ack) offl.delete(k);
+      }
+    } finally { ringing = false; }
   }
   function ago(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
 
@@ -177,16 +244,22 @@
     const now = Date.now();
     for (const t of cur.values()) {
       const el = tileEl(t);
-      el.querySelector('.nm').textContent = t.name || 'Camera';
-      el.querySelector('.rm').textContent = t.f.r.room;
+      el.querySelector('.nm').textContent = labelOf(t);
+      el.querySelector('.rm').textContent = '';
       const st = !t.here ? 'Offline' : !t.camera ? 'Camera off' : t.dark ? 'No picture' : t.moved ? 'Moved ' + ago(now - t.moved) : 'Online';
       el.querySelector('.st').textContent = st;
       el.dataset.state = !t.here ? 'offline' : (!t.camera || t.dark) ? 'novideo' : 'online';
       el.querySelector('.rec').hidden = !t.rec;
-      const al = alarms.get(t.k);
-      el.classList.toggle('alarming', !!al);
-      const ab = el.querySelector('.alarm'); ab.hidden = !al; if (al) ab.textContent = WORDS[al.kind];
-      el.querySelector('[data-act="ack"]').hidden = !al;
+      const al = t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up') ? t.alarm : null, off = offl.get(t.k);
+      const acked = t.alarm && t.alarm.s === 'ack' ? t.alarm : null;
+      el.classList.toggle('alarming', !!al || !!t.offAlarm);
+      const ab = el.querySelector('.alarm');
+      ab.hidden = !al && !acked && !t.offAlarm;
+      ab.textContent = al ? WORDS[al.k] || WORDS.fall : t.offAlarm ? WORDS.offline : acked ? 'Acknowledged' + (acked.by ? ' by ' + acked.by : '') + (acked.byAt ? ' ' + new Date(acked.byAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '') : '';
+      ab.dataset.state = al ? al.s : t.offAlarm ? 'offline' : acked ? 'ack' : '';
+      el.querySelector('[data-act="ack"]').hidden = !al && !(off && off.s === 'up');
+      el.style.order = String(rank(t));
+      el.querySelector('[data-act="rec"]').hidden = !mayRecord(t);
       el.querySelector('[data-act="talk"]').classList.toggle('on', !!t.f.mic);
       el.querySelector('[data-act="talk"]').textContent = t.f.mic ? 'Stop talking' : 'Talk';
       el.querySelector('[data-act="rec"]').textContent = t.f.rec ? 'Stop recording' : 'Record';
@@ -202,8 +275,30 @@
     const api = t.f.api(); if (!api) return;
     if (what === 'open') showFull(t);
     else if (what === 'talk') { api.mic(!t.f.mic); }
-    else if (what === 'rec') { Promise.resolve(api.record(!t.f.rec)).then((r) => { if (r && !r.ok) say(r.error); }); }
-    else if (what === 'ack') { alarms.delete(key); if (!(open && open.k === key) && t.id) api.open(t.id, false); }
+    else if (what === 'rec') {
+      if (!mayRecord(t)) return;
+      const on = !t.f.rec;
+      Promise.resolve(api.record(on)).then((r) => { if (r && !r.ok) say(r.error); else audit(t, 'record-remote', { camera: t.id || '', on }); });
+    }
+    else if (what === 'ack') {
+      const o = offl.get(key);
+      if (o && o.s === 'up') { o.s = 'ack'; o.by = myName(t); return; }   // the wall's own alarm (camera offline): acknowledged here
+      if (t.alarm && t.id && typeof api.ack === 'function') { const r = api.ack(t.id); if (r && r.ok === false) say(r.error); }   // the camera's alarm: my word to the camera
+    }
+  }
+  const sub = (f) => { const w = f.win(); return w && w.GifOS ? w.GifOS : null; };
+  function myName(t) { const G = sub(t.f); try { return (G && G.care && G.care.myName && G.care.myName()) || root.localStorage.getItem('gifos_name') || ''; } catch (e) { return ''; } }
+  // Record is offered where this device's care role may record (always, off care) and the room allows recording.
+  function mayRecord(t) {
+    const G = sub(t.f); if (!G) return true;
+    try { if (G.monitorRoomNoRecord) return false; if (G.care && G.care.on && G.care.on() && !G.care.may('record')) return false; } catch (e) {}
+    return true;
+  }
+  // The care audit log of this device (the room's page holds it, with the meeting's hash as join writes it).
+  function audit(t, kind, f) {
+    const G = sub(t.f); if (!G || !G.careAudit || !G.careAudit.alarm) return;
+    const tag = G.sub && G.sub.meetingTag ? G.sub.meetingTag(t.f.r.room).catch(() => null) : Promise.resolve(null);
+    tag.then((room) => { try { G.careAudit.alarm(kind, Object.assign({ room: room || null }, f)); } catch (e) {} });
   }
   function say(s) { const n = doc.getElementById('note'); n.textContent = s || ''; n.hidden = !s; }
   // FULL VIEW: the room's own meeting page, large; its camera unparked. Close parks it again and quiets the room.
@@ -220,11 +315,11 @@
   function closeFull() {
     if (!open) return;
     const t = open, api = t.f.api(); open = null;
-    if (api) { if (t.id && !alarms.has(t.k)) api.open(t.id, false); api.listen(false); }
+    if (api) { if (t.id && !(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up'))) api.open(t.id, false); api.listen(false); }
     t.f.el.classList.remove('full'); doc.body.classList.remove('full-on');
     doc.getElementById('full-bar').hidden = true;
   }
-  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: alarms.has(t.k) })) };
+  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined })) };
 
   function tick() {
     for (const r of rooms()) frameFor(r);
@@ -232,9 +327,14 @@
     for (const f of frames.values()) { const a = f.api(); if (a && !f.quiet) { a.listen(false); f.quiet = true; } }
     const cur = readAll();
     raise(alertsFor(last, cur, Date.now(), T()), cur);
+    settle(last, cur);
     for (const [k, t] of cur) { const o = last.get(k); if (o && t.id === undefined) t.id = o.id; }
     last = cur;
     paint(cur);
+    if (offl.size) ringOffline().catch(() => {});
+    // The app keeps the wall running with the screen off (a foreground service naming how many rooms it watches).
+    const N = native(), n = frames.size;
+    if (N && n !== tick.wall) { tick.wall = n; N.request('monitor.wall', { on: n > 0, rooms: n }).catch(() => {}); }
   }
 
   // ---- controls --------------------------------------------------------------------------------------------------

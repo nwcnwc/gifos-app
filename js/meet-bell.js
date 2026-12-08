@@ -24,6 +24,17 @@
  *
  * The service worker (sw.js) reads what it needs from IndexedDB 'gifos-bell' (it cannot read localStorage): the ring
  * master secret, the handle id -> {room, verifier, label} map and how long a ring rings.
+ *
+ * A ROOM THAT RINGS MANY (a camera that looks after a place, GifOS Monitor; js/meet-camwatch.js). The camera is the
+ * caller and every person who looks after the place is an owner. A caller keeps ONE handle per (room, owner): the
+ * owner's page names itself in the handle by a tag only its own devices can make (o), so two owners never replace
+ * each other and an owner's second device replaces its first. Such a handle is taken when the room's host key signed
+ * it (as for every handle) or, where the caller's page says it trusts the giver (trust(pub)), when the giver's own
+ * key signed it: the caller's page vouches for that key from what the giver proved on its link (a verified care
+ * credential), and says the giver's ring tier (a signed line item). pressAll rings every handle of a room (or of one
+ * tier) with an alarm word in the sealed note ('fall', 'still', 'help', 'offline', 'ack'); the owner's service worker
+ * shows it as an alarm, never as a call. part(host) is the in-room handshake: a ringer asks each seat, a seat with the
+ * Doorbell on that trusts the ringer answers with its handle. ladder() is the ring schedule (pure, js/timings.js).
  * Layer: Core.
  */
 (function (root) {
@@ -88,6 +99,13 @@
   // the Doorbell nothing (an HMAC under the master).
   async function tagFor(mst, r, k) { return b64u((await hmac(mst, 'gifos-bell-room|' + r + '|' + k)).slice(0, 16)); }
   async function labelKey(mst) { return hmac(mst, 'gifos-bell-label'); }
+  // The owner's mark in a handle for room r: the same on every device of this owner, different per room, opaque to the
+  // caller. A caller keeps one handle per (room, mark).
+  async function ownerTag(mst, r) { return b64u((await hmac(mst, 'gifos-bell-owner|' + r)).slice(0, 12)); }
+  // This device's caller key: what a handle given to a ringer (a camera, a Monitor wall) is for. Made from the Doorbell
+  // identity, so it lives as long as the handles do; no Doorbell record is needed to hold one.
+  async function callerSeed() { const m = await ensureMe(); return sha256hex('gifos-bell-caller|' + m.seed); }
+  async function callerKey() { return (await net().edKeysFromSeedHex(await callerSeed())).pubB64; }
 
   // ---- talking to the Doorbell ----------------------------------------------------------------------------------------
   let keyInfo = null;   // { vapid, pow, off } from /key: off = the Doorbell's clock minus this device's
@@ -188,12 +206,15 @@
 
   // ---- handles I gave (owner side) ------------------------------------------------------------------------------------
   function handles() { const a = readJson(KEY.handles, []); return Array.isArray(a) ? a.filter((h) => h && h.i && h.h && h.k) : []; }
-  // offer(room, v, k, label) -> a frame for the page that proved key k, or null (the doorbell is off on this device,
-  // or this device does not hold the room's host key). One handle per room and key, renewed when it runs low.
-  async function offer(room, v, k, label, exp) {
+  // offer(room, v, k, label, exp, signer) -> a frame for the page that proved key k, or null (the doorbell is off on
+  // this device, or this device can sign for the room with neither the room's host key nor signer). One handle per room
+  // and key, renewed when it runs low. The host key signs whenever this device holds it; otherwise signer: true signs with
+  // this device's own Doorbell owner key (the caller takes it only from a seat it verified on that seat's own link, e.g. a
+  // proven care credential), or a function(text) -> {sig, key}.
+  async function offer(room, v, k, label, exp, signer) {
     v = String(v || '').toLowerCase();
     if (!on() || !ROOM_RE.test(room || '') || !VER_RE.test(v) || !PUB_RE.test(String(k || ''))) return null;
-    const K = hostSecret(room, v); if (!K) return null;
+    const K = hostSecret(room, v); if (!K && !signer) return null;
     const m = me(), r = roomKey(room, v);
     let h = handles().find((x) => x.r === r && x.k === k && x.x - Date.now() > (T().BELL_RENEW_BEFORE_MS || 0));
     if (!h) {
@@ -210,10 +231,12 @@
       writeJson(KEY.handles, handles().map((y) => (y.i === h.i ? Object.assign({}, y, { label: String(label).slice(0, 40) }) : y)));
       await mirror();
     }
-    const s = b64u(await ringSecret(await master(m), h.i, k));
-    const hk = await net().edKeysFromSeedHex(K);
-    const sp = JSON.stringify({ act: 'bell', room: r, k, h: h.h, s, x: h.x });
-    return { op: 'bell', sp, sig: await net().edSign(hk.priv, sp), pub: hk.pubB64 };
+    const mst = await master(m);
+    const s = b64u(await ringSecret(mst, h.i, k));
+    const sp = JSON.stringify({ act: 'bell', room: r, k, h: h.h, s, x: h.x, o: await ownerTag(mst, r) });
+    if (K) { const hk = await net().edKeysFromSeedHex(K); return { op: 'bell', sp, sig: await net().edSign(hk.priv, sp), pub: hk.pubB64 }; }
+    const g = signer === true ? await ownerKey(m).then(async (ok) => ({ sig: await net().edSign(ok.priv, sp), key: ok.pubB64 })).catch(() => null) : await Promise.resolve(signer(sp)).catch(() => null);
+    return g && typeof g.sig === 'string' && PUB_RE.test(String(g.key || '')) ? { op: 'bell', sp, sig: g.sig, pub: g.key } : null;
   }
   // cutKey(room, v, k): the handles given for this room to that key ring no more (a card revoked). cut(room, v): every
   // handle of the room (a private room forgotten). The Doorbell removes them by the owner's tag, so a handle made on
@@ -246,8 +269,13 @@
   // ---- handles I hold (caller side) -----------------------------------------------------------------------------------
   function held() { const a = readJson(KEY.held, []); return Array.isArray(a) ? a.filter((h) => h && h.r && h.h && h.k && h.s) : []; }
   const heldFor = (room, v) => { const r = roomKey(room, v); return held().find((h) => h.r === r && h.x > Date.now()) || null; };
-  // The private key of a key this device holds: my personal room's, a private room's member key, a card's own key.
-  async function seedFor(k) {
+  // Every live handle I hold for the room, one per owner (tier: the ring tier the room's page gave that owner).
+  const heldAll = (room, v) => { const r = roomKey(room, v), t = Date.now(); return held().filter((h) => h.r === r && h.x > t); };
+  // The private key of a key this device holds: my personal room's, a private room's member key, a card's own key, the
+  // Doorbell's own caller key, the host key of the room the handle is for.
+  async function seedFor(k, room, v) {
+    try { const ck = await callerSeed(); if (ck && (await net().edKeysFromSeedHex(ck)).pubB64 === k) return ck; } catch (e) {}
+    try { const K = room && v ? hostSecret(room, v) : ''; if (K && (await net().edKeysFromSeedHex(K)).pubB64 === k) return K; } catch (e) {}
     const M = MR(); if (!M) return '';
     try { const mk = await M.myKey(); if (mk && mk.pub === k) return mk.seed; } catch (e) {}
     for (const rec of (M.privates ? M.privates() : [])) if (rec.me && rec.mepub === k) return rec.me;
@@ -257,20 +285,34 @@
     }
     return '';
   }
-  // take(frame, room, v): a handle someone gave me, for the room the caller vouches the giver for (this meeting's room
-  // with a proved giver, or the room of a card that giver just handed me). Kept only when that room's host key signed
-  // it and its key is one of mine.
-  async function take(f, room, v) {
+  // take(frame, room, v, trust): a handle someone gave me, for the room the caller vouches the giver for (this meeting's
+  // room with a proved giver, or the room of a card that giver just handed me). Kept only when its key is one of mine and
+  // that room's host key signed it, or, with trust(pub, hostSigned) -> tier (0 = no), the key trust vouches for signed it.
+  // One handle per (room, owner): a giver's newer handle replaces its older one; other owners' handles stay.
+  let takeWhy = '';   // why the last take refused (the debug log of a room's part)
+  async function take(f, room, v, trust) {
+    takeWhy = 'shape';
     if (!f || typeof f.sp !== 'string' || f.sp.length > 2048 || typeof f.sig !== 'string' || typeof f.pub !== 'string') return false;
     let o; try { o = JSON.parse(f.sp); } catch (e) { return false; }
     const at = o && o.act === 'bell' && ((k) => (k.v && ROOM_RE.test(k.room) ? [String(o.room), k.room, k.v] : null))(LKX().splitKey(String(o.room || '')));
     if (!at || roomKey(at[1], at[2]) !== roomKey(room, v) || !PUB_RE.test(String(o.k || '')) || typeof o.h !== 'string' || o.h.length > 600 || typeof o.s !== 'string' || unb64u(o.s).length !== 32 || !(+o.x > Date.now())) return false;
-    if (!(await net().edProven(at[2], f.pub, f.sig, f.sp))) return false;
-    if (!(await seedFor(o.k))) return false;
+    const own = typeof o.o === 'string' && /^[A-Za-z0-9_-]{16}$/.test(o.o) ? o.o : '';
+    takeWhy = 'sig';
+    const hostSigned = await net().edProven(at[2], f.pub, f.sig, f.sp);
+    let t = 1;
+    if (typeof trust === 'function') {
+      if (!hostSigned && !(await net().edVerify(f.pub, f.sig, f.sp))) return false;
+      t = +(await Promise.resolve(trust(f.pub, hostSigned)).catch(() => 0)) || 0;
+      if (hostSigned) t = Math.max(1, t);
+      if (!(t >= 1)) { takeWhy = 'trust'; return false; }
+    } else if (!hostSigned) return false;
+    takeWhy = 'notmine';
+    if (!(await seedFor(o.k, at[1], at[2]))) return false;
+    takeWhy = '';
     const r = roomKey(at[1], at[2]);
-    const was = held().find((h) => h.r === r);
-    if (was && was.h === o.h) return true;
-    writeJson(KEY.held, [{ r, k: o.k, h: o.h, s: o.s, x: +o.x, at: Date.now() }].concat(held().filter((h) => h.r !== r)).slice(0, 1000));
+    const was = held().find((h) => h.r === r && (h.o || '') === own);
+    if (was && was.h === o.h && (was.t || 1) === t) return true;
+    writeJson(KEY.held, [{ r, o: own, k: o.k, h: o.h, s: o.s, x: +o.x, t, at: Date.now() }].concat(held().filter((h) => !(h.r === r && (h.o || '') === own))).slice(0, 1000));
     return true;
   }
   // press(room, v, name): ring the owner of this room through the Doorbell, once per call. 'sent' (the Doorbell's
@@ -280,11 +322,43 @@
     const h = heldFor(room, v); if (!h) return 'none';
     const c = /^[a-f0-9]{8,32}$/.test(String(callId || '')) ? String(callId) : randHex(8);
     if (pressed.has(h.r + '|' + c)) return 'sent';
-    const seed = await seedFor(h.k); if (!seed) return 'nokey';
-    pressed.add(h.r + '|' + c);
+    return ringOne(h, c, { n: String(name || '').slice(0, NAME_MAX()) }, h.r + '|' + c, room, v);
+  }
+  // An alarm word in a ring's sealed note: the owner's service worker shows it as an alarm, never as a call.
+  const ALARM_WORDS = { fall: 1, still: 1, help: 1, offline: 1, ack: 1 };
+  // A call id the Doorbell takes (hex) from any caller's id: the same id always gives the same call, so a ring round sent
+  // twice (a reload mid-alarm) is one call.
+  const callHex = async (id) => (/^[a-f0-9]{8,32}$/.test(String(id || '')) ? String(id) : (await sha256hex('gifos-bell-call|' + String(id || randHex(8)))).slice(0, 16));
+  const alarmCall = (id, round) => 'al' + String(id) + '-' + (round | 0);
+  // pressAll(room, v, note, callId, tier) -> { sent, none, fail }: ring every owner whose handle for this room I hold
+  // (tier: only that ring tier; 0 or none: all). note: { n: the room's label, a: an alarm word, id: the alarm's id,
+  // by: who acknowledged }. Each owner is rung once per call id.
+  async function pressAll(room, v, note, callId, tier) {
+    const out = { sent: 0, none: 0, fail: 0 };
+    const tr = +tier || 0;
+    const hs = heldAll(room, v).filter((h) => !tr || (h.t || 1) === tr);
+    if (!hs.length) { out.none = 1; return out; }
+    const nt = note || {};
+    // one call per (call id, alarm word): the "acknowledged" ring of a round is its own call, never deduplicated away
+    const c = await callHex(ALARM_WORDS[nt.a] ? String(callId) + '|' + nt.a : callId);
+    const body = { n: String(nt.n || '').slice(0, NAME_MAX()) };
+    if (ALARM_WORDS[nt.a]) body.a = nt.a;
+    if (nt.id != null) body.id = String(nt.id).slice(0, 24);
+    if (nt.by) body.by = String(nt.by).slice(0, NAME_MAX());
+    for (const h of hs) {
+      const key = h.r + '|' + h.h + '|' + c;
+      if (pressed.has(key)) { out.sent++; continue; }
+      const r = await ringOne(h, c, body, key, room, v).catch(() => 'x');
+      if (r === 'sent') out.sent++; else out.fail++;
+    }
+    return out;
+  }
+  async function ringOne(h, c, body, key, room, v) {
+    const seed = await seedFor(h.k, room, v); if (!seed) return 'nokey';
+    pressed.add(key);
     const k = await getKey();
     const ts = now();
-    const n = await sealWith(unb64u(h.s), JSON.stringify({ c, ts, n: String(name || '').slice(0, NAME_MAX()) }), 'gifos-bell-note');
+    const n = await sealWith(unb64u(h.s), JSON.stringify(Object.assign({ c, ts }, body)), 'gifos-bell-note');
     const r = { h: h.h, ts, c, n };
     r.sig = await net().edSign((await net().edKeysFromSeedHex(seed)).priv, 'gifos-bell-ring|' + r.ts + '|' + r.c + '|' + r.h + '|' + r.n);
     const dev = (await sha256hex('gifos-bell-pow|' + r.sig)).slice(0, 32);
@@ -339,6 +413,82 @@
     }, () => {});
   } catch (e) {}
 
-  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me, rangHere, warm: () => getKey().then(() => true, () => false) };
+  // ---- the ring schedule of an alarm (pure; the camera and a Monitor wall run the same one) ---------------------------
+  // ladder(alarm, st, now, T) -> { tiers, round, ack, st } | null. alarm: { id, s ('ask'|'ok'|'up'|'ack'), mv (moving
+  // again) }; st: what the caller keeps with the alarm { round, first, last, acked } (a reload continues it). Tier 1 when
+  // it goes up; CAM_ESC_MS later, with no acknowledgement, tiers 2 and 1; then everyone every CAM_RERING_MS, at most
+  // CAM_RINGS_MAX rounds in all. Moving again stops further rounds. After an acknowledgement, one 'ack' ring to everyone
+  // rung (so their alarm notification says so), no sooner than ALARM_ACK_RING_MS after the last ring (the Doorbell's
+  // cool-down would drop it).
+  function ladder(alarm, st, now, T) {
+    st = st || {}; T = T || {};
+    const round = st.round | 0, next = (tiers, r, ack) => ({ tiers, round: r, ack: !!ack, st: Object.assign({}, st, { round: r, first: st.first || now, last: now }, ack ? { acked: now } : {}) });
+    if (!alarm || !alarm.s) return null;
+    if (alarm.s === 'ack') return round > 0 && !st.acked && now - (st.last || 0) >= (T.ALARM_ACK_RING_MS || 0) ? next([0], round, true) : null;
+    if (alarm.s !== 'up' || alarm.mv) return null;
+    if (!round) return next([1], 1);
+    if (round >= (T.CAM_RINGS_MAX || 0)) return null;
+    if (round === 1) return now - (st.first || 0) >= (T.CAM_ESC_MS || Infinity) ? next([2, 1], 2) : null;
+    return now - (st.last || 0) >= (T.CAM_RERING_MS || Infinity) ? next([0], round + 1) : null;
+  }
+
+  // ---- in a room: who gives whom a handle (the camera and the wall are ringers) -----------------------------------------
+  // part(host) -> { onFrame(pid, m), tick(), held() }. host: { room, v, ringer (this seat rings: a camera or a wall),
+  // seats() [{ id, host (proved the room's host key), staff (verified care staff { role, staffId, ringTier, key? } or
+  // null) }], send(pid, msg), label() (the room's label: never a person's name) }.
+  //   ringer   asks each seat once per meeting: { k:'cwbell', op:'ask', ck: my caller key }; takes a 'give' from a seat
+  //            that proved the host key or a care credential, with that seat's ring tier (line item ringTier, else 1).
+  //   giver    a seat with the Doorbell on answers an ask from a seat it trusts the same way (a camera proves the host
+  //            key; a wall proves the host key or a care credential), signing with the host key when it holds it, else
+  //            with its own Doorbell key: the ringer's trust is what the giver proved on its own link, not the signature.
+  //            An ask that came before the Doorbell was on is answered when it comes on.
+  function part(host) {
+    const asked = new Set(), asks = new Map(), given = new Set(), waiting = new Map(), failAt = new Map(), log = [];
+    const T0 = () => T().CAM_MOTION_BEAT_MS || 0;   // how often a give that failed (the Doorbell not reached) is tried again (one camera beat)
+    const note = (s) => { log.push([Date.now(), s]); if (log.length > 50) log.shift(); };
+    const seat = (pid) => { try { return (host.seats() || []).find((x) => x && x.id === pid) || null; } catch (e) { return null; } };
+    const tierOf = (st) => { const t = st && +st.ringTier; return t >= 1 ? Math.floor(t) : 1; };
+    const trusted = (x) => !!x && (x.host || !!x.staff);
+    async function give(pid) {
+      const ck = asks.get(pid); if (!ck || given.has(pid) || !on() || !trusted(seat(pid))) return;
+      if (Date.now() - (failAt.get(pid) || 0) < T0()) return;
+      given.add(pid);
+      // signed with the room's host key when this device holds it, else with this device's own Doorbell key (the ringer
+      // takes that only from a seat it verified on that seat's link)
+      const f = await offer(host.room, host.v, ck, host.label ? host.label() : host.room, undefined, true).catch(() => null);
+      if (f) { host.send(pid, { k: 'cwbell', op: 'give', f }); note('give ' + pid); } else { given.delete(pid); failAt.set(pid, Date.now()); note('nogive ' + pid); }
+    }
+    async function onFrame(pid, m) {
+      if (!m || m.k !== 'cwbell') return;
+      if (m.op === 'ask' && PUB_RE.test(String(m.ck || ''))) {
+        note('ask from ' + pid + (on() ? '' : ' (Doorbell off)') + (trusted(seat(pid)) ? '' : ' untrusted ' + JSON.stringify(seat(pid)))); if (asks.get(pid) !== m.ck) given.delete(pid); asks.set(pid, m.ck); return give(pid); }
+      if (m.op === 'give' && host.ringer && m.f) {
+        const x = seat(pid);
+        // a seat whose proof is still being checked: its handle waits, and is taken once the seat is proven
+        if (!trusted(x)) { waiting.set(pid, m.f); note('untrusted ' + pid + ' ' + JSON.stringify(x)); return false; }
+        waiting.delete(pid);
+        const ok = await take(m.f, host.room, host.v, (pub, hostSigned) => (hostSigned || (x.staff && (!x.staff.key || x.staff.key === pub)) ? tierOf(x.staff) : 0)).catch(() => false);
+        note((ok ? 'took ' : 'refused ' + takeWhy + ' ') + pid);
+        return ok;
+      }
+    }
+    let ck = null;
+    async function tick() {
+      if (host.ringer) {
+        if (!ck) ck = await callerKey().catch(() => null);
+        if (ck) for (const x of host.seats() || []) if (x && x.id && !asked.has(x.id)) { asked.add(x.id); host.send(x.id, { k: 'cwbell', op: 'ask', ck }); }
+      }
+      if (on()) for (const pid of asks.keys()) if (!given.has(pid)) await give(pid);
+      for (const [pid, f] of Array.from(waiting)) if (trusted(seat(pid))) await onFrame(pid, { k: 'cwbell', op: 'give', f });
+      if (waiting.size > 64) waiting.delete(waiting.keys().next().value);
+    }
+    const me = { room: host.room, onFrame, tick, held: () => heldAll(host.room, host.v), log: () => log.slice() };
+    parts.push(me); if (parts.length > 8) parts.shift();
+    return me;
+  }
+  const parts = [];   // this page's room parts (one per meeting it is in): what the debug export and tests read
+  const partsSeen = () => parts.map((p) => ({ room: p.room, held: p.held().length, log: p.log() }));
+
+  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, pressAll, ladder, part, partsSeen, alarmCall, callHex, callerKey, heldAll, ALARM_WORDS, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me, rangHere, warm: () => getKey().then(() => true, () => false) };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.bell;
 })(typeof window !== 'undefined' ? window : globalThis);

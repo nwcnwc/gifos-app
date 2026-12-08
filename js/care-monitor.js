@@ -9,7 +9,8 @@
  *     covers both, Nathan 2026-12-07 Q4). Without it the usual rule holds: a camera comes on only when its person turns it
  *     on. This is the ONE exception to the safety-first camera rule, and it lives only in the duties() answer below;
  *   - on that device every look-in is announced: a notice naming who is looking in, and a tone (silent while dark);
- *   - its person may pause the camera for CARE_PAUSE_MS (watchers are told, it comes back by itself) and call for help;
+ *   - its person may pause the camera for one of the signed lengths (pauseMin: "Pause camera 30 min", "Going out: 4 h";
+ *     watchers are told, it comes back by itself) and call for help;
  *   - a room whose host shows standingCamera is a monitor room for every page in it: no page records there unless the
  *     same host also shows monitorRecord (the agency allowed recording);
  *   - recording: a camera seat is a bodycam 'wearer' (its own camera + microphone, kept sealed on the device), so a
@@ -62,6 +63,12 @@
     };
   }
 
+  // pauseMs(min): a pause pick in ms; pauseLabel(min, i): its button. The first pick is the short pause, the others are
+  // going out. The unit of pauseMin is the minute (a calendar fact, not a wait).
+  const MINUTE = 60 * 1000;   // ms in a minute
+  const pauseMs = (min) => (Number.isInteger(min) && min > 0 ? min * MINUTE : 0);
+  const span = (min) => (min % 60 === 0 ? min / 60 + ' h' : min + ' min');
+  const pauseLabel = (min, i) => (i === 0 ? 'Pause camera ' + span(min) : 'Going out: ' + span(min));
   // paused(until, now) -> the camera seat's person paused it and the pause has not run out.
   const paused = (until, now) => Number.isFinite(+until) && +until > now;
 
@@ -110,7 +117,7 @@
     return { room, v, pw };
   }
 
-  const API = { duties, profile: duties, paused, foundRoom, lookIns, lookInText, watchingText, MONITORED_TEXT, playTone, TONE };
+  const API = { duties, profile: duties, paused, pauseMs, pauseLabel, foundRoom, lookIns, lookInText, watchingText, MONITORED_TEXT, playTone, TONE };
   G.careMonitor = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
