@@ -7523,18 +7523,21 @@
       const T = __C.capTrust;
       return !!(T && (T.stateOf(id, id) === 'distrusted' || T.choice(id).lean === 'me'));
     }
-    // The trust spot check of a covered voice (phone or computer): CC_SPOT_CLIPS clips while its own captions are unjudged
-    // (again after it changes language), then one per CT_SPOT_EVERY_MS while they stay unjudged. A voice with no own line yet
+    // The trust spot check of a covered voice (phone or computer): CC_SPOT_CLIPS clips while its own captions are unjudged,
+    // and again after it changes language (judged or not), then one per CT_SPOT_EVERY_MS while they stay unjudged. A voice with no own line yet
     // is not checked: its clips wait (they are written if no own line comes).
     function wspSpotWanted(id) {
       const T = __C.capTrust;
-      if (!T || T.stateOf(id, id) !== 'unknown' || !(0, /*()*/__C.capCover)().covered(id)) return false;
+      if (!T || !(0, /*()*/__C.capCover)().covered(id)) return false;
       const st = __C.statusOf.get(id) || {}, lang = (0, /*()*/__C.trLangOf)(st.lang || st.dl), now = Date.now();
       let r = wspSpot.get(id);
-      if (!r || r.lang !== lang) { r = { n: 0, lang, at: 0 }; wspSpot.set(id, r); }
+      if (!r) { r = { n: 0, lang, at: 0, recheck: false }; wspSpot.set(id, r); }
+      else if (r.lang !== lang) { r.n = 0; r.lang = lang; r.recheck = true; }   // a new language: check again, judged or not
+      const unjudged = T.stateOf(id, id) === 'unknown';
+      if (!unjudged && !r.recheck) return false;
       // still unjudged after its clips (too few words to judge, or nothing heard): one more clip each caption-trust period
-      if (r.n >= GifOS.timings.CC_SPOT_CLIPS && now - r.at >= GifOS.timings.CT_SPOT_EVERY_MS) r.n = GifOS.timings.CC_SPOT_CLIPS - 1;
-      if (r.n >= GifOS.timings.CC_SPOT_CLIPS) return false;
+      if (r.n >= GifOS.timings.CC_SPOT_CLIPS && unjudged && now - r.at >= GifOS.timings.CT_SPOT_EVERY_MS) r.n = GifOS.timings.CC_SPOT_CLIPS - 1;
+      if (r.n >= GifOS.timings.CC_SPOT_CLIPS) { r.recheck = false; return false; }
       r.n++; r.at = now;
       return true;
     }
