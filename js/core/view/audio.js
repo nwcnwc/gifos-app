@@ -64,6 +64,10 @@
       return rec;
     });
     fn('paintTileOnGrid', function (t) { if (t && !t.isConnected) ears.appendChild(t); });
+    // The frozen-picture check judges only a tile someone can see. This view shows no picture (its tiles are hidden; a
+    // watching seat's opened camera is the one exception and is watched by its person): none is judged, so a parked or
+    // hidden camera is never asked for keyframes it is right not to send.
+    fn('frozenTileSkip', function () { return 'hidden'; });
 
     function people() {
       var out = [], seen = new Set();
