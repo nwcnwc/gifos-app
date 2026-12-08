@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * gifos-sub.js — the rules of GifOS subscriptions, one copy for every side.
  *
  * Plans (through PayPal; the catalog, TIERS below, is the ONE table of names and prices):

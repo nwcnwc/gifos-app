@@ -32,6 +32,7 @@
  * or a clock costs a block, not a frame. When a device is over budget the filter first ticks slower and spreads big
  * analyses out in time, then analyses a smaller picture; it falls back to the full blur only when neither is enough
  * (Nathan 2026-11-26).
+ * Layer: Media plane.
  */
 (function (root, factory) {
   'use strict';

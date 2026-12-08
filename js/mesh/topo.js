@@ -10,6 +10,7 @@
  *
  * Coords are plain objects. A C++ copy (Coord x = y) is cc(y) here; a function
  * that fills a C++ out-parameter and returns bool returns the Coord or null.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

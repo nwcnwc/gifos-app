@@ -21,6 +21,7 @@
  *         already includes it.
  * Nothing here plays sound or changes what the page plays: an analyser is
  * pulled through a gain of 0.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

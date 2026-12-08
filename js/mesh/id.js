@@ -8,6 +8,7 @@
  *   less(a, b)  the tie-break order
  *   seed(id)    the seat's random-stream seed (rng.js seedFor: FNV-1a of "p%08d")
  * Other id arithmetic in the seat code (a token, a mix) is listed where it is ported.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

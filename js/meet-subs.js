@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-subs.js — GifOS subscriptions in the meeting page.
  *
  * THE LOGIC ONLY (THINPAGE G5): no screen here. The cards (Settings group, full-room / move / overflow / host prompts, the

@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-turn.js — the page side of a TURN link (0.9.26; gifos docs/turn-0926.md).
  *
  * A TURN link is an ordinary mesh link whose path runs through a TURN server.

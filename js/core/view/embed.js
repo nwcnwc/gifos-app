@@ -20,6 +20,7 @@
  * of them a viewer gets (CONTROL_KEYS, data-controls); the info button and its GifOS line always show. Every bar
  * control fades after the meeting's own CHROME_IDLE_MS of no pointer, touch or key, and comes back on any of them;
  * an open panel, the unmute prompt and the password button never fade.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

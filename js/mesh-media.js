@@ -7,6 +7,7 @@
  * draw loop here is gated by its own measured cost (next paint ≥ max(frame
  * budget, 3× last cost)). Compositing may DROP frames, never queue them —
  * a weak phone gets a slower mosaic, never a dead page.
+ * Layer: Media plane.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

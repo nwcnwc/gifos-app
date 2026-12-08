@@ -21,6 +21,7 @@
  * The cost on a phone: one 64x36 sample of each share per SHARESHOT_TICK_MS (a second; every 2nd or 4th second once the screen
  * has held still a while), nothing while the tab is hidden, and a
  * full-size picture (at most MAX_W wide, JPEG) only when a change has settled.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

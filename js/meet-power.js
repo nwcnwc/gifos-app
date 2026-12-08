@@ -12,6 +12,7 @@
  * room-size rung; each rung carries its own frame rate), the composites it paints for others, and the Stage strip.
  * Sound is never on a dial: every level hears and speaks the same. The screen is not a
  * power dial either: it follows presence (a parked phone lets it rest, whatever the level). The values live in GifOS.timings (source: gifos timings.json).
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};
