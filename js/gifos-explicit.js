@@ -1055,7 +1055,19 @@
       if (res.v >= ln) r.fHitAt = now();
       // THE STILL CLASS holds only while every confirm of THIS hold is borderline (at or over the confirming line) and lifts by itself (s < 0),
       // with no scene shift, on the check and tier the hold began with; anything else ends it for this hold.
-      if (r.still) { if (res.v >= ln && s < 0 && sh0 === 0 && r.shift === 0 && e === r.still.e && tierNow === r.still.tier) r.still.c++; else r.still = null; }
+      // NEAR THE LINE (SLIDEFLAP, 2026-12-08): a viewer checks a re-encoded copy, and its confirming score jitters around the line (a brown
+      // slide the sender scores 0.056 scores 0.038-0.052 at the viewer). On THE STILL PICTURE only (below), a confirm under the line but
+      // within XV_CONFIRM_BAND of it is a verdict AT the line: it moves no shift and its lift is remembered like c = 0's (confirmJob's end).
+      // Only where c = 0 itself would lift (s < 0 with f at the line): the same first-model reach as c = 0's memory; what widens is the
+      // f window, down to the band (frames that already lift there are shown for the memory's life instead of between re-holds).
+      const near = res.v < ln && res.v >= ln * T.XV_CONFIRM_BAND && fuseScore(T, r.m0, ln, 0, res.fuse) < 0;
+      if (r.still) {
+        const ok = s < 0 && sh0 === 0 && r.shift === 0 && e === r.still.e && tierNow === r.still.tier;
+        if (res.v >= ln && ok) r.still.c++;
+        else if (near && ok && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && lumaSame(l0, r.still.l) && lumaSame(luma(el), r.still.l)) r.still.near = true;
+        else r.still = null;   // (a near confirm keeps the record, marked near: never the fast class below, see fastReady)
+      }
+      const nearStill = near && !!r.still && !!r.still.near;
       // THE STILL PICTURE (XVFAST, Nathan 2026-12-07: the first decision "as fast as possible"). The cautious count below exists for a
       // MOVING picture: a slow device sees fewer of its frames than the desktop's one look a second. A picture that has stayed still
       // since its hold began (see stillNow) shows those looks nothing but itself, so a borderline one (the confirming model at or over
@@ -1063,13 +1075,13 @@
       const still = stillNow(r) && lumaSame(l0, r.still.l) && lumaSame(luma(el), r.still.l);
       // A confirm taken early that finds the picture no longer the still class counts for nothing (fail closed): the next one comes at the
       // duty share's time, so nothing is ever decided sooner than before outside the class.
-      if (early && !still) { r.still = null; r.confirm = true; log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' early, not still: not counted'); return; }
+      if (early && !still) { if (!nearStill) r.still = null;   /* an early near one keeps the still record (marked near: no more early looks) */ r.confirm = true; log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' early, not still: not counted'); return; }
       const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS && !still ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
       const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
       r.S = lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s; r.Sat = now();
       log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' m=' + Math.round(r.m0 * 1e3) / 1e3 + ' s=' + Math.round(s * 100) / 100 + ' S=' + Math.round(r.S * 100) / 100 + ' ' + res.ms + 'ms');
       const c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
-      if (c > 0) {   // the confirming model calls it clean (under its own line)
+      if (c > 0 && !nearStill) {   // the confirming model calls it clean (under its own line)
         // PER-SCENE SHIFT: a clean confirm (f under the confirming model's line) moves this scene's offset toward clear by XV_FUSE_STEP scaled by the confirm's certainty c (0 at the
         // confirming model's line, 1 at XV_CONFIRM_SURE, log scale); the quick-trip line for the scene rises with it, and it lasts lerp(XV_BENIGN_MIN_MS, XV_BENIGN_MS, c).
         r.shiftRef = r.shift < 0 ? Math.max(r.shiftRef, r.m0) : r.m0;
@@ -1082,14 +1094,14 @@
       // THE SAME PICTURE: a still picture (a plain slide) the first model scores over its suspect line and the confirming model just
       // over its own was lifted benign and suspected again at the very next look: blurred about 10 s of every 11. The fused verdict
       // is remembered for THIS picture only, so its next first look over the line does not start a new suspect. Only when all of:
-      // c = 0 (the confirming model at or over its own line) and no scene shift helped (a surer clean has that shift as its memory
+      // c = 0 (the confirming model at or over its own line, or near it on the still picture: nearStill) and no scene shift helped (a surer clean has that shift as its memory
       // and is left exactly as it was); this look's own fused score s is under 0 (the frame remembered is one the fuse lifts by
       // itself, not one carried by earlier looks); the score the verdict rests on is over the suspect line (a picture that would
       // re-suspect itself at once; a verdict on a lower frame remembers nothing); the picture did not move while the confirming
       // model looked. See sameAs for what keeps it; anything else forgets it, a chain trip forgets it, and the chain's own trip
       // is never held back by it.
       const sl = eng && eng.suspectLine != null ? eng.suspectLine : 1;
-      r.same = (c === 0 && sh0 === 0 && r.shift === 0 && s < 0 && eng === e && tierNow === tier0 && r.m0 >= sl && r.m0 < T.XV_STRONG && lumaSame(l0, luma(el)))
+      r.same = ((c === 0 || nearStill) && sh0 === 0 && r.shift === 0 && s < 0 && eng === e && tierNow === tier0 && r.m0 >= sl && r.m0 < T.XV_STRONG && lumaSame(l0, luma(el)))
         ? { m: r.m0, l: l0, e, tier: tier0, until: now() + T.XV_BENIGN_MIN_MS } : null;
       if (r.same) log('xv same ' + String(src.id).slice(0, 8) + ' kept m=' + Math.round(r.m0 * 1e4) / 1e4);
       emit(src.id, r, 'benign');
@@ -1106,7 +1118,7 @@
     // and every confirm of this hold borderline and lifting by itself, no scene shift, the same check and tier (see confirmJob; a surer
     // clean is not this class, and a flag from an earlier hold never counts): the class the same-picture memory (confirmJob) keeps.
     // fastReady: one such confirm so far (its next confirm may come sooner); stillNow: two or more (weighed by held time from then on).
-    const fastReady = (r) => !!r.still && r.still.n >= 3 && r.still.c >= 1 && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && r.shift === 0 && r.still.e === eng && r.still.tier === tierNow;
+    const fastReady = (r) => !!r.still && !r.still.near && r.still.n >= 3 && r.still.c >= 1 && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && r.shift === 0 && r.still.e === eng && r.still.tier === tierNow;
     const stillNow = (r) => fastReady(r) && r.still.c >= 2;
     // When a held picture's next confirm is due: the duty share's wait, or for a still borderline picture the lane's credit (see spend).
     const confirmDue = (r) => (fastReady(r) ? Math.min(r.confirmAt, fastAt) : r.confirmAt);
