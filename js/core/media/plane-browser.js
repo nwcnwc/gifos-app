@@ -1358,8 +1358,15 @@
         trackQ.k = ckey;
         trackQ.failK = ckey;
         trackQ.failedAt = Date.now();
-        const fpsAsk = { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { max: q.fps } };
         const whAsk = { width: { ideal: q.w }, height: { ideal: q.h } };
+        // NO FRAME-RATE CAP ON THE CAMERA OUTSIDE WEBKIT (MOTOFPS 2026-12-07, moto g24 in a 3-seat clear meeting, gifos
+        // phones/real-moto-camfps). Chrome serves a rate below the camera's own by dropping frames, and on a phone under a
+        // meeting's load every such cap took the CAMERA ITSELF down to 4-7 fps (the room saw 1-2): frameRate max 15 or ideal
+        // 15 here, a sender maxFramerate 15, even the page's own even 15-of-30 frame gate. With no cap the camera ran 30 and
+        // the senders 15-30 (the rung's maxBitrate below still bounds what leaves; the encoder spends it). WebKit sets the
+        // camera's own mode from the ask, so it keeps the rung's rate there.
+        const webkit = typeof WEBKIT_ENGINE !== 'undefined' && !!WEBKIT_ENGINE;
+        const fpsAsk = webkit ? { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { max: q.fps } } : whAsk;
         const ask = trackQ.noFps === ckey ? whAsk : fpsAsk;
         let pending;
         try { pending = track.applyConstraints(ask); } catch (e) { pending = Promise.reject(e); }
