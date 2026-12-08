@@ -1,5 +1,6 @@
 /*
  * gifos-paywallet.js — the x402 rail's wallet adapter: connect, build, sign.
+ * Layer: Core (files.json "pay").
  *
  * The broker (gifos-pay-broker.js) decides WHAT is paid — the transfers, the
  * 97/3 split, the trusted display, the human's approval. This file is only
