@@ -18671,7 +18671,7 @@
     const MPipe = GifOS.meshPipe;
     yield 2125;
     // END-STAGE-PIPE-DENY
-    const pipeEnabled = () => !!(MPipe && MPipe.supported()) && (() => { try { return localStorage.getItem('gifos_pipe') !== 'off'; } catch (e) { return true; } })();
+    const pipeEnabled = () => !!(MPipe && MPipe.supported());
     yield 2127;
     // KEYFRAME NEED, RELAYED TO THE PRODUCER (mx-kf). A deep consumer's PLI
     // only reaches the nearest hop's template mint — it can never reach the
