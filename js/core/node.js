@@ -3,7 +3,7 @@
  * node.js: the GifOS core in Node. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
  * createMeeting(opts) runs ONE meeting participant with no browser: the core part (meeting.js) and the page
- * libraries it is built on (files.json "core"), linked by host.js with no media part and no view.
+ * libraries it is built on (files.json "core"), linked by host.js with the Node media plane and no view.
  *
  * OPTIONS: url (a meeting link or the page address: routed as the site's router does, pageUrl), site (loadSite(origin):
  * the core's files from the meeting's own site, as a browser loads them; or siteDir(tree)), else appRoot (a site tree on
@@ -28,12 +28,18 @@
  * A platform name Node does not have (Audio, Worker, MediaMetadata, ...) reads as undefined, as in a browser without
  * that feature; the page has a path for each (a Worker clock falls back to setInterval, for one).
  *
- * THE MEDIA PORT (opts.webrtc): W3C-shaped constructors (RTCPeerConnection, RTCSessionDescription, RTCIceCandidate,
- * MediaStream, ...), or a function (realm) -> those constructors, called once per participant with the context's own
- * builtins so a port can hand the page values of its own realm. ports/loopback.js is an in-process port that carries
- * data channels only. With no port the participant has no peer connections.
+ * EVERY SEAT CARRIES MEDIA. Every participant runs the Node media plane, whatever devices it has: a seat with no camera
+ * and no microphone still hears, forwards and mixes what its place in the mesh asks of it, and answers every question
+ * the core asks the plane. "No media" means no tracks of my own, never no plane. createMeeting refuses, by name, a
+ * participant it cannot give the plane (no opts.media.Opus, or a webrtc port with no RTP tracks): there is no
+ * data-only participant.
  *
- * THE MEDIA PLANE (opts.media = { Opus, opusNative, libav, libavModule }: an Opus codec constructor, opusscript-
+ * THE MEDIA PORT (opts.webrtc, required): W3C-shaped constructors (RTCPeerConnection, RTCSessionDescription,
+ * RTCIceCandidate, MediaStream, ...) with RTP tracks (MediaStreamTrack, RtpPacket: werift), or a function (realm) ->
+ * those constructors, called once per participant with the context's own builtins so a port can hand the page values
+ * of its own realm.
+ *
+ * THE MEDIA PLANE (opts.media, required = { Opus, opusNative, libav, libavModule }: an Opus codec constructor, opusscript-
  * shaped; opusNative, a factory for opusscript's own wasm module (() => its build/opusscript_native_wasm.js required
  * and called); and, when a mosaic must be painted, libav, the path of the VP8 wasm build, with libavModule that
  * path already required. opusNative and libavModule are needed only when this host's own require cannot see those
@@ -45,22 +51,22 @@
  * on the global for the plane to hold. It then links the site's media/plane-node.js ("nodeMedia".plane) as the media
  * plane: the core's media plan is carried out on werift senders (main senders, the agent's voice), received audio is
  * heard (meters, audio.in), exactly as a page does. The video port is held for a later pack; this host does not paint
- * the meeting's mosaic yet. Without opts.media the participant carries data only.
+ * the meeting's mosaic yet.
  * opts.media.h264: this seat's camera is an H.264 encoder (a camera module's hardware encoder). Its links then offer
  * H.264 (Constrained Baseline, mode 1) ahead of VP8, the site's ports/h264.js ("nodeMedia".h264) is built in this realm,
  * and camera({ codec: 'h264' }) returns a source whose track goes to the agent's video.out.open: the encoder's access
  * units leave as RTP with no re-encode, and a viewer's keyframe ask reaches the source (onKeyframe).
  *
  * THE VIEW. A host with no screen links a headless view of its own (see THE HEADLESS VIEW below): the view's names
- * are counted stand-ins, so standIns() counts both what the core asked of the view and of the media plane.
+ * are counted stand-ins, so standIns() counts both what the core asked of the view and of the media plane (the
+ * plane's own gaps, below).
  *
  * THE PAGE IS NOT HERE. The page globals the core part still names (platform.json "page": document, getComputedStyle,
  * requestAnimationFrame, history, innerWidth, HTMLVideoElement, MutationObserver, ...) are present only so that a use
  * fails loudly: any member read, call or conversion THROWS an error naming the global and the member, and is counted
  * by pageUses() first. `window` and `self` are the context's own global (as on a page) and `Event` is the platform's
  * own. A VARIABLE of the view part (an element) throws too (host.js); a view FUNCTION does nothing and returns
- * undefined (the core's one road to the screen). Media stand-ins stay counted placeholders until the media port is
- * narrowed. pageUses() empty is the bar: the core asked the page nothing.
+ * undefined (the core's one road to the screen). pageUses() empty is the bar: the core asked the page nothing.
  *
  * HOST SHIMS, each standing in for a page script that is not part of the core (counted by hostShims(), not pageUses()):
  *   document.currentScript  while a library runs, { src } of its URL on the page's origin (libraries find their
@@ -68,11 +74,6 @@
  *   document.hidden, document.visibilityState, document.addEventListener/removeEventListener  for the core LIBRARIES'
  *                   typeof-guarded page paths (js/gifos-net.js wakes its socket on visibilitychange/resume): never a
  *                   hidden tab, and no event ever fires. The meeting itself asks GifOS.host.hidden() instead.
- *   GifOS.meshMedia.workerClock  the core's background-proof interval lives in the media library (js/mesh-media.js).
- *                   A host with no media plane does not load that file: the shim is the library's own path when
- *                   there is no Worker, a plain interval with the same { via, stop() } handle. A host with a media
- *                   plane loads js/mesh-media.js in the participant (createAudioFold, retireAudioTracks) and not
- *                   the browser plane. Worker is absent here, so that library's clock takes the same interval.
  *   GifOS.host      the host's facts (run.html sets them from its document), set before any script runs: no page
  *                   (page: false, so a library with page parts leaves them off), never a hidden tab, framed by no page,
  *                   always able to hold a meeting, no page scripts to reload (this host loads files.json itself), no
@@ -184,7 +185,7 @@ function nodeMediaFiles(files) {
   return out;
 }
 // The fold library (files.json "media", mesh-media.js only). The browser plane stays out of this host. A web site
-// must have fetched the file before a media participant can run it (loadSite's read allows only what it fetched).
+// must have fetched the file before a participant can run it (loadSite's read allows only what it fetched).
 function foldLib(files) {
   const list = files && files.media;
   if (!Array.isArray(list)) return null;
@@ -411,6 +412,14 @@ function participant(opts) {
   const appRoot = site.root || null;
   const files = site.files, platform = site.platform;
   const log = typeof opts.log === 'function' ? opts.log : null;
+  // EVERY SEAT CARRIES MEDIA (above): a participant this host cannot give the media plane is refused here, by name,
+  // before anything runs. There is no data-only participant.
+  const nm = files.nodeMedia;
+  const media = opts.media;
+  const noPlane = (what) => new Error('GifOS core: every seat carries media, so createMeeting needs ' + what + ' (a seat with no camera or microphone still runs the media plane)');
+  if (!(media && media.Opus)) throw noPlane('opts.media { Opus } (the Opus codec the plane hears, mixes and speaks with)');
+  if (!opts.webrtc) throw noPlane('opts.webrtc, a media port with RTP tracks (werift)');
+  if (!(nm && nm.host && nm.plane && foldLib(files))) throw noPlane('a site with a Node media plane (files.json "nodeMedia" host and plane, and the fold library in "media")');
 
   const pageCounts = new Map(), hostCounts = new Map();
   const count = (note, k) => { const key = note + (k != null ? '.' + String(k) : ''); pageCounts.set(key, (pageCounts.get(key) || 0) + 1); };
@@ -537,13 +546,15 @@ function participant(opts) {
   // THE ENCODED CAMERA (opts.media.h264: the host feeds H.264 its own encoder made; ports/h264.js, files.json
   // "nodeMedia".h264). Built once the participant's timings exist; until then no connection is made.
   let h264Port = null;
-  const wantH264 = !!(opts.media && opts.media.h264);
-  if (opts.webrtc) {
+  const wantH264 = !!media.h264;
+  {
     const port = typeof opts.webrtc === 'function' ? opts.webrtc(realmOf(context)) : opts.webrtc;
     for (const k of Object.keys(port || {})) g[k] = port[k];
     boundIceRequestIds(port);
     const PC = g.RTCPeerConnection;
-    if (typeof PC === 'function') {
+    // the plane sends and hears on the port's RTP tracks: a port with none (data channels only) cannot carry a seat
+    if (typeof PC !== 'function' || !(g.MediaStreamTrack && g.RtpPacket)) throw noPlane('a webrtc port with RTCPeerConnection and RTP tracks (MediaStreamTrack, RtpPacket: werift)');
+    {
       // THE PORT'S RTCPeerConnection MUST BE A CLASS THE HOST CAN EXTEND. A wrapper function that borrows the real class's
       // prototype and returns `new Real(cfg)` hands back connections without the host's class below (addTrack's rule, one
       // stream per remote stream, the keyframe hooks) and gives no error: a seat's voice then leaves on another sender's
@@ -600,7 +611,7 @@ function participant(opts) {
       // browser's camera arrives after its voice, and the voice was lost. The host keeps one object per stream id per
       // connection and hands the page that object, with the new track added to it.
       const ONTRACK = Object.getOwnPropertyDescriptor(PC.prototype, 'ontrack');
-      if (opts.media && !(ONTRACK && ONTRACK.get && ONTRACK.set)) throw new Error('GifOS core: the media plane needs a webrtc port whose RTCPeerConnection has an ontrack accessor (one stream per remote stream is kept there)');
+      if (!(ONTRACK && ONTRACK.get && ONTRACK.set)) throw new Error('GifOS core: the media plane needs a webrtc port whose RTCPeerConnection has an ontrack accessor (one stream per remote stream is kept there)');
       g.RTCPeerConnection = class RTCPeerConnection extends PC {
         constructor(cfg, ...a) {
           const merged = Object.assign({ maxMessageSize: BROWSER_MAX_MESSAGE }, cfg || {});
@@ -680,23 +691,18 @@ function participant(opts) {
   g.TextEncoder = class TextEncoder { get encoding() { return 'utf-8'; } encode(s) { return new R.Uint8Array(te.encode(s)); } };
 
   // what a page's head scripts set before the meeting's scripts run (a host's own settings, e.g. GIFOS_SCALE)
-  const nm = files.nodeMedia;
-  const media = opts.media && opts.media.Opus && opts.webrtc && nm && nm.host && nm.plane ? opts.media : null;
-  if (opts.media && !media) throw new Error('GifOS core: opts.media needs { Opus }, a webrtc port and a site with a Node media plane (files.json "nodeMedia")');
-  if (wantH264 && !media) throw new Error('GifOS core: opts.media.h264 needs the Node media plane');
   let audio = null;
-  if (media && !(g.MediaStreamTrack && g.RtpPacket)) throw new Error('GifOS core: the media plane needs a webrtc port with RTP tracks (werift)');
   if (opts.globals) for (const k of Object.keys(opts.globals)) g[k] = opts.globals[k];
   // THE RELEASE this core is (the signed core's build): what a page reads from its /versions/<x>/ address. The update rule
   // (js/gifos-update.js) compares it with the site's live release and meet floor. None: an edge build, never moved.
   if (opts.release && /^\d+\.\d+\.\d+(\.\d+)?$/.test(String(opts.release))) g.GIFOS_VERSION = String(opts.release);
   // the core, then the app runtime (files.json "apps": apps' data, signatures and gifos.room, with no app frame).
-  // A media participant then gets the fold library and the Node plane. The fold library needs GifOS.timings, which
-  // the core has already run. The browser plane is not loaded.
+  // Then the fold library and the Node plane. The fold library needs GifOS.timings, which the core has already run.
+  // The browser plane is not loaded.
   const run = files.core.concat(files.apps || []);
   // THE EXPLICIT-CONTENT CHECK'S LIBRARY (files.json "nodeMedia".xvLib, js/gifos-explicit.js): the page's own rules, tracker
   // and loop, run before the plane, so a seat with no model runner still reads the same where-required rules and fails closed.
-  if (media) { const fold = foldLib(files); if (fold) run.push(fold); if (nm.xvLib) run.push(nm.xvLib); if (nm.xvCheck) run.push(nm.xvCheck); run.push(nm.plane); }
+  run.push(foldLib(files)); if (nm.xvLib) run.push(nm.xvLib); if (nm.xvCheck) run.push(nm.xvCheck); run.push(nm.plane);
   // GifOS.host: the host's facts the meeting asks about, there before the scripts run (a library that has page parts,
   // such as js/meet-subs.js, reads page: false at load and leaves them off). A host with no screen is never a hidden
   // tab (the core's background-tab paths are for a browser that hides the page).
@@ -729,10 +735,6 @@ function participant(opts) {
     try { script(site, rel).runInContext(context); } finally { current = null; }
   }
   const GifOS = context.GifOS;
-  // GifOS.meshMedia.workerClock (see HOST SHIMS). A media participant already has the library's clock.
-  if (!GifOS.meshMedia) {
-    GifOS.meshMedia = { workerClock(ms, fn) { const id = setI(fn, Math.max(1, ms | 0)); return { via: 'interval', stop() { clearT(id); } }; } };
-  }
   // GifOS.runtime (see HOST SHIMS)
   if (!GifOS.runtime) GifOS.runtime = { SYSTEM_HEADER: {} };
   // The view this host stands in for: the page in its address is the view (a broadcast page -> 'cast'), told to the
@@ -762,10 +764,10 @@ function participant(opts) {
   }
   const headlessView = { name: 'view', stamp: corePart.stamp, needs: {}, run: function* (L) { Object.defineProperties(L.view, Object.getOwnPropertyDescriptors(viewNames)); return L.END; } };
   const meeting = GifOS.core.link({ core: corePart, view: headlessView });
-  // NO MEDIA PLANE. A media function the core only acts through (MEDIA_ACTS, below) is a counted no-op. One whose
-  // answer the core reads is ABSENT: a call site that guards it (typeof __M.x === 'function') takes the core's own
-  // answer, and one that does not fails loudly (a TypeError naming it), never a silent undefined. (Media VARIABLES stay
-  // the linker's counted placeholders until the media port narrows them.)
+  // THE PLANE'S GAPS. The core is linked with no media part; the Node plane (below) then puts in every name it carries.
+  // A media function it does not carry falls back to this: one the core only acts through (MEDIA_ACTS, above) is a
+  // counted no-op; one whose answer the core reads is ABSENT: a call site that guards it (typeof __M.x === 'function')
+  // takes the core's own answer, and one that does not fails loudly (a TypeError naming it), never a silent undefined.
   const mediaNeeds = (corePart.needs && corePart.needs.media) || {};
   for (const name of Object.keys(mediaNeeds)) if (mediaNeeds[name] && !MEDIA_ACTS.has(name)) delete meeting.media[name];
   // A media VARIABLE is its declared none (js/core/media/nones.json): null, false, 0, '', or an empty array, object, Map
@@ -782,12 +784,13 @@ function participant(opts) {
   };
   for (const name of Object.keys(mediaNeeds)) {
     if (mediaNeeds[name]) continue;
-    if (!Object.prototype.hasOwnProperty.call(nones, name)) throw new Error('GifOS core: the media variable "' + name + '" has no declared none (js/core/media/nones.json); this host has no media plane');
+    if (!Object.prototype.hasOwnProperty.call(nones, name)) throw new Error('GifOS core: the media variable "' + name + '" has no declared none (js/core/media/nones.json)');
     let held = fresh(nones[name]);
     Object.defineProperty(meeting.media, name, { get: () => held, set: (v) => { held = v; }, enumerable: true, configurable: true });
   }
+  // THE NODE MEDIA PLANE, on every participant (EVERY SEAT CARRIES MEDIA, above)
   let plane = null;
-  if (media) {
+  {
     // the AudioContext over Opus, on the participant's global before the meeting runs (the libraries read it at use)
     audio = hostModule(site, nm.host).port({ Opus: opusCodec(media.Opus, media.opusNative), timings: GifOS.timings,
       werift: { MediaStreamTrack: g.MediaStreamTrack, MediaStream: g.MediaStream, RtpPacket: g.RtpPacket, RtpHeader: g.RtpHeader } });
