@@ -1227,6 +1227,7 @@
  "meet.trNoteWho": "[不确定是谁说的]",
  "meet.trNoteEcho": "[回声？]",
  "meet.trNoteHard": "[听不清]",
+ "meet.trNoteGap": "[未记录：此设备正忙]",
  "meet.stCaptionsOtherMic": "字幕正在听的麦克风与通话使用的不同。请把通话麦克风设为系统默认，或在 设置 > 字幕 中开启 Whisper。",
  "meet.setCcLocal": "本机字幕",
  "meet.setCcLocalHelp": "浏览器中的语音模型为你生成字幕。你的声音不会离开手机，只有文字会发送到会议。",
