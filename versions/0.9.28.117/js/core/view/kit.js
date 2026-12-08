@@ -1,0 +1,926 @@
+/*
+ * GifOS Core: the shared view library (GifOS.viewKit). Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
+ *
+ * A surface page (the embed player, the app runtime's audio view, ...) hosts the same signed core and browser media
+ * plane as the meeting page and brings its own small view part. Every such view keeps one contract with the core, and
+ * draws from the same few readings of the core's answers. Both live here, once:
+ *
+ *   viewKit.host(L, opts)   the contract: every name the core and the media plane ask of the view exists. The ones a
+ *                           surface has no use for are the linker's counted stand-ins (as the Node host's headless view);
+ *                           a view VARIABLE the media plane reads is real (opts.elements, else a detached element);
+ *                           a view function whose result the core takes apart returns a record (makeTile).
+ *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
+ *                           setup() wires input after the core's whole top level.
+ *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
+ *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
+ *                           leaveStage: the Stage view's full screen on every surface).
+ *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
+ *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
+ *   cellNames, cellNamesOnCanvas  the name of each named cell of a received picture (the Stadium), drawn by the viewer.
+ *   facePaint, camChooser   a surface's picture at the one face rule's level; the plane's camera choice, wired once.
+ *   stageInset, stageFloat  the Stage picture as a floating inset over a share or an app, and its float (picture in
+ *                           picture, through the blur lens when this viewer sees it blurred): the viewer's own drawing.
+ *   clear                   the viewer's own unblur (clearButtons) and Report (clearReport, from the info panel / More menu) in a hosted room with no
+ *                           password whose clear right the core reads (clearNoPwState); every surface draws the same.
+ *
+ * Nothing here decides a rule of the meeting: who is on the Stage, what it carries, who is hosted, the password and the
+ * sound gate are the core's answers.
+ * Layer: Views.
+ */
+(function (root) {
+  'use strict';
+  var GifOS = root.GifOS = root.GifOS || {};
+  var own = Object.prototype.hasOwnProperty;
+
+  // a participant's tile and its parts (js/core/node.js VIEW_RECORDS)
+  var RECORDS = { makeTile: ['tile', 'video', 'label', 'avatar', 'chips', 'cap', 'modbar', 'voteBtn'] };
+
+  function host(L, opts) {
+    opts = opts || {};
+    var P = GifOS.coreParts || {};
+    var needs = {};
+    [P.core, P.media].forEach(function (p) { if (p && p.needs && p.needs.view) Object.assign(needs, p.needs.view); });
+    var counts = new Map();
+    var names = GifOS.core.standIn('view', needs, counts, true);
+    var mine = {};
+    function vr(name, v) { Object.defineProperty(names, name, { value: v, writable: true, enumerable: true, configurable: true }); }
+    function fn(name, f) { mine[name] = f; }
+    var els = opts.elements || {};
+    Object.keys(els).forEach(function (n) { vr(n, els[n]); });
+    // the media plane draws the blur through two canvases of the view's
+    ['A', 'B'].forEach(function (x) {
+      if (own.call(els, 'blur' + x)) return;
+      var c = document.createElement('canvas'); vr('blur' + x, c); vr('blur' + x + 'ctx', c.getContext('2d'));
+    });
+    if (!own.call(els, 'paintFaders')) vr('paintFaders', function () {});
+    Object.keys(needs).forEach(function (n) {   // any other element a core asks for: a detached stand-in, never a throw at load
+      if (needs[n] || own.call(els, n)) return;
+      var d = Object.getOwnPropertyDescriptor(names, n);
+      if (d && d.get) { try { d.get(); } catch (e) { vr(n, document.createElement(/Btn$/.test(n) ? 'button' : 'div')); } }
+    });
+    Object.keys(RECORDS).forEach(function (n) {
+      if (opts.records && opts.records[n]) { fn(n, opts.records[n]); return; }
+      fn(n, function () { var r = {}; RECORDS[n].forEach(function (k) { r[k] = GifOS.core.placeholder('view.' + n + '().' + k); }); return r; });
+    });
+    return {
+      C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
+      wants: function (n) { return own.call(needs, n); },
+      // paint(n...): each named paint call the core makes is this surface's one repaint
+      paintsAll: function (list, paint) { list.forEach(function (n) { if (own.call(needs, n)) fn(n, paint); }); },
+      finish: function () {
+        Object.keys(mine).forEach(function (n) { Object.defineProperty(names, n, { value: mine[n], writable: true, enumerable: true, configurable: true }); });
+        names.standInsForTest = function () { return Array.from(counts); };
+        return names;
+      },
+    };
+  }
+
+  // THE STEPS. The first step only publishes the view's names (nothing of the core has run yet). The view wires its
+  // input after the core's whole top level (a step past every part's last), when the entry is parsed and the join is
+  // under way.
+  var AFTER_ALL = 1e9;
+  function part(make) {
+    var P = GifOS.coreParts || {};
+    if (!P.core || !GifOS.core) return null;
+    var api = {
+      name: 'view', stamp: P.core.stamp, needs: {}, count: 0, exports: {},
+      run: function* (L) {
+        var made = make(L);
+        Object.defineProperties(L.view, Object.getOwnPropertyDescriptors(made.names));
+        yield AFTER_ALL;
+        made.setup();
+        return L.END;
+      },
+    };
+    GifOS.coreParts.view = api;
+    return api;
+  }
+
+  // ---- readings of the core's answers ----
+  function watchCount(C) {   // people watching: the room less the stage and the hosts
+    var up = new Set();
+    try { C.stageIds().forEach(function (id) { up.add(id); }); } catch (e) {}
+    try { C.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
+    return Math.max(0, C.roomHeadCount() - up.size);
+  }
+  function nameOf(C, id, label) {
+    if (label) return String(label);
+    try {
+      if (id && id === C.myId && typeof C.myName === 'function') return String(C.myName() || '');
+      var p = C.peers && typeof C.peers.get === 'function' ? C.peers.get(id) : null;
+      if (p && p.name) return String(p.name);
+    } catch (e) {}
+    return '';
+  }
+  // who is here: me first, then everyone the core links to, each with the mute state their status says
+  function present(C) {
+    var out = [];
+    try { out.push({ id: C.myId, name: nameOf(C, C.myId) || 'You', me: true, muted: !!(C.myStatus && C.myStatus.mic === false) }); } catch (e) {}
+    try {
+      C.peers.forEach(function (p, id) {
+        var st = C.statusOf && C.statusOf.get ? C.statusOf.get(id) : null;
+        out.push({ id: id, name: (p && p.name) || '', me: false, muted: !!(st && st.mic === false), bot: !!(st && st.bot) });
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  // ---- the browser's own controls ----
+  var pip = {
+    kind: function (v) {
+      try { if (document.pictureInPictureEnabled) return 'std'; } catch (e) {}
+      try { if (v && typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture')) return 'wk'; } catch (e) {}
+      return '';
+    },
+    toggle: function (v) {
+      if (!v) return;
+      try {
+        if (document.pictureInPictureEnabled) {
+          if (document.pictureInPictureElement) { var ex = document.exitPictureInPicture(); if (ex && ex.catch) ex.catch(function () {}); }
+          else if (typeof v.requestPictureInPicture === 'function') { var pr = v.requestPictureInPicture(); if (pr && pr.catch) pr.catch(function () {}); }
+          return;
+        }
+        if (typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture') && typeof v.webkitSetPresentationMode === 'function') {
+          v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+        }
+      } catch (e) {}
+    },
+  };
+  var fullscreen = {
+    // the page, else (iPhone: only a video element goes full screen) the video the surface shows
+    toggle: function (video) {
+      try {
+        if (GifOS.fullscreen && GifOS.fullscreen.supported()) { GifOS.fullscreen.toggle(document.documentElement); return; }
+        var d = document, de = d.documentElement;
+        if (de.requestFullscreen || de.webkitRequestFullscreen) {
+          if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+          else (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+          return;
+        }
+        var v = typeof video === 'function' ? video() : video;
+        if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      } catch (e) {}
+    },
+    on: function () { try { return !!(document.fullscreenElement || document.webkitFullscreenElement); } catch (e) { return false; } },
+    // The Stage view's full screen (every surface's one rule). The page takes the screen where the browser allows it:
+    // the Stage view is the page's own layout, so its tabs, the captions, the version label and the floating bar stay
+    // with it. A browser that lets only a video go full screen (iPhone) gets the one video the view shows, and only
+    // while this viewer sees that picture clear: the browser's own player draws a video without the page's blur, so a
+    // blurred picture stays in the page's full-height layout. Nothing else changes: the orientation is never locked.
+    // Returns 'page', 'video', 'already' (the page held the screen before) or '' (the page's own full-height layout).
+    enterStage: function (video, clear) {
+      try {
+        var d = document, de = d.documentElement;
+        if (d.fullscreenElement || d.webkitFullscreenElement) return 'already';
+        if (GifOS.fullscreen && GifOS.fullscreen.supported()) { GifOS.fullscreen.enter(de); return 'page'; }
+        if ((d.fullscreenEnabled && de.requestFullscreen) || (d.webkitFullscreenEnabled && de.webkitRequestFullscreen)) {
+          var p = de.requestFullscreen ? de.requestFullscreen() : de.webkitRequestFullscreen();
+          if (p && p.catch) p.catch(function () {});
+          return 'page';
+        }
+        var v = typeof video === 'function' ? video() : video;
+        if (v && clear && typeof v.webkitEnterFullscreen === 'function' && v.readyState >= 1) { v.webkitEnterFullscreen(); return 'video'; }
+      } catch (e) {}
+      return '';
+    },
+    // Leave the full screen the Stage view took (the page's, or the video's own player).
+    leaveStage: function (video) {
+      try {
+        var d = document;
+        if (d.fullscreenElement || d.webkitFullscreenElement) {
+          var p = d.exitFullscreen ? d.exitFullscreen() : (d.webkitExitFullscreen ? d.webkitExitFullscreen() : null);
+          if (p && p.catch) p.catch(function () {});
+          return;
+        }
+        var v = typeof video === 'function' ? video() : video;
+        if (v && v.webkitDisplayingFullscreen && typeof v.webkitExitFullscreen === 'function') v.webkitExitFullscreen();
+      } catch (e) {}
+    },
+  };
+
+  // ---- CLEAR WITHOUT A PASSWORD: the viewer's own choice (Nathan 2026-11-24/25) ----
+  // The core decides everything (clearNoPwState: mode '' | 'stage' | 'all', tapped; the blur levels follow it). This only
+  // draws the viewer's buttons: "Tap to unblur" until this viewer taps (for this room, this session), then "Blur" -- only while
+  // the Stage carries a picture blur applies to (clearNoPwState.pic: a camera, a share, an avatar image; initials alone: none).
+  // Report is NOT on the main control row (Nathan 2026-11-26: a crowd would press it): it lives in the embed's info
+  // panel and the meeting's More menu (clearReportButton), behind a confirm sheet that points to the police / NCMEC and
+  // sends GifOS only the host's credential id. One report per device per room, kept here (local).
+  function say(C, k, en) { try { return C.uiText(k, en); } catch (e) { return en; } }
+  function reportKey() { return 'gifos.clearrep:' + location.pathname + location.hash; }
+  function reportedHere() { try { return localStorage.getItem(reportKey()) === '1'; } catch (e) { return !!reportedHere.mem; } }
+  function markReported() { reportedHere.mem = true; try { localStorage.setItem(reportKey(), '1'); } catch (e) {} }
+  // The page this report comes from: the embedding site for an embed (document.referrer), else the page we were reached from;
+  // never this page's own address (it names the room) and no query or hash.
+  function pageRef() {
+    try { var u = new URL(document.referrer || ''); if (/^https?:$/.test(u.protocol)) return u.origin + u.pathname; } catch (e) {}
+    return '';
+  }
+  function clearReport(C, send) {   // send: the core's reportClearHost (default C.reportClearHost)
+    var m = document.getElementById('clearnopw-report');
+    if (m) m.remove();
+    m = document.createElement('div');
+    m.id = 'clearnopw-report'; m.className = 'name-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'clearnopw-title');
+    var box = document.createElement('div'); box.className = 'name-box dlg'; box.style.cssText = 'text-align:left;width:min(92vw,28rem);max-width:min(92vw,28rem)';
+    var head = document.createElement('div'); head.className = 'dlg-head';
+    var h = document.createElement('h3'); h.id = 'clearnopw-title'; h.textContent = say(C, 'clearRepTitle', 'Report content'); head.appendChild(h);
+    var body = document.createElement('div'); body.className = 'dlg-body';
+    // 1. the message about going to the authorities first; 2. the choice; 3. Report / Cancel (Nathan 2026-11-26)
+    var p1 = document.createElement('p');
+    p1.textContent = say(C, 'clearRepPolice', 'If you saw something illegal, contact the police or NCMEC.');
+    var a = document.createElement('a'); a.href = 'https://report.cybertip.org'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'report.cybertip.org';
+    var p2 = document.createElement('p'); p2.id = 'clearnopw-rep-note';
+    p2.textContent = say(C, 'clearRepTell', 'GifOS can only see which license this room used, so we can stop it.');
+    var fs = document.createElement('fieldset'); fs.className = 'clearnopw-cats'; fs.style.cssText = 'border:0;margin:8px 0 0;padding:0';
+    var lg = document.createElement('legend'); lg.textContent = say(C, 'clearRepCat', 'What are you reporting?'); lg.style.cssText = 'padding:0;margin:0 0 4px;font-weight:600';
+    fs.appendChild(lg);
+    var cats = [['illegal', 'clearRepIllegal', 'Illegal'], ['sexual', 'clearRepSexual', 'Sexually explicit'], ['offensive', 'clearRepOffensive', 'Offensive'], ['copyright', 'clearRepCopyright', 'Copyright or trademark'], ['other', 'clearRepOther', 'Other']];
+    cats.forEach(function (c, i) {
+      var l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer';
+      var r = document.createElement('input'); r.type = 'radio'; r.name = 'clearnopw-cat'; r.value = c[0]; r.checked = i === 0; r.style.cssText = 'width:auto;margin:0';
+      l.append(r, document.createTextNode(say(C, c[1], c[2]))); fs.appendChild(l);
+    });
+    var p3 = document.createElement('p'); p3.id = 'clearnopw-share'; p3.style.marginTop = '10px';
+    p3.textContent = say(C, 'clearRepShare', 'Sending a report shares your IP address and this page\'s address with GifOS, along with the room\'s license, so we can review it.');
+    // COPYRIGHT (2026-11-27): choosing it asks for the elements of a copyright notice (the work, where it appears, contact email,
+    // the good-faith and accuracy statements, a typed signature); the page's own address is prefilled. Sent as `notice`.
+    var cp = document.createElement('div'); cp.id = 'clearnopw-cp'; cp.hidden = true; cp.style.cssText = 'margin-top:8px';
+    var cpi = document.createElement('p'); cpi.textContent = say(C, 'clearRepCpIntro', 'To send a copyright notice, fill in everything below. GifOS may pass it to the person it is about.'); cp.appendChild(cpi);
+    function field(id, key, dflt, area, val) {
+      var l = document.createElement('label'); l.style.cssText = 'display:block;margin-top:6px'; l.appendChild(document.createTextNode(say(C, key, dflt)));
+      var i = document.createElement(area ? 'textarea' : 'input'); i.id = id; i.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin-top:2px';
+      if (area) i.rows = 2; else i.type = id === 'clearnopw-cp-email' ? 'email' : 'text';
+      i.maxLength = area ? 1000 : id === 'clearnopw-cp-email' ? 254 : id === 'clearnopw-cp-where' ? 500 : 120;
+      if (val) i.value = val;
+      l.appendChild(i); cp.appendChild(l); return i;
+    }
+    var cpWork = field('clearnopw-cp-work', 'clearRepCpWork', 'The work you own (what was copied)', true);
+    var here = ''; try { here = (location.origin + location.pathname + location.search + location.hash).slice(0, 500); } catch (e) {}
+    var cpWhere = field('clearnopw-cp-where', 'clearRepCpWhere', 'Where it appears (link)', false, here);
+    var cpEmail = field('clearnopw-cp-email', 'clearRepCpEmail', 'Your email address', false);
+    function tick(id, key, dflt) {
+      var l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer';
+      var c = document.createElement('input'); c.type = 'checkbox'; c.id = id; c.style.cssText = 'width:auto;margin:3px 0 0';
+      l.append(c, document.createTextNode(say(C, key, dflt))); cp.appendChild(l); return c;
+    }
+    var cpGood = tick('clearnopw-cp-good', 'clearRepCpGood', 'I have a good-faith belief that this use is not authorized by the copyright owner, its agent, or the law.');
+    var cpTrue = tick('clearnopw-cp-true', 'clearRepCpTrue', 'The information in this notice is accurate, and under penalty of perjury I am the owner or authorized to act for the owner.');
+    var cpName = field('clearnopw-cp-name', 'clearRepCpName', 'Your full name, typed as your signature', false);
+    var cpNeed = document.createElement('p'); cpNeed.id = 'clearnopw-cp-need'; cpNeed.hidden = true; cpNeed.setAttribute('role', 'alert');
+    cpNeed.textContent = say(C, 'clearRepCpNeed', 'Please fill in every field and tick both boxes.'); cp.appendChild(cpNeed);
+    function showCp() { var pk = m.querySelector('input[name="clearnopw-cat"]:checked'); cp.hidden = !(pk && pk.value === 'copyright'); cpNeed.hidden = true; }
+    fs.addEventListener('change', showCp);
+    body.append(p1, a, p2, fs, cp, p3);
+    var acts = document.createElement('div'); acts.className = 'dlg-actions';
+    var tell = document.createElement('button'); tell.type = 'button'; tell.id = 'clearnopw-tell'; tell.textContent = say(C, 'clearReport', 'Report');
+    var close = document.createElement('button'); close.type = 'button'; close.id = 'clearnopw-close'; close.textContent = say(C, 'clearRepCancel', 'Cancel');
+    if (reportedHere()) { p2.textContent = say(C, 'clearRepSent', 'Sent. Thank you.'); tell.disabled = true; fs.hidden = true; p3.hidden = true; }
+    tell.onclick = function () {
+      if (reportedHere()) return;
+      var pick = m.querySelector('input[name="clearnopw-cat"]:checked'), cat = pick ? pick.value : 'illegal', ref = pageRef(), notice;
+      if (cat === 'copyright') {
+        notice = { work: cpWork.value.trim(), where: cpWhere.value.trim(), email: cpEmail.value.trim(), name: cpName.value.trim(), good: cpGood.checked, accurate: cpTrue.checked };
+        if (!notice.work || !notice.where || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notice.email) || !notice.name || !notice.good || !notice.accurate) { cpNeed.hidden = false; return; }
+      }
+      tell.disabled = true;
+      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
+        if (r === 'sent' && cat !== 'copyright') markReported();   // a copyright notice is deliberate: it never locks the sheet
+        p2.textContent = r === 'sent' ? say(C, 'clearRepSent', 'Sent. Thank you.') : say(C, 'clearRepFailed', 'Could not send. Please try again later.');
+        tell.disabled = r === 'sent';
+        if (r === 'sent') close.textContent = say(C, 'close', 'Close');
+      });
+    };
+    close.onclick = function () { m.remove(); };
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    acts.append(tell, close); box.append(head, body, acts); m.appendChild(box); document.body.appendChild(m);
+    m.style.display = 'flex';
+    return m;
+  }
+  // clearReportButton(C, parent, id, cls): a Report entry (embed info panel, the meeting's More menu): made once in
+  // `parent`, shown only while the core says a clear right is in this room (call on every repaint).
+  function clearReportButton(C, parent, id, cls, send) {
+    if (!parent) return null;
+    var st = { mode: '' };
+    try { st = C.clearNoPwState() || st; } catch (e) {}
+    var b = document.getElementById(id);
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
+      b.onclick = function () { clearReport(C, send); };
+      parent.appendChild(b);
+    }
+    var w = say(C, 'clearReport', 'Report');
+    if (b.textContent !== w) b.textContent = w;
+    var on = !!st.mode;
+    if (b.hidden !== !on) b.hidden = !on;
+    if (!on) { var m = document.getElementById('clearnopw-report'); if (m) m.remove(); }
+    return b;
+  }
+  // clearButtons(C, bar, cls, before): keep the two buttons in `bar` in step with the core's answer (call on every repaint);
+  // made in front of `before` when given (the embed keeps its text buttons left of its icon row), else at the end.
+  function clearButtons(C, bar, cls, before) {
+    if (!bar) return;
+    var st = { mode: '', tapped: false };
+    try { st = C.clearNoPwState() || st; } catch (e) {}
+    var ids = ['clear-tap', 'clear-reblur'], els = {};
+    ids.forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) {
+        b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
+        b.onclick = id === 'clear-tap' ? function () { try { C.tapUnblur(); } catch (e) {} } : function () { try { C.blurAgain(); } catch (e) {} };
+        if (before && before.parentNode === bar) bar.insertBefore(b, before); else bar.appendChild(b);
+      }
+      els[id] = b;
+    });
+    var on = !!st.mode;
+    var words = { 'clear-tap': say(C, 'clearUnblur', 'Unblur'), 'clear-reblur': say(C, 'clearBlurAgain', 'Blur') };
+    // only while a picture is there to (un)blur (st.pic); the viewer's tap stays remembered for the room either way
+    var pic = !!st.pic;
+    var show = { 'clear-tap': on && pic && !st.tapped && st.offer !== false, 'clear-reblur': on && pic && !!st.tapped };
+    ids.forEach(function (id) { var b = els[id]; if (b.textContent !== words[id]) b.textContent = words[id]; if (b.hidden !== !show[id]) b.hidden = !show[id]; });
+  }
+
+  // The app bar's GIF shows the animation only (the packed app is stripped off it so it paints light), so a
+  // browser "Save image as" on it would save a file that does not run. This arms the <img>: the first pointer
+  // hover, press, touch or right-click builds a clean WORKING copy (the app, no saved data, gif.stripState) from
+  // the full bytes and points the <img> at it, so the browser's own save gets a real app GIF with no data.
+  // Built lazily and once per set of bytes: starting the app never pays for it. A tap on the GIF asks the same
+  // two-choice question as Save (onTap). `full` is null to disarm.
+  function armAppGif(img, full, onTap) {
+    if (!img) return;
+    img.__agFull = full || null; img.__agClean = null;
+    if (img.__agUrl) { try { URL.revokeObjectURL(img.__agUrl); } catch (e) {} img.__agUrl = null; }
+    if (!img.__agArmed) {
+      img.__agArmed = true;
+      var ensure = function () {
+        var f = img.__agFull;
+        if (!f || img.__agClean || !GifOS.gif || !GifOS.gif.stripState) return;
+        var mine = img.__agClean = GifOS.gif.stripState(f).then(function (b) {
+          if (img.__agFull !== f) return;
+          var url = URL.createObjectURL(new Blob([b], { type: 'image/gif' }));
+          if (img.__agUrl) { try { URL.revokeObjectURL(img.__agUrl); } catch (e) {} }
+          img.__agUrl = url; img.src = url;
+        }).catch(function () { if (img.__agClean === mine) img.__agClean = null; });
+      };
+      ['pointerenter', 'pointerdown', 'touchstart', 'contextmenu'].forEach(function (ev) { img.addEventListener(ev, ensure, { passive: true, capture: true }); });
+      img.addEventListener('click', function () { if (img.__agTap) img.__agTap(); });
+    }
+    img.__agTap = onTap || null;
+    if (onTap) img.style.cursor = 'pointer';
+  }
+
+  // ---- the Stage's names: every viewer draws them over its own Stage picture ----
+  // The Stage strip carries faces only (no names baked into the pixels), so a name stays sharp over a blurred
+  // picture, a viewer can hide the names (body.names-off) and a calm surface fades them (body.view-calm), all on
+  // this screen alone. The strip packs the stagers left to right in Stage order in equal cells; one stager fills
+  // the frame. A shared screen on the Stage carries its own label (the strip's .rlabel), so no names go on it.
+  function stageNames(C, M) {
+    var el = document.querySelector('#stagefeed [data-row="sgs"]');
+    if (!el) return;
+    var v = el.querySelector('video');
+    var box = el.querySelector(':scope > .stgnames');
+    if (!box) {
+      box = document.createElement('div'); box.className = 'stgnames'; box.setAttribute('aria-hidden', 'true');
+      el.appendChild(box);
+      var again = function () { try { stageNames(C, M); } catch (e) {} };
+      if (v) { v.addEventListener('resize', again); v.addEventListener('loadedmetadata', again); }
+      if (root.ResizeObserver) new root.ResizeObserver(function () { requestAnimationFrame(again); }).observe(el);
+    }
+    var view = M ? M.stageViewNow : null, ids = [];
+    try {
+      if (view === 'self') ids = [C.myId];
+      else if (view !== 'screen') ids = C.stageIds().slice();
+    } catch (e) { ids = []; }
+    var vw = v ? v.videoWidth : 0, vh = v ? v.videoHeight : 0, W = el.clientWidth, H = el.clientHeight;
+    var want = (vw > 0 && vh > 0 && W > 0 && H > 0) ? ids : [];
+    while (box.children.length > want.length) box.removeChild(box.lastChild);
+    if (!want.length) { cellCards(C, M, el, [], 'stage'); return; }
+    // the picture inside its box (object-fit: contain, centred)
+    var k = Math.min(W / vw, H / vh), pw = vw * k, ph = vh * k, ox = (W - pw) / 2, oy = (H - ph) / 2;
+    var n = want.length, cw = pw / n;
+    var cards = [];
+    for (var ci = 0; ci < n; ci++) cards.push({ pid: want[ci], x: ox + ci * cw, y: oy, w: cw, h: ph });
+    cellCards(C, M, el, cards, 'stage');
+    // one stager: a caption sized from the picture's long side; several: a bar across each cell's foot
+    var lw = n === 1 ? Math.min(pw, Math.max(pw, ph) * 0.25) : cw;
+    var fs = Math.max(11, Math.round(lw * 0.11));
+    for (var i = 0; i < n; i++) {
+      var t = box.children[i];
+      if (!t) { t = document.createElement('span'); t.className = 'stgname'; box.appendChild(t); }
+      var nm = nameOf(C, want[i]);
+      try { if (!nm && C.displayName) nm = String(C.displayName(want[i]) || ''); } catch (e) {}
+      if (t.textContent !== nm) t.textContent = nm;
+      t.hidden = !nm;
+      t.style.left = Math.round(ox + i * cw) + 'px';
+      t.style.bottom = Math.round(H - (oy + ph)) + 'px';
+      t.style.width = Math.round(lw) + 'px';
+      t.style.fontSize = fs + 'px';
+    }
+  }
+
+  // ---- cards: a camera-off person's cell in a received picture, drawn by this viewer ----
+  // A seat with its camera off sends no video, and a packer paints its cell plain (no letter, no avatar): a picture can
+  // be blurred downstream and an initial must never be. Each viewer draws the card over the cell itself: the person's
+  // avatar still (as it arrived, at the sender's blur) under this viewer's blur for that person, or the initial, crisp.
+  // cells: [{ pid, x, y, w, h }] in host pixels. where: 'stage' for the Stage picture (its own blur rule).
+  function cellCards(C, M, host, cells, where) {
+    if (!host || !host.ownerDocument) return;
+    var doc = host.ownerDocument;
+    var box = host.querySelector(':scope > .cellcards');
+    var want = [];
+    for (var i = 0; i < (cells || []).length; i++) {
+      var c = cells[i]; if (!c || !c.pid || !(c.w > 2) || !(c.h > 2)) continue;
+      var card = false; try { card = typeof C.cardFor === 'function' && !!C.cardFor(c.pid); } catch (e) { card = false; }
+      if (card) want.push(c);
+    }
+    if (!want.length) { if (box) box.remove(); return; }
+    if (!box) {
+      box = doc.createElement('div'); box.className = 'cellcards'; box.setAttribute('aria-hidden', 'true');
+      var nm = host.querySelector(':scope > .stgnames, :scope > .name');
+      if (nm) host.insertBefore(box, nm); else host.appendChild(box);
+    }
+    while (box.children.length > want.length) box.removeChild(box.lastChild);
+    var me = ''; try { me = String(C.myId || ''); } catch (e) {}
+    for (var j = 0; j < want.length; j++) {
+      var w = want[j], el = box.children[j];
+      if (!el) { el = doc.createElement('div'); el.className = 'cellcard'; el.appendChild(doc.createElement('span')); box.appendChild(el); }
+      var isMe = me && String(w.pid) === me;
+      var url = '', hash = '';
+      try {
+        if (isMe) { var a = GifOS.store && GifOS.store.identity().avatar; if (a) { url = a.url || ''; hash = a.hash || ''; } }
+        else { var q = C.model.roster.peers().get(w.pid); if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; } }
+      } catch (e) {}
+      var name = nameOf(C, w.pid); try { if (!name && C.displayName) name = String(C.displayName(w.pid) || ''); } catch (e) {}
+      var ini = ''; try { ini = C.nameInitial ? String(C.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
+      el.dataset.pid = String(w.pid);
+      el.style.left = Math.round(w.x) + 'px'; el.style.top = Math.round(w.y) + 'px';
+      // The whole cell: no pack burns a name, so there is no band to leave showing; the names go above the card
+      // (stageNames on the Stage, cellNames on the Stadium).
+      var ch = w.h;
+      el.style.width = Math.round(w.w) + 'px'; el.style.height = Math.round(ch) + 'px';
+      el.style.setProperty('--bw', Math.round(Math.max(w.w, w.h)) + 'px');
+      var sp = el.firstChild;
+      if (sp.textContent !== ini) sp.textContent = ini;
+      sp.style.fontSize = Math.max(10, Math.round(Math.min(w.w, ch) * 0.45)) + 'px';
+      var img = el.querySelector('img');
+      if (url) {
+        if (!img) { img = doc.createElement('img'); img.alt = ''; el.appendChild(img); }
+        if (img.getAttribute('data-hash') !== hash) { img.src = url; img.setAttribute('data-hash', hash); }
+        // the avatar at this viewer's level for that person, the one face rule's (my own avatar: none); no rule: the
+        // initial alone, never an avatar unblurred
+        var lv = null; try { lv = M.facePaint(img, isMe ? { pic: 'none' } : { id: w.pid, where: where, pic: 'avatar' }, 'pic'); } catch (e) { lv = null; }
+        img.hidden = typeof lv !== 'number';
+      } else if (img) img.remove();
+      el.classList.toggle('has-img', !!url);
+    }
+  }
+
+  // ---- names: the people in a received picture's cells, drawn by this viewer ----
+  // No pack carries a name in its pixels (mesh-media drawOverlay burns marks only): a name burned in blurred with the
+  // face it sat on (an open room blurs the whole Stadium) and a Node seat could only draw it in a block font. The pack
+  // names its cells (their ids ride with the picture), so each viewer draws every named cell's name itself, crisp over
+  // the face, from its own roster, or the fold's name for a person past it. A viewer's Show names off hides them
+  // (body.names-off) and a calm surface fades them (body.view-calm), like tile names. A cell too small to read a name
+  // in shows none, as the packer's tapestry did. cells: [{ pid, x, y, w, h }] in host pixels, the cellCards geometry.
+  var CELL_NAME_MIN_PX = 48;
+  function cellName(C, pid) {
+    var nm = '';
+    try { nm = String((C.displayName ? C.displayName(pid) : nameOf(C, pid)) || ''); } catch (e) { nm = ''; }
+    if (nm && nm !== '\u2026') return nm;
+    try {
+      var mn = C.model && C.model.net && C.model.net.meshNode ? C.model.net.meshNode() : null;
+      var far = mn && typeof mn.meetingPeople === 'function' ? (mn.meetingPeople() || []) : [];
+      for (var i = 0; i < far.length; i++) for (var j = 0; j < ((far[i] && far[i].people) || []).length; j++) {
+        var x = far[i].people[j];
+        if (x && x.id === pid && x.nm) return String(x.nm);
+      }
+    } catch (e) {}
+    return '';
+  }
+  // The font a cell's name is drawn at: the packer's proportion (0.11 of the cell), held to what a tile name reads at.
+  function cellNameFont(w) { return Math.max(10, Math.min(16, Math.round(w * 0.11))); }
+  function cellNames(C, host, cells) {
+    if (!host || !host.ownerDocument) return;
+    var doc = host.ownerDocument;
+    var box = host.querySelector(':scope > .cellnames');
+    var want = [];
+    for (var i = 0; i < (cells || []).length; i++) {
+      var c = cells[i]; if (!c || !c.pid || !(c.w >= CELL_NAME_MIN_PX) || !(c.h > 2)) continue;
+      var nm = cellName(C, c.pid);
+      if (nm) want.push({ c: c, nm: nm });
+    }
+    if (!want.length) { if (box) box.remove(); return; }
+    if (!box) { box = doc.createElement('div'); box.className = 'cellnames'; box.setAttribute('aria-hidden', 'true'); }
+    if (box.parentNode !== host || host.lastElementChild !== box) host.appendChild(box);   // above the picture and its cards
+    while (box.children.length > want.length) box.removeChild(box.lastChild);
+    for (var k = 0; k < want.length; k++) {
+      var w = want[k].c, el = box.children[k];
+      if (!el) { el = doc.createElement('span'); el.className = 'cellname'; box.appendChild(el); }
+      if (el.textContent !== want[k].nm) el.textContent = want[k].nm;
+      el.dataset.pid = String(w.pid);
+      var l = Math.round(w.x) + 'px', t = Math.round(w.y + w.h) + 'px', wd = Math.round(w.w) + 'px', fs = cellNameFont(w.w) + 'px';
+      if (el.style.left !== l) el.style.left = l;
+      if (el.style.top !== t) el.style.top = t;
+      if (el.style.width !== wd) el.style.width = wd;
+      if (el.style.fontSize !== fs) el.style.fontSize = fs;
+    }
+  }
+  // The names over a <video> that plays a pack's own frame (the full screen Stadium): the pack's cells (cellIds, cols,
+  // its canvas size) through the video's contain fit and its transform as drawn (a Follow zoom, a blur class's scale),
+  // into host, which holds the video at the video's own offset; a cell partly off the host names the part on it.
+  // pack null: no names.
+  function cellNamesOver(C, host, video, pack) {
+    var cells = [];
+    try {
+      var cv = pack && pack.canvas, ids = pack && pack.cellIds ? pack.cellIds() : null;
+      var vw = video.videoWidth || (cv ? cv.width : 0), vh = video.videoHeight || (cv ? cv.height : 0);
+      var ew = video.clientWidth, eh = video.clientHeight;
+      if (ids && cv && cv.width > 2 && cv.height > 2 && vw && vh && ew && eh) {
+        var G = Math.max(1, pack.cols() | 0), cell = cv.width / G, kx = vw / cv.width, ky = vh / cv.height;
+        var s0 = Math.min(ew / vw, eh / vh), ox = (ew - vw * s0) / 2, oy = (eh - vh * s0) / 2;   // object-fit: contain
+        // A zoom (class fszoom) moves the cells; a blur class's small scale-up only hides the blur's soft rim past the
+        // edge, so the names keep to the laid-out picture there.
+        var cs = root.getComputedStyle(video), mm = video.classList.contains('fszoom') ? /^matrix\(([^)]*)\)/.exec(cs.transform || '') : null, m = mm ? mm[1].split(',').map(parseFloat) : null;
+        var og = String(cs.transformOrigin || '0 0').split(' ').map(parseFloat), gx = og[0] || 0, gy = og[1] || 0;
+        var z = m ? m[0] : 1, tx = m ? m[4] + gx - gx * m[0] : 0, ty = m ? m[5] + gy - gy * m[3] : 0;
+        var bx = video.offsetLeft || 0, by = video.offsetTop || 0;
+        for (var j = 0; j < ids.length; j++) {
+          var x = (j % G) * cell, y = Math.floor(j / G) * cell;
+          if (!ids[j] || y + cell > cv.height + 0.5) continue;
+          var X = bx + tx + (ox + x * kx * s0) * z, Y = by + ty + (oy + y * ky * s0) * z, Wd = cell * kx * s0 * z, Hd = cell * ky * s0 * z;
+          var x0 = Math.max(0, X), x1 = Math.min(host.clientWidth || X + Wd, X + Wd), y1 = Math.min(host.clientHeight || Y + Hd, Y + Hd);
+          if (x1 - x0 > 2 && y1 - Math.max(0, Y) > 2) cells.push({ pid: String(ids[j]), x: x0, y: Y, w: x1 - x0, h: y1 - Y });
+        }
+      }
+      // a zoom eases in: the names follow where it lands
+      if (!video.__cellNamesTe) { video.__cellNamesTe = true; video.addEventListener('transitionend', function () { var a = video.__cellNamesArgs; if (a) cellNamesOver(a[0], a[1], video, a[2]); }); }
+      video.__cellNamesArgs = pack ? [C, host, pack] : null;
+    } catch (e) {}
+    cellNames(C, host, cells);
+  }
+  // The same names on a canvas (the floating window draws its picture on one): a dark band at each cell's foot and the
+  // name, measured and ellipsised to the cell. Drawn after the picture, so the name is never under its blur.
+  function cellNamesOnCanvas(C, ctx, cells) {
+    for (var i = 0; i < (cells || []).length; i++) {
+      var c = cells[i]; if (!c || !c.pid || !(c.w >= CELL_NAME_MIN_PX)) continue;
+      var nm = cellName(C, c.pid); if (!nm) continue;
+      var fs = cellNameFont(c.w), pad = Math.max(3, Math.round(fs * 0.4)), bh = Math.round(fs * 1.25 + pad);
+      ctx.save();
+      ctx.filter = 'none';
+      ctx.fillStyle = 'rgba(10,10,15,0.62)'; ctx.fillRect(c.x, c.y + c.h - bh, c.w, bh);
+      ctx.fillStyle = '#eef'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      var s = nm, lim = c.w - pad * 2;
+      if (ctx.measureText(s).width > lim) { while (s.length > 1 && ctx.measureText(s + '\u2026').width > lim) s = s.slice(0, -1); s += '\u2026'; }
+      ctx.fillText(s, c.x + pad, c.y + c.h - bh / 2);
+      ctx.restore();
+    }
+  }
+
+  // ---- calm: the one idle rule of the watching surfaces ----
+  // After the surface's idle clock (no pointer, touch or key), a watching surface (the embed, a /cast viewer, the
+  // Stage view, full screen) takes every control and label off the picture: the bar, the top buttons, Blur, the
+  // Prerecorded pill and the Stage names. Only the version label stays. Each surface decides when it is calm (its
+  // panels, menus and prompts hold it up); this is the one switch they all throw.
+  function calm(on) {
+    var b = document.body; if (!b) return;
+    if (b.classList.contains('view-calm') !== !!on) b.classList.toggle('view-calm', !!on);
+  }
+
+  // ---- THE STAGE INSET: the Stage picture as one squarish floating box over what a surface shows ----
+  // Every surface that floats the Stage over something else (the embed over a share, the app runtime over its app) uses
+  // this one inset. It is the viewer's own drawing and nothing else: dragging, folding to a chip or enlarging it never
+  // changes what the seat receives, decodes for others or forwards. Drag it; on release it settles in the nearest corner.
+  // Its corner, fold and size are remembered in this browser only (opts.key).
+  //   opts.el        the Stage element (the media plane paints the picture into it)
+  //   opts.minBtn    the fold button inside it (a tap, never a drag)
+  //   opts.key       localStorage key; opts.corner the default corner ('tl' | 'tr' | 'bl' | 'br')
+  //   opts.active()  the inset shows now (the surface's own reading of the core: a share is up, the Stage has someone)
+  //   opts.locked()  the viewer may not move or fold it (an embed without the inset control)
+  //   opts.sizes     a plain tap on the picture switches normal / large
+  //   opts.cls       body classes: { folded, dragging, big } (the surface's own CSS names)
+  //   opts.words     { chip, fold, unfold } for the fold button; opts.onPaint(state) after every change
+  function stageInset(opts) {
+    var body = document.body, cls = opts.cls || {};
+    var st = { corner: opts.corner || 'br', min: false, big: false };
+    var locked = function () { try { return !!(opts.locked && opts.locked()); } catch (e) { return false; } };
+    var active = function () { try { return !!opts.active(); } catch (e) { return false; } };
+    function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    try {
+      var sv = JSON.parse(get(opts.key) || 'null');
+      if (sv && /^(t|b)(l|r)$/.test(sv.corner)) {
+        st.corner = sv.corner;
+        if (!locked()) { st.min = !!sv.min; st.big = !!(opts.sizes && sv.big); }   // locked: a saved fold or size is ignored
+      }
+    } catch (e) {}
+    function save() { set(opts.key, JSON.stringify(st)); }
+    function place() {
+      if (body.dataset.inset !== st.corner) body.dataset.inset = st.corner;   // a repaint writes only changes
+      var on = active();
+      if (cls.folded) body.classList.toggle(cls.folded, !locked() && st.min);
+      if (cls.big) body.classList.toggle(cls.big, on && !st.min && st.big);
+      var mb = opts.minBtn, w = opts.words || {};
+      if (mb) {
+        if (mb.hidden !== locked()) mb.hidden = locked();
+        if (mb.getAttribute('aria-pressed') !== (st.min ? 'true' : 'false')) mb.setAttribute('aria-pressed', st.min ? 'true' : 'false');
+        var t = st.min ? (w.chip || 'Stage') : '–';
+        if (mb.textContent !== t) mb.textContent = t;
+        var tt = st.min ? (w.unfold || 'Show the Stage') : (w.fold || 'Minimize the Stage');
+        if (mb.title !== tt) mb.title = tt;
+      }
+      if (opts.onPaint) { try { opts.onPaint(state()); } catch (e) {} }
+    }
+    function state() { return { corner: st.corner, min: st.min, big: st.big, on: active() }; }
+    function fold(v) {
+      if (locked() || !active()) return;
+      st.min = v === undefined ? !st.min : !!v;
+      save(); place();
+    }
+    function size(v) {
+      if (!opts.sizes || locked() || !active() || st.min) return;
+      st.big = v === undefined ? !st.big : !!v;
+      save(); place();
+    }
+    var sf = opts.el, start = null;
+    if (opts.minBtn) opts.minBtn.addEventListener('click', function (e) { e.stopPropagation(); fold(); });
+    sf.addEventListener('pointerdown', function (e) {
+      if (locked() || !active() || st.min) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;   // a button inside the inset is a tap, not a drag
+      var r = sf.getBoundingClientRect(); start = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false };
+      // the capture keeps the moves coming while the pointer crosses an app's frame
+      try { sf.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    sf.addEventListener('pointermove', function (e) {
+      if (!start) return;
+      var dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      start.moved = true; if (cls.dragging) body.classList.add(cls.dragging);
+      sf.style.left = (start.l + dx) + 'px'; sf.style.top = (start.t + dy) + 'px'; sf.style.right = 'auto'; sf.style.bottom = 'auto';
+    });
+    var end = function () {
+      if (!start) return;
+      var moved = start.moved;
+      if (moved) {
+        var r = sf.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        st.corner = (cy < innerHeight / 2 ? 't' : 'b') + (cx < innerWidth / 2 ? 'l' : 'r');
+        save();
+      }
+      start = null; sf.style.left = sf.style.top = sf.style.right = sf.style.bottom = '';
+      if (cls.dragging) body.classList.remove(cls.dragging);
+      if (!moved && opts.sizes) size(); else place();
+    };
+    sf.addEventListener('pointerup', end); sf.addEventListener('pointercancel', end);
+    place();
+    return { place: place, state: state, fold: fold, size: size };
+  }
+
+  // ---- ONE FACE RULE for a surface's own pictures: the level comes from the media plane's facePaint (-> the core's
+  // faceLevel), the same call /meet makes for the same picture. No answer (no media plane): blurred.
+  function facePaint(M, el, subj, kind) { var lv; try { lv = M.facePaint(el, subj, kind); } catch (e) { lv = null; } return typeof lv === 'number' ? lv : 2; }
+
+  // ---- THE CAMERA CHOICE a surface shows (the media plane's #camchooser: Max blur, Min blur, No blur) ----
+  // Each pick is the person's own. opts.pick(lvl) answers whether the camera may come on (the core's answer, e.g. the
+  // app surface's step onto the Stage); a lobby or Go live opener's then() takes the pick instead. A tap anywhere but the
+  // chooser or its button (opts.keep, a selector) closes it, as on /meet. opts.after() repaints the surface.
+  function camChooser(M, el, opts) {
+    if (!el) return;
+    opts = opts || {};
+    Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) {
+      b.onclick = function () {
+        var lvl = +b.dataset.camBlur, then = M.camPickThen;
+        M.closeCamChooser();
+        if (typeof then === 'function') then(lvl);
+        else if (!opts.pick || opts.pick(lvl) !== false) M.pickCamera(lvl);
+        if (opts.after) { try { opts.after(); } catch (e) {} }
+      };
+    });
+    document.addEventListener('pointerdown', function (e) {
+      var t = e.target;
+      try { if (!M.camChooserOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; M.dismissCamChooser(); } catch (x) {}
+    }, true);
+  }
+
+  // ---- THE FLOAT and its LENS: picture in picture of one video a surface shows ----
+  // A browser float paints a <video>'s raw frames (no CSS). A picture this viewer sees blurred floats only through the
+  // LENS: a canvas redrawn through the media plane's blurDraw at the strength of the view's own blur, captured into a
+  // hidden <video> (the meeting's PIPBLUR rule, view.js pipFloatEl). A clear picture floats itself. While anything
+  // floats, the float follows the level: a raw float whose picture turns blurred moves to the lens.
+  //   opts.source()   the video the surface shows now (or null)
+  //   opts.level(v)   this viewer's blur level for it (0 clear, 1 min, 2 max; the plane's facePaint)
+  //   opts.live()     a picture may float now (false: the lens paints black and a float closes)
+  //   opts.id         the lens element's id; opts.onChange() after a float opens or closes
+  function stageFloat(M, opts) {
+    var lens = null;
+    var src = function () { try { return opts.source() || null; } catch (e) { return null; } };
+    var live = function () { try { return !opts.live || !!opts.live(); } catch (e) { return false; } };
+    var changed = function () { if (opts.onChange) { try { opts.onChange(); } catch (e) {} } };
+    function levelOf(v) { if (!v) return 2; try { return opts.level(v); } catch (e) { return 2; } }
+    function floatEl() { try { return document.pictureInPictureElement || null; } catch (e) { return null; } }
+    function wkFloating(v) { return !!(v && v.webkitPresentationMode === 'picture-in-picture'); }
+    function floating() { return !!floatEl() || wkFloating(src()) || !!(lens && wkFloating(lens.video)); }
+    function supported() { return !!pip.kind(src() || document.createElement('video')) && !!(window.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream); }
+    function lensMake() {
+      if (lens) return lens;
+      try {
+        var canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
+        var ctx = canvas.getContext('2d');
+        var stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
+        if (!ctx || !track) return null;
+        var video = document.createElement('video');
+        video.id = opts.id || 'stage-lens';
+        video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
+        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+        video.srcObject = stream;
+        document.body.appendChild(video);
+        var pr = video.play(); if (pr && pr.catch) pr.catch(function () {});
+        lens = { canvas: canvas, ctx: ctx, stream: stream, track: track, video: video, timer: 0, rd: null, clone: null, frame: null, srcTrack: null };
+        video.addEventListener('enterpictureinpicture', function () { lensRun(true); changed(); });
+        video.addEventListener('leavepictureinpicture', function () { lensRun(false); changed(); });
+        return lens;
+      } catch (e) { return null; }
+    }
+    function lensFrac(level) {
+      var rs = document.documentElement.style, T = GifOS.timings;
+      return level >= 2 ? (parseFloat(rs.getPropertyValue('--blur-view-max')) || T.BLUR_VIEW_MAX_FRAC)
+        : level >= 1 ? (parseFloat(rs.getPropertyValue('--blur-view-min')) || T.BLUR_VIEW_MIN_FRAC) : 0;
+    }
+    function lensPaint() {
+      var Z = lens;
+      if (!Z) return;
+      var s = src(), level = levelOf(s);
+      var f = Z.frame, from = f || s;
+      var sw = f ? f.displayWidth : (s && s.videoWidth), sh = f ? f.displayHeight : (s && s.videoHeight);
+      if (!from || !(sw > 0 && sh > 0) || !live()) {
+        Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height);
+      } else {
+        var k = Math.min(1, 480 / Math.max(sw, sh));   // a float is small: 480 px on the long side is plenty
+        var w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k));
+        if (Z.canvas.width !== w || Z.canvas.height !== h) { Z.canvas.width = w; Z.canvas.height = h; }
+        var frac = lensFrac(level);
+        try {
+          if (frac > 0) {
+            // Drawn 15% over size, as the Stage's CSS scales up its blur, so the blur's soft rim falls outside the float.
+            var dw = w * 1.15, dh = h * 1.15;
+            M.blurDraw(Z.ctx, from, (w - dw) / 2, (h - dh) / 2, dw, dh, frac);
+          } else Z.ctx.drawImage(from, 0, 0, w, h);
+        } catch (e) { Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, w, h); }   // a picture that cannot be blurred is never drawn clear
+      }
+      try { if (typeof Z.track.requestFrame === 'function') Z.track.requestFrame(); } catch (e) {}
+    }
+    // Frames come from the source track where the browser can read one (a hidden tab may stop painting the element),
+    // else from the element itself.
+    function lensPump() {
+      var Z = lens;
+      if (!Z) return;
+      var s = src(), tk = null;
+      try { tk = s && s.srcObject && s.srcObject.getVideoTracks()[0]; } catch (e) { tk = null; }
+      if (Z.srcTrack === tk && (Z.rd || typeof window.MediaStreamTrackProcessor !== 'function')) return;
+      lensPumpStop();
+      Z.srcTrack = tk;
+      if (!tk || tk.readyState !== 'live' || typeof window.MediaStreamTrackProcessor !== 'function') return;
+      var rd = null;
+      try { Z.clone = tk.clone(); rd = new window.MediaStreamTrackProcessor({ track: Z.clone }).readable.getReader(); } catch (e) { if (Z.clone) { try { Z.clone.stop(); } catch (x) {} Z.clone = null; } return; }
+      Z.rd = rd;
+      (function next() {
+        rd.read().then(function (r) {
+          if (r.done || Z.rd !== rd) { if (r.value) { try { r.value.close(); } catch (e) {} } return; }
+          if (Z.frame) { try { Z.frame.close(); } catch (e) {} }
+          Z.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
+          next();
+        }, function () {});
+      })();
+    }
+    function lensPumpStop() {
+      var Z = lens;
+      if (!Z) return;
+      if (Z.rd) { var r = Z.rd; Z.rd = null; try { r.cancel(); } catch (e) {} }
+      if (Z.clone) { try { Z.clone.stop(); } catch (e) {} Z.clone = null; }
+      if (Z.frame) { try { Z.frame.close(); } catch (e) {} Z.frame = null; }
+      Z.srcTrack = null;
+    }
+    function lensMs() { return Math.round(1e3 / GifOS.timings.PIP_LENS_FPS); }   // one paint per lens frame
+    function lensRun(on) {
+      var Z = lens;
+      if (!Z) return;
+      clearInterval(Z.timer); Z.timer = 0;
+      if (!on) { lensPumpStop(); return; }
+      lensPump();
+      lensPaint();
+      Z.timer = setInterval(function () { lensPump(); lensPaint(); }, lensMs());
+    }
+    function lensUp() { return !!lens && (floatEl() === lens.video || wkFloating(lens.video)); }
+    function request(el) {
+      try {
+        if (typeof el.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) return Promise.resolve(el.requestPictureInPicture());
+        if (typeof el.webkitSetPresentationMode === 'function') { el.webkitSetPresentationMode('picture-in-picture'); return Promise.resolve(); }
+      } catch (e) { return Promise.reject(e); }
+      return Promise.reject(new Error('no float'));
+    }
+    function exit() {
+      try { if (document.pictureInPictureElement) { var ex = document.exitPictureInPicture(); if (ex && ex.catch) ex.catch(function () {}); } } catch (e) {}
+      [src(), lens && lens.video].forEach(function (v) { if (wkFloating(v)) { try { v.webkitSetPresentationMode('inline'); } catch (e) {} } });
+    }
+    function lensReady() {
+      var Z = lensMake();
+      if (!Z) return Promise.resolve(null);
+      lensPump(); lensPaint();
+      if (Z.video.readyState >= 1) return Promise.resolve(Z.video);
+      return new Promise(function (res) {
+        var done = false, fin = function () { if (done) return; done = true; res(Z.video.readyState >= 1 ? Z.video : null); };
+        Z.video.addEventListener('loadedmetadata', fin, { once: true });
+        setTimeout(fin, GifOS.timings.PIP_CARD_READY_MS);
+        var tick = setInterval(function () { if (done) { clearInterval(tick); return; } lensPaint(); }, lensMs());
+      });
+    }
+    // open a float of what the surface shows (a tap, or the browser's own enter-picture-in-picture action)
+    function open() {
+      var v = src();
+      if (!v || !live()) return Promise.resolve(false);
+      if (levelOf(v) === 0) return request(v).then(function () { changed(); return true; }, function () { return false; });
+      return lensReady().then(function (el) { return el ? request(el).then(function () { changed(); return true; }, function () { return false; }) : false; });
+    }
+    function toggle() { if (floating()) { exit(); return Promise.resolve(false); } return open(); }
+    // While something floats: a raw float whose picture is now blurred moves to the lens (a float may change its element
+    // with no tap while one is up), or closes when no lens can be made. A float with nothing it may show closes.
+    function aim() {
+      var up = floatEl();
+      if (!up) return;
+      if (!live()) { exit(); return; }
+      if (lensUp()) return;
+      if (levelOf(up) > 0) {
+        var Z = lensMake();
+        if (!Z) { exit(); return; }
+        lensPaint();
+        request(Z.video).then(changed, function () { exit(); });
+      }
+    }
+    function read() { var up = floatEl(); return { supported: supported(), floating: floating(), lens: lensUp(), el: up ? (up.id || up.tagName) : null, level: levelOf(src()) }; }
+    return { open: open, toggle: toggle, exit: exit, aim: aim, floating: floating, supported: supported, lensUp: lensUp, level: levelOf, read: read };
+  }
+
+  // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
+  // The plain .txt as the media plane writes it; with this device's screenshots (js/core/view/shareshots.js) it is the
+  // .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
+  // With encrypted saving on, either one is saved as a sealed .gifosseal file.
+  // f is the media plane's transcriptFile() result; who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
+  function trDownload(C, f, who) {
+    var blob = f.blob, name = f.name, SS = null, zipped = Promise.resolve();
+    try { SS = GifOS.shareShots; } catch (e) {}
+    if (SS && SS.list().length) {
+      var mine = C.trLang();
+      var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
+      zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
+    }
+    // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made
+    // saves nothing (the core says why on the status line).
+    var AR = null; try { AR = GifOS.atRest; } catch (e) {}
+    return zipped.then(function () {
+      return AR ? AR.forDownload(blob, name, /\.zip$/.test(name) ? 'transcript-zip' : 'transcript').then(function (f) { blob = f.blob; name = f.name; }) : null;
+    }).then(function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, GifOS.timings.TRANSCRIPT_DL_REVOKE_MS);
+    });
+  }
+
+  // ---- THE MEDIA LIBRARY'S PURE HELPERS (decision D2): a view never names GifOS.meshMedia; it takes these ----
+  // clock(ms, tick): a paint clock that keeps time in a hidden tab (the library's Worker clock), else an interval.
+  // Returns stop().
+  function clock(ms, tick) {
+    var MM = GifOS.meshMedia, clk = MM && MM.workerClock;
+    if (typeof clk === 'function') { var h = clk(ms, tick); return function () { h.stop(); }; }
+    var iv = setInterval(tick, ms); return function () { clearInterval(iv); };
+  }
+  // faceRect(j, n, cols, w, h): where the composite placed cell j of n in a w x h picture (the library's faceSrcRect), or
+  // null where no library offers it.
+  function faceRect(j, n, cols, w, h) {
+    var MM = GifOS.meshMedia;
+    return MM && typeof MM.faceSrcRect === 'function' ? MM.faceSrcRect(j, n, cols, w, h) : null;
+  }
+  // packGrid(n, kind): the grid the packer lays n faces in ({ cols, rows }), or null where no library offers it.
+  function packGrid(n, kind) {
+    var MM = GifOS.meshMedia;
+    return MM && typeof MM.packGrid === 'function' ? MM.packGrid(n, kind) : null;
+  }
+
+  // THE CARE LINES: the core says changed('care') when the care camera seat's standing line changes (model.care.line) and
+  // changed('alarm') when the camera watch asks about an alarm (model.care.alarm); js/core/view/care.js and alarm.js paint
+  // them on any surface that loaded them. The person's presses go back as act.careCamera / act.alarmAnswer; the core decides.
+  function careLines(C) {
+    C.onChanged('care', function () {
+      var V = GifOS.careView, line = null;
+      try { line = C.model.care.line(); } catch (e) { line = null; }
+      if (!line || !V || typeof V.camera !== 'function') return;
+      try { V.camera(line, function (what) { return C.act.careCamera(what); }); } catch (e) {}
+    });
+    C.onChanged('alarm', function () {
+      var V = GifOS.alarmView, al = null;
+      try { al = C.model.care.alarm(); } catch (e) { al = null; }
+      if (!al || !V || typeof V.show !== 'function') return;
+      try { V.show(al, function (v) { return C.act.alarmAnswer(v); }); } catch (e) {}
+    });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+})(typeof window !== 'undefined' ? window : globalThis);
