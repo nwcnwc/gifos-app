@@ -338,8 +338,9 @@
     const tr = +tier || 0;
     const hs = heldAll(room, v).filter((h) => !tr || (h.t || 1) === tr);
     if (!hs.length) { out.none = 1; return out; }
-    const c = await callHex(callId);
     const nt = note || {};
+    // one call per (call id, alarm word): the "acknowledged" ring of a round is its own call, never deduplicated away
+    const c = await callHex(ALARM_WORDS[nt.a] ? String(callId) + '|' + nt.a : callId);
     const body = { n: String(nt.n || '').slice(0, NAME_MAX()) };
     if (ALARM_WORDS[nt.a]) body.a = nt.a;
     if (nt.id != null) body.id = String(nt.id).slice(0, 24);
