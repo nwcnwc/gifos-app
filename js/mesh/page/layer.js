@@ -310,7 +310,7 @@
     // hash differs sends me its pairs and I push it each frame newer or missing there, marked to stay there.
     // A copy goes again when its ack has not come by the second mesh tick after it left: never before the ack's round trip
     // could be in (a copy sent just before a tick boundary would otherwise go twice), and within a second of a lost one.
-    const ST_ACK_TICKS = 2;
+    const stAckT = () => (GifOS.meshConsts ? GifOS.meshConsts.consts : require("../consts.js").consts).ST_ACK_T;
     const kept = new Map();   // author pid -> { n, e: the frame as I pass it on }
     const stPend = new Map();   // peer -> Map(author pid -> { n, e, nf, due }): copies awaiting that peer's ack
     let keptPc = null;
@@ -323,7 +323,7 @@
     }
     function stSend(p, e, n, nf) {
       let q = stPend.get(p); if (!q) stPend.set(p, q = new Map());
-      const w = q.get(e.src); if (!w || w.n <= n) q.set(e.src, { n, e, nf: !!nf, due: T() + ST_ACK_TICKS });
+      const w = q.get(e.src); if (!w || w.n <= n) q.set(e.src, { n, e, nf: !!nf, due: T() + stAckT() });
       counters.stTx++; o.emit(p, frameOf(nf ? Object.assign({}, e, { nf: 1 }) : e));
     }
     function stKeep(src, n, e) { const s = raw(); const pc = s && s.hasCoord ? s.coord.pc : null; if (pc !== keptPc) { kept.clear(); stPend.clear(); keptPc = pc; } kept.set(src, { n, e }); }
@@ -356,7 +356,7 @@
       const sp = sectionPeers(), t = T();
       for (const [p, q] of Array.from(stPend)) {
         if (!sp.has(p) || (o.canSend && !o.canSend(p))) { stPend.delete(p); continue; }   // the table sync catches it up when it is a link again
-        for (const r of q.values()) { if (r.due > t) continue; r.due = t + ST_ACK_TICKS; counters.stResent++; o.emit(p, frameOf(r.nf ? Object.assign({}, r.e, { nf: 1 }) : r.e)); }
+        for (const r of q.values()) { if (r.due > t) continue; r.due = t + stAckT(); counters.stResent++; o.emit(p, frameOf(r.nf ? Object.assign({}, r.e, { nf: 1 }) : r.e)); }
         if (!q.size) stPend.delete(p);
       }
     }
