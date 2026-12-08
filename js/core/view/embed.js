@@ -127,6 +127,26 @@
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
       paint();
     }
+    // ONE TAP (Nathan 2026-12-07): the viewer's first tap on the player is the sound's gesture AND this viewer's own clear
+    // choice for the Stage, wherever the core's rules offer it (clearNoPwState.offer: a host order such as Blur for all, a
+    // password or a missing right say no, and then the tap only unmutes with the reason still shown). The viewer's own
+    // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
+    // hear() comes first and synchronously: WebKit wants the gesture for the sound.
+    function oneTap() {
+      if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
+      var cst = { mode: '', tapped: false, offer: false };
+      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
+      paint();
+    }
+    // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
+    // answered nothing, so a gifos.tv viewer's own check never ran (found by ONETAP, 2026-12-07; since XVSCREEN e5ed62a6).
+    fn('xvShowsVideo', function () { return true; });
+    function clearOffered() {
+      var cst = { mode: '', tapped: false, offer: false };
+      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      return !!cst.mode && !cst.tapped && cst.offer !== false;
+    }
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
     // room's captor, present). Not hosted: the card, no picture, no sound (the media plane gates the sound on the same
     // check); hosted again: the picture comes back by itself, muted until a tap.
@@ -220,6 +240,10 @@
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
       var heard = !!M.serviceHeard;
       $('emb-play').hidden = heard || st === 'off';
+      // The one overlay names both when its tap will do both; otherwise it says only what it does.
+      var ps = $('emb-play').querySelector('span');
+      var pw = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
+      if (ps && ps.textContent !== pw) ps.textContent = pw;
       // Second prompt, after the unmute one (never both): sound is on, the Stage is blurred and this viewer may unblur it
       // (offer is false while a host's blur order wins).
       var cst = { mode: '', tapped: false, offer: false, pic: '' };
@@ -1160,7 +1184,7 @@
       };
       var row = function (id, key, en) { var el = $(id); var s = el && el.querySelector('span'); if (s) s.textContent = tr(key, en); };
       set('emb-play', 'unmute', 'Unmute', 'aria-label');
-      var ps = $('emb-play').querySelector('span'); if (ps) ps.textContent = tr('tapUnmute', 'Tap to unmute');
+      var ps = $('emb-play').querySelector('span'); if (ps) ps.textContent = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
       set('emb-unblur', 'unblur', 'Unblur', 'aria-label');
       var us = $('emb-unblur').querySelector('span'); if (us) us.textContent = tr('tapUnblur', 'Tap to unblur');
       set('emb-lock', 'enterPw', 'Enter password');
@@ -1237,7 +1261,7 @@
     return { names: names, setup: setup };
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
-    $('emb-play').onclick = function () { if (roomHosted()) hear(true); };
+    $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
     // UPDATE_CHECK_MS and when it is shown again; a newer release reloads this frame onto it, the room link kept.
@@ -1264,7 +1288,7 @@
       setInterval(tick, GifOS.timings.UPDATE_CHECK_MS);
       document.addEventListener('visibilitychange', tick);
     })();
-    $('emb-unblur').onclick = function () { try { C.tapUnblur(); } catch (e) {} paint(); };
+    $('emb-unblur').onclick = oneTap;   // sound already on: the same handler only records the clear choice
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
     $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
