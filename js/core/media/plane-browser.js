@@ -7182,7 +7182,9 @@
       // Gossiped (uncapped) so unison rooms can meet their slowest ear.
       let rowD = 0;
       for (const pid of __C.peers.keys()) if (stg.has(pid) || mates.has(pid)) rowD = Math.max(rowD, rttOf(pid) / 2 + GRID.JB_BASE);
-      __C.myStatus.gd = Math.ceil(gdOverride || rowD);
+      // My need rides my status only while the room sings in unison, the one mode that reads it (below). It moves with every
+      // round-trip sample, and a status is said again on every change, so in a talking room it stays off the status.
+      if (__C.timing === 'unison') __C.myStatus.gd = Math.ceil(gdOverride || rowD); else delete __C.myStatus.gd;
       // UNISON widens the target from MY need to the ROOM's: the max of every
       // near-field member's gossiped need — so all of us land each voice at the
       // same synced instant. CHAT keeps just my own. Both capped: one terrible
