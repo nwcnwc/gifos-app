@@ -581,6 +581,8 @@
       recSourcesChanged: () => recSourcesChanged(),
       appHide: () => appHideMine(),
       appShow: () => appShowAgain(),
+      appReport: () => appReportMail(),
+      appBlock: () => appBlockThis(),
       appLead: () => appLeadToggle(),
       appConsent: (yes) => appConsent(yes),
       appUnmounted: () => appUnmounted(),
@@ -24117,6 +24119,9 @@
           return;
         }
       }
+      // An app GIF this device blocked (Report / Block on the app bar) never runs here again.
+      const appH = await gifSha(await GifOS.store.getFile(fileId).catch(() => null));
+      if (appH && appBlockedHas(appH)) { setStatus(uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
       appBooting = true;
       appEv('runApp', { fid: String(fileId).slice(0, 12) });
       try {
@@ -24173,8 +24178,10 @@
         // ts outbids any standing tombstone for this sid — a re-share is a
         // deliberate act and must win even against a skewed stopper's clock.
         const keepAudio = !!(myStatus.app && myStatus.app.audio);
+        // h / id: the app GIF's SHA-256 and appId, so anyone here can report or block exactly this app (never the room).
         myStatus.app = { s: sess.sid, k: sess.lsec, relay: sess.relay, name: name, mesh: meshBus, pk: meshPk,
-          ts: Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio };
+          ts: Math.max(Date.now(), ((appStops.get(sess.sid) || {}).at || 0) + 1), byName: myName(), audio: keepAudio,
+          h: appH || '', id: (appInstall && appInstall.appId) || '' };
         broadcastStatus();
         try { (0, /*()*/__V.refreshAudioBtn)(); } catch (e) {}
         (0, /*()*/__M.warnRecorderNewApp)(); // a tiles recording won't capture the app I just shared
@@ -24354,6 +24361,7 @@
         setStatus(want ? '🧩 ' + (want.byName || 'Someone') + ' shared a newer app — yours left the stage.'
           : (stop ? '🧩 ' + (stop.by || 'Someone') + ' stopped your shared app.' : '🧩 Your app left the stage.'));
       }
+      if (want && want.s !== appHiddenSid && want.h && appBlockedHas(want.h) && !(myStatus.app && myStatus.app.s === want.s)) appHiddenSid = want.s; // blocked on this device
       if (want && want.s === appHiddenSid) { // personally hidden — stage stays clear for ME only
         if (appKey === want.s) (0, /*()*/__V.clearAppView)('hidden');
         (0, /*()*/__V.updateAppButtons)(want);
@@ -24533,7 +24541,32 @@
     // came down (the mount's handles and mode go with it).
     let appStageConsent = null, appStageFor = null,
       appHideMine = () => { if (!appKey || (myStatus.app && appKey === myStatus.app.s)) return false; appHiddenSid = appKey; reconcileApp(); return true; },
-      appShowAgain = () => { appHiddenSid = null; reconcileApp(); },
+      appShowAgain = () => { const w = findSharedApp(); if (w && w.h && appBlockedHas(w.h)) return false; appHiddenSid = null; reconcileApp(); return true; },
+      // REPORT / BLOCK (App Store 4.7.1, Play user content): an app GIF this device blocked is kept by its SHA-256 in a
+      // list on this device only; it never mounts here again (reconcileApp hides it, runApp refuses it). A report is a
+      // mail to GifOS support naming the app (name, appId, SHA-256) and never the room or the people in it.
+      APP_BLOCKS_KEY = 'gifos_app_blocked',
+      appBlocks = () => { try { const a = JSON.parse(lsGet(APP_BLOCKS_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => /^[0-9a-f]{64}$/.test(x)) : []; } catch (e) { return []; } },
+      appBlockedHas = (h) => appBlocks().indexOf(String(h || '')) >= 0,
+      gifSha = async (rec) => {
+        const b = rec && rec.bytes; if (!b || !crypto || !crypto.subtle) return '';
+        const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b instanceof Uint8Array ? b : new Uint8Array(b)));
+        let x = ''; for (let i = 0; i < d.length; i++) x += (d[i] < 16 ? '0' : '') + d[i].toString(16); return x;
+      },
+      appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : null); },
+      appReportMail = () => {
+        const a = appNow(); if (!a) return '';
+        const name = String(a.name || 'App').slice(0, 80), id = String(a.id || '').slice(0, 80), h = /^[0-9a-f]{64}$/.test(a.h || '') ? a.h : '';
+        const body = 'App: ' + name + '\nappId: ' + (id || '(not given)') + '\nGIF SHA-256: ' + (h || '(not given)') + '\n\nWhat is wrong with this app?\n';
+        return 'mailto:' + ((GifOS.env && GifOS.env.support) || '') + '?subject=' + encodeURIComponent('Report a GifOS app: ' + name) + '&body=' + encodeURIComponent(body);
+      },
+      appBlockThis = () => {
+        const a = appNow(); if (!a || (myStatus.app && a.s === myStatus.app.s)) return false;
+        const h = /^[0-9a-f]{64}$/.test(a.h || '') ? a.h : '';
+        if (h && !appBlockedHas(h)) lsSet(APP_BLOCKS_KEY, JSON.stringify(appBlocks().concat([h]).slice(-200)));
+        appHiddenSid = a.s; reconcileApp();
+        return { blocked: !!h };
+      },
       appLeadToggle = () => { if (!(myStatus.app && appLeadSet)) return null; appLeadOn = !appLeadOn; appLeadSet(appLeadOn); return appLeadOn; },
       appConsent = (yes) => { appStageConsent = yes ? 'ok' : 'no'; appStageApply(); },
       appUnmounted = () => {

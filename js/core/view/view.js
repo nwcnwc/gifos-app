@@ -8557,7 +8557,7 @@
       document.getElementById('share-runapp').onclick = () => {
         closeShareSheet();
         const want = (typeof __C.findSharedApp === 'function') ? (0, /*()*/__C.findSharedApp)() : null;
-        if (want && __C.appHiddenSid === want.s) { __C.act.appShow(); return; }
+        if (want && __C.appHiddenSid === want.s) { if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
         if (want) { (0, /*()*/__C.setStatus)('🧩 ' + (want.name || 'The app') + ' is running here — it is on your screen already.'); return; }
         openAppPicker();
       };
@@ -12110,6 +12110,17 @@
       }
       const hideB = document.getElementById('apphide');
       hideB.style.display = (__C.appKey && __C.appMode !== 'watch' && !isMine) ? '' : 'none';
+      // Report / Block: another person's app on my screen (an app I share myself I can stop). Report opens the person's
+      // own mail app with a mail to GifOS support the Core writes (the app's name, appId and SHA-256; never the room);
+      // Block has the Core keep this app's GIF off this device for good.
+      const repB = document.getElementById('appreport'), blkB = document.getElementById('appblock');
+      for (const b of [repB, blkB]) if (b) b.style.display = (__C.appKey && !isMine) ? '' : 'none';
+      if (repB && !repB.onclick) repB.onclick = () => { const m = __C.act.appReport(); if (m) location.href = m; };
+      if (blkB && !blkB.onclick) blkB.onclick = () => {
+        const r = __C.act.appBlock();
+        if (r) (0, /*()*/__C.setStatus)(r.blocked ? (0, /*()*/__C.uiText)('appBlockedStatus', '🧩 App blocked on this device. It won’t show or run here again.')
+          : (0, /*()*/__C.uiText)('appBlockedSession', '🧩 App hidden for this meeting. This app’s sharer runs an older GifOS, so it can’t be blocked for good.'));
+      };
       const stopB = document.getElementById('appstop');
       stopB.style.display = (isMine || !(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin) ? '' : 'none';
       stopB.textContent = isMine ? (0, /*()*/__C.uiText)('stopApp', 'Stop app') : (0, /*()*/__C.uiText)('stopAppAll', 'Stop for everyone');
@@ -12129,7 +12140,7 @@
     document.getElementById('appbtn').onclick = () => {
       const want = (0, /*()*/__C.findSharedApp)();
       if (want && want.s === __C.appHiddenSid && (!__C.model.me.myStatus().app || __C.model.me.myStatus().app.s !== want.s)) {
-        __C.act.appShow(); return; // Show app (un-hide)
+        if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appBlockedRun', '🧩 You blocked this app on this device.')); return; // Show app (un-hide); a blocked app stays off
       }
       if (__C.model.me.myStatus().app) { (0, /*()*/__C.stopApp)(); return; } // toggle my own share off
       if (!(0, /*()*/__C.canIRunApp)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }

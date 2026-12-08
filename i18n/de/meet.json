@@ -1437,5 +1437,12 @@
   "meet.recEncHelp": "Wird als verschlüsselte .gifosseal-Datei gespeichert. Öffnen Sie sie unter Einstellungen > Verschlüsselte Datei öffnen.",
   "meet.recEncReq": "Von Ihrer Organisation vorgeschrieben: Diese Aufnahme wird verschlüsselt gespeichert.",
   "meet.recEncNoKey": "Dieses Gerät hat noch keinen Schlüssel. Schalten Sie in den Einstellungen „Aufnahmen und Transkripte verschlüsselt speichern“ ein (das legt Me & My Contacts an) oder laden Sie Ihre Tarif- oder Pass-Datei.",
-  "meet.recEncNoReplay": "Eine verschlüsselte Aufnahme kann nicht auf dem Telefon wiedergegeben oder erneut gesendet werden."
+  "meet.recEncNoReplay": "Eine verschlüsselte Aufnahme kann nicht auf dem Telefon wiedergegeben oder erneut gesendet werden.",
+  "meet.barReport": "Melden",
+  "meet.barReportTip": "Diese App an GifOS melden (eine Mail, die die App nennt, nie dieses Meeting)",
+  "meet.barBlock": "Blockieren",
+  "meet.barBlockTip": "Diese App auf diesem Gerät blockieren: Sie wird hier nie wieder angezeigt oder ausgeführt",
+  "meet.appBlockedStatus": "🧩 App auf diesem Gerät blockiert. Sie wird hier nicht mehr angezeigt oder ausgeführt.",
+  "meet.appBlockedSession": "🧩 App für dieses Meeting ausgeblendet. Wer sie teilt, nutzt ein älteres GifOS, daher lässt sie sich nicht dauerhaft blockieren.",
+  "meet.appBlockedRun": "🧩 Du hast diese App auf diesem Gerät blockiert."
 }

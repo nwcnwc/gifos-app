@@ -1447,5 +1447,12 @@
   "meet.recEncHelp": "Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.",
   "meet.recEncReq": "Required by your organization: this recording is saved encrypted.",
   "meet.recEncNoKey": "This device holds no key yet. Turn on \u201cSave recordings and transcripts encrypted\u201d in Settings (it starts Me & My Contacts), or load your plan or pass file.",
-  "meet.recEncNoReplay": "An encrypted recording cannot be replayed on the phone or rebroadcast."
+  "meet.recEncNoReplay": "An encrypted recording cannot be replayed on the phone or rebroadcast.",
+  "meet.barReport": "Report",
+  "meet.barReportTip": "Report this app to GifOS (a mail naming the app, never this meeting)",
+  "meet.barBlock": "Block",
+  "meet.barBlockTip": "Block this app on this device: it never shows or runs here again",
+  "meet.appBlockedStatus": "🧩 App blocked on this device. It won’t show or run here again.",
+  "meet.appBlockedSession": "🧩 App hidden for this meeting. This app’s sharer runs an older GifOS, so it can’t be blocked for good.",
+  "meet.appBlockedRun": "🧩 You blocked this app on this device."
 }

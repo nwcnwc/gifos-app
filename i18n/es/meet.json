@@ -1437,5 +1437,12 @@
   "meet.recEncHelp": "Se guarda como un archivo .gifosseal cifrado. Ábrelo en Ajustes > Abrir un archivo cifrado.",
   "meet.recEncReq": "Lo exige tu organización: esta grabación se guarda cifrada.",
   "meet.recEncNoKey": "Este dispositivo aún no tiene ninguna clave. Activa «Guardar grabaciones y transcripciones cifradas» en Ajustes (eso crea Me & My Contacts) o carga tu archivo de plan o pase.",
-  "meet.recEncNoReplay": "Una grabación cifrada no se puede reproducir en el teléfono ni retransmitir."
+  "meet.recEncNoReplay": "Una grabación cifrada no se puede reproducir en el teléfono ni retransmitir.",
+  "meet.barReport": "Denunciar",
+  "meet.barReportTip": "Denunciar esta app a GifOS (un correo que nombra la app, nunca esta reunión)",
+  "meet.barBlock": "Bloquear",
+  "meet.barBlockTip": "Bloquear esta app en este dispositivo: nunca volverá a mostrarse ni a ejecutarse aquí",
+  "meet.appBlockedStatus": "🧩 App bloqueada en este dispositivo. No volverá a mostrarse ni a ejecutarse aquí.",
+  "meet.appBlockedSession": "🧩 App oculta en esta reunión. Quien la comparte usa un GifOS anterior, así que no se puede bloquear para siempre.",
+  "meet.appBlockedRun": "🧩 Bloqueaste esta app en este dispositivo."
 }
