@@ -9216,7 +9216,11 @@
         },
         keep: (pid) => { const s = meshSeat(); if (!s || !s.keepAdd || !s.keepPeers) return; const ks = s.keepPeers(); if (ks.has(pid) || ks.size < K.KEEP_MAX) s.keepAdd(pid, K.TURN_DIAL); },
         drop: (pid, why) => {
-          const p = peers.get(pid); if (!p) return; if (!linkTo(pid)) pcBye(pid, 'turn-' + why); else if (p.pc) rebuildPc(p, 'turn-' + why);
+          const p = peers.get(pid); if (!p) return;
+          // The TURN layer closes this pc on its own (a walk, a heal, a lost or replaced path): the seat did not ask for it, so its
+          // Link is told first (page-closed: an orderly close at my end). pcBye alone marks the close as the seat's own, and the
+          // seat kept a Link open on a dead channel: a walker's knock to the door it walked to rode it and was lost (SUB.10.4).
+          if (!linkTo(pid)) { try { if (meshNode && meshNode.transport) meshNode.transport(pid, 'page-closed'); } catch (e) {} pcBye(pid, 'turn-' + why); } else if (p.pc) rebuildPc(p, 'turn-' + why);
         },
         // TURN.11: the subscribers present in the MEETING (another room's subscriber counts while its statement is fresh)
         subs: () => __G.meetTurn.subsPresent(turnSubs, Date.now(), meshKnows, turnSubFreshMs(), myId),
