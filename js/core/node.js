@@ -599,6 +599,13 @@ function participant(opts) {
       // single-track stream with each track event (werift does) would leave the claim holding the last track only: a
       // browser's camera arrives after its voice, and the voice was lost. The host keeps one object per stream id per
       // connection and hands the page that object, with the new track added to it.
+      // AN ENDED TRACK LEAVES THAT STREAM, as Chromium takes it out. A sender that stops a copy's line and ships the copy
+      // again keeps the copy's stream id, so the new track lands in the stream the old one was in. werift ends the old
+      // track only when the answer is set, after it has handed over the new one, so the page's own sweep at the track
+      // event (dropEndedRemoteTracks) still saw it live and the stream then read [ended, live] for good. Whatever takes a
+      // stream's first sound took the ended one: a row mate played nothing of its head's room mix (350-seat room: 16 mates
+      // heard no other row, and a head whose room feed read so fed its own mates nothing). So after every description, and
+      // before a new track goes in, each held stream loses the tracks that ended.
       const ONTRACK = Object.getOwnPropertyDescriptor(PC.prototype, 'ontrack');
       if (opts.media && !(ONTRACK && ONTRACK.get && ONTRACK.set)) throw new Error('GifOS core: the media plane needs a webrtc port whose RTCPeerConnection has an ontrack accessor (one stream per remote stream is kept there)');
       g.RTCPeerConnection = class RTCPeerConnection extends PC {
@@ -621,10 +628,15 @@ function participant(opts) {
           try { for (const t of this.getTransceivers()) { const d = t.currentDirection; if (d === 'sendrecv' || d === 'sendonly') t.usedForSender = true; } } catch (e) {}
           if (wantH264) hookKeys(this);
         }
+        _gifosEnded() {
+          for (const st of this._gifosStreams.values()) {
+            try { for (const t of st.getTracks().slice()) if (t && t.readyState === 'ended') st.removeTrack(t); } catch (e) {}
+          }
+        }
         addTrack(...a) { this._gifosSent(); const sd = super.addTrack(...a); if (wantH264) hookKeys(this); return sd; }
         addTransceiver(...a) { const t = super.addTransceiver(...a); if (wantH264) hookKeys(this); return t; }
-        setLocalDescription(...a) { const r = super.setLocalDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); return v; }); }
-        setRemoteDescription(...a) { const r = super.setRemoteDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); return v; }); }
+        setLocalDescription(...a) { const r = super.setLocalDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); this._gifosEnded(); return v; }); }
+        setRemoteDescription(...a) { const r = super.setRemoteDescription(...a); return Promise.resolve(r).then((v) => { this._gifosSent(); this._gifosEnded(); return v; }); }
         get ontrack() { return ONTRACK && ONTRACK.get ? ONTRACK.get.call(this) : super.ontrack; }   // the port calls the handler through this getter: it must get the wrapped one
         set ontrack(fn) {
           if (!ONTRACK || !ONTRACK.set) { super.ontrack = fn; return; }
@@ -632,6 +644,7 @@ function participant(opts) {
           ONTRACK.set.call(this, this._gifosOnTrack ? (ev) => this._gifosOnTrack.call(this, this._gifosTrackEvent(ev)) : null);
         }
         _gifosTrackEvent(ev) {
+          this._gifosEnded();
           const streams = (ev.streams || []).map((st) => {
             const held = this._gifosStreams.get(st.id);
             if (!held) { this._gifosStreams.set(st.id, st); return st; }
