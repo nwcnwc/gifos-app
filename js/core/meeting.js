@@ -17315,6 +17315,17 @@
           if (typeof clog === 'function') clog('roffer-copy ' + String(p.id).slice(0, 6) + ' ' + m.oid + (seen.answer ? ': answer again' : ': answering'));
           return;
         }
+        // DEBUG lever (restartGlareForTest): this far end's next renegotiation offer is taken only once an ICE restart of mine
+        // (sendOffer, as a TURN pool move makes) is out on this pc: the offer crossed my restart on the wire, as on a slow link.
+        if (DEBUG_ON && window.__rofferGlareFor && String(p.id).indexOf(String(window.__rofferGlareFor)) === 0 && !m.__held) {
+          window.__rofferGlareFor = null;
+          const held = Object.assign({}, m, { __held: true }), hp = p, t0 = Date.now();
+          if (typeof clog === 'function') clog('roffer-glare-lever ' + String(p.id).slice(0, 6) + ': my ICE restart first');
+          sendOffer(p.id, true);
+          const go = () => { if (peers.get(hp.id) !== hp || !hp.pc) return; if (hp.pc.signalingState === 'have-local-offer' && hp.offerSentPc === hp.pc && hp.offerSentAt >= t0) { onDc(hp, hp.dc, held); return; } if (Date.now() - t0 < 5000) setTimeout(go, 5); };
+          go();
+          return;
+        }
         noteGecko(p, m.sdp);
         turnBack(p);
         // Glare: if I have my own offer in flight and I'm the IMPOLITE side
@@ -26710,6 +26721,21 @@
       // transceiver, the shape a stage copy or a fold adds), and with holdMs hold each answer that long before it is applied
       // (window.__ranswerHoldMs): every pc sits in have-local-offer while its channel and media keep flowing, as a far end
       // that answers late leaves it. Returns the pairs it kicked.
+      // DEBUG lever: the next renegotiation offer from the peer whose id starts with pre crosses an ICE restart of mine (see the
+      // roffer branch). initiator: whether I am the pair's impolite end (the crossing then lands in my glare test).
+      restartGlareForTest: (pre) => {
+        if (!DEBUG_ON) return { err: 'DEBUG=on not in URL' };
+        const p = Array.from(peers.values()).find((q) => String(q.id).indexOf(String(pre)) === 0);
+        if (!p) return { err: 'no such peer' };
+        window.__rofferGlareFor = String(pre);
+        return { ok: true, armed: String(p.id).slice(0, 8), initiator: iInitiate(p.id), sig: p.pc ? p.pc.signalingState : null };
+      },
+      negForTest: (pre) => {
+        const p = Array.from(peers.values()).find((q) => String(q.id).indexOf(String(pre)) === 0);
+        if (!p || !p.pc) return null;
+        let mids = []; try { mids = p.pc.getTransceivers().filter((t) => t.mid != null).map((t) => t.mid + ':' + ((t.receiver && t.receiver.track && t.receiver.track.kind) || '?')); } catch (e) {}
+        return { sig: p.pc.signalingState, conn: p.pc.connectionState, dc: p.dc ? p.dc.readyState : null, mids, pcAt: Math.max(p.rebuiltAt || 0, p.bornAt || 0) };
+      },
       renegAllForTest: (holdMs) => {
         if (!DEBUG_ON) return { err: 'DEBUG=on not in URL' };
         window.__ranswerHoldMs = +holdMs || 0;
