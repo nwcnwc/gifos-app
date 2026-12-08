@@ -699,7 +699,7 @@
     const tx = r.tx || r.orderId || null, at = r.at || Date.now();
     const scope = entScope(r.payeeId, rec.appId);
     if (recordOnce(scope, { amount: String(rec.amount), rail: 'paypal', sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r) && rec.sku) {
-      p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'paypal', at, payeeId: r.payeeId });
+      if (gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'paypal', at, payeeId: r.payeeId });
     }
     try { await mintReceiptFile(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
   }
@@ -810,7 +810,7 @@
   // The 97/3 split needs no contract because this broker constructs the
   // payment (docs/payments.md). The wallet adapter signs one EIP-3009
   // authorization per leg; the Worker settles them through the facilitator.
-  async function payWithX402(manifest, sheetData, amount, proof) {
+  async function payWithX402(manifest, sheetData, amount, proof, permLine) {
     const wallet = GifOS.payWallet;
     if (!wallet || !wallet.available()) throw new Error('no wallet is available on this computer');
     const base = workerBase();
@@ -832,8 +832,10 @@
       // The human authenticates HERE: one EIP-3009 signature per leg, the fee
       // leg asked FIRST (the order the Worker settles in); the payloads come
       // back in transfers order, which is the order the Worker reads.
+      // a third-party sku: the maker's leg (transfers[0]) carries the permission line's hash as its EIP-3009 nonce
+      const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) } : undefined;
       const payloads = await wallet.signTransfers(transfers, {
-        order: sp.signOrder,
+        order: sp.signOrder, nonces,
         onStep: (k, n) => { const i = sp.signOrder[k - 1]; busyUi.say(approvalStep(k, n, i === 1, transfers[i].amount, sheetData.payingTo)); },
       });
       if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
@@ -862,7 +864,8 @@
       if (body.status !== 'COMPLETED' || !body.receiptJson || !body.sig) throw new Error('settlement did not complete');
       const receipt = await verifyReceipt(body.receiptJson, body.sig);
       bindReceipt(receipt, manifest, sheetData, amount, 'x402');
-      return { receipt, receiptJson: body.receiptJson, sig: body.sig };
+      const authorTx = String(receipt.tx || '').split(',')[0];
+      return Object.assign({ receipt, receiptJson: body.receiptJson, sig: body.sig }, permLine ? { line: permLine, evidence: { by: 'base-usdc', tx: authorTx, network } } : {});
     } finally { busyUi.close(); }
   }
 
@@ -1030,7 +1033,7 @@
     const tx = r.tx || null, at = r.at || Date.now();
     const scope = entScope(r.payeeId, rec.appId);
     if (!recordOnce(scope, { amount: String(rec.amount), rail: 'mpp', sku: rec.sku || null, reason: rec.reason, payeeId: r.payeeId, tx, at }, r)) return;
-    if (rec.sku) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'mpp', at, payeeId: r.payeeId });
+    if (rec.sku && gifosMade(r.payeeId)) p.grant(scope, rec.sku, { tx, amount: String(rec.amount), rail: 'mpp', at, payeeId: r.payeeId });
     try { await mintReceiptFile(paid, { sku: rec.sku }, { payingTo: rec.payingTo }, rec.appName); } catch (e) { try { console.warn('receipt file not minted:', e); } catch (e2) {} }
   }
   let agentTimer = null;
@@ -1184,7 +1187,7 @@
     sheetData.amount = String(choice.amount);
 
     const paid = choice.rail === 'paypal' ? await payWithPaypal(manifest, sheetData, choice.amount, choice.win, proof, appName || manifest.name)
-      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof)
+      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof, request.sku && !gifosMade(elig.identity && elig.identity.id) && GifOS.appPerm ? GifOS.appPerm.lineOf({ signer: elig.identity.id, appId: manifest.appId, word: request.sku, holderKey: (await holderKeys(scope)).pub }) : null)
       : choice.rail === 'transfer' ? await payWithTransfer(manifest, sheetData, choice.amount, proof)
       : choice.rail === 'mpp' ? await payWithAgent(manifest, sheetData, choice.amount, proof, appName || manifest.name)
       : await payWithFednow(manifest, sheetData, choice.amount, proof);
@@ -1201,7 +1204,8 @@
     if (paid.recorded) return out;
     if (request.sku && txSpentOn(out.tx, scope, request.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
     if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) return out;
-    if (request.sku) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });
+    if (request.sku && gifosMade(receipt.payeeId)) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });
+    else if (request.sku && paid.line) await holdPaid(manifest, scope, paid.line, paid.evidence);   // a third-party sku: held only by its chain evidence
     // The receipt becomes a FILE (docs/payments.md "The receipt is a file"):
     // proof you can hold, back up, and carry to a new computer. Best-effort
     // and AFTER the money facts are recorded — a mint failure must never
@@ -1233,7 +1237,93 @@
   async function entitled(manifest, sku, appBytes) {
     const who = await paidIdentityFor(manifest, appBytes, sku, 'entitled');
     if (!who) return false;
+    if (!gifosMade(who)) return !!(await heldLine(manifest, appBytes, who, sku));   // a third-party sku: an evidenced line only
     return entitledTo(purse().entitlement(entScope(who, manifest.appId), sku), who);
+  }
+
+  // ---- THIRD-PARTY APP PERMISSIONS (js/gifos-app-perm.js; the Rights wall part 3) ----------------------------------
+  // "No evidence, no hold": a third-party app's permission is a LINE {v, ns app:<signer>/<appId>:<word>, holderKey,
+  // salt} kept here only with evidence rooted in its MAKER (a Base USDC payment to the signed address whose EIP-3009 nonce
+  // is the line's hash, or the maker's own signature). A GifOS pay receipt is evidence only for GifOS's own apps
+  // (gifosMade): GifOS is their maker. Each app reads ITS namespace only, and never a purchase.
+  const gifosMade = (payeeId) => typeof payeeId === 'string' && payeeId === siteEnv().signer;
+  const HOLDER_SEED = 'pay.holder.seed', PERM = 'pay.perm:';
+  // holderKeys(scope) -> {pub, sign(bytes)}: this person's key for ONE app (an HMAC of a device seed and the app's
+  // scope), so two apps cannot link the person by key.
+  async function holderKeys(scope) {
+    let seed = store.get(HOLDER_SEED);
+    if (typeof seed !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(seed)) { const r = new Uint8Array(32); crypto.getRandomValues(r); seed = GifOS.sign._bytesToB64 ? GifOS.sign._bytesToB64(r) : btoa(String.fromCharCode.apply(null, r)); store.set(HOLDER_SEED, seed); }
+    const k = await crypto.subtle.importKey('raw', GifOS.sign._b64ToBytes(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sub = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('gifos-app-holder\x00' + scope)));
+    const kp = await GifOS.ed.keysFromSeed(sub);
+    return { pub: btoa(String.fromCharCode.apply(null, kp.pubRaw)), sign: (bytes) => GifOS.ed.sign(kp.priv, bytes) };
+  }
+  // makerCtx(manifest, who) -> the verifier's context from the signed manifest and the verified signer.
+  async function makerCtx(manifest, who) {
+    const pay = (manifest && manifest.pay) || {};
+    const keys = [];
+    try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (/^[A-Za-z0-9+/]{43}=$/.test(t)) keys.push(t); } } catch (e) {}
+    for (const g of Array.isArray(pay.grantKeys) ? pay.grantKeys : []) if (typeof g === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(g)) keys.push(g);
+    const leg = usdcLeg();
+    const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
+    return {
+      signer: who, appId: manifest.appId, kinds: Array.isArray(pay.evidence) ? pay.evidence : undefined, makerKeys: keys,
+      payTo: pay.to, network: leg.network, usdc: leg.asset,
+      // the maker's share of the word's signed price (what reaches payTo after the 3% fee leg)
+      price: (w) => { const pr = pay.prices && pay.prices[w]; return typeof pr === 'string' && /^[0-9]+$/.test(pr) && pay.to ? String(x402Split(pay.to, B.of(pr)).rest) : null; },
+      receipt: async (tx) => {
+        if (!net || !net.rpc) return null;
+        const r = await fetch(net.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [tx] }) });
+        const j = r.ok ? await r.json() : null;
+        return j && j.result ? j.result : null;
+      },
+    };
+  }
+  const permKey = (scope, word) => PERM + scope + ':' + word;
+  // holdLine(manifest, who, x) -> true when {line, evidence} is this app's, names this person's key for it, and the
+  // evidence verifies; it is then kept (a later evidenced line for the same word replaces it only if it verifies too).
+  async function holdLine(manifest, who, x) {
+    const AP = GifOS.appPerm;
+    if (!AP || !x || !x.line || !x.evidence) return false;
+    const line = AP.checkLine(x.line), n = line && AP.parseNs(line.ns);
+    if (!n || n.signer !== who || n.appId !== manifest.appId) return false;
+    const scope = entScope(who, manifest.appId);
+    if (line.holderKey !== (await holderKeys(scope)).pub) return false;   // key-bound: another person's line is not held here
+    if (!(await AP.verifyEvidence(line, x.evidence, await makerCtx(manifest, who)))) return false;
+    store.set(permKey(scope, n.word), { line, evidence: x.evidence });
+    return true;
+  }
+  async function heldLine(manifest, appBytes, who, word) {
+    const x = store.get(permKey(entScope(who, manifest.appId), word));
+    return x && x.line && x.evidence ? x : null;
+  }
+  async function holdPaid(manifest, scope, line, evidence) {
+    const who = decodeURIComponent(scope.split('/')[0]);
+    try { if (!(await holdLine(manifest, who, { line, evidence }))) store.set(permKey(scope, GifOS.appPerm.parseNs(line.ns).word) + ':pending', { line, evidence }); } catch (e) {}
+  }
+  // appRights(manifest, appBytes) -> what the app may ask about ITS OWN namespace: holderKey(), hold({line, evidence}),
+  // can(word), all() -> [{word, by}], proofFor(word, challenge) -> {line, by, evidence, holderSig} (the maker verifies it).
+  async function appRights(manifest, appBytes) {
+    const who = await paidIdentityFor(manifest, appBytes, null, 'purchases');
+    if (!who) throw new Error('this app is not signed by a verified identity');
+    const scope = entScope(who, manifest.appId);
+    const words = () => store.keys().filter((k) => k.indexOf(PERM + scope + ':') === 0 && !/:pending$/.test(k)).map((k) => k.slice((PERM + scope + ':').length));
+    const retryPending = async (word) => {   // a paid line whose chain read lagged: checked again when asked about
+      const pk = permKey(scope, word) + ':pending', p = store.get(pk);
+      if (p && await holdLine(manifest, who, p)) store.del(pk);
+    };
+    return Object.freeze({
+      holderKey: async () => (await holderKeys(scope)).pub,
+      hold: (x) => holdLine(manifest, who, x),
+      can: async (word) => { await retryPending(word); return !!store.get(permKey(scope, word)); },
+      all: async () => words().map((w) => ({ word: w, by: store.get(permKey(scope, w)).evidence.by })),
+      proofFor: async (word, challenge) => {
+        const x = store.get(permKey(scope, word));
+        if (!x || typeof challenge !== 'string' || challenge.length < 8 || challenge.length > 256) return null;
+        const hk = await holderKeys(scope);
+        return { line: x.line, by: x.evidence.by, evidence: x.evidence, holderSig: await GifOS.appPerm.holderSign(x.line, hk.sign, challenge) };
+      },
+    });
   }
 
   // ---- the receipt as a FILE ------------------------------------------------
@@ -1282,7 +1372,7 @@
     if (receipt.sku && receipt.appId) {
       if (!usableAppId(receipt.appId)) throw new Error('this receipt names no usable app — it cannot be registered');
       if (txSpentOn(receipt.tx, entScope(receipt.payeeId, receipt.appId), receipt.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
-      purse().grant(entScope(receipt.payeeId, receipt.appId), receipt.sku, { tx: receipt.tx, amount: receipt.amount, rail: receipt.rail, at: receipt.at, payeeId: receipt.payeeId });
+      if (gifosMade(receipt.payeeId)) purse().grant(entScope(receipt.payeeId, receipt.appId), receipt.sku, { tx: receipt.tx, amount: receipt.amount, rail: receipt.rail, at: receipt.at, payeeId: receipt.payeeId });
     }
     // A receipt brought to this computer is a payment this computer now
     // knows of, tip or purchase: it joins the ledger purchases() reads (once
@@ -1301,6 +1391,7 @@
   async function license(manifest, sku, appBytes) {
     const who = await paidIdentityFor(manifest, appBytes, sku, 'license');
     if (!who) return null;
+    if (!gifosMade(who)) return null;   // a third-party app proves a permission with rights.proofFor, never a transaction id
     const ent = purse().entitlement(entScope(who, manifest.appId), sku);
     return entitledTo(ent, who) && ent.tx ? String(ent.tx) : null;
   }
@@ -1394,7 +1485,7 @@
   }
 
   GifOS.payBroker = {
-    charge, entitled, license, purchases, ingestReceiptFiles, resumeAgentOffers, resumePaypalOrders, showSheet,
+    charge, entitled, license, purchases, appRights, ingestReceiptFiles, resumeAgentOffers, resumePaypalOrders, showSheet,
     PENDING_KEY,
     // The Settings surface reads and writes through these — the panel owns no
     // storage of its own.
