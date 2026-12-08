@@ -17,6 +17,9 @@
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
  *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
  *   cellNames, cellNamesOnCanvas  the name of each named cell of a received picture (the Stadium), drawn by the viewer.
+ *   facePaint, camChooser   a surface's picture at the one face rule's level; the plane's camera choice, wired once.
+ *   stageInset, stageFloat  the Stage picture as a floating inset over a share or an app, and its float (picture in
+ *                           picture, through the blur lens when this viewer sees it blurred): the viewer's own drawing.
  *   clear                   the viewer's own unblur (clearButtons) and Report (clearReport, from the info panel / More menu) in a hosted room with no
  *                           password whose clear right the core reads (clearNoPwState); every surface draws the same.
  *
@@ -581,6 +584,278 @@
     if (b.classList.contains('view-calm') !== !!on) b.classList.toggle('view-calm', !!on);
   }
 
+  // ---- THE STAGE INSET: the Stage picture as one squarish floating box over what a surface shows ----
+  // Every surface that floats the Stage over something else (the embed over a share, the app runtime over its app) uses
+  // this one inset. It is the viewer's own drawing and nothing else: dragging, folding to a chip or enlarging it never
+  // changes what the seat receives, decodes for others or forwards. Drag it; on release it settles in the nearest corner.
+  // Its corner, fold and size are remembered in this browser only (opts.key).
+  //   opts.el        the Stage element (the media plane paints the picture into it)
+  //   opts.minBtn    the fold button inside it (a tap, never a drag)
+  //   opts.key       localStorage key; opts.corner the default corner ('tl' | 'tr' | 'bl' | 'br')
+  //   opts.active()  the inset shows now (the surface's own reading of the core: a share is up, the Stage has someone)
+  //   opts.locked()  the viewer may not move or fold it (an embed without the inset control)
+  //   opts.sizes     a plain tap on the picture switches normal / large
+  //   opts.cls       body classes: { folded, dragging, big } (the surface's own CSS names)
+  //   opts.words     { chip, fold, unfold } for the fold button; opts.onPaint(state) after every change
+  function stageInset(opts) {
+    var body = document.body, cls = opts.cls || {};
+    var st = { corner: opts.corner || 'br', min: false, big: false };
+    var locked = function () { try { return !!(opts.locked && opts.locked()); } catch (e) { return false; } };
+    var active = function () { try { return !!opts.active(); } catch (e) { return false; } };
+    function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    try {
+      var sv = JSON.parse(get(opts.key) || 'null');
+      if (sv && /^(t|b)(l|r)$/.test(sv.corner)) {
+        st.corner = sv.corner;
+        if (!locked()) { st.min = !!sv.min; st.big = !!(opts.sizes && sv.big); }   // locked: a saved fold or size is ignored
+      }
+    } catch (e) {}
+    function save() { set(opts.key, JSON.stringify(st)); }
+    function place() {
+      if (body.dataset.inset !== st.corner) body.dataset.inset = st.corner;   // a repaint writes only changes
+      var on = active();
+      if (cls.folded) body.classList.toggle(cls.folded, !locked() && st.min);
+      if (cls.big) body.classList.toggle(cls.big, on && !st.min && st.big);
+      var mb = opts.minBtn, w = opts.words || {};
+      if (mb) {
+        if (mb.hidden !== locked()) mb.hidden = locked();
+        if (mb.getAttribute('aria-pressed') !== (st.min ? 'true' : 'false')) mb.setAttribute('aria-pressed', st.min ? 'true' : 'false');
+        var t = st.min ? (w.chip || 'Stage') : '–';
+        if (mb.textContent !== t) mb.textContent = t;
+        var tt = st.min ? (w.unfold || 'Show the Stage') : (w.fold || 'Minimize the Stage');
+        if (mb.title !== tt) mb.title = tt;
+      }
+      if (opts.onPaint) { try { opts.onPaint(state()); } catch (e) {} }
+    }
+    function state() { return { corner: st.corner, min: st.min, big: st.big, on: active() }; }
+    function fold(v) {
+      if (locked() || !active()) return;
+      st.min = v === undefined ? !st.min : !!v;
+      save(); place();
+    }
+    function size(v) {
+      if (!opts.sizes || locked() || !active() || st.min) return;
+      st.big = v === undefined ? !st.big : !!v;
+      save(); place();
+    }
+    var sf = opts.el, start = null;
+    if (opts.minBtn) opts.minBtn.addEventListener('click', function (e) { e.stopPropagation(); fold(); });
+    sf.addEventListener('pointerdown', function (e) {
+      if (locked() || !active() || st.min) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;   // a button inside the inset is a tap, not a drag
+      var r = sf.getBoundingClientRect(); start = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false };
+      // the capture keeps the moves coming while the pointer crosses an app's frame
+      try { sf.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    sf.addEventListener('pointermove', function (e) {
+      if (!start) return;
+      var dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      start.moved = true; if (cls.dragging) body.classList.add(cls.dragging);
+      sf.style.left = (start.l + dx) + 'px'; sf.style.top = (start.t + dy) + 'px'; sf.style.right = 'auto'; sf.style.bottom = 'auto';
+    });
+    var end = function () {
+      if (!start) return;
+      var moved = start.moved;
+      if (moved) {
+        var r = sf.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        st.corner = (cy < innerHeight / 2 ? 't' : 'b') + (cx < innerWidth / 2 ? 'l' : 'r');
+        save();
+      }
+      start = null; sf.style.left = sf.style.top = sf.style.right = sf.style.bottom = '';
+      if (cls.dragging) body.classList.remove(cls.dragging);
+      if (!moved && opts.sizes) size(); else place();
+    };
+    sf.addEventListener('pointerup', end); sf.addEventListener('pointercancel', end);
+    place();
+    return { place: place, state: state, fold: fold, size: size };
+  }
+
+  // ---- ONE FACE RULE for a surface's own pictures: the level comes from the media plane's facePaint (-> the core's
+  // faceLevel), the same call /meet makes for the same picture. No answer (no media plane): blurred.
+  function facePaint(M, el, subj, kind) { var lv; try { lv = M.facePaint(el, subj, kind); } catch (e) { lv = null; } return typeof lv === 'number' ? lv : 2; }
+
+  // ---- THE CAMERA CHOICE a surface shows (the media plane's #camchooser: Max blur, Min blur, No blur) ----
+  // Each pick is the person's own. opts.pick(lvl) answers whether the camera may come on (the core's answer, e.g. the
+  // app surface's step onto the Stage); a lobby or Go live opener's then() takes the pick instead. A tap anywhere but the
+  // chooser or its button (opts.keep, a selector) closes it, as on /meet. opts.after() repaints the surface.
+  function camChooser(M, el, opts) {
+    if (!el) return;
+    opts = opts || {};
+    Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) {
+      b.onclick = function () {
+        var lvl = +b.dataset.camBlur, then = M.camPickThen;
+        M.closeCamChooser();
+        if (typeof then === 'function') then(lvl);
+        else if (!opts.pick || opts.pick(lvl) !== false) M.pickCamera(lvl);
+        if (opts.after) { try { opts.after(); } catch (e) {} }
+      };
+    });
+    document.addEventListener('pointerdown', function (e) {
+      var t = e.target;
+      try { if (!M.camChooserOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; M.dismissCamChooser(); } catch (x) {}
+    }, true);
+  }
+
+  // ---- THE FLOAT and its LENS: picture in picture of one video a surface shows ----
+  // A browser float paints a <video>'s raw frames (no CSS). A picture this viewer sees blurred floats only through the
+  // LENS: a canvas redrawn through the media plane's blurDraw at the strength of the view's own blur, captured into a
+  // hidden <video> (the meeting's PIPBLUR rule, view.js pipFloatEl). A clear picture floats itself. While anything
+  // floats, the float follows the level: a raw float whose picture turns blurred moves to the lens.
+  //   opts.source()   the video the surface shows now (or null)
+  //   opts.level(v)   this viewer's blur level for it (0 clear, 1 min, 2 max; the plane's facePaint)
+  //   opts.live()     a picture may float now (false: the lens paints black and a float closes)
+  //   opts.id         the lens element's id; opts.onChange() after a float opens or closes
+  function stageFloat(M, opts) {
+    var lens = null;
+    var src = function () { try { return opts.source() || null; } catch (e) { return null; } };
+    var live = function () { try { return !opts.live || !!opts.live(); } catch (e) { return false; } };
+    var changed = function () { if (opts.onChange) { try { opts.onChange(); } catch (e) {} } };
+    function levelOf(v) { if (!v) return 2; try { return opts.level(v); } catch (e) { return 2; } }
+    function floatEl() { try { return document.pictureInPictureElement || null; } catch (e) { return null; } }
+    function wkFloating(v) { return !!(v && v.webkitPresentationMode === 'picture-in-picture'); }
+    function floating() { return !!floatEl() || wkFloating(src()) || !!(lens && wkFloating(lens.video)); }
+    function supported() { return !!pip.kind(src() || document.createElement('video')) && !!(window.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream); }
+    function lensMake() {
+      if (lens) return lens;
+      try {
+        var canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
+        var ctx = canvas.getContext('2d');
+        var stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
+        if (!ctx || !track) return null;
+        var video = document.createElement('video');
+        video.id = opts.id || 'stage-lens';
+        video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
+        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+        video.srcObject = stream;
+        document.body.appendChild(video);
+        var pr = video.play(); if (pr && pr.catch) pr.catch(function () {});
+        lens = { canvas: canvas, ctx: ctx, stream: stream, track: track, video: video, timer: 0, rd: null, clone: null, frame: null, srcTrack: null };
+        video.addEventListener('enterpictureinpicture', function () { lensRun(true); changed(); });
+        video.addEventListener('leavepictureinpicture', function () { lensRun(false); changed(); });
+        return lens;
+      } catch (e) { return null; }
+    }
+    function lensFrac(level) {
+      var rs = document.documentElement.style, T = GifOS.timings;
+      return level >= 2 ? (parseFloat(rs.getPropertyValue('--blur-view-max')) || T.BLUR_VIEW_MAX_FRAC)
+        : level >= 1 ? (parseFloat(rs.getPropertyValue('--blur-view-min')) || T.BLUR_VIEW_MIN_FRAC) : 0;
+    }
+    function lensPaint() {
+      var Z = lens;
+      if (!Z) return;
+      var s = src(), level = levelOf(s);
+      var f = Z.frame, from = f || s;
+      var sw = f ? f.displayWidth : (s && s.videoWidth), sh = f ? f.displayHeight : (s && s.videoHeight);
+      if (!from || !(sw > 0 && sh > 0) || !live()) {
+        Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height);
+      } else {
+        var k = Math.min(1, 480 / Math.max(sw, sh));   // a float is small: 480 px on the long side is plenty
+        var w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k));
+        if (Z.canvas.width !== w || Z.canvas.height !== h) { Z.canvas.width = w; Z.canvas.height = h; }
+        var frac = lensFrac(level);
+        try {
+          if (frac > 0) {
+            // Drawn 15% over size, as the Stage's CSS scales up its blur, so the blur's soft rim falls outside the float.
+            var dw = w * 1.15, dh = h * 1.15;
+            M.blurDraw(Z.ctx, from, (w - dw) / 2, (h - dh) / 2, dw, dh, frac);
+          } else Z.ctx.drawImage(from, 0, 0, w, h);
+        } catch (e) { Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, w, h); }   // a picture that cannot be blurred is never drawn clear
+      }
+      try { if (typeof Z.track.requestFrame === 'function') Z.track.requestFrame(); } catch (e) {}
+    }
+    // Frames come from the source track where the browser can read one (a hidden tab may stop painting the element),
+    // else from the element itself.
+    function lensPump() {
+      var Z = lens;
+      if (!Z) return;
+      var s = src(), tk = null;
+      try { tk = s && s.srcObject && s.srcObject.getVideoTracks()[0]; } catch (e) { tk = null; }
+      if (Z.srcTrack === tk && (Z.rd || typeof window.MediaStreamTrackProcessor !== 'function')) return;
+      lensPumpStop();
+      Z.srcTrack = tk;
+      if (!tk || tk.readyState !== 'live' || typeof window.MediaStreamTrackProcessor !== 'function') return;
+      var rd = null;
+      try { Z.clone = tk.clone(); rd = new window.MediaStreamTrackProcessor({ track: Z.clone }).readable.getReader(); } catch (e) { if (Z.clone) { try { Z.clone.stop(); } catch (x) {} Z.clone = null; } return; }
+      Z.rd = rd;
+      (function next() {
+        rd.read().then(function (r) {
+          if (r.done || Z.rd !== rd) { if (r.value) { try { r.value.close(); } catch (e) {} } return; }
+          if (Z.frame) { try { Z.frame.close(); } catch (e) {} }
+          Z.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
+          next();
+        }, function () {});
+      })();
+    }
+    function lensPumpStop() {
+      var Z = lens;
+      if (!Z) return;
+      if (Z.rd) { var r = Z.rd; Z.rd = null; try { r.cancel(); } catch (e) {} }
+      if (Z.clone) { try { Z.clone.stop(); } catch (e) {} Z.clone = null; }
+      if (Z.frame) { try { Z.frame.close(); } catch (e) {} Z.frame = null; }
+      Z.srcTrack = null;
+    }
+    function lensMs() { return Math.round(1e3 / GifOS.timings.PIP_LENS_FPS); }   // one paint per lens frame
+    function lensRun(on) {
+      var Z = lens;
+      if (!Z) return;
+      clearInterval(Z.timer); Z.timer = 0;
+      if (!on) { lensPumpStop(); return; }
+      lensPump();
+      lensPaint();
+      Z.timer = setInterval(function () { lensPump(); lensPaint(); }, lensMs());
+    }
+    function lensUp() { return !!lens && (floatEl() === lens.video || wkFloating(lens.video)); }
+    function request(el) {
+      try {
+        if (typeof el.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) return Promise.resolve(el.requestPictureInPicture());
+        if (typeof el.webkitSetPresentationMode === 'function') { el.webkitSetPresentationMode('picture-in-picture'); return Promise.resolve(); }
+      } catch (e) { return Promise.reject(e); }
+      return Promise.reject(new Error('no float'));
+    }
+    function exit() {
+      try { if (document.pictureInPictureElement) { var ex = document.exitPictureInPicture(); if (ex && ex.catch) ex.catch(function () {}); } } catch (e) {}
+      [src(), lens && lens.video].forEach(function (v) { if (wkFloating(v)) { try { v.webkitSetPresentationMode('inline'); } catch (e) {} } });
+    }
+    function lensReady() {
+      var Z = lensMake();
+      if (!Z) return Promise.resolve(null);
+      lensPump(); lensPaint();
+      if (Z.video.readyState >= 1) return Promise.resolve(Z.video);
+      return new Promise(function (res) {
+        var done = false, fin = function () { if (done) return; done = true; res(Z.video.readyState >= 1 ? Z.video : null); };
+        Z.video.addEventListener('loadedmetadata', fin, { once: true });
+        setTimeout(fin, GifOS.timings.PIP_CARD_READY_MS);
+        var tick = setInterval(function () { if (done) { clearInterval(tick); return; } lensPaint(); }, lensMs());
+      });
+    }
+    // open a float of what the surface shows (a tap, or the browser's own enter-picture-in-picture action)
+    function open() {
+      var v = src();
+      if (!v || !live()) return Promise.resolve(false);
+      if (levelOf(v) === 0) return request(v).then(function () { changed(); return true; }, function () { return false; });
+      return lensReady().then(function (el) { return el ? request(el).then(function () { changed(); return true; }, function () { return false; }) : false; });
+    }
+    function toggle() { if (floating()) { exit(); return Promise.resolve(false); } return open(); }
+    // While something floats: a raw float whose picture is now blurred moves to the lens (a float may change its element
+    // with no tap while one is up), or closes when no lens can be made. A float with nothing it may show closes.
+    function aim() {
+      var up = floatEl();
+      if (!up) return;
+      if (!live()) { exit(); return; }
+      if (lensUp()) return;
+      if (levelOf(up) > 0) {
+        var Z = lensMake();
+        if (!Z) { exit(); return; }
+        lensPaint();
+        request(Z.video).then(changed, function () { exit(); });
+      }
+    }
+    function read() { var up = floatEl(); return { supported: supported(), floating: floating(), lens: lensUp(), el: up ? (up.id || up.tagName) : null, level: levelOf(src()) }; }
+    return { open: open, toggle: toggle, exit: exit, aim: aim, floating: floating, supported: supported, lensUp: lensUp, level: levelOf, read: read };
+  }
+
   // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
   // The plain .txt as the media plane writes it; with this device's screenshots (js/core/view/shareshots.js) it is the
   // .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
@@ -630,5 +905,5 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, trDownload: trDownload, esc: esc };
+  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
