@@ -21084,7 +21084,7 @@
           }
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
-            if (!fp || stagers.indexOf(fp) >= 0) continue;
+            if (!fp || fp === h || stagers.indexOf(fp) >= 0) continue;   // never that seat's own voice (a served seat that has since moved into my row)
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
             if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]);
           }
