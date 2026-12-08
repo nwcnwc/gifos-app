@@ -1175,7 +1175,8 @@
     const thirdSku = req && req.sku != null && !gifosMade(elig.identity.id);
     if (thirdSku) {
       const kinds = manifest.pay && Array.isArray(manifest.pay.evidence) ? manifest.pay.evidence : null;
-      if (!GifOS.appPerm || !WORD_OK(req.sku)) throw new Error('this app sells "' + String(req.sku).slice(0, 64) + '", which is not a permission word (letters, digits, _ . -; at most 64)');
+      if (!GifOS.appPerm) throw new Error('app permissions are not available on this page (js/gifos-app-perm.js), so nothing can be sold here');
+      if (!WORD_OK(req.sku)) throw new Error('this app sells "' + String(req.sku).slice(0, 64) + '", which is not a permission word (letters, digits, _ . -; at most 64)');
       if (kinds && kinds.indexOf('base-usdc') < 0) throw new Error('this app takes no USDC payments for its permissions (manifest.pay.evidence)');
       await settlePending(manifest, elig.identity.id, scope, req.sku);
     }
