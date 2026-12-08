@@ -246,6 +246,7 @@
       try { mr = new root.MediaRecorder(stream, Object.assign({ mimeType: o.mime }, o.opts || {})); }
       catch (e) { try { mr = new root.MediaRecorder(stream); } catch (e2) { note('rec-fail', { what: o.what, err: String(e2 && e2.message || e2) }); return; } }
       const seg = { mr, chain: openFile(name, o.mime), size: 0, at, parts: [] };
+      seg.closed = new Promise((r) => { seg.done = r; });   // the file is closed, hashed and handed on (onSeg finished)
       seg.chain.catch((e) => note('open-fail', { name, err: String(e && e.message || e) }));
       mr.ondataavailable = (ev) => {
         if (!ev.data || !ev.data.size) return;
@@ -263,7 +264,7 @@
           if (o.onSeg) { try { await o.onSeg({ name: f.name, plain: name, kind: nm.kind, event: nm.event || 0, sha, size: seg.size, start: at, end, sealed: f.sealed }); } catch (e) {} }
           return f;
         }));
-        seg.chain.catch((e) => note('seg-fail', { what: o.what, name, err: String(e && e.message || e) }));
+        seg.chain.then(() => seg.done(), (e) => { note('seg-fail', { what: o.what, name, err: String(e && e.message || e) }); seg.done(); });
       };
       try { mr.start(T().BODYCAM_CHUNK_MS); } catch (e) { note('rec-fail', { what: o.what, err: String(e && e.message || e) }); return; }
       const old = cur; cur = seg;
@@ -282,7 +283,7 @@
     }
     function stop() {
       stopped = true; clearTimeout(timer);
-      if (cur) { try { cur.mr.stop(); } catch (e) {} const c = cur; cur = null; return c.chain.then(() => {}, () => {}); }
+      if (cur) { const c = cur; cur = null; try { c.mr.stop(); } catch (e) { c.done(); } return c.closed; }
       return Promise.resolve();
     }
     startSeg();
@@ -424,6 +425,8 @@
     if (shiftAt) return;
     shiftAt = Date.now();
     note('shift-on', { days: s.audioDays, kind: s.kind });
+    // Content credentials for every closed segment: the signer loads now, before the first segment closes.
+    if (!GifOS.c2pa && core && typeof core.load === 'function') Promise.resolve().then(() => core.load('js/gifos-c2pa.js')).then(() => note('c2pa-on', {}), (e) => note('c2pa-fail', { err: String(e && e.message || e) }));
     chainAdd('shift-on', { kind: s.kind, audioDays: s.audioDays, location: s.location });
     if (s.kind !== 'wearer' || typeof root.MediaRecorder !== 'function') return;
     startRing();
@@ -522,14 +525,16 @@
   function detach() {
     clearInterval(tick); tick = null;
     const done = stop('left');
-    if (shift) { shift.stop(); shift = null; }
-    if (ring) { ring.stop(); ring = null; }
-    if (shiftAt) { chainAdd('shift-off', {}); chainClose(); shiftAt = 0; }
+    // The shift ends after its last segments have closed into the chain (and been signed): then shift-off.
+    const last = [shift, ring].filter(Boolean).map((r) => r.stop());
+    shift = null; ring = null;
+    const at = shiftAt;
+    const ended = Promise.all(last).then(() => { if (at && shiftAt === at) { chainAdd('shift-off', {}); chainClose(); shiftAt = 0; } });
     for (const t of [videoClone, audioClone, ownMic]) { try { if (t) t.stop(); } catch (e) {} }
     videoClone = audioClone = ownMic = null;
     if (core) note('detach', {});
     core = null;
-    return done;
+    return Promise.all([done, ended]).then(() => {});
   }
 
   let btn = {};
