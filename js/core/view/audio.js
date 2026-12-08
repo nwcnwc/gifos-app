@@ -797,7 +797,7 @@
         if (bg.querySelector('input[name="rmcls"]:checked').value === 'stream') {
           var pw = bg.querySelector('#inv-stream-pw').value;
           bg.remove();
-          C.act.streamLink(pw).then(function (url) {
+          C.act.streamLink(pw, $('appname').textContent).then(function (url) {
             if (!url) return;
             // the same page under a new fragment loads nothing by itself: load the meeting
             var same = new URL(url, location.href).pathname === location.pathname;
