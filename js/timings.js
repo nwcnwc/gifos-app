@@ -249,6 +249,7 @@
     MYROOM_RENEW_AFTER_MS: 86400000,   // ms
     MYROOM_RING_MS: 30000,   // ms
     MYROOM_TICK_MS: 1000,   // ms
+    NET_LOOK_MS: 500,   // ms
     NEW_PEER_BEAT_GAP_MS: 2000,   // ms
     NEW_PEER_BEAT_MS: 400,   // ms
     NOSOCK_WIN: 40,   // tick
