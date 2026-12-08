@@ -442,7 +442,12 @@
     return slot;
   }
   // addPassphrase(text, opts): opts.iter sets the stretch count (the seal's own default otherwise).
+  // Over Remote Control (js/remotectl/aware.js refuse) the identity is never unsealed, re-sealed, exported or copied
+  // to another device, and no device is added: those wait for the person at the computer.
+  const rcNo = () => !!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('identity'));
+  const rcFail = () => fail('Not available over Remote Control. Do this at your computer.', 'remote');
   function addPassphrase(text, opts) {
+    if (rcNo()) return Promise.reject(rcFail());
     const min = (seal() && seal().PASS_MIN) || 8;
     if (typeof text !== 'string' || text.length < min) return Promise.reject(fail('Use at least ' + min + ' characters.', 'short'));
     return addSlot('passphrase', Object.assign({ passphrase: text }, opts && opts.iter ? { iter: opts.iter } : {}));
@@ -450,11 +455,12 @@
   // addPasskey(): a passkey of this device (or of its password manager) becomes a way to open. No passkey that can
   // seal here -> err.code 'no-prf' (the page then offers a passphrase).
   async function addPasskey() {
+    if (rcNo()) throw rcFail();
     const sh = shadow() || begin();
     const made = await seal().passkey.create('Me & My Contacts', 'identity-' + sh.id.slice(0, 8));
     return addSlot('passkey', { key: made.key }, made.meta);
   }
-  function removeSlot(id) { const sh = shadow(); if (!sh) return false; const s = sh.slots.find((x) => x.id === id && !x.gone); if (!s) return false; s.gone = 1; s.at = Date.now(); delete s.wrap; writeShadow(sh); return true; }
+  function removeSlot(id) { if (rcNo()) return false; const sh = shadow(); if (!sh) return false; const s = sh.slots.find((x) => x.id === id && !x.gone); if (!s) return false; s.gone = 1; s.at = Date.now(); delete s.wrap; writeShadow(sh); return true; }
 
   // ---- the GIF -------------------------------------------------------------------------------------------------------
   // clearPart(sh): identity.json, readable without the seal: what a device needs to open the file, nothing about the person.
@@ -488,6 +494,7 @@
   // open(bytes, how) -> the copy inside ({ id, born, recs, mk, slots }). how: { passphrase } or { passkey: true }, or
   // nothing on the device that wrote it (its own master key opens it). Wrong passphrase -> err.code 'wrong-secret'.
   async function open(bytes, how) {
+    if (rcNo()) throw rcFail();
     const seen = await look(bytes); if (!seen) throw fail('That is not a GifOS identity.', 'not-identity');
     how = how || {};
     const tryMk = async (mk) => {
@@ -648,6 +655,7 @@
     const parts = new Map();   // sid|w -> { of, x, got: [], n }
     let lastDone = null;       // { sid, pid }: the copy that finished here (its other page may not have heard yet)
     async function offer() {
+      if (rcNo()) throw rcFail();
       if (!host.owner()) throw fail('Open your personal room on this device first.', 'not-owner');
       if (!shadow()) begin();
       const code = newCode();
@@ -657,6 +665,7 @@
     }
     function stop() { if (give) { give = null; emit({ type: 'give', state: 'off' }); } if (get && get.state !== 'done') { get = null; emit({ type: 'get', state: 'off' }); } }
     async function ask(code) {
+      if (rcNo()) throw rcFail();
       const c = tidyCode(code); if (c.length !== CODE_LEN) throw fail('The code has ' + CODE_LEN + ' letters and digits.', 'short');
       get = { keys: await codeKeys(c, rk()), sid: hex(rand(8)), at: host.now(), state: 'asking', n: 0 };
       emit({ type: 'get', state: 'asking' });

@@ -919,6 +919,19 @@
           else refresh(d.collection);
         }
         if(d.type==='back'){ backCbs.forEach(function(cb){ try { cb(); } catch(e){} }); }
+        // Remote Control: a touch the person made on their own phone, aimed at this app's screen. Only the OS (this
+        // frame's parent) sends it; the app gets ordinary pointer, mouse and click events at that point.
+        if(d.type==='rc-input' && d.ev && typeof d.ev.x==='number' && typeof d.ev.y==='number' && d.ev.x>=0 && d.ev.x<=1 && d.ev.y>=0 && d.ev.y<=1){
+          (function(){
+            var rx = d.ev.x * window.innerWidth, ry = d.ev.y * window.innerHeight, el = document.elementFromPoint(rx, ry);
+            if (!el) return;
+            var o = { bubbles:true, cancelable:true, composed:true, clientX:rx, clientY:ry, pointerId:1, pointerType:'touch', isPrimary:true, view:window, button:0 };
+            ['pointerdown','mousedown','pointerup','mouseup'].forEach(function(t){ try { el.dispatchEvent(new (/^pointer/.test(t) ? PointerEvent : MouseEvent)(t, o)); } catch(e){} });
+            if (d.ev.t === 'press') { try { el.dispatchEvent(new MouseEvent('contextmenu', o)); } catch(e){} return; }
+            if (el.focus) { try { el.focus(); } catch(e){} }
+            try { el.dispatchEvent(new MouseEvent('click', o)); } catch(e){}
+          })();
+        }
         // The meeting's floating window shows a shared app: the OS asks for one picture of the app's own drawing (its
         // largest visible canvas or video, at most 480 px on the long side). Nothing else in the page is read; an app
         // that draws no canvas gets its name card in the float instead.
@@ -1246,6 +1259,9 @@
         assetHas: function(path){ return rpc({type:'asset-has', path:path}).then(function(r){ return !!(r && r.present); }); },
         info: function(){ return rpc({type:'info'}); },
         me: function(){ return rpc({type:'me'}); },
+        // capabilities.remoteAware: is my person using this computer from their phone (Remote Control), and is that link
+        // reconnecting? { remote, reconnecting }, both false unless the person allows it for this app.
+        remoteState: function(){ return rpc({type:'remote-state'}); },
         // gifos.room (manifest "room"): the OS runs the session. state() / subscribe(cb) read it; join, leave,
         // move, newRound and seat ask the app's owner, and resolve once the owner took them (or reject with a
         // sentence to show). people() is the room's roster, read-only: the same people state().people lists.
@@ -2297,6 +2313,12 @@
   // unfakeable, still bytes-only back to the GIF.
   const capEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CAP_FOR = { audio: 'microphone', video: 'camera', photo: 'camera' };
+  // REMOTE CONTROL: the session shell (js/remotectl/home.js) hands a touch aimed at an app frame on this page here, and
+  // this page, the app frame's parent, posts it to the frame's shim (the shim takes messages from its parent only).
+  GifOS.rcRelay = function (frame, ev) {
+    if (!frame || frame.tagName !== 'IFRAME' || !frame.contentWindow || !ev) return false;
+    try { frame.contentWindow.postMessage({ ns: 'gifos', type: 'rc-input', ev: { t: ev.t === 'press' ? 'press' : 'tap', x: +ev.x, y: +ev.y } }, '*'); return true; } catch (e) { return false; }
+  };
   const hasCap = (manifest, cap) => !!(manifest && manifest.capabilities && manifest.capabilities[cap]);
   // capabilities.stage: only an app that declares it may ask the meeting page
   // to move people on or off the stage, never while its person has switched it
@@ -5072,6 +5094,10 @@
         (d.role === 'provider' ? ownGrants(manifest, mountFileId, d) : brokerData(manifest, d))
           .then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
+      else if (d.type === 'remote-state') keyReady(manifest).then(() => {
+        const RC = GifOS.remoteCtl, k = appKeys.get(manifest);
+        reply({ ok: true, result: RC && k ? RC.appState(k, hasCap(manifest, 'remoteAware')) : { remote: false, reconnecting: false } });
+      }, () => reply({ ok: true, result: { remote: false, reconnecting: false } }));
       else if (d.type === 'me') askedIdentity(manifest).then((r) => reply({ ok: true, result: r }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       else if (d.type === 'room') {
         roomRequest(db, d, manifest).then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
@@ -5251,6 +5277,11 @@
         try { sig = originalBytes && GifOS.sign && GifOS.sign.readSig ? GifOS.sign.readSig(originalBytes) : null; } catch (e) { sig = null; }
         root.__gifosPermissions(policy, manifest, launchReq, {
           signer: sig && sig.type && sig.id ? { type: String(sig.type), id: String(sig.id) } : null,
+          // remote control awareness: switched per app by its unfakeable key (a copy claiming this appId never shares it)
+          remoteAware: {
+            get: () => { const k = appKeys.get(manifest); return !!(k && GifOS.remoteCtl && GifOS.remoteCtl.allowed('app:' + k)); },
+            set: (on) => { const k = appKeys.get(manifest); if (k && GifOS.remoteCtl) GifOS.remoteCtl.setAllowed('app:' + k, !!on); },
+          },
           pullOptional: function (onStatus) {
             const A = GifOS.assets;
             if (!A) return Promise.reject(new Error('Downloads are not available on this computer.'));

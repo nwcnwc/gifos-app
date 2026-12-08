@@ -108,6 +108,7 @@
 
   // ---- save: download the sealed GIF -------------------------------------------------------------------------------
   function download(bytes, name) {
+    if (!!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('identity'))) return;   // no identity file leaves this computer over Remote Control
     const url = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/gif' }));
     const a = doc.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
     doc.body.appendChild(a); a.click();

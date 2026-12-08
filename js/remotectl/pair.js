@@ -196,7 +196,16 @@
     });
   }
 
+  // The session page's address: the room and its verifier, plus the test/debug keys the meeting reads (relay, DEBUG)
+  // carried from the address it was opened with. Nothing else is carried (a pairing secret never stays in the address).
+  function roomHash(room, v, from) {
+    var q = []; if (room) q.push('room=' + encodeURIComponent(room), 'v=' + v);
+    var m = String(from || '').replace(/^#/, '').split('&');
+    for (var i = 0; i < m.length; i++) if (/^(relay|DEBUG)=[^&]{1,300}$/.test(m[i])) q.push(m[i]);
+    return q.length ? '#' + q.join('&') : '';
+  }
   GifOS.rcPair = {
+    roomHash: roomHash,
     home: home, newCode: newCode, codeOk: codeOk, endPairing: endPairing, pairLink: pairLink,
     grants: grants, grant: grant, remove: remove, challenge: challenge, verify: verify,
     device: device, take: take, paired: paired, sign: sign, canUnlock: canUnlock, makeUnlock: makeUnlock, unlock: unlock,

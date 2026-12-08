@@ -309,7 +309,11 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ASK_MS: 60000,   // ms
+    RC_FLUSH_MS: 20,   // ms
+    RC_LINK_TICK_MS: 500,   // ms
     RC_PAIR_MS: 300000,   // ms
+    RC_PRESS_MS: 500,   // ms
     RC_STALE_MS: 2500,   // ms
     RC_UNLOCK_MS: 60000,   // ms
     REACH_PROBE_MS: 2500,   // ms (REACH_PROBE)

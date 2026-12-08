@@ -85,8 +85,27 @@
     return { remote: true, reconnecting: !!(s && s.down) };
   }
 
+  // ---- safety rules (NOT awareness: they reveal nothing to anyone, and hold whatever the switch says) ----
+  // refuse(what): during a Remote Control session, money moves ('pay'), exporting or unsealing the identity ('identity')
+  // and adding a device ('device') are refused, whoever asks. The phone is told why. Callers stop when it answers true.
+  function refuse(what) {
+    var s = shell();
+    var live = false; try { live = !!(s && s.session().live); } catch (e) { live = false; }
+    if (!live) return false;
+    try { if (typeof s.refused === 'function') s.refused(String(what || '')); } catch (e) {}
+    return true;
+  }
+  // byPerson(ev): did the person do this? A trusted event, or one the Remote Control injector dispatched for the person's
+  // own proven phone (the shell keeps those in a set no app frame can reach). The one check for "a person's act".
+  function byPerson(ev) {
+    if (!ev) return false;
+    if (ev.isTrusted === true) return true;
+    var s = shell();
+    try { return !!(s && typeof s.injected === 'function' && s.injected(ev)); } catch (e) { return false; }
+  }
+
   GifOS.remoteCtl = {
-    aware: aware, allowed: allowed, setAllowed: setAllowed,
+    aware: aware, allowed: allowed, setAllowed: setAllowed, refuse: refuse, byPerson: byPerson,
     cameras: cameras, reconnecting: reconnecting, appState: appState,
     // every remote-aware behaviour, by name (the unit test turns the ability off and checks each answers "no")
     behaviours: ['cameras', 'reconnecting', 'appState'],

@@ -65,7 +65,7 @@
   // Listed in the sheet (to turn off) but never raise it by themselves: contacts and calendar are each asked at the moment of use
   // (the picker, the ask sheet), and rooms and alarms only ever work for the seeded Calendar. identity: see below.
   var QUIET_CAPS = ['identity', 'contacts', 'calendar', 'rooms', 'alarms'];
-  var CAP_LABELS = { microphone: 'Record short voice clips', camera: 'Take photos and short videos', motion: 'Sense how you tilt your phone', ai: 'Use your AI', api: 'Use your account with', agent: 'Let an AI assistant operate this app', wasm: 'Run a compiled engine on your device', gpu: 'Use your device’s graphics chip (GPU)', pointer: 'Take over the mouse pointer while you play', fullscreen: 'Fill the whole screen, and hold your phone’s picture sideways', links: 'Open a web link in a new tab', pool: 'Pool downloads with the room', pay: 'Ask you to pay for things', assets: 'Download extra files when you pick them', meet: 'Join meetings for you', stage: 'Put people on the meeting stage when it is their turn', remote: 'Take commands from a control meeting', identity: 'See your name and picture', rooms: 'Make meeting rooms and open meetings', alarms: 'Ring reminders on this computer', contacts: 'Ask for people from your contacts', calendar: 'Ask about your calendar' };
+  var CAP_LABELS = { microphone: 'Record short voice clips', camera: 'Take photos and short videos', motion: 'Sense how you tilt your phone', ai: 'Use your AI', api: 'Use your account with', agent: 'Let an AI assistant operate this app', wasm: 'Run a compiled engine on your device', gpu: 'Use your device’s graphics chip (GPU)', pointer: 'Take over the mouse pointer while you play', fullscreen: 'Fill the whole screen, and hold your phone’s picture sideways', links: 'Open a web link in a new tab', pool: 'Pool downloads with the room', pay: 'Ask you to pay for things', assets: 'Download extra files when you pick them', meet: 'Join meetings for you', stage: 'Put people on the meeting stage when it is their turn', remote: 'Take commands from a control meeting', identity: 'See your name and picture', rooms: 'Make meeting rooms and open meetings', alarms: 'Ring reminders on this computer', contacts: 'Ask for people from your contacts', calendar: 'Ask about your calendar', remoteAware: 'Know when you use Remote Control' };
   var CAP_DESC = {
     wasm: 'Lets the app run a compiled (WebAssembly) engine — like a chess engine or a codec — in a background worker on your device, so it can do heavy computation fast without freezing. It still cannot reach the internet: the engine runs entirely offline, sealed inside this app.',
     gpu: 'Lets the app run computations on your device’s graphics chip (GPU) via WebGPU — for fast on-device AI, image, or physics work. It still cannot reach the internet: the GPU has no network path, and everything runs offline, sealed inside this app.',
@@ -88,6 +88,7 @@
     contacts: 'Lets the app open a GifOS picker where YOU choose people from your contacts, and send them small messages through GifOS. It gets only the people you pick, by a name only this app can use: never your whole list, a phone number, or a way into your rooms. Each time, the keeper of your contacts is asked first (Settings → Your data).',
     calendar: 'Lets the app ask your calendar app, through GifOS, when you are busy, what is on your calendar, or to add an event. Your calendar app keeps a list of which apps may have what; you are asked before anything leaves it, and you can change the answer in Settings → Your data.',
     identity: 'You let this app see your name and picture when it asked. Outside meetings no app sees them otherwise, and each app gets its own id for you, so apps cannot tell they run on the same computer. Inside a meeting, the app sees the name the room already shows.',
+    remoteAware: 'Lets the app know when you use this computer from your phone with Remote Control, and when your phone\u2019s link is reconnecting: yes or no, nothing more. Uncheck and the app sees you exactly as if you were at the computer.',
     remote: 'Lets the app treat one secret meeting as its control meeting. Only chat in that meeting can carry commands, and only after you have approved this. Uncheck to stop those commands.'
   };
   function optionalPins(manifest) {
@@ -234,8 +235,12 @@
       // Per-app capability opt-out (gifos_capoff_<appId>) — the runtime brokers honour it.
       var capOffKey = 'gifos_capoff_' + ((manifest && manifest.appId) || 'app');
       function capOff() { try { var v = JSON.parse(ls().getItem(capOffKey) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-      function capEnabled(k) { return capOff().indexOf(k) < 0; }
+      function capEnabled(k) {
+        if (k === 'remoteAware') return !!(hostApi.remoteAware && hostApi.remoteAware.get());   // keyed by the app's unfakeable key
+        return capOff().indexOf(k) < 0;
+      }
       function setCapEnabled(k, on) {
+        if (k === 'remoteAware') { if (hostApi.remoteAware) hostApi.remoteAware.set(on); return; }
         try { var s = capOff().filter(function (x) { return x !== k; }); if (!on) s.push(k); ls().setItem(capOffKey, JSON.stringify(s)); } catch (e) {}
       }
       function capRow(k, title, desc, statusHtml) {
