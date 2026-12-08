@@ -378,6 +378,7 @@
       let held = new Int16Array(0);
       const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); srcs.clear(); ctx.close(); } catch (e) {} } });
       proc.onaudioprocess = (e) => {
+        if (!ports.has(id)) return;   // a buffer already queued when the port closed: no source is made again, no frame is sent
         if (Date.now() - followedAt >= T.AGENT_TICK_MS) { followedAt = Date.now(); try { follow(host.audioTracks(who)); } catch (err) {} }
         const f = e.inputBuffer.getChannelData(0);
         const out = new Int16Array(held.length + f.length);
