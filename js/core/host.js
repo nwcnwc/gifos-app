@@ -18,6 +18,12 @@
  * part reads as a placeholder that accepts any use (property, call, iteration) and does nothing, until the media
  * port is narrowed. Every use of a stand-in is counted (meeting.standIns()), so a host can see what the core asked
  * of a part it did not get.
+ *
+ * THE LIBRARIES. A part reads the libraries its host loaded (the timing table, the store, the subscription...) through
+ * ONE table the linker hands it, L.lib (the part's __G), never through the global. The table is frozen and holds exactly
+ * the names the parts declare (api needs.lib: 0 read, 1 also published by the part). A read resolves when it is made,
+ * so a library that loads after the core is seen; a name this host has not got reads as undefined, as the global
+ * would, and is counted (standIns() 'lib.<name>').
  * Layer: Core.
  */
 (function (root) {
@@ -86,6 +92,19 @@
     return o;
   }
 
+  // the seam table: { name: 0 | 1 } -> a frozen object with one accessor per name over a realm's GifOS (this one's
+  // unless another is given: a harness that lifts core code hands the table over its own world)
+  function seams(needs, counts, G) {
+    G = G || GifOS;
+    const t = {};
+    for (const n of Object.keys(needs)) {
+      const d = { get: () => { const v = G[n]; if (v === undefined) counts.set('lib.' + n, (counts.get('lib.' + n) || 0) + 1); return v; }, enumerable: true };
+      if (needs[n]) d.set = (v) => { G[n] = v; };
+      Object.defineProperty(t, n, d);
+    }
+    return Object.freeze(t);
+  }
+
   // ---- link ------------------------------------------------------------------------------------------------
   // parts: { core, media?, view? } as each part file publishes itself (GifOS.coreParts). Returns the meeting:
   //   { core, media, view }  the parts' published names (live: a read reads the meeting's own variable)
@@ -105,6 +124,9 @@
       for (const p of present) Object.assign(needs, (parts[p].needs && parts[p].needs[n]) || {});
       L[n] = standIn(n, needs, counts, n === 'view');
     }
+    const libs = {};
+    for (const p of present) { const nd = (parts[p].needs && parts[p].needs.lib) || {}; for (const k of Object.keys(nd)) libs[k] = (libs[k] || 0) | nd[k]; }
+    L.lib = seams(libs, counts);
     let ran = false, ended = false;
     function run() {
       if (ran) throw new Error('GifOS core: a meeting runs once');
@@ -135,7 +157,7 @@
     return m;
   }
 
-  const api = { version: 1, link, startPage, placeholder, standIn, END, meeting: null };
+  const api = { version: 1, link, startPage, placeholder, standIn, seams, END, meeting: null };
   GifOS.core = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
