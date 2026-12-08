@@ -207,11 +207,11 @@
   // ---- alarms and remote recording (CAREFEAT: js/meet-camwatch.js, js/monitor.js) --------------------------------------
   // The kinds an alarm and a watcher write, with the fields each may carry: ids and kinds only, never a picture, a name
   // of a resident or a room's name (room: the meeting's hash, as join writes it). The camera device writes alarm,
-  // alarm-ok, alarm-ring, alarm-ack (by: the acker's staff id), alarm-end; the acker writes alarm-acked; a watcher whose
+  // alarm-up, alarm-ok, alarm-ring, alarm-ack (by: who acknowledged), alarm-end; the acker writes alarm-acked; a watcher whose
   // Record starts a camera's recording writes record-remote (the camera's own event file already names who asked).
   // The actor of every entry is the staff id and role GifOS.care adds (the device's own care pass).
   const ALARM_KINDS = {
-    alarm: ['id', 'k'], 'alarm-ok': ['id'], 'alarm-ring': ['id', 'tier', 'sent', 'round'], 'alarm-ack': ['id', 'by'],
+    alarm: ['id', 'k'], 'alarm-up': ['id', 'k'], 'alarm-ok': ['id'], 'alarm-ring': ['id', 'tier', 'sent', 'round'], 'alarm-ack': ['id', 'by'],
     'alarm-end': ['id', 'why'], 'alarm-acked': ['id', 'camera'], 'record-remote': ['room', 'camera', 'on'],
   };
   // alarm(kind, fields) -> true when written to the log (care is on: GifOS.care.note adds the actor), false otherwise (off
