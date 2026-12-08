@@ -1156,7 +1156,7 @@
     const p = purse();
     const request = GifOS.charge.validateRequest(req, {
       maxAmount: maxAmountFor(scope),
-      entitled: (sku) => p.entitled(scope, sku),
+      entitled: (sku) => (gifosMade(elig.identity.id) ? p.entitled(scope, sku) : !!(store.get(permKey(scope, sku)) || store.get(permKey(scope, sku) + ':pending'))),
       prices: elig.prices,
     });
     // A request may name an address. It cannot choose one. Anything other
@@ -1261,6 +1261,7 @@
   // makerCtx(manifest, who) -> the verifier's context from the signed manifest and the verified signer.
   async function makerCtx(manifest, who) {
     const pay = (manifest && manifest.pay) || {};
+    let payTo = null; try { payTo = GifOS.charge.signedPayTo(manifest); } catch (e) { payTo = null; }   // pay.baseAddress (or the older pay.to), signed
     const keys = [];
     try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (/^[A-Za-z0-9+/]{43}=$/.test(t)) keys.push(t); } } catch (e) {}
     for (const g of Array.isArray(pay.grantKeys) ? pay.grantKeys : []) if (typeof g === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(g)) keys.push(g);
@@ -1268,9 +1269,10 @@
     const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
     return {
       signer: who, appId: manifest.appId, kinds: Array.isArray(pay.evidence) ? pay.evidence : undefined, makerKeys: keys,
-      payTo: pay.to, network: leg.network, usdc: leg.asset,
+      payTo, network: leg.network, usdc: leg.asset,
       // the maker's share of the word's signed price (what reaches payTo after the 3% fee leg)
-      price: (w) => { const pr = pay.prices && pay.prices[w]; return typeof pr === 'string' && /^[0-9]+$/.test(pr) && pay.to ? String(x402Split(pay.to, B.of(pr)).rest) : null; },
+      price: (w) => { const pr = pay.prices && pay.prices[w]; return typeof pr === 'string' && /^[0-9]+$/.test(pr) && payTo ? String(x402Split(payTo, B.of(pr)).rest) : null; },
+      revoked: await makerRevoked(who, keys),
       receipt: async (tx) => {
         if (!net || !net.rpc) return null;
         const r = await fetch(net.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [tx] }) });
@@ -1280,6 +1282,31 @@
     };
   }
   const permKey = (scope, word) => PERM + scope + ':' + word;
+  const WORD_OK = (w) => typeof w === 'string' && /^[\w.\-]{1,64}$/.test(w);   // a word as js/gifos-app-perm.js names it
+  // makerRevoked(who, keys) -> revoked(line) from the maker's SIGNED revoked list next to its key:
+  // https://<signer>/gifos-revoked.json = {listJson, sig}, listJson {v:1, kind:'gifos-app-revoked', signer, nonces:[nonceHex(line)...], at},
+  // sig by one of the maker's keys over GifOS.appPerm.REVOKED_TAG + listJson. No list (or none that verifies) revokes nothing:
+  // the maker's own server, checking proofFor with the same list, is where a revocation is final.
+  const revokedCache = new Map();
+  async function makerRevoked(who, keys) {
+    const AP = GifOS.appPerm;
+    let set = revokedCache.get(who);
+    if (!set) {
+      set = new Set();
+      try {
+        const r = await fetch('https://' + who + '/gifos-revoked.json');
+        const w = r.ok ? await r.json() : null;
+        if (w && typeof w.listJson === 'string' && AP && await AP.verifyRevokedList(w.listJson, w.sig, keys, who)) for (const n of JSON.parse(w.listJson).nonces) set.add(String(n).toLowerCase());
+      } catch (e) {}
+      revokedCache.set(who, set);
+    }
+    return async (line) => set.has((await AP.nonceHex(line)).toLowerCase());
+  }
+  // retryPending(manifest, who, scope, word): a paid line whose chain read lagged is checked again when asked about
+  async function retryPending(manifest, who, scope, word) {
+    const pk = permKey(scope, word) + ':pending', p = store.get(pk);
+    if (p && await holdLine(manifest, who, p)) store.del(pk);
+  }
   // holdLine(manifest, who, x) -> true when {line, evidence} is this app's, names this person's key for it, and the
   // evidence verifies; it is then kept (a later evidenced line for the same word replaces it only if it verifies too).
   async function holdLine(manifest, who, x) {
@@ -1294,6 +1321,7 @@
     return true;
   }
   async function heldLine(manifest, appBytes, who, word) {
+    await retryPending(manifest, who, entScope(who, manifest.appId), word);
     const x = store.get(permKey(entScope(who, manifest.appId), word));
     return x && x.line && x.evidence ? x : null;
   }
@@ -1308,17 +1336,18 @@
     if (!who) throw new Error('this app is not signed by a verified identity');
     const scope = entScope(who, manifest.appId);
     const words = () => store.keys().filter((k) => k.indexOf(PERM + scope + ':') === 0 && !/:pending$/.test(k)).map((k) => k.slice((PERM + scope + ':').length));
-    const retryPending = async (word) => {   // a paid line whose chain read lagged: checked again when asked about
-      const pk = permKey(scope, word) + ':pending', p = store.get(pk);
-      if (p && await holdLine(manifest, who, p)) store.del(pk);
-    };
+    // a held line the maker has since revoked (its signed list) is dropped when the app next opens its rights
+    try {
+      const ctx = await makerCtx(manifest, who);
+      for (const w of words()) { const x = store.get(permKey(scope, w)); if (x && x.line && await ctx.revoked(x.line)) store.del(permKey(scope, w)); }
+    } catch (e) {}
     return Object.freeze({
       holderKey: async () => (await holderKeys(scope)).pub,
       hold: (x) => holdLine(manifest, who, x),
-      can: async (word) => { await retryPending(word); return !!store.get(permKey(scope, word)); },
+      can: async (word) => { if (!WORD_OK(word)) return false; await retryPending(manifest, who, scope, word); return !!store.get(permKey(scope, word)); },
       all: async () => words().map((w) => ({ word: w, by: store.get(permKey(scope, w)).evidence.by })),
       proofFor: async (word, challenge) => {
-        const x = store.get(permKey(scope, word));
+        const x = WORD_OK(word) ? store.get(permKey(scope, word)) : null;
         if (!x || typeof challenge !== 'string' || challenge.length < 8 || challenge.length > 256) return null;
         const hk = await holderKeys(scope);
         return { line: x.line, by: x.evidence.by, evidence: x.evidence, holderSig: await GifOS.appPerm.holderSign(x.line, hk.sign, challenge) };

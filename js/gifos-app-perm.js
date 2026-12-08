@@ -20,6 +20,7 @@
   const LINE_TAG = 'gifos-app-permission|';
   const GRANT_TAG = 'gifos-app-permission-grant\x00';
   const PROOF_TAG = 'gifos-app-permission-proof\x00';
+  const REVOKED_TAG = 'gifos-app-revoked\x00';
   const KINDS = Object.freeze(['base-usdc', 'maker']);
   const WORD_RE = /^[\w.\-]{1,64}$/;
   const KEY_RE = /^[A-Za-z0-9+/]{43}=$/;
@@ -30,6 +31,8 @@
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';        // Transfer(address,address,uint256)
   const AUTH_USED_TOPIC = '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5';       // AuthorizationUsed(address,bytes32)
   const te = new TextEncoder();
+  // money compares through gifos-bignum.js (old Safari has no BigInt); loaded before this file on pages, required in Node
+  const big = () => GifOS.big || require('./gifos-bignum.js');
   const subtle = () => (root.crypto && root.crypto.subtle) || require('crypto').webcrypto.subtle;
   const b64ToBytes = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
   const bytesToB64 = (u) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
@@ -106,19 +109,30 @@
       const r = await ctx.receipt(ev.tx);
       if (!r || String(r.status).toLowerCase() !== '0x1' || String(r.transactionHash || ev.tx).toLowerCase() !== String(ev.tx).toLowerCase()) return false;
       const usdc = String(ctx.usdc).toLowerCase(), nonce = (await nonceHex(line)).toLowerCase();
-      const logs = Array.isArray(r.logs) ? r.logs : [];
-      const used = logs.filter((l) => String(l.address).toLowerCase() === usdc && String((l.topics || [])[0]).toLowerCase() === AUTH_USED_TOPIC && String((l.topics || [])[2]).toLowerCase() === nonce);
-      for (const u of used) {
-        const payer = String(u.topics[1]).toLowerCase();
-        const paid = logs.some((l) => {
-          try {
-            return String(l.address).toLowerCase() === usdc && String((l.topics || [])[0]).toLowerCase() === TRANSFER_TOPIC
-              && String(l.topics[1]).toLowerCase() === payer && String(l.topics[2]).toLowerCase() === pad32(ctx.payTo)
-              && BigInt(l.data) >= BigInt(price);
-          } catch (e) { return false; }
-        });
-        if (paid) return true;
+      // FiatToken's transferWithAuthorization emits AuthorizationUsed(authorizer, nonce) and then, as the token's NEXT log,
+      // the Transfer it authorized. Only that paired Transfer counts: one payment proves one line (a second authorization
+      // for 0 in the same transaction cannot borrow the first one's Transfer).
+      const logs = (Array.isArray(r.logs) ? r.logs : []).filter((l) => l && String(l.address).toLowerCase() === usdc);
+      const idx = (l, i) => { const n = l.logIndex != null ? Number(l.logIndex) : i; return Number.isFinite(n) ? n : i; };
+      const ordered = logs.map((l, i) => ({ l, k: idx(l, i) })).sort((x, y) => x.k - y.k).map((x) => x.l);
+      for (let i = 0; i + 1 < ordered.length; i++) {
+        const u = ordered[i], t = ordered[i + 1], ut = u.topics || [], tt = t.topics || [];
+        if (String(ut[0]).toLowerCase() !== AUTH_USED_TOPIC || String(ut[2]).toLowerCase() !== nonce) continue;
+        try {
+          if (String(tt[0]).toLowerCase() === TRANSFER_TOPIC && String(tt[1]).toLowerCase() === String(ut[1]).toLowerCase()
+            && String(tt[2]).toLowerCase() === pad32(ctx.payTo) && big().ge(big().of(String(t.data)), big().of(String(price)))) return true;
+        } catch (e) { /* a malformed amount proves nothing */ }
       }
+      return false;
+    } catch (e) { return false; }
+  }
+  // verifyRevokedList(listJson, sigB64, makerKeys, signer) -> true when the maker's revoked list {v:1, kind:'gifos-app-revoked',
+  // signer, nonces:[nonceHex(line)...], at} names this signer and is signed by one of its keys over REVOKED_TAG + listJson.
+  async function verifyRevokedList(listJson, sigB64, makerKeys, signer) {
+    try {
+      const o = JSON.parse(String(listJson));
+      if (!o || o.v !== 1 || o.kind !== 'gifos-app-revoked' || o.signer !== signer || !Array.isArray(o.nonces) || !o.nonces.every((n) => /^0x[0-9a-fA-F]{64}$/.test(String(n)))) return false;
+      for (const k of Array.isArray(makerKeys) ? makerKeys : []) if (await edOk(k, sigB64, REVOKED_TAG + listJson)) return true;
       return false;
     } catch (e) { return false; }
   }
@@ -134,6 +148,6 @@
     return verifyEvidence(line, proof.evidence, ctx);
   }
 
-  GifOS.appPerm = Object.freeze({ KINDS, LINE_TAG, GRANT_TAG, PROOF_TAG, nsOf, parseNs, checkLine, canonical, lineOf, nonceHex, nonceBytes, grantMessage, proofMessage, verifyEvidence, holderSign, verifyProof });
+  GifOS.appPerm = Object.freeze({ KINDS, LINE_TAG, GRANT_TAG, PROOF_TAG, REVOKED_TAG, verifyRevokedList, nsOf, parseNs, checkLine, canonical, lineOf, nonceHex, nonceBytes, grantMessage, proofMessage, verifyEvidence, holderSign, verifyProof });
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.appPerm;
 })(typeof window !== 'undefined' ? window : globalThis);
