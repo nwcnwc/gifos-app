@@ -3774,13 +3774,16 @@
     // where that promise is enforced).
     //
     // Nothing else. No room-wide guest blur, no floors, no pinning.
-    // A SCREEN SHARE IS ITS OWN ASK (Nathan 2026-12-07): sharing asks for the share to be clear. Its tile skips the
-    // consent terms above (it needs no camera, its sharer's or anyone's); the password, moderator blocks, the host's
-    // presence in an admin room, the Clear Stage tap and the explicit-content checks gate it as they gate any picture.
-    // The sharer's seat still consents only by its camera, so the share clears no face. Bots follow the same rule.
+    // A SCREEN SHARE OR A REBROADCAST IS ITS OWN ASK (Nathan 2026-12-07: "to share your screen is always to ask for
+    // unblur on the screen share"; "a rebroadcast is it's own consent to be clear"): starting one asks for that picture to
+    // be clear. Its tile skips the consent terms above (it needs no camera, its sender's or anyone's, and no No blur
+    // pick); the password, moderator blocks, the host's presence in an admin room, the Clear Stage tap and the
+    // explicit-content checks (the sender's outgoing check and every receiver's own) gate it as they gate any picture.
+    // The sender's seat still consents only by its camera, so a share or a rebroadcast clears no face of the room.
+    // Bots follow the same rule.
     // CONSENT (Nathan 2026-11-27): the camera is ON and the person's own choice leaves the FOREGROUND clear: No blur, or a
     // background effect (st.bg: the person is always clear, only the room behind is replaced or blurred). A camera that is
-    // off never consents (bots too: same rule). A share or a rebroadcast alone is not consent: the sharer consents like everyone.
+    // off never consents (bots too: same rule). A share or a rebroadcast is not a seat's consent: it asks only for itself.
     const consents = (st) => !!st && !st.camOff && (blurLevel(st.blur) === 0 || !!st.bg);
     const adminPresent = () => hasAdminRoom() && admins.length > 0;
     // Clear video is a ROOM-WIDE unanimity, so it MUST be tallied over shared
@@ -3859,15 +3862,19 @@
     //   tap        a hosted room with no password whose clear right lets viewers tap to unblur: not tapped yet
     //   stageonly  the same, but the right covers the Stage only (clearStageInAdminRoom in the room's ACL), and this
     //              picture is not a Stage view
-    //   repick     my own No blur was picked before this room's clear right came on: pick it again to be clear
+    //   repick     my own No blur was picked before this room's clear right came on: pick it again to be clear (a
+    //              camera only: a share or a rebroadcast is its own ask)
     //   unsafe     this page's explicit-content check found the picture sexually explicit (xvHeld): blurred at Max with
     //              no tap, ahead of every other reason, until it lifts by itself after clean frames
     //   cantcheck  this picture must be checked and this device cannot check (xvHeld, xvCant): blurred at Max with no tap
     // where: 'stage' when the picture is a Stage view (a Stage face box), 'stadium' for a face read for the Stadium picture,
     // else a grid or row picture.
-    // share: the picture is a screen share (not a rebroadcast). SHARING IS THE ASK (Nathan 2026-12-07): starting a screen share asks
-    // for that share to be clear, so it needs no No blur pick and no room-wide camera consent; every other reason holds it.
-    function blurHold(id, where, noXv, share) {
+    // share: the picture is a screen share or a rebroadcast. EACH IS ITS OWN ASK (Nathan 2026-12-07): starting a screen share
+    // or a rebroadcast asks for that picture to be clear, so it needs no No blur pick and no room-wide camera consent;
+    // every other reason holds it.
+    // ask: the caller is the held-video DIALOG, which waits while a host's proof is still being checked (a 'noadmin' now would be
+    // told wrong a moment later). Tiles and levels never pass it, so no face is clear before the host is proven.
+    function blurHold(id, where, noXv, share, ask) {
       if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
       const m = modOf(id).blur;
       const order = (m && m.on) ? ((hasAdminRoom() && modTable['*'] && modTable['*'].blur === m) ? 'guests' : 'forall') : '';
@@ -3879,15 +3886,15 @@
         if (order) return order;
         if (id === 'me') {
           if (mode === 'stage' && !meOnStage()) return 'stageonly';
-          if (!share && !(myNoBlurAt > clearSince)) return 'repick';   // a rebroadcast too: only a No blur picked after the right came on; a share is its own ask
+          if (!share && !(myNoBlurAt > clearSince)) return 'repick';   // a camera: only a No blur picked after the right came on; a share or a rebroadcast is its own ask
         } else {
           if (mode === 'stage' && !(where === 'stage' && personOnStage(id))) return 'stageonly';
-          if (hasAdminRoom() && !adminPresent()) return 'noadmin';   // the room's own rule first: no tap is offered that could not clear
+          if (hasAdminRoom() && !adminPresent()) return ask && hostWait() ? '' : 'noadmin';   // the room's own rule first: no tap is offered that could not clear
           if (!(clearTap && clearMode === mode)) return 'tap';   // a tap counts only for the mode it was given in (never carried into a wider one)
         }
       }
       if (order) return order;
-      if (hasAdminRoom()) return adminPresent() ? '' : 'noadmin';
+      if (hasAdminRoom()) return adminPresent() || (ask && hostWait()) ? '' : 'noadmin';
       return (share || allConsent()) ? '' : 'ready';
     }
     // One table: [key, English] for the tile note and for the message the
@@ -3928,18 +3935,20 @@
     // note of every seat, bot or person, together.
     function tileBlurWhy(id, st, where) {
       if (!st) return '';
-      const tileShows = !!st.scr && !st.rb && (where === 'stage' || !shareOnlyStage(id));   // a screen share: any Stage view of it, or a grid tile unless that tile is the camera of a Row sharer
-      if (st.camOff && !tileShows && !st.rb) return '';
+      // tileShows: the picture is its own ask: a rebroadcast, or a screen share (any Stage view of it, or a grid tile unless
+      // that tile is the camera of a Row sharer).
+      const tileShows = !!st.rb || (!!st.scr && (where === 'stage' || !shareOnlyStage(id)));
+      if (st.camOff && !tileShows) return '';
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
         // A real trip explains itself whatever the sender picked. A first look still pending (models loading, new picture) is
         // a calm "Preparing to show clear video" only on a tile that would go clear, and so is "this device can't check"; any
         // other hold keeps its own reason.
         if (xh === 'unsafe') return 'unsafe';
-        if (!tileShows && !st.rb && !consents(st)) return '';
+        if (!tileShows && !consents(st)) return '';
         return blurHold(id, where, true, tileShows) || xh;
       }
-      if (!tileShows && !st.rb && !consents(st)) return '';
+      if (!tileShows && !consents(st)) return '';
       return blurHold(id, where, false, tileShows);
     }
     // clearTap: THIS viewer chose to unblur in a no-password room with a clear right (memory only: a reload, another
@@ -3963,8 +3972,8 @@
     const XV_IN_KEY = 'gifos_xv_in';
     let xvInOff = (() => { try { return localStorage.getItem(XV_IN_KEY) === '0'; } catch (e) { return false; } })(), xvInPermit = false, xvPermitAsk = null, xvPermitSeen = false, xvOffMine = false;
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
-    // camera while it is open (-1: no agent camera). Like an app's pick for its rebroadcast (view paintRbNow), it is picked
-    // again when a clear right comes on after it (blurHold 'repick'): clearNoPwTick.
+    // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
+    // 'repick'): clearNoPwTick.
     let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
@@ -4010,12 +4019,11 @@
       // cameraOnly: the camera of a person sharing from the Row keeps that person's own blur.
       if (cameraOnly && st.scr) st = Object.assign({}, st, { scr: 0 });
       // A screen share or a rebroadcast is that seat's video with its own blur
-      // at None. A rebroadcast still waits for the room's unanimity like a camera.
-      // A screen share is its own ask: it needs nobody's camera, but no password,
-      // a moderator's blur, a hosted room with no host, an untapped Clear Stage
-      // and the explicit-content check all keep it blurred. A rebroadcast is not
-      // a share here (it can carry a face). cameraOnly stripped st.scr above.
-      const share = !!st.scr && !st.rb;
+      // at None, and each is its own ask (Nathan 2026-12-07): it needs nobody's
+      // camera and no No blur pick, but no password, a moderator's blur, a hosted
+      // room with no host, an untapped Clear Stage and the explicit-content checks
+      // all keep it blurred. cameraOnly stripped st.scr above.
+      const share = !!st.scr || !!st.rb;
       if (st.scr || st.rb) st = Object.assign({}, st, { camOff: false, blur: 0 });
       // (This rule applies UNCHANGED in broadcast rooms — Nathan's call,
       // 2026-08-03. An admin room is born UNLOCKED; the host locking it with
@@ -8237,7 +8245,8 @@
     // sentVideoTrack: the self-view, the main senders, the 'stg:' Stage feed, the Stadium square, the recorder, the PiP aim.
     //   'none'        a broadcast viewer has no outbound video, even if a track was armed by a bypass (Stage guests and
     //                 hosts publish as a meeting does; their local tile can still show the avatar, which is not sent)
-    //   'rebroadcast' a rebroadcast (Q77) is a source swap and wins while it plays; it obeys the camera's blur rules like a share
+    //   'rebroadcast' a rebroadcast (Q77) is a source swap and wins while it plays; like a share it is its own ask to be clear,
+    //                 under every other blur rule
     //   'own-screen'  A SCREEN SHARE IS A SOURCE SWAP, NOT A SECOND CHANNEL (roadmap §4g): returning the display track
     //                 publishes the screen through every consumer at once, over links the mesh already holds. It is chosen
     //                 BEFORE the camera test on purpose: the camera idle-stop removes the video track as soon as the camera
@@ -12944,7 +12953,7 @@
     // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
     // age is the limit of what a replayed name can claim, nothing more.
     const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS,
-      roleVer = new Map(), ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
+      roleVer = new Map(), roleChk = { n: 0 }, ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
       roleBy = new Map(),   // member -> when its newest proven statement was signed
       roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
       hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
@@ -12968,16 +12977,30 @@
         if (roleVer.size >= ROLE_VER_MAX) roleVer.delete(roleVer.keys().next().value);
         roleVer.set(key, 1);
         const pid = h.pid;
+        roleChk.n++;   // a host's proof is being checked: the held-video dialog waits for the answer (blurHold's ask)
+        const checked = () => { roleChk.n = Math.max(0, roleChk.n - 1); scheduleRoomReact(); };
         admVerify(w, 'host', HOST_PROOF_MS).then((o) => {
-          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) return;   // a statement proves the member it names, beside that member's name only
+          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) { checked(); return; }   // a statement proves the member it names, beside that member's name only
           const ts = +o.ts || 0, was = roleBy.get(pid);
           if (was === undefined || ts > was) { roleBy.delete(pid); roleBy.set(pid, ts); if (roleBy.size > ROLE_VER_MAX) roleBy.delete(roleBy.keys().next().value); }
           const had = admins.slice(); admins = adminsNow();
           if (admins.some((id) => !had.includes(id))) { try { adminWatch(); } catch (e) {} if (typeof reconcileApp === 'function') reconcileApp(); try { updateStatus(); } catch (e) {} }
-        }, () => {});
+          checked();   // a host proven (or refused) re-derives every blur and the held-video dialog now (HOSTHEREDLG), not a beat later
+        }, checked);
       }
       const ts = roleBy.get(h.pid);
       return ts !== undefined && Math.abs(now - ts) <= HOST_PROOF_MS;
+    }, hostWait = () => {   // a host the mesh names (live or late) whose signed proof is not in yet, or is being checked: present, not yet proven
+      if (roleChk.n) return true;
+      let hs = null;
+      try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
+      const now = Date.now();
+      if (Array.isArray(hs)) for (const h of hs) {
+        if (!h || h.pid == null || h.pid === myId || (h.state !== 'live' && h.state !== 'late')) continue;
+        const ts = roleBy.get(h.pid);
+        if (ts === undefined || Math.abs(now - ts) > HOST_PROOF_MS) return true;
+      }
+      return false;
     }, adminsNow = () => {
       const now = Date.now(), out = [];
       let hs = null;
@@ -14877,7 +14900,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -23094,8 +23117,8 @@
     function heldNoteSeen() {
       try { return sessionStorage.getItem(heldNoteKey()) === '1'; } catch (e) { return false; }
     }
-    function markHeldNote() {
-      try { sessionStorage.setItem(heldNoteKey(), '1'); } catch (e) {}
+    function markHeldNote(off) {   // off: forget the mark (a dialog taken down unread)
+      try { if (off) sessionStorage.removeItem(heldNoteKey()); else sessionStorage.setItem(heldNoteKey(), '1'); } catch (e) {}
     }
     yield 3097;
     function setPersonalBlur(v, asked) {
@@ -23111,7 +23134,7 @@
       // A camera that is still off is the first step (pickCamera's camera-on
       // line follows with the reason); a password or a moderator's block is
       // said at once, since turning the camera on does not lift it.
-      const hold = blurHold('me');
+      const hold = blurHold('me', undefined, undefined, false, true);
       const why = noBlurWhy();
       if (asked && (0, /*()*/__V.openBlurWhy)(hold)) { if (why) setStatus(why); return; }
       if (myStatus.camOff && !(rbNow && rbNow.v) && hold !== 'nopw' && hold !== 'guests' && hold !== 'forall') {   // a rebroadcast is the picture: no camera step
@@ -25131,8 +25154,7 @@
           const blob = msg && msg.blob;
           if (!(blob instanceof Blob)) return Promise.reject(new Error('unplayable: Pass the video as a file.'));
           const at = Number(msg.at) > 0 ? Number(msg.at) : 0;
-          const blur = msg.blur === 0 || msg.blur === 1 || msg.blur === 2 ? msg.blur : undefined;
-          return Promise.resolve((0, /*()*/__M.rbStart)({ blob, title: String((msg && msg.title) || 'Video').slice(0, 120), at, blur })).then((r) => {
+          return Promise.resolve((0, /*()*/__M.rbStart)({ blob, title: String((msg && msg.title) || 'Video').slice(0, 120), at })).then((r) => {
             if (!r || !r.ok) throw new Error(((r && r.err) || 'unplayable') + ': ' + ((r && r.text) || 'That video could not be rebroadcast.'));
             return r;
           });
@@ -27684,7 +27706,7 @@
       try { xvTick(); } catch (e) {}
       const m = clearNoPwMode();
       // THE AGENT CAMERA'S STANDING PICK: an agent that opened its camera with No blur picks it again once the right that came on
-      // after its pick reaches it (a tick after the edge, so the pick is later than clearSince), as an app's rebroadcast does.
+      // after its pick reaches it (a tick after the edge, so the pick is later than clearSince).
       if (agentCamPick === 0 && !myStatus.camOff && m && m === clearMode && blurHold('me', 'stage', true) === 'repick') { try { setPersonalBlur(0, true); } catch (e) {} }
       if (m === clearMode) return;
       clearMode = m; clearTap = false; clearSince = Date.now();
@@ -27782,7 +27804,11 @@
       const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
       const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
-      if (trip && !xvSoft.has(id)) return 'unsafe';
+      // XVBARS: a trip is 'unsafe' only when the very name it is held under is a real trip, not a first look still pending (soft).
+      // A Stage view of a seat is held by the 'stage' picture's trip, and my own by 'me' / 'me:stg', so the soft mark is read
+      // there: a pending first look on the Stage once read 'unsafe' on the seat's Stage view (the level is Max either way).
+      const hard = (k) => xvTrip.has(k) && !xvSoft.has(k);
+      if (me ? hard(own) : (hard(id) || (where === 'stage' && hard('stage')))) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
       if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)

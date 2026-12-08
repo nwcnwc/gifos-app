@@ -8439,32 +8439,8 @@
       const pb = document.getElementById('rb-pause');
       const w = (r.vid.paused && !r.starting) ? 'Resume' : 'Pause';
       if (pb && pb.textContent !== w) pb.textContent = w;
-      // THE REBROADCASTER'S OWN NO BLUR PICK. In a room with no password whose clear right lets viewers tap to unblur, a
-      // rebroadcast leaves clear only after its host picks No blur once the right is on (blurHold 'repick'), the same
-      // explicit pick the camera chooser makes. A host rebroadcasting with the camera off has no chooser to reach, so the
-      // pick sits here, beside Pause and Stop: shown only while such a right is on, offered again when the right moves.
-      const bar = document.getElementById('rb-now');
-      let bb = document.getElementById('rb-blur');
-      let hold = '', mode = '';
-      try { mode = (0, /*()*/__C.clearNoPwState)().mode; hold = mode ? (0, /*()*/__C.blurHold)('me', 'stage') : ''; } catch (e) { mode = ''; }
-      if (!mode || !bar) { if (bb) bb.remove(); return; }
-      if (!bb) {
-        bb = document.createElement('button');
-        bb.type = 'button';
-        bb.id = 'rb-blur';
-        bar.insertBefore(bb, pb);
-        bb.onclick = () => {
-          const clear = bb.getAttribute('aria-pressed') === 'true';
-          try { (0, /*()*/__C.setPersonalBlur)(clear ? 2 : 0, true); } catch (e) {}
-          paintRbNow();
-        };
-      }
-      if (hold === 'repick' && r.blur === 0) { try { (0, /*()*/__C.setPersonalBlur)(0, true); hold = (0, /*()*/__C.blurHold)('me', 'stage'); } catch (e) {} }   // the app's standing pick for this film
-      const clear = hold !== 'repick';
-      const bw = clear ? 'Blur' : 'No blur';
-      if (bb.textContent !== bw) bb.textContent = bw;
-      bb.setAttribute('aria-pressed', String(clear));
-      bb.title = clear ? 'Viewers may tap to unblur this video. Blur it for everyone.' : 'Let viewers tap to unblur this video.';
+      // No blur pick on this bar: a rebroadcast is its own ask to be clear (Nathan 2026-12-07), like a screen share; the
+      // room's rules and the explicit-content checks still gate it (blurHold).
     }
     function paintRb() {
       document.body.classList.toggle('rb-on', !!__C.model.room.rbNow());
@@ -8480,7 +8456,7 @@
         bar.querySelector('#rb-pause').onclick = __C.rbToggle;
         bar.querySelector('#rb-stop').onclick = () => (0, /*()*/__C.rbStop)();
         // The host's rebroadcast controls are a popover of the dock, placed from where the bar is (and again when their
-        // own size changes): the floating bar never sits on Pause, Stop or No blur.
+        // own size changes): the floating bar never sits on Pause or Stop.
         if (window.ResizeObserver) new ResizeObserver(() => { try { placeDockPopovers(); } catch (e) {} }).observe(bar);
       }
       paintRbNow();
@@ -10863,7 +10839,15 @@
       if (!__C.model.me.myStatus() || __C.model.me.myStatus().blur !== 0) return;
       if (__C.model.me.myStatus().bot && __C.model.me.myStatus().camOff) return;   // an assistant with no camera shows no face: nothing is held
       let hold = '';
-      try { hold = (0, /*()*/__C.blurHold)('me'); } catch (e) { return; }
+      try { hold = (0, /*()*/__C.blurHold)('me', undefined, undefined, false, true); } catch (e) { return; }
+      // A dialog still up for a reason that no longer holds (HOSTHEREDLG: "until a host is here" while the host's signed claim had
+      // landed a moment after the pick) is taken down at once, and its once-per-room mark with it: the person never read a true
+      // word, and a later real hold may still say its own.
+      const up = document.getElementById('blurwhy-modal');
+      if (up && up.style.display === 'flex' && up.dataset.why && up.dataset.why !== hold) {
+        up.style.display = 'none';
+        (0, /*()*/__C.markHeldNote)(true);
+      }
       if (!hold) return;
       openBlurWhy(hold);
     }
