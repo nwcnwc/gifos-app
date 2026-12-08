@@ -1376,10 +1376,13 @@
   const ACL_FLAGS = Object.freeze(Object.keys(ACL_SCOPE).filter((k) => ACL_SCOPE[k] !== 'holder' && k !== 'roomLimit'));
   const aclSame = (a, n) => !!a && n.l === a.l && n.f === (a.f | 0);
   const credOk = (c) => typeof c === 'string' && CID_RE.test(c);   // a meeting right's cid (credId), never a raw id
+  // aclClean(acl): an ACL whose c is not a cid (a room alive across the ticket shape A deploy held {subId, pid}) loses it
+  const aclClean = (acl) => { if (!acl || !('c' in acl) || credOk(acl.c)) return acl; const n = Object.assign({}, acl); delete n.c; return n; };
   // aclAdd(acl, grants, at, by) -> the ACL with a right's line items for the room ORed in (the same object when nothing
   // is new). at: now (ms), kept as the ACL's `s` when its limit changes. by: {host: true} only when the presenter
   // proved THIS room's host key with it (else host-scoped items add nothing), cred: the right's credId.
   function aclAdd(acl, grants, at, by) {
+    acl = aclClean(acl);
     const x = grantsOk(grants);
     if (!x) return acl || null;
     const host = !!by && by.host === true;
@@ -1395,6 +1398,7 @@
   }
   // aclJoin(a, b) -> the union of two ACLs (a itself when b adds nothing; null when both are none).
   function aclJoin(a, b) {
+    a = aclClean(a); b = aclClean(b);
     if (!b) return a || null;
     if (!a) return b;
     const n = { l: a.l === null || b.l === null ? null : Math.max(a.l | 0, b.l | 0), f: (a.f | 0) | (b.f | 0) };
