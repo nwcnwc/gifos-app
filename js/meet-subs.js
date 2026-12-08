@@ -1762,7 +1762,7 @@
     const tk = await currentPassTicket(room).catch(() => null);
     if (!tk) return null;
     let o = null; try { o = JSON.parse(tk.ticketJson); } catch (e) { return null; }
-    if (!o || o.buyerKey !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's
+    if (!o || o.key !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's (key: the grant ticket's holder key)
     const k = await GifOS.ed.keysFromSeed(fromB64(st.seed));
     return { tk, ps: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.careProofMessage(text)))) };
   }

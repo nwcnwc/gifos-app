@@ -28305,8 +28305,8 @@
     async function reportClearHost(cat, ref, notice) {
       const mode = clearNoPwMode();
       const c = mode === 'all' ? subsTier && subsTier.cred : mode === 'stage' ? (hostStageAcl() || {}).c : null;
-      if (!c || !Object.keys(c).some((k) => c[k])) return 'none';
-      const cred = Object.assign({}, c);   // the verifier's opaque credential reference, sent as it is (GifOS revokes by it)
+      if (typeof c !== 'string' || !c) return 'none';
+      const cred = c;   // the right's cid: the verifier's opaque credential reference, sent as it is (GifOS revokes by it)
       const base = String(window.GIFOS_PAY_URL || GifOS.env.pay).replace(/\/$/, '');
       // cat: 'illegal' | 'sexual' | 'offensive' | 'copyright' | 'other' (the sheet's choice); ref: the page this came from (the embedding site for an
       // embed), no query or hash. Both optional; the server adds the reporter's IP for abuse review (privacy policy).
