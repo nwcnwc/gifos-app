@@ -14,6 +14,7 @@
  *            the row. Beside a Stage the area stays the smaller region.
  * Fit puts everyone on one screen. Scroll keeps faces big and lets the
  * people area scroll.
+ * Layer: Core.
  */
 (function (root, factory) {
   const api = factory();

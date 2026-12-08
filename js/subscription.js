@@ -7,8 +7,8 @@
  * (GifOS.sub.GRANT_APPS, GRANT_LABELS, grantLabels); the words around them from i18n/<locale>/subscription.json.
  * This page sells what SUB.tiersSoldIn('subscription') names: every plan, Streamer too (the same PayPal web rail as
  * the Broadcast app). What this browser holds is read
- * exactly as the meeting's Settings reads it (GifOS.meetSubs.credentialsNow: the subscription file's license and
- * passes). Buying goes through the same path as Settings (GifOS.meetSubs.subscribe / buyPass): a bigger plan bought
+ * exactly as the meeting's Settings reads it (the purchase handle's credentialsNow: the subscription file's license and
+ * passes). Buying goes through the same path as Settings (the purchase handle's subscribe / buyPass): a bigger plan bought
  * here is an upgrade (GifOS.sub.upgradeOk) whose first charge carries the pay Worker's prorated credit.
  */
 (function () {
@@ -16,7 +16,9 @@
   var GifOS = window.GifOS = window.GifOS || {};
   var i18n = GifOS.i18n;
   var SUB = GifOS.sub;
-  var MS = function () { return GifOS.meetSubs; };
+  // the purchase handle, taken as this script runs (GifOS.takePurchases is gone once the page has loaded)
+  var P = GifOS.takePurchases ? GifOS.takePurchases('subscription') : null;
+  var MS = function () { return P; };
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) { return i18n ? i18n.t('subscription.' + k, p) : k; };
   var busy = false;

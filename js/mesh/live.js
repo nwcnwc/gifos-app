@@ -12,6 +12,7 @@
  *   - a C++ bool function with out-parameters returns the out value (Coord or null) here (roles.js, ownerCoord).
  *   - Ent is {k, v, age, ch, ba, tn}: an aggregate {k,v,x} fills age first, as in C++.
  *   - the C++ free functions cellOk and coordStr are small static helpers of other files; local copies here.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

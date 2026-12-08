@@ -23,13 +23,9 @@
   "downStreams": {
    "$": "Map"
   },
-  "gdOverride": 0,
   "gridApplied": {
    "$": "Map"
   },
-  "jobPinned": null,
-  "jobVideoAt": null,
-  "kfEv": null,
   "l14Packs": {
    "$": "Map"
   },
@@ -38,8 +34,6 @@
   "mosFb": {
    "$": "Map"
   },
-  "mosHeld": null,
-  "mySelfStream": null,
   "packLoop": null,
   "pipeDeny": {
    "$": "Set"
@@ -63,7 +57,6 @@
   "speech": null,
   "speechProved": false,
   "stageEar": null,
-  "stagedSelfWas": false,
   "stripPack": null,
   "trackQ": null,
   "wakeLock": null,

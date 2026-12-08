@@ -1,5 +1,6 @@
 /*
  * gifos-store-skus.js — the products the GifOS Meet apps sell through the
+ * Layer: Core (files.json "pay").
  * store's own purchase sheet (Google Play, App Store). DATA ONLY: one table,
  * read by the apps' store rail and by the payment service, so both name the
  * same products. A request that maps to no row here is refused.

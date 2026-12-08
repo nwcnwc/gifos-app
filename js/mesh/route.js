@@ -10,6 +10,7 @@
  * Port conventions are in seat.js. A by-value Msg or Coord parameter is copied on entry (route's `inner`).
  * Callees other units supply (admit, emit, answerDoor, l2Around, probeNote, goodbye, goodbyeHeal ...) are
  * called as methods of the seat by their C++ name. gate() (a thread-pool fence) has no JS form.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

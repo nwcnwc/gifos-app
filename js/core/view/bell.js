@@ -10,6 +10,7 @@
  *   Your devices                every device the Doorbell rings for you, with Remove (the lost-device button)
  * Where no room is open (the meeting lobby, the Rooms app) it also turns rings this device's service worker showed and
  * nobody answered into missed calls (My Room's own list).
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

@@ -24,6 +24,7 @@
  *
  * Install: the host links the core with no media part, hands the declared nones, then calls
  * GifOS.planeNode.install(meeting.media, meeting.core) before meeting.run(). Each name below replaces its stand-in.
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';
@@ -184,7 +185,8 @@
     function bindClaim(rk, claim) { if (claim) claim.el = null; }
     function unbindClaim(rk, claim) { if (claim) claim.el = null; }
     function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    function picRead(claim) { return { w: 0, frames: 0 }; }
+    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in).
+    function picRead(x) { return { w: 0, h: 0, frames: 0 }; }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
     function rowEdge(why, keep) {
@@ -903,6 +905,34 @@
       heldPicture: (src, isSent) => { const H = root.xvHold; return H && typeof H.track === 'function' ? H.track(src, isSent) : null; },
     }) : null;
     function xvSync(on) { if (xvCheck) xvCheck.sync(on); else { try { C.xvCantSet('engine'); } catch (e) {} } }
+    // THE gifos.tv THUMBNAIL of a seat with no screen (js/meet-tvair.js setThumbMaker: gifosAgent tv.list with thumbnail
+    // 'auto', how a camera lists itself): my own picture's newest keyframe, 640 x 360, exactly as the Publish dialog takes
+    // a still of the Stage: only while the Stage shows me clear (a thumbnail never shows clear what viewers see blurred),
+    // never while the check holds my picture, and checked by the same video chain as every look (the verdict gifos.tv
+    // stores beside it names that chain and its rule).
+    function tvThumb() {
+      const P = root.xvPort, X = GifOS.explicit && GifOS.explicit.video;
+      const t = xvOwnTrack();
+      if (!t) return Promise.resolve({ note: 'this seat sends no picture.' });
+      let lv = 2;
+      try { lv = C.blurLevelFor('me', false, false, 'stage') | 0; } catch (e) {}
+      if (lv > 0) return Promise.resolve({ note: 'viewers see the Stage blurred.' });
+      if (C.xvTrip && C.xvTrip.has('me')) return Promise.resolve({ note: 'the explicit-content check is holding the picture.' });
+      const st = P && X && typeof P.still === 'function' ? P.still(t, 640, 360) : null;
+      if (!st) return Promise.resolve({ note: 'this computer cannot check a still of this picture.' });
+      const was = typeof X.loaded === 'function' && X.loaded();
+      // models this look loaded with no check loop running are dropped after it (the loop's own idle unload is not armed)
+      const done = (x) => { try { if (!was && !(xvCheck && xvCheck.state()) && typeof X.unload === 'function') X.unload(); } catch (e) {} return x; };
+      return st.then((pic) => X.open({ backend: P.backend(), mobile: true }).then((chain) => chain.frame(pic)).then((r) => {
+        if (!r || r.hit) return { note: 'it may show nudity or sexual content.' };
+        // the look took a while (seconds on a small board): the Stage and the hold are read again before the upload
+        let lv2 = 2;
+        try { lv2 = C.blurLevelFor('me', false, false, 'stage') | 0; } catch (e) {}
+        if (lv2 > 0 || (C.xvTrip && C.xvTrip.has('me'))) return { note: 'the picture changed while it was checked.' };
+        return pic.jpeg(240 * 1024).then((jpeg) => ({ jpeg: jpeg, verdict: { m: 'xv-chain', v: X.RULE, ok: 1 } }));
+      })).then(done, (e) => { done(); throw e; });
+    }
+    if (GifOS.tvAir && typeof GifOS.tvAir.setThumbMaker === 'function') GifOS.tvAir.setThumbMaker(tvThumb);
     function xvState() { return xvCheck ? xvCheck.state() : null; }
     function xvElHeld(el) { return xvCheck ? xvCheck.elHeld(el) : null; }
     function packFor(kind, skip) {
@@ -1443,8 +1473,10 @@
     // no rec mark, no source in scope (a recording is video leaving the seat: it waits for the blur and the incoming check).
     def('startRec', async () => 'This seat cannot record yet: a recorder without a browser is still to come.');
     def('recSources', () => ({ stage: [], row: [], stadium: [] }));
-    // CAPTIONS: this plane runs no caption engine, so it never writes my voice into the transcript; the room's
-    // lines still reach it like chat. No phone engine, no Whisper, no speech recognizer running.
+    // CAPTIONS: a Node seat is a bot, and a bot's voice is written from the words it says (the Core's writeBotSpoken,
+    // fed by say() and by audio.out's words), never by its own speech-to-text, so this plane runs no caption engine: no
+    // phone model, no Whisper, no speech recognizer. It does not write down voices nobody captions (no ears here), and
+    // its agent gets no line for such a voice. The room's lines reach it like chat.
     def('ccEngine', () => 'none');
     def('phoneCaptions', () => false);
     def('whisperSupported', () => false);
@@ -1480,7 +1512,7 @@
       }
       let stad = false;
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && f.stream);
+        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1523,7 +1555,8 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      const t = f.stream ? stageEarLiveTrack(f.stream) : null;
+      const es = f.ear || f.stream;   // the copy audio.in takes: the claim's, or a dead primary's woken standby (claimRedun)
+      const t = es ? stageEarLiveTrack(es) : null;
       out.bound = !!t;
       out.trackLive = !!t && t.readyState === 'live';
       out.audible = listed && out.bound && !out.lost && out.trackLive && !out.modMuted;
@@ -1563,6 +1596,10 @@
       camEye.prev = r.g;
       return { score, lum: sum / (W * H * 255), acc: null };
     });
+    // CAMERA WATCH: where the person in my camera's picture is. The Node plane has no pose model yet: with a camera it
+    // answers null (cannot check), so the camera watch says so in its status and decides from the picture alone; with no
+    // camera it answers undefined (nothing to look at now), as the browser plane does.
+    def('camPose', () => (camGrey(8, 6) ? null : undefined));
     def('camThumb', (lv) => {
       const W = 80, probe = camGrey(8, 6); if (!probe) return null;
       const H = Math.max(8, Math.min(320, Math.round(W * probe.fh / probe.fw)));
@@ -1587,11 +1624,38 @@
     // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
     // no WebKit forwarding; no Stage strip is painted.
     def('camChooserOpen', () => false);
+    // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
+    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    const nodeTestHooks = (v) => {
+      if (!v) return;
+      v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
+      v.camChooserOpenForTest = () => M.camChooserOpen();
+    };
+    def('order', (verb, ...args) => {
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const f = NODE_ORDERS[verb];
+      if (!f) throw new Error('order: no verb ' + verb);
+      return f(...args);
+    });
     def('camTrackForTest', () => Promise.resolve((C.localStream && C.localStream.getVideoTracks()[0]) || null));
     def('heardStage', () => 1);
     def('poke', () => {});
     def('wkFwdNeeded', () => false);
     def('paintStageStrip', () => {});
+    // A STREAM THE HOST MADE as this seat's screen share (the browser plane's shareStream): the same orders (the host's
+    // video switch, the screen grant, a Stage seat), then the Stage carries it as the share.
+    def('shareStream', (s) => {
+      const vt = s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+      if (!vt || C.myStatus.scr) return false;
+      if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
+      if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
+      try { vt.contentHint = 'text'; } catch (e) {}
+      C.screenStream = s;
+      C.myStatus.scr = Date.now();
+      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      refreshOutbound();
+      return true;
+    });
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);
@@ -1599,6 +1663,9 @@
     def('attachLocalTracks', attachLocalTracks);
     def('dropEndedRemoteTracks', dropEndedRemoteTracks);
     def('peerAudioTracks', peerAudioTracks);
+    // CAMERA WATCH: a watching seat that is not listening takes no room sound (the agent's audio.in included): every remote
+    // audio track it holds is switched off here, and on again when it listens. Local only. -> how many tracks changed.
+    def('playoutHold', (on) => { let n = 0; for (const [, p] of C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; } return n; });
     // A leaving peer's tracks leave every live fold now. The output track stays: another fold may still be shipping it.
     function retireMixTracks(tracks) {
       if (!tracks || !tracks.length) return;

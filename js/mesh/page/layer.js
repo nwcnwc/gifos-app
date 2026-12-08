@@ -19,6 +19,7 @@
  *           They ride beside the seat's digest frames (MW2 `pd`) for the people and tags those frames name, once per
  *           peer and change; roomDigest joins them onto the seat's lists. No frame of its own, no decision reads them.
  * Nothing here touches a pc, a socket or the DOM.
+ * Layer: Mesh contract.
  */
 (function (root) {
   'use strict';

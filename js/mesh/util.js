@@ -7,6 +7,7 @@
  *                    A read through [] inserts too, and the port writes ins() there, never get().
  *   eraseFirst(m)    C++ m.erase(m.begin()) on a Map or Set
  *   firstKey(m)      C++ m.begin()->first (undefined when empty)
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
