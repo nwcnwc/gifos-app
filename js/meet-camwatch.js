@@ -475,9 +475,10 @@
         const why = lane.due(now, { spike: det.spike(now), active: det.active(now) });
         if (why) startPose(now, why);
       }
-      // The last movement rides the ordinary beat; a fresh one is said at most once per CAM_MOTION_BEAT_MS on its own.
+      // The last movement is said at most once per CAM_MOTION_BEAT_MS. A status is said again whenever it changes, so the
+      // time enters it only when it is said: a camera that sees steady movement costs one status per CAM_MOTION_BEAT_MS.
       const m = det.lastMotion();
-      if (m > (c.m || 0)) { c.m = m; if (now - motionBeatAt >= T.CAM_MOTION_BEAT_MS) { motionBeatAt = now; try { host.beat(); } catch (e) {} } }
+      if (m > (c.m || 0) && now - motionBeatAt >= T.CAM_MOTION_BEAT_MS) { c.m = m; motionBeatAt = now; try { host.beat(); } catch (e) {} }
     }
 
     async function cameraThumbs() {
