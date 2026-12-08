@@ -246,8 +246,18 @@
       return null;
     };
   }
+  // THE MICROPHONE a meeting here gets is this page's mic bus at once: silence until the phone's own mic is on, then the
+  // phone's voice. When the meeting unmutes it (the track enabled) and the phone's mic is off, the phone is asked; only
+  // the phone's own tap turns its mic on.
+  var busOut = [], micAsked = false;
+  function watchMic() {
+    busOut = busOut.filter(function (t) { return t.readyState === 'live'; });
+    var wanted = busOut.some(function (t) { return t.enabled; });
+    if (wanted && !phoneMic && !micAsked && sess.proven) { micAsked = true; send({ t: 'ask', what: 'mic', facing: '' }); logNote('mic', 'asked'); }
+    if (!wanted) micAsked = false;
+  }
   function askPhone(kind, facing) {
-    if (kind === 'audio' && phoneMic && phoneMic.readyState === 'live') return Promise.resolve(new MediaStream([micTrack()]));
+    if (kind === 'audio') { var mt = micTrack(); if (busOut.indexOf(mt) < 0) busOut.push(mt); return Promise.resolve(new MediaStream([mt])); }
     if (kind === 'video' && phoneCam && phoneCam.readyState === 'live' && camFacing === facing) return Promise.resolve(new MediaStream([phoneCam.clone()]));
     if (!sess.proven) return Promise.reject(refuseErr('NotAllowedError', 'Remote Control is not connected'));
     send({ t: 'ask', what: kind === 'audio' ? 'mic' : 'cam', facing: facing });
@@ -459,6 +469,7 @@
     sess.link = sess.proven && R.linked(peerId) ? 'up' : 'down';
     if (sess.link === 'down' && sess.proven && R.seats().indexOf(peerId) < 0) { sess.proven = false; if (R) R.proven(''); }
     gateMedia();
+    watchMic();
     if (sess.link !== was || sess.link === 'up') readTracks();
   }
 
