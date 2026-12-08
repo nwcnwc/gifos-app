@@ -575,7 +575,9 @@
   }
   // What the logic asks of the screen (see attachView in js/meet-subs.js).
   M.attachView({
-    canChoose: () => !NOPAGE && typeof document !== 'undefined' && !!document.body,
+    // A Meeting Bot session (js/meet-host.js stamps __gifosMb) is a few-pixel frame nobody sees or taps: a question
+    // there would wait forever, so it is never asked and the newest meeting takes the place, as on a page with no screen.
+    canChoose: () => !NOPAGE && root.__gifosMb !== '1' && typeof document !== 'undefined' && !!document.body,
     askMove,
     overflowNote: showOverflowNote,
     away: showAway,
