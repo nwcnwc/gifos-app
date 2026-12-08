@@ -744,6 +744,17 @@
       if (shown.style.getPropertyValue('--bw') !== bw) shown.style.setProperty('--bw', bw);   // the tile's width: what the blur strength is a share of
     }
 
+    // A watching seat may record (the Monitor's Record: the room's record trigger). Its recording mark is the page's own
+    // #barrec, shown on this page whenever the core says someone records, as the meeting page's floating bar shows it;
+    // the media plane starts a recorder only once that mark and the seat's own chip are on screen.
+    fn('paintRoomTrust', function () {
+      if (!watchOn) return;
+      var rec = $('barrec'); if (!rec) return;
+      if (rec.closest('#media-stubs')) { rec.className = 'watch-rec'; rec.textContent = '\u23fa REC'; body.appendChild(rec); }
+      var on = false; try { on = !!C.model.rec.someone(); } catch (e) { on = false; }
+      rec.hidden = !on;
+    });
+
     var names = H.finish();
     return {
       names: names,
