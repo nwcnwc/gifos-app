@@ -2,28 +2,35 @@
  * GifOS Core: part "view" for run.html, the app runtime. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
  * run.html runs apps: an app on its own (#id=), an app room (a link with a code) and an app-first meeting (#app=.. and its room).
- * Its meeting view is audio only: who is here, your mic, Leave, and "Full meeting" (the same meeting on meet.html, with
- * video, the Stage and everything else). No tiles, no Stage, no broadcast. The meeting itself is the same signed core and
+ * Its meeting view is the app, the voices and the Stage: who is here, your mic, your camera (it shows on the Stage only),
+ * Leave, "Full meeting" (the same meeting on meet.html, with the Rows and everything else), and the Stage picture as a
+ * floating inset over the app (the view kit's stageInset, the embed's inset), for a game streamer and their audience. No
+ * Row or Stadium pictures, no broadcast. This page is the app surface (GifOS.viewSurface 'app'): the core keeps a camera
+ * here on the Stage only. The meeting itself is the same signed core and
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
  *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the media plane wires itself (micBtn: micTap), so mute is the plane's own;
+ *   - so is the camera button (camBtn: the plane's camera choice; the core steps the person onto the Stage at the pick);
+ *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
  *   - the app pane is the app runtime's (GifOS.runtime on #appmount) with its bar: name, Invite, Save, Help, Steal,
  *     abilities, Talk, Stop/Hide/Lead and full screen.
  * Every other name the core and the plane ask of the view is the kit's counted stand-in. Nothing here decides a rule:
  * who may run an app, who hosts, Talk on or off, the password and who is muted are the core's answers.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
+  GifOS.viewSurface = { name: 'app', page: 'run.html' };   // the app surface: the core keeps a camera on the Stage only here
   var K = GifOS.viewKit;
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
-    var micBtn = $('mic'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
-    var H = K.host(L, { elements: { micBtn: micBtn } });
+    var micBtn = $('mic'), camBtn = $('acam'), stagefeedEl = $('stagefeed'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
+    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn, stagefeedEl: stagefeedEl } });
     var C = H.C, M = H.M, fn = H.fn;
     var body = document.body;
     var T = function (k, d) { try { return C.uiText(k, d); } catch (e) { return d; } };
@@ -114,7 +121,107 @@
       micBtn.title = muted ? 'You are muted — tap to speak' : 'Your mic is on — tap to mute';
       $('mic-word').textContent = w;
       paintWho();
+      paintStage();
     });
+
+    // ---- the Stage: its picture floats over the app, and the camera lives there ------------------------------------
+    // Everything drawn here reads the core (model.stage, myStatus, the plane's facePaint): who is on the Stage, may I step up,
+    // am I on it, is my camera on, how blurred this viewer sees it. Moving, folding, enlarging the inset, its full screen and
+    // its float are this viewer's own drawing: what the seat receives, decodes for others and forwards never changes.
+    var SG = function () { try { return C.model.stage; } catch (e) { return null; } };
+    function stageOn() { var g = SG(); try { return !!(g && g.ids().length); } catch (e) { return false; } }
+    function stageMine() { var g = SG(); try { return !!(g && g.onNow()); } catch (e) { return false; } }
+    function stageMay() { var g = SG(); try { return !!(g && g.mayStep()); } catch (e) { return false; } }
+    function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
+    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
+    function stageLevel() { var p = stageLevel.el || (stageLevel.el = document.createElement('i')); return facePaint(p, { pic: 'strip' }, 'pic'); }
+    var inset = K.stageInset({
+      el: stagefeedEl, minBtn: $('stage-min'), key: 'gifos.run.inset', corner: 'tr', sizes: true,
+      active: stageOn,
+      cls: { folded: 'run-stage-folded', dragging: 'run-stage-dragging', big: 'run-stage-big' },
+      words: { chip: T('stageChip', 'Stage'), unfold: T('stageShow', 'Show the Stage'), fold: T('stageFold', 'Minimize the Stage') },
+    });
+    var flt = K.stageFloat(M, {
+      id: 'stage-lens', source: stageVideo,
+      level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
+      live: function () { return stageOn() && !!stageVideo(); },
+    });
+    function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }   // a repaint writes only changes
+    function paintStage() {
+      var on = stageOn(), mine = stageMine(), st = me();
+      if (stagefeedEl.hidden === on) stagefeedEl.hidden = !on;
+      body.classList.toggle('stage-on', on);
+      inset.place();
+      var v = stageVideo();
+      if (v) facePaint(v, { pic: 'strip' });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
+      // the chip says when it is my own camera that is live on the Stage
+      var mb = $('stage-min');
+      if (mb && inset.state().min) { var cw = mine && !st.camOff ? T('stageChipLive', 'On Stage · camera on') : T('stageChip', 'Stage'); if (mb.textContent !== cw) mb.textContent = cw; }
+      if ($('stage-leave').hidden !== !mine) $('stage-leave').hidden = !mine;
+      var fb = $('stage-full'); if (fb && fb.hidden !== !v) fb.hidden = !v;
+      try { K.stageNames(C, M); } catch (e) {}
+      // the camera button: shown to a person who may take the Stage (or is on it); the core decides who may
+      var camOn = !st.camOff, show = !!(C.ROOM && C.ROOM.kind !== 'app') && (mine || stageMay());
+      if (camBtn.hidden !== !show) camBtn.hidden = !show;
+      camBtn.classList.toggle('on', camOn); camBtn.classList.toggle('off', !camOn);
+      setAttr(camBtn, 'aria-pressed', camOn ? 'true' : 'false');
+      var cwd = camOn ? T('camOffWord', 'Camera off') : T('camOnWord', 'Camera');
+      if ($('acam-word').textContent !== cwd) $('acam-word').textContent = cwd;
+      setAttr(camBtn, 'title', camOn ? T('camOffTip', 'Turn your camera off') : T('camOnTipStage', 'Turn on your camera: it shows on the Stage'));
+      try { K.clearButtons(C, $('abar'), '', $('afull')); } catch (e) {}
+      flt.aim();
+    }
+    fn('paintStage', paintStage);
+    // the plane's camera choice: each pick is the person's own. With the camera off, the core first steps the person onto
+    // the Stage (act.stageCam) or says why not, and the camera stays off.
+    K.camChooser(M, $('camchooser'), {
+      keep: '#camchooser, #acam', after: paintStage,
+      pick: function () { return !me().camOff || C.act.stageCam(); },
+    });
+    $('stage-leave').onclick = function (e) { e.stopPropagation(); C.act.stepDown(); paintStage(); };
+    $('stage-full').onclick = function (e) {
+      e.stopPropagation();
+      if (K.fullscreen.on()) { K.fullscreen.leaveStage(stageVideo); return; }
+      K.fullscreen.enterStage(stageVideo, stageLevel() === 0);
+    };
+    // THE FLOAT: hiding this tab floats the Stage picture with no tap (the core's handler for the browser's own
+    // enter-picture-in-picture action calls these). A picture this viewer sees blurred floats only through the lens.
+    var pipTrace = (root.__pipTrace = root.__pipTrace || []);
+    fn('pipNote', function (k, x) { var e = Object.assign({ t: Date.now(), k: k, vis: document.visibilityState }, x || {}); pipTrace.push(e); if (pipTrace.length > 200) pipTrace.shift(); });
+    fn('awayFull', function () {});
+    fn('enterPip', function (manual, byBrowser) {
+      if (!(manual || byBrowser)) return;   // a hide alone never asks from the visibility handler (the browser's action does)
+      if (!stageOn() || !stageVideo()) return;
+      flt.open();
+    });
+    root.__gifosRunStage = function () {   // test read (the page's own state only)
+      var v = stageVideo();
+      return { on: stageOn(), mine: stageMine(), may: stageMay(), inset: inset.state(), video: !!v, playing: !!(v && v.readyState >= 2 && !v.paused),
+        level: v ? stageLevel() : null, cls: v ? v.className : '', camBtn: !camBtn.hidden, float: flt.read() };
+    };
+
+    // ---- the 10-second Replay: one button after the mic (built here; the page's markup stays thin). A tap asks the Core
+    // (act.replay) inside the gesture: the last 10 s this device heard, faster, then back to live; a tap while it plays is
+    // back to live at once. While it plays the button counts down from the Core's model.replay.state().
+    (function () {
+      var b = document.createElement('button');
+      b.id = 'replaybtn'; b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.t = 'replay';
+      b.title = T('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
+      var st = null, tick = 0;
+      var paint = function (s) {
+        var was = st && st.state === 'playing';
+        st = s || null;
+        var playing = !!(st && st.state === 'playing');
+        b.textContent = playing ? T('replayLive', 'Live') + ' ' + Math.max(0, Math.ceil((st.endsAt - Date.now()) / 1000)) : T('replay', 'Replay');
+        b.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        if (st && st.short) C.setStatus(T('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
+        if (playing && !was) { clearInterval(tick); tick = setInterval(function () { var now = C.model.replay.state(); paint(now && now.state === 'playing' && now.startedAt === st.startedAt ? st : now); }, GifOS.timings.REPLAY10_PAINT_MS); }
+        if (!playing) { clearInterval(tick); tick = 0; }
+      };
+      b.onclick = function () { paint(C.act.replay()); };
+      paint(null);
+      micBtn.after(b);
+    })();
 
     // ---- the status line --------------------------------------------------------------------------------------------
     fn('paintStatusLine', function (s) {
@@ -145,13 +252,34 @@
     // ---- leaving, refusals: what a person here reads -------------------------------------------------------------
     fn('showLeftDialog', function () { $('left-modal').style.display = 'flex'; });
     function notice(title, text, full) {
+      var pf = $('anote-pw'); if (pf) pf.hidden = true;
       $('anote-title').textContent = title; $('anote-text').textContent = text;
       $('anote-full').hidden = !full; $('anote').style.display = 'flex';
     }
     // a locked room, a closed door, a refusal: the full meeting page carries the password prompt and the door's words
+    // a locked room: its password, typed here (the core joins with it; a wrong one brings this card back)
     fn('showPwModal', function (locked) {
-      if (locked) notice(T('pwTitleLocked', 'This room is locked'), T('audioPwFull', 'Enter its password on the full meeting page.'), true);
+      if (!locked) return;
+      notice(T('pwTitleLocked', 'This room is locked'), T('audioPwAsk', 'Enter the room password to join.'), false);
+      var box = $('anote').querySelector('.name-box'), f = $('anote-pw');
+      if (!f) {
+        f = document.createElement('form'); f.id = 'anote-pw'; f.className = 'appear-actions';
+        var i = document.createElement('input'); i.id = 'anote-pwin'; i.type = 'password'; i.autocomplete = 'off'; i.setAttribute('aria-label', T('pwLabel', 'Room password'));
+        var b = document.createElement('button'); b.type = 'submit'; b.textContent = T('pwJoin', 'Join');
+        f.append(i, b);
+        box.insertBefore(f, box.querySelector('.appear-actions'));
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var pw = i.value.trim();
+          if (!pw) return;
+          i.value = ''; $('anote').style.display = 'none';
+          C.joinWithPw(pw);
+        };
+      }
+      f.hidden = false;
+      try { $('anote-pwin').focus(); } catch (e) {}
     });
+    fn('hideJoinPwModal', function () { var f = $('anote-pw'); if (f && !f.hidden) { f.hidden = true; $('anote').style.display = 'none'; } });
     fn('showClosedDialog', function () { notice(T('closedTitle', 'This meeting has ended'), '', false); });
     fn('showLoadRefusal', function (msg) { notice(T('stLoadIncompleteTitle', 'This page did not finish loading'), String(msg || ''), false); });
 
@@ -499,7 +627,10 @@
       };
       var setOpen = function (on) {
         if (on) head.textContent = (nameEl.textContent || '').trim();
-        menu.hidden = !on; more.setAttribute('aria-expanded', on ? 'true' : 'false');
+        // write only a change: the row's own observer watches these attributes, and a same-value write is a mutation too
+        // (an unchanged setOpen(false) on every fit refitted the row on every frame)
+        if (menu.hidden !== !on) menu.hidden = !on;
+        if (more.getAttribute('aria-expanded') !== (on ? 'true' : 'false')) more.setAttribute('aria-expanded', on ? 'true' : 'false');
         if (on) placeMenu();
       };
       // One row: every shown child centred on the first line (items of different heights share a centre line, not a
@@ -537,8 +668,14 @@
           place();
           while (keep.length && nameEl.clientWidth < NAME_MIN) { keep.pop(); place(); }
           if (open) placeMenu();
-        } finally { fitting = false; }
+        } finally {
+          fitting = false;
+          // the row's own writes (⋯ shown and hidden, buttons moved) are not a change to refit for: without this a folded
+          // bar re-queued itself every frame for as long as the page was open
+          watch.forEach(function (o) { try { o.takeRecords(); } catch (e) {} });
+        }
       }
+      var watch = [];
       var queued = false;
       var soon = function () { if (queued) return; queued = true; (root.requestAnimationFrame || setTimeout)(function () { queued = false; try { fit(); } catch (e) {} }); };
       more.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
@@ -555,9 +692,10 @@
       try { new ResizeObserver(soon).observe(abar); } catch (e) {}
       // a button shown or hidden (Invite, Save, Steal, Talk...), the body's state, or a new name refits the row
       try {
-        new MutationObserver(soon).observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
-        new MutationObserver(soon).observe(nameEl, { childList: true, characterData: true, subtree: true });
-        new MutationObserver(soon).observe(body, { attributes: true, attributeFilter: ['class'] });
+        watch = [new MutationObserver(soon), new MutationObserver(soon), new MutationObserver(soon)];
+        watch[0].observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
+        watch[1].observe(nameEl, { childList: true, characterData: true, subtree: true });
+        watch[2].observe(body, { attributes: true, attributeFilter: ['class'] });
       } catch (e) {}
       fn('foldBarForApp', soon);
       soon();
@@ -567,13 +705,11 @@
     fn('appStageAsk', function () {});
     fn('appStageAskClose', function () {});
     fn('appCopyPaint', function () {
-      var el = $('appcopy'), cp = C.model.apps.appCopy();
-      cp.paintedAt = Date.now();
+      var el = $('appcopy');
       var done = appMountEl.querySelector('iframe') || C.appMode !== 'client';
-      var big = null;
-      // the core's defrag sweeps a stream that stopped; the largest one still coming is the one shown
-      if (!done) cp.streams.forEach(function (s) { if (!big || s.n > big.n) big = s; });
-      if (done || !big) { if (el) el.remove(); if (done) { cp.streams.clear(); cp.fid = null; } cp.shown = 0; return; }
+      // the core sweeps a stream that stopped; the largest one still coming is the one shown
+      var big = C.act.appCopyPainted(!!done);
+      if (!big) { if (el) el.remove(); return; }
       var box = el || (function () { var d = document.createElement('div'); d.id = 'appcopy'; appMountEl.appendChild(d); return d; })();
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';
@@ -641,6 +777,10 @@
         '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
+        // STREAM IT: a hosted meeting with this app, you its host: your camera shows on the Stage over the app, everyone
+        // else listens and talks. A room password lets faces be clear (the core's rule, as in every hosted room).
+        '<label class="perm-row"><input type="radio" name="rmcls" value="stream"><span><b>' + esc(T('streamIt', 'Stream it')) + '</b> — ' + esc(T('streamItTip', 'you host a meeting with this app: your camera shows on the Stage over it, everyone else listens and talks.')) + '</span></label>' +
+        '<div id="inv-stream" hidden style="margin:.2rem 0 0 1.8rem"><label>' + esc(T('streamPw', 'Room password (people need it to join; with it, faces can be clear)')) + '<br><input id="inv-stream-pw" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;margin-top:4px"></label></div>' +
         (saved
           ? '<p style="margin-top:.9rem"><b>This app already has a link</b> — friends you invited before may still hold it.</p>' +
             '<label class="perm-row"><input type="radio" name="rmlink" value="same" checked><span><b>Keep the same link</b> — everyone you already invited can come right back.</span></label>' +
@@ -650,7 +790,22 @@
       bg.style.display = 'flex';
       body.appendChild(bg);
       bg.querySelector('#inv-cancel').onclick = function () { bg.remove(); };
+      Array.prototype.forEach.call(bg.querySelectorAll('input[name="rmcls"]'), function (r) {
+        r.onchange = function () { bg.querySelector('#inv-stream').hidden = bg.querySelector('input[name="rmcls"]:checked').value !== 'stream'; };
+      });
       bg.querySelector('#inv-go').onclick = function () {
+        if (bg.querySelector('input[name="rmcls"]:checked').value === 'stream') {
+          var pw = bg.querySelector('#inv-stream-pw').value;
+          bg.remove();
+          C.act.streamLink(pw, $('appname').textContent).then(function (url) {
+            if (!url) return;
+            // the same page under a new fragment loads nothing by itself: load the meeting
+            var same = new URL(url, location.href).pathname === location.pathname;
+            location.href = url;
+            if (same) location.reload();
+          }, function () {});
+          return;
+        }
         var owned = bg.querySelector('input[name="rmcls"]:checked').value === 'owned';
         var fresh = !!(saved && bg.querySelector('input[name="rmlink"][value="fresh"]').checked);
         bg.remove();
@@ -685,6 +840,13 @@
       if (v !== abarH) { abarH = v; document.documentElement.style.setProperty('--abar-h', v); }
     }
     try { new ResizeObserver(paintAbarH).observe($('abar')); } catch (e) { root.addEventListener('resize', paintAbarH); }
+    // the Stage inset's top corners sit under the app's bar (--appbar-h)
+    var appbarH = '';
+    function paintAppbarH() {
+      var ab = $('appbar'), h = ab && ab.offsetHeight ? ab.getBoundingClientRect().bottom : 0, v = Math.round(h) + 'px';
+      if (v !== appbarH) { appbarH = v; document.documentElement.style.setProperty('--appbar-h', v); }
+    }
+    try { new ResizeObserver(paintAppbarH).observe($('appbar')); } catch (e) { root.addEventListener('resize', paintAppbarH); }
     $('afull').onclick = function (e) { e.preventDefault(); location.href = fullHref(); };
     $('anote-full').onclick = function (e) { e.preventDefault(); location.href = fullHref(); };
     $('anote-close').onclick = function () { $('anote').style.display = 'none'; };
@@ -700,7 +862,8 @@
         paintBar(); paintWho();
         try { names.paintControls(); } catch (e) {}
         try { names.applyRoomHelp(); } catch (e) {}
-        setInterval(appWaitTick, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat
+        setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
+        paintStage(); paintAppbarH();
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };

@@ -1,5 +1,6 @@
 /*
  * build.js — the edge build number of THIS build.
+ * Layer: Surfaces (files.json "chrome").
  *
  * The site root is the unreleased "edge" build. It has no release version, but it
  * DOES carry a monotonic build number so you can tell one edge build from another.

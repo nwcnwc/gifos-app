@@ -17,6 +17,7 @@
  * the GIF, so dropping a snapshot GIF resumes exactly where it was saved.
  *
  * Attaches to `GifOS.runtime`.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
@@ -919,6 +920,19 @@
           else refresh(d.collection);
         }
         if(d.type==='back'){ backCbs.forEach(function(cb){ try { cb(); } catch(e){} }); }
+        // Remote Control: a touch the person made on their own phone, aimed at this app's screen. Only the OS (this
+        // frame's parent) sends it; the app gets ordinary pointer, mouse and click events at that point.
+        if(d.type==='rc-input' && d.ev && typeof d.ev.x==='number' && typeof d.ev.y==='number' && d.ev.x>=0 && d.ev.x<=1 && d.ev.y>=0 && d.ev.y<=1){
+          (function(){
+            var rx = d.ev.x * window.innerWidth, ry = d.ev.y * window.innerHeight, el = document.elementFromPoint(rx, ry);
+            if (!el) return;
+            var o = { bubbles:true, cancelable:true, composed:true, clientX:rx, clientY:ry, pointerId:1, pointerType:'touch', isPrimary:true, view:window, button:0 };
+            ['pointerdown','mousedown','pointerup','mouseup'].forEach(function(t){ try { el.dispatchEvent(new (/^pointer/.test(t) ? PointerEvent : MouseEvent)(t, o)); } catch(e){} });
+            if (d.ev.t === 'press') { try { el.dispatchEvent(new MouseEvent('contextmenu', o)); } catch(e){} return; }
+            if (el.focus) { try { el.focus(); } catch(e){} }
+            try { el.dispatchEvent(new MouseEvent('click', o)); } catch(e){}
+          })();
+        }
         // The meeting's floating window shows a shared app: the OS asks for one picture of the app's own drawing (its
         // largest visible canvas or video, at most 480 px on the long side). Nothing else in the page is read; an app
         // that draws no canvas gets its name card in the float instead.
@@ -940,12 +954,12 @@
         }
         if(d.type==='meet-event' && d.event){
           var ev = d.event, list = [];
-          if (ev.type === 'transcript') list = meetSubs.tr;
-          else if (ev.type === 'participants') list = meetSubs.pe;
-          else if (ev.type === 'chat') list = meetSubs.ch;
-          else if (ev.type === 'xfer') list = meetSubs.xf;
-          else if (ev.type === 'hostWake') list = meetSubs.hw;
-          else if (ev.type === 'rebroadcast') list = meetSubs.rb;
+          if (ev.type === 'transcript') list = meetHears.tr;
+          else if (ev.type === 'participants') list = meetHears.pe;
+          else if (ev.type === 'chat') list = meetHears.ch;
+          else if (ev.type === 'xfer') list = meetHears.xf;
+          else if (ev.type === 'hostWake') list = meetHears.hw;
+          else if (ev.type === 'rebroadcast') list = meetHears.rb;
           for (var mi = 0; mi < list.length; mi++) { try { list[mi](ev); } catch (err) {} }
         }
         // Provider service plumbing (docs/providers.md): when this app is
@@ -984,7 +998,7 @@
         }
       });
       var provHandlers = null;
-      var meetSubs = { tr: [], pe: [], ch: [], xf: [], hw: [], rb: [] };
+      var meetHears = { tr: [], pe: [], ch: [], xf: [], hw: [], rb: [] };
       var roomCbs = [], roomLast = null;
       // Android Chrome only lets the container's Back trap "stick" once the page
       // has real user activation, and the user touches the APP, not the frame
@@ -1246,6 +1260,9 @@
         assetHas: function(path){ return rpc({type:'asset-has', path:path}).then(function(r){ return !!(r && r.present); }); },
         info: function(){ return rpc({type:'info'}); },
         me: function(){ return rpc({type:'me'}); },
+        // capabilities.remoteAware: is my person using this computer from their phone (Remote Control), and is that link
+        // reconnecting? { remote, reconnecting }, both false unless the person allows it for this app.
+        remoteState: function(){ return rpc({type:'remote-state'}); },
         // gifos.room (manifest "room"): the OS runs the session. state() / subscribe(cb) read it; join, leave,
         // move, newRound and seat ask the app's owner, and resolve once the owner took them (or reject with a
         // sentence to show). people() is the room's roster, read-only: the same people state().people lists.
@@ -1542,23 +1559,23 @@
           // checks still gate it), so it takes no blur pick (an old app's opts.blur is ignored). onRebroadcast(cb): { meetingId, state: started|ended|stopped|error, why, title, pos, dur }.
           rebroadcast: function(id, file, opts){ opts = opts || {}; return rpc({ type:'meet', op:'rebroadcast', meetingId: id, blob: file, title: opts.title == null ? '' : String(opts.title), at: Number(opts.at) || 0 }); },
           stopRebroadcast: function(id){ return rpc({ type:'meet', op:'stopRebroadcast', meetingId: id }); },
-          onRebroadcast: function(cb){ if (typeof cb === 'function') meetSubs.rb.push(cb); },
-          onTranscriptLine: function(cb){ if (typeof cb === 'function') meetSubs.tr.push(cb); },
-          onParticipants: function(cb){ if (typeof cb === 'function') meetSubs.pe.push(cb); },
-          onChat: function(cb){ if (typeof cb === 'function') meetSubs.ch.push(cb); },
-          onXfer: function(cb){ if (typeof cb === 'function') meetSubs.xf.push(cb); },
+          onRebroadcast: function(cb){ if (typeof cb === 'function') meetHears.rb.push(cb); },
+          onTranscriptLine: function(cb){ if (typeof cb === 'function') meetHears.tr.push(cb); },
+          onParticipants: function(cb){ if (typeof cb === 'function') meetHears.pe.push(cb); },
+          onChat: function(cb){ if (typeof cb === 'function') meetHears.ch.push(cb); },
+          onXfer: function(cb){ if (typeof cb === 'function') meetHears.xf.push(cb); },
           // THE HOST'S BOT. hostBot({ on, name }) asks this device to wake this app whenever it
           // hosts a meeting (the OS asks the person first); hostBot() reads it back. onHostWake(cb)
           // receives each wake: { link, password, tok, host, room } of the meeting being hosted.
           // where: 'local' (a tab on this device, the default) or 'hosted' (a pool box; needs a credential carrying agentHost).
           // The answer's hosted: true when this device holds such a credential (the app offers Hosted only then).
           hostBot: function(opts){ return rpc(opts ? { type:'meet', op:'hostBot', on: !!opts.on, name: opts.name == null ? '' : String(opts.name), where: opts.where === 'hosted' ? 'hosted' : opts.where === 'local' ? 'local' : undefined } : { type:'meet', op:'hostBot' }); },
-          // HOSTED RESULTS: hostedResults({ all }) -> [{ box, job, subId, at, name, type, kind, bytes }]: the transcripts the
+          // HOSTED RESULTS: hostedResults({ all }) -> [{ box, job, at, name, type, kind, bytes }]: the transcripts the
           // hosted bot sealed for this device's add-on, opened and checked, still kept on the box; all: ask every box
           // (Look for results). hostedDone(item) deletes one on the box once the app has filed it.
           hostedResults: function(opts){ return rpc({ type:'meet', op:'hostedResults', all: !!(opts && opts.all) }); },
-          hostedDone: function(item){ return rpc({ type:'meet', op:'hostedDone', box: item && item.box, job: item && item.job, subId: item && item.subId }); },
-          onHostWake: function(cb){ if (typeof cb === 'function') { meetSubs.hw.push(cb); rpc({ type:'meet', op:'hostWakeReady' }).catch(function(){}); } },
+          hostedDone: function(item){ return rpc({ type:'meet', op:'hostedDone', box: item && item.box, job: item && item.job }); },
+          onHostWake: function(cb){ if (typeof cb === 'function') { meetHears.hw.push(cb); rpc({ type:'meet', op:'hostWakeReady' }).catch(function(){}); } },
           // A recording bot seat: the host's signed order, per-speaker clips, and the share pictures it kept.
           hostOrder: function(id){ return rpc({ type:'meet', op:'hostOrder', meetingId: id }); },
           speakers: function(id, on){ return rpc({ type:'meet', op:'speakers', meetingId: id, on: !!on }); },
@@ -2297,6 +2314,12 @@
   // unfakeable, still bytes-only back to the GIF.
   const capEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CAP_FOR = { audio: 'microphone', video: 'camera', photo: 'camera' };
+  // REMOTE CONTROL: the session shell (js/remotectl/home.js) hands a touch aimed at an app frame on this page here, and
+  // this page, the app frame's parent, posts it to the frame's shim (the shim takes messages from its parent only).
+  GifOS.rcRelay = function (frame, ev) {
+    if (!frame || frame.tagName !== 'IFRAME' || !frame.contentWindow || !ev) return false;
+    try { frame.contentWindow.postMessage({ ns: 'gifos', type: 'rc-input', ev: { t: ev.t === 'press' ? 'press' : 'tap', x: +ev.x, y: +ev.y } }, '*'); return true; } catch (e) { return false; }
+  };
   const hasCap = (manifest, cap) => !!(manifest && manifest.capabilities && manifest.capabilities[cap]);
   // capabilities.stage: only an app that declares it may ask the meeting page
   // to move people on or off the stage, never while its person has switched it
@@ -4297,10 +4320,10 @@
     const appId = String((manifest && manifest.appId) || '');
     const cur = HB.get();
     const mine = cur && cur.appId === appId ? cur : null;
-    // hosted: this device holds a credential whose signed line items carry agentHost (a hosted bot plan or pass), so the
-    // app may offer Hosted. Read from line items only (GifOS.meetSubs.botCreds); a page without them reads false.
-    const S = root.GifOS && root.GifOS.meetSubs;
-    const held = () => (S && typeof S.botCreds === 'function' ? S.botCreds().then((c) => Array.isArray(c) && c.length > 0, () => false) : Promise.resolve(false));
+    // hosted: this device holds the permission agentHost (on any credential), so the app may offer Hosted. The app learns
+    // only that (GifOS.rights.can), never what was bought; a page without the Rights layer reads false.
+    const R = root.GifOS && root.GifOS.rights;
+    const held = () => (R && R.proofFor ? R.can('agentHost').then((v) => !!v, () => false) : Promise.resolve(false));
     const view = (r) => held().then((hosted) => ({ on: !!(r && r.on), name: (r && r.name) || '', where: (r && r.where) || 'local', hosted }));
     if (d.on === undefined) return view(mine);
     if (!d.on) return view(mine ? HB.set(Object.assign({}, mine, { on: false })) : null);
@@ -4317,8 +4340,8 @@
     const rec = HB && HB.get();
     if (!HB || !HB.results) return Promise.reject(new Error('Meetings are not available on this page.'));
     if (!rec || rec.appId !== String((manifest && manifest.appId) || '')) return Promise.reject(new Error('This app is not the host bot on this device.'));
-    if (op === 'hostedDone') return HB.done({ box: String(d.box || ''), job: String(d.job || ''), subId: String(d.subId || '') });
-    return HB.results({ all: !!d.all, keep: true }).then((items) => items.map((x) => ({ box: x.box, job: x.job, subId: x.subId, at: x.at, name: x.name, type: x.type, kind: x.kind, bytes: x.bytes })));
+    if (op === 'hostedDone') return HB.done({ box: String(d.box || ''), job: String(d.job || '') });
+    return HB.results({ all: !!d.all, keep: true }).then((items) => items.map((x) => ({ box: x.box, job: x.job, at: x.at, name: x.name, type: x.type, kind: x.kind, bytes: x.bytes })));
   }
   // The app is listening for wakes: hand it the one this tab was opened for, then any a Meet page sends.
   function hostWakeArm(manifest, iframe) {
@@ -5072,6 +5095,10 @@
         (d.role === 'provider' ? ownGrants(manifest, mountFileId, d) : brokerData(manifest, d))
           .then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
+      else if (d.type === 'remote-state') keyReady(manifest).then(() => {
+        const RC = GifOS.remoteCtl, k = appKeys.get(manifest);
+        reply({ ok: true, result: RC && k ? RC.appState(k, hasCap(manifest, 'remoteAware')) : { remote: false, reconnecting: false } });
+      }, () => reply({ ok: true, result: { remote: false, reconnecting: false } }));
       else if (d.type === 'me') askedIdentity(manifest).then((r) => reply({ ok: true, result: r }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
       else if (d.type === 'room') {
         roomRequest(db, d, manifest).then((result) => reply({ ok: true, result }), (err) => reply({ ok: false, error: String(err && err.message || err) }));
@@ -5251,6 +5278,11 @@
         try { sig = originalBytes && GifOS.sign && GifOS.sign.readSig ? GifOS.sign.readSig(originalBytes) : null; } catch (e) { sig = null; }
         root.__gifosPermissions(policy, manifest, launchReq, {
           signer: sig && sig.type && sig.id ? { type: String(sig.type), id: String(sig.id) } : null,
+          // remote control awareness: switched per app by its unfakeable key (a copy claiming this appId never shares it)
+          remoteAware: {
+            get: () => { const k = appKeys.get(manifest); return !!(k && GifOS.remoteCtl && GifOS.remoteCtl.allowed('app:' + k)); },
+            set: (on) => { const k = appKeys.get(manifest); if (k && GifOS.remoteCtl) GifOS.remoteCtl.setAllowed('app:' + k, !!on); },
+          },
           pullOptional: function (onStatus) {
             const A = GifOS.assets;
             if (!A) return Promise.reject(new Error('Downloads are not available on this computer.'));

@@ -1,5 +1,6 @@
 /*
  * farview.js: FARVIEW: a sender picks a frame's path from what it knows of the target (C++: mesh_farview.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

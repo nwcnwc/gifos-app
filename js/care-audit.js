@@ -106,13 +106,13 @@
       const e = { n: last ? last.n + 1 : 1, at, kind: String(kind).slice(0, KIND_LEN), f: clean(fields), prev: last ? last.h : o.base };
       e.h = await entryHash(e.prev, e);
       try {
-        const s = GifOS.meetSubs && GifOS.meetSubs.careSign ? await GifOS.meetSubs.careSign(SIG_TAG + e.h) : null;
+        const s = GifOS.rights && GifOS.rights.care ? await GifOS.rights.care.sign(e.h) : null;
         if (s) { e.key = s.key; e.sig = s.sig; }
       } catch (x) {}
       const now = trim(readLog(), at);   // another tab may have written meanwhile: chain onto what is there now
       const tail = now.entries.length ? now.entries[now.entries.length - 1] : null;
       if ((tail ? tail.h : now.base) !== e.prev) { e.n = tail ? tail.n + 1 : 1; e.prev = tail ? tail.h : now.base; e.h = await entryHash(e.prev, e); delete e.sig; delete e.key;
-        try { const s = GifOS.meetSubs && GifOS.meetSubs.careSign ? await GifOS.meetSubs.careSign(SIG_TAG + e.h) : null; if (s) { e.key = s.key; e.sig = s.sig; } } catch (x) {} }
+        try { const s = GifOS.rights && GifOS.rights.care ? await GifOS.rights.care.sign(e.h) : null; if (s) { e.key = s.key; e.sig = s.sig; } } catch (x) {} }
       now.entries.push(e);
       writeLog(now);
       return e;
@@ -127,10 +127,10 @@
     await queue;
     const o = readLog();
     const body = { v: 1, kind: KIND, device: deviceId(), exported: Date.now(), base: o.base, entries: o.entries };
-    const M = GifOS.meetSubs;
-    try { const st = M && M.careStaff ? await M.careStaff() : null; if (st && st.pass) body.pass = st.pass; } catch (e) {}
+    const M = GifOS.rights && GifOS.rights.care;
+    try { const ps = M ? await M.exportPass() : null; if (ps) body.pass = ps; } catch (e) {}
     try {
-      const s = M && M.careSign ? await M.careSign(EXPORT_TAG + (await sha(canonical(body)))) : null;
+      const s = M ? await M.signExport(await sha(canonical(body))) : null;
       if (s) { body.key = s.key; body.sig = s.sig; }
     } catch (e) {}
     return body;

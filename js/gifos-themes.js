@@ -1,5 +1,6 @@
 /*
  * gifos-themes.js — the theme cascade loader.
+ * Layer: Surfaces (files.json "chrome").
  *
  * A THEME is just a folder of files. The DEFAULT theme lives in /themes; each
  * computer overrides it with a /themes/<subdomain>/ folder named after its

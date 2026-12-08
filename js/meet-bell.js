@@ -24,6 +24,7 @@
  *
  * The service worker (sw.js) reads what it needs from IndexedDB 'gifos-bell' (it cannot read localStorage): the ring
  * master secret, the handle id -> {room, verifier, label} map and how long a ring rings.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';
@@ -274,8 +275,8 @@
   }
   // press(room, v, name, callId, alarm): ring the owner of this room through the Doorbell, once per call. 'sent' (the
   // Doorbell's answer to every ring), 'none' (I hold no handle for this room) or 'nokey'. alarm: why a camera seat rings
-  // (js/meet-camwatch.js: 'fall'), sealed inside the note like the name, so the owner's ring says it; nothing else.
-  const ALARMS = { fall: 1 };
+  // (js/meet-camwatch.js: 'fall', 'still', 'help'), sealed inside the note like the name, so the owner's ring says it; nothing else.
+  const ALARMS = { fall: 1, still: 1, help: 1 };
   const pressed = new Set();
   async function press(room, v, name, callId, alarm) {
     const h = heldFor(room, v); if (!h) return 'none';

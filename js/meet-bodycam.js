@@ -30,6 +30,14 @@
  *   Each file is sealed by GifOS.atRest (encrypted at rest and signed) when that module is present and on; otherwise
  *   it is kept as recorded. Events are never dropped by this file.
  *
+ * A CAMERA SEAT (js/care-monitor.js duties(): a device holding standingCamera that hosts its room) is in this mode by
+ * its signed line items, not by the setting: core.duty() answers {recorder, audioDays, eventsExpire, location}. It is a
+ * 'wearer' (its own camera + microphone), keeps continuous audio only for the organization's signed shiftAudioDays (0
+ * when absent: a resident's room), never notes a location, and its EVENTS EXPIRE: after BODYCAM_EVENT_KEEP_MS, or
+ * oldest first while the origin's storage is past STORE_LINE of its quota (a 24/7 device must not fill). A Monitor
+ * wall seat whose holder may record is a 'van' the same way. Nothing records where the room forbids it
+ * (core.recordAllowed(): a monitor room without monitorRecord), whatever the trigger.
+ *
  * The camera is the meeting's own track (a clone, so the meeting may stop sending while the recording goes on). This
  * file never opens the camera: it is on because the wearer turned it on (the app's Start tap is the lobby's camera
  * choice, taken once; a reload joins with the camera off as always).
@@ -51,6 +59,7 @@
   const DIR = 'bodycam';
   const ONE_DAY = 24 * 3600 * 1000;   // the unit of audioDays (a calendar fact, not a wait)
   const DEFAULTS = { on: false, kind: 'wearer', audioDays: 3, location: false };
+  const STORE_LINE = 0.8;   // a camera seat drops its oldest events while the origin's storage use is past this share of its quota
   const T = () => GifOS.timings || {};
 
   // ---- the pure rules ---------------------------------------------------------------------------------------------
@@ -123,6 +132,34 @@
     if (st.markAt && at - st.markAt < T.BODYCAM_BTN_MARK_MS) return out(null, 'debounced');
     st.markAt = at;
     return out('mark', 'mark');
+  }
+
+  // The EVENT files older than keepMs (by the event's start time in the name: event-<start>..., meeting-<start>-...).
+  function eventsExpired(names, now, keepMs) {
+    if (!(keepMs > 0)) return [];
+    const cut = now - keepMs;
+    return (names || []).filter((n) => { const m = /^(?:event|meeting)-(\d+)[-.]/.exec(n); return !!m && +m[1] < cut; });
+  }
+  // overQuota(files, usage, quota, line) -> the event files to drop, oldest whole event first, until the use is under line*quota.
+  // files: [{name, size}]. The open event (busy: its start time) is never dropped.
+  function overQuota(files, usage, quota, line, busy) {
+    if (!(quota > 0) || !(usage > line * quota)) return [];
+    const start = (n) => { const m = /^(?:event|meeting)-(\d+)[-.]/.exec(n); return m ? +m[1] : null; };
+    const ev = (files || []).filter((f) => start(f.name) !== null && start(f.name) !== busy).sort((a, b) => start(a.name) - start(b.name) || (a.name < b.name ? -1 : 1));
+    const out = [];
+    let use = usage, cur = null;
+    for (const f of ev) {   // a whole event at a time (its segments and its note), so no note outlives its recording
+      const st = start(f.name);
+      if (st !== cur) { if (use <= line * quota) break; cur = st; }
+      out.push(f.name); use -= f.size || 0;
+    }
+    return out;
+  }
+  // effective(setting, duty) -> the setting this seat follows: a duty from line items (a camera or wall seat) wins over
+  // the device's own setting; with no duty, the setting as saved.
+  function effective(s, duty) {
+    if (!duty || !duty.recorder) return Object.assign({ eventsExpire: false }, s);
+    return { on: true, kind: duty.recorder, audioDays: duty.audioDays == null ? s.audioDays : duty.audioDays, location: duty.location === 'never' ? false : s.location, eventsExpire: !!duty.eventsExpire, duty: true };
   }
 
   // ---- the setting --------------------------------------------------------------------------------------------------
@@ -223,11 +260,20 @@
     return out.sort((a, b) => (a.name < b.name ? -1 : 1));
   }
   async function purge() {
-    const s = settings();
+    const s = eff();
     try {
       const d = await dir(), names = [];
       for await (const [name, h] of d.entries()) if (h.kind === 'file') names.push(name);
-      for (const n of expired(names, Date.now(), s.audioDays)) { try { await d.removeEntry(n); note('expired', { name: n }); chainAdd('expired', { name: n }); } catch (e) {} }
+      const drop = expired(names, Date.now(), s.audioDays);
+      if (s.eventsExpire) for (const n of eventsExpired(names, Date.now(), T().BODYCAM_EVENT_KEEP_MS)) if (!event || n.indexOf('-' + event.since) < 0) drop.push(n);
+      if (s.eventsExpire) for (const n of names) { const m = /^buf-(\d+)\./.exec(n); if (m && +m[1] < Date.now() - T().BODYCAM_EVENT_KEEP_MS) drop.push(n); }   // a kept five minutes expire with their event
+      for (const n of drop) { try { await d.removeEntry(n); note('expired', { name: n }); chainAdd('expired', { name: n }); } catch (e) {} }
+      const st = root.navigator && root.navigator.storage;
+      if (s.eventsExpire && st && typeof st.estimate === 'function') {
+        const est = await st.estimate();
+        const over = overQuota(await files(), est.usage, est.quota, STORE_LINE, event ? event.since : null);
+        for (const n of over) { try { await d.removeEntry(n); note('expired', { name: n, why: 'storage' }); chainAdd('expired', { name: n, why: 'storage' }); } catch (e) {} }
+      }
     } catch (e) {}
   }
 
@@ -292,6 +338,9 @@
 
   // ---- the runtime --------------------------------------------------------------------------------------------------
   let core = null, tick = null, purgeAt = 0;
+  const duty = () => { try { return core && typeof core.duty === 'function' ? core.duty() : null; } catch (e) { return null; } };
+  const eff = () => effective(settings(), duty());
+  const allowed = () => { try { return !core || typeof core.recordAllowed !== 'function' || core.recordAllowed() !== false; } catch (e) { return true; } };
   let event = null;      // {why, from, since, i, segs, bytes, pre[] | van: true}
   let stoppedAt = 0;     // when this seat's own stop (the wearer, the app) last ended an event: a peer's edge waits
   let shift = null;      // segRecorder of the shift audio
@@ -393,7 +442,7 @@
     try {
       const signer = await C.signer();
       if (!signer) return;
-      const s = settings();
+      const s = eff();
       const bytes = await C.manifest({ fileName: seg.plain, mime: seg.mime || '', sha256: seg.sha, when: seg.start, signer,
         segment: { v: 1, kind: seg.kind, event: seg.event || 0, start: seg.start, end: seg.end, chain: { i: c.i, head: c.h }, shift: shiftAt },
         location: s.location && event && event.meta && event.meta.loc ? event.meta.loc : undefined });
@@ -421,7 +470,7 @@
   }
 
   async function startShift() {
-    const s = settings();
+    const s = eff();
     if (shiftAt) return;
     shiftAt = Date.now();
     note('shift-on', { days: s.audioDays, kind: s.kind });
@@ -429,8 +478,14 @@
     if (!GifOS.c2pa && core && typeof core.load === 'function') Promise.resolve().then(() => core.load('js/gifos-c2pa.js')).then(() => note('c2pa-on', {}), (e) => note('c2pa-fail', { err: String(e && e.message || e) }));
     chainAdd('shift-on', { kind: s.kind, audioDays: s.audioDays, location: s.location });
     if (s.kind !== 'wearer' || typeof root.MediaRecorder !== 'function') return;
-    startRing();
-    if (shift || !(s.audioDays > 0)) return;
+    if (allowed()) startRing();
+    startShiftAudio();
+  }
+
+  // The shift's audio (audio-<at>, kept audioDays): while this seat's setting or duty asks for it.
+  async function startShiftAudio() {
+    const s = eff();
+    if (!shiftAt || shift || s.kind !== 'wearer' || !(s.audioDays > 0) || typeof root.MediaRecorder !== 'function') return;
     const a = await audioTrack();
     if (!a || shift) return;
     const m = mime('audio');
@@ -452,8 +507,9 @@
   }
 
   async function trigger(why, from) {
-    const s = settings();
+    const s = eff();
     if (!s.on || !core) { note('trigger-ignored', { why, from: from || '', on: s.on, attached: !!core }); return false; }
+    if (!allowed()) { note('trigger-refused', { why, from: from || '', room: 'no-record' }); return false; }
     if (event) { note('trigger-while-on', { why, from: from || '' }); return false; }
     const since = Date.now();
     event = { why: why || 'manual', from: from || '', since, i: 0, segs: 0, bytes: 0, pre: [] };
@@ -477,7 +533,7 @@
       const r = ring && !ring.dead ? ring : await startRing();
       if (r === ring && ring && !ring.dead && ring.segs + 0 >= 0) ring.cut();
     }
-    const meta = { v: 1, kind: s.kind, why: event.why, from: event.from, fromName: '', room: '', since };
+    const meta = { v: 1, kind: s.kind, duty: !!s.duty, why: event.why, from: event.from, fromName: '', room: '', since };
     try { meta.room = core.room(); if (from) meta.fromName = core.nameOf(from) || ''; } catch (e) {}
     if (s.location) meta.loc = await where();
     event.meta = meta;
@@ -505,18 +561,22 @@
     stoppedAt = 0;   // a stop held only within its own meeting
     btn = {};
     if (!core) return;
-    note('attach', { on: settings().on });
+    note('attach', { on: eff().on, duty: !!eff().duty });
     clearInterval(tick);
     tick = setInterval(step, T().BODYCAM_TICK_MS);
   }
   function step() {
-    const s = settings();
+    const s = eff();
     if (!core || !s.on) return;
     let joined = false;
     try { joined = !!core.joined(); } catch (e) {}
     if (!joined) return;
     if (!shiftAt) startShift();
-    else if (settings().kind === 'wearer' && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
+    else if (s.kind === 'wearer' && allowed() && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
+    if (shiftAt && !shift && s.audioDays > 0) startShiftAudio();
+    else if (shift && !(s.audioDays > 0)) { shift.stop(); shift = null; note('shift-audio-off', {}); chainAdd('shift-audio-off', {}); }
+    if (event && !allowed()) stop('no-record');   // the room forbids recording now (a monitor room without monitorRecord)
+    if (ring && !ring.dead && !allowed()) { ring.stop(); ring = null; note('ring-off', { why: 'no-record' }); chainAdd('ring-off', { why: 'no-record' }); }   // nor does the shift's ring
     // The ⏺ shows while this seat records: another stop (the meeting recorder's) must not take it down.
     if (event && event.rec) { try { if (!core.recOn()) core.setRec(true); } catch (e) {} }
     const now = Date.now();
@@ -543,7 +603,7 @@
     const src = String(ev.src || 'gatt').slice(0, 8), id8 = String(ev.id || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 8);
     let joined = false;
     try { joined = !!(core && core.joined()); } catch (e) {}
-    if (!settings().on || !joined) { note('press-ignored', { src, on: settings().on, joined }); return 'ignored'; }
+    if (!eff().on || !joined) { note('press-ignored', { src, on: eff().on, joined }); return 'ignored'; }
     const r = pressRule(Object.assign({}, btn, { recording: !!event, stoppedAt }), ev, Date.now(), T());
     btn = { last: r.st.last, lastN: r.st.lastN, markAt: r.st.markAt };
     note('press', { src, did: r.did });
@@ -555,7 +615,7 @@
 
   function peerStatus(from, cur, st) {
     if (!core || !risingEdge(cur, st)) return;
-    if (!settings().on) return;
+    if (!eff().on) return;
     // The wearer's stop holds: any seat can flap its rec notice, and a flap must not undo a stop at once.
     if (!event && stoppedAt && Date.now() - stoppedAt < T().BODYCAM_PEER_REC_GAP_MS) { note('peer-rec-held', { from: String(from || '').slice(0, 8), ms: Date.now() - stoppedAt }); return; }
     note('peer-rec', { from: String(from || '').slice(0, 8) });
@@ -563,11 +623,11 @@
   }
 
   function state() {
-    const s = settings();
+    const s = eff();
     let joined = false;
     try { joined = !!(core && core.joined()); } catch (e) {}
     return {
-      on: s.on, kind: s.kind, audioDays: s.audioDays, location: s.location, joined,
+      on: s.on, kind: s.kind, audioDays: s.audioDays, location: s.location, duty: !!s.duty, eventsExpire: !!s.eventsExpire, joined,
       recording: !!event, why: event ? event.why : '', since: event ? event.since : 0,
       segs: event ? event.segs | 0 : 0, bytes: event && event.rec ? (ring ? ring.bytes : 0) : 0,
       shift: !!shift, shiftSegs: shift ? shift.segs : 0, ring: !!(ring && !ring.dead), shiftAt, chain: chainI,
@@ -575,7 +635,7 @@
     };
   }
 
-  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, sanitize,
+  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, eventsExpired, overQuota, effective, sanitize, STORE_LINE,
     canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue, press, pressRule };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);

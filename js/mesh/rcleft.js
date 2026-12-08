@@ -1,5 +1,6 @@
 /*
- * rcleft.js: L2.11 the head's vouch, L7.10 and L7.11 re-asks (C++: mesh_rcleft.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * rcleft.js: L2.11 the head's vouch, L7.10 and L7.11 re-asks, L7.11.1 a late keeper is handed no knocker (C++: mesh_rcleft.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
@@ -73,6 +74,32 @@
         if (this.TICK - p.at > l711Hop(this.w.lv)) { this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d', p.nc, this.l711Head, p.at); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n); this.l711Pend.splice(q, 1); continue; }
         q++;
       }
+    },
+
+    // C++: mesh_rcleft.inc:Seat::l711Late
+    // L7.11.1: my own transport's word on x, by seat (my view may name x at two cells for a beat or two after a move)
+    l711Late(x) {
+      if (x < 0 || x === this.id) return false;
+      if (this.f.fabricPcLate(this.id, x)) return true;   // the dc reads open, the pc `disconnected`
+      for (const k of this.translost.keys()) if (this.occGet(k) === x) return true;   // a standing D5 observation: my pc to it is lost and it has not answered since
+      return false;
+    },
+
+    // C++: mesh_rcleft.inc:Seat::l711LateDown
+    // the descent: a mate of my child row I hold no pc to is reached through its head, and is late with it
+    l711LateDown(rk, x) {
+      if (this.l711Late(x)) return true;
+      const dk = ckey(down(this.coord)); if (rk === dk || this.f.fabricLinkOpen(this.id, x)) return false;
+      const h = this.occGet(dk); return h < 0 || h === this.id || this.l711Late(h);
+    },
+
+    // C++: mesh_rcleft.inc:Seat::l711LateTick
+    // L7.11.1 (b): what I handed a head whose pc has gone late goes back to its seekers
+    l711LateTick() {
+      if (!this.hasCoord || this.state !== 3 || this.occGet(ckey(down(this.coord))) !== this.l711Head) { this.l711Pend.length = 0; return; }
+      if (!this.l711Late(this.l711Head)) return;
+      for (const p of this.l711Pend) { if (this.TICK - p.at > K.L711_WIN) continue; this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d why=late', p.nc, this.l711Head, p.at); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n); }
+      this.l711Pend.length = 0;
     },
   });
   GifOS.meshRcleft = Object.freeze({});

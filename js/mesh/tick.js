@@ -15,6 +15,7 @@
  *   - u2Rows is keyed ckey(row)*2 + variant flag (u2RowKey / u2RowCell, in shared.js). l2Around tests the flag
  *     (key&1) since sim cbef32d8d.
  *   - L2_TAKE_N / MAX / SUM are the module counters of the C++ `up2stat` report.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
@@ -104,6 +105,7 @@
       try {
         this.l30Tick();   // L30.1: small mode, from my own state
         if (this.l31Pend.length || this.l31Done.length) this.l31PendTick();   // L31.4: my open proposals and unassented placements
+        if (this.l711Pend.length) this.l711LateTick();   // L7.11.1 (b): a FIND handed to a head that has gone late (rcleft.js)
         if (this.tickHeld()) return;   // held work: a held compaction probe, a refused reclaim, a hand-back
         if (this.tickEntry()) return;   // not seated: the entry steps
         if (this.tickCommon()) return;   // every seat: links, ring, leases, transit

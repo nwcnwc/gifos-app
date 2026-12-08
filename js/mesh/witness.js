@@ -1,5 +1,6 @@
 /*
  * witness.js: L25.9 the rook's witnesses (C++: mesh_witness.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

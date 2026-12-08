@@ -20,6 +20,7 @@
  * to park the camera it sends here (the 'vis' park the page already speaks), so
  * nothing is decoded; video.in.open lifts the park on that one link. Frames given
  * out pass through the same receiver-side blur the page draws on tiles.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};
@@ -133,6 +134,7 @@
     let seq = 0, primed = false, tickT = null, active = false, lastSig = {}, joinedSent = false, leftSent = false;
     let notesSubscribed = false;
     let voice = null;             // { ctx, dest, track, sources:Set, sayId, interrupt, tailT, pcmAt, rate }
+    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsJoin)
     let portSeq = 0;
 
     function emit(type, data) {
@@ -245,6 +247,7 @@
     function voiceLive() {
       if (!voice) return;
       clearTimeout(voice.tailT); voice.tailT = null;
+      clearTimeout(wordsT); wordsT = null;   // late words wait for this stretch's tail now, so the stretch stays one line
       host.playVoice(voice.track);   // the page unmutes my senders only while I speak
     }
     function voiceIdleSoon() {
@@ -252,12 +255,17 @@
       clearTimeout(voice.tailT);
       voice.tailT = setTimeout(() => {
         if (!voice || voice.sources.size) return;
+        wordsWrite();
         host.playVoice(null);
         if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: false }); }
       }, T.AGENT_VOICE_TAIL_MS);
     }
     function voiceStop(why) {
-      if (!voice) return;
+      if (!voice) { wordsWrite(); return; }
+      // What has sounded stays said: a chunk already started keeps its words; one that never started drops them.
+      const now = voice.ctx.currentTime;
+      for (const s of Array.from(voice.sources)) { if (s.words && s.startAt <= now) wordsJoin(s.words, s.startWall); s.words = ''; }
+      wordsWrite();
       for (const s of Array.from(voice.sources)) { try { s.stop(); } catch (e) {} }
       voice.sources.clear();
       voice.pcmAt = 0;
@@ -265,17 +273,48 @@
       host.playVoice(null);
       if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: why || 'stop' }); }
     }
+    // THE WORDS OF A STREAMED VOICE. audio.out may hand the words its audio says (write(pcm, { text })): a streaming
+    // text-to-speech or a speech-to-speech model knows them. A line is what has sounded: the words ride their own chunk
+    // of audio and join the line when that chunk has played, timed from when the line's first chunk sounded. The line is
+    // written once its stretch of voice ends (the voice tail, a stop, a clear or a close), or once it has run
+    // AGENT_WORDS_CUT_MS, as say() writes its text: the room never gets speech-to-text of a bot's own voice. A chunk cut
+    // off before it started takes its words with it. Words with no audio of their own (a model's transcript that comes
+    // after its audio) join at once and are written after the same tail. The Core cuts a long line into caption lines.
+    function wordsOf(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+    function wordsJoin(text, at) {
+      const t = wordsOf(text);
+      if (!t) return;
+      if (streamed.text && at - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();
+      if (!streamed.text) streamed.at = at;
+      streamed.text = streamed.text ? streamed.text + ' ' + t : t;
+    }
+    function wordsLate(text) {
+      if (!wordsOf(text)) return;
+      wordsJoin(text, Date.now());
+      if (!voice || !voice.sources.size) { clearTimeout(wordsT); wordsT = setTimeout(wordsWrite, T.AGENT_VOICE_TAIL_MS); }
+    }
+    function wordsWrite() {
+      clearTimeout(wordsT); wordsT = null;
+      const w = streamed;
+      streamed = { text: '', at: 0 };
+      if (w.text) { try { host.writeSpoken(w.text, w.at); } catch (e) {} }
+    }
     function voiceClose() { voiceStop('closed'); if (voice) { try { voice.ctx.close(); } catch (e) {} } voice = null; }
     function bargeIn() { if (voice && voice.sayId && voice.interrupt === 'stop') voiceStop('interrupted'); }
-    function playBuffer(buf) {
+    function playBuffer(buf, words) {
       const v = voice;
       const src = v.ctx.createBufferSource();
       src.buffer = buf;
       src.connect(v.dest);
       const at = Math.max(v.ctx.currentTime, v.pcmAt || 0);
       v.pcmAt = at + buf.duration;
+      src.words = wordsOf(words); src.startAt = at; src.startWall = Date.now() + Math.round((at - v.ctx.currentTime) * 1000);
       v.sources.add(src);
-      src.onended = () => { v.sources.delete(src); if (!v.sources.size) voiceIdleSoon(); };
+      src.onended = () => {
+        v.sources.delete(src);
+        if (src.words) { wordsJoin(src.words, src.startWall); src.words = ''; }
+        if (!v.sources.size) voiceIdleSoon();
+      };
       voiceLive();
       src.start(at);
     }
@@ -337,33 +376,50 @@
       const gate = hostVoiceGate(); if (gate) return gate;
       const v = voiceOpen(p.rate);
       const raw = a.pcm instanceof Int16Array ? a.pcm : new Int16Array(b64ToBytes(a.pcm).buffer);
-      if (!raw.length) return ok();
-      const buf = v.ctx.createBuffer(1, raw.length, p.rate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
-      playBuffer(buf);
+      if (raw.length) {
+        const buf = v.ctx.createBuffer(1, raw.length, p.rate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
+        playBuffer(buf, a.text);
+      } else wordsLate(a.text);
       return ok();
     }
 
     // audio.in: the room as this page plays it (who:'room'), or one person where this page holds their own track.
+    // THE PORT FOLLOWS ITS SOURCE while it is open: the tracks the page plays change through a meeting (a talker's stream
+    // arrives after the port opened, a Stage feed starts or moves to another copy, a seat moves under another head), so the
+    // port reads the page's answer again once per agent tick, off its own audio clock, and takes each new track and lets go
+    // of each one the page no longer plays. The room opens before anyone is heard (silence until a voice arrives). One
+    // person opens only where this seat holds their own voice now.
     function audioInOpen(a) {
       const rule = notesOk(); if (!rule.ok) return rule;
       const rate = [16000, 24000, 48000].indexOf(+a.rate) >= 0 ? +a.rate : 16000;
       const who = a.who || 'room';
-      const tracks = host.audioTracks(who);
-      if (!tracks.length) return fail(who === 'room' ? 'No one is heard yet.' : 'This seat does not hold that person’s own voice; open who:"room".');
+      const first = host.audioTracks(who);
+      if (!first.length && who !== 'room') return fail('This seat does not hold that person’s own voice; open who:"room".');
       const Ctx = root.AudioContext || root.webkitAudioContext;
       if (!Ctx) return fail('This browser cannot hear for the agent.');
       noteSubscribe();
       const ctx = new Ctx({ sampleRate: rate });
       const mixIn = ctx.createGain();
-      const srcs = tracks.map((t) => { const s = ctx.createMediaStreamSource(new MediaStream([t])); s.connect(mixIn); return s; });
+      const srcs = new Map();   // a track the page plays -> its source in this port's mix
+      const follow = (tracks) => {
+        for (const [t, s] of Array.from(srcs)) if (tracks.indexOf(t) < 0) { srcs.delete(t); try { s.disconnect(); } catch (e) {} }
+        for (const t of tracks) {
+          if (srcs.has(t)) continue;
+          try { const s = ctx.createMediaStreamSource(new MediaStream([t])); s.connect(mixIn); srcs.set(t, s); } catch (e) {}
+        }
+      };
+      follow(first);
+      let followedAt = Date.now();
       const frame = Math.round(rate / 50);   // 20 ms of samples
       const proc = ctx.createScriptProcessor(1024, 1, 1);
       const sink = ctx.createGain(); sink.gain.value = 0;   // keeps the processor pulled, plays nothing
       let held = new Int16Array(0);
-      const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); ctx.close(); } catch (e) {} } });
+      const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); srcs.clear(); ctx.close(); } catch (e) {} } });
       proc.onaudioprocess = (e) => {
+        if (!ports.has(id)) return;   // a buffer already queued when the port closed: no source is made again, no frame is sent
+        if (Date.now() - followedAt >= T.AGENT_TICK_MS) { followedAt = Date.now(); try { follow(host.audioTracks(who)); } catch (err) {} }
         const f = e.inputBuffer.getChannelData(0);
         const out = new Int16Array(held.length + f.length);
         out.set(held);
@@ -401,8 +457,9 @@
       function draw() {
         const s = host.videoSource(who);
         const el = s && s.el;
-        if (!el || !(el.videoWidth > 0)) return null;
-        const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
+        const pic = el && host.pic(el);   // the plane's reading of the picture (the core never reads an element's facts)
+        if (!pic || !(pic.w > 0)) return null;
+        const w = want, h = Math.max(2, Math.round(want * pic.h / pic.w));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
         const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture
@@ -486,14 +543,14 @@
     const actions = {
       state: () => ok({ state: snapshot() }),
       people: () => ok({ people: host.state().people }),
-      // What this seat may do: the signed line items it holds now (GifOS.rights(): plain JSON; label is display only).
+      // What this seat may do: the signed line items it holds now (GifOS.rights(): permissions only, never what was bought).
       rights: async () => ok({ rights: typeof GifOS.rights === 'function' ? await GifOS.rights() : null }),
       // Use a credentials GIF (a subscription file or a pass) in this seat: {gif_b64}. Then rights() reads what it grants.
       credentials: async (a) => {
-        const M = GifOS.meetSubs;
-        if (!M || typeof M.useFile !== 'function') return fail('This page takes no credentials file (it has no subscription code).');
+        const M = GifOS.rights && GifOS.rights.install ? GifOS.rights : null;
+        if (!M) return fail('This page takes no credentials file (it has no subscription code).');
         let bytes; try { bytes = Uint8Array.from(root.atob(String((a && a.gif_b64) || '')), (c) => c.charCodeAt(0)); } catch (e) { return fail('That is not a file in base64.'); }
-        let st; try { st = await M.useFile(bytes); } catch (e) { return fail(String((e && e.message) || e)); }
+        let st; try { st = await M.install(bytes); } catch (e) { return fail(String((e && e.message) || e)); }
         return ok({ took: st && st.took ? st.took : null, rights: typeof GifOS.rights === 'function' ? await GifOS.rights() : null });
       },
       lines: (a) => {
@@ -532,6 +589,22 @@
       'agenda.set': (a) => host.agendaSet(a && a.items),
       profile: (a) => host.profile(a || {}),
       leave: () => { stopAll(); return host.leave(); },
+      // gifos.tv: list the hosted room this seat hosts, with the Core's one listing order (js/meet-tvair.js list; the
+      // Publish dialog uses the same). thumbnail 'auto' (default): a still of this seat's own picture, made and checked
+      // by this host (a seat with no screen: the Node media plane); 'none': the standard picture.
+      'tv.list': (a) => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.list !== 'function') return fail('This site has no TV directory.');
+        a = a || {};
+        return A.list({ title: a.title, desc: a.desc, cat: a.category || a.cat, tags: a.tags, lang: a.lang, tip: a.tip, pw: a.pw, thumb: a.thumbnail === 'none' ? 'none' : 'auto' })
+          .then((r) => (r.ok ? ok({ url: r.url, delisted: r.delisted, thumb: r.thumb, thumbNote: r.thumbNote, unchanged: !!r.unchanged }) : fail(r.error)));
+      },
+      'tv.unlist': () => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.unlist !== 'function') return fail('This site has no TV directory.');
+        return A.unlist().then((r) => (r.ok ? ok() : fail(r.error)));
+      },
+      'tv.state': () => (GifOS.tvAir && GifOS.tvAir.state ? ok(GifOS.tvAir.state()) : fail('This site has no TV directory.')),
       'audio.out.open': audioOutOpen,
       'audio.out.write': audioOutWrite,
       'audio.out.clear': (a) => { if (!portOf(a, 'audio.out')) return fail('That audio port is closed.'); voiceStop('cleared'); return ok(); },
@@ -577,7 +650,7 @@
       profile: (p) => call('profile', p),
       leave: () => call('leave'),
       audio: {
-        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm) => call('audio.out.write', { port: port, pcm: pcm }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
+        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm, w) => call('audio.out.write', { port: port, pcm: pcm, text: (w && w.text) || '' }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
         in: { open: (o) => call('audio.in.open', o), close: (port) => call('audio.in.close', { port: port }) },
       },
       video: {
@@ -610,6 +683,9 @@
         reply({ id: d.id, result: { ok: true, version: VERSION } });
         return;
       }
+      // gifos.tv listing orders publish to a public directory in the host's name: never from another window (a page that
+      // frames or opened this one); a seat lists through its own transport (the SDK, a camera's core)
+      if (/^tv\.(list|unlist)$/.test(String(d.call || ''))) { reply({ id: d.id, result: { ok: false, error: 'gifos.tv listing is not offered to other windows.' } }); return; }
       agent.api.call(String(d.call || ''), d.args || {}).then((result) => {
         if (result && result.track) delete result.track;   // a live track cannot cross windows
         reply({ id: d.id, result: result });

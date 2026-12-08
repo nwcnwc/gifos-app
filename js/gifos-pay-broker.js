@@ -1,5 +1,6 @@
 /*
  * gifos-pay-broker.js — the OS side of gifos.charge(): verify, ask, move, record.
+ * Layer: Core (files.json "pay").
  *
  * The app asks, the OS asks the human, the OS moves the money
  * (docs/payments.md). This file is the trusted middle: it runs ONLY on the OS
@@ -1382,6 +1383,8 @@
     const e = new Error(rail.appPayText()); e.storeRail = 'appPay'; throw e;
   }
   async function charge(manifest, appBytes, req, appName) {
+    // No money moves over Remote Control (js/remotectl/aware.js refuse): the person pays at the device in their hand.
+    if (!!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay'))) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     try {
       if (GifOS.storeRail && GifOS.storeRail.present()) return await chargeInApp();
       return await chargeImpl(manifest, appBytes, req, appName);

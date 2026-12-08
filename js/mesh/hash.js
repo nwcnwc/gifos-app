@@ -7,6 +7,7 @@
  * (a cell key or a tick, always below 2^53) goes in as its low word, then its
  * high word. A negative number gives the words of its 64-bit two's complement,
  * the same words a C++ (uint64_t) cast of a negative long long gives.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
