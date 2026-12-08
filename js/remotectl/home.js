@@ -341,6 +341,7 @@
   // ignored, except a new proof (the phone back on a new channel proves itself again).
   function sendTo(pid, m) { return R && pid ? R.send(pid, m) : false; }
   function send(m) { return sendTo(peerId, m); }
+  var counts = {};   // input verdicts (debug read)
   var chal = new Map();    // pid -> this session's challenge for that seat (one each, used once)
   function onFrame(pid, m) {
     if (!m || typeof m.t !== 'string' || !pid) return;
@@ -379,7 +380,8 @@
     var v = recv.accept(m);
     // an aimed touch that arrives before the phone can have seen the screen that replaced the one it aimed at: stale
     if (v.verdict === 'apply' && /^(tap|press|scroll)$|^drag$/.test(v.m.t) && (v.m.t !== 'drag' || v.m.ph === 'start') && Date.now() - bumpAt < T().RC_SETTLE_MS) v = { verdict: 'stale', m: v.m };
-    if (v.verdict === 'apply') { try { apply(v.m); } catch (e) {} send({ t: 'ack', seq: v.m.seq }); }
+    counts[v.verdict] = (counts[v.verdict] || 0) + 1;
+    if (v.verdict === 'apply') { try { apply(v.m); } catch (e) { counts.err = String(e && e.message || e).slice(0, 120); } send({ t: 'ack', seq: v.m.seq }); }
     else if (v.verdict === 'stale') send({ t: 'stale', seq: v.m.seq, epoch: epoch });
   }
   function startSession(g, pid, m) {
@@ -518,6 +520,6 @@
     refused: function (what) { send({ t: 'refused', what: what }); logNote('page', 'refused: ' + what); },
     boot: boot, attach: attach,
     // test reads (this page's own state only)
-    debug: function () { return { armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn }; },
+    debug: function () { return { counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
