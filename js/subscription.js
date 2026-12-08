@@ -44,6 +44,18 @@
   function say(text) { var s = $('say'); s.textContent = text || ''; s.hidden = !text; }
   var clock = function (sec) { try { return i18n.fmt.time(new Date(sec * 1000), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   var day = function (sec) { try { return i18n.fmt.date(new Date(sec * 1000)); } catch (e) { return ''; } };
+  // An end: the time of day when it is today, else the date and the time.
+  var sameDay = function (sec) { return new Date(sec * 1000).toDateString() === new Date().toDateString(); };
+  var endAt = function (sec) { return sameDay(sec) ? clock(sec) : day(sec) + ' ' + clock(sec); };
+  // Line items, read as line items: `part` is given when every item it names is given at least as much by `g`.
+  var givesAll = function (g, part) {
+    var x = g && SUB.grantsOk(g);
+    return !!x && Object.keys(part || {}).every(function (k) { return typeof part[k] === 'number' ? (x[k] | 0) >= part[k] : x[k] === part[k]; });
+  };
+  // A credential sizes rooms when its line items give a room something beyond the defaults (else it is an add-on).
+  var sizesRooms = function (g) { var x = g && SUB.grantsOk(g); return !!x && !SUB.covers(SUB.DEFAULTS, x); };
+  // What a credential's line items give, in words (the labels every card reads, SUB.grantLabels).
+  var grantWords = function (g) { var x = g && SUB.grantsOk(g); return x ? SUB.grantLabels(x, SUB.GRANT_APPS[0].id).map(function (l) { return t('grant.' + l.label, { n: l.n }); }).join(' · ') : ''; };
 
   // The order of the rows: smallest to largest, then the add-ons. Each row: its id, the catalog row it reads, how it is
   // bought, and the line items it grants (Free: the defaults everyone has).
@@ -159,20 +171,31 @@
       var from = subTier ? { tier: subTier, period: c.sub.period || 'monthly' } : null;
       // A cancelled plan is not replaced: a new plan is simply bought (it runs out by itself).
       var replaceable = !!(from && c.sub.status !== 'cancelled');
-      // A live pass: the four-hour pass (plan unlimited), or a pass minted with a plan's line items.
-      var pass = c.now && c.now.why === 'pass' ? c.now : null;
-      // Its row: the four-hour pass when it is that preset (its line items AND its length), else the plan it names when
-      // it carries exactly that plan's line items (the name is only the row to show; the line items decide), else the
-      // pass row (any other mix).
+      // A live pass that sizes rooms is the plan in use; one whose line items give a room nothing beyond the defaults (a
+      // hosted bot pass) is an add-on, shown with the add-ons below.
+      var pass = c.now && c.now.why === 'pass' && sizesRooms(c.now.passGrants) ? c.now : null;
+      // Its row: the four-hour pass when it is that preset (its line items AND its length), else the plan whose line items
+      // it carries exactly (the name is only the row to show; the line items decide), else a generic pass ('anyPass':
+      // named "Pass", with what its line items give).
       var same = function (a, b) { return !!a && !!b && SUB.covers(a, b) && SUB.covers(b, a); };
       var p4 = SUB.PASS_PRESETS.pass4h;
       var fourHour = !!pass && same(pass.passGrants, p4.grants) && pass.passLen === p4.seconds();
-      var passRow = pass ? (!fourHour && SUB.TIERS[pass.tier] && same(pass.passGrants, grantsOf(pass.tier)) ? pass.tier : 'pass') : null;
+      var planOf = pass && !fourHour ? Object.keys(SUB.TIERS).filter(function (id) { return same(pass.passGrants, grantsOf(id)); })[0] : null;
+      var passRow = pass ? (fourHour ? 'pass' : planOf || 'anyPass') : null;
       // What the held plans give (the four-hour pass is never replaced, so not here).
       // What is held, as signed line items (the subscription's license, the live pass): what "included" reads.
       var heldGrants = [c.sub && c.sub.grants, pass && pass.passGrants].filter(Boolean);
       // The "Your plan" card: the plan's name, what it gives, and when it renews or ends. With nothing held it is one
       // line (you have Free) and the plans follow at once.
+      var nowS = Math.floor(Date.now() / 1000);
+      // Every credential held here as {grants, until}: the plan's license and every pass not yet over (in use or kept).
+      var creds = [].concat(c.sub ? [{ grants: c.sub.grants, until: c.sub.renews || c.sub.until }] : [],
+        (c.passes || []).concat(c.kept || []).filter(function (p) { return p.never || p.end > nowS; }).map(function (p) { return { grants: p.grants, until: p.never ? Infinity : p.end }; }));
+      // An add-on is held when a credential's line items give all of its own; until: the latest end among them.
+      var addonHeld = function (r) {
+        var by = creds.filter(function (x) { return givesAll(x.grants, r.row.grants); });
+        return by.length ? { until: Math.max.apply(null, by.map(function (x) { return x.until || 0; })) } : null;
+      };
       var held = $('held');
       held.textContent = '';
       var parts = [];
@@ -181,11 +204,16 @@
           : c.sub.renews ? t('ypRenews', { until: day(c.sub.renews) }) : t('ypUntil', { until: day(c.sub.until) }));
       }
       if (passRow) {
-        parts.push(passRow === 'pass'
-          ? (isFinite(pass.until) ? t('heldPass', { until: clock(pass.until) }) : t('heldPassNever'))
-          : (isFinite(pass.until) ? t('ypUntil', { until: day(pass.until) }) : t('heldPassNever')));
+        parts.push(!isFinite(pass.until) ? t('heldPassNever')
+          : passRow === 'pass' ? (sameDay(pass.until) ? t('heldPass', { until: clock(pass.until) }) : t('heldPassDay', { until: endAt(pass.until) }))
+          : passRow === 'anyPass' ? t('heldAnyPass', { until: endAt(pass.until) })
+          : t('ypUntil', { until: day(pass.until) }));
       }
       if (!parts.length) parts.push(t('heldNone'));
+      rows().forEach(function (r) {
+        var ah = r.kind === 'addon' ? addonHeld(r) : null;
+        if (ah) parts.push(isFinite(ah.until) ? t('heldAddonLine', { name: t(r.id + '.name'), until: day(ah.until) }) : t('heldAddonLineNever', { name: t(r.id + '.name') }));
+      });
       held.textContent = parts.join(' ');
       var anyHeld = !!(subTier || passRow);
       var names = [subTier, passRow !== subTier ? passRow : null].filter(Boolean);
@@ -194,10 +222,9 @@
       var ypName = $('yp-name');
       if (ypName) { ypName.textContent = names.map(function (id) { return t(id + '.name'); }).join(' + '); ypName.hidden = !anyHeld; }
       var ypWhat = $('yp-what');
-      if (ypWhat) { ypWhat.textContent = anyHeld ? t(names[0] + '.desc') + (names[0] === 'free' ? ' ' + t('free.desc2') : '') : ''; ypWhat.hidden = !anyHeld; }
+      if (ypWhat) { ypWhat.textContent = !anyHeld ? '' : names[0] === 'anyPass' ? grantWords(pass.passGrants) : t(names[0] + '.desc') + (names[0] === 'free' ? ' ' + t('free.desc2') : ''); ypWhat.hidden = !anyHeld; }
       show('yp-kicker', anyHeld);
       show('held-get-line', !anyHeld);
-      var nowS = Math.floor(Date.now() / 1000);
 
       // Three groups, by line items: plans for one meeting at a time (cards), plans for many meetings at once, add-ons.
       var host = $('plans');
@@ -216,15 +243,17 @@
       };
       rows().forEach(function (r) {
         var list = lists[groupOf(r)];
-        var isHeld = r.id === subTier || r.id === passRow || (r.id === 'free' && !subTier && !passRow);
+        var hasAddon = r.kind === 'addon' ? addonHeld(r) : null;
+        var isHeld = r.id === subTier || r.id === passRow || (r.id === 'free' && !subTier && !passRow) || !!hasAddon;
         var li = el('li', 'plan' + (isHeld ? ' held' : '') + (r.kind === 'addon' ? ' addon' : ''));
         li.dataset.plan = r.id;
         if (isHeld) li.setAttribute('aria-current', 'true');
         var what = el('div', 'what');
         var h = el('h2', null, t(r.id + '.name'));
-        if (isHeld) h.appendChild(el('span', 'badge', r.id === passRow && r.id === 'pass' ? t('onNow') : t('current')));
-        if (r.kind === 'addon' && r.row.soon) h.appendChild(el('span', 'badge soon', t('soon')));
+        if (isHeld) h.appendChild(el('span', 'badge', hasAddon ? t('heldAddon') : r.id === passRow && r.id === 'pass' ? t('onNow') : t('current')));
+        if (r.kind === 'addon' && r.row.soon && !hasAddon) h.appendChild(el('span', 'badge soon', t('soon')));
         what.appendChild(h);
+        if (hasAddon) what.appendChild(el('p', 'until', isFinite(hasAddon.until) ? t('addonUntil', { until: day(hasAddon.until) }) : t('heldAddon')));
         // Free keeps its two approved paragraphs; a plan card builds on the one below it (cumBlock); the rest keep their tagline.
         var cum = r.id === 'free' || !r.grants ? null : cumBlock(r);
         if (!cum || r.kind === 'addon') what.appendChild(el('p', 'quiet', t(r.id + '.desc')));

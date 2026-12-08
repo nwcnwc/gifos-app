@@ -928,18 +928,20 @@
   // A pass ticket as a meeting right: the shape the door, the room's plan and
   // the TURN Worker read from a ticket. subId (the pass key's record) keys
   // the TURN Worker's per-customer count: stacked passes count as one.
-  const passTicketAsTicket = (o) => ({ tier: o.plan, grants: o.grants, buyerKey: o.buyerKey, subId: o.subId, meeting: o.meeting, gen: o.gen, exp: o.exp, pass: true, pid: o.pid || null });
+  const passTicketAsTicket = (o) => ({ tier: o.plan, grants: o.grants, buyerKey: o.buyerKey, subId: o.subId, meeting: o.meeting, gen: o.gen, exp: o.exp, pass: true, pid: o.pid || null, cred: o.pid || o.subId });
   const isPassTicket = (r) => { if (!r || typeof r.ticketJson !== 'string') return false; try { return JSON.parse(r.ticketJson).kind === PASS_TICKET_KIND; } catch (e) { return false; } };
   // A meeting right carried where a ticket rides (room order, door answer,
   // TURN ask, capture): a subscription's ticket for this meeting, or a pass's
   // meeting ticket for it, each with the line items it grants (grants). A
   // bare pass is NOT one: it names no meeting.
+  // cred: the id of the credential the right stands for (a subscription's id, a pass's own id): what a per-credential
+  // count (the hosted bot's box order, cap and hours) is keyed by, whatever kind of credential it is.
   // -> ticket-shaped or null.
   async function meetingRight(r, verify, nowS, meeting) {
     if (!r || typeof r !== 'object' || typeof r.passJson === 'string') return null;
     if (isPassTicket(r)) { const o = await verifyPassTicket(r, verify, nowS, meeting); return o ? passTicketAsTicket(o) : null; }
     const t = await verifyTicket(r, verify, nowS, meeting);
-    return t ? Object.assign({}, t, { grants: grantsOk(t.grants) }) : null;
+    return t ? Object.assign({}, t, { grants: grantsOk(t.grants), cred: t.subId }) : null;
   }
   // REVOKED PASSES: revokedSet(text) -> a Set of pass ids from the secret's
   // text (commas or spaces between ids; anything else is ignored).

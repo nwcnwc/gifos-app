@@ -257,5 +257,12 @@
   "subscription.arNone": "此浏览器没有通过 PayPal 续订的方案，这里没有可关闭的内容。",
   "subscription.arAlready": "自动续订已关闭。您的方案可用到 {until}。",
   "subscription.arStore": "此方案是在 GifOS Meet 应用中购买的：请在手机的订阅设置中关闭自动续订。",
-  "subscription.arBack": "返回方案"
+  "subscription.arBack": "返回方案",
+  "subscription.anyPass.name": "通行证",
+  "subscription.heldAnyPass": "通行证有效至 {until}。",
+  "subscription.heldPassDay": "四小时通行证有效至 {until}。",
+  "subscription.heldAddon": "已拥有",
+  "subscription.addonUntil": "有效至 {until}",
+  "subscription.heldAddonLine": "附加项「{name}」：有效至 {until}。",
+  "subscription.heldAddonLineNever": "附加项「{name}」：已拥有。"
 }
