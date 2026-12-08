@@ -13931,7 +13931,8 @@
           canSponsor: (pid) => { for (const [r, q] of peers) if (r !== pid && r !== myId && q.connected && q.dc && q.dc.readyState === 'open') return true; return false; },
           natMine: natWord, natOf: (pid) => natOf.get(pid),
           // FHOP.8 door-call / FHOP.9 carrier score (env.js fhDoorCall): my connected peers, the words their beats carry, my pc's own readings
-          conns: () => myConns(), myTag: () => netTagNow, tagOf: (pid) => netTagOf.get(pid) || '', ftags: (pid) => ftagsOf.get(pid) || [],
+          conns: () => myConns(), pcOn: (pid) => { const q = peers.get(pid); return !!(q && q.connected); },   // L7.11.1: the pc's own word, no report filter
+          myTag: () => netTagNow, tagOf: (pid) => netTagOf.get(pid) || '', ftags: (pid) => ftagsOf.get(pid) || [],
           score: (pid) => carrierScore(pid), knockNat: () => -1,
           doorSend: (pid, kind, knocker) => { const q = peers.get(pid); if (q && q.dc && q.dc.readyState === 'open') dcSend(q, { k: 'dcall', n: kind, j: knocker }); },
           doorWordSend: (pid) => { relaySendSealed(pid, 'name', { k: 'name', n: '', dc: 1 }); },   // the door word: one more name frame, so a page that does not know the word drops it and loses nothing

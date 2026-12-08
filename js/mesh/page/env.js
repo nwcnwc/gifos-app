@@ -31,7 +31,7 @@
  *   fabricLieFor         A1     no lie (null)
  *   fabricLinkOpen       A2     my end reads OPEN
  *   fabricOpenPeers      A2     the seats on my open links
- *   fabricPcLate         A1     L7.11.1: my dc to x reads open and my pc to it is not `connected` (o.fhop.conns(), the page's own p.connected)
+ *   fabricPcLate         A1     L7.11.1: my dc to x reads open and my pc to it is not `connected` (o.fhop.pcOn(pid), the page's own p.connected)
  *   fabricLinkState      A2     my end's view
  *   fabricMyDoors        A2     my door count
  *   fabricMyKnocks       A2     my knock count
@@ -345,7 +345,7 @@
       return !fhopM.fhNatMeet(mine, n);
     }
     // C++: mesh_fhop.inc:fabricPcLate   (L7.11.1: the dc reads open, the pc `disconnected`: a late keeper is handed no knocker)
-    function fabricPcLate(a, x) { if (!fh || !fh.conns || a !== me || x < 0 || x === me) return false; if (F.fabricLinkState(a, x) !== LS_OPEN) return false; const p = ID.pid(x); return !!p && !fh.conns().includes(p); }
+    function fabricPcLate(a, x) { if (!fh || !fh.pcOn || a !== me || x < 0 || x === me) return false; if (F.fabricLinkState(a, x) !== LS_OPEN) return false; const p = ID.pid(x); return !!p && !fh.pcOn(p); }
     // C++: mesh_fhop.inc:fhopFriendFor
     function fhopFriendFor(a, x) { if (!fh || a !== me || x < 0) return false; const p = ID.pid(x); return !!p && !!fh.friendFor(p); }
     // FHOP.8 door-call (C++: mesh_fhop.inc fhDoorCall, fhDoorDue; the law text: docs/healing-laws.md). The page face (o.fhop)
