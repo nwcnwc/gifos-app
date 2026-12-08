@@ -23,7 +23,8 @@
  *
  * WHAT THE HOST SUPPLIES (js/core/platform.json "platform"): what a browser gives a page and Node has too (timers,
  * console, crypto, fetch, WebSocket, TextEncoder/TextDecoder, URL, performance, atob/btoa, Blob, AbortController, events
- * on the global), plus a `location` parsed from opts.url, a `navigator`, and Map-backed `localStorage`/`sessionStorage`.
+ * on the global), plus a `location` parsed from opts.url, a `navigator` whose onLine follows the device's network (with
+ * the offline and online events: THE DEVICE'S NETWORK below), and Map-backed `localStorage`/`sessionStorage`.
  * A platform name Node does not have (Audio, Worker, MediaMetadata, ...) reads as undefined, as in a browser without
  * that feature; the page has a path for each (a Worker clock falls back to setInterval, for one).
  *
@@ -437,6 +438,25 @@ function participant(opts) {
 
   const subtle = nodeCrypto.webcrypto.subtle;
 
+  // THE DEVICE'S NETWORK (navigator.onLine, the offline and online events). A browser tells the page when its device's
+  // network goes away and when it comes back, and the Core rides that edge: the net-dark clock starts and the mesh holds
+  // still (silence in the dark is the seat's own, never evidence about the room), and at the return the door is read
+  // again, the links are probed and rebuilt, the relay socket reconnects at once and the direct paths are tried again.
+  // This host reads the same fact from the OS: the device is online while an interface other than loopback is up,
+  // running and addressed (os.networkInterfaces lists only those). It looks every NET_LOOK_MS and, on a change, sets
+  // navigator.onLine and fires the event on the participant's global, as a browser does.
+  const netUp = () => {
+    try { return Object.values(require('os').networkInterfaces()).some((list) => (list || []).some((a) => !a.internal)); } catch (e) { return netOnline; }
+  };
+  let netOnline = true;
+  netOnline = netUp();
+  const netLook = () => {
+    const up = netUp();
+    if (up === netOnline) return;
+    netOnline = up;
+    bus.dispatchEvent(up ? new Event('online') : new Event('offline'));
+  };
+
   Object.assign(g, {
     console: ['log', 'info', 'warn', 'error', 'debug', 'trace'].reduce((c, k) => { c[k] = (...a) => { if (log) log(k, ...a); }; return c; }, { table() {}, group() {}, groupEnd() {}, groupCollapsed() {}, time() {}, timeEnd() {}, assert() {}, count() {} }),
     setTimeout: setT, setInterval: setI, clearTimeout: clearT, clearInterval: clearT,
@@ -452,7 +472,7 @@ function participant(opts) {
     // A top-level page posts to itself: delivered later, from its own origin.
     postMessage: (data) => setT(() => { const e = new Event('message'); Object.assign(e, { data, origin: location.origin, source: g }); bus.dispatchEvent(e); }),
     location,
-    navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) GifOS-Core/1 Node/' + process.versions.node, vendor: '', onLine: true,
+    navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) GifOS-Core/1 Node/' + process.versions.node, vendor: '', get onLine() { return netOnline; },
       hardwareConcurrency: require('os').cpus().length, language: 'en-US', languages: ['en-US'], platform: 'Linux' },
     localStorage: makeStorage(opts.storage), sessionStorage: makeStorage(opts.session),
     WEBKIT_ENGINE: false,
@@ -789,6 +809,7 @@ function participant(opts) {
     plane = GifOS.planeNode.install(meeting.media, meeting.core);
   }
   GifOS.core.meeting = meeting;
+  setI(netLook, GifOS.timings.NET_LOOK_MS);   // THE DEVICE'S NETWORK (above): looked at for as long as the participant runs
   let ran = false;
   try { ran = meeting.run(); } catch (e) { fail('run', e); }
 
