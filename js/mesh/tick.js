@@ -228,15 +228,15 @@
 
     // C++: mesh_seat.inc:Seat::tickSection1
     // tick steps of a Section-1 seat (this.coord.pc==0)
-    // C++: mesh_seat.inc:Seat::l8514Tick  (L8.54.14 a verdict is asked again by the seat that holds it: HELLO one named greeter not
-    // in my view, longest-ago first, REDIAL_GAP after the founding, doubling to REDIAL_MAX, for RELAY_TTL; an answer is hearing (L17))
+    // C++: mesh_seat.inc:Seat::l8514Tick  (L8.54.14 a verdict is asked again by the seat that holds it: HELLO one named greeter my own channel
+    // does not reach, longest-ago first, REDIAL_GAP after the founding, doubling to REDIAL_MAX, for RELAY_TTL; an answer is hearing (L17))
     l8514Tick() {
       if (this.dvSince < 0 || !this.w.lv.ISLAND_MODE || !this.f.fabricDoors() || this.state !== 3 || !this.hasCoord || this.coord.pc !== 0) return;
       if (this.TICK - this.dvSince > K.RELAY_TTL) { this.dvSince = -1; this.dvSet.clear(); return; }
       if (this.TICK < this.dvAt) return;
       let best = -1, bestAt = 0, bestK = 0;
       for (const g of this.lastGreeters) {
-        if (g < 0 || g === this.id || !this.dvSet.has(g) || this.e3Known(g) || !this.f.fabricDoorVerdict(this.id, g)) continue;
+        if (g < 0 || g === this.id || !this.dvSet.has(g) || this.f.fabricLinkOpen(this.id, g) || !(this.dvKind || this.f.fabricDoorVerdict(this.id, g))) continue;   // my own channel to it is not open (my view may name it second-hand while I am still apart)
         const a = this.l849At.get(g); const at = a === undefined ? -1 : a;
         const k = g > this.id ? g - this.id : g - this.id + 2147483648;
         if (best < 0 || at < bestAt || (at === bestAt && k < bestK)) { best = g; bestAt = at; bestK = k; }
@@ -247,6 +247,9 @@
       this.l849At.set(best, this.TICK); this.trace('L8.54.14-REDIAL', this.id, this.coord, 'to=%d gap=%d', best, this.dvGap);
       this.l849Pick = best; const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(best, h);
     },
+    // C++: mesh_seat.inc:Seat::l8514Kind  ((6) a seat that founded while its kind read blocked, whose probe now reads it not blocked,
+    // asks that founding's greeters again from this tick)
+    l8514Kind() { if (this.dvSince < 0 || !this.dvBlk || this.TICK - this.dvSince > K.RELAY_TTL || this.nat === E.NAT_BLOCKED) return; this.dvKind = true; this.dvGap = 0; this.dvAt = this.TICK; this.trace('L8.54.14-KIND', this.id, this.hasCoord ? this.coord : null, 'named=%zu', this.dvSet.size); },
     // C++: mesh_seat.inc:Seat::e3Known  (E3.R / E3.A: a registration lives with its socket; the audit knock runs only while
     // a merge law wants a listing: a stranger on my last list, a Section-1 mate gone by a death verdict, a stranger's dial at
     // my door socket, or E3-SELF's silent rook while my list names others)

@@ -314,6 +314,8 @@
     ["dvGap", "i32"],   // int = 0  (line 1206)
     ["dvSet", "<i32>"],   // OSet<int>  (line 1206)
     ["dvHeld", "bool"],   // bool = false  (line 1206)
+    ["dvBlk", "bool"],   // bool = false  (line 1206)
+    ["dvKind", "bool"],   // bool = false  (line 1206)
     ["e3AskAt", "i32"],   // int = -1000000  (line 1207)
     ["e3Work", "bool"],   // bool = false  (line 1208)
     ["myKey", "u32"],   // uint32_t = 0  (line 1209)
@@ -1126,6 +1128,8 @@
     dvAt: -1,
     dvGap: 0,
     dvHeld: false,
+    dvBlk: false,
+    dvKind: false,
     e3AskAt: -1000000,
     e3Work: false,
     myKey: 0,
