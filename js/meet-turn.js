@@ -1585,7 +1585,7 @@
       // the outage (no close, no reopen, no relayBack), so nothing else would say it answers again: the list is read again
       // after a handshake's resend. Every other refusal is the service's (or names it) and waits TURN_RETRY, doubling.
       const w = why === 'no-doors' ? RESEND_MS : T.waitSpan(sub.w, sub.sees, RETRY_MS);
-      const at = now + w + (sub.asker === 'joiner' ? waitJit(now, w) : 0);
+      const at = now + w - (sub.asker === 'joiner' && why !== 'no-doors' ? waitJit(now, RETRY_MS) : 0);   // SUB.2.5 (3) / SUB.2.5.1: a newcomer's wait is shorter by up to a quarter of TURN_RETRY (never longer than TURN.10's)
       sub.ans = true; sub.lookAt = now + RETRY_MS;   // SUB.2.5.1: a held newcomer's first look at the door list is one TURN_RETRY on
       subIdle(now, { refused: why, retryAt: at }, at);
     }
