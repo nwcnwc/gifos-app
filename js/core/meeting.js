@@ -22598,7 +22598,9 @@
       const android = /Android/i.test(nav.userAgent || '') || !!(nav.userAgentData && nav.userAgentData.platform === 'Android');
       return android && MP.mobileDevice(nav);
     }
-    const CC_ON_PHONE = ccOnAndroid(navigator);
+    // The GifOS Meet phone apps (user agent GifOSMeet/<version>, iPhone too) caption with the on-device model as well:
+    // in the apps a voice is never sent to a server for captions.
+    const CC_ON_PHONE = ccOnAndroid(navigator) || /\bGifOSMeet\//.test(navigator.userAgent || '');
     const ccLocal = { eng: null, opening: null, lang: '', state: '', loaded: 0, total: 0, cached: false, err: '', step: -1, said: '' };
     let ccLocalWhyV = null;
     // '' when this phone can run the model, else why not (the module's answer,
