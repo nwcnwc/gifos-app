@@ -2289,8 +2289,7 @@
     // UA (meet.js --profile phone does), and WebKit keeps navigator.vendor
     // 'Apple Computer, Inc.' under any UA. Chromium says 'Google Inc.',
     // Firefox ''. The UA test is the fallback for an engine that hides it.
-    // localStorage gifos_wk_tile=off bypasses the WebKit tile path (a bisect switch for the harness).
-    const WEBKIT_TILE = WEBKIT_ENGINE && (() => { try { return localStorage.getItem('gifos_wk_tile') !== 'off'; } catch (e) { return true; } })();
+    const WEBKIT_TILE = WEBKIT_ENGINE;   // every WebKit seat plays remote video through the tile path (no off switch: no-off-paths)
     const WK_TILE_HOLD = GifOS.timings.WK_TILE_HOLD;    // ms the sender keeps the camera parked for a held re-seat
     const WK_TILE_BIND_AT = GifOS.timings.WK_TILE_BIND_AT; // ms into the hold when the tile is bound (frames have stopped by then)
     // A COPY THAT COMES BACK LANDS IN THE STREAM IT LEFT. A sender keeps one stream id per copy for the life of the page
@@ -3195,10 +3194,12 @@
     function adoptClaim(rk, neu, old) {
       neu.el = old.el;
     }
-    // Picture read for the choice. w is the element's videoWidth, or 0. frames is the playback count, or the videoWidth fallback the choice used.
-    function picRead(claim) {
-      const el = claim && claim.el;
-      return { w: (el && el.videoWidth) || 0, frames: (el && el.getVideoPlaybackQuality) ? el.getVideoPlaybackQuality().totalVideoFrames : (el && el.videoWidth > 0 ? 1 : 0) };
+    // Picture read: what an element shows, for the core (a claim's element, or the element itself). The core asks here and
+    // never reads an element's picture facts itself (layer-rule R3): w / h are the element's videoWidth / videoHeight, or
+    // 0. frames is the playback count, or the videoWidth fallback the choice used.
+    function picRead(x) {
+      const el = x && x.el !== undefined ? x.el : x;
+      return { w: (el && el.videoWidth) || 0, h: (el && el.videoHeight) || 0, frames: (el && el.getVideoPlaybackQuality) ? el.getVideoPlaybackQuality().totalVideoFrames : (el && el.videoWidth > 0 ? 1 : 0) };
     }
     // A DECODER THAT SHOWS NO PICTURE WHILE ITS FEED FLOWS IS RESTARTED
     // THROUGH THE SENDER. WebKit starts a newly bound stream <video> only
@@ -9793,7 +9794,7 @@
       (0, /*()*/__V.showRecOptions)();
     };
     let callStateBox = '';
-    yield 3047; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
+    yield 3048; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
     // NO CAMERA IS NOT NO MICROPHONE. A combined camera+mic ask rejects as a
     // whole when the camera is missing, disabled by policy or held by another
     // app (NotFoundError / NotReadableError / OverconstrainedError), and the
@@ -10143,7 +10144,7 @@
       try { const sb = document.getElementById('spkbtn'); if (sb) sb.setAttribute('aria-expanded', 'false'); } catch (e) {}
       if (refocus && from) { try { from.focus(); } catch (e) {} }
     }
-    yield 3069;
+    yield 3070;
     { const sb = document.getElementById('spkbtn'); if (sb) sb.onclick = () => { if (micChooserOpen()) closeMicChooser(true); else openSpkChooser(); }; }
     function openSpkChooser() {
       const el = document.getElementById('micchooser'), sb = document.getElementById('spkbtn');
@@ -10557,7 +10558,7 @@
       if (b.getAttribute('aria-disabled') === 'true') return false;
       return b.classList.contains('inmore') || getComputedStyle(b).display !== 'none';
     }
-    yield 3105;
+    yield 3106;
     function openKeys() {
       const rows = [];
       // A grayed slot is shown but not usable, so its key is not listed.
@@ -10585,7 +10586,7 @@
       __V.keysModal.style.display = 'flex';
       queueMicrotask(__V.syncModalFocus);
     }
-    yield 3449;
+    yield 3452;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
@@ -10615,7 +10616,7 @@
       { const tr = prodPack && prodPack.stream && prodPack.stream.getAudioTracks ? prodPack.stream.getAudioTracks()[0] : null; if (tr) out.push({ path: 'send', who: 'prod', track: tr, g: 1 }); }   // my row's product, as it leaves
       return out;
     }
-    yield 3524;
+    yield 3527;
     // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, here on the device; nothing leaves.
     // -> { score: the share of a small grey frame that changed since the last look (0..1), lum: how bright it is (0..1),
     //      acc: the device's acceleration with gravity in m/s² (null with no sensor) } or null with no live camera.
