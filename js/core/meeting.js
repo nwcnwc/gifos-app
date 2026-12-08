@@ -15409,8 +15409,11 @@
       // link people actually share. Which build you are on is shown in the page
       // itself (js/build-badge.js), where that fact belongs.
       // An embed keeps its own address: /cast/.. framed is refused, so a reload must land on /embed again.
-      const canonical = EMBED ? location.pathname + location.search + location.hash : pretty ? prettyPath + prettyQs
-        : MEET_PATH + '#' + roomHashOf(custom);
+      // The app surface's meeting (#app=<fileId>&room=, run.html) keeps its app key and its own page, so a reload comes
+      // back to the app with the Stage over it (the meeting page's /meet form would open the Rows instead).
+      const appEntry = STAGE_CAM_ONLY ? (params.get('app') || '') : '';
+      const canonical = EMBED ? location.pathname + location.search + location.hash : (pretty && !appEntry) ? prettyPath + prettyQs
+        : MEET_PATH + '#' + roomHashOf(custom) + (appEntry ? '&app=' + encodeURIComponent(appEntry) : '');
       // A srcdoc session cannot always retarget its address. The mesh does
       // not depend on that; a thrown replaceState must not skip the knock.
       rejoinHref = canonical;

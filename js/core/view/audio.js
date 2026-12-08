@@ -227,13 +227,34 @@
     // ---- leaving, refusals: what a person here reads -------------------------------------------------------------
     fn('showLeftDialog', function () { $('left-modal').style.display = 'flex'; });
     function notice(title, text, full) {
+      var pf = $('anote-pw'); if (pf) pf.hidden = true;
       $('anote-title').textContent = title; $('anote-text').textContent = text;
       $('anote-full').hidden = !full; $('anote').style.display = 'flex';
     }
     // a locked room, a closed door, a refusal: the full meeting page carries the password prompt and the door's words
+    // a locked room: its password, typed here (the core joins with it; a wrong one brings this card back)
     fn('showPwModal', function (locked) {
-      if (locked) notice(T('pwTitleLocked', 'This room is locked'), T('audioPwFull', 'Enter its password on the full meeting page.'), true);
+      if (!locked) return;
+      notice(T('pwTitleLocked', 'This room is locked'), T('audioPwAsk', 'Enter the room password to join.'), false);
+      var box = $('anote').querySelector('.name-box'), f = $('anote-pw');
+      if (!f) {
+        f = document.createElement('form'); f.id = 'anote-pw'; f.className = 'appear-actions';
+        var i = document.createElement('input'); i.id = 'anote-pwin'; i.type = 'password'; i.autocomplete = 'off'; i.setAttribute('aria-label', T('pwLabel', 'Room password'));
+        var b = document.createElement('button'); b.type = 'submit'; b.textContent = T('pwJoin', 'Join');
+        f.append(i, b);
+        box.insertBefore(f, box.querySelector('.appear-actions'));
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var pw = i.value.trim();
+          if (!pw) return;
+          i.value = ''; $('anote').style.display = 'none';
+          C.joinWithPw(pw);
+        };
+      }
+      f.hidden = false;
+      try { $('anote-pwin').focus(); } catch (e) {}
     });
+    fn('hideJoinPwModal', function () { var f = $('anote-pw'); if (f && !f.hidden) { f.hidden = true; $('anote').style.display = 'none'; } });
     fn('showClosedDialog', function () { notice(T('closedTitle', 'This meeting has ended'), '', false); });
     fn('showLoadRefusal', function (msg) { notice(T('stLoadIncompleteTitle', 'This page did not finish loading'), String(msg || ''), false); });
 
