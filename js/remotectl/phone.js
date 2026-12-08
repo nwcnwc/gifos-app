@@ -184,7 +184,8 @@
     el.addEventListener('pointercancel', up);
     root.addEventListener('resize', function () { if (state === 'on') { var v = vp(); send({ t: 'size', w: v.w, h: v.h }); } });
     // keyboard
-    $('rc-kb').onclick = function () { var bar = $('rc-textbar'); bar.hidden = !bar.hidden; if (!bar.hidden) $('rc-text').focus(); };
+    // the text bar never covers the picture: while it is open the picture and its touch area end above it
+    $('rc-kb').onclick = function () { var bar = $('rc-textbar'); bar.hidden = !bar.hidden; doc.body.classList.toggle('rc-typing', !bar.hidden); if (!bar.hidden) $('rc-text').focus(); };
     $('rc-textbar').onsubmit = function (e) { e.preventDefault(); var i = $('rc-text'); if (i.value) sender.push({ t: 'text', s: i.value.slice(0, GifOS.rcWire.TEXT_MAX) }); i.value = ''; sender.push({ t: 'key', k: 'Enter' }); };
     $('rc-text').addEventListener('keydown', function (e) {
       var i = $('rc-text');
