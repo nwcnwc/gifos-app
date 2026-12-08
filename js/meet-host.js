@@ -1,5 +1,6 @@
 /*
  * meet-host.js — N meeting sessions on one GifOS page.
+ * Layer: Core (files.json "os").
  *
  * A store app cannot hold a meeting: its frame has no WebRTC, no network and
  * no workers. The host page (this origin) already knows how. Each session is
