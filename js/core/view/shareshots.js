@@ -100,7 +100,8 @@
       },
       reset: function () { prev = null; still = 0; since = null; shots = []; times = []; cand = null; refines = 0; },
       // a new sampling baseline (the share's picture now comes by another path); the screenshots already taken still count
-      rebase: function () { prev = null; still = 0; since = null; cand = null; }
+      rebase: function () { prev = null; still = 0; since = null; cand = null; },
+      taken: function () { return shots.length; }
     };
   }
   // b shows the scene with more edge than a where the two differ (the cells that changed: a block the video sharpened, a
@@ -128,6 +129,10 @@
   var src = null, timer = 0, busy = false, seq = 0;
   var cost = { n: 0, ms: 0, max: 0 };   // main-thread time of the samples (what a phone pays), for the trace and tests
   var watch = new Map();   // sid -> { det, track, el, own }
+  // sid -> that share's change finder, kept while the share is out of the list a while (held blurred by this viewer's check, off the Stage
+  // a moment): the pictures it already took still count when it comes back, so a slide is not taken again. Only a transcript turned off
+  // (forget(true)) forgets them.
+  var dets = new Map(), DETS_MAX = 32;
   var shots = [];
   var trace = [];
   function note(k, x) {
@@ -205,6 +210,7 @@
   function forget(all) {
     watch.forEach(function (w) { if (w.own) { try { w.own.srcObject = null; w.own.remove(); } catch (e) {} } });
     watch.clear();
+    if (all) dets.clear();
     if (all && shots.length) {
       shots.forEach(function (s) { try { URL.revokeObjectURL(s.url); } catch (e) {} });
       shots = [];
@@ -228,7 +234,11 @@
       if (!sh || !sh.track || sh.track.readyState === 'ended') continue;
       seen[sh.sid] = 1;
       var w = watch.get(sh.sid);
-      if (!w) { w = { det: detector(), track: sh.track, own: null }; watch.set(sh.sid, w); note('watch', { sid: String(sh.sid).slice(0, 8) }); }
+      if (!w) {
+        var det = dets.get(sh.sid);
+        if (det) det.rebase(); else { det = detector(); dets.set(sh.sid, det); if (dets.size > DETS_MAX) dets.delete(dets.keys().next().value); }
+        w = { det: det, track: sh.track, own: null }; watch.set(sh.sid, w); note('watch', { sid: String(sh.sid).slice(0, 8), again: det.taken() > 0 });
+      }
       if (w.track !== sh.track) { w.track = sh.track; w.det.rebase(); note('track', { sid: String(sh.sid).slice(0, 8) }); }   // the same share by another path: keep its screenshots, sample afresh
       // A screen that has held still for a while is sampled less often (every 2nd, then every 4th second): most of a talk
       // is one slide on screen, and the first sample that sees it move goes back to every second.
