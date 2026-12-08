@@ -1165,7 +1165,8 @@
   // 'rooms' = the Rooms app (rooms.html): the device's room keys and contacts live in this origin's storage, which a
   // sandboxed app never reads.
   // 'monitor' = the Monitor (monitor.html), seeded only where a site's profile names it (GifOS.env.profile.defaultApps.home).
-  const SYSTEM_PAGES = { meet: 'meet.html', video: 'meet.html', broadcast: 'cast.html', store: '/store', rooms: 'rooms.html', monitor: 'monitor.html' };
+  // 'remotectl' = Remote Control (remotectl.html): this computer used from the person's own phone.
+  const SYSTEM_PAGES = { meet: 'meet.html', video: 'meet.html', broadcast: 'cast.html', store: '/store', rooms: 'rooms.html', monitor: 'monitor.html', remotectl: 'remotectl.html' };
   function systemPage(system, dbName) {
     if (typeof system !== 'string' || !Object.prototype.hasOwnProperty.call(SYSTEM_PAGES, system)) return null;
     // The store installs INTO a computer, so it has to land on the one this
