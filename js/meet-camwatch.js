@@ -492,7 +492,7 @@
     function tick() {
       if (host.onTick) { try { host.onTick(); } catch (e) {} }   // the Doorbell's in-room enrolment keeps its own pace
       if (host.camera) { cameraLook(); cameraThumbs(); }
-      if (host.watch) { try { host.park(); } catch (e) {} }
+      if (host.watch) { try { host.park(); } catch (e) {} if (!listening) { try { host.listen(false); } catch (e) {} } }   // tracks that arrived since are held too
     }
 
     function start() {
