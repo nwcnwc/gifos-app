@@ -1262,8 +1262,12 @@
   async function makerCtx(manifest, who) {
     const pay = (manifest && manifest.pay) || {};
     let payTo = null; try { payTo = GifOS.charge.signedPayTo(manifest); } catch (e) { payTo = null; }   // pay.baseAddress (or the older pay.to), signed
-    const keys = [];
-    try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (/^[A-Za-z0-9+/]{43}=$/.test(t)) keys.push(t); } } catch (e) {}
+    if (!makerKeyCache.has(who)) {
+      let k = null;
+      try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (/^[A-Za-z0-9+/]{43}=$/.test(t)) k = t; } } catch (e) {}
+      if (k) makerKeyCache.set(who, k);   // a failed read is asked again next time
+    }
+    const keys = makerKeyCache.has(who) ? [makerKeyCache.get(who)] : [];
     for (const g of Array.isArray(pay.grantKeys) ? pay.grantKeys : []) if (typeof g === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(g)) keys.push(g);
     const leg = usdcLeg();
     const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
@@ -1287,7 +1291,18 @@
   // https://<signer>/gifos-revoked.json = {listJson, sig}, listJson {v:1, kind:'gifos-app-revoked', signer, nonces:[nonceHex(line)...], at},
   // sig by one of the maker's keys over GifOS.appPerm.REVOKED_TAG + listJson. No list (or none that verifies) revokes nothing:
   // the maker's own server, checking proofFor with the same list, is where a revocation is final.
-  const revokedCache = new Map();
+  const revokedCache = new Map(), makerKeyCache = new Map();
+  // dropRevoked(manifest, who, scope): a held line the maker has since revoked (its signed list) is dropped, before any answer
+  async function dropRevoked(manifest, who, scope) {
+    try {
+      const ctx = await makerCtx(manifest, who), pre = PERM + scope + ':';
+      for (const k of store.keys()) {
+        if (k.indexOf(pre) !== 0) continue;
+        const x = store.get(k);
+        if (x && x.line && await ctx.revoked(x.line)) store.del(k);
+      }
+    } catch (e) {}
+  }
   async function makerRevoked(who, keys) {
     const AP = GifOS.appPerm;
     let set = revokedCache.get(who);
@@ -1321,6 +1336,7 @@
     return true;
   }
   async function heldLine(manifest, appBytes, who, word) {
+    await dropRevoked(manifest, who, entScope(who, manifest.appId));
     await retryPending(manifest, who, entScope(who, manifest.appId), word);
     const x = store.get(permKey(entScope(who, manifest.appId), word));
     return x && x.line && x.evidence ? x : null;
@@ -1336,11 +1352,7 @@
     if (!who) throw new Error('this app is not signed by a verified identity');
     const scope = entScope(who, manifest.appId);
     const words = () => store.keys().filter((k) => k.indexOf(PERM + scope + ':') === 0 && !/:pending$/.test(k)).map((k) => k.slice((PERM + scope + ':').length));
-    // a held line the maker has since revoked (its signed list) is dropped when the app next opens its rights
-    try {
-      const ctx = await makerCtx(manifest, who);
-      for (const w of words()) { const x = store.get(permKey(scope, w)); if (x && x.line && await ctx.revoked(x.line)) store.del(permKey(scope, w)); }
-    } catch (e) {}
+    await dropRevoked(manifest, who, scope);   // held or pending lines the maker has revoked go first
     return Object.freeze({
       holderKey: async () => (await holderKeys(scope)).pub,
       hold: (x) => holdLine(manifest, who, x),

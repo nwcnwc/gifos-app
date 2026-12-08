@@ -107,7 +107,7 @@
       const price = typeof ctx.price === 'function' ? ctx.price(n.word) : null;
       if (price == null || !/^[0-9]+$/.test(String(price))) return false;   // an unpriced word is never bought
       const r = await ctx.receipt(ev.tx);
-      if (!r || String(r.status).toLowerCase() !== '0x1' || String(r.transactionHash || ev.tx).toLowerCase() !== String(ev.tx).toLowerCase()) return false;
+      if (!r || String(r.status).toLowerCase() !== '0x1' || String(r.transactionHash).toLowerCase() !== String(ev.tx).toLowerCase()) return false;
       const usdc = String(ctx.usdc).toLowerCase(), nonce = (await nonceHex(line)).toLowerCase();
       // FiatToken's transferWithAuthorization emits AuthorizationUsed(authorizer, nonce) and then, as the token's NEXT log,
       // the Transfer it authorized. Only that paired Transfer counts: one payment proves one line (a second authorization
