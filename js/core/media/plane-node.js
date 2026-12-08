@@ -1472,8 +1472,9 @@
     // no rec mark, no source in scope (a recording is video leaving the seat: it waits for the blur and the incoming check).
     def('startRec', async () => 'This seat cannot record yet: a recorder without a browser is still to come.');
     def('recSources', () => ({ stage: [], row: [], stadium: [] }));
-    // CAPTIONS: this plane runs no caption engine, so it never writes my voice into the transcript; the room's
-    // lines still reach it like chat. No phone engine, no Whisper, no speech recognizer running.
+    // CAPTIONS: a Node seat is a bot, and a bot's voice is written from the words it says (the Core's writeBotSpoken,
+    // fed by say() and by audio.out's words), never by speech-to-text, so this plane runs no caption engine: no phone
+    // model, no Whisper, no speech recognizer, no ears for others' voices. The room's lines reach it like chat.
     def('ccEngine', () => 'none');
     def('phoneCaptions', () => false);
     def('whisperSupported', () => false);

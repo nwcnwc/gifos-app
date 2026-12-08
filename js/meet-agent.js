@@ -134,6 +134,7 @@
     let seq = 0, primed = false, tickT = null, active = false, lastSig = {}, joinedSent = false, leftSent = false;
     let notesSubscribed = false;
     let voice = null;             // { ctx, dest, track, sources:Set, sayId, interrupt, tailT, pcmAt, rate }
+    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsAdd)
     let portSeq = 0;
 
     function emit(type, data) {
@@ -253,11 +254,13 @@
       clearTimeout(voice.tailT);
       voice.tailT = setTimeout(() => {
         if (!voice || voice.sources.size) return;
+        wordsWrite();
         host.playVoice(null);
         if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: false }); }
       }, T.AGENT_VOICE_TAIL_MS);
     }
     function voiceStop(why) {
+      wordsWrite();
       if (!voice) return;
       for (const s of Array.from(voice.sources)) { try { s.stop(); } catch (e) {} }
       voice.sources.clear();
@@ -265,6 +268,25 @@
       clearTimeout(voice.tailT); voice.tailT = null;
       host.playVoice(null);
       if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: why || 'stop' }); }
+    }
+    // THE WORDS OF A STREAMED VOICE. audio.out may hand the words its audio says (write(pcm, { text })): a streaming
+    // text-to-speech or a speech-to-speech model knows them. The words of one stretch of voice are the bot's own
+    // transcript line, written once when the stretch ends (its tail, a stop, a clear or a close), as say() writes its
+    // text: the room never gets speech-to-text of a bot's own voice. A line that reaches a caption's 400 characters is
+    // written at once. Words that come after their audio has ended are written after the same tail.
+    function wordsAdd(text) {
+      const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+      if (!t) return;
+      if (!streamed.text) streamed.at = Date.now();
+      streamed.text = streamed.text ? streamed.text + ' ' + t : t;
+      if (streamed.text.length >= 400) { wordsWrite(); return; }
+      if (!voice || !voice.sources.size) { clearTimeout(wordsT); wordsT = setTimeout(wordsWrite, T.AGENT_VOICE_TAIL_MS); }
+    }
+    function wordsWrite() {
+      clearTimeout(wordsT); wordsT = null;
+      const w = streamed;
+      streamed = { text: '', at: 0 };
+      if (w.text) { try { host.writeSpoken(w.text, w.at); } catch (e) {} }
     }
     function voiceClose() { voiceStop('closed'); if (voice) { try { voice.ctx.close(); } catch (e) {} } voice = null; }
     function bargeIn() { if (voice && voice.sayId && voice.interrupt === 'stop') voiceStop('interrupted'); }
@@ -338,11 +360,13 @@
       const gate = hostVoiceGate(); if (gate) return gate;
       const v = voiceOpen(p.rate);
       const raw = a.pcm instanceof Int16Array ? a.pcm : new Int16Array(b64ToBytes(a.pcm).buffer);
-      if (!raw.length) return ok();
-      const buf = v.ctx.createBuffer(1, raw.length, p.rate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
-      playBuffer(buf);
+      if (raw.length) {
+        const buf = v.ctx.createBuffer(1, raw.length, p.rate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
+        playBuffer(buf);
+      }
+      wordsAdd(a.text);
       return ok();
     }
 
@@ -610,7 +634,7 @@
       profile: (p) => call('profile', p),
       leave: () => call('leave'),
       audio: {
-        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm) => call('audio.out.write', { port: port, pcm: pcm }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
+        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm, w) => call('audio.out.write', { port: port, pcm: pcm, text: (w && w.text) || '' }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
         in: { open: (o) => call('audio.in.open', o), close: (port) => call('audio.in.close', { port: port }) },
       },
       video: {

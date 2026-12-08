@@ -22595,10 +22595,10 @@
     // handed: its microphone is never captioned (above), so this is the only
     // way the room's transcript holds the bot's side. One line per reply, to
     // the whole room. Lines over a caption's 400 characters are cut at a space.
-    function writeBotSpoken(text) {
+    function writeBotSpoken(text, from) { // from: when the voice that says it began (a streamed voice), else now
       let rest = String(text || '').replace(/\s+/g, ' ').trim();
       if (!rest || !myStatus.bot) return;
-      const at = Date.now();
+      const now = Date.now(), at = from > 0 && from <= now ? from : now;
       for (let i = 0; rest; i++) {
         let cut = rest.length <= 400 ? rest.length : rest.lastIndexOf(' ', 400);
         if (cut <= 0) cut = 400;
@@ -25770,7 +25770,7 @@
         speaking: () => Array.from(speakingOf.entries()).map(([k, on]) => { const id = k === 'me' ? myId : k; return { id: id, on: !!on, level: on ? 1 : 0, bot: k === 'me' ? !!myStatus.bot : !!(statusOf.get(k) || {}).bot }; }),
         state: agentState, joined: () => !!mediaJoined,
         hostMuted: () => typeof amGloballyMuted === 'function' && amGloballyMuted(), camForcedOff: () => !!forcedCamOff('me'),
-        playVoice: agentVoice, writeSpoken: (text) => { rememberBotSpoken(text); writeBotSpoken(text); },
+        playVoice: agentVoice, writeSpoken: (text, from) => { rememberBotSpoken(text); writeBotSpoken(text, from); },
         audioTracks: agentAudioTracks, videoSource: agentVideoSource,
         // A frame that leaves through video.in is blurred as the page blurs that picture, and at Max until this page's check has
         // looked at the very element it is drawn from (fail closed: a port can open before the loop has seen its picture).
