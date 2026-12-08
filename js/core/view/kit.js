@@ -612,17 +612,18 @@
     } catch (e) {}
     function save() { set(opts.key, JSON.stringify(st)); }
     function place() {
-      body.dataset.inset = st.corner;
+      if (body.dataset.inset !== st.corner) body.dataset.inset = st.corner;   // a repaint writes only changes
       var on = active();
       if (cls.folded) body.classList.toggle(cls.folded, !locked() && st.min);
       if (cls.big) body.classList.toggle(cls.big, on && !st.min && st.big);
       var mb = opts.minBtn, w = opts.words || {};
       if (mb) {
-        mb.hidden = locked();
-        mb.setAttribute('aria-pressed', st.min ? 'true' : 'false');
+        if (mb.hidden !== locked()) mb.hidden = locked();
+        if (mb.getAttribute('aria-pressed') !== (st.min ? 'true' : 'false')) mb.setAttribute('aria-pressed', st.min ? 'true' : 'false');
         var t = st.min ? (w.chip || 'Stage') : '–';
         if (mb.textContent !== t) mb.textContent = t;
-        mb.title = st.min ? (w.unfold || 'Show the Stage') : (w.fold || 'Minimize the Stage');
+        var tt = st.min ? (w.unfold || 'Show the Stage') : (w.fold || 'Minimize the Stage');
+        if (mb.title !== tt) mb.title = tt;
       }
       if (opts.onPaint) { try { opts.onPaint(state()); } catch (e) {} }
     }

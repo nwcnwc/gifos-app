@@ -145,6 +145,7 @@
       level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
       live: function () { return stageOn() && !!stageVideo(); },
     });
+    function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }   // a repaint writes only changes
     function paintStage() {
       var on = stageOn(), mine = stageMine(), st = me();
       if (stagefeedEl.hidden === on) stagefeedEl.hidden = !on;
@@ -155,17 +156,17 @@
       // the chip says when it is my own camera that is live on the Stage
       var mb = $('stage-min');
       if (mb && inset.state().min) { var cw = mine && !st.camOff ? T('stageChipLive', 'On Stage · camera on') : T('stageChip', 'Stage'); if (mb.textContent !== cw) mb.textContent = cw; }
-      $('stage-leave').hidden = !mine;
-      var fb = $('stage-full'); if (fb) fb.hidden = !v;
+      if ($('stage-leave').hidden !== !mine) $('stage-leave').hidden = !mine;
+      var fb = $('stage-full'); if (fb && fb.hidden !== !v) fb.hidden = !v;
       try { K.stageNames(C, M); } catch (e) {}
       // the camera button: shown to a person who may take the Stage (or is on it); the core decides who may
       var camOn = !st.camOff, show = !!(C.ROOM && C.ROOM.kind !== 'app') && (mine || stageMay());
-      camBtn.hidden = !show;
+      if (camBtn.hidden !== !show) camBtn.hidden = !show;
       camBtn.classList.toggle('on', camOn); camBtn.classList.toggle('off', !camOn);
-      camBtn.setAttribute('aria-pressed', camOn ? 'true' : 'false');
+      setAttr(camBtn, 'aria-pressed', camOn ? 'true' : 'false');
       var cwd = camOn ? T('camOffWord', 'Camera off') : T('camOnWord', 'Camera');
       if ($('acam-word').textContent !== cwd) $('acam-word').textContent = cwd;
-      camBtn.title = camOn ? T('camOffTip', 'Turn your camera off') : T('camOnTipStage', 'Turn on your camera: it shows on the Stage');
+      setAttr(camBtn, 'title', camOn ? T('camOffTip', 'Turn your camera off') : T('camOnTipStage', 'Turn on your camera: it shows on the Stage'));
       try { K.clearButtons(C, $('abar'), '', $('afull')); } catch (e) {}
       flt.aim();
     }
@@ -602,7 +603,10 @@
       };
       var setOpen = function (on) {
         if (on) head.textContent = (nameEl.textContent || '').trim();
-        menu.hidden = !on; more.setAttribute('aria-expanded', on ? 'true' : 'false');
+        // write only a change: the row's own observer watches these attributes, and a same-value write is a mutation too
+        // (an unchanged setOpen(false) on every fit refitted the row on every frame)
+        if (menu.hidden !== !on) menu.hidden = !on;
+        if (more.getAttribute('aria-expanded') !== (on ? 'true' : 'false')) more.setAttribute('aria-expanded', on ? 'true' : 'false');
         if (on) placeMenu();
       };
       // One row: every shown child centred on the first line (items of different heights share a centre line, not a
