@@ -167,7 +167,6 @@
       "reconcileMosaic": { get: function () { return reconcileMosaic; }, enumerable: true, configurable: true },
       "recoverShareTimer": { get: function () { return recoverShareTimer; }, set: function (v) { recoverShareTimer = v; }, enumerable: true, configurable: true },
       "refreshOutbound": { get: function () { return refreshOutbound; }, enumerable: true, configurable: true },
-      "refreshTrBtn": { get: function () { return refreshTrBtn; }, enumerable: true, configurable: true },
       "regrabCamera": { get: function () { return regrabCamera; }, enumerable: true, configurable: true },
       "releaseAudio": { get: function () { return releaseAudio; }, enumerable: true, configurable: true },
       "rememberMix": { get: function () { return rememberMix; }, enumerable: true, configurable: true },
@@ -186,6 +185,7 @@
       "setServiceHeard": { get: function () { return setServiceHeard; }, enumerable: true, configurable: true },
       "setStageFrame": { get: function () { return setStageFrame; }, enumerable: true, configurable: true },
       "shareRecoverMode": { get: function () { return shareRecoverMode; }, set: function (v) { shareRecoverMode = v; }, enumerable: true, configurable: true },
+      "shareStream": { get: function () { return shareStream; }, enumerable: true, configurable: true },
       "shipContainers": { get: function () { return shipContainers; }, enumerable: true, configurable: true },
       "slotDark": { get: function () { return slotDark; }, enumerable: true, configurable: true },
       "soundHeld": { get: function () { return soundHeld; }, enumerable: true, configurable: true },
@@ -270,7 +270,7 @@
     // so a small group still opens at the fader the person last set.
     // An embed opens muted: browsers only autoplay muted, and the page around it decides nothing for the viewer.
     let serviceHeard = !__C.EMBED;
-    yield 625;
+    yield 627;
     // A screen's picture: my own capture, else the sharer's stage feed, else
     // the stage strip (a seat that does not hold the feed paints the strip).
     function ctScreenTrack(sid) {
@@ -294,7 +294,7 @@
       if (t && t.readyState !== 'ended') return { track: t, from: 'strip' };
       return null;
     }
-    yield 730;
+    yield 732;
     // Where a carried voice is HEARD (docs/turn-carry.md). Every other voice plays through an element; a carried voice is
     // decoded in the page, so it plays from an AudioContext. The meeting context plays to no device where the browser allows
     // that, so there the voice gets a context of its own that plays to the speaker (and follows the speaker pick:
@@ -314,7 +314,7 @@
       }
       return carryOutAc;
     }
-    yield 740;
+    yield 742;
 
 
     // ---- sender-side blur: broadcast blurred pixels, not just CSS ------------
@@ -335,7 +335,7 @@
     // main-thread timers to ≥1s (which froze the blurred broadcast and
     // recordings), but a Web Worker's metronome keeps ticking.
     let wakeLock = null;
-    yield 742;
+    yield 744;
     async function keepAwake() {
       if (__C.idleNow) return; // a parked phone's screen is allowed to rest
       // Leave and the hostless close set leaving; stopLocalCapture released
@@ -831,7 +831,7 @@
     // crisp. AVATAR_W/H and avatarSharp size the local letter canvas a QA peer and the picture-in-picture card still use.
     const AVATAR_W = 640, AVATAR_H = 360;
     let avatarSharp = null;
-    yield 782;
+    yield 784;
     // A LOCAL PICTURE MUST START. These tracks are canvas streams made on this
     // page (my sent picture, the letter cards). WebKit now and then leaves a
     // muted <video> on a canvas stream at readyState 0 for good, whether it was
@@ -850,7 +850,7 @@
         if (n < 3) startLocalView(video, track, n + 1);
       }, 700 * (n + 1));
     }
-    yield 784;
+    yield 786;
     // A dark seat's tile shows no video: its card (the .avatar layer: the avatar still under the receiver's blur, or
     // the initial, never blurred) is the picture, on my own tile too. A seat with a picture plays its own stream: the
     // direct one, or the one a friend carries while the direct pair is down (relayVia); the dead direct stream must
@@ -882,7 +882,7 @@
     const SENDER_CROP_KEY = 'meet.crop.v1.self';
     let senderCropVal = null;
     try { const c = JSON.parse(localStorage.getItem(SENDER_CROP_KEY) || 'null'); if (c && typeof c === 'object') senderCropVal = c; } catch (e) {}
-    yield 791;
+    yield 793;
     function senderCrop() {
       const MZ = typeof GifOS !== 'undefined' && GifOS.meetZones;
       if (!senderCropVal || !MZ || MZ.isDefault(senderCropVal)) return null;
@@ -1005,7 +1005,7 @@
       if (typeof carryVoiceTrack !== 'undefined' && carryVoiceTrack && carryVoiceTrack.readyState === 'live') return carryVoiceTrack;
       return (__C.localStream && __C.localStream.getAudioTracks()[0]) || null;
     }
-    yield 810;
+    yield 812;
     // THE DUTY SENDERS, READ FOR THE PLAN'S REPORT: the track my job for that duty slot ('sdm' | 'sub' | 'sgs') to that peer
     // carries now, or null (no job, a parked job, a sender with no live track). Read only: the jobs stay reconcileMosaic's.
     function dutyTrack(pid, slot) {
@@ -1097,7 +1097,7 @@
       (0, /*()*/__C.reconcileMain)(plan, vt, mainAudioTrack(), kick, dutyTrack);   // duty slots: read off my mosaic jobs
       adapt(); // re-apply bitrate/resolution to the (possibly new) sender track
     }
-    yield 826;
+    yield 828;
     // Faces the page itself has put on screen (me, plus each real peer tile).
     // A cloned tile is not a person and is not in this set. The quiet stadium
     // rule compares it with the one count (members.count()); it counts nobody.
@@ -1127,9 +1127,9 @@
       if (typeof __C.rosterTiles === 'object' && __C.rosterTiles) for (const [pid, t] of __C.rosterTiles) take(pid, t); // a held "Reconnecting…" face is on screen
       return n;
     }
-    yield 835; // { charging, level } from the Battery API, or null where there is none
+    yield 837; // { charging, level } from the Battery API, or null where there is none
     const drainState = { losing: false, last: null, falls: 0, trip: null };
-    yield 837;
+    yield 839;
     function powerUpdate() {
       const was = __C.powNow.level;
       __C.powNow = __C.MP.level({ mobile: __C.IS_MOBILE, battery: __C.battNow, losing: drainState.losing, parked: __C.idleNow });
@@ -1462,7 +1462,7 @@
       __C.lastQ = q;
       return q;
     }
-    yield 853; // the rung adapt() last applied — harness verification surface
+    yield 855; // the rung adapt() last applied — harness verification surface
     // The degradationPreference adapt() last applied per sender. Read back from
     // getParameters is not dependable (a browser may simply not echo it), and a
     // value that always looks unset would re-write every sender every sweep —
@@ -1477,14 +1477,14 @@
       return true;
     }
     const trackQ = { t: null, k: '', failK: '', failedAt: 0, noFps: '' };
-    yield 873;
+    yield 875;
     // A broadcast viewer with nothing on air: the
     // Stage says whether it has not started, when it starts (with a
     // countdown), or that it has ended. "Ended" is the host's one gossiped
     // flag, the schedule, or this tab having seen company and now alone.
     // The stage feed shows a picture (a row tile on #stagefeed).
     function stageFeedShows() { return !!document.querySelector('#stagefeed .rowtile'); }
-    yield 1382;   // read at load: the boot rewrites the hash later
+    yield 1384;   // read at load: the boot rewrites the hash later
     // MEM SAMPLES (DEBUG only): every 30 s one small record of what this page holds, so a long room shows what only grows.
     // JS heap (performance.memory where it exists), mesh/pc maps, pipe-worker queues, media element tracks, pcs by state.
     // It never calls into a live RTCPeerConnection (no getSenders/getReceivers) and never wraps Worker: suspected in a 40-page room whose renderers crashed (rtp_sender CHECK).
@@ -1496,7 +1496,7 @@
       for (const el of els) { const ms = el.srcObject; if (ms && ms.getTracks) { withStream++; for (const t of ms.getTracks()) { tracks++; if (t.readyState === 'live') liveTracks++; } } }
       return { mediaEls: els.length, elStreams: withStream, elTracks: tracks, elLiveTracks: liveTracks };
     }
-    yield 1607;
+    yield 1609;
 
     // ---- which camera: front or back (the standard mobile flip) -------------
     // facingMode is an IDEAL, so desktops with one webcam are unaffected.
@@ -1550,7 +1550,7 @@
       return c;
     }
     let flipChecked = false;
-    yield 1615;
+    yield 1617;
     // A phone should offer flip before the camera permission dialog. Desktops
     // still wait until enumerateDevices reports a second camera.
     function phoneWantsFlip() {
@@ -1567,7 +1567,7 @@
       }).catch(() => {});
     }
     maybeShowFlip();
-    yield 1619;
+    yield 1621;
     // One grab at a time. The watchdog and a return-to-the-tab can both notice
     // the same dead track; a second getUserMedia would mint a new stage id.
     // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
@@ -1797,7 +1797,7 @@
       }
       blurPipeWatch();
     })();
-    yield 1624;
+    yield 1626;
     // devicechange also fires for a camera plug and for the label refresh
     // after the first grant. Neither is a new audio route. The mic restarts
     // only when an audioinput or audiooutput id appears or disappears, so
@@ -2221,7 +2221,7 @@
         }, () => { setMicMode(__C.micMode, true); kick(); });
       }, 400); // devices settle in a burst — act once
     }
-    yield 2015;
+    yield 2017;
     // Picture-only. Sound is the companion Audio (busVolume); the element has
     // to be muted BEFORE play or a late claim (no user gesture left) stays
     // paused and videoWidth never moves.
@@ -2437,7 +2437,7 @@
         if (tr) tr.addEventListener('mute', () => { if (video._wkPending === stream) { video._wkPending = null; wkBindPic(video, stream, 'muted'); } }, { once: true });
       }
     }
-    yield 2046;
+    yield 2048;
     // feed tiles: key -> { via, streamId, ids, names, stream } (3b)
     const compOf = new Map();
     // Ask the far side to re-offer when a mapped stream's m-lines never made it
@@ -2471,7 +2471,7 @@
     // discipline. All of it gates on beyondRow: a room that IS just my row
     // renders everyone directly on Channel R and pays nothing here.
     const MM = GifOS.meshMedia;
-    yield 2055;  // key + '>' + to -> { senders, trackList, active, sig, to, key, meta } (outbound ships)
+    yield 2057;  // key + '>' + to -> { senders, trackList, active, sig, to, key, meta } (outbound ships)
     const pipePacks = new Map();   // SUB.4: pipe peer -> the room pack without that pipe's part (a vouched pipe only)
     const pipePacksStop = (keep) => { for (const [h, pk] of [...pipePacks]) if (!keep || !keep(h)) { try { pk.stop(); } catch (e) {} pipePacks.delete(h); } };
     let prodPack = null, roomPack = null, sdView = null, stripPack = null; // GAPLESS packers (approach A); roomPack: Section 1's whole-room pack; sdView: my Stadium (the room less my row), painted here only
@@ -2494,7 +2494,7 @@
     }
     // test observability: {i, pid8} the head drew this sweep (stale-seat dup guard)
     let dbgRowFaces = [];
-    yield 2062;
+    yield 2064;
     let sdEmptyAt = 0;   // since when my Stadium view has been EMPTY (blank-tile grace)
     const downFolds = new Map();   // receiver key -> audio fold: the sound that rides the room pack to it, its own voices left out
     const downStreams = new Map(); // receiver key -> MediaStream [room picture, that receiver's sound], kept while the tracks stand
@@ -2756,7 +2756,7 @@
     // Every pc a forwarded track can arrive on: the peer links, and the loop.
     const pipePcs = () => { const out = [...__C.peers.values()].map((q) => q.pc).filter(Boolean); if (packLoop && packLoop.b) out.push(packLoop.b); return out; };
     const l14Packs = new Map();
-    yield 2090;
+    yield 2092;
     // STAGE AUDIO folds AT THE EAR (mix-minus): the strip is video-only; every
     // device sums the per-stager feeds it holds, skipping its OWN — a stager
     // never hears their own voice come back.
@@ -2796,10 +2796,11 @@
       for (const [k2, f2] of __C.mosIn) {
         if (k2.indexOf('stg:') !== 0 || k2 === 'stg:' + __C.myId || !f2.stream) continue;
         if (!onStage.has(k2.slice(4).split('^')[0])) continue;
-        want2.set(k2, f2.stream);
+        want2.set(k2, f2.ear || f2.stream);   // a dead primary's woken standby plays at the wake (claimRedun: f.ear)
       }
       if (!stageEar.bound) stageEar.bound = new Map();
-      for (const [k2, sid] of [...stageEar.sids]) { const st2 = want2.get(k2); if (!st2 || st2.id !== sid) { stageEar.fold.remove(k2); stageEar.sids.delete(k2); stageEar.bound.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); } }
+      let moved = false;   // a copy left or joined the fold
+      for (const [k2, sid] of [...stageEar.sids]) { const st2 = want2.get(k2); if (!st2 || st2.id !== sid) { moved = true; stageEar.fold.remove(k2); stageEar.sids.delete(k2); stageEar.bound.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); } }
       for (const [k2, st2] of want2) {
         // Same announced id, new MediaStream object: a video m-line leaving
         // (camera idle-stop) renegotiates, and the receiver follows the new
@@ -2809,17 +2810,21 @@
         if (!stageEar.sids.has(k2) || swapped) {
           if (swapped) { stageEar.fold.remove(k2); stageEar.sids.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); }
           stageEar.fold.add(k2, st2, 1); stageEar.sids.set(k2, st2.id); stageEar.bound.set(k2, st2); if (typeof armStageEar === 'function') armStageEar(k2);
+          moved = true;
         } else if (typeof stageEar.fold.has === 'function' && typeof stageEar.fold.follow === 'function') {
           // Same container object, NEW audio track: the stager's sound left the feed and came back (a stage feed whose
           // sound stopped and started on a new m-line). The old receiver track has ended and the new one sits in the
           // same stream, so neither check above sees it. Follow the container's live track; a key the fold let go
           // (no live track at that moment) is added again every sweep until a live track is there to bind.
-          if (stageEar.fold.has(k2)) { if (stageEar.fold.follow(k2, st2) && typeof armStageEar === 'function') armStageEar(k2); }
-          if (!stageEar.fold.has(k2)) { stageEar.fold.add(k2, st2, 1); if (stageEar.fold.has(k2) && typeof armStageEar === 'function') armStageEar(k2); }
+          if (stageEar.fold.has(k2)) { if (stageEar.fold.follow(k2, st2)) { moved = true; if (typeof armStageEar === 'function') armStageEar(k2); } }
+          if (!stageEar.fold.has(k2)) { stageEar.fold.add(k2, st2, 1); if (stageEar.fold.has(k2)) { moved = true; if (typeof armStageEar === 'function') armStageEar(k2); } }
         }
         const gm = (0, /*()*/__C.modOf)(k2.slice(4).split('^')[0]).mute;
         if (stageEar.fold.setGain) stageEar.fold.setGain(k2, (gm && gm.on) ? 0 : 1); // a cached older fold lacks it: held at 1, as before
       }
+      // What a person hears is the fold's parts (createFoldPlayer), which follow the fold on their own 400 ms clock: a copy that
+      // joined or left is heard (or stops) now, not up to one clock later.
+      if (moved && typeof stageEar.el.sync === 'function') { try { stageEar.el.sync(); } catch (e) {} }
       setStageEarLevel();
     }
     // A stage source built while the sender was muted latches that silence.
@@ -2963,14 +2968,15 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      out.bound = !!(ear && ear.sids.has(k2) && ear.bound && f.stream && ear.bound.get(k2) === f.stream);
+      const es = f.ear || f.stream;   // the copy the ear plays: the claim's, or a dead primary's woken standby (claimRedun)
+      out.bound = !!(ear && ear.sids.has(k2) && ear.bound && es && ear.bound.get(k2) === es);
       // ...and the fold sums a track of that very stream: an ear bound to one copy while its source reads another is deaf
       const fd = ear ? ear.fold : null; // parts() reads the fold's bookkeeping: no audio node
       if (out.bound && fd && typeof fd.parts === 'function') {
         const part = fd.parts().find((x) => x.k === k2);
-        out.bound = !!part && f.stream.getAudioTracks().indexOf(part.track) >= 0;
+        out.bound = !!part && es.getAudioTracks().indexOf(part.track) >= 0;
       }
-      if (f.stream) { const t = stageEarLiveTrack(f.stream); out.trackLive = !!t && t.readyState === 'live'; }
+      if (es) { const t = stageEarLiveTrack(es); out.trackLive = !!t && t.readyState === 'live'; }
       if (ear) out.earOpen = !ear.el.muted && !ear.el.paused;
       const w = ear && ear.watch ? ear.watch.get(k2) : null;
       if (w) {
@@ -3026,7 +3032,7 @@
     // So: ship what exists. Video+audio, audio-only, or video-only — nothing
     // to broadcast at all is the ONLY case that returns null.
     let selfShipMemo = null;
-    const mySelfStream = () => {
+    function mySelfStream() {
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) return null;
       const v = stageVideoTrack();
       // A rebroadcast's sound comes from the same element as its picture. A
@@ -3068,8 +3074,8 @@
         selfShipMemo = { v, a, stream: new MediaStream([v, a].filter(Boolean)) };
       }
       return selfShipMemo.stream;
-    };
-    yield 2107;
+    }
+    yield 2109;
     const multiSection = () => { const s = (0, /*()*/__C.meshSeat)(); if (!s || !s.hasCoord) return false; for (const k of s.occ.keys()) if (!(k.charCodeAt(0) === 48 && k.charCodeAt(1) === 95)) return true; return false; };
     // END-STAGE-MOS-EL
     function mosVideo(stream) {
@@ -3129,7 +3135,7 @@
     // no-op on the wire. debugDump().mosaic.restarts lists the decoders and
     // their counts.
     const MOS_RESTART_HOLD = GifOS.timings.MOS_RESTART_HOLD;   // ms the feed stays parked: re-bind at 1 s, resume at 2.5 s
-    const mosHeld = (e) => !!(e && e.el && e.el._mosHold);
+    function mosHeld(e) { return !!(e && e.el && e.el._mosHold); }
     // THE FEED'S SINKS. A mosaic feed plays in more than its 2x2 decoder: every
     // stadium face plays the composite stream, the Stage strip plays the
     // sharer's stg feed through a video-only wrapper (stageDirect). On WebKit
@@ -3189,7 +3195,7 @@
       }
     }
     setInterval(mosDecoderSweep, 1000);
-    yield 2119;
+    yield 2121;
     const pipeJobs = new Map(); // jk -> { srcId, carrier, srcTrack, w0, stale }
     const pipeDeny = new Set(); // jobs that must use the transcode path (mismatch / dead pipe)
     const pipeDenyUntil = new Map(); // jk -> ms when the deny lapses
@@ -3215,7 +3221,7 @@
       if (until && Date.now() >= until) { pipeDeny.delete(jk); pipeDenyUntil.delete(jk); return false; }
       return true;
     }
-    yield 2129;
+    yield 2131;
     if (__C.MPipe) __C.MPipe.on('codec-mismatch', (m) => {
       const jk = m.pipeId;
       const pj0 = pipeJobs.get(jk), job0 = __C.mosJobs.get(jk);
@@ -3223,7 +3229,7 @@
       if (pj0 && pj0.enc && !pj0.mis && job0) { pj0.mis = 1; let ok = false; for (let i = 0; i < job0.senders.length; i++) if (job0.trackList[i] === pj0.carrier.track) ok = encCodec(job0.senders[i]); if (ok) return; }
       if (pipeJobs.has(jk)) { if (__C.clog) (0, /*()*/__C.clog)('pipe-mismatch', jk, 'content=' + m.mime, 'link=' + m.tmplMime); pipeDenyStamp(jk); pipeDeny.add(jk); (0, /*()*/__C.unshipJob)(jk, true); } // next sweep re-ships transcoded
     });
-    yield 2132; // mx-kf sets this for the duration of kfNeed(key)
+    yield 2134; // mx-kf sets this for the duration of kfNeed(key)
     const jiggleState = new WeakMap(); // sender -> { base, busy }
     function noteJiggleBase(sd, base) {
       const st = jiggleState.get(sd);
@@ -3292,7 +3298,7 @@
     // Forensics: every kfNeed decision, ring-buffered (window.__kfLog — the
     // trail that caught the blur-canvas nudge stalling the self encoder)
     const kfLog = (window.__kfLog = []);
-    const kfEv = (key, act, x) => { kfLog.push(Object.assign({ t: Date.now(), key: String(key).slice(0, 18), act }, x || {})); if (kfLog.length > 300) kfLog.shift(); };
+    function kfEv(key, act, x) { kfLog.push(Object.assign({ t: Date.now(), key: String(key).slice(0, 18), act }, x || {})); if (kfLog.length > 300) kfLog.shift(); }
     // True only after this key left on the claim's open channel. A closed channel falls through to the producer.
     function keyUp(claim, key) {
       const vp = __C.peers.get(claim.via);
@@ -3313,7 +3319,7 @@
         }
       }
     }
-    yield 2145;
+    yield 2147;
     if (__C.MPipe) __C.MPipe.on('kf-need', (m) => { const job = __C.mosJobs.get(m.pipeId), pj = pipeJobs.get(m.pipeId); if (job && pj && !pj.enc) (0, /*()*/__C.kfNeed)(job.key); });
     // THE STRIP'S ENCODERS ARE JUDGED TOO. The composited Stage strip
     // ('sgs') has no pulse, but kfNeed jiggles its senders exactly like a
@@ -3830,7 +3836,7 @@
       for (const job of __C.mosJobs.values()) for (const t of job.trackList) used.add(t);
       for (const [ck, c] of [...wkFwdCopies]) if (!used.has(c.track)) { wkFwdCopies.delete(ck); c.stop(); }
     }
-    yield 2192;
+    yield 2194;
     function orphaned(job, p) {
       return !!(job && job.senders && job.senders.length && p && p.pc
         && typeof p.pc.getSenders === 'function' && !p.pc.getSenders().includes(job.senders[0]));
@@ -3921,7 +3927,7 @@
         else __C.MPipe.pausePipe(jk, false);
       } catch (e) {}
     }
-    yield 2204;
+    yield 2206;
     // END-CHAIN-PARK
     // A slow relay, for tests: while held, this seat starts no NEW relay of a
     // stage feed (a copy it already ships keeps going). DEBUG only.
@@ -3929,8 +3935,7 @@
     // DEBUG (e2e-mute-leak MUTE_ONE_ROOT): my own stage feed enters Section 1 at ONE seat, the first of my row and column mates,
     // as it does for a stager with a single mate, so the whole room hangs off that seat's claim.
     const oneRootSkipForTest = (owner, t, list) => __C.DEBUG_ON && owner === __C.myId && !!window.__stgOneRootForTest && t !== list.filter(Boolean)[0];
-    const jobPinned = (jk) => __C.DEBUG_ON && ((window.__parkedJobs && (window.__parkedJobs.get(jk) || 0) > Date.now()) || (stubDuties.on && (0, /*()*/__C.dutyJob)(jk)));
-    yield 2208;
+    function jobPinned(jk) { return __C.DEBUG_ON && ((window.__parkedJobs && (window.__parkedJobs.get(jk) || 0) > Date.now()) || (stubDuties.on && (0, /*()*/__C.dutyJob)(jk))); }
     // DEBUG LEVER (owed-duty evidence, the core's dutyMuteForTest): while on, every duty job of mine is parked like a
     // self-lease (replaceTrack(null), m-lines kept) and its wakes are refused, so its receivers get nothing while the
     // links, beats and every other job run on; the report says 'no-track'. Off wakes the jobs it parked.
@@ -3954,7 +3959,7 @@
       let sig = ''; for (const [jk, job] of __C.mosJobs) if ((0, /*()*/__C.dutyJob)(jk)) sig += jk + (dutyTrack(job.to, job.key) ? '+' : '-') + ',';
       if (sig !== dutyTick.sig) { dutyTick.sig = sig; refreshOutbound(); }
     }
-    yield 2212;
+    yield 2214;
     let leaseShown = false; const leaseJobs = new Set();
     function selfLeaseTick() {
       const on = (0, /*()*/__C.seatSelfLeased)(); if (on === leaseShown) return;
@@ -3964,12 +3969,12 @@
       try { refreshOutbound(); } catch (e) {}
     }
     GifOS.meshMedia.workerClock(1000, () => { try { selfLeaseTick(); } catch (e) {} try { dutyTick(); } catch (e) {} });
-    yield 2217;
+    yield 2219;
     // PICTURE-ONLY PARK (mx-idle v:1): the receiver restarts its decoder. Only the job's video stops (a piped picture at
     // the worker too); the job stays active, so its voice keeps flowing and the next want is no wake of a parked copy.
-    const jobVideoAt = (job, i) => !!(job.trackList[i] && job.trackList[i].kind === 'video');
+    function jobVideoAt(job, i) { return !!(job.trackList[i] && job.trackList[i].kind === 'video'); }
     const jobSendsAt = (job, i) => !(job.vParked && jobVideoAt(job, i));
-    yield 2221;
+    yield 2223;
     // STAGE-DOWN-SHIP
     // Below Section 1 the strip already carries the picture. A down hop ships
     // the stager's audio unless that stager is sharing a screen.
@@ -4246,7 +4251,7 @@
       if (nm) nm.style.display = css ? 'none' : 'flex';
       return !!css;
     }
-    yield 2240;
+    yield 2242;
     // Claim announced streams off the announcing peer's incoming list, and
     // RESOLVE each to its routing slot (the mosaic's whole routing table):
     //   sub (+col from a relaying row-mate) -> a head's stack slot
@@ -4268,7 +4273,7 @@
       if (why !== 'back' && !keep) { const fb = mosFb.get('sdm'); if (fb) fb.dark = true; }
       schedReconcile();
     }
-    yield 2243;
+    yield 2245;
     // THE OWED SLOTS, MEASURED (L29.5): every owed inbound duty slot of the core's inboundPlan, read on the receivers of the
     // stream its sender announced for it (owedStream): {video, audio}, each kind true when that kind's packets moved since
     // my last sample. Arrival, never level (L49.1); a slot with nothing announced or delivered reads not arriving.
@@ -4298,7 +4303,7 @@
         (0, /*()*/__C.planMeasured)('owed', out);
       } catch (e) {} finally { owedBusy = false; }
     });
-    yield 2247;
+    yield 2249;
     // UP FROM THE PLANE (media port v1): my row-view claim as this plane holds it, as plain data for the core (no stream,
     // track or element): who carries it, which stream, dead or not; and whether the watchdog holds the claim dark.
     function rowMeasure() {
@@ -4308,7 +4313,7 @@
         dark: !!(fb && fb.dark),
       };
     }
-    yield 2258;
+    yield 2260;
     // L49, THE PLANE'S HALF: it measures and decides nothing. The meters' slots, by what they sit on: q (the copy of row q's
     // mix I play), 'c' + q (that copy's level meter), 'h' + q (row q's head's own pipe), 'p' + key (a pulled mic).
     const rowSdLv = new Map();
@@ -4363,7 +4368,7 @@
         return Math.sqrt(dev / slot.data.length);
       } catch (e) { return -1; }
     }
-    yield 2265;
+    yield 2267;
     function rowMixNote() {
       const c = (0, /*()*/__C.meshCoord)(), vias = {}, nC = __C.SCALE.C, r = (0, /*()*/__C.rowMixRecord)();
       let rap = 0, rapRms = -1;
@@ -4382,7 +4387,7 @@
       }
       window.__rowMix = { dead: r.dead, pulls: r.pulls, heard: r.heard, elected: r.elected, deaf: r.deaf, ship: r.ship, hold: r.hold, vias, arm: r.arm, spk: __C.speakingOf.get('me') ? 1 : 0, why: r.why, rap, rapRms, rms: c && c.i === 0 ? r.rx : {}, hot: c && c.i === 0 ? r.hot : [], sent: rowMixSent, shipVia: r.shipVia.slice(0, 8) };
     }
-    yield 2267;
+    yield 2269;
     // ONE SAMPLE (every ROW_MIX_MS): the copies the core's election asks about (rowMixAsks), measured on my receivers and
     // meters, up to the core as data. Nothing is decided here.
     function rowMixSample() {
@@ -4408,7 +4413,7 @@
       const slot = rowSdLv.get('h' + q) || {}; rowSdLv.set('h' + q, slot);
       return rowMixArrives(slot, src);
     }
-    yield 2270;
+    yield 2272;
     setInterval(() => { try { rowMixSample(); } catch (e) { window.__rowMix = { err: String(e && e.message || e) }; } }, GifOS.timings.ROW_MIX_MS);
     // A NEW HEAD IN MY ROW: my jobs to my row's head ('sub', 'sdrow') follow rowHeadPid, which stays on the heir until my
     // seat hears the head cell's new occupant first-hand. Re-route them the moment that target moves (checked each mesh
@@ -4419,7 +4424,7 @@
       const c = (0, /*()*/__C.meshCoord)(); if (!c || c.i === 0 || !pid) return;
       if (pid === (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: 0 }) || pid === (0, /*()*/__C.rowHeadPid)(c)) schedReconcile();
     }
-    yield 2288;
+    yield 2290;
     function repaintRedun(rk, stream) {
       // Respect the same position guards reconcileMosaic paints under, so an
       // instant-failover repaint never clobbers a locally-ORIGINATED composite:
@@ -4487,7 +4492,7 @@
       if (l.length > 200) l.shift();
       if (__C.DEBUG_ON && rk.indexOf('stg:') === 0) swapPicNote(rk, e, why || '');
     }
-    yield 2298;
+    yield 2300;
     function stgPicOf(ent) {
       if (!ent) return null;
       const el = ent.el, st = ent.stream || (el && el.srcObject) || null, o = { via: String(ent.via || '').slice(0, 8) };
@@ -4791,7 +4796,7 @@
       } catch (e) { return -1; }
     }
     let dogT = setTimeout(mosWatchdog, 300);
-    yield 2309;
+    yield 2311;
     // END-STAGE-DARK-HOLD
     const MOS_GRACE = GifOS.timings.MOS_GRACE;
     const MOS_SETTLE = GifOS.timings.MOS_SETTLE; // failback hysteresis: preferred must be back this long
@@ -4806,7 +4811,7 @@
     const STG_ZERO_MS = GifOS.timings.STG_ZERO_MS;  // stage audio gets no grace: a stage copy with zero bytes this long after its claim, or after its wake, is dead
     const HOT_VOID_MS = GifOS.timings.HOT_VOID_MS; // hot-and-VOID: a hot primary with ZERO bytes this long is a husk, not a slow pipe (frza5)
     const mosFb = new Map();
-    yield 2325;
+    yield 2327;
     // A SECOND-ROOT COPY A RECEIVER PLAYS KEEPS ITS SOURCE. My parked standby is re-picked as paths come and go, and a
     // failover makes it my primary. Re-pointing a played copy at whatever I hold parked next changed its root under the
     // same stream id: the receiver kept playing what it took for the root it had chosen and heard a parked chain that
@@ -4823,7 +4828,7 @@
       (0, /*()*/__C.unshipJob)(jk, true); shipContainers.delete(jk); // the next copy gets a fresh id, never the one the receiver played
       return false;
     }
-    yield 2327;
+    yield 2329;
     // A copy flows only while its sender holds the feed (mesh_media.inc: the feed is a search
     // from a live source). Every copy I relay from this claim stops while the claim is dark or
     // gone, and starts again the moment it flows. Without this, Section 1's rook flood keeps a
@@ -4846,12 +4851,12 @@
       const fb = mosFb.get(rk);
       return !!(f.deadAt || (fb && fb.dark) || (0, /*()*/__C.stgStale)(rk));
     }
-    yield 2330;
+    yield 2332;
     // THE PICTURE KEEPALIVE. A stage feed is judged on its voice, because a still share legitimately sends no frames: frozen picture and still picture read the same at a
     // receiver. So the stager's beat says how many frames it encoded: low 12 bits of the signed value (old pages treat b as opaque). Frames made at the source while my decoder
     // stands still is a dead picture on my path; no new frames at the source is a still picture, and no verdict.
     const STG_PIC_FRAMES = GifOS.timings.STG_PIC_FRAMES, STG_PIC_DEAD_MS = GifOS.timings.STG_PIC_DEAD_MS, STG_PIC_RETRY_MS = GifOS.timings.STG_PIC_RETRY_MS;
-    yield 2333;
+    yield 2335;
     let stgPicCount = 0, stgPicSd = null, stgPicEnc = 0, stgPicKnown = false;
     function stgPicSample() {   // my own frames encoded, on one active stage job (its sender; a new sender re-baselines)
       let sd = null;
@@ -4886,7 +4891,7 @@
         if (now - fb.picDeadAt > STG_PIC_RETRY_MS) { fb.picDead = false; fb.picRef = null; schedReconcile(); }   // no copy showed a picture: judge afresh
       }
     }
-    yield 2349;
+    yield 2351;
     // My beat's value (the core signs and sends it): my clock, with the frames my stage job encoded when I can count them.
     function stgPicBeat(now) { stgPicSample(); return stgPicKnown ? now * __C.STG_PIC_WORD + stgPicCount : now; }
     // A packed mosaic's tile takes the SHAPE of its content: the packer sizes
@@ -4896,7 +4901,7 @@
       const set = () => { if (v.videoWidth && v.videoHeight) el.style.aspectRatio = (v.videoWidth / v.videoHeight).toFixed(4); };
       v.addEventListener('resize', set); v.addEventListener('loadedmetadata', set); set();
     }
-    yield 2363;
+    yield 2365;
     // A STAGER NEVER WATCHES ITSELF THROUGH ITS OWN COMPOSITE.
     //
     // When the Stage holds exactly ONE member and that member is me, the strip
@@ -5216,7 +5221,7 @@
       if (stageEar) { stageEar.fold.clear(); stageEar.sids.clear(); }
       (0, /*()*/__V.paintStadiumTile)(null); paintStageStrip(null);
     }
-    yield 2388;
+    yield 2390;
     // Questions mixIn asks. The element stays in this plane. packFor only reads a pack that already exists.
     function partStream(ref) {
       if (!ref) return null;
@@ -5255,9 +5260,9 @@
       const k = (w && h) ? Math.max(1, Math.round(Math.max(w, h) / Math.min(w, h))) : 1;
       return { n: k, cols: k };
     }
-    yield 2395;
-    function mixReady() { if (mixAc && mixAc.state !== 'closed') return true; return !!(__C.ac && __C.ac.state !== 'closed'); }
     yield 2397;
+    function mixReady() { if (mixAc && mixAc.state !== 'closed') return true; return !!(__C.ac && __C.ac.state !== 'closed'); }
+    yield 2399;
     // Questions packIn asks. The element stays in this plane. None of these writes.
     function faceLive(pid) {
       if (!pid) return false;
@@ -6032,7 +6037,7 @@
       for (const pk of l14Packs.values()) gatePack(pk);
       for (const pk of pipePacks.values()) gatePack(pk);
     }
-    yield 2494;
+    yield 2496;
 
     // ---- SCREEN SHARING (docs/media-plane.md Channel St; roadmap §4g) ---------
     //
@@ -6087,14 +6092,14 @@
     // "share tab audio" checkbox in the picker that does nothing, which is
     // worse than not offering it. So: `audio: false`, and the sheet says so.
     const canScreenShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-    yield 2498;
+    yield 2500;
     // A freeze reloads the tab. The note written here lets the next boot know the
     // person had joined and whether a screen share was up (one tap to share again).
     // It carries NO mic or camera state: a reload of any kind comes back camera off
     // and mic muted, stagers too (Nathan 2026-11-08: privacy first, always).
     let shareRecoverMode = false;
     let recoverShareTimer = 0;
-    yield 2502;
+    yield 2504;
     const RECOVER_MEDIA_TTL = GifOS.timings.RECOVER_MEDIA_TTL;
     function stashRecoverMedia(away) {
       // Only a person past the door leaves a note, whichever way out of the page wrote it. The note says
@@ -6137,7 +6142,7 @@
     document.addEventListener('freeze', () => {
       if (typeof __C.localStream !== 'undefined' && __C.localStream && !__C.leaving) stashRecoverMedia(true);
     });
-    yield 2509;
+    yield 2511;
     // peek: read the note without taking it.
     function takeRecoverMedia(peek) {
       let raw = null;
@@ -6166,7 +6171,7 @@
       micLetGo();
       try { (0, /*()*/__V.paintControls)(); (0, /*()*/__C.paintOnAir)(); refreshOutbound(); (0, /*()*/__C.broadcastStatus)(); syncSpeech(); (0, /*()*/__C.updateMediaSession)(); } catch (e) {}
     }
-    yield 2513;
+    yield 2515;
     function recoverScreenShare() {
       if (typeof __C.mayShareScreen === 'function' && !(0, /*()*/__C.mayShareScreen)(__C.myId)) return;
       if (typeof __C.forcedCamOff === 'function' && (0, /*()*/__C.forcedCamOff)('me')) return;
@@ -6204,64 +6209,7 @@
       if (!__C.myStatus.stg && (0, /*()*/__C.stageIds)().length >= __C.SCALE.C) { (0, /*()*/__C.sayState)('stageFull', { n: __C.SCALE.C }); return; }
       (0, /*()*/__C.sayState)(shareRecoverMode ? 'shareBack' : 'shareChoose');
       navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false })
-        .then((s) => {
-          const vt = s.getVideoTracks()[0];
-          if (!vt) { try { s.getTracks().forEach((t) => t.stop()); } catch (e) {} shareRecoverMode = false; return; }
-          // The grant can be revoked while the browser's picker is open.
-          if (!(0, /*()*/__C.mayShareScreen)('me') || (0, /*()*/__C.forcedCamOff)('me')) {
-            try { s.getTracks().forEach((t) => t.stop()); } catch (e) {}
-            shareRecoverMode = false;
-            (0, /*()*/__C.sayState)('shareTurnedOff');
-            return;
-          }
-          // TELL THE ENCODER IT IS LOOKING AT TEXT. Without a contentHint a
-          // track is encoded under the default 'balanced' degradation, which
-          // buys frame rate by throwing RESOLUTION away — the one thing a
-          // shared screen cannot spare. A 1080p desktop under a face-sized
-          // budget was arriving scaled to roughly 640x360, which is legible as
-          // a picture of a window and useless as a document. 'text' asks for
-          // the opposite trade (hold the pixels, drop frames), and it also
-          // switches the codec into its screen-content path, where an
-          // unchanged region costs almost nothing. The frame rate we asked for
-          // is 15 and a slide does not move, so there is nothing to lose.
-          try { vt.contentHint = 'text'; } catch (e) {}
-          shareRecoverMode = false;
-          if (typeof __V.hideResharePrompt === 'function') (0, /*()*/__V.hideResharePrompt)();
-          __C.screenStream = s;
-          __C.myStatus.scr = Date.now();
-          // THE BROWSER'S OWN "Stop sharing" BAR IS THE MOST-USED STOP BUTTON
-          // and it does not tell the page anything except this event. Without
-          // it the room keeps a frozen last frame of a share that ended, the
-          // sharer's camera never comes back, and the only cure is a reload.
-          vt.onended = () => stopScreenShare((0, /*()*/__C.uiText)('shareEndedByBrowser', 'the browser ended the share'));
-          // A share is a broadcast, so it takes a Stage seat — the tier whose
-          // whole job is "what the room is looking at". Someone already up
-          // there keeps their seat and simply changes what they broadcast.
-          // scr is already set, so setStage's broadcast carries the share.
-          // A second broadcast and a second tile pass painted the room twice.
-          // A share from the Row marks its Stage seat sso: the person stays in the Row.
-          if (!__C.myStatus.stg) { __C.screenSteppedUp = true; __C.myStatus.sso = 1; (0, /*()*/__C.setStage)(true); } else { __C.screenSteppedUp = false; delete __C.myStatus.sso; }
-          (0, /*()*/__V.paintShare)(); (0, /*()*/__V.paintControls)();
-          refreshOutbound();   // republish: self-view, row-mates, the stg: feed
-          showLocalScreen();   // the slide, now — the mosaic sweep can be seconds later
-          if (!__C.screenSteppedUp) (0, /*()*/__C.broadcastStatus)(); // setStage already told the room
-          (0, /*()*/__C.refreshAllTiles)();
-          // The More sheet is how the share started. Leaving it up paints a
-          // grid over the slide the room is looking at. Fold it without
-          // rewriting the saved preference — Stop sharing is on the slide,
-          // and the thumbnail chip is the other way out.
-          const barEl = document.querySelector('.bar');
-          const toggle = document.getElementById('bartoggle');
-          if (barEl && toggle && !barEl.classList.contains('collapsed')) {
-            barEl.classList.add('collapsed');
-            toggle.setAttribute('aria-expanded', 'false');
-            toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
-            toggle.title = (0, /*()*/__C.uiText)('more', 'More');
-            const word = toggle.querySelector('.dockword');
-            if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
-          }
-          (0, /*()*/__C.sayState)('sharing');
-        })
+        .then(takeShare)
         .catch((err) => {
           if (shareRecoverMode) {
             if (typeof __V.showResharePrompt === 'function') (0, /*()*/__V.showResharePrompt)();
@@ -6272,6 +6220,74 @@
           if (denied) (0, /*()*/__C.sayState)('shareCancelled');
           else (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('shareFailed', 'Couldn’t share the screen ({err}).').replace('{err}', (err && err.name) || 'error'));
         });
+    }
+    // A STREAM THE SURFACE MADE ITSELF as this seat's screen share (Remote Control's home computer shares its own captured
+    // session frame). The same orders as the Share button: the host's video switch, the screen grant, a Stage seat.
+    function shareStream(s) {
+      const vt = s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+      if (!vt || __C.myStatus.scr) return false;
+      if ((0, /*()*/__C.forcedCamOff)('me') || !(0, /*()*/__C.mayShareScreen)(__C.myId)) return false;
+      if (!__C.myStatus.stg && (0, /*()*/__C.stageIds)().length >= __C.SCALE.C) return false;
+      takeShare(s);
+      return true;
+    }
+    function takeShare(s) {
+      const vt = s.getVideoTracks()[0];
+      if (!vt) { try { s.getTracks().forEach((t) => t.stop()); } catch (e) {} shareRecoverMode = false; return; }
+      // The grant can be revoked while the browser's picker is open.
+      if (!(0, /*()*/__C.mayShareScreen)('me') || (0, /*()*/__C.forcedCamOff)('me')) {
+        try { s.getTracks().forEach((t) => t.stop()); } catch (e) {}
+        shareRecoverMode = false;
+        (0, /*()*/__C.sayState)('shareTurnedOff');
+        return;
+      }
+      // TELL THE ENCODER IT IS LOOKING AT TEXT. Without a contentHint a
+      // track is encoded under the default 'balanced' degradation, which
+      // buys frame rate by throwing RESOLUTION away — the one thing a
+      // shared screen cannot spare. A 1080p desktop under a face-sized
+      // budget was arriving scaled to roughly 640x360, which is legible as
+      // a picture of a window and useless as a document. 'text' asks for
+      // the opposite trade (hold the pixels, drop frames), and it also
+      // switches the codec into its screen-content path, where an
+      // unchanged region costs almost nothing. The frame rate we asked for
+      // is 15 and a slide does not move, so there is nothing to lose.
+      try { vt.contentHint = 'text'; } catch (e) {}
+      shareRecoverMode = false;
+      if (typeof __V.hideResharePrompt === 'function') (0, /*()*/__V.hideResharePrompt)();
+      __C.screenStream = s;
+      __C.myStatus.scr = Date.now();
+      // THE BROWSER'S OWN "Stop sharing" BAR IS THE MOST-USED STOP BUTTON
+      // and it does not tell the page anything except this event. Without
+      // it the room keeps a frozen last frame of a share that ended, the
+      // sharer's camera never comes back, and the only cure is a reload.
+      vt.onended = () => stopScreenShare((0, /*()*/__C.uiText)('shareEndedByBrowser', 'the browser ended the share'));
+      // A share is a broadcast, so it takes a Stage seat — the tier whose
+      // whole job is "what the room is looking at". Someone already up
+      // there keeps their seat and simply changes what they broadcast.
+      // scr is already set, so setStage's broadcast carries the share.
+      // A second broadcast and a second tile pass painted the room twice.
+      // A share from the Row marks its Stage seat sso: the person stays in the Row.
+      if (!__C.myStatus.stg) { __C.screenSteppedUp = true; __C.myStatus.sso = 1; (0, /*()*/__C.setStage)(true); } else { __C.screenSteppedUp = false; delete __C.myStatus.sso; }
+      (0, /*()*/__V.paintShare)(); (0, /*()*/__V.paintControls)();
+      refreshOutbound();   // republish: self-view, row-mates, the stg: feed
+      showLocalScreen();   // the slide, now — the mosaic sweep can be seconds later
+      if (!__C.screenSteppedUp) (0, /*()*/__C.broadcastStatus)(); // setStage already told the room
+      (0, /*()*/__C.refreshAllTiles)();
+      // The More sheet is how the share started. Leaving it up paints a
+      // grid over the slide the room is looking at. Fold it without
+      // rewriting the saved preference — Stop sharing is on the slide,
+      // and the thumbnail chip is the other way out.
+      const barEl = document.querySelector('.bar');
+      const toggle = document.getElementById('bartoggle');
+      if (barEl && toggle && !barEl.classList.contains('collapsed')) {
+        barEl.classList.add('collapsed');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
+        toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+        const word = toggle.querySelector('.dockword');
+        if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+      }
+      (0, /*()*/__C.sayState)('sharing');
     }
     function stopScreenShare(why) {
       if (!__C.screenStream && !__C.myStatus.scr) return;
@@ -6310,7 +6326,7 @@
       const st = selfStageStream();
       if (st) paintStageStrip(st);
     }
-    yield 2533;
+    yield 2537;
     // o: { blob (or a promise of one), title, last, saved }. Called inside
     // the tap, so the sound can start without another one.
     // -> { ok, dur } once the film is on the stage, or { err, text }. The button ignores it; an app's rebroadcast
@@ -6395,7 +6411,7 @@
       if (typeof window.__gifosMeetEmit === 'function') { try { window.__gifosMeetEmit({ type: 'rebroadcast', state: 'started', title: r.title || '', pos: vid.currentTime || 0, dur: vid.duration || 0 }); } catch (e) {} }
       return { ok: true, dur: vid.duration || 0, pos: vid.currentTime || 0 };
     }
-    yield 2543;
+    yield 2547;
 
     // ---- audio: three buses, receiver-side (docs/media-plane.md) --------------
     // Stage / My row / The stadium are a grouping by LINK CLASS, not a sender
@@ -7078,7 +7094,7 @@
       window.addEventListener('focus', kick);
       setInterval(kick, 3000);
     }
-    yield 2644;
+    yield 2648;
 
     // ---- the grid: clock sync + per-stream delay alignment --------------------
     // Voices over the internet don't smear because they're LATE — they smear
@@ -7159,7 +7175,7 @@
         if (p.dc && p.dc.readyState === 'open') (0, /*()*/__C.dcSend)(p, { k: 'ck', t0: performance.now() });
       }
     }, GRID.CK_EVERY);
-    yield 2652;
+    yield 2656;
     const singLeaderName = () => {
       const pid = (0, /*()*/__C.stageIds)().find(__C.singOf);
       if (!pid || pid === __C.myId) return (0, /*()*/__C.myName)();
@@ -7335,7 +7351,7 @@
       // swapped stream re-feeds its companion there. This tick is the grid.
       if (typeof __C.updateMediaSession === 'function') (0, /*()*/__C.updateMediaSession)(); // keep the OS call card's count fresh
     }, GRID.APPLY_EVERY);
-    yield 2661;
+    yield 2665;
     const SONG_PILL_TITLE = 'Lead the room in song — steps you onto the stage with a music-grade mic and lines everyone\'s sound up to you; tap again to end (earbuds recommended for singers)';
     function paintTiming() {
       const sing = (0, /*()*/__C.roomSingOn)();
@@ -7370,7 +7386,7 @@
       }
       reactSing();
     }
-    yield 2768;
+    yield 2772;
     // ---- WHISPER CAPTIONS: the OS's speech-to-text provider, fed my own mic ----
     // (2026-10-02, the first customer meeting.) The browser engine listens in
     // ONE fixed language and cannot detect it, writes two-word fragments,
@@ -7403,7 +7419,7 @@
     const whisperAllowed = () => !WSP_WEAK || (0, /*()*/__C.lsGet)(CC_WHISPER_ANYWAY_KEY) === '1';
     function ccEngine() { return (phoneCaptions() ? 'browser' : (__C.CC_ON_PHONE ? 'local' : ((0, /*()*/__C.lsGet)(CC_ENGINE_KEY) === 'whisper' && whisperAllowed() ? 'whisper' : 'browser'))); }
     const WHISPER_APP_ID = 'offline-stt-whisper';
-    yield 2776;
+    yield 2780;
     // Can this browser run Whisper at all: allowed on this device, and an
     // audio graph to cut the voices from.
     function whisperSupported() { return whisperAllowed() && !!(window.AudioContext || window.webkitAudioContext); }
@@ -7474,7 +7490,7 @@
       "registerProcessor('wsp-capture', WspCaptureProcessor);"
     ].join('\n');
     let wspWorkletUrl = null;
-    yield 2789;
+    yield 2793;
     // The stage aux feed (mosIn 'stg:<id>') is the only audio a non-neighbour
     // stager still sends. Direct main audio is parked while they are on stage.
     function wspStageStream(id) {
@@ -8116,7 +8132,7 @@
         (0, /*()*/__C.setStatus)('Whisper captions failed: ' + msg.slice(0, 160), 10000);
       }).then(() => { if (!done) release(); });
     }
-    yield 2837;
+    yield 2841;
     // Translating everything to English, the page hears EVERY voice through
     // its own Whisper: my own (even with Send off, for my own captions),
     // every first-hand voice whether captioned or not, and the Stadium mix
@@ -8260,7 +8276,7 @@
     function phoneCaptions() {
       try { const N = window.GifosNative; return !!(N && N.info && N.info().captions === 'device'); } catch (e) { return false; }
     }
-    yield 2852;
+    yield 2856;
     function whisperSeedBlocked() {
       // A phone or a weak computer, a data-saver flag, or a cellular link does not fetch the 13 MB app on its own.
       if (__C.IS_MOBILE || WSP_WEAK) return true;
@@ -8287,7 +8303,7 @@
       if (b) return { k: 'downloading', frac: b.frac };
       return { k: 'ready' };
     }
-    yield 2857;
+    yield 2861;
     // Which captions this device writes right now: Whisper, the browser's, or none.
     function capsRunningNow() {
       if (wspCaps.size) return 'whisper';
@@ -8295,14 +8311,14 @@
       if (browserCaptionsMissing()) return 'none';
       return (((0, /*()*/__C.capSend)() && !__C.myStatus.muted) || (0, /*()*/__C.trWrites)()) ? 'browser' : 'none';
     }
-    yield 2862;
+    yield 2866;
     // Retry: the install again, or Whisper again after it stood down.
     function wspRetry() {
       if (!(0, /*()*/__C.whisperReady)()) { wspInst.err = ''; installWhisper(true).catch(() => {}); }
       else { wspResume(); syncSpeech(); }
       (0, /*()*/__V.paintCcState)();
     }
-    yield 2868;
+    yield 2872;
     // THE MEETING COMES FIRST. A 250 ms tick that lands more than a second late
     // means the page missed its heartbeats and media work; on a phone the
     // provider runs on this very thread. Two such stalls within 30 s while
@@ -8310,7 +8326,7 @@
     // tick keeps the chip in step with the engine.
     const WSP_TICK_MS = GifOS.timings.WSP_TICK_MS, WSP_STARVE_MS = GifOS.timings.WSP_STARVE_MS, WSP_STARVE_N = GifOS.timings.WSP_STARVE_N, WSP_STARVE_WIN = GifOS.timings.WSP_STARVE_WIN;
     let wspTickAt = 0, wspStarved = [];
-    yield 2882;
+    yield 2886;
     // ---- THE ROOM EAR: one browser engine hears every voice ------------------
     // A browser runs ONE speech session at a time (a second start aborts the
     // first), so CC cannot open an engine per voice. Where start() takes a
@@ -8758,7 +8774,7 @@
       if (!mine && speechRunning()) stopSpeech();
       (0, /*()*/__C.capPublish)();
     }
-    yield 2918;
+    yield 2922;
     function paintCcButtons() { (0, /*()*/__V.paintCcView)(); }
     document.getElementById('ccbtn').onclick = () => {
       __C.ccShow = !__C.ccShow;
@@ -8778,7 +8794,7 @@
       const last = lines.length ? lines[lines.length - 1] : null;
       if (last) (0, /*()*/__V.showCaption)(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
     };
-    yield 2929;
+    yield 2933;
     // CAPTIONS FOR EVERYONE. Each person had to find CC alone, and one never
     // did. An admin's room-wide 'cc' order (pseudo-target '*', the same signed
     // table as the chat switch) turns captions on for every unmuted device at
@@ -8806,33 +8822,7 @@
       // the chat switch): every screen shows captions until someone taps CC off.
       btn.onclick = () => { (0, /*()*/__C.setMod)('*', 'cc', !ccAllInfo()); applyCcAll(); };
     })();
-    function setPanelView(showTr) {
-      const w = document.getElementById('trwrap'), c = document.getElementById('chatlog');
-      w.classList.toggle('show', showTr);
-      c.style.display = showTr ? 'none' : '';
-      document.getElementById('paneltitle').innerHTML = showTr ? (__C.AI_SPARK_SVG + 'Transcript') : (__C.BROADCAST ? 'Broadcast chat' : 'Meeting chat');
-      document.getElementById('trtab').innerHTML = showTr ? 'Chat' : (__C.AI_SPARK_SVG + 'Transcript');
-      const find = document.getElementById('chatfind');
-      if (find) find.hidden = !!showTr;
-      if (showTr) (0, /*()*/__V.renderTranscript)(); else (0, /*()*/__V.renderChat)();
-    }
-    document.getElementById('trtab').onclick = () => {
-      setPanelView(!document.getElementById('trwrap').classList.contains('show'));
-    };
-    // The Transcript button in the top bar appears once captions are in play
-    // anywhere in the meeting — the transcript must not hide behind Chat.
-    document.getElementById('trbtn').onclick = () => {
-      __V.chatPanel.classList.add('open'); __C.chatOpen = true;
-      setPanelView(true);
-      (0, /*()*/__V.paintChatBtn)();
-    };
-    function refreshTrBtn() {
-      // The Transcript window exists only on a page that keeps one.
-      const btn = document.getElementById('trbtn');
-      if (btn) btn.style.display = (0, /*()*/__C.trKeeps)() ? '' : 'none';
-      if (!(0, /*()*/__C.trKeeps)()) { const w = document.getElementById('trwrap'); if (w && w.classList.contains('show')) setPanelView(false); }
-    }
-    refreshTrBtn();
+    yield 2942;   // subscribes and paints now
     // Every meeting download (transcript, recording) is filed as
     // <YYYY_MM_DD>_<Room>_gifos_<Kind>.<ext>: the LOCAL date the meeting (or
     // recording) started, then the room's name. Only the name is passed in —
@@ -8859,7 +8849,7 @@
       const lines = blocks.map((l) => '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + (0, /*()*/__C.trNote)(l) + l.text);
       return { blob: new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }), name: meetDownloadName('Transcript', __C.room, blocks.length ? blocks[0].at : 0, 'txt'), lines: lines.length };
     }
-    yield 2941;
+    yield 2945;
 
     // ---- recording: this meeting, composited ON YOUR DEVICE ---------------------
     // A popup asks WHAT to capture (scope) and at what QUALITY. Tiles are drawn
@@ -8877,7 +8867,7 @@
     let recMode = null, recRestart = null, recMatchMix = true, recEncrypt, recQuality = 'std', recType = 'video/webm'; // recType = the container MediaRecorder writes; recMode = scope; recRestart = opts after a stop
     let recToLib = false;   // this recording goes to My library (Streamer) when it stops
     let recStarting = false, recReloadAfterStop = false, recIndWatch = null;
-    yield 2947;
+    yield 2951;
     const REC_QUALITY = { low: { w: 1280, h: 720, v: 1000000 }, std: { w: 1920, h: 1080, v: 3000000 }, high: { w: 1920, h: 1080, v: 6000000 } };
     function recStadiumLabel(c) {
       const n = c && (c.cnt | 0);
@@ -9020,7 +9010,7 @@
         if (typeof saved.drop === 'function') { try { Promise.resolve(saved.drop()).catch(() => {}); } catch (e) {} }
       }, 60000);
     }
-    yield 2961;
+    yield 2965;
     // ---- My library (Streamer): the finished recording is uploaded, with the
     // transcript beside it. If the library refuses it (full, plan ended) or
     // the upload cannot be kept to finish later, the file is saved on this
@@ -9069,7 +9059,7 @@
       })();
       return 'library';
     }
-    yield 2966;
+    yield 2970;
     // An upload a reload interrupted finishes once the page has loaded.
     // Broadcast app only, like the choice that starts one.
     window.addEventListener('load', () => {
@@ -9600,7 +9590,7 @@
     }
     let recFloor = null;   // the silent source under the record mix (startRec)
     function recStopFloor() { const f = recFloor; recFloor = null; if (f) { try { f.stop(); } catch (e) {} try { f.disconnect(); } catch (e) {} } }
-    yield 2991;
+    yield 2995;
     function warnRecorderNewApp() {
       if (!(recRec && recRec.state !== 'inactive')) return;
       if (recMode === 'app' || !canScreenRecord()) return;
@@ -9635,7 +9625,7 @@
       }
       (0, /*()*/__V.showRecOptions)();
     };
-    yield 3047;
+    yield 3051;
 
     // A tap on a dead mic/cam button is the ONE moment we can ask again: a
     // getUserMedia call inside a user gesture re-prompts (or at least retries)
@@ -9656,7 +9646,7 @@
     // other control in that window joins the ask instead of being dropped, and
     // goes on with it when it lands (a room order still holds it off).
     let lateWant = null;
-    yield 3053; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
+    yield 3057; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
     // NO CAMERA IS NOT NO MICROPHONE. A combined camera+mic ask rejects as a
     // whole when the camera is missing, disabled by policy or held by another
     // app (NotFoundError / NotReadableError / OverconstrainedError), and the
@@ -10006,7 +9996,7 @@
       try { const sb = document.getElementById('spkbtn'); if (sb) sb.setAttribute('aria-expanded', 'false'); } catch (e) {}
       if (refocus && from) { try { from.focus(); } catch (e) {} }
     }
-    yield 3075;
+    yield 3079;
     { const sb = document.getElementById('spkbtn'); if (sb) sb.onclick = () => { if (micChooserOpen()) closeMicChooser(true); else openSpkChooser(); }; }
     function openSpkChooser() {
       const el = document.getElementById('micchooser'), sb = document.getElementById('spkbtn');
@@ -10188,7 +10178,7 @@
         closeMicChooser(false);
       }, true);
     }
-    yield 3092;
+    yield 3096;
     // The chooser is the only way on. A tap while the camera is off leaves it
     // off and asks Max blur / Min blur / No blur. A tap while it is on turns
     // it off at once. Dismissing the chooser turns nothing on.
@@ -10347,7 +10337,7 @@
       }
       openCamChooser(__V.camBtn);
     };
-    yield 3424;
+    yield 3438;
 
     // Test hook: lets the e2e suite observe mesh + quality state.
     // AUDIO-OUT FORENSICS (debugDump audio, read-only): where each voice should leave the page. Every media
@@ -10382,7 +10372,7 @@
         folds, comp, standby: sb,
       };
     }
-    yield 3501;
+    yield 3515;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
@@ -10412,7 +10402,7 @@
       { const tr = prodPack && prodPack.stream && prodPack.stream.getAudioTracks ? prodPack.stream.getAudioTracks()[0] : null; if (tr) out.push({ path: 'send', who: 'prod', track: tr, g: 1 }); }   // my row's product, as it leaves
       return out;
     }
-    yield 3533;
+    yield 3547;
     // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, here on the device; nothing leaves.
     // -> { score: the share of a small grey frame that changed since the last look (0..1), lum: how bright it is (0..1),
     //      acc: the device's acceleration with gravity in m/s² (null with no sensor) } or null with no live camera.
@@ -10485,7 +10475,7 @@
       if (!(window.GifOS && GifOS.pose)) return undefined;   // the helper is still arriving (a deferred script)
       return GifOS.pose.look(t);
     }
-    yield 3542;
+    yield 3556;
     // THE ORDER DOOR (LAYERDONE, decision D1): the core's commands to this plane that have no named call, by verb. The
     // verbs are one frozen table (orders), pinned in gifos thin-page.json routes.orders: a new verb is a reviewed change,
     // and a verb outside the table throws here and is red in the guard. plane-node.js keeps the same door.
@@ -10679,7 +10669,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 734, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"canScreenShare":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":0,"jobVideoAt":0,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":0,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":0,"mySelfStream":0,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"recoverShareTimer":0,"refreshOutbound":1,"refreshTrBtn":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareRecoverMode":0,"shipContainers":0,"slotDark":1,"soundHeld":1,"speakerChoices":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"screenSteppedUp":0,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"trKeeps":1,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"AI_SPARK_SVG":0,"chatOpen":0,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"battNow":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showFlipButton":1,"showCamBack":1,"paintSpkBtn":1,"paintStadiumTile":1,"paintControls":1,"showResharePrompt":1,"hideResharePrompt":1,"paintShare":1,"dropStaleShareWin":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"renderTranscript":1,"renderChat":1,"chatPanel":0,"paintChatBtn":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 731, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"canScreenShare":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"recoverShareTimer":0,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareRecoverMode":0,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speakerChoices":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"screenSteppedUp":0,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"battNow":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showFlipButton":1,"showCamBack":1,"paintSpkBtn":1,"paintStadiumTile":1,"paintControls":1,"showResharePrompt":1,"hideResharePrompt":1,"paintShare":1,"dropStaleShareWin":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

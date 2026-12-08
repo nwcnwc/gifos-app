@@ -325,6 +325,14 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ASK_MS: 60000,   // ms
+    RC_FLUSH_MS: 20,   // ms
+    RC_LINK_TICK_MS: 500,   // ms
+    RC_PAIR_MS: 300000,   // ms
+    RC_PRESS_MS: 500,   // ms
+    RC_SETTLE_MS: 500,   // ms
+    RC_STALE_MS: 2500,   // ms
+    RC_UNLOCK_MS: 60000,   // ms
     REACH_PROBE_MS: 2500,   // ms (REACH_PROBE)
     REACT_COALESCE_MS: 250,   // ms
     RECONNECT_CAP_MS: 5000,   // ms
@@ -492,6 +500,7 @@
     XV_CHANGE_MIN_MS: 1500,   // ms
     XV_CLEAN_MAX: 4,   // count
     XV_CLEAN_MIN: 1,   // count
+    XV_CONFIRM_BAND: 0.6,   // ratio
     XV_CONFIRM_SURE: 0.001,   // ratio
     XV_DUTY_DESK_PCT: 20,   // pct
     XV_DUTY_PHONE_PCT: 10,   // pct

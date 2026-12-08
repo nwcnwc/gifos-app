@@ -7759,6 +7759,13 @@ The Store itself does not keep a shopping cart in this icon.
                widgets: [{ id: 'now', name: 'Clock', entry: 'widget/index.html', sizes: ['wide', 'medium', 'small'], bare: true }] }),
                'index.html': themeHtml(CLOCK_HTML, 'full'), 'widget/index.html': CLOCK_WIDGET_HTML }),
     });
+    // Remote Control (remotectl.html, a system page): use this computer's GifOS from your own phone. OS code, not an app:
+    // a sandboxed app can neither show nor drive the computer. In Tools, so the Home Screen's root layout stays as it is.
+    groups.find((g) => g.name === 'Tools').apps.push({
+      name: 'Remote Control.gif', appId: 'remotectl', accent: [255, 138, 61],
+      files: { 'manifest.json': manifest('remotectl', 'Remote Control', [255, 138, 61], { system: 'remotectl' }),
+               'index.html': themeHtml(ROOMS_FALLBACK_HTML.replace(/Rooms/g, 'Remote Control'), 'full') },
+    });
 
     const encGroup = (g) => Promise.all([
       Promise.all(g.apps.filter(want).map(enc)),

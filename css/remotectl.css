@@ -1,0 +1,47 @@
+/* Remote Control (remotectl.html): the home computer's settings and session frame, and the phone's full-screen picture. */
+[hidden] { display: none !important; }
+:root { --rc-bg: #0d0d14; --rc-card: #16161f; --rc-line: #2a2a3a; --rc-text: #e8e8f2; --rc-muted: #a0a0b8; --rc-accent: #7b5cff; --rc-warn: #ff8a3d; }
+html, body { margin: 0; background: var(--rc-bg); color: var(--rc-text); font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+#media-stubs { display: none; }
+.rc-head { padding: 20px 16px 4px; max-width: 640px; margin: 0 auto; }
+.rc-head h1 { margin: 0; font-size: 1.4rem; }
+.rc-sub { margin: 4px 0 0; color: var(--rc-muted); }
+.rc-card { max-width: 640px; margin: 12px auto; padding: 14px 16px; background: var(--rc-card); border: 1px solid var(--rc-line); border-radius: 12px; box-sizing: border-box; }
+.rc-card h2 { font-size: 1rem; margin: 0 0 8px; }
+.rc-warn { border-color: var(--rc-warn); }
+.rc-switch { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; }
+.rc-switch input { width: 1.2rem; height: 1.2rem; accent-color: var(--rc-accent); }
+.rc-note { color: var(--rc-muted); font-size: .88rem; margin: 8px 0 0; }
+.rc-state { margin: 8px 0 0; font-size: .9rem; }
+.rc-btn { padding: .45rem 1rem; border-radius: .5rem; border: 1px solid var(--rc-line); background: transparent; color: var(--rc-text); font: inherit; cursor: pointer; }
+.rc-btn.end { background: var(--rc-accent); border-color: var(--rc-accent); color: #fff; }
+.rc-devs { list-style: none; padding: 0; margin: 0 0 10px; }
+.rc-devs li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rc-line); }
+.rc-none { color: var(--rc-muted); }
+.rc-pairbox { margin-top: 10px; }
+.rc-qr svg { background: #fff; border-radius: 6px; }
+.rc-link a { color: #9db4ff; word-break: break-all; font-size: .8rem; }
+.rc-allow, .rc-ask { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 50; width: min(360px, calc(100vw - 32px)); background: var(--rc-card); border: 1px solid var(--rc-accent); border-radius: 12px; padding: 16px; box-sizing: border-box; }
+.rc-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+.rc-log { font-size: .85rem; color: var(--rc-muted); padding-left: 20px; }
+.rc-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 16px; background: #3a1d0a; border-bottom: 2px solid var(--rc-warn); font-weight: 600; }
+.rc-stagewrap { padding-top: 56px; margin: 0 auto; box-sizing: content-box; }
+.rc-frame { border: 0; background: #000; display: block; }
+/* the phone */
+body.rc-phone { overflow: hidden; height: 100vh; }
+#rc-phone { position: relative; width: 100%; height: 100vh; }
+.rc-picture { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; background: #000; }
+.rc-picture video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.rc-touch { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; touch-action: none; outline: none; }
+.rc-ripple { position: fixed; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); opacity: 0; pointer-events: none; z-index: 5; }
+.rc-ripple.go { animation: rc-rip .35s ease-out; }
+@keyframes rc-rip { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.4); } }
+.rc-pbar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: flex; gap: 6px; align-items: center; justify-content: space-around; padding: 0 8px env(safe-area-inset-bottom); background: #111118; border-top: 1px solid var(--rc-line); }
+.rc-pbtn { flex: 1; height: 38px; border-radius: 8px; border: 1px solid var(--rc-line); background: #1c1c28; color: var(--rc-text); font: inherit; font-size: .85rem; }
+.rc-pbtn[aria-pressed="true"] { background: var(--rc-accent); border-color: var(--rc-accent); }
+.rc-textbar { position: absolute; left: 0; right: 0; bottom: 52px; display: flex; gap: 6px; padding: 6px; background: #111118; }
+.rc-textbar input { flex: 1; font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--rc-line); background: #000; color: var(--rc-text); }
+.rc-pstate { position: absolute; top: 8px; left: 16px; right: 16px; margin: 0; text-align: center; font-size: .85rem; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.rc-startcard { position: absolute; left: 16px; right: 16px; top: 20%; z-index: 20; }
+.rc-startcard h1 { font-size: 1.2rem; margin: 0 0 8px; }
+.rc-typing .rc-picture, .rc-typing .rc-touch { bottom: 100px; }
