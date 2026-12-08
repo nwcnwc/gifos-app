@@ -1437,5 +1437,11 @@
   "meet.recEncHelp": "Wird als verschlüsselte .gifosseal-Datei gespeichert. Öffnen Sie sie unter Einstellungen > Verschlüsselte Datei öffnen.",
   "meet.recEncReq": "Von Ihrer Organisation vorgeschrieben: Diese Aufnahme wird verschlüsselt gespeichert.",
   "meet.recEncNoKey": "Dieses Gerät hat noch keinen Schlüssel. Schalten Sie in den Einstellungen „Aufnahmen und Transkripte verschlüsselt speichern“ ein (das legt Me & My Contacts an) oder laden Sie Ihre Tarif- oder Pass-Datei.",
-  "meet.recEncNoReplay": "Eine verschlüsselte Aufnahme kann nicht auf dem Telefon wiedergegeben oder erneut gesendet werden."
+  "meet.recEncNoReplay": "Eine verschlüsselte Aufnahme kann nicht auf dem Telefon wiedergegeben oder erneut gesendet werden.",
+  "meet.replay": "Nochmal",
+  "meet.replayLive": "Live",
+  "meet.replayTip": "Die letzten 10 Sekunden schneller noch einmal hören, dann zurück zum Live-Gespräch. Nur auf diesem Gerät: nichts wird gesendet oder gespeichert.",
+  "meet.replayLiveTip": "Jetzt zurück zur Live-Besprechung",
+  "meet.replayShort": "Noch nichts zum Wiederholen: Nochmal behält die letzten 10 Sekunden, die Sie gehört haben.",
+  "meet.replayPill": "Die letzten {s} s noch einmal. Live in {n} s"
 }

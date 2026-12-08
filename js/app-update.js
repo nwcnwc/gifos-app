@@ -1,5 +1,6 @@
 /*
  * app-update.js — "there's a newer version of this app" at launch.
+ * Layer: Core (files.json "os").
  *
  * A store install is frozen at install-day code forever: the seeded-app reseed
  * only knows sample apps, and the store's "↑ Update available" badge is only

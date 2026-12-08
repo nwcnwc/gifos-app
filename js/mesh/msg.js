@@ -1,6 +1,7 @@
 /*
  * msg.js: the mesh message: type names, field defaults, and the sparse JSON form.
  * GENERATED from the message spec: do not edit by hand.
+ * Layer: Seat laws.
  *
  * A message is a plain object. Its first field is `t`, the type name (a string
  * from MT_NAMES). Fields hold their default until set. Writing is sparse: `t`

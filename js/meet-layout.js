@@ -1,6 +1,7 @@
 /*
  * meet-layout.js — the content box, the self view spec and the control bar spot. No DOM.
  * Tile placement is meet-zones.js.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

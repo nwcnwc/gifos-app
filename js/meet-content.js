@@ -16,6 +16,7 @@
  *   phone   the area fills the screen, tab bar on top, faces a hideable strip.
  *
  * Keys: 'scr:<peer id>' a screen share, 'app' the shared app, 'agenda'.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

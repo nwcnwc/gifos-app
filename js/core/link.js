@@ -31,6 +31,7 @@
  * selected, shown wherever it sits now). Read with home(), written with homeHash(); nothing else reads or writes them.
  *
  * ES5 on purpose: the channel loaders run it before the preflight has said this browser can hold a meeting.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

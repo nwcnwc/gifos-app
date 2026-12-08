@@ -1,5 +1,6 @@
 /*
  * gifos-help.js — Safe markdown for the OS app Help popup.
+ * Layer: Surfaces (files.json "chrome").
  *
  * Apps ship help.md inside the GIF (manifest.help, default "help.md").
  * The OS reads it at mount and renders it here. The dialect is a small

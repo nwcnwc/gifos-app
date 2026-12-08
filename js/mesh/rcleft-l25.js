@@ -1,5 +1,6 @@
 /*
  * rcleft-l25.js: L25.12 to L25.14: the kept seat's tell, the rival's order, the drop (C++: mesh_rcleft_l25.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

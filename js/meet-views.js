@@ -1,5 +1,6 @@
 /*
  * meet-views.js — place comfy tiles, show the stadium whole, drag the bar.
+ * Layer: Views (files.json "pageLib").
  * Geometry comes from meet-zones.js and meet-layout.js. This file touches the DOM and nothing
  * about peers: the page hands it elements and numbers.
  *
