@@ -132,7 +132,7 @@
     // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
     // hear() comes first and synchronously: WebKit wants the gesture for the sound.
     function oneTap() {
-      if (roomHosted() && !M.serviceHeard) hear(true);
+      if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
       var cst = { mode: '', tapped: false, offer: false };
       try { cst = C.clearNoPwState() || cst; } catch (e) {}
       if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
