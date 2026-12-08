@@ -25323,9 +25323,10 @@
     function rcListen(fn) { rcListener = typeof fn === 'function' ? fn : null; }
     function rcShare(stream) { return (0, /*()*/__M.shareStream)(stream); }
     function rcBuffered() { const pid = rcPeer(), p = pid ? peers.get(pid) : null; try { return p ? p.dc.bufferedAmount : 0; } catch (e) { return 0; } }
+    // a received track that is muted has no media arriving on it (a receiver the other seat sends nothing to)
     function rcTracks(pid) {
       const out = { audio: [], video: [] }, p = peers.get(pid);
-      try { for (const r of p.pc.getReceivers()) { const t = r.track; if (t && t.readyState === 'live' && out[t.kind]) out[t.kind].push(t); } } catch (e) {}
+      try { for (const r of p.pc.getReceivers()) { const t = r.track; if (t && t.readyState === 'live' && !t.muted && out[t.kind]) out[t.kind].push(t); } } catch (e) {}
       return out;
     }
     // The agent's voice: one track rides every main audio sender while it speaks (mainAudioTrack), as the

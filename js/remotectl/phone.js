@@ -89,7 +89,7 @@
       state = 'on'; sender.setEpoch(m.epoch); sender.reconnected();
       say(m.armed ? '' : home.name + ' is not recording its screen: sound, microphone and control only.');
       showPicture();
-      send({ t: 'media' });
+      send(mediaMsg());
     } else if (m.t === 'no') { state = 'refused'; startCard(m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + home.name + '. Pair it again at the computer.', 'OK', function () {}); }
     else if (m.t === 'epoch') sender.setEpoch(m.epoch);
     else if (m.t === 'ack') { var l = sender.ack(m.seq); stats.acks++; if (l != null) { stats.lat.push(l); if (stats.lat.length > 500) stats.lat.shift(); } }
@@ -176,17 +176,17 @@
 
   // ---- this phone's own mic and cameras: only by a tap here ----
   function setMic(on) {
-    if (!on) { if (micTrack) { micTrack.stop(); micTrack = null; R.voiceIn(null); } paintBtns(); send({ t: 'media' }); return; }
+    if (!on) { if (micTrack) { micTrack.stop(); micTrack = null; R.voiceIn(null); } paintBtns(); send(mediaMsg()); return; }
     root.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
-      micTrack = s.getAudioTracks()[0]; R.voiceIn(micTrack); paintBtns(); send({ t: 'media' });
+      micTrack = s.getAudioTracks()[0]; R.voiceIn(micTrack); paintBtns(); send(mediaMsg());
     }, function () { say('The microphone was not allowed.'); });
   }
   function setCam(facing) {
     if (camTrack) { camTrack.stop(); camTrack = null; R.cameraIn(null); }
-    if (!facing) { paintBtns(); send({ t: 'media' }); return; }
+    if (!facing) { paintBtns(); send(mediaMsg()); return; }
     camFacing = facing;
     root.navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 12 } } }).then(function (s) {
-      camTrack = s.getVideoTracks()[0]; R.cameraIn(camTrack, 0); paintBtns(); send({ t: 'media' });
+      camTrack = s.getVideoTracks()[0]; R.cameraIn(camTrack, 0); paintBtns(); send(mediaMsg());
     }, function () { say('The camera was not allowed.'); });
   }
   function paintBtns() {
@@ -195,8 +195,8 @@
     c.textContent = camTrack ? (camFacing === 'user' ? 'Front camera' : 'Back camera') : 'Camera off'; c.setAttribute('aria-pressed', camTrack ? 'true' : 'false');
   }
   function askLocal(what, facing) {
-    if (what === 'mic' && micTrack) { send({ t: 'media' }); return; }
-    if (what === 'cam' && camTrack && camFacing === facing) { send({ t: 'media' }); return; }
+    if (what === 'mic' && micTrack) { send(mediaMsg()); return; }
+    if (what === 'cam' && camTrack && camFacing === facing) { send(mediaMsg()); return; }
     var box = $('rc-ask');
     $('rc-ask-text').textContent = what === 'mic' ? 'The meeting on your computer wants your microphone.' : 'The meeting on your computer wants your ' + (facing === 'environment' ? 'back' : 'front') + ' camera.';
     box.hidden = false;
@@ -210,6 +210,7 @@
     $('rc-ask-yes').onclick = function () { box.hidden = true; root.open(url, '_blank', 'noopener'); };
     $('rc-ask-no').onclick = function () { box.hidden = true; };
   }
+  function mediaMsg() { return { t: 'media', mic: !!micTrack, cam: camTrack ? camFacing : '' }; }
   function stopLocal() { if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }
 
   function attach(routes) {

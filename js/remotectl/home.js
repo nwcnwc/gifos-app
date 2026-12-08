@@ -40,6 +40,7 @@
   var epoch = 1, recv = null, challenge = '', peerId = '', pairingDev = null;
   var viewport = { w: 390, h: 844 };
   var phoneMic = null, phoneCam = null;   // the phone's current tracks as received
+  var said = { mic: false, cam: '' };     // what the phone says it sends (its own taps); a track counts only then
   var micBus = null;                      // the frame's stable microphone (WebAudio): the phone's mic when present, silence otherwise
   var logEntry = null;
   // The pages the session frame may show: the Home Screen, apps and meetings. Everything else (the store's checkout,
@@ -339,7 +340,7 @@
     if (!sess.proven || pid !== peerId) return;   // nothing below for an unproven seat
     if (m.t === 'size' && m.w > 100 && m.w < 4000 && m.h > 100 && m.h < 4000) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; sizeFrame(); bump(); return; }
     if (m.t === 'bye') { endSession('the phone ended it'); return; }
-    if (m.t === 'media') { readTracks(); return; }
+    if (m.t === 'media') { said = { mic: !!m.mic, cam: m.cam === 'user' || m.cam === 'environment' ? m.cam : '' }; readTracks(); return; }
     var v = recv.accept(m);
     if (v.verdict === 'apply') { try { apply(v.m); } catch (e) {} send({ t: 'ack', seq: v.m.seq }); }
     else if (v.verdict === 'stale') send({ t: 'stale', seq: v.m.seq, epoch: epoch });
@@ -367,7 +368,8 @@
   function readTracks() {
     if (!R || !peerId) return;
     var t = R.tracks(peerId);
-    var mic = t.audio[0] || null, cam = t.video[0] || null;
+    var mic = said.mic ? t.audio[0] || null : null, cam = said.cam ? t.video[0] || null : null;
+    camFacing = said.cam;
     if (mic !== phoneMic) { phoneMic = mic; if (mic) { micTrack(); logNote('mic', 'on'); } }
     if (cam !== phoneCam) { phoneCam = cam; logNote('cam', cam ? 'on' : 'off'); }
     settleWaiters();
