@@ -137,6 +137,14 @@
       return false;
     } catch (e) { return false; }
   }
+  // evidenceOf(ev) -> the evidence's own typed fields only (what is kept and handed on), or null: base-usdc {by, tx, network},
+  // maker {by, key, sig}. Anything else an app sends with it is dropped, so a hold stores a few hundred bytes at most.
+  function evidenceOf(ev) {
+    if (!ev || typeof ev !== 'object') return null;
+    if (ev.by === 'base-usdc') return TX_RE.test(String(ev.tx)) && /^eip155:[0-9]{1,12}$/.test(String(ev.network)) ? { by: ev.by, tx: String(ev.tx), network: String(ev.network) } : null;
+    if (ev.by === 'maker') return KEY_RE.test(String(ev.key)) && /^[A-Za-z0-9+/]{86}==$/.test(String(ev.sig)) ? { by: ev.by, key: String(ev.key), sig: String(ev.sig) } : null;
+    return null;
+  }
   // holderSign(line, signFn, challenge) -> base64 signature by the holder over the proof message (signFn(bytes) -> bytes)
   async function holderSign(line, signFn, challenge) { return bytesToB64(await signFn(te.encode(proofMessage(line, challenge)))); }
   // verifyProof({line, by, evidence, holderSig}, challenge, ctx) -> true: the holder of this line is here now (its key
@@ -149,6 +157,6 @@
     return verifyEvidence(line, proof.evidence, ctx);
   }
 
-  GifOS.appPerm = Object.freeze({ KINDS, LINE_TAG, GRANT_TAG, PROOF_TAG, REVOKED_TAG, verifyRevokedList, nsOf, parseNs, checkLine, canonical, lineOf, nonceHex, nonceBytes, grantMessage, proofMessage, verifyEvidence, holderSign, verifyProof });
+  GifOS.appPerm = Object.freeze({ KINDS, LINE_TAG, GRANT_TAG, PROOF_TAG, REVOKED_TAG, verifyRevokedList, evidenceOf, AUTH_USED_TOPIC, nsOf, parseNs, checkLine, canonical, lineOf, nonceHex, nonceBytes, grantMessage, proofMessage, verifyEvidence, holderSign, verifyProof });
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.appPerm;
 })(typeof window !== 'undefined' ? window : globalThis);

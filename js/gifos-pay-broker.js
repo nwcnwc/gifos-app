@@ -810,7 +810,8 @@
   // The 97/3 split needs no contract because this broker constructs the
   // payment (docs/payments.md). The wallet adapter signs one EIP-3009
   // authorization per leg; the Worker settles them through the facilitator.
-  async function payWithX402(manifest, sheetData, amount, proof, permLine) {
+  async function payWithX402(manifest, sheetData, amount, proof, perm) {
+    const permLine = perm ? perm.line : null;
     const wallet = GifOS.payWallet;
     if (!wallet || !wallet.available()) throw new Error('no wallet is available on this computer');
     const base = workerBase();
@@ -834,11 +835,22 @@
       // back in transfers order, which is the order the Worker reads.
       // a third-party sku: the maker's leg (transfers[0]) carries the permission line's hash as its EIP-3009 nonce
       const nonces = permLine ? { 0: await GifOS.appPerm.nonceBytes(permLine) } : undefined;
-      const payloads = await wallet.signTransfers(transfers, {
-        order: sp.signOrder, nonces,
-        onStep: (k, n) => { const i = sp.signOrder[k - 1]; busyUi.say(approvalStep(k, n, i === 1, transfers[i].amount, sheetData.payingTo)); },
-      });
-      if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
+      // The line is kept BEFORE anything is signed (as a waiting purchase, with what is paid and to whom), so a tab closed
+      // mid-payment still finds the paid line on chain by its nonce; dropped at once on a decline.
+      const pk = permLine ? pendKey(perm.scope, perm.word) : null;
+      if (pk) {
+        let fromBlock = null; try { fromBlock = await chainRpc('eth_blockNumber', []); } catch (e) {}
+        store.set(pk, { line: permLine, evidence: null, share: String(transfers[0].amount), payTo: transfers[0].to, network, until: 0, fromBlock, at: Date.now() });
+      }
+      let payloads;
+      try {
+        payloads = await wallet.signTransfers(transfers, {
+          order: sp.signOrder, nonces,
+          onStep: (k, n) => { const i = sp.signOrder[k - 1]; busyUi.say(approvalStep(k, n, i === 1, transfers[i].amount, sheetData.payingTo)); },
+        });
+        if (busyUi.cancelled()) throw new Error(GifOS.charge.DECLINED);
+      } catch (e) { if (pk) store.del(pk); throw e; }
+      if (pk) { const w = store.get(pk); if (w) { w.until = Number((payloads[0] && payloads[0].authorization && payloads[0].authorization.validBefore) || 0); store.set(pk, w); } }
       busyUi.say('Settling on ' + chainName() + '…');
       const settleBody = { proof, sku: sheetData.sku || null, amount: String(amount), transfers, payloads };
       // A half-settled payment (the fee leg moved, the author leg did not) is
@@ -861,11 +873,14 @@
       }
       if (!r.ok) throw new Error('settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
       const body = await r.json(); // { status, receiptJson, sig }
+      if (pk) {   // the receipt's maker-leg tx is only a hint: the hold rests on the chain, before and whatever the receipt says
+        try { const w = store.get(pk), hint = String(JSON.parse(body.receiptJson).tx || '').split(',')[0]; if (w && /^0x[0-9a-fA-F]{64}$/.test(hint)) { w.evidence = { by: 'base-usdc', tx: hint, network }; store.set(pk, w); } } catch (e) {}
+        await settlePending(manifest, perm.who, perm.scope, perm.word);
+      }
       if (body.status !== 'COMPLETED' || !body.receiptJson || !body.sig) throw new Error('settlement did not complete');
       const receipt = await verifyReceipt(body.receiptJson, body.sig);
       bindReceipt(receipt, manifest, sheetData, amount, 'x402');
-      const authorTx = String(receipt.tx || '').split(',')[0];
-      return Object.assign({ receipt, receiptJson: body.receiptJson, sig: body.sig }, permLine ? { line: permLine, evidence: { by: 'base-usdc', tx: authorTx, network } } : {});
+      return { receipt, receiptJson: body.receiptJson, sig: body.sig };
     } finally { busyUi.close(); }
   }
 
@@ -1154,9 +1169,20 @@
     try { await resumeAgentOffers(); } catch (e) {}
     try { await resumePaypalOrders(); } catch (e) {}
     const p = purse();
+    // A third-party sku is a PERMISSION: sold for USDC on Base only, held by its chain evidence (js/gifos-app-perm.js).
+    // Refused before any sheet when it could not be held (a word outside the permission grammar, a manifest that takes no
+    // base-usdc evidence): money must never move for a permission that cannot be held.
+    const thirdSku = req && req.sku != null && !gifosMade(elig.identity.id);
+    if (thirdSku) {
+      const kinds = manifest.pay && Array.isArray(manifest.pay.evidence) ? manifest.pay.evidence : null;
+      if (!GifOS.appPerm || !WORD_OK(req.sku)) throw new Error('this app sells "' + String(req.sku).slice(0, 64) + '", which is not a permission word (letters, digits, _ . -; at most 64)');
+      if (kinds && kinds.indexOf('base-usdc') < 0) throw new Error('this app takes no USDC payments for its permissions (manifest.pay.evidence)');
+      await settlePending(manifest, elig.identity.id, scope, req.sku);
+    }
     const request = GifOS.charge.validateRequest(req, {
       maxAmount: maxAmountFor(scope),
-      entitled: (sku) => (gifosMade(elig.identity.id) ? p.entitled(scope, sku) : !!(store.get(permKey(scope, sku)) || store.get(permKey(scope, sku) + ':pending'))),
+      // "already purchased": a held line, or a paid one still waiting for its chain read
+      entitled: (sku) => (thirdSku ? !!(heldOf(scope, sku) || store.get(pendKey(scope, sku))) : p.entitled(scope, sku)),
       prices: elig.prices,
     });
     // A request may name an address. It cannot choose one. Anything other
@@ -1168,7 +1194,7 @@
     // /rails narrows the author's allowed rails to what can be processed now.
     const proof = await proofFor(appBytes);
     const now = await railsNow(proof, elig.identity);
-    const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, now.accepted);
+    const sheetData = GifOS.charge.sheet(elig, request, appName || manifest.name, thirdSku ? (now.accepted.x402 ? { x402: true } : {}) : now.accepted);
     sheetData.mode = now.mode;
     const r = sheetData.rails;
     if (!r.paypal && !r.x402 && !r.transfer && !r.fednow && !r.mpp) {
@@ -1178,6 +1204,7 @@
 
     const choice = await showSheet(sheetData);
     if (choice.declined) throw new Error(GifOS.charge.DECLINED);
+    if (thirdSku && choice.rail !== 'x402') throw new Error('a permission is paid in USDC on Base only');
 
     // An edited (tip) amount still honors the app's ceiling — the human can
     // lower or raise a SUGGESTION, never outspend the app's own cap.
@@ -1187,7 +1214,7 @@
     sheetData.amount = String(choice.amount);
 
     const paid = choice.rail === 'paypal' ? await payWithPaypal(manifest, sheetData, choice.amount, choice.win, proof, appName || manifest.name)
-      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof, request.sku && !gifosMade(elig.identity && elig.identity.id) && GifOS.appPerm ? GifOS.appPerm.lineOf({ signer: elig.identity.id, appId: manifest.appId, word: request.sku, holderKey: (await holderKeys(scope)).pub }) : null)
+      : choice.rail === 'x402' ? await payWithX402(manifest, sheetData, choice.amount, proof, thirdSku ? { line: GifOS.appPerm.lineOf({ signer: elig.identity.id, appId: manifest.appId, word: request.sku, holderKey: (await holderKeys(scope)).pub }), who: elig.identity.id, scope, word: request.sku } : null)
       : choice.rail === 'transfer' ? await payWithTransfer(manifest, sheetData, choice.amount, proof)
       : choice.rail === 'mpp' ? await payWithAgent(manifest, sheetData, choice.amount, proof, appName || manifest.name)
       : await payWithFednow(manifest, sheetData, choice.amount, proof);
@@ -1205,7 +1232,6 @@
     if (request.sku && txSpentOn(out.tx, scope, request.sku)) throw new Error('that payment already bought something else on this computer — one payment, one purchase');
     if (!recordOnce(scope, { amount: String(choice.amount), rail: choice.rail, sku: request.sku || null, reason: request.reason, payeeId: receipt.payeeId, tx: out.tx, at: out.at }, receipt)) return out;
     if (request.sku && gifosMade(receipt.payeeId)) p.grant(scope, request.sku, { tx: out.tx, amount: out.amount, rail: out.rail, at: out.at, payeeId: receipt.payeeId });
-    else if (request.sku && paid.line) await holdPaid(manifest, scope, paid.line, paid.evidence);   // a third-party sku: held only by its chain evidence
     // The receipt becomes a FILE (docs/payments.md "The receipt is a file"):
     // proof you can hold, back up, and carry to a new computer. Best-effort
     // and AFTER the money facts are recorded — a mint failure must never
@@ -1246,104 +1272,148 @@
   // salt} kept here only with evidence rooted in its MAKER (a Base USDC payment to the signed address whose EIP-3009 nonce
   // is the line's hash, or the maker's own signature). A GifOS pay receipt is evidence only for GifOS's own apps
   // (gifosMade): GifOS is their maker. Each app reads ITS namespace only, and never a purchase.
-  const gifosMade = (payeeId) => typeof payeeId === 'string' && payeeId === siteEnv().signer;
-  const HOLDER_SEED = 'pay.holder.seed', PERM = 'pay.perm:';
+  const gifosMade = (payeeId) => typeof payeeId === 'string' && payeeId.toLowerCase() === siteEnv().signer;   // GifOS's own apps (as isGifosSigner)
+  // Stores: pay.right:<scope>:<word> -> {line, evidence} (held); pay.rightpend:<scope>:<word> -> a paid line waiting for its
+  // chain read {line, evidence|null, share, payTo, network, until, fromBlock}; pay.holder.seed. None travels (gifos-purse.js).
+  const HOLDER_SEED = 'pay.holder.seed', RIGHT = 'pay.right:', RIGHT_PEND = 'pay.rightpend:';
+  const MAX_WORDS = 256;   // words one app may hold on this computer (a hostile signed app cannot fill the store)
   // holderKeys(scope) -> {pub, sign(bytes)}: this person's key for ONE app (an HMAC of a device seed and the app's
   // scope), so two apps cannot link the person by key.
+  const SEED_RE = /^[A-Za-z0-9+/]{43}=$/;
   async function holderKeys(scope) {
     let seed = store.get(HOLDER_SEED);
-    if (typeof seed !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(seed)) { const r = new Uint8Array(32); crypto.getRandomValues(r); seed = GifOS.sign._bytesToB64 ? GifOS.sign._bytesToB64(r) : btoa(String.fromCharCode.apply(null, r)); store.set(HOLDER_SEED, seed); }
+    if (typeof seed !== 'string' || !SEED_RE.test(seed)) {
+      const r = new Uint8Array(32); crypto.getRandomValues(r);
+      store.set(HOLDER_SEED, GifOS.sign._bytesToB64 ? GifOS.sign._bytesToB64(r) : btoa(String.fromCharCode.apply(null, r)));
+      seed = store.get(HOLDER_SEED);   // two tabs racing: both use whichever seed the store kept
+    }
     const k = await crypto.subtle.importKey('raw', GifOS.sign._b64ToBytes(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sub = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('gifos-app-holder\x00' + scope)));
     const kp = await GifOS.ed.keysFromSeed(sub);
     return { pub: btoa(String.fromCharCode.apply(null, kp.pubRaw)), sign: (bytes) => GifOS.ed.sign(kp.priv, bytes) };
   }
-  // makerCtx(manifest, who) -> the verifier's context from the signed manifest and the verified signer.
-  async function makerCtx(manifest, who) {
+  // a maker's files (gifos.key, gifos-revoked.json) are read only from a domain identity, never a mailbox's host
+  const DOMAIN_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+  const chainRpc = async (method, params) => {
+    const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
+    if (!net || !net.rpc) return null;
+    const r = await fetch(net.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    const j = r.ok ? await r.json() : null;
+    return j && j.result != null ? j.result : null;
+  };
+  // makerCtx(manifest, who, fixed?) -> the verifier's context from the signed manifest and the verified signer. fixed
+  // {share, payTo}: a line paid earlier is checked against what was paid then (a later price or address leaves it held).
+  async function makerCtx(manifest, who, fixed) {
     const pay = (manifest && manifest.pay) || {};
     let payTo = null; try { payTo = GifOS.charge.signedPayTo(manifest); } catch (e) { payTo = null; }   // pay.baseAddress (or the older pay.to), signed
-    if (!makerKeyCache.has(who)) {
+    if (!makerKeyCache.has(who) && DOMAIN_RE.test(who)) {
       let k = null;
-      try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (/^[A-Za-z0-9+/]{43}=$/.test(t)) k = t; } } catch (e) {}
+      try { const r = await fetch('https://' + who + '/gifos.key'); if (r.ok) { const t = (await r.text()).trim(); if (SEED_RE.test(t)) k = t; } } catch (e) {}
       if (k) makerKeyCache.set(who, k);   // a failed read is asked again next time
     }
     const keys = makerKeyCache.has(who) ? [makerKeyCache.get(who)] : [];
-    for (const g of Array.isArray(pay.grantKeys) ? pay.grantKeys : []) if (typeof g === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(g)) keys.push(g);
+    for (const g of Array.isArray(pay.grantKeys) ? pay.grantKeys : []) if (typeof g === 'string' && SEED_RE.test(g)) keys.push(g);
     const leg = usdcLeg();
-    const net = GifOS.baseNet && GifOS.baseNet.active ? GifOS.baseNet.active() : null;
     return {
       signer: who, appId: manifest.appId, kinds: Array.isArray(pay.evidence) ? pay.evidence : undefined, makerKeys: keys,
-      payTo, network: leg.network, usdc: leg.asset,
+      payTo: fixed && fixed.payTo ? fixed.payTo : payTo, network: leg.network, usdc: leg.asset,
       // the maker's share of the word's signed price (what reaches payTo after the 3% fee leg)
-      price: (w) => { const pr = pay.prices && pay.prices[w]; return typeof pr === 'string' && /^[0-9]+$/.test(pr) && payTo ? String(x402Split(payTo, B.of(pr)).rest) : null; },
-      revoked: await makerRevoked(who, keys),
-      receipt: async (tx) => {
-        if (!net || !net.rpc) return null;
-        const r = await fetch(net.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [tx] }) });
-        const j = r.ok ? await r.json() : null;
-        return j && j.result ? j.result : null;
+      price: (w) => {
+        if (fixed && fixed.share) return fixed.share;
+        const pr = pay.prices && pay.prices[w];
+        return typeof pr === 'string' && /^[0-9]+$/.test(pr) && payTo ? String(x402Split(payTo, B.of(pr)).rest) : null;
       },
+      revoked: await makerRevoked(who, keys),
+      receipt: (tx) => chainRpc('eth_getTransactionReceipt', [tx]),
     };
   }
-  const permKey = (scope, word) => PERM + scope + ':' + word;
   const WORD_OK = (w) => typeof w === 'string' && /^[\w.\-]{1,64}$/.test(w);   // a word as js/gifos-app-perm.js names it
+  const permKey = (scope, word) => RIGHT + scope + ':' + word;
+  const pendKey = (scope, word) => RIGHT_PEND + scope + ':' + word;
+  const heldWords = (scope) => store.keys().filter((k) => k.indexOf(RIGHT + scope + ':') === 0).map((k) => k.slice((RIGHT + scope + ':').length));
+  const heldOf = (scope, word) => { const x = WORD_OK(word) ? store.get(permKey(scope, word)) : null; return x && x.line && x.evidence ? x : null; };
   // makerRevoked(who, keys) -> revoked(line) from the maker's SIGNED revoked list next to its key:
   // https://<signer>/gifos-revoked.json = {listJson, sig}, listJson {v:1, kind:'gifos-app-revoked', signer, nonces:[nonceHex(line)...], at},
   // sig by one of the maker's keys over GifOS.appPerm.REVOKED_TAG + listJson. No list (or none that verifies) revokes nothing:
-  // the maker's own server, checking proofFor with the same list, is where a revocation is final.
+  // the maker's own server, checking proofFor with the same list, is where a revocation is final. A list read is kept
+  // for this page only when it answered (a 404 is an answer: no list); a failed read is asked again next time.
   const revokedCache = new Map(), makerKeyCache = new Map();
-  // dropRevoked(manifest, who, scope): a held line the maker has since revoked (its signed list) is dropped, before any answer
+  async function makerRevoked(who, keys) {
+    const AP = GifOS.appPerm;
+    let set = revokedCache.get(who);
+    if (!set && DOMAIN_RE.test(who)) {
+      try {
+        const r = await fetch('https://' + who + '/gifos-revoked.json');
+        const w = r.ok ? await r.json() : null;
+        const next = new Set();
+        if (w && typeof w.listJson === 'string' && AP && await AP.verifyRevokedList(w.listJson, w.sig, keys, who)) for (const n of JSON.parse(w.listJson).nonces) next.add(String(n).toLowerCase());
+        if (r.ok ? next.size || keys.length : r.status === 404) { set = next; revokedCache.set(who, set); }
+      } catch (e) {}
+    }
+    return async (line) => !!set && set.has((await AP.nonceHex(line)).toLowerCase());
+  }
+  // dropRevoked(manifest, who, scope): held or waiting lines the maker has since revoked are dropped, before any answer
   async function dropRevoked(manifest, who, scope) {
     try {
-      const ctx = await makerCtx(manifest, who), pre = PERM + scope + ':';
+      const ctx = await makerCtx(manifest, who);
       for (const k of store.keys()) {
-        if (k.indexOf(pre) !== 0) continue;
+        if (k.indexOf(RIGHT + scope + ':') !== 0 && k.indexOf(RIGHT_PEND + scope + ':') !== 0) continue;
         const x = store.get(k);
         if (x && x.line && await ctx.revoked(x.line)) store.del(k);
       }
     } catch (e) {}
   }
-  async function makerRevoked(who, keys) {
-    const AP = GifOS.appPerm;
-    let set = revokedCache.get(who);
-    if (!set) {
-      set = new Set();
-      try {
-        const r = await fetch('https://' + who + '/gifos-revoked.json');
-        const w = r.ok ? await r.json() : null;
-        if (w && typeof w.listJson === 'string' && AP && await AP.verifyRevokedList(w.listJson, w.sig, keys, who)) for (const n of JSON.parse(w.listJson).nonces) set.add(String(n).toLowerCase());
-      } catch (e) {}
-      revokedCache.set(who, set);
+  // findPaid(line, p) -> the tx whose USDC AuthorizationUsed carries this line's nonce (the indexed topic), searched from
+  // the block the purchase began at: a paid line is found on chain even when the tab closed or the receipt never came.
+  async function findPaid(line, p) {
+    const AP = GifOS.appPerm, leg = usdcLeg();
+    let from = p && /^0x[0-9a-f]+$/i.test(String(p.fromBlock)) ? p.fromBlock : null;
+    if (!from) {   // no block was read at the start: look back one block a second since then (Base makes one every 2 s)
+      const head = await chainRpc('eth_blockNumber', []);
+      if (!head) return undefined;   // could not look (undefined) is not "not paid" (null)
+      const back = Math.ceil(Math.max(0, Date.now() - Number(p && p.at || 0)) / 1000) + 1;
+      from = '0x' + Math.max(0, parseInt(head, 16) - back).toString(16);
     }
-    return async (line) => set.has((await AP.nonceHex(line)).toLowerCase());
+    const logs = await chainRpc('eth_getLogs', [{ address: leg.asset, fromBlock: from, toBlock: 'latest', topics: [AP.AUTH_USED_TOPIC, null, await AP.nonceHex(line)] }]);
+    if (!Array.isArray(logs)) return undefined;
+    const hit = logs.find((l) => l && /^0x[0-9a-fA-F]{64}$/.test(String(l.transactionHash)));
+    return hit ? String(hit.transactionHash) : null;
   }
-  // retryPending(manifest, who, scope, word): a paid line whose chain read lagged is checked again when asked about
-  async function retryPending(manifest, who, scope, word) {
-    const pk = permKey(scope, word) + ':pending', p = store.get(pk);
-    if (p && await holdLine(manifest, who, p)) store.del(pk);
-  }
-  // holdLine(manifest, who, x) -> true when {line, evidence} is this app's, names this person's key for it, and the
-  // evidence verifies; it is then kept (a later evidenced line for the same word replaces it only if it verifies too).
-  async function holdLine(manifest, who, x) {
+  // holdLine(manifest, who, x, fixed?) -> true when {line, evidence} is this app's, names this person's key for it, and the
+  // evidence verifies; only its typed fields are kept. One app holds at most MAX_WORDS words here.
+  async function holdLine(manifest, who, x, fixed) {
     const AP = GifOS.appPerm;
-    if (!AP || !x || !x.line || !x.evidence) return false;
-    const line = AP.checkLine(x.line), n = line && AP.parseNs(line.ns);
-    if (!n || n.signer !== who || n.appId !== manifest.appId) return false;
+    if (!AP || !x || !x.line) return false;
+    const line = AP.checkLine(x.line), n = line && AP.parseNs(line.ns), evidence = AP.evidenceOf(x.evidence);
+    if (!n || !evidence || n.signer !== who || n.appId !== manifest.appId) return false;
     const scope = entScope(who, manifest.appId);
     if (line.holderKey !== (await holderKeys(scope)).pub) return false;   // key-bound: another person's line is not held here
-    if (!(await AP.verifyEvidence(line, x.evidence, await makerCtx(manifest, who)))) return false;
-    store.set(permKey(scope, n.word), { line, evidence: x.evidence });
+    if (!heldOf(scope, n.word) && heldWords(scope).length >= MAX_WORDS) return false;
+    if (!(await AP.verifyEvidence(line, evidence, await makerCtx(manifest, who, fixed)))) return false;
+    store.set(permKey(scope, n.word), { line, evidence });
     return true;
   }
-  async function heldLine(manifest, appBytes, who, word) {
-    await dropRevoked(manifest, who, entScope(who, manifest.appId));
-    await retryPending(manifest, who, entScope(who, manifest.appId), word);
-    const x = store.get(permKey(entScope(who, manifest.appId), word));
-    return x && x.line && x.evidence ? x : null;
+  // settlePending(manifest, who, scope, word): a paid line waiting for its chain read is held once the chain shows its
+  // payment (by the receipt's tx, else found by its nonce); one whose authorization ran out unused is dropped (no money
+  // moved, so the person may buy again). Returns the waiting record still kept, or null.
+  async function settlePending(manifest, who, scope, word) {
+    const pk = pendKey(scope, word), p = WORD_OK(word) ? store.get(pk) : null;
+    if (!p || !p.line) return null;
+    const fixed = { share: p.share, payTo: p.payTo };
+    try {
+      if (p.evidence && await holdLine(manifest, who, p, fixed)) { store.del(pk); return null; }
+      const tx = await findPaid(p.line, p);
+      if (tx && await holdLine(manifest, who, { line: p.line, evidence: { by: 'base-usdc', tx, network: p.network } }, fixed)) { store.del(pk); return null; }
+      // dropped only when the chain was READ and shows no use of this nonce after the authorization's own end
+      if (tx === null && Number(p.until) > 0 && Date.now() / 1000 > Number(p.until)) { store.del(pk); return null; }
+    } catch (e) {}
+    return p;
   }
-  async function holdPaid(manifest, scope, line, evidence) {
-    const who = decodeURIComponent(scope.split('/')[0]);
-    try { if (!(await holdLine(manifest, who, { line, evidence }))) store.set(permKey(scope, GifOS.appPerm.parseNs(line.ns).word) + ':pending', { line, evidence }); } catch (e) {}
+  async function heldLine(manifest, appBytes, who, word) {
+    const scope = entScope(who, manifest.appId);
+    await dropRevoked(manifest, who, scope);
+    await settlePending(manifest, who, scope, word);
+    return heldOf(scope, word);
   }
   // appRights(manifest, appBytes) -> what the app may ask about ITS OWN namespace: holderKey(), hold({line, evidence}),
   // can(word), all() -> [{word, by}], proofFor(word, challenge) -> {line, by, evidence, holderSig} (the maker verifies it).
@@ -1351,15 +1421,14 @@
     const who = await paidIdentityFor(manifest, appBytes, null, 'purchases');
     if (!who) throw new Error('this app is not signed by a verified identity');
     const scope = entScope(who, manifest.appId);
-    const words = () => store.keys().filter((k) => k.indexOf(PERM + scope + ':') === 0 && !/:pending$/.test(k)).map((k) => k.slice((PERM + scope + ':').length));
-    await dropRevoked(manifest, who, scope);   // held or pending lines the maker has revoked go first
+    await dropRevoked(manifest, who, scope);   // held or waiting lines the maker has revoked go first
     return Object.freeze({
       holderKey: async () => (await holderKeys(scope)).pub,
       hold: (x) => holdLine(manifest, who, x),
-      can: async (word) => { if (!WORD_OK(word)) return false; await retryPending(manifest, who, scope, word); return !!store.get(permKey(scope, word)); },
-      all: async () => words().map((w) => ({ word: w, by: store.get(permKey(scope, w)).evidence.by })),
+      can: async (word) => { if (!WORD_OK(word)) return false; await settlePending(manifest, who, scope, word); return !!heldOf(scope, word); },
+      all: async () => heldWords(scope).filter((w) => heldOf(scope, w)).map((w) => ({ word: w, by: heldOf(scope, w).evidence.by })),
       proofFor: async (word, challenge) => {
-        const x = WORD_OK(word) ? store.get(permKey(scope, word)) : null;
+        const x = heldOf(scope, word);
         if (!x || typeof challenge !== 'string' || challenge.length < 8 || challenge.length > 256) return null;
         const hk = await holderKeys(scope);
         return { line: x.line, by: x.evidence.by, evidence: x.evidence, holderSig: await GifOS.appPerm.holderSign(x.line, hk.sign, challenge) };
