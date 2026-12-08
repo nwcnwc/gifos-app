@@ -38,7 +38,7 @@
   // A camera on the wall is a person (by name) in a room: a seat that comes back after a reload has a new id, same tile.
   const tileKey = (roomKey, name) => roomKey + '|' + String(name || '').trim().toLowerCase();
   // prev / cur: Map tileKey -> { name, room, here, camera, rec, cam, ev, dark, thumbAt, label }
-  // -> alerts [{ key, kind: 'fall'|'still'|'novideo'|'offline'|'rec'|'back', level: 'alarm'|'warn'|'info', at }]
+  // -> alerts [{ key, kind: 'fall'|'still'|'novideo'|'offline'|'rec'|'back', level: 'alarm'|'warn'|'info', at, text? }]
   function alertsFor(prev, cur, now, T) {
     const out = [], stale = 3 * ((T && T.CAM_THUMB_MS) || 5000);
     const say = (key, kind, level) => out.push({ key, kind, level, at: now });
@@ -50,7 +50,7 @@
       if (!c.here) continue;
       // The camera's alarm word: a new alarm (or one that went up again) is an alarm here; an acknowledgement is news.
       const live = (a) => !!a && (a.s === 'ask' || a.s === 'up');
-      if (live(c.alarm) && (!live(p.alarm) || p.alarm.id !== c.alarm.id)) say(k, WORDS[c.alarm.k] ? c.alarm.k : 'fall', 'alarm');
+      if (live(c.alarm) && (!live(p.alarm) || p.alarm.id !== c.alarm.id)) { say(k, WORDS[c.alarm.k] ? c.alarm.k : 'fall', 'alarm'); if (c.alarm.say) out[out.length - 1].text = c.alarm.say; }   // text: the camera's own words ("Nobody seen for 2 hours")
       if (c.alarm && c.alarm.s === 'ack' && !(p.alarm && p.alarm.s === 'ack' && p.alarm.id === c.alarm.id)) say(k, 'ack', 'info');
       const noVid = (x) => !!x && x.here && (!x.camera || x.dark || (x.cam && x.parked && x.thumbAt && now - x.thumbAt > stale));
       if (noVid(c) && !noVid(p)) say(k, 'novideo', 'warn');
@@ -67,6 +67,8 @@
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
+  // In the GifOS Monitor app the wall is the whole app: there is no Home Screen, and the link would open the browser.
+  try { if (root.__gifosNativeBoot || root.GifosNative) { const h = doc.getElementById('home-link'); if (h) h.remove(); } } catch (e) {}
 
   // ---- the rooms -------------------------------------------------------------------------------------------------
   const L = () => GifOS.link;
@@ -156,7 +158,7 @@
   // In the GifOS Monitor app the WebView has no web notifications: the app shows a native one (one per tile, updated).
   const native = () => { try { return root.GifosNative && typeof root.GifosNative.request === 'function' ? root.GifosNative : null; } catch (e) { return null; } };
   function notify(a, t) {
-    const title = WORDS[a.kind] + ': ' + labelOf(t), body = new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const title = (a.text || WORDS[a.kind]) + ': ' + labelOf(t), body = new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const N = native();
     if (N) { N.request('monitor.alert', { tag: 'mon-' + t.k, title, body, level: a.level }).catch(() => {}); return; }
     try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(title, { body, tag: 'mon-' + t.k }); } catch (e) {}
@@ -171,7 +173,7 @@
   function raise(alerts, cur) {
     for (const a of alerts) {
       const t = cur.get(a.key); if (!t) continue;
-      log.push({ at: a.at, key: a.key, name: t.name, room: t.f.r.room, kind: a.kind, level: a.level });
+      log.push({ at: a.at, key: a.key, name: t.name, room: t.f.r.room, kind: a.kind, level: a.level, text: a.text });
       if (log.length > 500) log.shift();
       if (a.level !== 'info') beep(a.level);
       if (a.level !== 'info') notify(a, t);
@@ -257,7 +259,7 @@
       el.classList.toggle('alarming', !!al || !!t.offAlarm);
       const ab = el.querySelector('.alarm');
       ab.hidden = !al && !acked && !t.offAlarm;
-      ab.textContent = al ? WORDS[al.k] || WORDS.fall : t.offAlarm ? WORDS.offline : acked ? 'Acknowledged' + (acked.by ? ' by ' + acked.by : '') + (acked.byAt ? ' ' + new Date(acked.byAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '') : '';
+      ab.textContent = al ? al.say || WORDS[al.k] || WORDS.fall : t.offAlarm ? WORDS.offline : acked ? 'Acknowledged' + (acked.by ? ' by ' + acked.by : '') + (acked.byAt ? ' ' + new Date(acked.byAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '') : '';
       ab.dataset.state = al ? al.s : t.offAlarm ? 'offline' : acked ? 'ack' : '';
       el.querySelector('[data-act="ack"]').hidden = !al && !(off && off.s === 'up');
       el.style.order = String(rank(t));
@@ -270,7 +272,7 @@
     const n = cur.size, off = Array.from(cur.values()).filter((t) => !t.here).length;
     doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') : (frames.size ? 'Waiting for cameras…' : 'No rooms yet: add one below.');
     const ul = doc.getElementById('alerts');
-    ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(WORDS[a.kind]) + '</b> ' + esc(a.name) + ' <span class="quiet">' + esc(a.room) + ' · ' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
+    ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.name) + ' <span class="quiet">' + esc(a.room) + ' · ' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
   }
   function act(what, key) {
     const t = last.get(key); if (!t) return;
