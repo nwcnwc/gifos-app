@@ -1436,7 +1436,8 @@
       log('cut-probe verdict ' + short(pid) + ' ' + c.v); return c.v;
     }
     // ---- SUB.10 THE MERGE (docs/turn-0926.md 3a; the sim's subProbeTick step 3, fabricSubGo, fabricSubWalk) -----------------
-    // With two direct paths (the pipe and its standby both off TURN) the seats keep looking. My subroom (the younger door, the
+    // With every path the link can hold direct (the pipe and its standby both off TURN; a link that can stand no standby, a 1-on-1, the
+    // pipe alone) the seats keep looking. My subroom (the younger door, the
     // pipe's own number) is not needed once every one of its Section-1 seats is known to reach a Section-1 seat of the far door
     // directly: an end of the pipe or of its standby, or a dial my round asked for (SUB.8.1's dial, one at a time). Only a
     // subroom no other pipe ends in walks (a leaf: my room fold lists no door my pipe does not bring). Then my end says GO
@@ -1449,10 +1450,15 @@
     let walkedAt = -Infinity;
     function walkOff(L, why) { if (L.go != null) log('sub-walk off ' + L.l + ' ' + why); L.go = null; L.wk = null; }
     function walkWait(L, why) { if (L.wkWhy !== why) { L.wkWhy = why; log('sub-walk wait ' + L.l + ' ' + why); } }   // the reason my end does not say GO yet, once a change
+    // SUB.10.1 (the sim's subNoStandby): no standby can stand for this pipe: my side's standby end would be my own seat (no other seat of my
+    // subroom can end one: io.standbySeat() names none, no probe named one) and the far side names one Section-1 seat, its end. A 1-on-1 torn
+    // by a network change is two such subrooms: the pipe is every path the link can hold, so its own direct path starts the looking.
+    function noStandby(L) { return !(L.sbWant && L.sbWant !== io.me()) && !(io.standbySeat && io.standbySeat()) && (L.farS1 || []).length === 1; }
     function walkRound(L, now) {
       if (!io.sub || io.sub() !== pipeNo(L.l) || pipeNo(L.l) <= 0) { if (L.go != null || L.wk) walkOff(L, 'not my door'); return; }   // the walking side is the younger door, the pipe's own number
       if (L.go != null) { if (!L.direct) walkOff(L, 'pipe off its direct path'); return; }   // said: the word stands while the pipe is up on its direct path (the standby's seat walks before my end does)
-      if (!(L.direct && L.sbUp && L.sbDirect)) { if (L.wk) walkOff(L, 'not two direct paths'); walkWait(L, 'paths pipe=' + (L.direct ? 'direct' : 'turn') + ' standby=' + (L.sbUp ? (L.sbDirect ? 'direct' : 'turn') : 'down')); return; }
+      const none = !L.sbUp && noStandby(L);
+      if (!(L.direct && (L.sbUp ? L.sbDirect : none))) { if (L.wk) walkOff(L, 'not every path direct'); walkWait(L, 'paths pipe=' + (L.direct ? 'direct' : 'turn') + ' standby=' + (L.sbUp ? (L.sbDirect ? 'direct' : 'turn') : none ? 'none' : 'down')); return; }
       { const lf = io.subLeaf ? io.subLeaf(L.far) : 'no fold'; if (lf !== true) { if (L.wk) walkOff(L, 'no leaf'); walkWait(L, 'no leaf ' + lf); return; } }
       if (now - walkedAt < WALK_AGAIN_MS) { walkWait(L, 'walked lately'); return; }   // SUB.10.2: a walk that failed does not start again inside the longest wait
       const Z = L.farS1 || []; if (!Z.length) { walkWait(L, 'no far seats named'); return; }
