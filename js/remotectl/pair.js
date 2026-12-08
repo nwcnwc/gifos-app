@@ -178,7 +178,7 @@
     if (!canUnlock()) return Promise.reject(new Error('unlock-unsupported'));
     return root.navigator.credentials.create({ publicKey: {
       rp: { name: 'GifOS Remote Control' }, user: { id: rand(16), name: 'remote-control', displayName: 'Remote Control' },
-      challenge: rand(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      challenge: rand(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       timeout: T().RC_UNLOCK_MS,
     } }).then(function (c) { store().setItem(CRED_KEY, b64u(c.rawId)); return true; });
