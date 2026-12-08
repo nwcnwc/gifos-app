@@ -257,5 +257,12 @@
   "subscription.arNone": "Este navegador no tiene ningún plan que se renueve con PayPal, así que aquí no hay nada que desactivar.",
   "subscription.arAlready": "La renovación automática ya está desactivada. Tu plan sigue funcionando hasta el {until}.",
   "subscription.arStore": "Este plan se compró en la app de GifOS Meet: desactiva la renovación automática en los ajustes de suscripciones de tu teléfono.",
-  "subscription.arBack": "Volver a los planes"
+  "subscription.arBack": "Volver a los planes",
+  "subscription.anyPass.name": "Pase",
+  "subscription.heldAnyPass": "Un pase está activo hasta el {until}.",
+  "subscription.heldPassDay": "Un pase de cuatro horas está activo hasta el {until}.",
+  "subscription.heldAddon": "Tuyo",
+  "subscription.addonUntil": "Tuyo hasta el {until}",
+  "subscription.heldAddonLine": "Complemento {name}: tuyo hasta el {until}.",
+  "subscription.heldAddonLineNever": "Complemento {name}: tuyo."
 }

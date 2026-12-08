@@ -448,12 +448,13 @@
 
   // THE HOSTED BOT (the same bot, run on a pool box: the hosted bot add-on, line item agentHost). When the host-bot
   // record says where: 'hosted', summon() hands the same wake to a pool box instead of a tab on this device. Nothing
-  // here names a box: the boxes come from the signed pool list (<site>/hostbot-pool.json, signed by the site's pinned
+  // here names a box: the boxes come from the signed pool list (<site>/hostbot-pool.json at the site root, also for a
+  // pinned build under /versions/, like /apps/ and /version.json; signed by the site's pinned
   // signer key, GifOS.env.signerKey). The box asks no server either: it believes the signed meeting tickets the page
   // carries (one summon per held credential whose line items carry agentHost, js/meet-subs.js botTickets) and the host's
   // signed recording order it sees in the room. The result comes back sealed (js/gifos-atrest.js) to a one-time key
   // that only devices holding that credential can unwrap.
-  var POOL_URL = 'hostbot-pool.json', POOL_CTX = 'gifos-hostbot-pool-v1\0', REPLY_CTX = 'gifos-hostbot-reply-v1\0';
+  var POOL_URL = '/hostbot-pool.json', POOL_CTX = 'gifos-hostbot-pool-v1\0', REPLY_CTX = 'gifos-hostbot-reply-v1\0';
   var SUMMON_INFO = 'gifos-hostbot-summon-v1', SUMMON_AAD = 'HBS1\0', HB_SEEN = 'gifos_hb_pool_issued', HB_JOBS = 'gifos_hb_jobs';
   var BOX_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/, P256_RE = /^[A-Za-z0-9_-]{87}$/, JOB_RE = /^[A-Za-z0-9_-]{22}$/;
   var HB_JOBS_MAX = 200;

@@ -257,5 +257,12 @@
   "subscription.arNone": "Dieser Browser hat keinen Tarif, der sich über PayPal verlängert. Hier gibt es nichts auszuschalten.",
   "subscription.arAlready": "Die automatische Verlängerung ist schon aus. Ihr Tarif läuft bis {until}.",
   "subscription.arStore": "Dieser Tarif wurde in der GifOS-Meet-App gekauft: Schalten Sie die automatische Verlängerung in den Abo-Einstellungen Ihres Telefons aus.",
-  "subscription.arBack": "Zurück zu den Tarifen"
+  "subscription.arBack": "Zurück zu den Tarifen",
+  "subscription.anyPass.name": "Pass",
+  "subscription.heldAnyPass": "Ein Pass läuft bis {until}.",
+  "subscription.heldPassDay": "Ein Vier-Stunden-Pass läuft bis {until}.",
+  "subscription.heldAddon": "Ihres",
+  "subscription.addonUntil": "Ihres bis {until}",
+  "subscription.heldAddonLine": "Zusatz {name}: Ihres bis {until}.",
+  "subscription.heldAddonLineNever": "Zusatz {name}: Ihres."
 }
