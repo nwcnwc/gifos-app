@@ -3179,10 +3179,12 @@
     function adoptClaim(rk, neu, old) {
       neu.el = old.el;
     }
-    // Picture read for the choice. w is the element's videoWidth, or 0. frames is the playback count, or the videoWidth fallback the choice used.
-    function picRead(claim) {
-      const el = claim && claim.el;
-      return { w: (el && el.videoWidth) || 0, frames: (el && el.getVideoPlaybackQuality) ? el.getVideoPlaybackQuality().totalVideoFrames : (el && el.videoWidth > 0 ? 1 : 0) };
+    // Picture read: what an element shows, for the core (a claim's element, or the element itself). The core asks here and
+    // never reads an element's picture facts itself (layer-rule R3): w / h are the element's videoWidth / videoHeight, or
+    // 0. frames is the playback count, or the videoWidth fallback the choice used.
+    function picRead(x) {
+      const el = x && x.el !== undefined ? x.el : x;
+      return { w: (el && el.videoWidth) || 0, h: (el && el.videoHeight) || 0, frames: (el && el.getVideoPlaybackQuality) ? el.getVideoPlaybackQuality().totalVideoFrames : (el && el.videoWidth > 0 ? 1 : 0) };
     }
     // A DECODER THAT SHOWS NO PICTURE WHILE ITS FEED FLOWS IS RESTARTED
     // THROUGH THE SENDER. WebKit starts a newly bound stream <video> only
