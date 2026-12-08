@@ -19,10 +19,14 @@
  * bodycam seat in the meeting, and a stop by the wearer holds until the next rising edge.
  *
  * WHAT IS KEPT (the origin's private storage, directory 'bodycam'):
- *   event-<start>-<seg>-<at>.webm   the wearer's camera + microphone while an event records, BODYCAM_SEG_MS segments
+ *   buf-<at>.webm                   the wearer's camera + microphone all shift (the ring); a trigger keeps the ones from
+ *                                   the BODYCAM_BUF_MS before it, the rest are dropped once older than that
+ *   event-<start>-<seg>-<at>.webm   the same ring while an event records, BODYCAM_SEG_MS segments
  *   event-<start>.json              why it started (manual / peer / app), who, when it stopped, location if allowed
  *   audio-<at>.webm                 shift audio, BODYCAM_AUDIO_SEG_MS segments, dropped after audioDays
  *   meeting-<start>-<name>.webm     a van seat's recording of the meeting (the meeting recorder, one file per event)
+ *   chain-<shift>.jsonl             the shift's evidence chain (below): every segment's hash, every trigger, keep, stop, press
+ *   <file>.c2pa                     content credentials for a segment, when js/gifos-c2pa.js is loaded
  *   Each file is sealed by GifOS.atRest (encrypted at rest and signed) when that module is present and on; otherwise
  *   it is kept as recorded. Events are never dropped by this file.
  *
@@ -35,6 +39,7 @@
  *   attach(core) / detach()         the Core hands what it records from (meeting.js "BODYCAM MODE")
  *   peerStatus(from, cur, st)       the Core's status receive: a rising rec edge is a trigger
  *   trigger(why, from) / stop(why)  start or stop an event
+ *   press({src, id, n, age})        a trigger button's press: start, mark, or nothing (never stop); pressRule is the rule
  *   state()                         {on, kind, joined, recording, why, since, segs, bytes, shift, audioDays, location}
  *   files() -> Promise<[{name, size}]>; log() -> the last events (time, ev, ...), for traces
  *   risingEdge(cur, st), expired(names, now, days), sanitize(o): the pure rules
@@ -96,6 +101,30 @@
     return { ok: true, n: lines.length, head: prev, bad: -1, why: '' };
   }
 
+  // ---- A BUTTON (Bluetooth LE: the open GifOS button signal, or a plain key-finder tag) ---------------------------------
+  // The shell sends raw facts {src, id, n (the button's own counter, if any), age (s since the press, if the button says)};
+  // the meaning is here. A press STARTS an event, or MARKS one that runs. A button never stops a recording: nothing in a
+  // pocket ends one by accident, and an unauthenticated radio may only ever start one (cost: flash).
+  // st: {recording, stoppedAt, last: {id: t}, lastN: {id: n}, markAt} -> {act: 'start'|'mark'|null, did, st}
+  function pressRule(st, ev, now, T) {
+    st = Object.assign({ recording: false, stoppedAt: 0, last: {}, lastN: {}, markAt: 0 }, st || {});
+    const out = (act, did) => ({ act, did, st });
+    const id = String((ev && ev.id) || '?'), age = Math.max(0, +(ev && ev.age) || 0) * 1000, at = now - age;
+    if (ev && Number.isFinite(+ev.n) && ev.n !== null && ev.n !== undefined) {
+      if (id in st.lastN && +ev.n <= st.lastN[id]) return out(null, 'repeat');   // a counter not ahead: a notify seen again
+      st.lastN = Object.assign({}, st.lastN, { [id]: +ev.n });
+    }
+    if (age > T.BODYCAM_BTN_LATE_MS) return out(null, 'missed');
+    const prev = st.last[id];
+    st.last = Object.assign({}, st.last, { [id]: at });
+    if (prev !== undefined && at - prev < T.BODYCAM_BTN_GAP_MS) return out(null, 'debounced');
+    if (!st.recording && st.stoppedAt && at - st.stoppedAt < T.BODYCAM_BTN_AFTER_STOP_MS) return out(null, 'ignored');
+    if (!st.recording) return out('start', age > 0 ? 'late' : 'start');
+    if (st.markAt && at - st.markAt < T.BODYCAM_BTN_MARK_MS) return out(null, 'debounced');
+    st.markAt = at;
+    return out('mark', 'mark');
+  }
+
   // ---- the setting --------------------------------------------------------------------------------------------------
   function settings() {
     let raw = null;
@@ -123,11 +152,10 @@
     const top = await st.getDirectory();
     return top.getDirectoryHandle(DIR, { create: true });
   }
-  // BYTES LAND AS THEY ARE WRITTEN. A createWritable() file is a swap file until close(): an app killed mid-segment
-  // left the segment EMPTY (measured: Chromium, SIGKILL after 4-5 s of 1 kB writes, 3/3 runs: file 0 B, bytes stranded
-  // in <name>.crswap). So a recording file is written through a sync access handle in a small worker, flushed after
-  // every write: a kill loses nothing already handed over. Where there is no worker or no sync handle (Node tests,
-  // an old engine) the writable is the fallback, and the trace says so once.
+  // BYTES LAND AS THEY ARE WRITTEN. A createWritable() file is a swap file until close(): if the app is killed mid-segment,
+  // that segment is lost whole, and the last moments before a crash are the ones that matter. So a recording file is
+  // written through a sync access handle in a small worker, flushed after every write: a kill loses nothing already
+  // handed over. Where an engine has no sync handle in a worker, the writable is the fallback, and the trace says so once.
   const WORKER_SRC = 'const F=new Map();onmessage=async(e)=>{const m=e.data;try{' +
     'if(m.op==="open"){const d=await (await navigator.storage.getDirectory()).getDirectoryHandle(m.dir,{create:true});' +
     'const h=await d.getFileHandle(m.name,{create:true});const a=await h.createSyncAccessHandle();a.truncate(0);F.set(m.id,{a,at:0});postMessage({k:m.k,ok:1});}' +
@@ -374,7 +402,7 @@
   }
 
   // The wearer's ring: recorded from the shift's start while the camera is on; buffer segments until an event, then event
-  // segments, then buffer again. A trigger keeps the BODYCAM_BUF_MS before it (decision 12-05: "buffer the previous 5 mins").
+  // segments, then buffer again. A trigger keeps the BODYCAM_BUF_MS before it (the five minutes before an event).
   async function startRing() {
     if (ring && !ring.dead) return ring;
     if (typeof root.MediaRecorder !== 'function') return null;
@@ -464,7 +492,7 @@
     if (ev.van) { try { await core.meetingRec(false); } catch (e) {} }
     if (ev.rec && ring && !ring.dead) ring.cut();   // the event's last segment closes; the ring goes on as buffer
     if (!ev.van && core) { try { core.setRec(false); } catch (e) {} }
-    if (ev.meta) writeJson('event-' + ev.since + '.json', Object.assign({}, ev.meta, { end: Date.now(), endWhy: why || 'manual', segs: ev.segs | 0, bytes: ev.bytes | 0, pre: ev.pre || [] }));
+    if (ev.meta) writeJson('event-' + ev.since + '.json', Object.assign({}, ev.meta, { end: Date.now(), endWhy: why || 'manual', segs: ev.segs | 0, bytes: ev.bytes | 0, pre: ev.pre || [], marks: ev.marks || [] }));
     return true;
   }
 
@@ -472,6 +500,7 @@
     if (core) detach();
     core = c || null;
     stoppedAt = 0;   // a stop held only within its own meeting
+    btn = {};
     if (!core) return;
     note('attach', { on: settings().on });
     clearInterval(tick);
@@ -503,6 +532,22 @@
     return done;
   }
 
+  let btn = {};
+  async function press(ev) {
+    ev = ev && typeof ev === 'object' ? ev : {};
+    const src = String(ev.src || 'gatt').slice(0, 8), id8 = String(ev.id || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 8);
+    let joined = false;
+    try { joined = !!(core && core.joined()); } catch (e) {}
+    if (!settings().on || !joined) { note('press-ignored', { src, on: settings().on, joined }); return 'ignored'; }
+    const r = pressRule(Object.assign({}, btn, { recording: !!event, stoppedAt }), ev, Date.now(), T());
+    btn = { last: r.st.last, lastN: r.st.lastN, markAt: r.st.markAt };
+    note('press', { src, did: r.did });
+    chainAdd('press', { src, id: id8, n: Number.isFinite(+ev.n) ? +ev.n : undefined, age: +ev.age || undefined, did: r.did });
+    if (r.act === 'start') await trigger('button', '');
+    else if (r.act === 'mark' && event) { (event.marks || (event.marks = [])).push({ t: Date.now(), src }); chainAdd('mark', { event: event.since, src }); }
+    return r.did;
+  }
+
   function peerStatus(from, cur, st) {
     if (!core || !risingEdge(cur, st)) return;
     if (!settings().on) return;
@@ -526,6 +571,6 @@
   }
 
   GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, sanitize,
-    canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue };
+    canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue, press, pressRule };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);
