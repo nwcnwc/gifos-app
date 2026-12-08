@@ -499,7 +499,8 @@
     } catch (e) { w.close(); throw e; }
   }
 
-  // A HOST'S OWN MODEL RUNNER (opts.backend; the Node Core's js/core/ports/xv.js over its host's runner): it loads each model
+  // A HOST'S OWN MODEL RUNNER (opts.backend; the Node Core's js/core/ports/xv.js over its host's runner, or a page's device
+  // runner, js/core/media/plane-browser.js xvHostRunner, which leaves pixels() out: the page reads its own): it loads each model
   // by its pin and runs frames, in place of this page's worker. The chain, the lines and every decision stay this one code.
   //   backend.catalog() -> Promise<video.json>      backend.load(m) -> Promise<{ ms, sha256 }> (m: a chain entry; the host
   //   fetches m.file and checks every byte against its pin, and says which bytes it loaded)
@@ -556,8 +557,10 @@
       if (!meter.total) meter.total = ['js', 'wasm', 'mjs'].reduce((a, k) => a + (c.runtime[k].bytes || 0), 0) + c.chain.filter((m) => !m.lazy).reduce((a, m) => a + (m.file.bytes || 0), 0);
       const w = be ? hostWorker(be) : vworker();
       // the frame as a model's RGBA input: this page's canvas, or the host's own pixels (a decoded frame of a Node track)
-      const px = be ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
-      const still = be ? (src) => Promise.resolve(src) : snap;
+      // A page's host runner (a box that runs the models for its seats) takes this page's own pixels: it names no pixels().
+      const hostPx = !!(be && typeof be.pixels === 'function');
+      const px = hostPx ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
+      const still = hostPx ? (src) => Promise.resolve(src) : snap;
       try {
         if (!be) await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
         const stages = c.chain.map((m) => Object.assign({}, m, { ready: null, ms: 0 }));

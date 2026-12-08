@@ -5192,12 +5192,18 @@
     // its pictures (xvSources), a picture found only by its stream blurred in place (xvElBlur), the faces it packs (xvPackBlur),
     // the Stadium's size (xvSdFuzzy). A page's own blur pipe sends my picture at Max while the core holds it (no held picture).
     // No module (a page older than it): this device cannot check.
-    const xvCheck = GifOS.xvCheck ? GifOS.xvCheck.make({
+    // THE DEVICE'S OWN MODEL RUNNER (gifos_ai_config.xv = { url }: a box that runs the check's models once for all of its
+    // seats, as it runs speech to text): the same chain, lines and holds of GifOS.explicit, on this page's own pixels, with
+    // the models run there instead of in this page's worker (hostWorker: a model loaded from other bytes than its pin is
+    // refused). POST <url>/load { id, sha256 } -> { ms, loadMs, sha256 } (the runner loads that chain entry by its own copy
+    // of the catalog); POST <url>/run?id= <RGBA bytes> -> { p, ms }. A runner that fails or stalls is a device that cannot
+    // check (FAIL CLOSED), as for the page's own worker.
+    const xvCheck = GifOS.xvCheck ? ((xvHostRunner) => GifOS.xvCheck.make({
       xvRequired: () => (0, /*()*/__C.xvRequired)(), xvSet: (id, tripped, why, kind) => (0, /*()*/__C.xvSet)(id, tripped, why, kind),
       xvCantSet: (why, big) => (0, /*()*/__C.xvCantSet)(why, big), clog: (line) => (0, /*()*/__C.clog)(line),
     }, {
-      engine: (V) => ((typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
-      watchOpts: () => ({}),
+      engine: (V) => (xvHostRunner() ? '' : (typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
+      watchOpts: () => { const be = xvHostRunner(); return be ? { backend: be } : {}; },
       sources: xvSources,
       streamBlur: (id, held) => { const xe = xvSources.X && xvSources.X.byId.get(id); if (!xe) return false; xvElBlur(xe, held); return true; },
       streamHold: (hold, tripped) => {
@@ -5209,7 +5215,24 @@
       sdBig: xvSdFuzzy,
       edge: () => {},
       heldPicture: () => null,
-    }) : null;
+    }))((() => {
+      let at = '', be = null;
+      const json = (r) => (r.ok ? r.json() : r.text().then((t) => { throw new Error('check failed: ' + (t || 'HTTP ' + r.status).slice(0, 120)); }));
+      return () => {
+        let u = '';
+        try { const c = JSON.parse(localStorage.getItem('gifos_ai_config') || '{}') || {}; u = c.xv && typeof c.xv.url === 'string' ? c.xv.url.replace(/\/+$/, '') : ''; } catch (e) { u = ''; }
+        if (u !== at) {
+          at = u;
+          be = !u ? null : {
+            catalog: () => GifOS.explicit.video.catalog(),
+            load: (m) => fetch(u + '/load', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: m.id, sha256: m.file && m.file.sha256 }) }).then(json),
+            run: (id, rgba) => fetch(u + '/run?id=' + encodeURIComponent(id), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: rgba }).then(json),
+            close: () => {},   // the runner is the device's, shared by its seats: it unloads by itself
+          };
+        }
+        return be;
+      };
+    })()) : null;
     function xvSync(on) { if (xvCheck) xvCheck.sync(on); else { try { (0, /*()*/__C.xvCantSet)('engine'); } catch (e) {} } }
     function xvState() { return xvCheck ? xvCheck.state() : null; }
     // What this page's check says of the picture an element shows: null (not looked at), 'checking', 'unsafe', '' (clear).
