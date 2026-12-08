@@ -20,8 +20,12 @@
  *   GifOS.ondevice.catalog()         Promise of models.json
  *   GifOS.ondevice.modelFor(lang)    Promise of the model id for 'en-US' / 'ru' / …, '' if none
  *   GifOS.ondevice.open(lang, opts)  Promise of an engine: { model, transcribe(pcm16k) → Promise<{text, ms}>, close() }
- *                                    opts.onProgress({loaded, total, cached}); opts.base overrides the model host
- *                                    for a local copy of the files (tools only)
+ *                                    opts.onProgress({phase, loaded, total, cached, at}): one call per step of the load
+ *                                    (bytes arriving, then the worker's compile / files / recognizer steps): a caller
+ *                                    that wants to know whether a load is still alive watches these, never a clock.
+ *                                    The promise has .cancel(): the load stops (worker ended, download aborted) and
+ *                                    rejects PROVIDER_STOPPED. engine.stats says where the load's time went.
+ *                                    opts.base overrides the model host for a local copy of the files (tools only)
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
@@ -102,14 +106,14 @@
   // One pinned file: the checked copy in Cache Storage when there is one,
   // else a download with progress, checked against the pin before it is kept
   // or used. A body that does not match its pin is refused.
-  function pinned(pin, cache, onBytes) {
+  function pinned(pin, cache, onBytes, signal) {
     const fromCache = cache ? cache.match(pin.url).then((hit) => {
       if (!hit || hit.headers.get('x-gifos-sha256') !== pin.sha256) return null;
       return hit.arrayBuffer().then((b) => ((!pin.bytes || b.byteLength === pin.bytes) ? b : null));
     }).catch(() => null) : Promise.resolve(null);
     return fromCache.then((hit) => {
       if (hit) { onBytes(hit.byteLength, true); return { buf: hit, cached: true }; }
-      return fetch(pin.url, { credentials: 'omit', mode: 'cors' }).then((r) => {
+      return fetch(pin.url, { credentials: 'omit', mode: 'cors', signal }).then((r) => {
         if (!r.ok) throw new Error('download failed: HTTP ' + r.status + ' for ' + pin.name);
         if (!r.body || !r.body.getReader) return r.arrayBuffer().then((b) => { onBytes(b.byteLength, false); return b; });
         const reader = r.body.getReader(), parts = [];
@@ -134,16 +138,17 @@
   }
   // Every file of one engine, one at a time (a phone holds one download in
   // flight), with progress over the whole set.
-  function fetchAll(engine, onProgress) {
+  function fetchAll(engine, onProgress, signal) {
     const files = [engine.runtimeWasm].concat(engine.model.files);
+    const t0 = Date.now();
     const total = files.reduce((t, f) => t + (f.bytes || 0), 0);
-    const have = files.map(() => 0), bytes = {};
+    const have = files.map(() => 0), bytes = {}, per = [];
     let cachedAll = true;
     return openCache().then((cache) => files.reduce((p, f, i) => p.then(() => pinned(f, cache, (n, c) => {
       have[i] = n;
-      if (onProgress) { try { onProgress({ loaded: have.reduce((a, b) => a + b, 0), total, cached: c, file: f.name }); } catch (e) {} }
-    }).then((got) => { bytes[f.name] = got.buf; if (!got.cached) cachedAll = false; })), Promise.resolve()))
-      .then(() => ({ bytes, cached: cachedAll, total }));
+      if (onProgress) { try { onProgress({ phase: 'download', loaded: have.reduce((a, b) => a + b, 0), total, cached: c, file: f.name }); } catch (e) {} }
+    }, signal).then((got) => { bytes[f.name] = got.buf; per.push({ file: f.name, cached: got.cached, ms: Date.now() - t0 }); if (!got.cached) cachedAll = false; })), Promise.resolve()))
+      .then(() => ({ bytes, cached: cachedAll, total, per }));
   }
 
   // Models that write in capitals or in lower case only get sentence case.
@@ -182,14 +187,22 @@
 
   function open(lang, opts) {
     opts = opts || {};
-    return catalog().then((c) => {
+    let stopped = false, ready = false, w = null, gone = null;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const gate = new Promise((_, rej) => { gone = rej; });
+    const say = (x) => { if (opts.onProgress) { try { opts.onProgress(x); } catch (e) {} } };
+    const work = catalog().then((c) => {
       const id = opts.model || (c.langs && c.langs[short(lang)]);
       if (!id) throw new Error('no on-device model for ' + (lang || 'this language'));
       const engine = engineFor(c, id, opts.base);
       const how = c.models[id].case;
       const maxSeconds = c.models[id].maxSeconds || 0;
-      return fetchAll(engine, opts.onProgress).then((got) => {
-      const w = new Worker(DIR + 'captions-worker.js');
+      const t0 = Date.now();
+      return fetchAll(engine, opts.onProgress, ctrl ? ctrl.signal : undefined).then((got) => {
+      if (stopped) throw new Error('PROVIDER_STOPPED');
+      const stats = { fetchMs: Date.now() - t0, files: got.per, phases: {} };
+      const tw = Date.now();
+      w = new Worker(DIR + 'captions-worker.js');
       const waiting = new Map();
       let seq = 0, dead = null;
       const fail = (e) => {
@@ -203,15 +216,23 @@
         waiting.set(loadId, { resolve: () => {}, reject });
         w.onmessage = (ev) => {
           const m = ev.data || {};
+          if (m.op === 'phase') {
+            // The worker's own steps: each one is a sign of life for whoever is waiting on this load.
+            stats.phases[m.phase] = typeof m.ms === 'number' ? m.ms : Date.now() - tw;
+            say({ phase: m.phase, ms: m.ms, at: Date.now(), loaded: got.total, total: got.total, cached: got.cached });
+            return;
+          }
           const p = waiting.get(m.id);
           if (!p) return;
           waiting.delete(m.id);
           if (m.op === 'error') { p.reject(new Error(m.error || 'caption engine error')); return; }
           if (m.op === 'ready') {
+            ready = true; stats.workerMs = m.ms; stats.totalMs = Date.now() - t0;
             resolve({
               model: id,
               lang: short(lang),
               loadMs: m.ms,
+              stats,
               cached: got.cached,
               bytes: got.total,
               memory: m.memory || 0,
@@ -236,10 +257,22 @@
           }
           if (m.op === 'result') p.resolve({ text: tidy(m.text, how), ms: m.ms });
         };
+        say({ phase: 'worker', at: Date.now(), loaded: got.total, total: got.total, cached: got.cached });
         w.postMessage({ op: 'load', id: loadId, engine, bytes: got.bytes }, Object.keys(got.bytes).map((k) => got.bytes[k]));
       });
       });
     });
+    const p = Promise.race([work, gate]);
+    p.catch(() => {});
+    // Stop a load that is still going: the download is aborted, the worker ended, nothing keeps running for nobody.
+    p.cancel = () => {
+      if (stopped || ready) return;
+      stopped = true;
+      try { if (ctrl) ctrl.abort(); } catch (e) {}
+      try { if (w) w.terminate(); } catch (e) {}
+      gone(new Error('PROVIDER_STOPPED'));
+    };
+    return p;
   }
 
   GifOS.ondevice = { unsupported, catalog, modelFor, open, engineFor, tidy };

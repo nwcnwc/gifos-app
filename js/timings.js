@@ -90,6 +90,7 @@
     CC_FILL_DUTY_DESK_PCT: 50,   // pct
     CC_FILL_DUTY_PHONE_PCT: 10,   // pct
     CC_GATE_TAIL_MS: 900,   // ms
+    CC_LOCAL_LOAD_STALL_MS: 30000,   // ms
     CC_SPOT_CLIPS: 3,   // count
     CHAT_PER_10S: 20,   // count
     CHAT_SLOW_LAG_MS: 30000,   // ms

@@ -22592,8 +22592,10 @@
       (0, /*()*/__V.paintCcLocal)();
     }
     function ccLocalClose() {
-      const e = ccLocal.eng;
+      const e = ccLocal.eng, o = ccLocal.opening;
       ccLocal.eng = null; ccLocal.opening = null;
+      // A load still going stops for real (download aborted, worker ended): it must never run on beside the next one.
+      if (o && typeof o.cancel === 'function') { try { o.cancel(); } catch (x) {} }
       if (ccLocal.state === 'ready' || ccLocal.state === 'loading') ccLocal.state = '';
       if (e) { try { e.close(); } catch (x) {} }
     }
@@ -22604,13 +22606,15 @@
       if (ccLocal.eng && ccLocal.lang === short) return Promise.resolve(ccLocal.eng);
       if (ccLocal.opening && ccLocal.lang === short) return ccLocal.opening;
       ccLocalClose();
-      Object.assign(ccLocal, { lang: short, state: 'loading', err: '', loaded: 0, total: 0, cached: false, step: -1 });
-      const p = GifOS.ondevice.open(lang, { onProgress: (x) => { if (ccLocal.opening !== p) return; ccLocal.loaded = x.loaded; ccLocal.total = x.total; ccLocal.cached = !!x.cached; ccLocalSay(false); } });
+      ccLocal.opens = (ccLocal.opens || 0) + 1;
+      Object.assign(ccLocal, { lang: short, state: 'loading', err: '', loaded: 0, total: 0, cached: false, step: -1, progressAt: Date.now(), openAt: Date.now(), phase: 'start' });
+      // Every step of the load (bytes arriving, the engine's compile / files / recognizer) is a sign of life: a clip waiting on this load is abandoned only when these stop, never by a clock.
+      const p = GifOS.ondevice.open(lang, { onProgress: (x) => { if (ccLocal.opening !== p) return; ccLocal.progressAt = Date.now(); ccLocal.phase = x.phase || ''; ccLocal.loaded = x.loaded; ccLocal.total = x.total; ccLocal.cached = !!x.cached; ccLocalSay(false); } });
       ccLocal.opening = p;
       p.then((eng) => {
         if (ccLocal.opening !== p) { try { eng.close(); } catch (x) {} return; }
         ccLocal.opening = null; ccLocal.eng = eng; ccLocal.state = 'ready'; ccLocal.cached = !!eng.cached;
-        if (clog) clog('cc local ready', eng.model, eng.loadMs, eng.cached);
+        if (clog) clog('cc local ready', eng.model, eng.loadMs, eng.cached, Date.now() - ccLocal.openAt, JSON.stringify(eng.stats || {}).slice(0, 400));
         ccLocalSay(true);
       }, (e) => {
         if (ccLocal.opening !== p) return;
@@ -22672,10 +22676,16 @@
         try { (0, /*()*/__M.syncSpeech)(); } catch (x) {}
       },
       close: ccLocalClose,
+      // The load's own clock for a clip waiting on it: open (engine in hand), loading (an open is in flight) and how long since it last
+      // showed a sign of life; whenReady is the engine's own promise (the same open, never a second one).
+      ready: () => !!ccLocal.eng,
+      loading: () => !ccLocal.eng && !!ccLocal.opening,
+      idleMs: () => (ccLocal.opening ? Math.max(0, Date.now() - (ccLocal.progressAt || Date.now())) : 0),
+      whenReady: () => ccLocalOpen(),
       blocked: ccLocalBlocked,
       sync: ccLocalSync,
       paint: __V.paintCcLocal,
-      test: () => ({ state: ccLocal.state, lang: ccLocal.lang, loaded: ccLocal.loaded, total: ccLocal.total, cached: !!ccLocal.cached, why: ccLocalWhy(), blocked: ccLocalBlocked(), model: ccLocal.eng ? ccLocal.eng.model : '', err: ccLocal.err }),
+      test: () => ({ state: ccLocal.state, lang: ccLocal.lang, loaded: ccLocal.loaded, total: ccLocal.total, cached: !!ccLocal.cached, why: ccLocalWhy(), blocked: ccLocalBlocked(), model: ccLocal.eng ? ccLocal.eng.model : '', err: ccLocal.err, phase: ccLocal.phase || '', idleMs: ccLocal.opening ? Date.now() - (ccLocal.progressAt || 0) : 0, opens: ccLocal.opens || 0, stats: ccLocal.eng ? ccLocal.eng.stats : null }),
     };
     yield 2738;
     const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };

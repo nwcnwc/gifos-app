@@ -7813,6 +7813,7 @@
         done = true;
         if (softTimer) clearTimeout(softTimer);
         if (hardTimer) clearTimeout(hardTimer);
+        if (typeof loadWatch !== 'undefined' && loadWatch) clearTimeout(loadWatch);
         // A device that runs Whisper only by override rests as long as the clip
         // took before the next one, so inference holds at most half its processor.
         const rest = (typeof WSP_WEAK !== 'undefined' && WSP_WEAK && !local) ? Math.min(10000, Date.now() - t0) : 0;
@@ -7835,10 +7836,13 @@
       };
       const clipMs = pcm.length / 16; // 16 kHz samples → milliseconds
       // Until the provider first answers, a call can carry the one-time model
-      // download (tens of MB): the soft budget and the hard cap both allow 180 s.
+      // download (tens of MB): the soft budget allows 180 s. The hard cap of a
+      // provider allows 180 s too; the on-device engine's load has no clock at
+      // all (see hardFire): it is abandoned only when it stops showing signs of life.
       const warm = !!wspQ.answered;
       const softMs = warm ? clipMs * 4 + 10000 : Math.max(clipMs * 4 + 10000, 180000);
-      const hardMs = Math.max(clipMs * 8, 120000, warm ? 0 : 180000);
+      const runMs = Math.max(clipMs * 8, 120000);   // a clip's own run on an open engine
+      const hardMs = Math.max(runMs, warm ? 0 : 180000);
       // A speech server the person runs themselves answers in place of the
       // provider app, but only on THIS device (a loopback address): Whisper
       // is offered as keeping the voice here, so the clip is never posted to
@@ -7887,15 +7891,41 @@
           (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000);
         }
       }, softMs);
-      let hardTimer = setTimeout(() => {
-        hardTimer = null;
-        if (done) return;
+      let hardTimer = null, loadWatch = null;
+      const giveUp = () => {
         abandoned = true;
+        if (loadWatch) { clearTimeout(loadWatch); loadWatch = null; }
         // The provider never answered. Unload it so the next clip starts clean.
         wspRelease();
         try { if (pending && typeof pending.abort === 'function') pending.abort(); } catch (e) {}
         release();
-      }, hardMs);
+      };
+      const hardFire = () => {
+        hardTimer = null;
+        if (done) return;
+        // THE ON-DEVICE ENGINE'S LOAD (download, compile, model start) is slow work on a slow phone, not a hang: while it shows signs of
+        // life (bytes, the engine's steps) the clip keeps waiting and the load keeps its one worker (loadWatch below ends it only after
+        // CC_LOCAL_LOAD_STALL_MS of silence). The clip's own run gets its cap from the moment the engine is open.
+        if (local && __C.ccLocalQ.loading()) { hardTimer = setTimeout(hardFire, GifOS.timings.CC_LOCAL_LOAD_STALL_MS); return; }
+        giveUp();
+      };
+      const watchLoad = () => {
+        loadWatch = null;
+        if (done || abandoned || !__C.ccLocalQ.loading()) return;
+        const quiet = __C.ccLocalQ.idleMs(), stall = GifOS.timings.CC_LOCAL_LOAD_STALL_MS;
+        if (quiet >= stall) giveUp(); else loadWatch = setTimeout(watchLoad, stall - quiet);
+      };
+      hardTimer = setTimeout(hardFire, hardMs);
+      if (local && !__C.ccLocalQ.ready()) {
+        loadWatch = setTimeout(watchLoad, GifOS.timings.CC_LOCAL_LOAD_STALL_MS);
+        // the engine opens: this clip's own run starts now, with the cap of a warm one
+        __C.ccLocalQ.whenReady().then(() => {
+          if (done || abandoned) return;
+          if (loadWatch) { clearTimeout(loadWatch); loadWatch = null; }
+          if (hardTimer) clearTimeout(hardTimer);
+          hardTimer = setTimeout(hardFire, runMs);
+        }, () => {});
+      }
       pending.then((r) => {
         if (abandoned) return;
         wspQ.answered = true; // a late answer still proves the model is loaded

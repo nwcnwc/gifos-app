@@ -28,9 +28,21 @@ let loading = null;
 
 const post = (m) => { try { self.postMessage(m); } catch (e) {} };
 
+// The load tells the page each step as it starts and ends (the page judges "still loading" by these, never by a clock):
+// {op:'phase', id, phase, ms}. The recognizer's build is one blocking call: its phase start is the last word until 'ready'.
+let loadId = 0;
+const phase = (name, extra) => post(Object.assign({ op: 'phase', id: loadId, phase: name, at: Date.now() }, extra || {}));
+
 function startRuntime(js, api, wasm) {
   return new Promise((resolve, reject) => {
     self.Module = {
+      // compile and instantiate named apart, so the page (and a bench) can tell the engine's compile from its start-up
+      instantiateWasm: (imports, ok) => {
+        const t0 = Date.now();
+        phase('compile', { bytes: wasm.byteLength });
+        WebAssembly.instantiate(wasm, imports).then((r) => { phase('compiled', { ms: Date.now() - t0 }); ok(r.instance, r.module); }, reject);
+        return {};
+      },
       wasmBinary: wasm,
       print: () => {},
       printErr: () => {},
@@ -80,14 +92,21 @@ function buildRecognizer(engine) {
 
 async function load(id, engine, bytes) {
   const t0 = Date.now();
+  loadId = id;
+  phase('runtime');
   mod = await startRuntime(engine.runtimeJs, engine.apiJs, bytes[engine.runtimeWasm.name]);
   delete bytes[engine.runtimeWasm.name];
+  const t1 = Date.now();
+  phase('runtime-ready', { ms: t1 - t0 });
   for (const f of engine.model.files) {
     mod.FS_createDataFile('/', f.as, new Uint8Array(bytes[f.name]), true, false, false);
     delete bytes[f.name];
   }
+  const t2 = Date.now();
+  phase('files-ready', { ms: t2 - t1 });
   buildRecognizer(engine);
   for (const f of engine.model.files) { try { mod.FS_unlink('/' + f.as); } catch (e) {} }
+  phase('recognizer-ready', { ms: Date.now() - t2 });
   post({ op: 'ready', id, ms: Date.now() - t0, memory: mod.HEAP8 ? mod.HEAP8.length : 0 });
 }
 
