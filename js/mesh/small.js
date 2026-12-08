@@ -1,6 +1,7 @@
 /*
  * small.js: L30 small rooms (C++: mesh_small.inc). Methods only, added to the Seat.
  * The two free helpers (l30DeepWhy, l30Deep) take the Seat and are local to this file.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

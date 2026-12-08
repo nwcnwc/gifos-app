@@ -35,7 +35,7 @@
  * tier) with an alarm word in the sealed note ('fall', 'still', 'help', 'offline', 'ack'); the owner's service worker
  * shows it as an alarm, never as a call. part(host) is the in-room handshake: a ringer asks each seat, a seat with the
  * Doorbell on that trusts the ringer answers with its handle. ladder() is the ring schedule (pure, js/timings.js).
- * Layer: Core (app policy). No page element.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';
@@ -446,14 +446,16 @@
     const seat = (pid) => { try { return (host.seats() || []).find((x) => x && x.id === pid) || null; } catch (e) { return null; } };
     const tierOf = (st) => { const t = st && +st.ringTier; return t >= 1 ? Math.floor(t) : 1; };
     const trusted = (x) => !!x && (x.host || !!x.staff);
-    const careSigner = () => { const S = GifOS.meetSubs; return S && typeof S.careSign === 'function' ? (text) => S.careSign(text) : null; };
+    // the care credential only through the Rights layer (GifOS.rights.care): who this device is, and its signature
+    const careFace = () => (GifOS.rights && GifOS.rights.care) || null;
+    const careSigner = () => { const C = careFace(); return C && typeof C.sign === 'function' ? (text) => C.sign(text) : null; };
     async function give(pid) {
       const ck = asks.get(pid); if (!ck || given.has(pid) || !on() || !trusted(seat(pid))) return;
       if (Date.now() - (noKeyAt.get(pid) || 0) < T0()) return;
       given.add(pid);
       let signer = null;
       if (!hostSecret(host.room, String(host.v || '').toLowerCase())) {
-        const S = GifOS.meetSubs, st = S && typeof S.careStaff === 'function' ? await S.careStaff().catch(() => null) : null;
+        const C = careFace(), st = C && typeof C.staff === 'function' ? await C.staff().catch(() => null) : null;
         // no key to sign with yet (the care credential still loading): try again a little later
         if (!st) { given.delete(pid); noKeyAt.set(pid, Date.now()); note('nokey ' + pid); return; }
         signer = careSigner();

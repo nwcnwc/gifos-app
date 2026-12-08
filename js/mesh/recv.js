@@ -13,6 +13,7 @@
  *               `on` array; it, fabricDoorHeard (f.fabricDoorHeard(me, x, ep)) and the other callees are other units'.
  *   framesInT   indexed by the message type's position in MT_NAMES (the C++ enum order).
  *   counters    L26_REFUSED, HM_BIG_TAKEN are w.lv counters; stDrop, kRx, framesIn are seat fields.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

@@ -20,6 +20,7 @@
  * to park the camera it sends here (the 'vis' park the page already speaks), so
  * nothing is decoded; video.in.open lifts the park on that one link. Frames given
  * out pass through the same receiver-side blur the page draws on tiles.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

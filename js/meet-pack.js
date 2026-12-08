@@ -1,6 +1,7 @@
 /*
  * meet-pack.js — the crop rule for a tile and the smallest legal tile shape.
  * Tile placement is meet-zones.js.
+ * Layer: Core.
  */
 (function (root, factory) {
   const api = factory();

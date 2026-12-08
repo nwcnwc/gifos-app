@@ -19,6 +19,7 @@
  *
  * Usage (Node): const port = require('./ports/loopback.js').port(); createMeeting({ url, webrtc: port }).
  * port() returns a function (realm) -> constructors, as node.js accepts; port.hub is the hub (all ports share one).
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';
