@@ -2067,6 +2067,16 @@
     const held = !!((meet && meet.ticket) || (pmeet && pmeet.ticket));
     return Object.freeze({ held, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
+  // retake(room) -> in(room): take this meeting's right back with a fresh join, for every credential here whose right
+  // for that meeting is not held (moved to another meeting or seat, or full): whatever kind it is, the same call. room
+  // null: the meeting this page is in. A bot (the guard) calls it instead of leaving and joining the room again.
+  async function retake(room) {
+    const r = room != null ? room : (meet && meet.room) || (pmeet && pmeet.room) || null;
+    if (r == null) return inMeeting(null);
+    if (meet && meet.room === r && !meet.ticket && !meet.pending) { stopTimer(); meet = null; await joinMeeting(r); }
+    if (pmeet && pmeet.room === r && !pmeet.ticket && !pmeet.pending && pmeet.moved !== 'revoked') await passJoin(r, true);
+    return inMeeting(r);
+  }
   // A proof for a server or the room, carrying one permission: opaque to the caller (it forwards it as it is).
   //   'room'            the room's order (this meeting's right and its key's signature over the room); o.xoff
   //   'relay'           this browser's meeting right as the relay reads it
@@ -2117,7 +2127,7 @@
       return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null);
     },
     on: (fn) => { if (typeof fn !== 'function') return () => {}; heard.add(fn); return () => heard.delete(fn); },
-    in: inMeeting,
+    in: inMeeting, retake,
     enter: joinMeeting, leave: leaveMeeting, start: boot,
     proofFor, verify: verifyOrder,
     hostKeys: captureKeys,
