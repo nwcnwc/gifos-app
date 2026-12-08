@@ -289,7 +289,9 @@
   //                    (a verified care staff seat only).
   //   alarmRingDark    a camera this holder hosts rings for a picture too dark to watch (absent: never; shown only).
   //   ringTier         CARE: which Doorbell tier this staff device answers (1 first, 2 escalation; absent: 1).
-  //   All six are optional, absent unless minted, holder-scoped (never the room's), written only when they say more
+  //   pauseMin         the pause lengths, in minutes, the person at a camera this holder is may pick (1 to 4 picks,
+  //                    each 1..1440, ascending; absent: 30 and 240, "Pause camera 30 min" and "Going out: 4 h").
+  //   All seven are optional, absent unless minted, holder-scoped (never the room's), written only when they say more
   //   than the absent value.
   // Every word but the optional ones must be present: `meetings` missing reads as 1, `agentHost` missing as 0, `overflow`
   // missing as 'ask' (Nathan 2026-11-22). ISSUED CREDENTIALS NEVER BREAK (Nathan: "we cannot break people's credentials"): the flag every right
@@ -307,14 +309,16 @@
   const AGENT_HOST_MAX = 1000;
   const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff',
     'careRole', 'staffId', 'staffName', 'idleLockMin', 'standingCamera', 'monitorRecord', 'orgMember',
-    'explicitOffStanding', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'ringTier']);
+    'explicitOffStanding', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'ringTier', 'pauseMin']);
   const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false,
     careRole: null, staffId: null, staffName: null, idleLockMin: null, standingCamera: false, monitorRecord: false, orgMember: false,
-    explicitOffStanding: false, stillMin: null, shiftAudioDays: null, alarmAck: null, alarmRingDark: false, ringTier: null });
+    explicitOffStanding: false, stillMin: null, shiftAudioDays: null, alarmAck: null, alarmRingDark: false, ringTier: null, pauseMin: null });
   // THE CARE DEVICE WORDS a device reads as its own behaviour (CARE DEVICE WORDS above), each with the value it reads as
   // when absent. One table: the validator, the union of held rights and the Rights face all read it.
   const STILL_MIN_MAX = 1440, SHIFT_AUDIO_DAYS_MAX = 30, ALARM_ACKS = Object.freeze(['any', 'care']);
-  const DEVICE_WORDS = Object.freeze({ explicitOffStanding: false, stillMin: null, shiftAudioDays: 0, alarmAck: 'any', alarmRingDark: false });
+  const PAUSE_PICKS_MAX = 4;
+  const DEVICE_WORDS = Object.freeze({ explicitOffStanding: false, stillMin: null, shiftAudioDays: 0, alarmAck: 'any', alarmRingDark: false, pauseMin: Object.freeze([30, 240]) });
+  const pauseOk = (a) => Array.isArray(a) && a.length >= 1 && a.length <= PAUSE_PICKS_MAX && a.every((m, i) => intS(m) && m >= 1 && m <= STILL_MIN_MAX && (i === 0 || m > a[i - 1]));
   function deviceWordsOk(x) {
     const out = {};
     if ('explicitOffStanding' in x) { if (typeof x.explicitOffStanding !== 'boolean') return null; if (x.explicitOffStanding) { if (x.explicitBlockOff !== true) return null; out.explicitOffStanding = true; } }
@@ -322,13 +326,14 @@
     if ('stillMin' in x && x.stillMin !== null) { if (!(intS(x.stillMin) && x.stillMin >= 0 && x.stillMin <= STILL_MIN_MAX)) return null; out.stillMin = x.stillMin; }
     if ('shiftAudioDays' in x && x.shiftAudioDays !== null) { if (!(intS(x.shiftAudioDays) && x.shiftAudioDays >= 0 && x.shiftAudioDays <= SHIFT_AUDIO_DAYS_MAX)) return null; if (x.shiftAudioDays > 0) out.shiftAudioDays = x.shiftAudioDays; }
     if ('alarmAck' in x && x.alarmAck !== null) { if (ALARM_ACKS.indexOf(x.alarmAck) < 0) return null; if (x.alarmAck !== 'any') out.alarmAck = x.alarmAck; }
+    if ('pauseMin' in x && x.pauseMin !== null) { if (!pauseOk(x.pauseMin)) return null; if (String(x.pauseMin) !== String(DEVICE_WORDS.pauseMin)) out.pauseMin = x.pauseMin.slice(); }
     return out;
   }
   // deviceOf(grants) -> the care device words of a signed set, every one filled (absent: its DEVICE_WORDS value).
   function deviceOf(g) {
     const x = g && grantsOk(g);
     const out = Object.assign({}, DEVICE_WORDS);
-    if (x) for (const k of Object.keys(DEVICE_WORDS)) if (k in x) out[k] = x[k];
+    if (x) for (const k of Object.keys(DEVICE_WORDS)) if (k in x) out[k] = Array.isArray(x[k]) ? Object.freeze(x[k].slice()) : x[k];
     return out;
   }
   // ---- CARE: roles as line items (careRole and its staff words above) --------------------------------------------------
@@ -451,7 +456,7 @@
     const seen = {};
     for (const raw of text.split(',')) {
       const t = raw.trim();
-      const m = /^(careRole|staffId|staffName)=(.+)$/.exec(t) || /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(t);   // a care word's value is text (a name)
+      const m = /^(careRole|staffId|staffName)=(.+)$/.exec(t) || /^(pauseMin)=([0-9]+(?:\/[0-9]+)*)$/.exec(t) || /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(t);   // a care word's value is text (a name)
       if (!m) return { error: 'bad item "' + raw.trim() + '"' };
       const k = m[1], v = m[2];
       if (GRANT_WORDS.indexOf(k) < 0) return { error: 'unknown item "' + k + '" (known: ' + GRANT_WORDS.join(', ') + ')' };
@@ -480,6 +485,10 @@
         const max = k === 'stillMin' ? STILL_MIN_MAX : k === 'shiftAudioDays' ? SHIFT_AUDIO_DAYS_MAX : 2;
         if (v !== undefined && /^[0-9]{1,4}$/.test(v) && +v <= max) g[k] = +v;
         else return { error: k + ' needs a whole number up to ' + max };
+      } else if (k === 'pauseMin') {
+        const a = v === undefined ? null : v.split('/').map(Number);
+        if (a && pauseOk(a)) g.pauseMin = a;
+        else return { error: 'pauseMin needs 1-' + PAUSE_PICKS_MAX + ' ascending whole minutes up to ' + STILL_MIN_MAX + ', e.g. pauseMin=30/240' };
       } else if (k === 'alarmAck') {
         if (ALARM_ACKS.indexOf(v) >= 0) g.alarmAck = v;
         else return { error: 'alarmAck needs ' + ALARM_ACKS.join(' or ') };
@@ -857,9 +866,9 @@
     // row is complete only with them (grantsOk). `may`: further words it may add (optional rows of the design table).
     //   careCamera     the monitored device: standing camera and microphone (its person's recorded consent), the explicit
     //                  check off by standing instruction; may add monitorRecord, stillMin, shiftAudioDays, alarmAck,
-    //                  alarmRingDark (and --recovery-key, which is not a line item).
+    //                  alarmRingDark, pauseMin (and --recovery-key, which is not a line item).
     careCamera: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { standingCamera: true, explicitOffStanding: true })), seconds: () => null, sold: false,
-      values: Object.freeze([]), may: Object.freeze(['monitorRecord', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark']) }),
+      values: Object.freeze([]), may: Object.freeze(['monitorRecord', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'pauseMin']) }),
     //   careCaregiver  a caregiver's phone: role, the verified staff name, the idle lock; check off by standing instruction.
     careCaregiver: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { careRole: 'caregiver', explicitOffStanding: true, orgMember: true })), seconds: () => null, sold: false,
       values: Object.freeze(['staffId', 'staffName']), may: Object.freeze(['idleLockMin', 'ringTier']) }),
@@ -1371,7 +1380,7 @@
     // care monitoring rooms: a room whose host's standing camera watches it records only when that host shows monitorRecord
     standingCamera: 'host', monitorRecord: 'host',
     // care device words: what the holder's own device does (its check's default, its camera's rules): never the room's
-    explicitOffStanding: 'holder', stillMin: 'holder', shiftAudioDays: 'holder', alarmAck: 'holder', alarmRingDark: 'holder', ringTier: 'holder' });
+    explicitOffStanding: 'holder', stillMin: 'holder', shiftAudioDays: 'holder', alarmAck: 'holder', alarmRingDark: 'holder', ringTier: 'holder', pauseMin: 'holder' });
   // The room's flags (room- and host-scoped), in bit order (a new one is appended, never reordered).
   const ACL_FLAGS = Object.freeze(Object.keys(ACL_SCOPE).filter((k) => ACL_SCOPE[k] !== 'holder' && k !== 'roomLimit'));
   const aclSame = (a, n) => !!a && n.l === a.l && n.f === (a.f | 0);

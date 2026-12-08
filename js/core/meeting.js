@@ -1696,8 +1696,8 @@
       // its camera AND microphone come on by themselves at every join and reload. THE ONE EXCEPTION to the safety-first
       // rule (every other path joins quiet: test page-unit care-monitor). The device shows a standing line ("This room is
       // monitored"), who is watching, a tone + notice at each look-in (a seat opens this camera's picture: it joins, or a
-      // parked watcher opens it), and its person's two buttons: Pause camera (CARE_PAUSE_MS; watchers are told; it comes
-      // back by itself) and Call for help (the camera watch's help alarm). The Views paint it (js/core/view/care.js).
+      // parked watcher opens it), and its person's buttons: one Pause per signed pick (pauseMin, read through the Rights
+      // layer: "Pause camera 30 min", "Going out: 4 h"; watchers are told; it comes back by itself) and Call for help (the camera watch's help alarm). The Views paint it (js/core/view/care.js).
       careCam = (() => {
         const NONE = Object.freeze({ camera: false, recorder: null, monitorRoom: false, recordAllowed: true, explicitOff: false });
         const PAUSE_KEY = 'gifos_care_pause';   // this device only: the person's pause outlives a reload, never the pause time
@@ -1764,17 +1764,20 @@
           if (!V || typeof V.camera !== 'function') return;
           const until = pausedUntil();
           const names = rosterIds.filter((id) => id !== myId).map((id) => nameForPeer(id) || 'Someone');
-          const state = d.camera && mediaJoined ? { on: true, paused: until, watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
+          const state = d.camera && mediaJoined ? { on: true, paused: until, picks: pausePicks(), watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
           const key = JSON.stringify(state);
           if (key === shown && !lookIn) return;
           shown = key;
           try { V.camera(state, act); } catch (e) {}
         }
-        // The person's buttons on the camera device.
-        function act(what) {
+        // The pause lengths this device's rights allow (pauseMin, minutes; the Rights layer fills its absent value).
+        const pausePicks = () => (rights && Array.isArray(rights.pauseMin) ? rights.pauseMin.slice() : []);
+        // The person's buttons on the camera device. pause: min, one of the signed picks.
+        function act(what, min) {
           if (!d.camera) return false;
           if (what === 'pause') {
-            const until = Date.now() + __G.timings.CARE_PAUSE_MS;
+            if (pausePicks().indexOf(+min) < 0) return false;
+            const until = Date.now() + __G.careMonitor.pauseMs(+min);
             try { localStorage.setItem(PAUSE_KEY, String(until)); } catch (e) {}
             const v = localStream && localStream.getVideoTracks()[0], a = localStream && localStream.getAudioTracks()[0];
             if (v) v.enabled = false; if (a) a.enabled = false;
