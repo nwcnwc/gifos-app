@@ -10568,8 +10568,10 @@
         }
         const negA = p.neg; if (negA) negA.answerIn = true;   // this pc's offer has its answer in hand: no longer unanswered (onDialRequest), though the pc reads have-local-offer until it is set
         const pcA = p.pc;
+        if (negA) negA.answerSetting = pcA;   // this answer is being set now (the roffer branch: a crossing offer then is held, not dropped)
         pcA.setRemoteDescription(msg.sdp)
           .then(() => {
+            if (negA && negA.answerSetting === pcA) negA.answerSetting = null;
             // THE GLARE IS OVER: the far end answered my dial, so it yielded. A yield still armed would fire on this pc's
             // next renegotiation, roll it back to answer a dead offer and rebuild a live pc (pk42: the pipe, 'glare-failed').
             if (negA && p.neg === negA) { clearTimeout(negA.glareTimer); negA.glareTimer = null; negA.glareOffer = null; }
@@ -10579,7 +10581,7 @@
             // holds no dial until the channel opens, and the seeker's own clock is the one its founding reads
             if (p.pc === pcA && meshNode && meshNode.penv && meshNode.penv.crossed) { try { meshNode.penv.crossed(from); } catch (e) {} }
           })
-          .catch((e) => { if (negA) negA.answerIn = false; noteNegFail('answer', from, e);
+          .catch((e) => { if (negA) { negA.answerIn = false; if (negA.answerSetting === pcA) negA.answerSetting = null; } noteNegFail('answer', from, e);
             const em = String((e && e.message) || ''), q = peers.get(from);
             if (/extension ID reassignment/i.test(em)) maybeRebuildNeg(q, e);
             else if (q && q.pc === pcA && pcA.signalingState === 'have-local-offer' && /ICE restart|ice-ufrag|ice-pwd/i.test(em)) answerMismatch(q, from, e);
@@ -17411,7 +17413,7 @@
             // restart: a stale answer there, two m-line lists, the next offer threw and the pc was rebuilt (a pipe that a
             // standby had just taken over went deaf until its pool move and video had settled on a new pc).
             const restartOut = (pc) => { const so = p.neg.sentOffer; return !!(p.dc && p.dc.readyState === 'open' && p.offerSentPc === pc && p.offerSentKey && offerKeyOf(pc.localDescription) === p.offerSentKey
-              && !(so && so.pc === pc && so.sdp === pc.localDescription.sdp) && !p.neg.answerIn); };   // (a renegotiation offer of the same shape is judged above; an answer being set is held as before)
+              && !(so && so.pc === pc && so.sdp === pc.localDescription.sdp) && p.neg.answerSetting !== pc); };   // (a renegotiation offer of the same shape is judged above; an answer being set is held as before)
             const offerOut = () => { const so = p.neg.sentOffer, pc = p.pc; return !!(pc && (p.connected || (p.dc && p.dc.readyState === 'open')) && pc.signalingState === 'have-local-offer' && pc.localDescription
               && ((so && so.pc === pc && so.sdp === pc.localDescription.sdp && p.neg.answerSeen !== so.oid) || restartOut(pc))); };
             if (offerOut()) { if (typeof clog === 'function') clog('roffer-crossed ' + String(p.id).slice(0, 6) + ': mine stands'); return; }
