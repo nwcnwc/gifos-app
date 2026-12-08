@@ -566,7 +566,7 @@
       kp = k; return Promise.all([S.exportKey('raw', k.publicKey), S.exportKey('jwk', k.privateKey)]);
     }).then(function (x) {
       var j = x[1], jwk = { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d };
-      return cred.wrap(te.encode(JSON.stringify(jwk)), 'hostbot').then(function (w) { return { pub: hbB64u(new Uint8Array(x[0])), wrap: hbB64u(w) }; });
+      return cred.wrap(te.encode(JSON.stringify(jwk))).then(function (w) { return { pub: hbB64u(new Uint8Array(x[0])), wrap: hbB64u(w) }; });
     });
   }
   // build(box, s, rights) -> the summon's plaintext for one box. s: {id, at, wake, result, bot}. Each right's proof is its
@@ -576,7 +576,7 @@
     var SUB = root.GifOS.sub;
     return hbSha(JSON.stringify({ wake: s.wake, result: s.result })).then(function (h) {
       var H = hbB64u(h).slice(0, 22);
-      return Promise.all(rights.map(function (r) { return r.cred.sign(SUB.proofMessage('hostbot:' + box.id, 'summon:' + s.id + ':' + s.at + ':' + H)).then(function (proof) { return { ticket: r.ticket, proof: proof }; }); }));
+      return Promise.all(rights.map(function (r) { return r.cred.summonProof(box.id, s.id, s.at, H).then(function (proof) { return { ticket: r.ticket, proof: proof }; }); }));
     }).then(function (signed) { return { id: s.id, at: s.at, wake: s.wake, rights: signed, result: s.result, bot: s.bot }; });
   }
   // walk(info, rights) -> {how:'hosted', box, job, until} | {how:'refused', word, retryS}. Tries the boxes in the
@@ -590,7 +590,7 @@
     var wake = { link: String(info.link || ''), password: String(pw || ''), tok: String(info.tok || ''), host: String(info.host || ''), room: String(info.room || '') };
     var s = { id: hbB64u(root.crypto.getRandomValues(new Uint8Array(16))), at: hbNow(), wake: wake, result: null, bot: { name: String(info.name || '').slice(0, (root.GifOS.link && root.GifOS.link.NAME_MAX) || 24), lang: String(info.lang || '') } };
     var full = [], boxes;
-    return (deps.pool || hbPool)().then(function (pool) { return hbOrder(pool.boxes, cred.key); }).then(function (o) {
+    return (deps.pool || hbPool)().then(function (pool) { return cred.order(pool.boxes); }).then(function (o) {
       boxes = o;
       if (!boxes.length) return { how: 'refused', word: 'full-everywhere', retryS: null };
       return hbResultKey(cred).then(function (rk) {
@@ -604,7 +604,7 @@
             .then(function (raw) {
               return hbReply(box, raw, s.id).then(function (o) {
                 if (!o) return { how: 'refused', word: 'bad-reply', retryS: null, box: box.id };
-                if (o.ok === true && typeof o.job === 'string' && JOB_RE.test(o.job)) { hbKeepJob({ box: box.id, job: o.job, cred: cred.key, at: Date.now(), room: wake.room }); return { how: 'hosted', box: box.id, job: o.job, until: o.until || null, summon: s.id }; }
+                if (o.ok === true && typeof o.job === 'string' && JOB_RE.test(o.job)) { hbKeepJob({ box: box.id, job: o.job, cred: cred.ref, at: Date.now(), room: wake.room }); return { how: 'hosted', box: box.id, job: o.job, until: o.until || null, summon: s.id }; }
                 if (o.full === true) { full.push(raw); return next(); }
                 return { how: 'refused', word: typeof o.refused === 'string' ? o.refused : 'bad-reply', retryS: Number.isFinite(o.retryS) ? o.retryS : null, box: box.id };
               });
@@ -615,7 +615,7 @@
     });
   }
   // The {box, job} list this device keeps (the summoning device asks those boxes for results first).
-  var hbItemCred = {};   // 'box|job' -> the key of the credential a result was fetched under (this page's memory only)
+  var hbItemCred = {};   // 'box|job' -> the opaque ref of the credential a result was fetched under (this page's memory only)
   function hbJobs() { try { var a = JSON.parse(root.localStorage.getItem(HB_JOBS) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.box === 'string' && typeof x.job === 'string'; }) : []; } catch (e) { return []; } }
   function hbKeepJob(j) { var a = hbJobs().filter(function (x) { return !(x.box === j.box && x.job === j.job); }); a.push(j); try { root.localStorage.setItem(HB_JOBS, JSON.stringify(a.slice(-HB_JOBS_MAX))); } catch (e) {} }
   function hbDropJob(box, job) { try { root.localStorage.setItem(HB_JOBS, JSON.stringify(hbJobs().filter(function (x) { return !(x.box === box && x.job === job); }))); } catch (e) {} }
@@ -718,10 +718,10 @@
       pool.boxes.forEach(function (b) { byId[b.id] = b; });
       var kept = hbJobs();
       return creds.reduce(function (p, cred) {
-        return p.then(function () { return hbOrder(pool.boxes, cred.key); }).then(function (order) {
+        return p.then(function () { return cred.order(pool.boxes); }).then(function (order) {
           var ask = opts.all ? order.slice() : [];
           if (!opts.all) {
-            kept.forEach(function (k) { if (k.cred === cred.key && byId[k.box] && ask.indexOf(byId[k.box]) < 0) ask.push(byId[k.box]); });
+            kept.forEach(function (k) { if (k.cred === cred.ref && byId[k.box] && ask.indexOf(byId[k.box]) < 0) ask.push(byId[k.box]); });
             if (order[0] && ask.indexOf(order[0]) < 0) ask.push(order[0]);
           }
           return ask.reduce(function (q, box) { return q.then(function () { return hbFromBox(box, cred, opts, deps, out); }).catch(function () {}); }, Promise.resolve());
@@ -732,7 +732,7 @@
   function hbAsk(box, cred, op, job, deps) {
     var at = hbNow();
     // The credential's own signed fields (the Rights layer fills them; this file never reads which credential it is).
-    return cred.ask('hostbot-results:' + op + ':' + (job || ''), at).then(function (f) {
+    return cred.ask(op, job || '', at).then(function (f) {
       var body = Object.assign({ op: op }, f);
       if (job) body.job = job;
       return (deps.post || hbPost)(box.url.replace(/\/+$/, '') + '/results', body);
@@ -754,7 +754,7 @@
     var kept = hbJobs().filter(function (k) { return k.box === item.box && k.job === item.job; })[0];
     var key = hbItemCred[item.box + '|' + item.job] || (kept && kept.cred);
     return hbAtRest().then(function () { return Promise.all([R.proofFor('agentHost'), (deps.pool || hbPool)()]); }).then(function (x) {
-      var cred = x[0].filter(function (c) { return c.key === key; })[0];
+      var cred = x[0].filter(function (c) { return c.ref === key; })[0];
       var box = x[1].boxes.filter(function (b) { return b.id === item.box; })[0];
       return cred && box ? hbDeleteOn(box, cred, item.job, deps) : false;
     });
@@ -767,14 +767,14 @@
         return p.then(function () { return hbAsk(box, cred, 'get', j.job, deps); }).then(function (g) {
           var w = g && typeof g.wrap === 'string' ? g.wrap : null, sealed = g && typeof g.sealed === 'string' ? g.sealed : null;
           if (!w || !sealed) return null;
-          return cred.unwrap(hbUnb64u(w), 'hostbot').then(function (clear) {
+          return cred.unwrap(hbUnb64u(w)).then(function (clear) {
             if (!clear) return null;
             var jwk; try { jwk = JSON.parse(new root.TextDecoder().decode(clear)); } catch (e) { return null; }
             return A.openBytes(hbUnb64(sealed), { recoveryKey: jwk }).then(function (f) {
               // Sealed by THAT box: its own sign key in the list, naming itself.
               if (!f.signer || hbB64(hbUnb64u(f.signer.pub)) !== hbB64(hbUnb64(box.sign)) || f.signer.by !== 'hostbot:' + box.id) return null;
               var item = { box: box.id, job: j.job, at: j.at || f.at, name: f.name, type: f.type, kind: f.kind, bytes: f.bytes };
-              hbItemCred[box.id + '|' + j.job] = cred.key;
+              hbItemCred[box.id + '|' + j.job] = cred.ref;
               // opts.keep: hand the opened result over and leave it on the box until done(item) (an app files it first).
               if (opts.keep) { out.push(item); return null; }
               return Promise.resolve(opts.deliver ? opts.deliver(item) : true).then(function (filed) {

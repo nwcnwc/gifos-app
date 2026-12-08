@@ -4,6 +4,7 @@
  * which are the fabric's (harness/fhop.js owns them), so each takes `ctx` first: the object harness/fhop.js
  * builds ({ lv, K, seats, alive, FH, X, NETG, grpOf, fhopActive, fhConns, fhClaims, fhDc }). The harness binds
  * ctx and plugs the result into the fabric (fab.plug).
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

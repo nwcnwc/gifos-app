@@ -95,11 +95,11 @@
     const ref = st === 'play' ? { token: bought.token } : { jws: bought.jws };
     if (req.what === 'sub') {
       const id = await S.storeSubId(st, st === 'play' ? bought.token : String(jwsFields(bought.jws).originalTransactionId || ''));
-      return post('/gifos/store/sub/claim', Object.assign({ store: st, buyerKey: req.buyerKey, at, sig: await req.sign(S.askMessage('store-sub', id, at)), renewalJws: bought.renewalJws }, ref));
+      return post('/gifos/store/sub/claim', Object.assign({ store: st, buyerKey: req.buyerKey, at, sig: await req.claim('store-sub', id, at), renewalJws: bought.renewalJws }, ref));
     }
     if (req.what === 'pass') {
       const id = st === 'play' ? await S.storeSubId(st, bought.token) : S.storeOrderId(st, String(jwsFields(bought.jws).transactionId || ''));
-      return post('/gifos/store/pass/claim', Object.assign({ store: st, buyerKey: req.buyerKey, at, sig: await req.sign(S.askMessage('store-pass', id, at)), held: req.held || [] }, ref));
+      return post('/gifos/store/pass/claim', Object.assign({ store: st, buyerKey: req.buyerKey, at, sig: await req.claim('store-pass', id, at), held: req.held || [] }, ref));
     }
     throw refuseAppPay();
   }
@@ -120,7 +120,7 @@
   let open = false;
   async function pay(req) {
     if (!present()) throw new Error('store purchases are not available here');
-    if (!req || typeof req.buyerKey !== 'string' || typeof req.sign !== 'function') throw new Error('the request needs the buyer\'s key');
+    if (!req || typeof req.buyerKey !== 'string' || typeof req.claim !== 'function') throw new Error('the request needs the buyer\'s key');
     const items = productsFor(req);
     if (open) throw fail('busy', TEXT.busy);
     open = true;

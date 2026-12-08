@@ -27,6 +27,7 @@
  *     items  t: the words (at most 120 chars), min: minutes (0 = no duration)
  *     cur    index of the current item (-1: not started)
  *     by     who made this version
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

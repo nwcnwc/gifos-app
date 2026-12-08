@@ -1277,6 +1277,17 @@ body.names-off #stagefeed .stgnames { display: none; }
     font: 700 1.25rem/1.35 system-ui, sans-serif;
   }
   #livecap.show { display: block; cursor: pointer; }
+  /* A replayed caption (the 10-second Replay): the same bar, marked as the past. */
+  #livecap.replay { font-style: italic; border-left: 4px solid var(--c-accent, #7aa2ff); }
+  /* The Replay's countdown: one line over the meeting, plain fill (no backdrop-filter: WebKit). */
+  #replaypill {
+    position: fixed; z-index: 31; left: 50%; transform: translateX(-50%);
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    padding: 6px 14px; border-radius: var(--r-pill, 999px);
+    background: rgba(10,10,15,.92); color: var(--c-white); font: 600 1rem/1.3 system-ui, sans-serif;
+    pointer-events: none; white-space: nowrap;
+  }
+  #replaypill[hidden] { display: none; }
   /* The caption warning and the caption source chooser: one small card above the captions, every button on screen. */
   .capcard {
     position: fixed; z-index: 31; left: 50%; transform: translateX(-50%);
@@ -1317,7 +1328,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   #reshare-go { font-size: 1rem; line-height: 1.2; padding: .5rem .85rem; border-radius: .45rem; border: 0;
                 background: #2436d6; color: var(--c-white); cursor: pointer; }
   #recbtn.on { border-color: #ff5c5c; color: #ff9c9c; }
-  #ccbtn.on, #ccdock.on { background: var(--c-blue); color: var(--c-white); border-color: transparent; }
+  #replaybtn.on, #replaymore.on, #ccbtn.on, #ccdock.on { background: var(--c-blue); color: var(--c-white); border-color: transparent; }
   .trline { font-size: .82rem; padding: .15rem 0; overflow-wrap: anywhere; }
   .trline b { color: #7b9cff; margin-right: .35rem; }
   .trshot img { display: block; max-width: 100%; height: auto; margin: .25rem 0 .35rem; border: 1px solid var(--border, #2a2a3f); border-radius: .35rem; cursor: zoom-in; }
@@ -1890,7 +1901,7 @@ body.names-off #stagefeed .stgnames { display: none; }
      the CC and Chat dock buttons, the room bar, and the booth cards there. */
   @media (min-width: 701px) and (min-height: 501px) { #callstate, #chatnote { display: none !important; } }
   /* A phone dock holds five buttons; Full screen and CC live in More there (placeDockForWidth). */
-  @media (max-width: 700px), (max-height: 500px) { .bar > #ccdock { display: none !important; } }
+  @media (max-width: 700px), (max-height: 500px) { .bar > #ccdock, .bar > #replaybtn { display: none !important; } }
   /* A 320px phone: Video, Mic, React, More and Leave fit in one row (qa-meet-mobile). */
   /* These two bands repeat the phone pass's sizes with body in the selector so
      they outrank the 700px block that follows them in the sheet. */

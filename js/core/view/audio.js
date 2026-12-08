@@ -13,6 +13,7 @@
  *     abilities, Talk, Stop/Hide/Lead and full screen.
  * Every other name the core and the plane ask of the view is the kit's counted stand-in. Nothing here decides a rule:
  * who may run an app, who hosts, Talk on or off, the password and who is muted are the core's answers.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';
@@ -115,6 +116,29 @@
       $('mic-word').textContent = w;
       paintWho();
     });
+
+    // ---- the 10-second Replay: one button after the mic (built here; the page's markup stays thin). A tap asks the Core
+    // (act.replay) inside the gesture: the last 10 s this device heard, faster, then back to live; a tap while it plays is
+    // back to live at once. While it plays the button counts down from the Core's model.replay.state().
+    (function () {
+      var b = document.createElement('button');
+      b.id = 'replaybtn'; b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.t = 'replay';
+      b.title = T('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
+      var st = null, tick = 0;
+      var paint = function (s) {
+        var was = st && st.state === 'playing';
+        st = s || null;
+        var playing = !!(st && st.state === 'playing');
+        b.textContent = playing ? T('replayLive', 'Live') + ' ' + Math.max(0, Math.ceil((st.endsAt - Date.now()) / 1000)) : T('replay', 'Replay');
+        b.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        if (st && st.short) C.setStatus(T('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
+        if (playing && !was) { clearInterval(tick); tick = setInterval(function () { var now = C.model.replay.state(); paint(now && now.state === 'playing' && now.startedAt === st.startedAt ? st : now); }, GifOS.timings.REPLAY10_PAINT_MS); }
+        if (!playing) { clearInterval(tick); tick = 0; }
+      };
+      b.onclick = function () { paint(C.act.replay()); };
+      paint(null);
+      micBtn.after(b);
+    })();
 
     // ---- the status line --------------------------------------------------------------------------------------------
     fn('paintStatusLine', function (s) {
@@ -537,8 +561,14 @@
           place();
           while (keep.length && nameEl.clientWidth < NAME_MIN) { keep.pop(); place(); }
           if (open) placeMenu();
-        } finally { fitting = false; }
+        } finally {
+          fitting = false;
+          // the row's own writes (⋯ shown and hidden, buttons moved) are not a change to refit for: without this a folded
+          // bar re-queued itself every frame for as long as the page was open
+          watch.forEach(function (o) { try { o.takeRecords(); } catch (e) {} });
+        }
       }
+      var watch = [];
       var queued = false;
       var soon = function () { if (queued) return; queued = true; (root.requestAnimationFrame || setTimeout)(function () { queued = false; try { fit(); } catch (e) {} }); };
       more.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
@@ -555,9 +585,10 @@
       try { new ResizeObserver(soon).observe(abar); } catch (e) {}
       // a button shown or hidden (Invite, Save, Steal, Talk...), the body's state, or a new name refits the row
       try {
-        new MutationObserver(soon).observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
-        new MutationObserver(soon).observe(nameEl, { childList: true, characterData: true, subtree: true });
-        new MutationObserver(soon).observe(body, { attributes: true, attributeFilter: ['class'] });
+        watch = [new MutationObserver(soon), new MutationObserver(soon), new MutationObserver(soon)];
+        watch[0].observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
+        watch[1].observe(nameEl, { childList: true, characterData: true, subtree: true });
+        watch[2].observe(body, { attributes: true, attributeFilter: ['class'] });
       } catch (e) {}
       fn('foldBarForApp', soon);
       soon();

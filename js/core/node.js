@@ -1,4 +1,5 @@
 /*
+// Layer: Surfaces.
  * node.js: the GifOS core in Node. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
  * createMeeting(opts) runs ONE meeting participant with no browser: the core part (meeting.js) and the page

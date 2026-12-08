@@ -26,6 +26,7 @@
  *
  * This is the one popup library: a popup is a .dlg-box (or one of the older
  * pairs in CARDS), never a hand-made overlay.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

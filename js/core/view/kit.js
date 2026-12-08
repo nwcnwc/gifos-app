@@ -22,6 +22,7 @@
  *
  * Nothing here decides a rule of the meeting: who is on the Stage, what it carries, who is hosted, the password and the
  * sound gate are the core's answers.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

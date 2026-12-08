@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-myroom.js — My Room: your permanent hosted room, the cards that let a person ring it, and the Contacts this
  * device holds. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *

@@ -19,6 +19,7 @@
  *
  * Each sentence carries its catalog key: a translated meeting reads the key,
  * English reads the sentence beside it.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';
