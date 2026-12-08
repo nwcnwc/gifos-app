@@ -109,10 +109,10 @@
   }
 
   // ---- the trace ----------------------------------------------------------------------------------------------------
-  const ring = [];
+  const trace = [];
   function note(ev, o) {
     const e = Object.assign({ t: Date.now(), ev }, o || {});
-    ring.push(e); if (ring.length > 300) ring.shift();
+    trace.push(e); if (trace.length > 300) trace.shift();
     try { if (core && core.log) core.log(e); } catch (x) {}
   }
 
@@ -123,15 +123,66 @@
     const top = await st.getDirectory();
     return top.getDirectoryHandle(DIR, { create: true });
   }
-  // A writable for one file, sealed by GifOS.atRest when it is on, else as recorded.
+  // BYTES LAND AS THEY ARE WRITTEN. A createWritable() file is a swap file until close(): an app killed mid-segment
+  // left the segment EMPTY (measured: Chromium, SIGKILL after 4-5 s of 1 kB writes, 3/3 runs: file 0 B, bytes stranded
+  // in <name>.crswap). So a recording file is written through a sync access handle in a small worker, flushed after
+  // every write: a kill loses nothing already handed over. Where there is no worker or no sync handle (Node tests,
+  // an old engine) the writable is the fallback, and the trace says so once.
+  const WORKER_SRC = 'const F=new Map();onmessage=async(e)=>{const m=e.data;try{' +
+    'if(m.op==="open"){const d=await (await navigator.storage.getDirectory()).getDirectoryHandle(m.dir,{create:true});' +
+    'const h=await d.getFileHandle(m.name,{create:true});const a=await h.createSyncAccessHandle();a.truncate(0);F.set(m.id,{a,at:0});postMessage({k:m.k,ok:1});}' +
+    'else if(m.op==="write"){const f=F.get(m.id);f.at+=f.a.write(new Uint8Array(m.buf),{at:f.at});f.a.flush();postMessage({k:m.k,ok:1,at:f.at});}' +
+    'else if(m.op==="close"){const f=F.get(m.id);if(f){f.a.flush();f.a.close();F.delete(m.id);}postMessage({k:m.k,ok:1});}' +
+    '}catch(x){postMessage({k:m.k,err:String(x&&x.message||x)});}};';
+  let wk = null, wkSeq = 0, wkSaid = false, wkBroken = false;
+  const wkWait = new Map();
+  // (A sync access handle exists only inside a worker, so the window cannot see it: the worker's first open says.)
+  function durable() {
+    if (wk) return wk;
+    if (wkBroken || typeof root.Worker !== 'function' || !root.URL || !root.Blob) {
+      if (!wkSaid) { wkSaid = true; note('writer-fallback', {}); }
+      return null;
+    }
+    try {
+      wk = new root.Worker(root.URL.createObjectURL(new root.Blob([WORKER_SRC], { type: 'text/javascript' })));
+      wk.onmessage = (e) => { const r = wkWait.get(e.data.k); if (r) { wkWait.delete(e.data.k); r(e.data); } };
+    } catch (e) { wk = null; if (!wkSaid) { wkSaid = true; note('writer-fallback', { err: String(e && e.message || e) }); } }
+    return wk;
+  }
+  function wkCall(m, transfer) {
+    return new Promise((res, rej) => { wkWait.set(m.k, (r) => (r.err ? rej(new Error(r.err)) : res(r))); wk.postMessage(m, transfer || []); });
+  }
+  async function asBuf(b) {
+    if (b instanceof ArrayBuffer) return b;
+    if (ArrayBuffer.isView(b)) return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    return b.arrayBuffer();
+  }
+  async function rawWriter(name) {
+    const w = durable();
+    const plain = async () => { const d = await dir(); const h = await d.getFileHandle(name, { create: true }); return h.createWritable(); };
+    if (!w) return plain();
+    const id = ++wkSeq;
+    let q = wkCall({ k: id + ':o', id, op: 'open', dir: DIR, name });
+    try { await q; } catch (e) {
+      wkBroken = true; wk = null;   // this engine has no sync handle in a worker: every file goes the writable way
+      note('writer-fallback', { err: String(e && e.message || e) }); wkSaid = true;
+      return plain();
+    }
+    // one id per message so the replies pair up; every write waits for the one before (bytes in order)
+    const call = (op, buf) => { const k = id + ':' + (++wkSeq); return wkCall(buf ? { k, id, op, buf } : { k, id, op }, buf ? [buf] : []); };
+    return {
+      write(b) { q = q.then(() => asBuf(b)).then((buf) => call('write', buf)); return q; },
+      close() { q = q.then(() => call('close')); return q.then(() => {}); },
+      abort() { return this.close(); },
+    };
+  }
+  // A writer for one file, sealed by GifOS.atRest when it is on, else as recorded.
   async function openFile(name, type) {
-    const d = await dir();
     let sealer = null;
     const AR = GifOS.atRest;
     if (AR && typeof AR.prepare === 'function') sealer = await AR.prepare({ name, type, kind: 'recording' });
     const fname = sealer ? sealer.name : name;
-    const h = await d.getFileHandle(fname, { create: true });
-    const w = await h.createWritable();
+    const w = await rawWriter(fname);
     return { name: fname, sealed: !!sealer, w: sealer ? sealer.sink(w) : w };
   }
   async function writeJson(name, obj) {
@@ -148,32 +199,42 @@
     try {
       const d = await dir(), names = [];
       for await (const [name, h] of d.entries()) if (h.kind === 'file') names.push(name);
-      for (const n of expired(names, Date.now(), s.audioDays)) { try { await d.removeEntry(n); note('expired', { name: n }); } catch (e) {} }
+      for (const n of expired(names, Date.now(), s.audioDays)) { try { await d.removeEntry(n); note('expired', { name: n }); chainAdd('expired', { name: n }); } catch (e) {} }
     } catch (e) {}
   }
 
   // ---- a segmented recorder: one self-contained file per segment; the next starts before the last stops -------------
   function segRecorder(o) {
-    // o: {stream(), mime, opts, segMs, name(at), onSeg(file)}
+    // o: {stream(), mime, opts, segMs, name(at, n) -> {name, kind, event}, onSeg({name, kind, event, sha, size, start, end, sealed})}
+    // cut(): close the open segment now and go on in a new one (named by o.name at that moment).
     let cur = null, timer = null, stopped = false, n = 0;
-    const self = { segs: 0, bytes: 0, noAudio: false, stop };
+    const self = { segs: 0, bytes: 0, noAudio: false, stop, cut: () => startSeg() };
     function startSeg() {
       if (stopped) return;
       const stream = o.stream(self);
-      if (!stream || !stream.getTracks().length) { note('rec-no-tracks', { what: o.what }); return; }
-      const at = Date.now(), name = o.name(at, n++);
+      if (!stream || !stream.getTracks().length) { note('rec-no-tracks', { what: o.what }); self.dead = true; return; }
+      const at = Date.now(), nm = o.name(at, n++), name = nm.name;
       let mr;
       try { mr = new root.MediaRecorder(stream, Object.assign({ mimeType: o.mime }, o.opts || {})); }
       catch (e) { try { mr = new root.MediaRecorder(stream); } catch (e2) { note('rec-fail', { what: o.what, err: String(e2 && e2.message || e2) }); return; } }
-      const seg = { mr, chain: openFile(name, o.mime), size: 0, at };
+      const seg = { mr, chain: openFile(name, o.mime), size: 0, at, parts: [] };
       seg.chain.catch((e) => note('open-fail', { name, err: String(e && e.message || e) }));
       mr.ondataavailable = (ev) => {
         if (!ev.data || !ev.data.size) return;
-        seg.size += ev.data.size; self.bytes += ev.data.size;
+        seg.size += ev.data.size; self.bytes += ev.data.size; seg.parts.push(ev.data);   // kept until close: the file's hash
         seg.chain = seg.chain.then((f) => f.w.write(ev.data).then(() => f));
       };
       mr.onstop = () => {
-        seg.chain = seg.chain.then((f) => f.w.close().then(() => { self.segs++; note('seg', { what: o.what, name: f.name, size: seg.size, ms: Date.now() - at, sealed: f.sealed }); return f; }));
+        const end = Date.now();
+        seg.chain = seg.chain.then((f) => f.w.close().then(async () => {
+          self.segs++; note('seg', { what: o.what, name: f.name, size: seg.size, ms: end - at, sealed: f.sealed });
+          // The SHA-256 of the bytes AS RECORDED (before any sealing): the chain and the content credentials bind this.
+          let sha = '';
+          try { sha = await sha256hex(await new root.Blob(seg.parts).arrayBuffer()); } catch (e) {}
+          seg.parts = [];
+          if (o.onSeg) { try { await o.onSeg({ name: f.name, plain: name, kind: nm.kind, event: nm.event || 0, sha, size: seg.size, start: at, end, sealed: f.sealed }); } catch (e) {} }
+          return f;
+        }));
         seg.chain.catch((e) => note('seg-fail', { what: o.what, name, err: String(e && e.message || e) }));
       };
       try { mr.start(T().BODYCAM_CHUNK_MS); } catch (e) { note('rec-fail', { what: o.what, err: String(e && e.message || e) }); return; }
@@ -202,9 +263,12 @@
 
   // ---- the runtime --------------------------------------------------------------------------------------------------
   let core = null, tick = null, purgeAt = 0;
-  let event = null;      // {why, from, since, rec (segRecorder) | van: true}
+  let event = null;      // {why, from, since, i, segs, bytes, pre[] | van: true}
   let stoppedAt = 0;     // when this seat's own stop (the wearer, the app) last ended an event: a peer's edge waits
   let shift = null;      // segRecorder of the shift audio
+  let ring = null;       // the wearer's camera + microphone, recorded all shift: buffer segments, event segments while one runs
+  let shiftAt = 0;       // this shift's start: names its chain
+  const keepWins = [];   // [{from, to, event}]: buffer segments starting inside a window are an event's 5 minutes before
   let ownMic = null;     // a microphone this file opened (only when the meeting holds none)
   let videoClone = null, audioClone = null;
 
@@ -240,16 +304,109 @@
     return videoClone;
   }
 
+  // ---- the shift's chain (chain-<shift>.jsonl): every segment closed, kept or expired, every trigger, stop and press ----
+  let chainW = null, chainHead = ZERO, chainI = 0, chainQ = Promise.resolve();
+  function chainAdd(ev, o) {
+    if (!shiftAt) return Promise.resolve(null);
+    const at = shiftAt;
+    chainQ = chainQ.then(async () => {
+      if (at !== shiftAt) return null;
+      if (!chainW) chainW = await openFile('chain-' + at + '.jsonl', 'application/x-ndjson');
+      const e = Object.assign({ i: chainI, t: Date.now(), ev }, o || {});
+      const h = await chainNext(chainHead, e);
+      await chainW.w.write(new TextEncoder().encode(JSON.stringify({ e, h }) + '\n'));
+      chainHead = h; chainI++;
+      return { i: e.i, h };
+    }).catch((x) => { note('chain-fail', { ev, err: String(x && x.message || x) }); return null; });
+    return chainQ;
+  }
+  function chainClose() {
+    const w = chainW;
+    chainQ = chainQ.then(() => (w ? w.w.close() : null)).catch(() => {});
+    chainW = null; chainHead = ZERO; chainI = 0;
+    return chainQ;
+  }
+
+  // The buffer segments an event keeps (names, this device only; the purge never drops them).
+  const KEPT = 'gifos_bodycam_kept';
+  function keptList() { try { const a = JSON.parse(root.localStorage.getItem(KEPT) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function keep(name, ev) {
+    const a = keptList(); if (a.indexOf(name) >= 0) return;
+    a.push(name); try { root.localStorage.setItem(KEPT, JSON.stringify(a.slice(-5000))); } catch (e) {}
+    if (event && event.since === ev) event.pre.push(name);
+    note('kept', { name, event: ev });
+    chainAdd('kept', { name, event: ev });
+  }
+  // A buffer file that no event reached is dropped once it is older than the buffer (its start + a segment + BODYCAM_BUF_MS).
+  function bufDue(names, now, kept) {
+    const cut = now - T().BODYCAM_BUF_MS - T().BODYCAM_SEG_MS;
+    return (names || []).filter((n) => { const m = /^buf-(\d+)\./.exec(n); return !!m && +m[1] < cut && kept.indexOf(n) < 0 && kept.indexOf(n.replace(/\.c2pa$/, '')) < 0; });
+  }
+  async function dropBuffer() {
+    try {
+      const d = await dir(), names = [];
+      for await (const [name, h] of d.entries()) if (h.kind === 'file') names.push(name);
+      for (const n of bufDue(names, Date.now(), keptList())) { try { await d.removeEntry(n); note('expired', { name: n }); chainAdd('expired', { name: n }); } catch (e) {} }
+    } catch (e) {}
+  }
+
+  // A segment closed: into the chain, then its content credentials (js/gifos-c2pa.js, when present).
+  async function segDone(seg) {
+    if (seg.kind === 'buffer' && keepWins.some((w) => seg.start >= w.from && seg.start <= w.to)) keep(seg.name, keepWins.find((w) => seg.start >= w.from && seg.start <= w.to).event);
+    if (seg.kind === 'event' && event && event.since === seg.event) { event.segs++; event.bytes += seg.size; }
+    const c = await chainAdd('seg', { name: seg.name, sha: seg.sha, size: seg.size, start: seg.start, end: seg.end, kind: seg.kind, event: seg.event || undefined });
+    if (c) await credentials(seg, c);
+    if (seg.kind === 'buffer') dropBuffer();
+  }
+  async function credentials(seg, c) {
+    const C = GifOS.c2pa;
+    if (!C || typeof C.manifest !== 'function' || typeof C.signer !== 'function' || !seg.sha) return;
+    try {
+      const signer = await C.signer();
+      if (!signer) return;
+      const s = settings();
+      const bytes = await C.manifest({ fileName: seg.plain, mime: seg.mime || '', sha256: seg.sha, when: seg.start, signer,
+        segment: { v: 1, kind: seg.kind, event: seg.event || 0, start: seg.start, end: seg.end, chain: { i: c.i, head: c.h }, shift: shiftAt },
+        location: s.location && event && event.meta && event.meta.loc ? event.meta.loc : undefined });
+      const f = await openFile(seg.plain + '.c2pa', 'application/c2pa');
+      await f.w.write(bytes); await f.w.close();
+    } catch (e) { note('sign-fail', { name: seg.name, err: String(e && e.message || e) }); chainAdd('sign-fail', { name: seg.name }); }
+  }
+
+  // The wearer's ring: recorded from the shift's start while the camera is on; buffer segments until an event, then event
+  // segments, then buffer again. A trigger keeps the BODYCAM_BUF_MS before it (decision 12-05: "buffer the previous 5 mins").
+  async function startRing() {
+    if (ring && !ring.dead) return ring;
+    if (typeof root.MediaRecorder !== 'function') return null;
+    await audioTrack();
+    if (!videoTrack()) return null;
+    const m = mime('video'), ext = m.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
+    ring = segRecorder({ what: 'cam', mime: m, opts: { videoBitsPerSecond: 1500000, audioBitsPerSecond: 32000 }, segMs: T().BODYCAM_SEG_MS,
+      stream: (r) => { const v = videoTrack(), a = live(audioClone) && !(r.noAudio && v) ? audioClone : null; return new root.MediaStream([v, a].filter(Boolean)); },
+      name: (at) => (event && !event.van
+        ? { name: 'event-' + event.since + '-' + (event.i++) + '-' + at + ext, kind: 'event', event: event.since }
+        : { name: 'buf-' + at + ext, kind: 'buffer' }),
+      onSeg: (seg) => segDone(Object.assign(seg, { mime: m })) });
+    note('ring-on', {});
+    return ring;
+  }
+
   async function startShift() {
     const s = settings();
-    if (shift || s.kind !== 'wearer' || !(s.audioDays > 0) || typeof root.MediaRecorder !== 'function') return;
+    if (shiftAt) return;
+    shiftAt = Date.now();
+    note('shift-on', { days: s.audioDays, kind: s.kind });
+    chainAdd('shift-on', { kind: s.kind, audioDays: s.audioDays, location: s.location });
+    if (s.kind !== 'wearer' || typeof root.MediaRecorder !== 'function') return;
+    startRing();
+    if (shift || !(s.audioDays > 0)) return;
     const a = await audioTrack();
     if (!a || shift) return;
     const m = mime('audio');
     shift = segRecorder({ what: 'audio', mime: m, opts: { audioBitsPerSecond: 32000 }, segMs: T().BODYCAM_AUDIO_SEG_MS,
       stream: () => { const t = live(audioClone) ? audioClone : null; return new root.MediaStream(t ? [t] : []); },
-      name: (at) => 'audio-' + at + (m.indexOf('mp4') >= 0 ? '.m4a' : '.webm') });
-    note('shift-on', { days: s.audioDays });
+      name: (at) => ({ name: 'audio-' + at + (m.indexOf('mp4') >= 0 ? '.m4a' : '.webm'), kind: 'audio' }),
+      onSeg: (seg) => segDone(Object.assign(seg, { mime: m })) });
   }
 
   function where() {
@@ -268,7 +425,8 @@
     if (!s.on || !core) { note('trigger-ignored', { why, from: from || '', on: s.on, attached: !!core }); return false; }
     if (event) { note('trigger-while-on', { why, from: from || '' }); return false; }
     const since = Date.now();
-    event = { why: why || 'manual', from: from || '', since };
+    event = { why: why || 'manual', from: from || '', since, i: 0, segs: 0, bytes: 0, pre: [] };
+    chainAdd('trigger', { why: event.why, event: since });
     note('event-start', { why: event.why, from: event.from, kind: s.kind });
     if (s.kind === 'van') {
       event.van = true;
@@ -280,12 +438,13 @@
     } else {
       // The ⏺ first: everyone sees this seat records before a byte is written (as the meeting recorder does).
       try { core.setRec(true); } catch (e) {}
-      await audioTrack();
-      const m = mime('video');
-      const ext = m.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
-      event.rec = segRecorder({ what: 'event', mime: m, opts: { videoBitsPerSecond: 1500000, audioBitsPerSecond: 32000 }, segMs: T().BODYCAM_SEG_MS,
-        stream: (r) => { const v = videoTrack(), a = live(audioClone) && !(r.noAudio && v) ? audioClone : null; return new root.MediaStream([v, a].filter(Boolean)); },
-        name: (at, i) => 'event-' + since + '-' + i + '-' + at + ext });
+      event.rec = true;
+      // The 5 minutes before: every buffer segment that started inside the window is kept (the open one closes now, kept).
+      const win = { from: since - T().BODYCAM_BUF_MS - T().BODYCAM_SEG_MS, to: since, event: since };
+      keepWins.push(win); if (keepWins.length > 20) keepWins.shift();
+      try { const d = await dir(); for await (const [name, h] of d.entries()) { const m = /^buf-(\d+)\./.exec(name); if (h.kind === 'file' && m && +m[1] >= win.from && !/\.c2pa$/.test(name)) keep(name, since); } } catch (e) {}
+      const r = ring && !ring.dead ? ring : await startRing();
+      if (r === ring && ring && !ring.dead && ring.segs + 0 >= 0) ring.cut();
     }
     const meta = { v: 1, kind: s.kind, why: event.why, from: event.from, fromName: '', room: '', since };
     try { meta.room = core.room(); if (from) meta.fromName = core.nameOf(from) || ''; } catch (e) {}
@@ -301,10 +460,11 @@
     event = null;
     if (why !== 'left') stoppedAt = Date.now();
     note('event-stop', { why: why || 'manual', ms: Date.now() - ev.since });
+    chainAdd('stop', { why: why || 'manual', event: ev.since });
     if (ev.van) { try { await core.meetingRec(false); } catch (e) {} }
-    if (ev.rec) await ev.rec.stop();
+    if (ev.rec && ring && !ring.dead) ring.cut();   // the event's last segment closes; the ring goes on as buffer
     if (!ev.van && core) { try { core.setRec(false); } catch (e) {} }
-    if (ev.meta) writeJson('event-' + ev.since + '.json', Object.assign({}, ev.meta, { end: Date.now(), endWhy: why || 'manual', segs: ev.rec ? ev.rec.segs : 0, bytes: ev.rec ? ev.rec.bytes : 0 }));
+    if (ev.meta) writeJson('event-' + ev.since + '.json', Object.assign({}, ev.meta, { end: Date.now(), endWhy: why || 'manual', segs: ev.segs | 0, bytes: ev.bytes | 0, pre: ev.pre || [] }));
     return true;
   }
 
@@ -323,7 +483,8 @@
     let joined = false;
     try { joined = !!core.joined(); } catch (e) {}
     if (!joined) return;
-    if (!shift) startShift();
+    if (!shiftAt) startShift();
+    else if (settings().kind === 'wearer' && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
     // The ⏺ shows while this seat records: another stop (the meeting recorder's) must not take it down.
     if (event && event.rec) { try { if (!core.recOn()) core.setRec(true); } catch (e) {} }
     const now = Date.now();
@@ -333,6 +494,8 @@
     clearInterval(tick); tick = null;
     const done = stop('left');
     if (shift) { shift.stop(); shift = null; }
+    if (ring) { ring.stop(); ring = null; }
+    if (shiftAt) { chainAdd('shift-off', {}); chainClose(); shiftAt = 0; }
     for (const t of [videoClone, audioClone, ownMic]) { try { if (t) t.stop(); } catch (e) {} }
     videoClone = audioClone = ownMic = null;
     if (core) note('detach', {});
@@ -356,13 +519,13 @@
     return {
       on: s.on, kind: s.kind, audioDays: s.audioDays, location: s.location, joined,
       recording: !!event, why: event ? event.why : '', since: event ? event.since : 0,
-      segs: event && event.rec ? event.rec.segs : 0, bytes: event && event.rec ? event.rec.bytes : 0,
-      shift: !!shift, shiftSegs: shift ? shift.segs : 0,
+      segs: event ? event.segs | 0 : 0, bytes: event && event.rec ? (ring ? ring.bytes : 0) : 0,
+      shift: !!shift, shiftSegs: shift ? shift.segs : 0, ring: !!(ring && !ring.dead), shiftAt, chain: chainI,
       video: live(videoClone), audio: live(audioClone),
     };
   }
 
-  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => ring.slice(), risingEdge, expired, sanitize,
-    canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO };
+  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, sanitize,
+    canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);
