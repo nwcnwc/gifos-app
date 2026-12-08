@@ -290,7 +290,7 @@
         };
         row.appendChild(u);
       }
-      planPageLinks(row);
+      // In the app a plan moves with the credentials file (above); the website's plan pages are never offered here.
       row.appendChild(msg);
       return;
     }
@@ -490,10 +490,13 @@
       const live = document.getElementById('sub-host-up');
       if (!live || document.getElementById('sub-host-elsewhere')) return;
       const line = el('p', { id: 'sub-host-elsewhere', style: 'flex:1 1 100%;margin:.2rem 0 0' }, fill(tx('subHostElsewhere', 'This browser has no plan, so this meeting runs on Free (up to {n} people). Bought a plan on another phone or computer? Add it to this device.'), { n: SUB.FREE_LIMIT }));
-      line.appendChild(document.createTextNode(' '));
-      line.appendChild(el('a', { href: '/subscription#get', id: 'sub-host-elsewhere-link', target: '_blank', rel: 'noopener' }, tx('subHostMoveGo', 'Get my plan from another device')));
-      line.appendChild(document.createTextNode(' · '));
-      line.appendChild(el('a', { href: '/subscription#restore', id: 'sub-host-restore-link', target: '_blank', rel: 'noopener' }, tx('subHostRestoreGo', 'Restore with PayPal (lost device)')));
+      // In the app a plan arrives with the credentials file (Settings); the website's plan pages are never offered here.
+      if (!rail()) {
+        line.appendChild(document.createTextNode(' '));
+        line.appendChild(el('a', { href: '/subscription#get', id: 'sub-host-elsewhere-link', target: '_blank', rel: 'noopener' }, tx('subHostMoveGo', 'Get my plan from another device')));
+        line.appendChild(document.createTextNode(' · '));
+        line.appendChild(el('a', { href: '/subscription#restore', id: 'sub-host-restore-link', target: '_blank', rel: 'noopener' }, tx('subHostRestoreGo', 'Restore with PayPal (lost device)')));
+      }
       live.appendChild(line);
     }).catch(() => {});
     return bar;
@@ -575,7 +578,9 @@
   }
   // What the logic asks of the screen (see attachView in js/meet-subs.js).
   M.attachView({
-    canChoose: () => !NOPAGE && typeof document !== 'undefined' && !!document.body,
+    // A Meeting Bot session (js/meet-host.js stamps __gifosMb) is a few-pixel frame nobody sees or taps: a question
+    // there would wait forever, so it is never asked and the newest meeting takes the place, as on a page with no screen.
+    canChoose: () => !NOPAGE && root.__gifosMb !== '1' && typeof document !== 'undefined' && !!document.body,
     askMove,
     overflowNote: showOverflowNote,
     away: showAway,

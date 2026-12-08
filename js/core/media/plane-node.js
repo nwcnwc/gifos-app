@@ -1473,8 +1473,10 @@
     // no rec mark, no source in scope (a recording is video leaving the seat: it waits for the blur and the incoming check).
     def('startRec', async () => 'This seat cannot record yet: a recorder without a browser is still to come.');
     def('recSources', () => ({ stage: [], row: [], stadium: [] }));
-    // CAPTIONS: this plane runs no caption engine, so it never writes my voice into the transcript; the room's
-    // lines still reach it like chat. No phone engine, no Whisper, no speech recognizer running.
+    // CAPTIONS: a Node seat is a bot, and a bot's voice is written from the words it says (the Core's writeBotSpoken,
+    // fed by say() and by audio.out's words), never by its own speech-to-text, so this plane runs no caption engine: no
+    // phone model, no Whisper, no speech recognizer. It does not write down voices nobody captions (no ears here), and
+    // its agent gets no line for such a voice. The room's lines reach it like chat.
     def('ccEngine', () => 'none');
     def('phoneCaptions', () => false);
     def('whisperSupported', () => false);
@@ -1510,7 +1512,7 @@
       }
       let stad = false;
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && f.stream);
+        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1553,7 +1555,8 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      const t = f.stream ? stageEarLiveTrack(f.stream) : null;
+      const es = f.ear || f.stream;   // the copy audio.in takes: the claim's, or a dead primary's woken standby (claimRedun)
+      const t = es ? stageEarLiveTrack(es) : null;
       out.bound = !!t;
       out.trackLive = !!t && t.readyState === 'live';
       out.audible = listed && out.bound && !out.lost && out.trackLive && !out.modMuted;
@@ -1621,11 +1624,38 @@
     // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
     // no WebKit forwarding; no Stage strip is painted.
     def('camChooserOpen', () => false);
+    // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
+    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    const nodeTestHooks = (v) => {
+      if (!v) return;
+      v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
+      v.camChooserOpenForTest = () => M.camChooserOpen();
+    };
+    def('order', (verb, ...args) => {
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const f = NODE_ORDERS[verb];
+      if (!f) throw new Error('order: no verb ' + verb);
+      return f(...args);
+    });
     def('camTrackForTest', () => Promise.resolve((C.localStream && C.localStream.getVideoTracks()[0]) || null));
     def('heardStage', () => 1);
     def('poke', () => {});
     def('wkFwdNeeded', () => false);
     def('paintStageStrip', () => {});
+    // A STREAM THE HOST MADE as this seat's screen share (the browser plane's shareStream): the same orders (the host's
+    // video switch, the screen grant, a Stage seat), then the Stage carries it as the share.
+    def('shareStream', (s) => {
+      const vt = s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+      if (!vt || C.myStatus.scr) return false;
+      if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
+      if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
+      try { vt.contentHint = 'text'; } catch (e) {}
+      C.screenStream = s;
+      C.myStatus.scr = Date.now();
+      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      refreshOutbound();
+      return true;
+    });
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);

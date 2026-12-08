@@ -605,6 +605,7 @@
   }
   // The JSON sealed into a move package: the credential, with libSeed so My library survives the move, and the pass wallet.
   async function movePackage() {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const c = await credential();
     if (!c) throw new Error('No subscription on this browser.');
     const cred = Object.assign({}, c, { libSeed: c.libSeed || c.seed });
@@ -843,7 +844,9 @@
     rejoin(true);
     return st;
   }
+  // No money moves and no plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function subscribeInApp(tier, period, say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const cur = activeCred();
     const k = await storeKey(false);
@@ -875,6 +878,7 @@
     return { what: 'pass', buyerKey: k.pub, held: w.passes, claim: storeClaim(k.priv) };
   }
   async function buyPassInApp(say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const req = await passRequest();
     const r = await rail.pay(req);
@@ -889,6 +893,7 @@
   // closed). A plan moves to this app's key; it still works in one meeting
   // at a time.
   async function restoreInApp() {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     if (!rail) return [];
     let subKey = null;
@@ -976,6 +981,7 @@
   }
   // opts.from: the unfinished checkout this one continues (its row then says it was started again, and names this one).
   async function subscribe(tier, period, say, opts) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     if (RAIL()) return subscribeInApp(tier, period, say || (() => {}));
     const upgrade = await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
     const seed = new Uint8Array(32); crypto.getRandomValues(seed);
@@ -1207,6 +1213,7 @@
   }
   // Buy: a PayPal order for $1, approved in PayPal's window, then claimed.
   async function buyPass(say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     say = say || (() => {});
     if (RAIL()) return buyPassInApp(say);
     const w = await ensureWallet();
@@ -1762,7 +1769,7 @@
     const tk = await currentPassTicket(room).catch(() => null);
     if (!tk) return null;
     let o = null; try { o = JSON.parse(tk.ticketJson); } catch (e) { return null; }
-    if (!o || o.buyerKey !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's
+    if (!o || o.key !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's (key: the grant ticket's holder key)
     const k = await GifOS.ed.keysFromSeed(fromB64(st.seed));
     return { tk, ps: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.careProofMessage(text)))) };
   }
@@ -1881,16 +1888,21 @@
     const h = new Uint8Array(await SUBTLE().sign('HMAC', k, new TextEncoder().encode('gifos-cred-ref\x00' + id)));
     return b64(h).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 22);
   }
+  // botCid: a credential's local id -> the cid its meeting tickets name (ticket shape A: only the payment service can
+  // derive it, so the page learns it from its own verified ticket). The box orders by the cid; a handle made outside a
+  // meeting orders by it once known (else by the local id: only which box is asked first; kept jobs name their box).
+  const botCid = new Map();
   async function credHandle(c, id) {
     const k = await keyOfSeed(c.seed);
     const A = GifOS.atRest;
     const te = new TextEncoder();
-    const wire = id || c.id;
+    if (id) botCid.set(c.id, id);
+    const wire = id || botCid.get(c.id) || c.id;
     const devKey = (seed) => A.deviceKey(fromB64(seed), c.ctx);
     const AD = te.encode(WRAP_AD + 'hostbot');
     const hex = (u) => Array.from(u, (x) => x.toString(16).padStart(2, '0')).join('');
     return Object.freeze({
-      ref: await credRef(wire, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),
+      ref: await credRef(c.id, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),   // the same ref in and out of a meeting (kept jobs match it)
       order: async (boxes) => {
         const xs = await Promise.all((boxes || []).map(async (bx) => ({ bx, h: hex(new Uint8Array(await SUBTLE().digest('SHA-256', te.encode(String(wire) + '\0' + bx.id)))) })));
         return xs.sort((x, y) => (x.h < y.h ? -1 : x.h > y.h ? 1 : 0)).map((x) => x.bx);
@@ -1969,12 +1981,13 @@
   // service does not answer for (lapsed, unreachable, revoked) is left out; the next call asks again.
   async function botTickets(room) {
     if (!room) return [];
-    const out = [], tag = await SUB.meetingTag(room);
+    const out = [], seen = new Set(), tag = await SUB.meetingTag(room);
     for (const c of await heldCreds(room)) {
       if (!c.live || botGrant(c.grants) < 1) continue;
       const t = await botTicketOf(c, room);
       const r = t && await SUB.meetingRight(t, verifyPay, nowS(), tag).catch(() => null);
-      if (!r || botGrant(r.grants) < 1 || out.some((x) => x.cred.key === r.cred)) continue;
+      if (!r || botGrant(r.grants) < 1 || seen.has(r.cred)) continue;
+      seen.add(r.cred);
       out.push({ ticket: t, cred: await credHandle(Object.assign({}, c, { grants: r.grants }), r.cred) });
     }
     return out;
@@ -2067,6 +2080,16 @@
     const held = !!((meet && meet.ticket) || (pmeet && pmeet.ticket));
     return Object.freeze({ held, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
+  // retake(room) -> in(room): take this meeting's right back with a fresh join, for every credential here whose right
+  // for that meeting is not held (moved to another meeting or seat, or full): whatever kind it is, the same call. room
+  // null: the meeting this page is in. A bot (the guard) calls it instead of leaving and joining the room again.
+  async function retake(room) {
+    const r = room != null ? room : (meet && meet.room) || (pmeet && pmeet.room) || null;
+    if (r == null) return inMeeting(null);
+    if (meet && meet.room === r && !meet.ticket && !meet.pending) { stopTimer(); meet = null; await joinMeeting(r); }
+    if (pmeet && pmeet.room === r && !pmeet.ticket && !pmeet.pending && pmeet.moved !== 'revoked') await passJoin(r, true);
+    return inMeeting(r);
+  }
   // A proof for a server or the room, carrying one permission: opaque to the caller (it forwards it as it is).
   //   'room'            the room's order (this meeting's right and its key's signature over the room); o.xoff
   //   'relay'           this browser's meeting right as the relay reads it
@@ -2117,7 +2140,7 @@
       return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null);
     },
     on: (fn) => { if (typeof fn !== 'function') return () => {}; heard.add(fn); return () => heard.delete(fn); },
-    in: inMeeting,
+    in: inMeeting, retake,
     enter: joinMeeting, leave: leaveMeeting, start: boot,
     proofFor, verify: verifyOrder,
     hostKeys: captureKeys,
