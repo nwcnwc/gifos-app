@@ -67,6 +67,8 @@
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
+  // In the GifOS Monitor app the wall is the whole app: there is no Home Screen, and the link would open the browser.
+  try { if (root.__gifosNativeBoot || root.GifosNative) { const h = doc.getElementById('home-link'); if (h) h.remove(); } } catch (e) {}
 
   // ---- the rooms -------------------------------------------------------------------------------------------------
   const L = () => GifOS.link;
