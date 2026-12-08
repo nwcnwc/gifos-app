@@ -5,7 +5,12 @@
  * The phone holds ONE peer connection: the session meeting with its own home computer. It shows the home picture full
  * screen, plays the home sound, and sends touches as fractions of that picture (js/remotectl/wire.js). Its microphone
  * and cameras turn on only by a tap here, on its own buttons or on the question the home computer sends when a meeting
- * there wants them. Every session starts with the phone's own fingerprint, face or PIN.
+ * there wants them. Every session starts with the phone's own fingerprint, face or PIN: the passkey made at pairing
+ * signs the home's challenge (js/remotectl/pair.js prove), so the home itself checks the unlock happened.
+ * PAIRING: opening a pairing link keeps NOTHING. Only the person's Pair tap (and, if this phone already has a home, a
+ * second tap that confirms replacing it) makes the passkey and joins the one-time pairing room; the home's record is
+ * kept only when that home, after its own Allow tap, sends it on the authenticated channel of the seat that proved the
+ * pairing room's host key.
  *   tap: touch and release in place; press: hold; scroll: one finger moved; drag: hold, then move (a slider, an icon).
  * Typed text goes as committed text (phone keyboards and IME work); Enter, Backspace and the arrows as keys.
  */
@@ -17,20 +22,30 @@
   var $ = function (id) { return doc.getElementById(id); };
   var T = function () { return GifOS.timings || {}; };
   var P = function () { return GifOS.rcPair; };
-  var R = null, home = null, dev = null, pairCode = '', state = 'idle', homePid = '';
+  var R = null, home = null, link = null, key = null, state = 'idle', homePid = '', pendingChal = '';
+  var sk = null;   // this session's key (js/remotectl/pair.js sessionKey): made at the unlock, forgotten when the session ends
   var sender = null, video = null, audio = null, micTrack = null, camTrack = null, camFacing = 'user';
   var stats = { acks: 0, stale: 0, lat: [], refused: [] };
 
+  // Which end this page is: a pairing link or a kept home makes it the phone; a home computer's pairing screen, or a
+  // device with neither, is the home end.
   function wants() {
     if (/(?:^|[#&])pair=/.test(root.location.hash)) return true;
-    var homeHere = false; try { homeHere = !!root.localStorage.getItem('gifos_rc_home'); } catch (e) {}
-    return !homeHere && !!P().paired();
+    if (P().pairing && P().pairing()) return false;   // this tab is a home computer's pairing screen
+    if (P().grants().length) return false;            // a computer with paired phones is a home, whatever else it keeps
+    return !!P().paired();
   }
   function say(t) { var el = $('rc-pstate'); if (el) el.textContent = t; }
-  function startCard(text, label, go) {
+  function startCard(text, label, go, armed) {
     $('rc-start').hidden = false;
     $('rc-start-text').textContent = text;
     var b = $('rc-connect'); b.textContent = label; b.onclick = go;
+    if (armed) armButtons(['rc-connect']);
+  }
+  // a question's buttons answer only after RC_ARM_MS on screen: a tap aimed at the picture a moment ago never answers it
+  var armT = {};
+  function armButtons(ids) {
+    ids.forEach(function (id) { var el = $(id); if (el) el.disabled = true; clearTimeout(armT[id]); armT[id] = setTimeout(function () { if (el) el.disabled = false; }, T().RC_ARM_MS); });
   }
 
   var carried = '';
@@ -38,30 +53,54 @@
     carried = root.location.hash;
     $('rc-phone').hidden = false;
     doc.body.classList.add('rc-phone');
-    var take = /(?:^|[#&])pair=/.test(root.location.hash) ? P().take(root.location.hash) : Promise.resolve(null);
-    take.then(function (t) {
-      if (t) { pairCode = t.code; home = t.home; root.history.replaceState(null, '', root.location.pathname + GifOS.rcPair.roomHash('', '', carried)); }
-      else home = P().paired();
-      if (!home) { startCard('Open the pairing link from your home computer’s Remote Control screen.', 'OK', function () {}); return; }
-      if (pairCode) startCard('Pair this phone with ' + home.name + '? You will confirm with your fingerprint, face or PIN, then tap Allow on the computer.', 'Pair', pairTap);
-      else startCard('Use ' + home.name + ' from this phone.', 'Connect', connectTap);
-    });
+    // a pairing link is only READ here: nothing is kept until the person taps and the home allows
+    link = P().readLink(root.location.hash);
+    if (link) root.history.replaceState(null, '', root.location.pathname + P().roomHash('', '', carried));
+    home = P().paired();
+    if (link) {
+      if (home) startCard('This phone already controls ' + home.name + '. Pairing with this computer REPLACES it: ' + home.name + ' will no longer be reachable from this phone.', 'Replace and pair', pairTap, true);
+      else startCard('Pair this phone with your computer? Do this only while you stand at it: it then shows a code to compare with this phone. (It calls itself \u201c' + link.name + '\u201d.) You will confirm with your fingerprint, face or PIN.', 'Pair', pairTap, true);
+      return;
+    }
+    if (!home) { startCard('Open the pairing link from your home computer’s Remote Control screen.', 'OK', function () {}); return; }
+    startCard('Use ' + home.name + ' from this phone.', 'Connect', connectTap);
   }
-  function pairTap() {
-    // the passkey that unlocks every session, made now (a real tap); then join the room and offer this phone's key
-    P().makeUnlock().then(function () { return P().device(); }).then(function (d) { dev = d; state = 'pairing'; join(); say('Compare with the computer: ' + P().fingerprint(d.id)); }, function () {
+  function pairTap(ev) {
+    if (!ev || ev.isTrusted !== true || !link) return;   // the person's own tap on this phone
+    // the passkey that is this phone's key, made now (a real tap); kept only once the home allows it
+    P().makeKey().then(function (k) {
+      key = k; state = 'pairing';
+      // a pairing that never finishes leaves nothing: the pairing room's password goes at the pairing's time
+      setTimeout(function () { if (state === 'pairing') { P().leavePairing(link); state = 'refused'; startCard('That pairing link ran out. Make a new one on the computer.', 'OK', function () {}); } }, T().RC_PAIR_MS);
+      return P().joinPairing(link).then(function () { join(link.room, link.v, link.name); say('Compare with the computer: ' + P().fingerprint(k.id)); });
+    }, function () {
       startCard('This phone needs a screen lock (fingerprint, face or PIN) to use Remote Control.', 'OK', function () {});
     });
   }
   function connectTap() {
-    P().unlock().then(function () { return P().device(); }).then(function (d) { dev = d; state = 'hello'; join(); }, function () {
-      startCard('Not unlocked. Remote Control starts only after your fingerprint, face or PIN.', 'Try again', connectTap);
+    home = P().paired();
+    if (!home) return;
+    sk = null; state = 'hello';
+    if (homePid) { send({ t: 'hello', dev: home.dev }); $('rc-start').hidden = true; return; }   // already in the room (Connect again)
+    join(home.room, home.v, home.name);
+  }
+  // the home's challenge arrived: the passkey signs it after the phone's own unlock, on a tap here (a phone browser lets
+  // a passkey prompt open only from a tap)
+  function unlockCard() {
+    startCard('Confirm it’s you to use ' + home.name + '.', 'Unlock', function (ev) {
+      if (!ev || ev.isTrusted !== true || !pendingChal || !homePid) return;
+      var n = pendingChal, pid = homePid; pendingChal = '';
+      $('rc-start').hidden = true;
+      P().sessionKey().then(function (k) { sk = k; return P().prove(home, k, n, R.myId(), pid); }).then(function (pr) { var v = vp(); pr.t = 'proof'; pr.w = v.w; pr.h = v.h; send(pr); }, function () {
+        sk = null;
+        startCard('Not unlocked. Remote Control starts only after your fingerprint, face or PIN.', 'Try again', function () { send({ t: 'hello', dev: home.dev }); });
+      });
     });
   }
-  function join() {
+  function join(room, v, name) {
     $('rc-start').hidden = true;
-    say('Connecting to ' + home.name + '…');
-    root.history.replaceState(null, '', root.location.pathname + GifOS.rcPair.roomHash(home.room, home.v, carried));
+    say('Connecting to ' + name + '…');
+    root.history.replaceState(null, '', root.location.pathname + P().roomHash(room, v, carried));
     if (GifOS.rcStart) GifOS.rcStart();
   }
 
@@ -76,37 +115,53 @@
     var p = homeSeat();
     // this phone's mic and camera reach every seat present: they stay on only while the room is this phone and its home
     if ((micTrack || camTrack) && !onlyHome()) { stopLocal(); R.voiceIn(null); R.cameraIn(null); say('Someone else is in the session room: microphone and camera are off.'); }
-    if (p && p !== homePid) {   // a new channel to home (first, or after a drop): prove again
+    if (p && p !== homePid) {   // a new channel to home (first, or after a drop): nothing flows to it until it is proven again
       homePid = p;
-      if (state === 'pairing') send({ t: 'pair', code: pairCode, dev: dev.id, pub: dev.pub, name: phoneName() });
-      else { state = 'hello'; send({ t: 'hello', dev: dev.id }); }
+      R.proven('');
+      if (state === 'pairing') send({ t: 'pair', code: link.P, dev: key.id, pub: key.pub, name: phoneName() });
+      else if (home && home.dev && sk && /^(on|down|resume)$/.test(state)) { state = 'resume'; send({ t: 'hello', dev: home.dev, resume: 1 }); }
+      else if (home && home.dev && state === 'hello') send({ t: 'hello', dev: home.dev });
     }
-    if (!p && homePid) { homePid = ''; if (state === 'on') { state = 'down'; say('Reconnecting…'); } }
+    if (!p && homePid) { homePid = ''; R.proven(''); if (state === 'on') { state = 'down'; say('Reconnecting…'); } }
     if (state === 'on') showPicture();
   }
   function phoneName() { var ua = root.navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android phone' : 'Phone'; }
   function onFrame(pid, m) {
     if (!m || typeof m.t !== 'string') return;
+    if (m.t === 'lost') { if (pid === homePid) { homePid = ''; R.proven(''); if (state === 'on') { state = 'down'; say('Reconnecting…'); } } return; }   // the core: that channel is gone; the next one proves itself again
     if (!pid || pid !== homePid || !R.isHost(pid)) return;   // only the room's proven host: this phone's own home
-    if (m.t === 'chal' && typeof m.n === 'string' && dev) {
-      P().sign(dev, home.room, m.n, R.myId(), pid).then(function (sig) { var v = vp(); send({ t: 'proof', dev: dev.id, sig: sig, w: v.w, h: v.h }); });
-    } else if (m.t === 'paired') { pairCode = ''; state = 'hello'; send({ t: 'hello', dev: dev.id }); }
-    else if (m.t === 'ok') {
-      if (m.w && m.h) shape = { w: m.w, h: m.h };
+    if (m.t === 'chal' && typeof m.n === 'string' && m.n.length <= 100 && home && state === 'hello') { pendingChal = m.n; unlockCard(); }
+    else if (m.t === 'chal' && typeof m.n === 'string' && m.n.length <= 100 && home && state === 'resume' && sk) {
+      P().resumeSign(sk, home, m.n, R.myId(), pid).then(function (rsig) { var v = vp(); send({ t: 'proof', dev: home.dev, rsig: rsig, w: v.w, h: v.h }); });
+    }
+    else if (m.t === 'paired' && state === 'pairing' && key) {
+      // the home ALLOWED this phone: keep it now (and only now), then start over on the home's own room
+      state = 'paired';
+      P().keep({ H: m.H, room: m.room, v: m.v }, key, String(m.name || link.name)).then(function (rec) {
+        if (!rec) { state = 'refused'; startCard('Pairing failed. Make a new link on the computer.', 'OK', function () {}); return; }
+        P().leavePairing(link);
+        send({ t: 'kept' });
+        startCard('Paired with ' + rec.name + '.', 'Continue', function () { root.location.replace(root.location.pathname + P().roomHash('', '', carried)); root.location.reload(); });
+      });
+    }
+    else if (m.t === 'ok' && (state === 'hello' || state === 'resume')) {
+      if (typeof m.w === 'number' && typeof m.h === 'number' && m.w > 0 && m.w < 4000 && m.h > 0 && m.h < 4000) shape = { w: m.w, h: m.h };
       state = 'on'; sender.setEpoch(m.epoch); sender.reconnected();
       R.proven(pid);   // the seat that answered this phone's proof: its own home
       say(m.armed ? '' : home.name + ' is not recording its screen: sound, microphone and control only.');
       showPicture();
       send(mediaMsg());
-    } else if (m.t === 'no') { state = 'refused'; startCard(m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + home.name + '. Pair it again at the computer.', 'OK', function () {}); }
+    } else if (m.t === 'no' && (state === 'resume' || (m.why === 'again' && state === 'hello'))) { sk = null; state = 'hello'; send({ t: 'hello', dev: home.dev }); }   // prove again: a session key no longer good, or a channel that changed under the proof
+    else if (m.t === 'no') { state = 'refused'; sk = null; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); if (link) P().leavePairing(link); startCard(m.why === 'clash' ? 'Two devices used this pairing link, so nobody was allowed. Start again at the computer, and keep the code to yourself.' : m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + (home ? home.name : 'that computer') + '. Pair it again at the computer.', 'OK', function () {}); }
+    else if (state !== 'on') return;   // the session's own messages only once the session is on (never in a pairing room)
     else if (m.t === 'epoch') sender.setEpoch(m.epoch);
     else if (m.t === 'armed') say('');
     else if (m.t === 'ack') { var l = sender.ack(m.seq); stats.acks++; if (l != null) { stats.lat.push(l); if (stats.lat.length > 500) stats.lat.shift(); } }
     else if (m.t === 'stale') { stats.stale++; sender.setEpoch(m.epoch); say('The screen changed: tap again.'); setTimeout(function () { say(''); }, T().BANNER_HOLD); }
     else if (m.t === 'ask') askLocal(m.what, m.facing);
     else if (m.t === 'open' && typeof m.url === 'string' && /^https?:\/\//.test(m.url)) offerOpen(m.url);
-    else if (m.t === 'refused') { stats.refused.push(m.what); say(m.what === 'page' ? 'That page is not available over Remote Control.' : m.what === 'pay' ? 'Payments are not available over Remote Control. Do this at your computer.' : m.what === 'identity' ? 'Your identity cannot be exported over Remote Control.' : 'Not available over Remote Control.'); setTimeout(function () { say(''); }, T().BANNER_HOLD); }
-    else if (m.t === 'bye') { state = 'ended'; startCard('The session ended' + (m.why ? ': ' + m.why : '') + '.', 'Connect again', connectTap); }
+    else if (m.t === 'refused') { if (stats.refused.length < 200) stats.refused.push(String(m.what).slice(0, 20)); say(m.what === 'page' ? 'That page is not available over Remote Control.' : m.what === 'pay' ? 'Payments are not available over Remote Control. Do this at your computer.' : m.what === 'identity' ? 'Your identity cannot be exported over Remote Control.' : 'Not available over Remote Control.'); setTimeout(function () { say(''); }, T().BANNER_HOLD); }
+    else if (m.t === 'bye') { state = 'ended'; sk = null; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); startCard('The session ended' + (m.why ? ': ' + m.why : '') + '.', 'Connect again', connectTap); }
   }
   // THE HOME PICTURE among the video the home seat sends: the meeting may also send this seat packed pictures (every seat
   // carries media). The session frame has this phone's own shape, so the picture is the track whose frames have the
@@ -198,7 +253,7 @@
     });
     $('rc-mic').onclick = function () { setMic(!micTrack); };
     $('rc-cam').onclick = function () { setCam(camTrack ? null : camFacing); };
-    $('rc-end').onclick = function () { send({ t: 'bye' }); state = 'ended'; stopLocal(); startCard('Ended.', 'Connect again', connectTap); };
+    $('rc-end').onclick = function () { send({ t: 'bye' }); state = 'ended'; sk = null; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); startCard('Ended.', 'Connect again', connectTap); };
   }
 
   // ---- this phone's own mic and cameras: only by a tap here ----
@@ -223,21 +278,27 @@
     m.textContent = micTrack ? 'Mic on' : 'Mic off'; m.setAttribute('aria-pressed', micTrack ? 'true' : 'false');
     c.textContent = camTrack ? (camFacing === 'user' ? 'Front camera' : 'Back camera') : 'Camera off'; c.setAttribute('aria-pressed', camTrack ? 'true' : 'false');
   }
+  // TWO QUESTIONS, two dialogs: the camera or mic one, and the link one. Neither can be answered by a tap that was on its
+  // way to the picture (RC_ARM_MS), and one never takes the other's buttons.
   function askLocal(what, facing) {
+    if (what !== 'mic' && what !== 'cam') return;
+    if (facing !== 'environment') facing = 'user';
     if (what === 'mic' && micTrack) { send(mediaMsg()); return; }
     if (what === 'cam' && camTrack && camFacing === facing) { send(mediaMsg()); return; }
     var box = $('rc-ask');
     $('rc-ask-text').textContent = what === 'mic' ? 'The meeting on your computer wants your microphone.' : 'The meeting on your computer wants your ' + (facing === 'environment' ? 'back' : 'front') + ' camera.';
     box.hidden = false;
-    $('rc-ask-yes').onclick = function () { box.hidden = true; if (what === 'mic') setMic(true); else setCam(facing || 'user'); };
+    armButtons(['rc-ask-yes', 'rc-ask-no']);
+    $('rc-ask-yes').onclick = function (ev) { if (!ev || ev.isTrusted !== true) return; box.hidden = true; if (what === 'mic') setMic(true); else setCam(facing); };
     $('rc-ask-no').onclick = function () { box.hidden = true; };
   }
   function offerOpen(url) {
-    var box = $('rc-ask');
-    $('rc-ask-text').textContent = 'Open this link on your phone? ' + url;
+    var box = $('rc-open');
+    $('rc-open-url').textContent = url;
     box.hidden = false;
-    $('rc-ask-yes').onclick = function () { box.hidden = true; root.open(url, '_blank', 'noopener'); };
-    $('rc-ask-no').onclick = function () { box.hidden = true; };
+    armButtons(['rc-open-yes', 'rc-open-no']);
+    $('rc-open-yes').onclick = function (ev) { if (!ev || ev.isTrusted !== true) return; box.hidden = true; root.open(url, '_blank', 'noopener'); };
+    $('rc-open-no').onclick = function () { box.hidden = true; };
   }
   function mediaMsg() { return { t: 'media', mic: !!micTrack, cam: camTrack ? camFacing : '' }; }
   function stopLocal() { if (micTrack) { micTrack.stop(); micTrack = null; } if (camTrack) { camTrack.stop(); camTrack = null; } paintBtns(); }

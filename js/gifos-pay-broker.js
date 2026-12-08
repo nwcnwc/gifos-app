@@ -522,6 +522,8 @@
       box.querySelector('#gp-decline').onclick = () => done({ declined: true });
       const pp = box.querySelector('#gp-paypal');
       if (pp) pp.onclick = () => {
+        // no PayPal window opens over Remote Control (js/remotectl/aware.js refuse)
+        if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) { done({ declined: true }); return; }
         const amt = amountNow();
         if (amt == null) return;
         // The popup MUST open inside this click — a blocker eats anything later.
@@ -1384,7 +1386,7 @@
   }
   async function charge(manifest, appBytes, req, appName) {
     // No money moves over Remote Control (js/remotectl/aware.js refuse): the person pays at the device in their hand.
-    if (!!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay'))) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // fail closed without the refusals
     try {
       if (GifOS.storeRail && GifOS.storeRail.present()) return await chargeInApp();
       return await chargeImpl(manifest, appBytes, req, appName);

@@ -312,6 +312,7 @@
   function syncSet(on) {
     const sh = shadow() || begin(), cur = syncState();
     if (!!on === cur.on) return cur;
+    if (on && rcNo('device')) return cur;   // turning sync on joins this device's identity to others: never over Remote Control
     const r = sh.keep[SYNC_RID], gen = syncGen(r);
     sh.keep[SYNC_RID] = on ? { t: tickOf(sh), w: sh.dev, v: { k: b64(rand(32)), gen: gen + 1 } } : { t: tickOf(sh), w: sh.dev, d: 1, gen };
     writeShadow(sh);
@@ -445,7 +446,8 @@
   // addPassphrase(text, opts): opts.iter sets the stretch count (the seal's own default otherwise).
   // Over Remote Control (js/remotectl/aware.js refuse) the identity is never unsealed, re-sealed, exported or copied
   // to another device, and no device is added: those wait for the person at the computer.
-  const rcNo = () => !!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('identity'));
+  // A page inside the Remote Control session frame without the refusals loaded is refused too (fail closed).
+  const rcNo = (what) => (GifOS.remoteCtl ? !!GifOS.remoteCtl.refuse(what || 'identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })());
   const rcFail = () => fail('Not available over Remote Control. Do this at your computer.', 'remote');
   function addPassphrase(text, opts) {
     if (rcNo()) return Promise.reject(rcFail());
@@ -583,6 +585,7 @@
   }
   // fileBytes() -> the sealed GIF as it is now (what a download carries).
   async function fileBytes() {
+    if (rcNo()) throw rcFail();   // THE LOWEST EXPORT LAYER: no identity file leaves this computer over Remote Control
     await sync();
     const file = await GifOS.store.getFile(FILE_ID);
     if (!file || !file.bytes) throw fail('No identity on this device.', 'none');
@@ -673,6 +676,7 @@
       tick();
     }
     async function sendCopy(pid, keys, sid, w) {
+      if (rcNo()) return;   // no identity copy is handed out during a Remote Control session, even on a code made before it
       const text = await boxSeal(keys, w, sid, bundle());
       const of = Math.ceil(text.length / CHUNK), x = hex(rand(4));   // x: this sending (a copy said again is sealed again)
       for (let i = 0; i < of; i++) host.send(pid, { op: 'idpart', sid, w, x, i, of, d: text.slice(i * CHUNK, (i + 1) * CHUNK) });
