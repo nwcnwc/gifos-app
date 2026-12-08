@@ -1056,7 +1056,12 @@
         limiter.attack.value = 0.002; limiter.release.value = TM.FOLD_LIMITER_RELEASE_MS / 1000;
       } catch (e) { limiter = null; }
     }
-    if (limiter) { bus.connect(limiter); limiter.connect(dest); } else bus.connect(dest);
+    // THE MASTER: one gain after the limiter, 1 unless this page's own Replay ducks what it hears (js/core/media
+    // plane-browser.js replay ear). `out` is the sum before it, what the person hears at full level: the Replay ring
+    // records there, so a ducked stretch is still kept whole.
+    const master = ac.createGain();
+    if (limiter) { bus.connect(limiter); limiter.connect(master); } else bus.connect(master);
+    master.connect(dest);
     bus.connect(tap);
     const srcs = new Map(); // key -> { src, gain }
     const waiting = new Map(); // key -> { stream, fn } until an audio track exists
@@ -1109,6 +1114,9 @@
     }
     const api = {
       dest, track: () => dest.stream.getAudioTracks()[0] || null,
+      out: limiter || bus,
+      // The level after the limiter (the Replay's duck), ramped over rampMs so the change makes no click.
+      master(v, rampMs) { try { const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(v, t, Math.max(0.001, (rampMs || 0) / 1000 / 3)); } catch (e) { master.gain.value = v; } },
       has: (key) => srcs.has(key),
       // Peak sample level of the folded sound over ms milliseconds (0..1), read from the one tap; null when the tap
       // cannot be read on this browser.

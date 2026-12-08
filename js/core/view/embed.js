@@ -49,8 +49,8 @@
     // The controls are presentation only. They never change what the core decides (who is hosted, the password, the
     // sound gate, what the room sends this seat). Keys come from the hash the embedder wrote. The core rebuilds its
     // params from its own whitelist and drops this one.
-    var CONTROL_KEYS = ['volume', 'mute', 'captions', 'audioonly', 'tabs', 'inset', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch'];
-    var CONTROL_DEFAULT = ['volume', 'audioonly', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch'];
+    var CONTROL_KEYS = ['volume', 'mute', 'captions', 'audioonly', 'tabs', 'inset', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch', 'replay'];
+    var CONTROL_DEFAULT = ['volume', 'audioonly', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch', 'replay'];
     function controlsFromHash(hash) {
       var set = new Set();
       var has = false, raw = '';
@@ -848,6 +848,50 @@
       b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
+    // REPLAY (the media plane's replay ear plays the last 10 s this player heard, then back to live). The row shows while the
+    // broadcast plays; a tap closes the menu. The captions of the replayed seconds come back at the replay's pace.
+    var rpSt = null, rpCaps = [], rpTimers = [], rpHeld = null;
+    function paintReplayRow() {
+      var b = $('emb-m-replay');
+      if (!b) return;
+      b.hidden = !(controls.has('replay') && why === 'ok');
+      var playing = !!(rpSt && rpSt.state === 'playing');
+      var st = b.querySelector('.emb-mstate'), lab = b.querySelector('span');
+      if (lab) lab.textContent = playing ? tr('replayLive', 'Back to live') : tr('replay', 'Replay 10 s');
+      var w = playing ? tr('replayIn', 'Live in {n} s', { n: Math.max(0, Math.ceil((rpSt.endsAt - Date.now()) / 1000)) }) : '';
+      if (st && st.textContent !== w) st.textContent = w;
+      b.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+    function rpCapNote(byId, text, label) {
+      var now = Date.now();
+      rpCaps.push({ at: now, byId: byId, text: text, label: label });
+      while (rpCaps.length && now - rpCaps[0].at > root.GifOS.timings.REPLAY10_RING_MS) rpCaps.shift();
+      if (rpSt && rpSt.state === 'playing') { rpHeld = rpCaps[rpCaps.length - 1]; return true; }
+      return false;
+    }
+    function rpCapShow(c) { embCaption(c.byId, c.text, c.label, true); }
+    var rpTick = 0;
+    function paintReplay(st) {   // each Replay state: from the tap's answer, then the Core's model.replay.state() on each count
+      var was = rpSt && rpSt.state;
+      rpSt = st || null;
+      var playing = !!(st && st.state === 'playing');
+      if (playing && was !== 'playing') {
+        rpTimers.forEach(clearTimeout); rpTimers = []; rpHeld = null;
+        var t1 = st.startedAt, t0 = t1 - st.windowMs, rate = st.windowMs / Math.max(1, st.endsAt - st.startedAt);
+        rpCaps.forEach(function (c) { if (c.at >= t0 && c.at <= t1) rpTimers.push(setTimeout(function () { rpCapShow(c); }, Math.max(0, (c.at - t0) / rate))); });
+        clearInterval(rpTick); rpTick = setInterval(function () {
+          var now = C.model.replay.state();
+          if (!(now && now.state === 'playing' && rpSt && now.startedAt === rpSt.startedAt)) paintReplay(now); else paintReplayRow();
+        }, root.GifOS.timings.REPLAY10_PAINT_MS);
+      } else if (!playing && was === 'playing') {
+        clearInterval(rpTick); rpTick = 0;
+        rpTimers.forEach(clearTimeout); rpTimers = [];
+        ccText = ''; ccUntil = 0; armCap();
+        var h = rpHeld; rpHeld = null;
+        if (h) rpCapShow(h);
+      }
+      paintReplayRow();
+    }
     function paintAudioRow() {
       var b = $('emb-m-audioonly');
       if (!b) return;
@@ -1118,6 +1162,7 @@
       paintMuteRow();
       paintCcRow();
       paintAudioRow();
+      paintReplayRow();
       paintFloat();
       paintFull();
       paintChatBtn();
@@ -1218,6 +1263,7 @@
       row('emb-m-audioonly', 'audioOnly', 'Audio only');
       row('emb-m-inset', 'stagePic', 'Stage picture');
       row('emb-m-names', 'showNames', 'Show names');
+      paintReplayRow();
       set('emb-watch', 'viewOn', 'View on ' + root.GifOS.env.host);
       set('emb-audionote-txt', 'audioOnly', 'Audio only');
       set('emb-card-title', 'cardTitle', 'Watch clearly');
@@ -1229,14 +1275,16 @@
       paintTitle(); placeInset(); paint();
     }
 
-    fn('showCaption', function (byId, text, label) {   // the core and the media plane call this. The embed keeps its own on/off.
+    fn('showCaption', function (byId, text, label) { embCaption(byId, text, label, false); });   // the core and the media plane call this. The embed keeps its own on/off.
+    function embCaption(byId, text, label, replayed) {
       ccAvail = true;
       syncRows();
+      if (!replayed && rpCapNote(byId, text, label)) return;   // a replay plays: this live line waits for its end
       var who = capWho(byId, label);
       ccText = (who ? who + '. ' : '') + String(text == null ? '' : text);
       ccUntil = Date.now() + 6000;
       armCap();
-    });
+    }
     fn('hideCaptions', function () {
       clearTimeout(ccTimer);
       ccText = '';
@@ -1358,6 +1406,7 @@
       if (ccOn) armCap(); else paintCapBar();
     };
     $('emb-m-audioonly').onclick = function () { setAudioOnly(!audioOnly); };
+    $('emb-m-replay').onclick = function () { paintReplay(C.act.replay()); setPanel(null); };   // inside the tap: the Core asks the media plane to play
     $('emb-full').onclick = function () { toggleFull(); };
     $('emb-float').onclick = function () { toggleFloat(); };
     $('emb-gear').onclick = function () { setPanel(panel === 'menu' ? null : 'menu'); };
