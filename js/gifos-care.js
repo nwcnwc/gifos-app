@@ -8,7 +8,7 @@
  *
  * NO ACCOUNTS. A staff member is a signed pass the organization mints for one device with its own license key: the role
  * (caregiver | dispatcher | admin), the staff id and name, and the idle-lock minutes are its line items. The device
- * reads them through the subscription code (GifOS.meetSubs.careStaff), checked against the site's pay key like every
+ * reads them through the subscription code (GifOS.rights.care.staff), checked against the site's pay key like every
  * pass. A patient or family member joins by an invite link with no pass: on a care site that is the visitor role.
  *
  * ROLES. GifOS.sub.careMay(role, act): caregiver and admin record and save; a dispatcher looks in; a visitor only takes
@@ -51,7 +51,8 @@
   const PIN_ITER = 600000;                  // as GifOS.lock's passphrase: ~0.3-1 s once per unlock
   const CHECK = 'gifos-care-unlock-v1';
   const SUB = () => GifOS.sub;
-  const subs = () => GifOS.meetSubs;
+  // The care face of the Rights layer (GifOS.rights.care): this device's staff identity, read from its care pass.
+  const subs = () => { const c = GifOS.rights && GifOS.rights.care; return c ? { careStaff: c.staff, careWipe: c.wipe, careProof: c.proof, careCheck: c.check } : null; };
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   const readJson = (k) => { try { return JSON.parse(store().getItem(k) || 'null'); } catch (e) { return null; } };
   const writeJson = (k, v) => { try { if (v == null) store().removeItem(k); else store().setItem(k, JSON.stringify(v)); } catch (e) {} };

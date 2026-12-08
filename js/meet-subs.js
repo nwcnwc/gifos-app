@@ -53,7 +53,11 @@
   // host with no screen, a tool) every call is a quiet no-op and nobody is asked.
   let view = {};
   function attachView(v) { view = Object.assign({}, v); }
-  function viewCall(name, a, b) { try { return view[name] ? view[name](a, b) : undefined; } catch (e) { return undefined; } }
+  const heard = new Set();   // GifOS.rights.on listeners: told whenever what this person holds may have changed
+  function viewCall(name, a, b) {
+    if (name === 'changed') for (const fn of Array.from(heard)) { try { fn(); } catch (e) {} }
+    try { return view[name] ? view[name](a, b) : undefined; } catch (e) { return undefined; }
+  }
   // A host with no page (the core in Node: js/core/node.js sets GifOS.host.page false before this file runs) has the
   // subscription, its tickets and captures, and none of the cards, dialogs or Settings group: every page part stays off.
   const NOPAGE = !!(GifOS.host && GifOS.host.page === false);
@@ -629,30 +633,31 @@
     try { if (lic.buyerKey !== (await myKey()).pub) return null; } catch (e) { return null; }
     return lic;
   }
-  // My library (js/gifos-library.js) signs its requests with this: the
-  // current license (or the last one, after the plan ended) and the
-  // subscription key. null when this browser holds no subscription.
+  // My library (js/gifos-library.js) signs its requests with this: the first credential held here whose signed line
+  // items carry storage, WHATEVER KIND it is (the Rights wall: a subscription or a pass), the plan in use first. It hands
+  // over that credential's signed document (the current one, or the last after it ended: the keep window), signs with its
+  // key, and opens the library with the key derived from its seed. null: no credential here carries storage.
   async function librarySigner() {
-    const c = await credential();
-    if (!c) return null;
-    const st = readState();
-    const licenseJson = st.licenseJson || st.lastLicenseJson, sig = st.licenseJson ? st.sig : st.lastSig;
-    if (!licenseJson || !sig) return null;
-    let lic; try { lic = JSON.parse(licenseJson); } catch (e) { return null; }
-    if (!lic || lic.subId !== c.subId) return null;
-    try { if (lic.buyerKey !== (await myKey()).pub) return null; } catch (e) { return null; }
-    return { subId: c.subId, tier: lic.tier, grants: lic.grants || null, exp: lic.exp, license: { licenseJson, sig }, sign: signText, libraryKey: await libraryKey(c) };
+    const cur = await credential().catch(() => null), first = cur ? cur.subId : null;
+    const list = (await heldCreds(null).catch(() => [])).slice().sort((a, b) => (b.id === first) - (a.id === first));
+    for (const c of list) {
+      const g = SUB.grantsOk(c.grants);
+      const doc = g && g.storage ? c.doc() : null;
+      if (!doc) continue;
+      const k = await keyOfSeed(c.seed);
+      return { grants: g, license: doc, sign: async (text) => b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))), libraryKey: await libraryKey(c.seeds[0], c.id) };
+    }
+    return null;
   }
-  // The library key: derived here from the subscription file's seed, so the
-  // file (and its backup) is all it takes to open My library on any browser,
-  // and nothing else can. It never leaves this browser.
-  let libKeyMemo = { seed: null, p: null };
-  function libraryKey(c) {
-    const seed = c.libSeed || c.seed;
-    if (libKeyMemo.seed !== seed) {
-      libKeyMemo = { seed, p: (async () => {
+  // The library key: derived here from the credential's seed (a plan's library seed survives its moves), so the file that
+  // holds the credential (and its backup) is all it takes to open My library on any browser, and nothing else can. It
+  // never leaves this browser.
+  let libKeyMemo = { k: null, p: null };
+  function libraryKey(seed, id) {
+    if (libKeyMemo.k !== seed + '|' + id) {
+      libKeyMemo = { k: seed + '|' + id, p: (async () => {
         const ikm = await crypto.subtle.importKey('raw', fromB64(seed), 'HKDF', false, ['deriveKey']);
-        return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + c.subId) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + id) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       })() };
     }
     return libKeyMemo.p;
@@ -1262,7 +1267,8 @@
     if (!meet) return;
     stopTimer();
     meet.ticket = null; meet.moved = why;
-    try { if (hooks.onLost) hooks.onLost(why); } catch (e) {}
+    try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('subMoved', 'Your subscription is now in use in another meeting.') : null); } catch (e) {}
+    viewCall('changed');
     if (why === 'moved') viewCall('away');
   }
   async function renewNow() {
@@ -1381,7 +1387,8 @@
     if (pmeet !== m) return;
     // The room's plan and the TURN vouch fall back to the subscription, or out.
     if (meet && meet.ticket) passChanged();
-    else { try { if (hooks.onLost) hooks.onLost(why === 'moved' ? 'pass-moved' : 'pass-' + why); } catch (e) {} }
+    else { try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('passMoved', 'Your four-hour pass is in use in another meeting now: it works in one meeting at a time.') : null); } catch (e) {} }
+    viewCall('changed');
   }
   async function passRenewNow(m) {
     if (pmeet !== m || !m.ticket) return;
@@ -1755,6 +1762,7 @@
       const old = (Array.isArray(r.keys) ? r.keys : []).map((x) => x && (x.libSeed || x.seed)).filter((x) => typeof x === 'string' && x !== own).reverse();
       return {
         id: c.subId, seed: c.seed, seeds: [own].concat(old), ctx: 'plan\x00' + c.subId, grants: recGrants(r), live: !!liveLicense(r, n),
+        doc: () => (r.licenseJson && r.sig ? { licenseJson: r.licenseJson, sig: r.sig } : r.lastLicenseJson && r.lastSig ? { licenseJson: r.lastLicenseJson, sig: r.lastSig } : null),
         current: (rm) => (meet && meet.room === rm && meet.subId === c.subId ? currentTicket(rm) : Promise.resolve(null)),
         join: async (tag) => post('/gifos/sub/join', Object.assign(await signedBy(c, 'join:' + tag), { meeting: tag })),
         renew: async (tag, gen) => post('/gifos/sub/renew', Object.assign(await signedBy(c, 'renew:' + tag + ':' + gen), { meeting: tag, gen })),
@@ -1774,6 +1782,7 @@
       for (const o of await walletPasses(w).catch(() => [])) {
         out.push({
           id: o.id, seed: w.seed, seeds: [w.seed], ctx: 'pass\x00' + o.id, grants: o.grants, live: SUB.passLive(o, n),
+          doc: () => { const p = w.passes.find((x) => { const y = passOf(x); return !!y && y.id === o.id; }); return p ? { passJson: p.passJson, sig: p.sig } : null; },
           current: (rm) => (pmeet && pmeet.room === rm && pmeet.key === pub && pmeet.ticket ? currentPassTicket(rm) : Promise.resolve(null)),
           join: async (tag) => post('/gifos/pass/join', await ask('pass-join:' + tag, { meeting: tag, passes: w.passes })),
           renew: async (tag, gen) => post('/gifos/pass/renew', await ask('pass-renew:' + tag + ':' + gen, { meeting: tag, gen })),
@@ -1796,8 +1805,11 @@
     const te = new TextEncoder();
     const devKey = (seed) => A.deviceKey(fromB64(seed), c.ctx);
     return {
-      subId: id || c.id, buyerKey: k.pub, agentHost: botGrant(c.grants),
+      key: id || c.id, buyerKey: k.pub, agentHost: botGrant(c.grants),
       sign: async (text) => b64(await GifOS.ed.sign(k.priv, te.encode(text))),
+      // ask(action, at) -> the signed fields of a results request to a pool box for this credential (the box reads them
+      // as its contract says; the caller sends them as they are).
+      ask: async (action, at) => ({ cred: id || c.id, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, te.encode(SUB.askMessage(action, id || c.id, at)))) }),
       // wrap(bytes, bind) -> iv | AES-GCM under this credential's device key (the key its sealed files use), AAD bound to `bind`
       wrap: async (bytes, bind) => {
         const dk = await devKey(c.seeds[0]);
@@ -1871,7 +1883,7 @@
       if (!c.live || botGrant(c.grants) < 1) continue;
       const t = await botTicketOf(c, room);
       const r = t && await SUB.meetingRight(t, verifyPay, nowS(), tag).catch(() => null);
-      if (!r || botGrant(r.grants) < 1 || out.some((x) => x.cred.subId === r.cred)) continue;
+      if (!r || botGrant(r.grants) < 1 || out.some((x) => x.cred.key === r.cred)) continue;
       out.push({ ticket: t, cred: await credHandle(Object.assign({}, c, { grants: r.grants }), r.cred) });
     }
     return out;
@@ -1920,9 +1932,7 @@
   }
   (GifOS.atRestSources = GifOS.atRestSources || []).push(atRestKeys);
 
-  // THE one rights call every interface reads (SDKs, MCP, the hosted-bot host): the union held now, as plain JSON.
-  GifOS.rights = async () => SUB.rightsJson(await rights());
-  GifOS.meetSubs = {
+  const api = {
     moveOptions, attachView, boot, takePlanHere,
     // what the view reads (words and state, no cards): tx, nowS, rail, verifiedLicense, readState, wallet, b64, fromB64
     tx, nowS, rail: RAIL, verifiedLicense, readState, wallet, b64, fromB64,
@@ -1936,4 +1946,96 @@
     careStaff, careSign, careProof, careCheck, careWipe,
     meeting: () => (meet ? { room: meet.room, gen: meet.gen, exp: meet.exp, moved: meet.moved, held: !!meet.ticket, tier: meet.tier, grants: meet.grants || null, paid: !!(meet.ticket && meet.grants && meet.grants.admitAtFullDoor) } : null),
   };
+
+  // ---- THE RIGHTS WALL (Nathan 2026-12-07) ------------------------------------------------------------------------
+  // The purchase records (plans, passes, licenses, receipts, prices, plan names, renewal state) live in this closure.
+  // `api` is everything this file does with them. The screens that show a person what they bought take it ONCE, by
+  // name (GifOS.takePurchases): the Settings plan view (js/core/view/subs.js), /subscription, /auto-renew. Nothing else
+  // can reach a record: the core, the meeting page, the OS and apps read GifOS.rights, which answers permissions only
+  // and carries opaque proofs for servers.
+  const PURCHASE_SCREENS = Object.freeze(['view', 'subscription', 'autoRenew']);
+  const taken = new Set();
+  GifOS.takePurchases = function (name) {
+    if (PURCHASE_SCREENS.indexOf(name) < 0 || taken.has(name)) return null;
+    taken.add(name);
+    return api;
+  };
+  // in(room) -> null (no meeting right asked for here) or {held, moved, can(word)}: the meeting rights this page holds
+  // for that meeting, whatever credentials they come from (can reads the union of their verified line items).
+  function inMeeting(room) {
+    if (!meet && !pmeet) return null;
+    const n = nowS(), live = (m) => !!(m && m.ticket && (room == null || m.room === room) && n < m.exp);
+    const grants = [meet, pmeet].filter(live).map((m) => SUB.grantsOk(m.grants)).filter(Boolean);
+    const can = (w) => grants.some((g) => { const v = g[w]; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null); });
+    const held = !!((meet && meet.ticket) || (pmeet && pmeet.ticket));
+    return Object.freeze({ held, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
+  }
+  // A proof for a server or the room, carrying one permission: opaque to the caller (it forwards it as it is).
+  //   'room'            the room's order (this meeting's right and its key's signature over the room); o.xoff
+  //   'relay'           this browser's meeting right as the relay reads it
+  //   'captureOpenRoom' {tk, w}: the right that takes an open room and its order, signed for o.peer
+  //   'agentHost'       [{ticket, cred}]: one per held credential carrying it (cred: an opaque handle)
+  //   'storage'         the library's signer
+  function proofFor(word, o) {
+    o = o || {};
+    if (word === 'room') return roomOrder(o.room, o);
+    if (word === 'relay') return meetingRight(o.room);
+    if (word === 'captureOpenRoom') return captureOrder(o.room, o.peer);
+    if (word === 'agentHost') return o.room === undefined ? botCreds() : botTickets(o.room);
+    if (word === 'storage') return librarySigner();
+    return Promise.reject(new Error('no proof for ' + word));
+  }
+  // verify(order, room) -> {grants, exp, cred} of the right an order the room carries shows (cred: opaque, for a report),
+  // or null.
+  async function verifyOrder(order, room) {
+    const t = await roomTier(order, room);
+    return t ? Object.freeze({ grants: t.grants, exp: t.exp, cred: t.cred || null }) : null;
+  }
+  // offer(word, opts): this person lacks a permission; the purchase code picks what to offer and at what price.
+  //   opts.buy 'plan': buy the cheapest plan sold here that grants it; 'pass': the pass. -> {ok}
+  //   no opts.buy: open the plans.
+  async function offer(word, opts) {
+    opts = opts || {};
+    if (opts.buy === 'pass') { const r = await buyPass(opts.say); return { ok: !!(r && r.passJson) }; }
+    if (opts.buy === 'plan') { const t = offerPlan(word); if (!t) return { ok: false }; const r = await subscribe(t, SUB.TIERS[t].periods[0], opts.say); return { ok: !!(r && r.licenseJson) }; }
+    if (api.openSubscribe) api.openSubscribe();
+    return { ok: false };
+  }
+  // offerPlan(word) -> the cheapest plan this app sells whose line items grant the word (sales UI).
+  function offerPlan(word) {
+    const has = (g) => !!g && (g[word] === true || (typeof g[word] === 'number' && g[word] > 0));
+    const list = SUB.tiersSoldIn(appNow()).filter((t) => has(planGrants(t))).map((t) => ({ tier: t, price: SUB.TIERS[t].price }));
+    const c = cheapest(list);
+    return c ? c.tier : null;
+  }
+  const all = async () => SUB.rightsJson(await rights());
+  GifOS.rights = SUB.rightsFace(all, {
+    // can(word): agentHost and explicitBlockOff count every credential held here (in a meeting or not); the rest read
+    // the union in effect now.
+    can: async (w) => {
+      if (w === 'agentHost') return (await botCreds().catch(() => [])).length > 0;
+      if (w === 'explicitBlockOff') return xblkOffHeld();
+      if (w === 'admitAtFullDoor') return doorRight();
+      const v = (await all())[w];
+      return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null);
+    },
+    on: (fn) => { if (typeof fn !== 'function') return () => {}; heard.add(fn); return () => heard.delete(fn); },
+    in: inMeeting,
+    enter: joinMeeting, leave: leaveMeeting, start: boot,
+    proofFor, verify: verifyOrder,
+    hostKeys: captureKeys,
+    // install(bytes) a credentials file; install({wallet}) a pass wallet handed over (the embed's pass window).
+    install: (x) => (x && x.wallet ? installCreds(null, x.wallet, x.via || 'embed').then(() => all()) : useFile(x).then((st) => ({ status: st && st.status ? st.status : null, took: st && st.took ? st.took : null }))),
+    offer,
+    // The full door and the host's turned-away note: words the purchase view shows (it attaches them).
+    door: Object.freeze({
+      // full(o) -> false when no purchase view is on this page (the caller waits by itself)
+      full: (o) => { if (!api.showFull) return false; api.showFull(o); return true; },
+      waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
+    }),
+    care: Object.freeze({
+      staff: async () => { const st = await careStaff(); if (!st) return null; const o = Object.assign({}, st); delete o.seed; return Object.freeze(o); },
+      sign: careSign, proof: careProof, check: careCheck, wipe: careWipe,
+    }),
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

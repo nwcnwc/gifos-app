@@ -4,7 +4,7 @@
  * Reached from /subscription only (Change plan or auto-renew, then the quiet "Turn off auto-renew…" link). It shows the
  * plan this browser holds, the day it renews and what turning auto-renew off means, with Keep my plan first. The page's
  * own "Turn off auto-renew" button only opens the ask-first dialog (js/ask-first.js); the pay service's cancel
- * (GifOS.meetSubs.cancel) is sent from renewOff alone, after that dialog says yes. The plan keeps working until its
+ * (the purchase handle's cancel) is sent from renewOff alone, after that dialog says yes. The plan keeps working until its
  * paid-through date and is never charged again.
  * ES5, like /subscription (Safari 12).
  */
@@ -13,7 +13,8 @@
   var GifOS = window.GifOS = window.GifOS || {};
   var i18n = GifOS.i18n;
   var SUB = GifOS.sub;
-  var MS = function () { return GifOS.meetSubs; };
+  var P = null;   // the purchase handle (GifOS.takePurchases: this page manages what was bought)
+  var MS = function () { return P || (P = GifOS.takePurchases ? GifOS.takePurchases('autoRenew') : null); };
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) { return i18n ? i18n.t('subscription.' + k, p) : k; };
   var day = function (sec) { try { return i18n.fmt.date(new Date(sec * 1000)); } catch (e) { return ''; } };
