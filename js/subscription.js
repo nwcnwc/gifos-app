@@ -16,8 +16,9 @@
   var GifOS = window.GifOS = window.GifOS || {};
   var i18n = GifOS.i18n;
   var SUB = GifOS.sub;
-  var P = null;   // the purchase handle (GifOS.takePurchases: this page shows what was bought)
-  var MS = function () { return P || (P = GifOS.takePurchases ? GifOS.takePurchases('subscription') : null); };
+  // the purchase handle, taken as this script runs (GifOS.takePurchases is gone once the page has loaded)
+  var P = GifOS.takePurchases ? GifOS.takePurchases('subscription') : null;
+  var MS = function () { return P; };
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) { return i18n ? i18n.t('subscription.' + k, p) : k; };
   var busy = false;

@@ -1719,6 +1719,12 @@
   }
   // careWipe(pid) -> how many wallets were removed: every wallet (in use or kept) holding a care pass, or the pass pid,
   // leaves this device, with its key. Used once the organization revoked this device's pass.
+  // careRef(pid) -> an opaque name of one care credential (a hash of its id).
+  async function careRef(pid) {
+    if (!pid) return null;
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
+    return 'c' + Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
   function careWipe(pid) {
     const isCare = (w) => (w.passes || []).some((p) => { const x = passOf(p); return !!x && (x.id === pid || !!SUB.careOf(x.grants)); });
     let n = 0;
@@ -1953,13 +1959,18 @@
   // name (GifOS.takePurchases): the Settings plan view (js/core/view/subs.js), /subscription, /auto-renew. Nothing else
   // can reach a record: the core, the meeting page, the OS and apps read GifOS.rights, which answers permissions only
   // and carries opaque proofs for servers.
-  const PURCHASE_SCREENS = Object.freeze(['view', 'subscription', 'autoRenew']);
+  // Which screens this page has: /subscription and /auto-renew add their own page to the plan view; the embed has none.
+  // Each name is taken once, and the handle is gone once the page has loaded (every screen takes it as its script runs).
+  const pagePath = (opened && opened.path) || '';
+  const PURCHASE_SCREENS = Object.freeze(/\/embed(?:\.html)?$/.test(pagePath) ? [] : /\/subscription(?:\.html)?$/.test(pagePath) ? ['view', 'subscription']
+    : /\/auto-renew(?:\.html)?$/.test(pagePath) ? ['view', 'autoRenew'] : ['view']);
   const taken = new Set();
   GifOS.takePurchases = function (name) {
     if (PURCHASE_SCREENS.indexOf(name) < 0 || taken.has(name)) return null;
     taken.add(name);
     return api;
   };
+  try { if (root.document && root.addEventListener) root.addEventListener('DOMContentLoaded', () => { delete GifOS.takePurchases; }, { once: true }); } catch (e) {}
   // in(room) -> null (no meeting right asked for here) or {held, moved, can(word)}: the meeting rights this page holds
   // for that meeting, whatever credentials they come from (can reads the union of their verified line items).
   function inMeeting(room) {
@@ -2009,7 +2020,7 @@
     return c ? c.tier : null;
   }
   const all = async () => SUB.rightsJson(await rights());
-  GifOS.rights = SUB.rightsFace(all, {
+  const face = SUB.rightsFace(all, {
     // can(word): agentHost and explicitBlockOff count every credential held here (in a meeting or not); the rest read
     // the union in effect now.
     can: async (w) => {
@@ -2025,7 +2036,9 @@
     proofFor, verify: verifyOrder,
     hostKeys: captureKeys,
     // install(bytes) a credentials file; install({wallet}) a pass wallet handed over (the embed's pass window).
-    install: (x) => (x && x.wallet ? installCreds(null, x.wallet, x.via || 'embed').then(() => all()) : useFile(x).then((st) => ({ status: st && st.status ? st.status : null, took: st && st.took ? st.took : null }))),
+    // -> {took: {plan: whether a plan was taken, passes: how many passes were added}}: never which purchase it was.
+    install: (x) => (x && x.wallet ? installCreds(null, x.wallet, x.via || 'embed').then(() => all())
+      : useFile(x).then((st) => { const t = (st && st.took) || {}; return Object.freeze({ took: Object.freeze({ plan: !!t.plan, passes: t.passes ? t.passes.added | 0 : 0 }) }); })),
     offer,
     // The full door and the host's turned-away note: words the purchase view shows (it attaches them).
     door: Object.freeze({
@@ -2034,8 +2047,17 @@
       waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
     }),
     care: Object.freeze({
-      staff: async () => { const st = await careStaff(); if (!st) return null; const o = Object.assign({}, st); delete o.seed; return Object.freeze(o); },
-      sign: careSign, proof: careProof, check: careCheck, wipe: careWipe,
+      // staff() -> {role, staffId, staffName, idleLockMin, ref}: who this device is for its organization; ref names its care
+      // credential opaquely (a change of ref is a new credential), never the pass itself.
+      staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ref: await careRef(st.pid) }); },
+      // exportPass() -> the care pass as the organization signed it, for the organization's own audit export (js/care-audit.js).
+      exportPass: async () => { const st = await careStaff(); return st && st.pass ? Object.freeze(Object.assign({}, st.pass)) : null; },
+      sign: async (text) => { const s = await careSign(text); return s ? Object.freeze({ sig: s.sig, key: s.key }) : null; },
+      proof: careProof, check: careCheck,
+      // wipe() -> how many wallets left: every wallet on this device holding a care pass, with its key.
+      wipe: () => careWipe(null),
     }),
   });
+  // The face is the page's one answer about rights: nothing later replaces it.
+  try { Object.defineProperty(GifOS, 'rights', { value: face, writable: false, configurable: true, enumerable: true }); } catch (e) { GifOS.rights = face; }
 })(typeof window !== 'undefined' ? window : globalThis);

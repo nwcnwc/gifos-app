@@ -128,7 +128,7 @@
     const o = readLog();
     const body = { v: 1, kind: KIND, device: deviceId(), exported: Date.now(), base: o.base, entries: o.entries };
     const M = GifOS.rights && GifOS.rights.care;
-    try { const st = M ? await M.staff() : null; if (st && st.pass) body.pass = st.pass; } catch (e) {}
+    try { const ps = M ? await M.exportPass() : null; if (ps) body.pass = ps; } catch (e) {}
     try {
       const s = M ? await M.sign(EXPORT_TAG + (await sha(canonical(body)))) : null;
       if (s) { body.key = s.key; body.sig = s.sig; }

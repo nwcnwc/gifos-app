@@ -52,7 +52,7 @@
   const CHECK = 'gifos-care-unlock-v1';
   const SUB = () => GifOS.sub;
   // The care face of the Rights layer (GifOS.rights.care): this device's staff identity, read from its care pass.
-  const subs = () => { const c = GifOS.rights && GifOS.rights.care; return c ? { careStaff: c.staff, careWipe: c.wipe, careProof: c.proof, careCheck: c.check } : null; };
+  const subs = () => { const c = GifOS.rights && GifOS.rights.care; return c ? { careStaff: c.staff, careWipe: c.wipe, careProof: c.proof, careCheck: c.check } : null; };   // staff() names its care credential by ref (opaque)
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   const readJson = (k) => { try { return JSON.parse(store().getItem(k) || 'null'); } catch (e) { return null; } };
   const writeJson = (k, v) => { try { if (v == null) store().removeItem(k); else store().setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -60,7 +60,7 @@
   const b64d = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
   const now = () => Date.now();
 
-  let staffNow = null;        // {role, staffId, staffName, idleLockMin, pid, key} from the newest live care pass, or null
+  let staffNow = null;        // {role, staffId, staffName, idleLockMin, ref} from the newest live care pass, or null
   let readOnce = false;       // staffNow was read at least once
   let lastTouch = now();
   let recordingNow = false;
@@ -109,13 +109,13 @@
     const was = staffNow, first = !readOnce;
     staffNow = st; readOnce = true;
     const stopped = readJson(STOPPED_KEY);
-    if (st && stopped && stopped.pid && stopped.pid !== st.pid) { writeJson(STOPPED_KEY, null); }   // a new pass for this device: it starts afresh
-    const k = (x) => (x ? x.pid + '|' + x.role + '|' + x.staffId : '');
+    if (st && stopped && stopped.ref && stopped.ref !== st.ref) { writeJson(STOPPED_KEY, null); }   // a new pass for this device: it starts afresh
+    const k = (x) => (x ? x.ref + '|' + x.role + '|' + x.staffId : '');
     if (k(was) !== k(st)) {
       // A license change is the pass this device holds changing, not a page reading it again: the last pass id is kept.
       let held = null; try { held = store().getItem(PID_KEY); } catch (e) {}
-      const pidNow = st ? st.pid : '';
-      if ((held || '') !== pidNow) { note('license', { pid: st ? st.pid : null, was: held || null }); try { store().setItem(PID_KEY, pidNow); } catch (e) {} }
+      const pidNow = st ? st.ref : '';
+      if ((held || '') !== pidNow) { note('license', { ref: st ? st.ref : null, was: held || null }); try { store().setItem(PID_KEY, pidNow); } catch (e) {} }
       // A care device starts locked: the staff member unlocks it (their own unlock on this device).
       if (st && !was) lock('start');
       tell('staff');
@@ -204,16 +204,15 @@
   function stop(why) {
     if (!readOnce) { refresh().then(() => stop(why)).catch(() => {}); return; }   // a page just loaded: read the care pass first
     if (!staffNow && !envCare() && !readJson(STOPPED_KEY)) return;   // not a care device: a revoked pass is the subscription code's business alone
-    if (!readJson(STOPPED_KEY)) { writeJson(STOPPED_KEY, { at: now(), why: String(why || '').slice(0, 16), pid: staffNow ? staffNow.pid : null }); note('revoked', { why: String(why || '').slice(0, 16) }); }
+    if (!readJson(STOPPED_KEY)) { writeJson(STOPPED_KEY, { at: now(), why: String(why || '').slice(0, 16), ref: staffNow ? staffNow.ref : null }); note('revoked', { why: String(why || '').slice(0, 16) }); }
     lock('revoked');
     tell('stopped');
   }
   // wipe(): the care pass, its key and this device's unlock leave the device. The audit log stays (it is the
   // organization's record, signed while the key was here). The device then reads as a visitor, or as nothing.
   function wipe() {
-    const st = readJson(STOPPED_KEY) || {};
     let n = 0;
-    try { n = subs() && subs().careWipe ? subs().careWipe(st.pid || null) : 0; } catch (e) {}
+    try { n = subs() && subs().careWipe ? subs().careWipe() : 0; } catch (e) {}
     writeJson(UNLOCK_KEY, null);
     note('wiped', { wallets: n });
     staffNow = null; peers.clear();
