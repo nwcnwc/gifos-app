@@ -185,7 +185,8 @@
     function bindClaim(rk, claim) { if (claim) claim.el = null; }
     function unbindClaim(rk, claim) { if (claim) claim.el = null; }
     function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    function picRead(claim) { return { w: 0, frames: 0 }; }
+    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in).
+    function picRead(x) { return { w: 0, h: 0, frames: 0 }; }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
     function rowEdge(why, keep) {
