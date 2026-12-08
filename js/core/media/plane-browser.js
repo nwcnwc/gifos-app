@@ -355,7 +355,7 @@
       // Leave and the hostless close set leaving; stopLocalCapture released
       // the lock then, and a later visibilitychange must not take it back.
       if (__C.leaving) return;
-      if (document.documentElement.classList.contains('ear-mode')) return;   // Ear mode: the screen may sleep (js/ear-mode.js)
+      if (document.documentElement && document.documentElement.classList.contains('ear-mode')) return;   // Ear mode: the screen may sleep (js/ear-mode.js)
       try { if (navigator.wakeLock && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { __C.lastActive = Date.now(); if (__C.idleNow) setParked(false); keepAwake(); } });
@@ -2274,8 +2274,7 @@
     // UA (meet.js --profile phone does), and WebKit keeps navigator.vendor
     // 'Apple Computer, Inc.' under any UA. Chromium says 'Google Inc.',
     // Firefox ''. The UA test is the fallback for an engine that hides it.
-    // localStorage gifos_wk_tile=off bypasses the WebKit tile path (a bisect switch for the harness).
-    const WEBKIT_TILE = WEBKIT_ENGINE && (() => { try { return localStorage.getItem('gifos_wk_tile') !== 'off'; } catch (e) { return true; } })();
+    const WEBKIT_TILE = WEBKIT_ENGINE;   // every WebKit seat plays remote video through the tile path (no off switch: no-off-paths)
     const WK_TILE_HOLD = GifOS.timings.WK_TILE_HOLD;    // ms the sender keeps the camera parked for a held re-seat
     const WK_TILE_BIND_AT = GifOS.timings.WK_TILE_BIND_AT; // ms into the hold when the tile is bound (frames have stopped by then)
     // A COPY THAT COMES BACK LANDS IN THE STREAM IT LEFT. A sender keeps one stream id per copy for the life of the page
@@ -9089,7 +9088,7 @@
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
     function recDownload(saved) {
-      const careNo = GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
       if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
       const a = document.createElement('a');
       a.href = saved.href;
