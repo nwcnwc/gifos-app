@@ -1481,9 +1481,7 @@
       if (on && !c.stop) {
         const ms = Math.round(1000 / __C.PIP_CARD_FPS);
         const tick = () => { try { pipCardPaint(false); } catch (e) {} };
-        const clk = GifOS.meshMedia && GifOS.meshMedia.workerClock;
-        if (typeof clk === 'function') { const h = clk(ms, tick); c.stop = () => h.stop(); }
-        else { const iv = setInterval(tick, ms); c.stop = () => clearInterval(iv); }
+        c.stop = GifOS.viewKit.clock(ms, tick);
         pipCardPaint(true);
       } else if (!on && c.stop) { const s = c.stop; c.stop = null; s(); pipNote('card-stop'); }
     }
@@ -2951,7 +2949,7 @@
       // row is hidden), so reading `peers` drew "Stadium \u00b7 N" over an empty box beside a header that had already let
       // them go. A page gone whose cell is held (byeIsHeld) is no face, as it is no head in the header.
       for (const id of (Array.isArray(__C.model.members.ids()) ? __C.model.members.ids() : [])) {
-        if (__C.model.net.meshNode() && __C.model.net.meshNode().byeIsHeld && __C.model.net.meshNode().byeIsHeld(id)) continue;
+        if (__C.model.members.byeHeld(id)) continue;
         push(id);
       }
       return out;
@@ -3287,10 +3285,9 @@
           if (paired) for (let ni = 0; ni < nulls.length; ni++) skip.push(nulls[ni]);
           let restFound = restIx.length > 0;
           for (let ri = 0; ri < restIx.length; ri++) if (!(cellOf[restIx[ri]] >= 0)) restFound = false;
-          const MM = (typeof GifOS !== 'undefined' && GifOS.meshMedia) || null;
           let square = false;
-          if (MM && typeof MM.faceSrcRect === 'function' && (meta.cols | 0) > 0 && meta.w > 2 && meta.h > 2) {
-            const s = MM.faceSrcRect(0, nPic, meta.cols | 0, meta.w, meta.h);
+          if ((meta.cols | 0) > 0 && meta.w > 2 && meta.h > 2) {
+            const s = GifOS.viewKit.faceRect(0, nPic, meta.cols | 0, meta.w, meta.h);
             square = !!(s && s.sw > 0 && Math.abs(s.sw - s.sh) <= 0.08 * s.sw);
           }
           if (restFound && square && (paired || namedOk) && skip.length > 0) {
@@ -5578,7 +5575,7 @@
       // SUB.4 + TURN.11 for every seat: the Stadium that shows a far room over a pipe with no video says so, with the same
       // note and Subscribe as a tile (Nathan 11-14: the note goes on the strip, not only on the pipe holders' tiles)
       const sd = document.querySelector('#stadium [data-row="sd"]');
-      if (sd) { let far = 0; try { far = __C.model.net.meshNode() && typeof __C.model.net.meshNode().meetingFar === 'function' ? __C.model.net.meshNode().meetingFar() : 0; } catch (e) {} const sp = !!__C.model.room.turnLinks() && GifOS.meetTurn.stripPaused(facts, far); pauseNote(sd, sp);
+      if (sd) { let far = 0; try { far = __C.model.members.far(); } catch (e) {} const sp = !!__C.model.room.turnLinks() && GifOS.meetTurn.stripPaused(facts, far); pauseNote(sd, sp);
         // the gallery shows the Stadium through its box (#stadwhole), never the parked strip: the note goes there too
         const whole = document.getElementById('stadwhole'); if (whole) pauseNote(whole, sp); }
       try { (0, /*()*/__C.ctTurnPaint)(facts); } catch (e) {}
@@ -6102,7 +6099,7 @@
           forkModal.style.display = 'none';
           // Prefer option id (same-gkey clusters); fall back to gkey.
           const key = o.id || o.gkey;
-          try { if (__C.model.net.meshNode() && __C.model.net.meshNode().chooseFork) __C.model.net.meshNode().chooseFork(key); } catch (e) {}
+          __C.act.chooseFork(key);
           (0, /*()*/__C.sayState)('joining');
         };
         forkChoices.appendChild(btn);
@@ -6222,7 +6219,7 @@
         // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames
         // under a key the room lacks, and a seated page holds a door's password frame until it is a member, so neither
         // side ever moves. The wait is bounded; a room with nobody to admit me seats at once.
-        { const ms0 = (0, /*()*/__C.meshSeat)(); if (__C.model.net.meshNode() && !(ms0 && ms0.hasCoord && ms0.state === 3) && !pwSaveWaited) {
+        { const ms0 = (0, /*()*/__C.meshSeat)(); if (__C.model.net.meshOn() && !(ms0 && ms0.hasCoord && ms0.state === 3) && !pwSaveWaited) {
           pwSaveWaited = true; pwModal.style.display = 'none'; const t0 = Date.now();
           const again = () => { const ms1 = (0, /*()*/__C.meshSeat)(); if ((ms1 && ms1.hasCoord && ms1.state === 3) || Date.now() - t0 > 6000) { document.getElementById('pw-save').onclick(); pwSaveWaited = false; } else setTimeout(again, 200); };
           setTimeout(again, 200); return;
@@ -7776,7 +7773,7 @@
         // anyone's unpin (attributed); an admin room takes the owner's or an admin's.
         const unpin = (!(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin || mine) ? '<button class="row-del" data-del="' + (0, /*()*/__C.esc)(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         return '<div class="cfile" data-f="' + (0, /*()*/__C.esc)(f.id) + '"><span class="nm">' + (0, /*()*/__C.esc)(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + (0, /*()*/__C.esc)(f.by || '?') + '</small>'
-          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + (0, /*()*/__C.esc)((GifOS.explicit && GifOS.explicit.guard) ? GifOS.explicit.guard.words('blurred') : 'Blurred for safety') + '</small>'
+          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + (0, /*()*/__C.esc)(__C.model.room.blurredWord()) + '</small>'
             : (f.xg === 'wait' || f.xg === 'error') ? '<small>' + (f.xg === 'wait' ? 'checking…' : 'held') + '</small>'
             : f.bytes ? '<button data-dl="' + (0, /*()*/__C.esc)(f.id) + '">⬇</button>' : '<small>receiving…</small>')
           + unpin + '</div>';
@@ -7907,10 +7904,10 @@
         reader.onload = async () => {
           const f = { id: (0, /*()*/__C.uid)('f'), name: file.name, size: file.size, mime: file.type, by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), bytes: new Uint8Array(reader.result) };
           // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves.
-          const G = GifOS.explicit && GifOS.explicit.guard;
-          if (G && G.isMedia(f.mime)) {
-            const v = await G.check(f.bytes, f.mime);
-            if (!v.ok) { (0, /*()*/__C.setStatus)(G.refusal(v, f.mime)); return; }
+          const held = __C.model.room.fileGuard(f);
+          if (held) {
+            const why = await held;
+            if (why) { (0, /*()*/__C.setStatus)(why); return; }
           }
           __C.act.fileAdd(f);
           renderFiles();
@@ -11519,18 +11516,11 @@
           const m = document.getElementById('lic-modal');
           if (m && m.style.display === 'flex') paint(true);
         }
-        function nodeNow() {
-          try { const n = __C.model.net.meshNode(); return n || null; } catch (e) { return null; }
-        }
-        function socketedNow() {
-          const node = nodeNow();
-          return !!(node && typeof node.socketed === 'function' && node.socketed() && typeof node.relayUp === 'function' && node.relayUp());
-        }
+        function socketedNow() { return __C.model.net.socketed(); }
         function open() {
           if (!hosted()) return false;
-          const node = nodeNow();
           const up = socketedNow();
-          if (up && typeof node.READ_THE_ROOM_LICENSE === 'function') { try { node.READ_THE_ROOM_LICENSE(); } catch (e) {} }
+          if (up) { try { __C.act.readRoomLicense(); } catch (e) {} }
           paint(up);
           const m = document.getElementById('lic-modal');
           if (m) m.style.display = 'flex';
@@ -13160,9 +13150,7 @@
             try { pipLensPaint(M2); } catch (e) {}
           };
           const ms = Math.round(1000 / GifOS.timings.PIP_LENS_FPS);
-          const clk = GifOS.meshMedia && GifOS.meshMedia.workerClock;
-          if (typeof clk === 'function') { const h = clk(ms, tick); M2.stop = () => h.stop(); }
-          else { const iv = setInterval(tick, ms); M2.stop = () => clearInterval(iv); }
+          M2.stop = GifOS.viewKit.clock(ms, tick);
           pipLensPump(M2, true);
         } else if (!on && M2.stop) { const s = M2.stop; M2.stop = null; s(); pipLensPump(M2, false); }
       }
@@ -13179,8 +13167,8 @@
         let cut = null;
         if (R.cell) {
           try {
-            const m = comfyStadMeta(), j = m.ids ? m.ids.indexOf(R.cell) : -1, MM = GifOS.meshMedia;
-            if (j >= 0 && m.n > 0 && m.cols > 0 && MM && MM.faceSrcRect) cut = MM.faceSrcRect(j, m.n, m.cols, sw, sh);
+            const m = comfyStadMeta(), j = m.ids ? m.ids.indexOf(R.cell) : -1;
+            if (j >= 0 && m.n > 0 && m.cols > 0) cut = GifOS.viewKit.faceRect(j, m.n, m.cols, sw, sh);
           } catch (e) { cut = null; }
         }
         const cw = cut ? cut.sw : sw, ch = cut ? cut.sh : sh;
