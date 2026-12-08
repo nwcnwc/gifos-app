@@ -1,5 +1,6 @@
 /*
  * gifos-lock.js — passkey lock for an installed GifOS app.
+ * Layer: Core (files.json "os").
  *
  * Launch gate AND crypto wrap, always. A lock that only hid Open while leaving
  * private data readable would be a misunderstanding.

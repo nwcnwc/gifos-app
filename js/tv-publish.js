@@ -1,6 +1,7 @@
 /*
  * GifOS: "Publish to GifOS.tv" on the broadcast page (cast.html; meet.html loads it too and it stays idle there). Copyright (c) 2026 Crowd Concepts, Inc.
  * All rights reserved.
+ * Layer: Views (files.json "pageLib").
  *
  * gifos.tv is the public directory of live GifOS broadcasts. A hosted room's admin presses "Publish to GifOS.tv" in
  * the Stream link card, fills in a public title, a public description and a thumbnail (an upload, or a still taken

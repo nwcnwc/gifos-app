@@ -1,5 +1,6 @@
 /*
  * gifos-i18n.js — the system locale, message catalogs and Intl formatting.
+ * Layer: Surfaces (files.json "chrome").
  *
  * One locale for the whole computer:
  *   - By default GifOS follows the browser (navigator.languages, then Intl).
