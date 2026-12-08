@@ -744,6 +744,10 @@
         '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
+        // STREAM IT: a hosted meeting with this app, you its host: your camera shows on the Stage over the app, everyone
+        // else listens and talks. A room password lets faces be clear (the core's rule, as in every hosted room).
+        '<label class="perm-row"><input type="radio" name="rmcls" value="stream"><span><b>' + esc(T('streamIt', 'Stream it')) + '</b> — ' + esc(T('streamItTip', 'you host a meeting with this app: your camera shows on the Stage over it, everyone else listens and talks.')) + '</span></label>' +
+        '<div id="inv-stream" hidden style="margin:.2rem 0 0 1.8rem"><label>' + esc(T('streamPw', 'Room password (people need it to join; with it, faces can be clear)')) + '<br><input id="inv-stream-pw" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;margin-top:4px"></label></div>' +
         (saved
           ? '<p style="margin-top:.9rem"><b>This app already has a link</b> — friends you invited before may still hold it.</p>' +
             '<label class="perm-row"><input type="radio" name="rmlink" value="same" checked><span><b>Keep the same link</b> — everyone you already invited can come right back.</span></label>' +
@@ -753,7 +757,22 @@
       bg.style.display = 'flex';
       body.appendChild(bg);
       bg.querySelector('#inv-cancel').onclick = function () { bg.remove(); };
+      Array.prototype.forEach.call(bg.querySelectorAll('input[name="rmcls"]'), function (r) {
+        r.onchange = function () { bg.querySelector('#inv-stream').hidden = bg.querySelector('input[name="rmcls"]:checked').value !== 'stream'; };
+      });
       bg.querySelector('#inv-go').onclick = function () {
+        if (bg.querySelector('input[name="rmcls"]:checked').value === 'stream') {
+          var pw = bg.querySelector('#inv-stream-pw').value;
+          bg.remove();
+          C.act.streamLink(pw).then(function (url) {
+            if (!url) return;
+            // the same page under a new fragment loads nothing by itself: load the meeting
+            var same = new URL(url, location.href).pathname === location.pathname;
+            location.href = url;
+            if (same) location.reload();
+          }, function () {});
+          return;
+        }
         var owned = bg.querySelector('input[name="rmcls"]:checked').value === 'owned';
         var fresh = !!(saved && bg.querySelector('input[name="rmlink"][value="fresh"]').checked);
         bg.remove();
