@@ -138,6 +138,9 @@
       if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
       paint();
     }
+    // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
+    // answered nothing, so a gifos.tv viewer's own check never ran (found by ONETAP, 2026-12-07; since XVSCREEN e5ed62a6).
+    fn('xvShowsVideo', function () { return true; });
     function clearOffered() {
       var cst = { mode: '', tapped: false, offer: false };
       try { cst = C.clearNoPwState() || cst; } catch (e) {}
