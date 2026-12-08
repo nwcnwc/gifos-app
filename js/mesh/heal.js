@@ -1214,6 +1214,23 @@
       this.l53HedgeAt = TICK; this.l53Asked.push(x); this.trace('L53-HEDGE', id, null, 'to=%d beside=%d st=%d', x, tgt, this.state);
       this.entNote(x); this.l16Ask.push(x); const w = newMsg('WHOHOME'); w.from = id; w.ttl = K.WHOHOME_HOPS; this.emit(x, w); return true;
     },
+
+    // C++: mesh_heal.inc:Seat::l53NoCell
+    // LAW L53.1.1: a greeter that holds no cell is no door. Its "no room yet" (a HOME with no id) is first-hand: the same
+    // WHOHOME goes at once to the next greeter of the door's last list not asked this round; the first HOME with a cell is
+    // the entry. Not under the room term's entry. No next greeter: the wait as before.
+    l53NoCell(from) {
+      const TICK = this.TICK, id = this.id;
+      if (!this.f.fabricDoors() || this.state !== 1 || this.entryTerm() || from < 0 || from === id) return false;
+      if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; if (this.gateway >= 0) this.l53Asked.push(this.gateway); }
+      const asked = (x) => this.l53Asked.includes(x);
+      if (!asked(from)) this.l53Asked.push(from);
+      let x = -1;
+      if (this.greetersAt >= 0 && TICK - this.greetersAt <= K.RELAY_TTL) { const n = this.lastGreeters.length; let at = 0; for (let q = 0; q < n; q++) if (this.lastGreeters[q] === from) at = q; for (let q = 1; q <= n && x < 0; q++) { const g = this.lastGreeters[(at + q) % n]; if (g >= 0 && g !== id && !asked(g)) x = g; } }
+      if (x < 0) return false;
+      this.l53HedgeAt = TICK; this.l53Asked.push(x); this.trace('L53.1.1-NEXT', id, null, 'to=%d nocell=%d', x, from);
+      this.entNote(x); this.l16Ask.push(x); const w = newMsg('WHOHOME'); w.from = id; w.ttl = K.WHOHOME_HOPS; this.emit(x, w); return true;
+    },
     l14Uplink() {
       this.l14PcWatch();
       if (this.l14Up >= 0 && this.l1412Below(this.l14Up)) { this.trace('L14.12', this.id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; if (this.f.fabricLinkState(this.id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = this.id; u.tag = 5; this.emit(was, u); } }

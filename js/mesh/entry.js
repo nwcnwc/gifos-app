@@ -381,6 +381,7 @@
           // A: soft-only primary (sitting-down, no occ yet) is not a FIND peer.
           if (this.softSitting(ckey(adm)) && !this.occ.has(ckey(adm)) && j > 0) {
             const it = this.sitting.get(ckey({ pc: 0, r: t, i: 0 }));
+            if (it !== undefined && it.assigner === id && it.pl.t !== 'PLACE') { this.trace('L7.8.1-HANDED', id, this.coord, 'cell=%s nc=%d head=%d', coordStr(cell), mm.nc, it.joiner); continue; }   // LAW L7.8.1: a head vouch handed to me (SITXFER, L7.8) is a chair I keep, not a row I fill: the row under a head still sitting down is its writer's (V3)
             if (it !== undefined && it.assigner === id) {
               if (TICK - (this.healTry.has(k) ? this.healTry.get(k) : -999) > 45 || (this.healOnly.has(k) && (this.oneRowRoom() || this.nothingBelow(k)))) { this.healOnly.delete(k); this.healTry.set(k, TICK); this.w.ADMIT_SITE = 's1-headless-soft'; this.admit(cell, mm); return true; }
               continue;

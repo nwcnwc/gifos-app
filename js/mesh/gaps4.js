@@ -178,6 +178,7 @@
         if (this.l152Bye.size >= 256) this.l152Bye.clear(); this.l152Bye.set(m.id, [m.ck, this.TICK]);   // L40.3.5: a handed goodbye is the leaver's goodbye from that cell too
         if (both) { this.trace('L40.3.5-BOTH', this.id, this.hasCoord ? this.coord : null, 'cell=%s by=%d named=%d', coordStr(unck(m.ck)), m.id, m.nc); return false; } }   // L40.3.5: the seat it names left that cell too
       if (this.hasCoord && ckey(this.coord) === m.ck) return true;   // the rival left my cell to me
+      { const sv = this.sitting.get(m.ck); if (sv !== undefined && sv.joiner === m.id) { this.clearSoft(m.ck, 'handed'); this.trace('L40.3.6-VOUCH', this.id, this.hasCoord ? this.coord : null, 'cell=%s by=%d to=%d', coordStr(unck(m.ck)), m.id, m.nc); } }   // LAW L40.3.6: my vouch for the leaver at that cell ends with its goodbye: no check-back replays its PLACE
       if (this.occGet(m.ck) !== m.id) return true;   // my view names someone else there, or nobody
       this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.live.delete(m.ck); this.setOcc(m.ck, m.nc);
       this.trace('L40-HANDED', this.id, this.hasCoord ? this.coord : null, 'cell=%s to=%d by=%d', coordStr(unck(m.ck)), m.nc, m.id);
