@@ -26466,6 +26466,10 @@
             case 'appLeadOn': appLeadOn = v; break;
             case 'appLeadSet': appLeadSet = v; break;
             case 'appClientCtl': appClientCtl = v; break;
+            case 'myAdmin': if (v && myId && admins.indexOf(myId) < 0) admins.push(myId); break;   // this seat is on the host list
+            case 'myStatus': Object.assign(myStatus, v); break;   // fields of my own status (camOff, stg, app, muted)
+            case 'modStar': if (v) modTable['*'] = v; else delete modTable['*']; break;   // the room-wide host setting row, or none
+            case 'seat': if (v.p) peers.set(v.id, v.p); if (v.name != null) rosterNames[v.id] = v.name; if (v.st) statusOf.set(v.id, v.st); break;   // a seat with no transport
             default: throw new Error('fixtureForTest: not a fixture: ' + k);
           }
         }
