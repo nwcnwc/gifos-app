@@ -12959,16 +12959,15 @@
       armBroadcastHostForTest: () => {
         v.fixtureForTest({ amAdmin: true });
         document.body.classList.remove('notadmin');
-        if (__C.model.me.myId() && __C.model.door.admins().indexOf(__C.model.me.myId()) < 0) __C.model.door.admins().push(__C.model.me.myId());
-        __C.model.me.myStatus().camOff = true;
-        try { (0, /*()*/__C.setStage)(true); } catch (e) { __C.model.me.myStatus().stg = Date.now(); }
+        v.fixtureForTest({ myAdmin: true, myStatus: { camOff: true } });
+        try { (0, /*()*/__C.setStage)(true); } catch (e) { v.fixtureForTest({ myStatus: { stg: Date.now() } }); }
         (0, /*()*/__C.paintOnAir)();
         return { ok: !!__C.model.me.myStatus().stg };
       },
       statusText: () => statusEl.textContent,
       appStopForTest: (mine) => {
-        if (mine) { v.fixtureForTest({ appKey: 'qa-stop' }); __C.model.me.myStatus().app = { s: 'qa-stop', name: 'Notes' }; }
-        else { v.fixtureForTest({ appKey: null }); __C.model.me.myStatus().app = null; }
+        if (mine) v.fixtureForTest({ appKey: 'qa-stop', myStatus: { app: { s: 'qa-stop', name: 'Notes' } } });
+        else v.fixtureForTest({ appKey: null, myStatus: { app: null } });
         showAppPane('Notes', '');
         updateAppButtons(__C.model.me.myStatus().app);
         const b = document.getElementById('appstop');
@@ -12982,7 +12981,7 @@
           __C.act.surface({ appRoomOn: true });
           document.body.classList.add('app-room');
           v.fixtureForTest({ appMode: 'host' });
-          __C.model.me.myStatus().app = Object.assign(__C.model.me.myStatus().app || { s: 'qa-talk' }, { audio: true });
+          v.fixtureForTest({ myStatus: { app: Object.assign(__C.model.me.myStatus().app || { s: 'qa-talk' }, { audio: true }) } });
         } else if (__C.model.me.myStatus().app) {
           __C.model.me.myStatus().app.audio = false;
         }
@@ -12998,7 +12997,7 @@
       // tap is set), and Full screen, as the sharer reads them.
       appWordsForTest: (tap) => {
         document.body.classList.add('has-app');
-        v.fixtureForTest({ appKey: 'qa-words' }); __C.model.me.myStatus().app = { s: 'qa-words' };
+        v.fixtureForTest({ appKey: 'qa-words', myStatus: { app: { s: 'qa-words' } } });
         showAppPane('Notes', '');
         v.fixtureForTest({ appLeadable: true, appLeadOn: false, appLeadSet: () => {} });
         updateAppButtons(__C.model.me.myStatus().app);
@@ -13021,8 +13020,7 @@
       },
       chatModForTest: (off) => {
         v.fixtureForTest({ amAdmin: true });
-        if (off) __C.model.door.modTable()['*'] = { chat: { on: true, by: 'Pastor Kim' } };
-        else delete __C.model.door.modTable()['*'];
+        v.fixtureForTest({ modStar: off ? { chat: { on: true, by: 'Pastor Kim' } } : null });
         applyAdminUi();
         try { renderChat(); } catch (e) {}
         document.getElementById('chatpanel').classList.add('open');
@@ -13043,7 +13041,7 @@
       setOwnMicForTest: (live) => {
         const tr = __C.model.me.localStream() && __C.model.me.localStream().getAudioTracks()[0];
         if (tr && tr.readyState === 'live' && tr.enabled !== !!live) return { refused: 'the live mic track is ' + (tr.enabled ? 'on' : 'off') + ': setOwnMicForTest only paints; tap #mic to change it', muted: !!__C.model.me.myStatus().muted, trackEnabled: tr.enabled };
-        __C.model.me.myStatus().muted = !live;
+        v.fixtureForTest({ myStatus: { muted: !live } });
         paintControls();
         const word = micBtn.querySelector('.dockword');
         return {
@@ -13103,13 +13101,12 @@
           const tile = makeTile(id, name, false);
           p = { id, pc: null, neg: (0, /*()*/__C.newNeg)(), tile: tile.tile, video: tile.video, label: tile.label, avatar: tile.avatar, chips: tile.chips, cap: tile.cap, modbar: tile.modbar, voteBtn: tile.voteBtn,
             name, headless: false, connected: true, pendingIce: [], absentSince: 0, lastKick: 0, lastHeard: Date.now(), bornAt: Date.now(), incoming: [], neverUp: false, stream: null };
-          __C.model.roster.peers().set(id, p);
+          v.fixtureForTest({ seat: { id, p } });
         }
         p.name = name;
         if (p.label) p.label.textContent = name;
         if (p.avatar) p.avatar.textContent = (0, /*()*/__C.nameInitial)(name);
-        __C.model.roster.rosterNames()[id] = name;
-        __C.model.roster.statusOf().set(id, { muted: true, camOff: opts.camOff !== false, blur: opts.blur == null ? 0 : (opts.blur | 0), at: Date.now(), rx: Date.now(), scr: 0 });
+        v.fixtureForTest({ seat: { id, name, st: { muted: true, camOff: opts.camOff !== false, blur: opts.blur == null ? 0 : (opts.blur | 0), at: Date.now(), rx: Date.now(), scr: 0 } } });
         if (opts.useWire) {
           const canvas = document.createElement('canvas');
           paintAvatarCanvas(canvas, name, 0);
