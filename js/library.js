@@ -338,7 +338,7 @@
       $('loading').hidden = true;
       if (st !== 'storage') {
         $('noplan').hidden = false;
-        $('noplan-hint').hidden = !lib().enabled() || st !== 'none';
+        $('noplan-hint').hidden = !lib().enabled();
         return;
       }
       $('library').hidden = false;

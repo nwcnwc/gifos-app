@@ -27,7 +27,8 @@
  * any byte is sent.
  *
  * GifOS.library:
- *   enabled(), status() -> 'storage' (a signed storage line item, live or in its keep window) | 'other' | 'none'
+ *   enabled(), status() -> 'storage' (a signed storage line item, live or in its keep window) | 'none' (whatever else is
+ *                           held: the library learns only whether storage is)
  *   list() -> {usage, files, uploads}   files carry the opened details
  *           (name, type, kind, of, plainSize) or locked: true when this
  *           subscription file cannot open them
@@ -102,8 +103,8 @@
     if (r && r.storage) return 'storage';   // a held credential's signed storage line item
     // A plan that ended still reaches its library during the keep window.
     const sg = await SUBS().proofFor('storage').catch(() => null);
-    if (sg && sg.grants && sg.grants.storage) return 'storage';
-    return r && r.signed ? 'other' : 'none';
+    if (sg && sg.storage) return 'storage';
+    return 'none';
   }
 
   // ---- sealing ---------------------------------------------------------------
@@ -140,18 +141,12 @@
   }
   const partsFor = (plainSize) => Math.max(1, Math.ceil(plainSize / PLAIN_PART));
 
-  // One signed request. body: null | object (JSON) | Uint8Array (a part).
+  // One signed request. body: null | object (JSON) | Uint8Array (a part). The Rights layer's storage capability makes
+  // it (signed by the credential that carries storage; this file never sees which one).
   async function request(method, path, body) {
     const sg = await signer();
-    const bytes = body == null ? new Uint8Array(0) : body instanceof Uint8Array ? body : enc.encode(JSON.stringify(body));
-    const at = Math.floor(Date.now() / 1000);
-    const nonce = at + '.' + b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const bodyHex = hex(await crypto.subtle.digest('SHA-256', bytes));
-    const ctx = 'files\x00' + method + '\x00' + path + '\x00' + bodyHex;
-    const sig = await sg.sign(SUB().proofMessage(ctx, nonce));
-    const headers = { 'X-Gifos-License': b64(enc.encode(JSON.stringify(sg.license))), 'X-Gifos-Nonce': nonce, 'X-Gifos-Sig': sig };
-    if (!(body instanceof Uint8Array) && body != null) headers['Content-Type'] = 'application/json';
-    const r = await fetch(base() + path, { method, headers, body: method === 'GET' ? undefined : bytes });
+    const bytes = body == null ? null : body instanceof Uint8Array ? body : enc.encode(JSON.stringify(body));
+    const r = await sg.send(base(), method, path, bytes, !(body instanceof Uint8Array) && body != null ? 'application/json' : null);
     let j = null; try { j = await r.json(); } catch (e) { j = null; }
     if (!r.ok) throw fail((j && j.error) || 'http-' + r.status, (j && j.message) || ('The library answered ' + r.status + '.'), Object.assign({ status: r.status }, j || {}));
     return j;

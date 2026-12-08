@@ -109,8 +109,12 @@
     if ((await engine()) === 'native') {
       const pkcs8 = new Uint8Array(ED_PKCS8.length + 32);
       pkcs8.set(ED_PKCS8, 0); pkcs8.set(seed, ED_PKCS8.length);
-      const priv = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', true, ['sign']);
-      const jwk = await subtle().exportKey('jwk', priv);
+      // The public half is read once from an extractable import; the key handed out is a second, NON-extractable import
+      // of the same seed, so no script that gets hold of it can read the private bytes back (the seed is the portable
+      // identity, the key object is only a signer).
+      const tmp = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', true, ['sign']);
+      const jwk = await subtle().exportKey('jwk', tmp);
+      const priv = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', false, ['sign']);
       return { priv, pubRaw: jwkXtoRaw(jwk.x) };
     }
     const nacl = await loadNacl();
@@ -119,8 +123,8 @@
   }
 
   // ---- a key that can sign and can NEVER be read -----------------------------
-  // For MONEY (docs/payments.md). keysFromSeed() mints extractable keys on
-  // purpose: an identity must be portable, exportable, restorable. A payment
+  // For MONEY (docs/payments.md). keysFromSeed() keys are portable through
+  // their SEED (the key object itself is not extractable). A payment
   // key is the opposite — it must be impossible to exfiltrate, so an XSS in
   // the OS page becomes a bounded signing oracle instead of permanent theft.
   //
