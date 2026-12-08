@@ -2113,9 +2113,13 @@
   }
   // THE BYTE BUDGET OF ONE FREE LINK, each way, from the pool's cap (wire bytes a second): at rest (every mic muted) a
   // third of it; with every seat talking five sixths (one mix at AUX_AUDIO_BPS is 8 KB/s of sound and 3.5 of packet
-  // framing, beside the rest load); a stream that carries silence sends at most silentPps packets a second (DTX sends
-  // 2.5). The room tests hold every free link to this, so a change that puts more on a free link shows there first.
-  function linkBudget(capBps) { const c = +capBps > 0 ? +capBps : 0; return { cap: c, rest: Math.floor(c / 3), talk: Math.floor(c * 5 / 6), silentPps: 5 }; }
+  // framing, beside the rest load); a stream that carries silence sends at most silentPps packets a second. An Opus
+  // stream sends one packet per 20 ms frame (50 a second) unless DTX holds it; under DTX Chromium sends about one packet
+  // every 200 ms (4.7 to 5.6 a second, measured on muted links), so the line sits at a quarter of the frame rate: a DTX
+  // stream is far under it and a stream sending silence frame by frame is far over it, whatever the jitter of either.
+  // The room tests hold every free link to this, so a change that puts more on a free link shows there first.
+  const OPUS_FRAMES_PS = 1000 / 20;
+  function linkBudget(capBps) { const c = +capBps > 0 ? +capBps : 0; return { cap: c, rest: Math.floor(c / 3), talk: Math.floor(c * 5 / 6), silentPps: OPUS_FRAMES_PS / 4 }; }
 
   const api = {
     dtxSdp, rzPack, rzOpen, linkBudget,
