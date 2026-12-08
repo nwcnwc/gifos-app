@@ -28718,6 +28718,7 @@
             if (!(__G.bell && typeof __G.bell.pressAll === 'function')) { if (clog) clog('camwatch ring: no Doorbell on this page (tier ' + tier + ')'); return 'no bell'; }
             const note = { n: displayName(myId) || '', a: al ? al.k : '', id: al ? al.id : 0 };
             if (al && al.by) note.by = al.by;
+            if (al && al.k === 'still') { if (al.ns === 1) note.ns = 1; if (al.mn > 0) note.mn = al.mn; }   // "Nobody seen for N hours" on the owner's phone
             return __G.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + (al ? al.r | 0 : 0), tier);
           },
           // The care audit writes only on a care device (careAudit.alarm); the debug trace has every event either way.
