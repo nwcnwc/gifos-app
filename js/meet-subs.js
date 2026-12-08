@@ -1993,11 +1993,11 @@
     if (word === 'storage') return librarySigner();
     return Promise.reject(new Error('no proof for ' + word));
   }
-  // verify(order, room) -> {grants, exp, cred} of the right an order the room carries shows (cred: opaque, for a report),
-  // or null.
+  // verify(order, room) -> {grants, exp, cred, xoff?} of the right an order the room carries shows (cred: opaque, for a
+  // report; xoff: the order carries the holder's own signed word that the room's explicit check is off), or null.
   async function verifyOrder(order, room) {
     const t = await roomTier(order, room);
-    return t ? Object.freeze({ grants: t.grants, exp: t.exp, cred: t.cred || null }) : null;
+    return t ? Object.freeze(Object.assign({ grants: t.grants, exp: t.exp, cred: t.cred || null }, t.xoff === true ? { xoff: true } : {})) : null;
   }
   // offer(word, opts): this person lacks a permission; the purchase code picks what to offer and at what price.
   //   opts.buy 'plan': buy the cheapest plan sold here that grants it; 'pass': the pass. -> {ok}

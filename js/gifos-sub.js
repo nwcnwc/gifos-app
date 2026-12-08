@@ -853,8 +853,10 @@
     //   careCaregiver  a caregiver's phone: role, the verified staff name, the idle lock; check off by standing instruction.
     careCaregiver: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { careRole: 'caregiver', explicitOffStanding: true, orgMember: true })), seconds: () => null, sold: false,
       values: Object.freeze(['staffId', 'staffName']), may: Object.freeze(['idleLockMin', 'ringTier']) }),
-    //   careWall       a Monitor wall (the dispatch desk): the second Doorbell tier (escalations); staff words name the desk.
-    careWall: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { careRole: 'dispatcher', ringTier: 2, explicitOffStanding: true, orgMember: true })), seconds: () => null, sold: false,
+    //   careWall       a Monitor wall (the desk): the second Doorbell tier (escalations); staff words name the desk. A wall
+    //                  records on a trigger by default (Nathan 2026-12-07 Q11), so its role is one that may record
+    //                  (CARE_MAY); a look-in-only wall is the organization's choice: --values careRole=dispatcher.
+    careWall: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { careRole: 'caregiver', ringTier: 2, explicitOffStanding: true, orgMember: true })), seconds: () => null, sold: false,
       values: Object.freeze(['staffId', 'staffName']), may: Object.freeze(['idleLockMin', 'careRole']) }),
     //   careFamily     a family member's phone: a visitor of the organization; its own check stays ON unless the
     //                  organization adds explicitOffStanding.
