@@ -134,6 +134,7 @@
     let seq = 0, primed = false, tickT = null, active = false, lastSig = {}, joinedSent = false, leftSent = false;
     let notesSubscribed = false;
     let voice = null;             // { ctx, dest, track, sources:Set, sayId, interrupt, tailT, pcmAt, rate }
+    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsJoin)
     let portSeq = 0;
 
     function emit(type, data) {
@@ -246,6 +247,7 @@
     function voiceLive() {
       if (!voice) return;
       clearTimeout(voice.tailT); voice.tailT = null;
+      clearTimeout(wordsT); wordsT = null;   // late words wait for this stretch's tail now, so the stretch stays one line
       host.playVoice(voice.track);   // the page unmutes my senders only while I speak
     }
     function voiceIdleSoon() {
@@ -253,12 +255,17 @@
       clearTimeout(voice.tailT);
       voice.tailT = setTimeout(() => {
         if (!voice || voice.sources.size) return;
+        wordsWrite();
         host.playVoice(null);
         if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: false }); }
       }, T.AGENT_VOICE_TAIL_MS);
     }
     function voiceStop(why) {
-      if (!voice) return;
+      if (!voice) { wordsWrite(); return; }
+      // What has sounded stays said: a chunk already started keeps its words; one that never started drops them.
+      const now = voice.ctx.currentTime;
+      for (const s of Array.from(voice.sources)) { if (s.words && s.startAt <= now) wordsJoin(s.words, s.startWall); s.words = ''; }
+      wordsWrite();
       for (const s of Array.from(voice.sources)) { try { s.stop(); } catch (e) {} }
       voice.sources.clear();
       voice.pcmAt = 0;
@@ -266,17 +273,48 @@
       host.playVoice(null);
       if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: why || 'stop' }); }
     }
+    // THE WORDS OF A STREAMED VOICE. audio.out may hand the words its audio says (write(pcm, { text })): a streaming
+    // text-to-speech or a speech-to-speech model knows them. A line is what has sounded: the words ride their own chunk
+    // of audio and join the line when that chunk has played, timed from when the line's first chunk sounded. The line is
+    // written once its stretch of voice ends (the voice tail, a stop, a clear or a close), or once it has run
+    // AGENT_WORDS_CUT_MS, as say() writes its text: the room never gets speech-to-text of a bot's own voice. A chunk cut
+    // off before it started takes its words with it. Words with no audio of their own (a model's transcript that comes
+    // after its audio) join at once and are written after the same tail. The Core cuts a long line into caption lines.
+    function wordsOf(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+    function wordsJoin(text, at) {
+      const t = wordsOf(text);
+      if (!t) return;
+      if (streamed.text && at - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();
+      if (!streamed.text) streamed.at = at;
+      streamed.text = streamed.text ? streamed.text + ' ' + t : t;
+    }
+    function wordsLate(text) {
+      if (!wordsOf(text)) return;
+      wordsJoin(text, Date.now());
+      if (!voice || !voice.sources.size) { clearTimeout(wordsT); wordsT = setTimeout(wordsWrite, T.AGENT_VOICE_TAIL_MS); }
+    }
+    function wordsWrite() {
+      clearTimeout(wordsT); wordsT = null;
+      const w = streamed;
+      streamed = { text: '', at: 0 };
+      if (w.text) { try { host.writeSpoken(w.text, w.at); } catch (e) {} }
+    }
     function voiceClose() { voiceStop('closed'); if (voice) { try { voice.ctx.close(); } catch (e) {} } voice = null; }
     function bargeIn() { if (voice && voice.sayId && voice.interrupt === 'stop') voiceStop('interrupted'); }
-    function playBuffer(buf) {
+    function playBuffer(buf, words) {
       const v = voice;
       const src = v.ctx.createBufferSource();
       src.buffer = buf;
       src.connect(v.dest);
       const at = Math.max(v.ctx.currentTime, v.pcmAt || 0);
       v.pcmAt = at + buf.duration;
+      src.words = wordsOf(words); src.startAt = at; src.startWall = Date.now() + Math.round((at - v.ctx.currentTime) * 1000);
       v.sources.add(src);
-      src.onended = () => { v.sources.delete(src); if (!v.sources.size) voiceIdleSoon(); };
+      src.onended = () => {
+        v.sources.delete(src);
+        if (src.words) { wordsJoin(src.words, src.startWall); src.words = ''; }
+        if (!v.sources.size) voiceIdleSoon();
+      };
       voiceLive();
       src.start(at);
     }
@@ -338,11 +376,12 @@
       const gate = hostVoiceGate(); if (gate) return gate;
       const v = voiceOpen(p.rate);
       const raw = a.pcm instanceof Int16Array ? a.pcm : new Int16Array(b64ToBytes(a.pcm).buffer);
-      if (!raw.length) return ok();
-      const buf = v.ctx.createBuffer(1, raw.length, p.rate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
-      playBuffer(buf);
+      if (raw.length) {
+        const buf = v.ctx.createBuffer(1, raw.length, p.rate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
+        playBuffer(buf, a.text);
+      } else wordsLate(a.text);
       return ok();
     }
 
@@ -418,8 +457,9 @@
       function draw() {
         const s = host.videoSource(who);
         const el = s && s.el;
-        if (!el || !(el.videoWidth > 0)) return null;
-        const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
+        const pic = el && host.pic(el);   // the plane's reading of the picture (the core never reads an element's facts)
+        if (!pic || !(pic.w > 0)) return null;
+        const w = want, h = Math.max(2, Math.round(want * pic.h / pic.w));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
         const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture
@@ -610,7 +650,7 @@
       profile: (p) => call('profile', p),
       leave: () => call('leave'),
       audio: {
-        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm) => call('audio.out.write', { port: port, pcm: pcm }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
+        out: { open: async (o) => { const r = await call('audio.out.open', o); if (!r.ok) return r; const port = r.port; return ok({ port: port, write: (pcm, w) => call('audio.out.write', { port: port, pcm: pcm, text: (w && w.text) || '' }), clear: () => call('audio.out.clear', { port: port }), close: () => call('audio.out.close', { port: port }) }); } },
         in: { open: (o) => call('audio.in.open', o), close: (port) => call('audio.in.close', { port: port }) },
       },
       video: {

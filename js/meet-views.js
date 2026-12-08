@@ -624,28 +624,25 @@
     if (c.rafId) cancelAnimationFrame(c.rafId);
     if (c.canvas && c.canvas.remove) c.canvas.remove();
   }
+  // The media library's geometry comes through the view kit (js/core/view/kit.js): a view never names GifOS.meshMedia.
   function stadCellsSquare(n, cols, sw, sh) {
-    const MM = GifOS.meshMedia;
-    if (!MM || typeof MM.faceSrcRect !== 'function' || typeof MM.packGrid !== 'function') return false;
+    if (!GifOS.viewKit) return false;
     if (!Number.isInteger(n) || !Number.isInteger(cols) || n < 1 || cols < 1) return false;
     if (!(sw > 2) || !(sh > 2)) return false;
-    const s = MM.faceSrcRect(0, n, cols, sw, sh);
+    const s = GifOS.viewKit.faceRect(0, n, cols, sw, sh);   // null where no media library is loaded: no cut
     return !!(s && s.sw > 0 && Math.abs(s.sw - s.sh) <= 0.08 * s.sw);
   }
   // The cut canvas uses the layout's columns while it still repaints cell by
   // cell. Past 25 kept faces it keeps the packed stadium shape.
   function stadKeepGrid(n, layCols) {
-    const MM = GifOS.meshMedia;
     if (n <= 25 && layCols >= 1 && layCols <= n) return { cols: layCols | 0, rows: Math.ceil(n / layCols) };
-    if (!MM || typeof MM.packGrid !== 'function') return null;
-    return MM.packGrid(n, 'stad');
+    return GifOS.viewKit ? GifOS.viewKit.packGrid(n, 'stad') : null;
   }
   function drawStadClose(c) {
     const video = c.video;
     const sw = (video && video.videoWidth) || 0;
     const sh = (video && video.videoHeight) || 0;
     if (!c.ctx || !stadCellsSquare(c.n, c.cols, sw, sh)) return false;
-    const MM = GifOS.meshMedia;
     const keep = c.keep;
     const g = stadKeepGrid(keep.length, c.layCols);
     if (!g) return false;
@@ -656,7 +653,7 @@
     c.ctx.fillStyle = '#101418';
     c.ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < keep.length; i++) {
-      const s = MM.faceSrcRect(keep[i], c.n, c.cols, sw, sh);
+      const s = GifOS.viewKit.faceRect(keep[i], c.n, c.cols, sw, sh);
       const dx = (i % g.cols) * cell, dy = Math.floor(i / g.cols) * cell;
       try { c.ctx.drawImage(video, s.sx, s.sy, s.sw, s.sh, dx, dy, cell, cell); } catch (e) {}
     }
