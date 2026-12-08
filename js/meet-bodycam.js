@@ -26,6 +26,10 @@
  *   audio-<at>.webm                 shift audio, BODYCAM_AUDIO_SEG_MS segments, dropped after audioDays
  *   meeting-<start>-<name>.webm     a van seat's recording of the meeting (the meeting recorder, one file per event)
  *   chain-<shift>.jsonl             the shift's evidence chain (below): every segment's hash, every trigger, keep, stop, press
+ *                                   A segment still open when the app died (a crash, a kill, a dead battery) keeps every byte
+ *                                   written (each segment says 'open' in the chain as it starts); the next shift start hashes
+ *                                   it into its own chain as 'recovered' and signs it, names the crashed shift's last chain
+ *                                   head ('crashed'), signs a closed segment the crash left unsigned, and closes the event's note.
  *   <file>.c2pa                     content credentials for a segment, when js/gifos-c2pa.js is loaded
  *   Each file is sealed by GifOS.atRest (encrypted at rest and signed) when that module is present and on; otherwise
  *   it is kept as recorded. Events are never dropped by this file.
@@ -292,6 +296,7 @@
       try { mr = new root.MediaRecorder(stream, Object.assign({ mimeType: o.mime }, o.opts || {})); }
       catch (e) { try { mr = new root.MediaRecorder(stream); } catch (e2) { note('rec-fail', { what: o.what, err: String(e2 && e2.message || e2) }); return; } }
       const seg = { mr, chain: openFile(name, o.mime), size: 0, at, parts: [] };
+      chainAdd('open', { name, kind: nm.kind, event: nm.event || undefined, start: at, mime: o.mime });   // a crash before its close leaves this line alone
       seg.closed = new Promise((r) => { seg.done = r; });   // the file is closed, hashed and handed on (onSeg finished)
       seg.chain.catch((e) => note('open-fail', { name, err: String(e && e.message || e) }));
       mr.ondataavailable = (ev) => {
@@ -444,11 +449,69 @@
       if (!signer) return;
       const s = eff();
       const bytes = await C.manifest({ fileName: seg.plain, mime: seg.mime || '', sha256: seg.sha, when: seg.start, signer,
-        segment: { v: 1, kind: seg.kind, event: seg.event || 0, start: seg.start, end: seg.end, chain: { i: c.i, head: c.h }, shift: shiftAt },
+        segment: { v: 1, kind: seg.kind, event: seg.event || 0, start: seg.start, end: seg.end, chain: { i: c.i, head: c.h }, shift: seg.shift || shiftAt, recovered: seg.recovered ? 1 : undefined },
         location: s.location && event && event.meta && event.meta.loc ? event.meta.loc : undefined });
       const f = await openFile(seg.plain + '.c2pa', 'application/c2pa');
       await f.w.write(bytes); await f.w.close();
     } catch (e) { note('sign-fail', { name: seg.name, err: String(e && e.message || e) }); chainAdd('sign-fail', { name: seg.name }); }
+  }
+
+  // ---- after a crash: the segments that were open when the app died ----------------------------------------------------
+  // Every segment says 'open' in the chain as it starts (the chain is flushed per line, like the segments). At the next
+  // shift start, the newest earlier chain that has no shift-off is a shift the app never ended: its last head is written
+  // into THIS chain ('crashed'), so a cut or an edit of that chain after the crash shows; each segment it opened and never
+  // closed keeps the bytes written before the end (sync handle), so it is hashed into this chain as 'recovered' and signed;
+  // a segment it closed but had not signed yet is signed now under its own entry. The killed event's note gets its end.
+  async function readText(d, name) { try { return await (await (await d.getFileHandle(name)).getFile()).text(); } catch (e) { return null; } }
+  async function recover(signerReady) {
+    let d; const names = [];
+    try { d = await dir(); for await (const [n, h] of d.entries()) if (h.kind === 'file') names.push(n); } catch (e) { return 0; }
+    const prev = names.map((n) => /^chain-(\d+)\.jsonl$/.exec(n)).filter((m) => m && +m[1] < shiftAt).map((m) => +m[1]).sort((x, y) => y - x)[0];
+    if (!prev) return 0;
+    const rows = [];
+    for (const l of String(await readText(d, 'chain-' + prev + '.jsonl') || '').split('\n')) { if (!l.trim()) continue; try { rows.push(JSON.parse(l)); } catch (e) { break; } }
+    const last = rows.length ? rows[rows.length - 1] : null;
+    if (!last || !last.e || last.e.ev === 'shift-off') return 0;
+    await chainAdd('crashed', { shift: prev, last: last.e.i, head: last.h });
+    note('crashed', { shift: prev, last: last.e.i });
+    try { await signerReady; } catch (e) {}
+    const seg = new Map(), signFail = new Set(), opened = [];
+    for (const r of rows) {
+      const e = r && r.e; if (!e) continue;
+      if (e.ev === 'open' && e.name) opened.push(e);
+      if (e.ev === 'seg' && e.name) seg.set(e.name, r);
+      if (e.ev === 'sign-fail' && e.name) signFail.add(e.name);
+    }
+    const stored = (plain) => (names.indexOf(plain) >= 0 ? plain : names.find((f) => f.indexOf(plain) === 0 && !/\.c2pa$/.test(f)));
+    const ends = new Map();   // event -> the last recovered byte's time
+    let n = 0;
+    for (const o of opened) {
+      const done = seg.get(o.name) || [...seg.values()].find((r) => r.e.name.indexOf(o.name) === 0);
+      if (done) {   // closed and chained: signed already, or signed now under its own entry
+        const e = done.e;
+        if (names.indexOf(o.name + '.c2pa') < 0 && e.name === o.name && e.sha && !signFail.has(e.name) && names.indexOf(e.name) >= 0)
+          await credentials({ name: e.name, plain: o.name, kind: e.kind, event: e.event || 0, sha: e.sha, size: e.size, start: e.start, end: e.end, mime: o.mime, shift: prev }, { i: e.i, h: done.h });
+        continue;
+      }
+      const name = stored(o.name);
+      if (!name) { await chainAdd('lost', { name: o.name, start: o.start, shift: prev }); note('lost', { name: o.name }); continue; }
+      try {
+        const file = await (await d.getFileHandle(name)).getFile();
+        const sha = await sha256hex(await file.arrayBuffer());
+        const end = Math.max(+o.start || 0, +file.lastModified || 0), sealed = name !== o.name;
+        // A sealed file's hash is of its stored (sealed) bytes; it is chained, never signed (its credentials would bind other bytes).
+        const c = await chainAdd('recovered', { name, sha, size: file.size, start: o.start, end, kind: o.kind, event: o.event || undefined, shift: prev, sealed: sealed ? 1 : undefined });
+        if (c && !sealed) await credentials({ name, plain: o.name, kind: o.kind, event: o.event || 0, sha, size: file.size, start: o.start, end, mime: o.mime, recovered: 1 }, c);
+        if (o.event) ends.set(o.event, Math.max(ends.get(o.event) || 0, end));
+        n++; note('recovered', { name, size: file.size });
+      } catch (e) { note('recover-fail', { name, err: String(e && e.message || e) }); }
+    }
+    for (const [ev, end] of ends) {
+      const t = await readText(d, 'event-' + ev + '.json');
+      let meta = null; try { meta = t ? JSON.parse(t) : null; } catch (e) {}
+      if (meta && !meta.end) await writeJson('event-' + ev + '.json', Object.assign({}, meta, { end, endWhy: 'crash' }));
+    }
+    return n;
   }
 
   // The wearer's ring: recorded from the shift's start while the camera is on; buffer segments until an event, then event
@@ -475,8 +538,11 @@
     shiftAt = Date.now();
     note('shift-on', { days: s.audioDays, kind: s.kind });
     // Content credentials for every closed segment: the signer loads now, before the first segment closes.
-    if (!GifOS.c2pa && core && typeof core.load === 'function') Promise.resolve().then(() => core.load('js/gifos-c2pa.js')).then(() => note('c2pa-on', {}), (e) => note('c2pa-fail', { err: String(e && e.message || e) }));
+    const signerReady = !GifOS.c2pa && core && typeof core.load === 'function'
+      ? Promise.resolve().then(() => core.load('js/gifos-c2pa.js')).then(() => note('c2pa-on', {}), (e) => note('c2pa-fail', { err: String(e && e.message || e) }))
+      : Promise.resolve();
     chainAdd('shift-on', { kind: s.kind, audioDays: s.audioDays, location: s.location });
+    recover(signerReady).catch((e) => note('recover-fail', { err: String(e && e.message || e) }));
     if (s.kind !== 'wearer' || typeof root.MediaRecorder !== 'function') return;
     if (allowed()) startRing();
     startShiftAudio();
