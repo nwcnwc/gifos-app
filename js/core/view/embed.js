@@ -24,6 +24,7 @@
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
+  try { delete GifOS.takePurchases; } catch (e) {}   // the embed shows no purchases: nothing on this page takes the purchase handle
   var K = GifOS.viewKit;
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
@@ -168,7 +169,7 @@
     // A hosted room without a plan holds five seats. The core knows (leftDialogUp after the relay's 4020), keeps knocking
     // by itself and lets this seat in when a place opens or a right arrives; this view only says so and offers the way in.
     var passWin = null, fullOn = false;
-    function unlimitedPrice() { try { return GifOS.sub.TIERS.unlimited.price || '$5'; } catch (e) { return '$5'; } }
+    function unlimitedPrice() { try { return GifOS.rights.prices().plan || '$5'; } catch (e) { return '$5'; } }   // the cheapest plan with no people line (an offer's words)
     function paintFullDoor(on) {
       var box = $('emb-fd'), row = $('emb-m-pass');
       if (!box) return;
@@ -185,8 +186,8 @@
       box.hidden = !on;
       if (row) row.hidden = !on;
     }
-    // The pass offered at a full door is the one sales read (meetSubs.fullOffers: the cheapest pass whose rights admit there), not a preset name.
-    function passPrice() { try { var o = GifOS.meetSubs.fullOffers().pass; return (o && o.price) || '$1'; } catch (e) { return '$1'; } }
+    // The pass offered at a full door: the cheapest pass on sale whose line items admit there (an offer's words).
+    function passPrice() { try { return GifOS.rights.prices().pass || '$1'; } catch (e) { return '$1'; } }
     // The pass is bought in a top-level window of gifos.app (a frame on another site keeps its own partitioned storage, so a pass bought
     // in a separate tab would not be seen here) and handed back by postMessage: only the pass wallet crosses, only from that window,
     // only to this frame's own origin.
@@ -196,8 +197,8 @@
     root.addEventListener('message', function (ev) {
       var d = ev && ev.data;
       if (!d || d.gifos !== 'embedpass' || ev.origin !== location.origin || !passWin || ev.source !== passWin) return;
-      var MS = GifOS.meetSubs; if (!MS || !MS.installCreds || !d.wallet) return;
-      MS.installCreds(null, d.wallet, 'embed').then(function () { try { MS.boot(); } catch (e) {} paint(); }, function () {});
+      var R = GifOS.rights; if (!R || !R.install || !d.wallet) return;
+      R.install({ wallet: d.wallet, via: 'embed' }).then(function () { try { R.start(); } catch (e) {} paint(); }, function () {});
     });
     var wasHosted = null;
     function paint() {
@@ -1293,7 +1294,7 @@
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
-    try { if (GifOS.meetSubs) GifOS.meetSubs.boot(); } catch (e) {}   // the pass wallet's own watch (a pass held here re-presents the room's plan)
+    try { if (GifOS.rights.start) GifOS.rights.start(); } catch (e) {}   // the pass wallet's own watch (a pass held here re-presents the room's plan)
     $('emb-tabmenu').onchange = function () { pick(this.value); };
     $('emb-inset-min').onclick = function (e) { e.stopPropagation(); toggleInset(); };
     $('emb-m-inset').onclick = function () { toggleInset(); };

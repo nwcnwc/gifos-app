@@ -257,5 +257,12 @@
   "subscription.arNone": "This browser holds no plan that renews through PayPal, so there is nothing to turn off here.",
   "subscription.arAlready": "Auto-renew is already off. Your plan keeps working until {until}.",
   "subscription.arStore": "This plan was bought in the GifOS Meet app: turn off auto-renew in your phone's subscription settings.",
-  "subscription.arBack": "Back to plans"
+  "subscription.arBack": "Back to plans",
+  "subscription.anyPass.name": "Pass",
+  "subscription.heldAnyPass": "A pass is on until {until}.",
+  "subscription.heldPassDay": "A four-hour pass is on until {until}.",
+  "subscription.heldAddon": "Yours",
+  "subscription.addonUntil": "Yours until {until}",
+  "subscription.heldAddonLine": "{name} add-on: yours until {until}.",
+  "subscription.heldAddonLineNever": "{name} add-on: yours."
 }

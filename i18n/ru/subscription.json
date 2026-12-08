@@ -257,5 +257,12 @@
   "subscription.arNone": "В этом браузере нет тарифа, который продлевается через PayPal, поэтому здесь нечего отключать.",
   "subscription.arAlready": "Автопродление уже отключено. Тариф работает до {until}.",
   "subscription.arStore": "Этот тариф куплен в приложении GifOS Meet: отключите автопродление в настройках подписок телефона.",
-  "subscription.arBack": "Назад к тарифам"
+  "subscription.arBack": "Назад к тарифам",
+  "subscription.anyPass.name": "Пропуск",
+  "subscription.heldAnyPass": "Пропуск действует до {until}.",
+  "subscription.heldPassDay": "Четырёхчасовой пропуск действует до {until}.",
+  "subscription.heldAddon": "Ваше",
+  "subscription.addonUntil": "Ваше до {until}",
+  "subscription.heldAddonLine": "Дополнение «{name}»: ваше до {until}.",
+  "subscription.heldAddonLineNever": "Дополнение «{name}»: ваше."
 }
