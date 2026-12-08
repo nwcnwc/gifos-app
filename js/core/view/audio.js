@@ -560,8 +560,14 @@
           place();
           while (keep.length && nameEl.clientWidth < NAME_MIN) { keep.pop(); place(); }
           if (open) placeMenu();
-        } finally { fitting = false; }
+        } finally {
+          fitting = false;
+          // the row's own writes (⋯ shown and hidden, buttons moved) are not a change to refit for: without this a folded
+          // bar re-queued itself every frame for as long as the page was open
+          watch.forEach(function (o) { try { o.takeRecords(); } catch (e) {} });
+        }
       }
+      var watch = [];
       var queued = false;
       var soon = function () { if (queued) return; queued = true; (root.requestAnimationFrame || setTimeout)(function () { queued = false; try { fit(); } catch (e) {} }); };
       more.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
@@ -578,9 +584,10 @@
       try { new ResizeObserver(soon).observe(abar); } catch (e) {}
       // a button shown or hidden (Invite, Save, Steal, Talk...), the body's state, or a new name refits the row
       try {
-        new MutationObserver(soon).observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
-        new MutationObserver(soon).observe(nameEl, { childList: true, characterData: true, subtree: true });
-        new MutationObserver(soon).observe(body, { attributes: true, attributeFilter: ['class'] });
+        watch = [new MutationObserver(soon), new MutationObserver(soon), new MutationObserver(soon)];
+        watch[0].observe(abar, { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
+        watch[1].observe(nameEl, { childList: true, characterData: true, subtree: true });
+        watch[2].observe(body, { attributes: true, attributeFilter: ['class'] });
       } catch (e) {}
       fn('foldBarForApp', soon);
       soon();

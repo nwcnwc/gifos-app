@@ -486,14 +486,14 @@
     const actions = {
       state: () => ok({ state: snapshot() }),
       people: () => ok({ people: host.state().people }),
-      // What this seat may do: the signed line items it holds now (GifOS.rights(): plain JSON; label is display only).
+      // What this seat may do: the signed line items it holds now (GifOS.rights(): permissions only, never what was bought).
       rights: async () => ok({ rights: typeof GifOS.rights === 'function' ? await GifOS.rights() : null }),
       // Use a credentials GIF (a subscription file or a pass) in this seat: {gif_b64}. Then rights() reads what it grants.
       credentials: async (a) => {
-        const M = GifOS.meetSubs;
-        if (!M || typeof M.useFile !== 'function') return fail('This page takes no credentials file (it has no subscription code).');
+        const M = GifOS.rights && GifOS.rights.install ? GifOS.rights : null;
+        if (!M) return fail('This page takes no credentials file (it has no subscription code).');
         let bytes; try { bytes = Uint8Array.from(root.atob(String((a && a.gif_b64) || '')), (c) => c.charCodeAt(0)); } catch (e) { return fail('That is not a file in base64.'); }
-        let st; try { st = await M.useFile(bytes); } catch (e) { return fail(String((e && e.message) || e)); }
+        let st; try { st = await M.install(bytes); } catch (e) { return fail(String((e && e.message) || e)); }
         return ok({ took: st && st.took ? st.took : null, rights: typeof GifOS.rights === 'function' ? await GifOS.rights() : null });
       },
       lines: (a) => {
@@ -532,6 +532,22 @@
       'agenda.set': (a) => host.agendaSet(a && a.items),
       profile: (a) => host.profile(a || {}),
       leave: () => { stopAll(); return host.leave(); },
+      // gifos.tv: list the hosted room this seat hosts, with the Core's one listing order (js/meet-tvair.js list; the
+      // Publish dialog uses the same). thumbnail 'auto' (default): a still of this seat's own picture, made and checked
+      // by this host (a seat with no screen: the Node media plane); 'none': the standard picture.
+      'tv.list': (a) => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.list !== 'function') return fail('This site has no TV directory.');
+        a = a || {};
+        return A.list({ title: a.title, desc: a.desc, cat: a.category || a.cat, tags: a.tags, lang: a.lang, tip: a.tip, pw: a.pw, thumb: a.thumbnail === 'none' ? 'none' : 'auto' })
+          .then((r) => (r.ok ? ok({ url: r.url, delisted: r.delisted, thumb: r.thumb, thumbNote: r.thumbNote, unchanged: !!r.unchanged }) : fail(r.error)));
+      },
+      'tv.unlist': () => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.unlist !== 'function') return fail('This site has no TV directory.');
+        return A.unlist().then((r) => (r.ok ? ok() : fail(r.error)));
+      },
+      'tv.state': () => (GifOS.tvAir && GifOS.tvAir.state ? ok(GifOS.tvAir.state()) : fail('This site has no TV directory.')),
       'audio.out.open': audioOutOpen,
       'audio.out.write': audioOutWrite,
       'audio.out.clear': (a) => { if (!portOf(a, 'audio.out')) return fail('That audio port is closed.'); voiceStop('cleared'); return ok(); },
@@ -610,6 +626,9 @@
         reply({ id: d.id, result: { ok: true, version: VERSION } });
         return;
       }
+      // gifos.tv listing orders publish to a public directory in the host's name: never from another window (a page that
+      // frames or opened this one); a seat lists through its own transport (the SDK, a camera's core)
+      if (/^tv\.(list|unlist)$/.test(String(d.call || ''))) { reply({ id: d.id, result: { ok: false, error: 'gifos.tv listing is not offered to other windows.' } }); return; }
       agent.api.call(String(d.call || ''), d.args || {}).then((result) => {
         if (result && result.track) delete result.track;   // a live track cannot cross windows
         reply({ id: d.id, result: result });
