@@ -1,4 +1,5 @@
 /* GifOS.appPerm: THIRD-PARTY APP PERMISSIONS (the Rights wall, part 3; decided 2026-12-07).
+ * Layer: Core (files.json "pay").
  *
  * "I should not be able to mint permissions willynilly": a permission an app sells is rooted in the MAKER's key or in
  * money that reached the MAKER on chain, never in GifOS's word. Two layers:
