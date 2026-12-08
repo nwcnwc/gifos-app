@@ -4966,8 +4966,10 @@
       }
       const vt = st && st.getVideoTracks && st.getVideoTracks()[0];
       if (!v || !vt || vt.readyState === 'ended') return null;
-      if (!(v.readyState >= 2) || !(v.videoWidth > 0) || !(v.videoHeight > 0)) return null;
-      return { track: vt, aspect: v.videoWidth / v.videoHeight };
+      if (!(v.readyState >= 2)) return null;
+      const pic = (0, /*()*/__M.picRead)(v);
+      if (!(pic.w > 0) || !(pic.h > 0)) return null;
+      return { track: vt, aspect: pic.w / pic.h };
     }
     yield 567;
     // ---- the meeting's views: Scroll, Fit, Drag, Focus (Nathan 2026-11-11) ----
@@ -5104,8 +5106,8 @@
     function ctAspect(it, w) {
       const pane = CT.panes.get(it.key);
       if (it.kind === 'screen') {
-        const v = pane && pane.querySelector('video');
-        if (v && v.videoWidth > 0 && v.videoHeight > 0) return v.videoWidth / v.videoHeight;
+        const v = pane && pane.querySelector('video'), pic = v && (0, /*()*/__M.picRead)(v);
+        if (pic && pic.w > 0 && pic.h > 0) return pic.w / pic.h;
         return 16 / 9;
       }
       if (it.kind === 'agenda') {
@@ -5380,7 +5382,7 @@
       if (!v) return;
       const c = viewerCropOf(tile.dataset.pzkey);
       const side = sideIn || parseFloat(tile.style.width) || tile.clientWidth;
-      const box = c && !MZ.isDefault(c) && tile.dataset.tier === 'row' && Math.abs(tile.clientWidth - tile.clientHeight) < 2 ? MZ.cropBox(v.videoWidth, v.videoHeight, c, side) : null;
+      const box = c && !MZ.isDefault(c) && tile.dataset.tier === 'row' && Math.abs(tile.clientWidth - tile.clientHeight) < 2 ? MZ.cropBox((0, /*()*/__M.picRead)(v).w, (0, /*()*/__M.picRead)(v).h, c, side) : null;
       if (!v._vcropRz) { v._vcropRz = true; v.addEventListener('resize', () => applyViewerCrop(tile)); }
       if (!box) {
         if (tile.dataset.vcrop) {
@@ -14581,10 +14583,10 @@
             // nothing on this pc revives it. 3s of that on a tile in view:
             // rebuild the pair, once per 30s like the dead sink.
             {
-              const v = p.video, q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null, r = v.getBoundingClientRect();
+              const v = p.video, r = v.getBoundingClientRect();
               const vp = GifOS.host.viewport();
               const inView = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < vp.h && r.left < vp.w;
-              const pv = q ? q.totalVideoFrames : -1, sp = p.paintProbe;
+              const pv = v.getVideoPlaybackQuality ? (0, /*()*/__M.picRead)(v).frames : -1, sp = p.paintProbe;
               if (!judged || !inView || pv < 0) p.paintProbe = null;
               else if (!sp || sp.pc !== pc0 || sp.track !== vtr || pv !== sp.pv || v.currentTime !== sp.ct) p.paintProbe = { pc: pc0, track: vtr, pv, ct: v.currentTime, fd, at: t };
               else if (t - sp.at >= 3000 && fd - sp.fd >= 3 && t - (p.sinkRebuiltAt || 0) > 30000) {
@@ -14725,7 +14727,7 @@
           || myStatus.camOff || personOnStage(myId) || !camPeer(pid) || !s.getStats) { p.txProbe = null; return; }
       // The source must be producing: the self view plays the same camera. A
       // camera still starting (a clip, a slow device) encodes nothing yet.
-      if (!(meTile && meTile.video && meTile.video.readyState >= 2 && meTile.video.videoWidth > 0)) { p.txProbe = null; return; }
+      if (!(meTile && meTile.video && meTile.video.readyState >= 2 && (0, /*()*/__M.picRead)(meTile.video).w > 0)) { p.txProbe = null; return; }
       const tr = s.track, pc0 = p.pc;
       s.getStats().then((st) => {
         let fe = -1; st.forEach((x) => { if (x.type === 'outbound-rtp' && (x.kind === 'video' || x.mediaType === 'video')) fe = Math.max(fe, x.framesEncoded || 0); });
@@ -15004,7 +15006,7 @@
               sendOffer(pid, false);
             }).catch(() => {});
           }
-        } else { p.sinkProbe = null; if (p.video && p.video.readyState > 0 && p.video.videoWidth > 0) p.wkSeats = 0; }
+        } else { p.sinkProbe = null; if (p.video && p.video.readyState > 0 && (0, /*()*/__M.picRead)(p.video).w > 0) p.wkSeats = 0; }
         // A WebKit tile whose bind waited for the channel (wkPlayTile): ask now.
         if (__M.WEBKIT_TILE && p.video && p.stream && p.video._wkPending === p.stream && !p.relayed && p.connected && p.dc && p.dc.readyState === 'open' && mediaOk(pid) !== false) (0, /*()*/__M.wkQuietBind)(p.video, p.stream, p);
         if (relayJobs.size && typeof relayFollow === 'function') relayFollow(pid);   // the carries I run for this person keep their current tracks
@@ -25842,7 +25844,7 @@
         audioTracks: agentAudioTracks, videoSource: agentVideoSource,
         // A frame that leaves through video.in is blurred as the page blurs that picture, and at Max until this page's check has
         // looked at the very element it is drawn from (fail closed: a port can open before the loop has seen its picture).
-        blurFrac: (id, el) => (el && xvInReq() && (typeof __M.xvElHeld !== 'function' || (0, /*()*/__M.xvElHeld)(el) !== '')) ? 1 : (0, /*()*/__M.blurViewFrac)(blurLevelFor(id)), blurDraw: __M.blurDraw, makeCanvas: () => (0, /*()*/__V.newCanvas)(),
+        blurFrac: (id, el) => (el && xvInReq() && (typeof __M.xvElHeld !== 'function' || (0, /*()*/__M.xvElHeld)(el) !== '')) ? 1 : (0, /*()*/__M.blurViewFrac)(blurLevelFor(id)), blurDraw: __M.blurDraw, pic: (el) => (0, /*()*/__M.picRead)(el), makeCanvas: () => (0, /*()*/__V.newCanvas)(),
         setCamera: agentCamera, chat: agentChat, hand: agentHand, mic: agentMic, stage: agentStage,
         appRun: agentAppRun,
         appStop: () => { if (!myStatus.app) return agentFail('You are not sharing an app.'); stopApp(); return agentOk(); },
@@ -26540,7 +26542,7 @@
       // (wrote/primed/dropped/kfAsk/mimes) — the proof a hop is forwarding
       // bytes instead of re-encoding them.
       pipeInfo: () => ({ enabled: pipeEnabled(), jobs: [...__M.pipeJobs.keys()], deny: [...__M.pipeDeny] }),
-      wkFwdInfo: () => ({ on: (0, /*()*/__M.wkFwdNeeded)(), copies: [...__M.wkFwdCopies.values()].map((c) => { const v = c.v; return v ? v.videoWidth + 'x' + v.videoHeight + '/rs' + v.readyState : '-'; }), made: (window.__wkFwd || []).slice() }),
+      wkFwdInfo: () => ({ on: (0, /*()*/__M.wkFwdNeeded)(), copies: [...__M.wkFwdCopies.values()].map((c) => { const v = c.v, pic = v && (0, /*()*/__M.picRead)(v); return v ? pic.w + 'x' + pic.h + '/rs' + v.readyState : '-'; }), made: (window.__wkFwd || []).slice() }),
       // DOWN-PACK ENCODERS (docs/media-plane.md, one pack down the tree): every
       // live video sender of a down job (sdm, sdx, sdn, sdxc, sdxu) that is not a
       // pipe carrier runs a content encoder; a carrier forwards encoded bytes.
@@ -26700,9 +26702,9 @@
       // Per-feed ground truth: every claimed mosaic feed's element + track state.
       feedsInfo: () => [...mosIn.entries()].map(([rk, f]) => ({
         key: rk, via: String(f.via).slice(0, 8), meta: f.meta || null,
-        vw: f.el ? f.el.videoWidth : -1, vh: f.el ? f.el.videoHeight : -1,
+        vw: f.el ? (0, /*()*/__M.picRead)(f.el).w : -1, vh: f.el ? (0, /*()*/__M.picRead)(f.el).h : -1,
         ready: f.el ? f.el.readyState : -1, paused: f.el ? f.el.paused : null,
-        frames: (f.el && f.el.getVideoPlaybackQuality) ? f.el.getVideoPlaybackQuality().totalVideoFrames : -1,
+        frames: (f.el && f.el.getVideoPlaybackQuality) ? (0, /*()*/__M.picRead)(f.el).frames : -1,
         vTracks: f.stream ? f.stream.getVideoTracks().length : 0,
         aTracks: f.stream ? f.stream.getAudioTracks().length : 0,
         vMuted: f.stream && f.stream.getVideoTracks()[0] ? f.stream.getVideoTracks()[0].muted : null,
@@ -27092,7 +27094,7 @@
           return { peer: String(pid).slice(0, 12), name: rosterNames[pid] || null, coord: coordOfPeer.get(pid) || null,
             ip: ipsOf[pid] || null, camOff: st ? !!st.camOff : null, blur: st ? st.blur : null,
             stAge: st ? Math.round((now - (st.at || 0)) / 1000) : null, away: st ? !!st.away : null,
-            conn: p ? !!p.connected : false, auth: !!(p && p.dc && p.dc.__authBy === pid), vid: !!(p && p.video && p.video.srcObject && p.video.videoWidth > 0 && p.video.srcObject.getVideoTracks && p.video.srcObject.getVideoTracks().some((t) => t.readyState === 'live')),
+            conn: p ? !!p.connected : false, auth: !!(p && p.dc && p.dc.__authBy === pid), vid: !!(p && p.video && p.video.srcObject && (0, /*()*/__M.picRead)(p.video).w > 0 && p.video.srcObject.getVideoTracks && p.video.srcObject.getVideoTracks().some((t) => t.readyState === 'live')),
             // friend-relay (E5§1): media arrives via this mutual friend's browser.
             // conn=false + relay set is a WORKING call over the fallback path —
             // liveLinks alone reads it as an outage (the 01:48 forensics gap).
@@ -27169,7 +27171,7 @@
       linkFramesForTest: (id) => { const p = peers.get(String(id)); return p && p.testTx ? p.testTx.slice() : null; },
       sentFramesForTest: () => sentFrames.slice(),
       // The shape of the picture that leaves (the blur canvas), and the camera's.
-      sentShapeForTest: () => { if (!__M.blurPipe || !__M.blurPipe.canvas.width) return null; const st = (__M.blurPipe.srcTrack && __M.blurPipe.srcTrack.getSettings && __M.blurPipe.srcTrack.getSettings()) || {}; return { w: __M.blurPipe.canvas.width, h: __M.blurPipe.canvas.height, camW: st.width || __M.blurPipe.src.videoWidth, camH: st.height || __M.blurPipe.src.videoHeight }; },
+      sentShapeForTest: () => { if (!__M.blurPipe || !__M.blurPipe.canvas.width) return null; const st = (__M.blurPipe.srcTrack && __M.blurPipe.srcTrack.getSettings && __M.blurPipe.srcTrack.getSettings()) || {}; return { w: __M.blurPipe.canvas.width, h: __M.blurPipe.canvas.height, camW: st.width || (0, /*()*/__M.picRead)(__M.blurPipe.src).w, camH: st.height || (0, /*()*/__M.picRead)(__M.blurPipe.src).h }; },
       stageHearLevelForTest: () => (0, /*()*/__M.heardStage)(),
       headCountForTest: (n) => { headCountOverride = Math.max(0, +n || 0); (0, /*()*/__V.paintRoomTrust)(); return roomHeadCount(); },
       // moderation SINKS (e2e-meet-mod.js): what the filmstrip would list and how
@@ -27618,7 +27620,7 @@
       // Friend-hop proof: what the carried stream of `id` really delivers on the friend's pc (frames decoded, audio samples), the tile's frames, and the stats a room needs.
       relayFlowForTest: async (id) => {
         const r = relayVia.get(id), vp = r && peers.get(r.via), p = peers.get(id); const out = { via: r ? String(r.via).slice(0, 8) : null, claimed: !!(r && r.stream), direct: !!(p && p.connected), tile: !!(p && p.video && r && r.stream && p.video.srcObject === r.stream), frames: 0, samples: 0 };
-        if (p && p.video && p.video.getVideoPlaybackQuality) out.painted = p.video.getVideoPlaybackQuality().totalVideoFrames;
+        if (p && p.video && p.video.getVideoPlaybackQuality) out.painted = (0, /*()*/__M.picRead)(p.video).frames;
         if (!r || !r.stream || !vp || !vp.pc) return out;
         const ids = new Set(r.stream.getTracks().map((t) => t.id)); const rep = await vp.pc.getStats();
         rep.forEach((s) => { if (s.type === 'inbound-rtp' && ids.has(s.trackIdentifier)) { if (s.kind === 'video') out.frames += s.framesDecoded || 0; else out.samples += s.totalSamplesReceived || 0; } });
@@ -28311,7 +28313,7 @@
       try { for (const id of fsFarTalkers(cells)) talking.push(id); } catch (e) {}
       const S = pipTarget.held || (pipTarget.held = { speaker: null, speakerAt: 0 });   // who the float follows, held between picks
       let pid = speakerStep(S, talking, live);
-      const dark = (id) => { const p = peers.get(id); return seatDark(statusOf.get(id)) || held(id) || !(p && p.video && p.video.srcObject && p.video.videoWidth > 0); };
+      const dark = (id) => { const p = peers.get(id); return seatDark(statusOf.get(id)) || held(id) || !(p && p.video && p.video.srcObject && (0, /*()*/__M.picRead)(p.video).w > 0); };
       // Nobody has talked yet: a camera that is on, then the Stadium picture, then a name.
       if (!pid) for (const id of peers.keys()) if (near(id) && !dark(id)) { pid = id; break; }
       if (!pid && sdLive && !rowsVeil) return { kind: 'stadium' };
