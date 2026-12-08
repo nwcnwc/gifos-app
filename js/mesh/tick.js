@@ -232,7 +232,7 @@
     // does not reach, longest-ago first, REDIAL_GAP after the founding, doubling to REDIAL_MAX, for RELAY_TTL; an answer is hearing (L17))
     l8514Tick() {
       if (this.dvSince < 0 || !this.w.lv.ISLAND_MODE || !this.f.fabricDoors() || this.state !== 3 || !this.hasCoord || this.coord.pc !== 0) return;
-      if (this.TICK - this.dvSince > K.RELAY_TTL) { this.dvSince = -1; this.dvSet.clear(); return; }
+      if (this.TICK - this.dvSince > K.RELAY_TTL || this.lineAt !== this.dvSince) { this.dvSince = -1; this.dvSet.clear(); return; }   // the re-ask belongs to my founding: past RELAY_TTL, or once I sit in another room's lineage
       if (this.TICK < this.dvAt) return;
       let best = -1, bestAt = 0, bestK = 0;
       for (const g of this.lastGreeters) {
@@ -249,7 +249,7 @@
     },
     // C++: mesh_seat.inc:Seat::l8514Kind  ((6) a seat that founded while its kind read blocked, whose probe now reads it not blocked,
     // asks that founding's greeters again from this tick)
-    l8514Kind() { if (this.dvSince < 0 || !this.dvBlk || this.TICK - this.dvSince > K.RELAY_TTL || this.nat === E.NAT_BLOCKED) return; this.dvKind = true; this.dvGap = 0; this.dvAt = this.TICK; this.trace('L8.54.14-KIND', this.id, this.hasCoord ? this.coord : null, 'named=%zu', this.dvSet.size); },
+    l8514Kind() { if (this.dvSince < 0 || !this.dvBlk || this.TICK - this.dvSince > K.RELAY_TTL || this.lineAt !== this.dvSince || this.nat === E.NAT_BLOCKED) return; this.dvKind = true; this.dvGap = 0; this.dvAt = this.TICK; this.trace('L8.54.14-KIND', this.id, this.hasCoord ? this.coord : null, 'named=%zu', this.dvSet.size); },
     // C++: mesh_seat.inc:Seat::e3Known  (E3.R / E3.A: a registration lives with its socket; the audit knock runs only while
     // a merge law wants a listing: a stranger on my last list, a Section-1 mate gone by a death verdict, a stranger's dial at
     // my door socket, or E3-SELF's silent rook while my list names others)
