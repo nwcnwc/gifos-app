@@ -10863,7 +10863,15 @@
       if (!__C.model.me.myStatus() || __C.model.me.myStatus().blur !== 0) return;
       if (__C.model.me.myStatus().bot && __C.model.me.myStatus().camOff) return;   // an assistant with no camera shows no face: nothing is held
       let hold = '';
-      try { hold = (0, /*()*/__C.blurHold)('me'); } catch (e) { return; }
+      try { hold = (0, /*()*/__C.blurHold)('me', undefined, undefined, false, true); } catch (e) { return; }
+      // A dialog still up for a reason that no longer holds (HOSTHEREDLG: "until a host is here" while the host's signed claim had
+      // landed a moment after the pick) is taken down at once, and its once-per-room mark with it: the person never read a true
+      // word, and a later real hold may still say its own.
+      const up = document.getElementById('blurwhy-modal');
+      if (up && up.style.display === 'flex' && up.dataset.why && up.dataset.why !== hold) {
+        up.style.display = 'none';
+        (0, /*()*/__C.markHeldNote)(true);
+      }
       if (!hold) return;
       openBlurWhy(hold);
     }

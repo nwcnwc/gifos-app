@@ -3867,7 +3867,9 @@
     // else a grid or row picture.
     // share: the picture is a screen share (not a rebroadcast). SHARING IS THE ASK (Nathan 2026-12-07): starting a screen share asks
     // for that share to be clear, so it needs no No blur pick and no room-wide camera consent; every other reason holds it.
-    function blurHold(id, where, noXv, share) {
+    // ask: the caller is the held-video DIALOG, which waits while a host's proof is still being checked (a 'noadmin' now would be
+    // told wrong a moment later). Tiles and levels never pass it, so no face is clear before the host is proven.
+    function blurHold(id, where, noXv, share, ask) {
       if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
       const m = modOf(id).blur;
       const order = (m && m.on) ? ((hasAdminRoom() && modTable['*'] && modTable['*'].blur === m) ? 'guests' : 'forall') : '';
@@ -3882,12 +3884,12 @@
           if (!share && !(myNoBlurAt > clearSince)) return 'repick';   // a rebroadcast too: only a No blur picked after the right came on; a share is its own ask
         } else {
           if (mode === 'stage' && !(where === 'stage' && personOnStage(id))) return 'stageonly';
-          if (hasAdminRoom() && !adminPresent()) return 'noadmin';   // the room's own rule first: no tap is offered that could not clear
+          if (hasAdminRoom() && !adminPresent()) return ask && hostWait() ? '' : 'noadmin';   // the room's own rule first: no tap is offered that could not clear
           if (!(clearTap && clearMode === mode)) return 'tap';   // a tap counts only for the mode it was given in (never carried into a wider one)
         }
       }
       if (order) return order;
-      if (hasAdminRoom()) return adminPresent() ? '' : 'noadmin';
+      if (hasAdminRoom()) return adminPresent() || (ask && hostWait()) ? '' : 'noadmin';
       return (share || allConsent()) ? '' : 'ready';
     }
     // One table: [key, English] for the tile note and for the message the
@@ -12944,7 +12946,7 @@
     // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
     // age is the limit of what a replayed name can claim, nothing more.
     const MOD_SIGN_MS = GifOS.timings.MOD_SIGN_MS, HOST_PROOF_MS = GifOS.timings.HOST_PROOF_MS,
-      roleVer = new Map(), ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
+      roleVer = new Map(), roleChk = { n: 0 }, ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
       roleBy = new Map(),   // member -> when its newest proven statement was signed
       roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
       hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
@@ -12968,16 +12970,30 @@
         if (roleVer.size >= ROLE_VER_MAX) roleVer.delete(roleVer.keys().next().value);
         roleVer.set(key, 1);
         const pid = h.pid;
+        roleChk.n++;   // a host's proof is being checked: the held-video dialog waits for the answer (blurHold's ask)
+        const checked = () => { roleChk.n = Math.max(0, roleChk.n - 1); scheduleRoomReact(); };
         admVerify(w, 'host', HOST_PROOF_MS).then((o) => {
-          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) return;   // a statement proves the member it names, beside that member's name only
+          if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) { checked(); return; }   // a statement proves the member it names, beside that member's name only
           const ts = +o.ts || 0, was = roleBy.get(pid);
           if (was === undefined || ts > was) { roleBy.delete(pid); roleBy.set(pid, ts); if (roleBy.size > ROLE_VER_MAX) roleBy.delete(roleBy.keys().next().value); }
           const had = admins.slice(); admins = adminsNow();
           if (admins.some((id) => !had.includes(id))) { try { adminWatch(); } catch (e) {} if (typeof reconcileApp === 'function') reconcileApp(); try { updateStatus(); } catch (e) {} }
-        }, () => {});
+          checked();   // a host proven (or refused) re-derives every blur and the held-video dialog now (HOSTHEREDLG), not a beat later
+        }, checked);
       }
       const ts = roleBy.get(h.pid);
       return ts !== undefined && Math.abs(now - ts) <= HOST_PROOF_MS;
+    }, hostWait = () => {   // a host the mesh names (live or late) whose signed proof is not in yet, or is being checked: present, not yet proven
+      if (roleChk.n) return true;
+      let hs = null;
+      try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
+      const now = Date.now();
+      if (Array.isArray(hs)) for (const h of hs) {
+        if (!h || h.pid == null || h.pid === myId || (h.state !== 'live' && h.state !== 'late')) continue;
+        const ts = roleBy.get(h.pid);
+        if (ts === undefined || Math.abs(now - ts) > HOST_PROOF_MS) return true;
+      }
+      return false;
     }, adminsNow = () => {
       const now = Date.now(), out = [];
       let hs = null;
@@ -14877,7 +14893,7 @@
       // adminWatch rides the SAME beat: a host the mesh reads gone leaves `admins` here,
       // so the absence grace/countdown must be armed here too — a roster
       // frame alone never reaches a quiet or socketless member.
-      if (hasAdminRoom()) { refreshRoleSig(); admins = adminsNow(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
+      if (hasAdminRoom()) { refreshRoleSig(); const hadAdm = admins.join(); admins = adminsNow(); if (admins.join() !== hadAdm) scheduleRoomReact(); refreshModSig(); adminWatch(); hostBotTick(); hostBotKeep.seatTick(); }
       reactStageSelf(); // staged (gossiped stageIds) ⇒ my MAIN senders park; step-down restores them
       reactStageVotes(); // room majorities move ME (self-owned): voted up ⇒ step up, voted down ⇒ step down
       reactStageLost();  // a step-up the room's arithmetic excludes (cap, grant) disarms instead of lurking
@@ -23084,8 +23100,8 @@
     function heldNoteSeen() {
       try { return sessionStorage.getItem(heldNoteKey()) === '1'; } catch (e) { return false; }
     }
-    function markHeldNote() {
-      try { sessionStorage.setItem(heldNoteKey(), '1'); } catch (e) {}
+    function markHeldNote(off) {   // off: forget the mark (a dialog taken down unread)
+      try { if (off) sessionStorage.removeItem(heldNoteKey()); else sessionStorage.setItem(heldNoteKey(), '1'); } catch (e) {}
     }
     yield 3097;
     function setPersonalBlur(v, asked) {
@@ -23101,7 +23117,7 @@
       // A camera that is still off is the first step (pickCamera's camera-on
       // line follows with the reason); a password or a moderator's block is
       // said at once, since turning the camera on does not lift it.
-      const hold = blurHold('me');
+      const hold = blurHold('me', undefined, undefined, false, true);
       const why = noBlurWhy();
       if (asked && (0, /*()*/__V.openBlurWhy)(hold)) { if (why) setStatus(why); return; }
       if (myStatus.camOff && !(rbNow && rbNow.v) && hold !== 'nopw' && hold !== 'guests' && hold !== 'forall') {   // a rebroadcast is the picture: no camera step
