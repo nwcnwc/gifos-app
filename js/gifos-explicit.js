@@ -902,7 +902,8 @@
       }
       if (r.still && Math.abs(v0 - r.still.m) > T.XV_SAME_EPS) r.still = null;   // THE STILL PICTURE (see confirmJob): a look off its score ends it for this hold
       if (r.sus || r.tripped) {
-        r.susClean = 0; r.lkSus = r.lk; r.goneAt = Math.max(r.goneAt, now() + holdFor(v0).hold); if (v0 >= r.topM || now() >= r.topUntil) { r.topM = v0; r.topUntil = now() + holdFor(v0).hold; }
+        r.susClean = 0; r.goneAt = Math.max(r.goneAt, now() + holdFor(v0).hold); if (v0 >= r.topM || now() >= r.topUntil) { r.topM = v0; r.topUntil = now() + holdFor(v0).hold; }
+        if (!(now() < r.topUntil && r.topM >= v0 + T.XV_BENIGN_MARGIN)) r.lkSus = r.lk;   // the suspect picture's luma: a look within the margin of the hold's top (see the margin gate)
         // the suspect picture shows again after a clean verdict on another frame (see confirmJob, THE PICTURE GONE): decided afresh, never lifted between
         if (r.pass) { r.pass = false; if (r.S != null) { r.S = Math.max(r.S, T.XV_FUSE_S0); r.Sat = now(); r.confirm = true; r.confirmAt = now(); } }
         if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); }
@@ -1059,12 +1060,28 @@
       // confirming model is given now. They are one picture only when that frame is the look's picture (cached: the same luma before and
       // after the confirming look). Otherwise, when this confirm would lift, the engine also scores THIS frame with the first model (own).
       const cached = lumaSame(l0, r.lk), shRef0 = r.shiftRef, shUntil0 = r.shiftUntil;
-      const wouldLift = (f, fuse, line) => {
-        if (early || r.S == null) return false;
-        const k = f >= line || (r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS) ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS), lam = Math.pow(T.XV_FUSE_LAMBDA, k);
-        return lam * r.S + (1 - lam) * fuseScore(T, r.m0, f, r.shift, fuse) < 0;
+      // THE VERDICT OF A CONFIRM (one function: the ask for the own look below and the verdict after it weigh alike, so the own look is
+      // asked exactly when the verdict will lift). f, line, fuse: the confirming score, its line and fit; lNow: the picture now. Changes
+      // nothing: what the still record becomes (st: null = ends), whether the confirm counts, and the smoothed score S it would give.
+      const verdict = (f, line, fuse, lNow) => {
+        const s = fuseScore(T, r.m0, f, r.shift, fuse), ln = line > 0 ? line : 0.05, fHit = f >= ln ? now() : r.fHitAt;
+        const near = f < ln && f >= ln * T.XV_CONFIRM_BAND && fuseScore(T, r.m0, ln, 0, fuse) < 0;
+        let st = null;
+        if (r.still) {
+          const ok = s < 0 && sh0 === 0 && r.shift === 0 && e === r.still.e && tierNow === r.still.tier;
+          if (f >= ln && ok) st = { c: r.still.c + 1, near: r.still.near };
+          else if (near && ok && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && lumaSame(l0, r.still.l) && lumaSame(lNow, r.still.l)) st = { c: r.still.c, near: true };
+        }
+        const still = !!st && stillNow({ still: Object.assign({}, r.still, st), m0: r.m0, shift: r.shift }) && lumaSame(l0, r.still.l) && lumaSame(lNow, r.still.l);
+        const counted = !(early && !still);
+        const k = fHit && now() - fHit <= T.XV_FUSE_HIT_KEEP_MS && !still ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
+        const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
+        return { s, ln, near, st, still, counted, S: lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s };
       };
-      const res = await e.confirm(el, cached ? undefined : { own: wouldLift });
+      // The own look is asked for a frame that is not the last look's picture, exactly when the verdict will lift (a cached frame that moves
+      // while the confirming model looks is not proven: kept, decided again; fail closed)
+      const ownAsk = (f, fuse, line) => { if (r.S == null || cached) return false; const v = verdict(f, line, fuse, luma(el)); return v.counted && v.S < 0; };
+      const res = await e.confirm(el, { own: ownAsk });
       if (stopped || g !== gen) return;
       const cms = res.ms - (res.ms1 || 0);   // the confirming model's own cost; the own first look is a hot look, outside the lanes
       spend(cms);   // every confirm is paid from the confirm lane's credit (see spend)
@@ -1073,7 +1090,7 @@
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
       // S = LAMBDA*S + (1-LAMBDA)*s over this picture's confirming looks. The blur stays while S >= 0 and lifts when S < 0. A very low f pulls s
       // down: clean means clear, no special case. The confirming model's own hit/clean flag is not read: its score is.
-      const s = fuseScore(T, r.m0, res.v, r.shift, res.fuse), ln = res.line > 0 ? res.line : 0.05;
+      const v = verdict(res.v, res.line, res.fuse, luma(el)), s = v.s, ln = v.ln, near = v.near;
       // SMOOTHED OVER TIME, NOT LOOKS (TVBLUR, Nathan 2026-12-06 "we still blur far too much"): LAMBDA is the weight per
       // XV_FUSE_PERIOD_MS of held time, the confirm cadence the fit was made at (a desktop's one look a second). A slow device
       // (a Pi confirming every 74 s at its duty share, a phone every 18 s) weighs a clean look as the desktop weighs the looks it
@@ -1088,25 +1105,17 @@
       // within XV_CONFIRM_BAND of it is a verdict AT the line: it moves no shift and its lift is remembered like c = 0's (confirmJob's end).
       // Only where c = 0 itself would lift (s < 0 with f at the line): the same first-model reach as c = 0's memory; what widens is the
       // f window, down to the band (frames that already lift there are shown for the memory's life instead of between re-holds).
-      const near = res.v < ln && res.v >= ln * T.XV_CONFIRM_BAND && fuseScore(T, r.m0, ln, 0, res.fuse) < 0;
-      if (r.still) {
-        const ok = s < 0 && sh0 === 0 && r.shift === 0 && e === r.still.e && tierNow === r.still.tier;
-        if (res.v >= ln && ok) r.still.c++;
-        else if (near && ok && Math.abs(r.m0 - r.still.m) <= T.XV_SAME_EPS && lumaSame(l0, r.still.l) && lumaSame(luma(el), r.still.l)) r.still.near = true;
-        else r.still = null;   // (a near confirm keeps the record, marked near: never the fast class below, see fastReady)
-      }
+      if (r.still) { if (v.st) { r.still.c = v.st.c; r.still.near = v.st.near; } else r.still = null; }   // (a near confirm keeps the record, marked near: never the fast class below, see fastReady)
       const nearStill = near && !!r.still && !!r.still.near;
       // THE STILL PICTURE (XVFAST, Nathan 2026-12-07: the first decision "as fast as possible"). The cautious count below exists for a
       // MOVING picture: a slow device sees fewer of its frames than the desktop's one look a second. A picture that has stayed still
       // since its hold began (see stillNow) shows those looks nothing but itself, so a borderline one (the confirming model at or over
       // its line) is weighed by held time, as the desktop would weigh its looks of that time. A surer clean is untouched.
-      const still = stillNow(r) && lumaSame(l0, r.still.l) && lumaSame(luma(el), r.still.l);
+      const still = v.still;
       // A confirm taken early that finds the picture no longer the still class counts for nothing (fail closed): the next one comes at the
       // duty share's time, so nothing is ever decided sooner than before outside the class.
       if (early && !still) { if (!nearStill) r.still = null;   /* an early near one keeps the still record (marked near: no more early looks) */ r.confirm = true; log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' early, not still: not counted'); return; }
-      const k = r.fHitAt && now() - r.fHitAt <= T.XV_FUSE_HIT_KEEP_MS && !still ? 1 : Math.max(1, (now() - (r.Sat || now())) / T.XV_FUSE_PERIOD_MS);
-      const lam = Math.pow(T.XV_FUSE_LAMBDA, k);
-      r.S = lam * (r.S == null ? T.XV_FUSE_S0 : r.S) + (1 - lam) * s; r.Sat = now();
+      r.S = v.S; r.Sat = now();
       log('xv confirm ' + String(src.id).slice(0, 8) + ' f=' + Math.round(res.v * 1e4) / 1e4 + ' m=' + Math.round(r.m0 * 1e3) / 1e3 + ' s=' + Math.round(s * 100) / 100 + ' S=' + Math.round(r.S * 100) / 100 + ' ' + res.ms + 'ms');
       const c = Math.min(1, Math.max(0, Math.log(ln / Math.max(1e-9, res.v)) / Math.log(ln / T.XV_CONFIRM_SURE)));
       if (c > 0 && !nearStill) {   // the confirming model calls it clean (under its own line)
@@ -1125,14 +1134,16 @@
       // A suspect look meanwhile takes the pass back (setSus). A frame not proven one picture, or explicit by its own scores, keeps.
       {
         const l1 = luma(el), slv = eng && eng.suspectLine != null ? eng.suspectLine : 1;
-        const proven = cached ? lumaSame(l1, r.lk) : res.m != null, mF = cached ? r.m0 : res.m;
+        const own = res.m != null, proven = own || (cached && lumaSame(l1, r.lk)), mF = own ? res.m : r.m0;
         const sF = proven ? fuseScore(T, mF, res.v, sh0, res.fuse) : 0;
-        if (proven && !cached) { r.m0 = mF; r.lk = lumaSame(l0, l1) ? l0 : null; }
-        if (!(proven && sF < 0 && (lumaSame(l0, r.lkSus) || (mF >= slv && !(now() < r.topUntil && r.topM >= mF + T.XV_BENIGN_MARGIN))))) {
+        if (own) { r.m0 = mF; r.lk = lumaSame(l0, l1) ? l0 : null; }
+        // the luma leg (this frame looked like the suspect picture) holds only for a frame that did not move while it was judged: an own
+        // look on a frame that moved meanwhile lifts only by its own first-model score (the strong leg)
+        if (!(proven && sF < 0 && ((lumaSame(l0, r.lkSus) && (!own || lumaSame(l0, l1))) || (mF >= slv && !(now() < r.topUntil && r.topM >= mF + T.XV_BENIGN_MARGIN))))) {
           r.shift = sh0; r.shiftRef = shRef0; r.shiftUntil = shUntil0;   // no verdict on the scene: its offset stays
           r.S = T.XV_FUSE_S0; r.Sat = now(); r.still = null; r.pass = false;   // decided afresh from the start score, as a new suspect would be
           if (proven && sF < 0) {
-            r.pass = true; if (!cached) r.susClean++;
+            r.pass = true; if (own) r.susClean++;
             if (r.susClean >= r.need && now() >= r.goneAt) { liftGone(src.id, r); emit(src.id, r, 'benign'); return; }
           } else if (proven) { r.susClean = 0; r.S = Math.max(r.S, T.XV_FUSE_LAMBDA * r.S + (1 - T.XV_FUSE_LAMBDA) * sF); r.goneAt = Math.max(r.goneAt, now() + holdFor(Math.max(mF, slv)).hold); }
           log('xv confirm ' + String(src.id).slice(0, 8) + ' kept: ' + (!proven ? 'not one frame' : sF < 0 ? 'another picture m=' + Math.round(mF * 1e3) / 1e3 : 'own s=' + Math.round(sF * 100) / 100));
