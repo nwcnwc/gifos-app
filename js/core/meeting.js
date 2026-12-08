@@ -6693,7 +6693,7 @@
       // must not make the page a blocked office for its whole life (only the browser's online event re-ran the probe). Cost: STUN
       // to the public servers only, about ten gathers per blocked page, then none. Any other verdict ends the round.
       function reprobeBlocked() {
-        const G = typeof GifOS !== 'undefined' ? GifOS : null, K = G && G.meshConsts && G.meshConsts.consts, tk = G && G.timings && G.timings.tickMs;
+        const G = typeof __G !== 'undefined' ? __G : null, K = G && G.meshConsts && G.meshConsts.consts, tk = meshNode ? meshNode.tickMs() : 0;
         if (reprobeT) { clearTimeout(reprobeT); reprobeT = null; }
         if (directPath !== 'blocked' || !K || !tk) { reprobeAt = 0; reprobeGap = 0; return; }
         const now = Date.now(); if (!reprobeAt) reprobeAt = now;
