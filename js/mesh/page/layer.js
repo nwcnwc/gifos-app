@@ -266,6 +266,10 @@
       const sc = opt && opt.scope === 'section' ? (s.hasCoord ? s.coord.pc : null) : undefined;
       if (sc === null) return;
       const eph = !!(opt && opt.ephemeral);
+      // A frame is what its author said at this moment. The caller may hand a live object (the Core's status record rides
+      // inside its status) and change it later in place; the wire signs a frame once, and every copy of it (a resend for
+      // a missing ack, a catch-up push, a replay) must carry the signed words, or every receiver refuses it as forged.
+      try { payload = JSON.parse(JSON.stringify(payload === undefined ? null : payload)); } catch (e) { return; }
       const gid = me + ':' + (++gseq); gseen.set(gid, T()); gmarkUp(gid, me);
       if (opt && opt.state && sc !== undefined) { stOwn(gid, payload, sc); return; }
       const tx = new Map();
