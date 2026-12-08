@@ -626,6 +626,9 @@
         reply({ id: d.id, result: { ok: true, version: VERSION } });
         return;
       }
+      // gifos.tv listing orders publish to a public directory in the host's name: never from another window (a page that
+      // frames or opened this one); a seat lists through its own transport (the SDK, a camera's core)
+      if (/^tv\.(list|unlist)$/.test(String(d.call || ''))) { reply({ id: d.id, result: { ok: false, error: 'gifos.tv listing is not offered to other windows.' } }); return; }
       agent.api.call(String(d.call || ''), d.args || {}).then((result) => {
         if (result && result.track) delete result.track;   // a live track cannot cross windows
         reply({ id: d.id, result: result });

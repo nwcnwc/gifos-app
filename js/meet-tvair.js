@@ -152,6 +152,7 @@
     keepTimer = 0; keepDue = 0;
     if (!onNow()) { if (onAirFor) sendOff(false); return; }
     askCount().then(function () { return sign('tvkeep', { k: kindNow() }); }).then(function (w) { return postAir(w, false); }).then(function (j) {
+      if (!onAirFor) return;   // stopped (unlist, Stop listing) while this keep-alive was in flight: nothing more
       if (j.ok) { schedule(j.next); return signOff(); }
       if (j.status === 404) { onAirFor = ''; return goOnAir(); }   // the listing went off air (an off note, or it lapsed): say on air again
       schedule(60000);
@@ -224,48 +225,72 @@
     var mode = f && f.thumb && f.thumb.jpeg ? 'pic' : (f && f.thumb === 'none' ? 'none' : (f && f.thumb && f.thumb.keep ? 'keep' : 'auto'));
     var h = JSON.stringify([c.title, c.desc, c.cat, c.tags, c.lang, c.tip, c.pw, mode]);
     var had = listed(rk);
-    // the same listing again (a camera that restarts): nothing to send; the on-air cycle keeps it live
-    if (had && had.h === h && mode !== 'pic') return Promise.resolve({ ok: true, url: had.url, delisted: !!had.delisted, thumb: had.thumb || '', unchanged: true });
-    var pic = null, note = '', thumb = '', url = '', delisted = false;
-    var make = mode === 'pic' ? Promise.resolve(f.thumb)
-      : mode === 'auto' && thumbMaker ? Promise.resolve().then(thumbMaker).catch(function (e) { return { note: String((e && e.message) || e) }; })
-      : Promise.resolve(mode === 'auto' ? { note: 'this host cannot make a thumbnail.' } : null);
-    return make.then(function (t) {
-      if (t && t.jpeg && t.verdict) pic = t;
-      else if (t && t.note) note = 'The thumbnail was not used: ' + t.note + ' The listing uses the standard picture.';
-      on();
-      return token();
-    }).then(function (jt) {
-      if (!jt && !tokenOff()) throw new Error(T('tvPowFail', 'The person check did not finish. Try again.'));
-      on();
-      if (!pic) return null;
-      var bytes = pic.jpeg instanceof ArrayBuffer ? pic.jpeg : new Uint8Array(pic.jpeg).slice().buffer;
-      return sha256hex(bytes).then(function (sha) { return sign('tvthumb', { sha: sha, chk: pic.verdict }); }).then(function (w) { return { w: w, bytes: bytes }; });
-    }).then(function (up) {
-      on();
-      if (!up) { if (mode === 'keep') thumb = String(f.thumb.keep); return null; }
-      return token().then(function (jt) {
-        return root.fetch(API + '/api/thumb', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'image/jpeg', 'x-gifos-jt': jt, 'x-gifos-order': JSON.stringify(up.w) }, body: up.bytes });
-      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) { thumb = answer(j, T('tvThumbFail', 'The thumbnail did not upload.'), T).thumb; });
-    }).then(function () {
-      on();
-      return sign('tvlist', { title: c.title, desc: c.desc, thumb: thumb, tip: c.tip, pw: c.pw, cat: c.cat, tags: c.tags, lang: c.lang, k: kindNow() }).then(function (w) { return postOrder(w, true); });
-    }).then(function (j) {
-      answer(j, T('tvListFail', 'The listing was not published.'), T);
-      url = j.url; delisted = !!j.delisted;
-      // an 'auto' listing whose maker gave no thumbnail (no picture yet, held, blurred) tries again on the next list()
-      setListed(rk, { url: url, at: Date.now(), delisted: delisted, h: mode === 'auto' && !thumb && thumbMaker ? h + '!' : h, thumb: thumb });
-      on();
-      onAirFor = '';
-      return goOnAir().then(function (a) { answer(a, T('tvAirFail', 'Could not go on air.'), T); });
-    }).then(function () {
-      on();
-      return root.fetch(API + '/api/l' + url.replace(/^https?:\/\/[^/]+/, ''), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); });
-    }).then(function (j) {
-      on();
-      if (!j || !j.listing) throw new Error(T('tvCheckFail', 'Published, but gifos.tv does not show it yet.'));
-      return { ok: true, url: url, delisted: delisted, thumb: thumb, thumbNote: note || undefined };
-    }).catch(function (e) { return { ok: false, error: String((e && e.message) || e), url: url || undefined }; });
+    var make = function () {
+      if (mode === 'pic') return Promise.resolve(f.thumb);
+      if (mode !== 'auto') return Promise.resolve(null);
+      if (!thumbMaker) return Promise.resolve({ note: 'this host cannot make a thumbnail.' });
+      return Promise.resolve().then(thumbMaker).catch(function (e) { return { note: String((e && e.message) || e) }; });
+    };
+    // THE SAME LISTING AGAIN (a camera that restarts): no listing order. Only a missing thumbnail is tried again (sent only
+    // when the maker now has one), and the listing is said on air at once: a listing stopped elsewhere answers 404, which
+    // clears the mark, and then it is listed again in full.
+    if (had && mode !== 'pic' && (had.h === h || had.h === h + '!')) {
+      var retry = had.h === h + '!';
+      return (retry ? make() : Promise.resolve(null)).then(function (t) {
+        if (t && t.jpeg && t.verdict) return order(t);
+        var air = onAirFor === rk && keepDue ? Promise.resolve({ ok: true }) : (onAirFor = '', goOnAir());   // keepDue: gifos.tv answered an on-air note
+        return air.then(function (a) {
+          if (a && a.status === 404) return order(t);
+          return { ok: true, url: had.url, delisted: !!had.delisted, thumb: had.thumb || '', unchanged: true, thumbNote: t && t.note ? noteOf(t.note) : undefined };
+        });
+      });
+    }
+    return make().then(order);
+
+    function noteOf(n) { return 'The thumbnail was not used: ' + n + ' The listing uses the standard picture.'; }
+    function order(t) {
+      var pic = t && t.jpeg && t.verdict ? t : null, note = t && t.note ? noteOf(t.note) : '', thumb = '', url = '', delisted = false;
+      return Promise.resolve().then(function () {
+        on();
+        return token();
+      }).then(function (jt) {
+        if (!jt && !tokenOff()) throw new Error(T('tvPowFail', 'The person check did not finish. Try again.'));
+        on();
+        if (!pic) return null;
+        var bytes = pic.jpeg instanceof ArrayBuffer ? pic.jpeg : new Uint8Array(pic.jpeg).slice().buffer;
+        return sha256hex(bytes).then(function (sha) { return sign('tvthumb', { sha: sha, chk: pic.verdict }); }).then(function (w) { return { w: w, bytes: bytes }; });
+      }).then(function (up) {
+        on();
+        if (!up) { if (mode === 'keep') thumb = String(f.thumb.keep); return null; }
+        return token().then(function (jt) {
+          return root.fetch(API + '/api/thumb', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'image/jpeg', 'x-gifos-jt': jt, 'x-gifos-order': JSON.stringify(up.w) }, body: up.bytes });
+        }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+          // a picture the host picked (the dialog) must go up or nothing does; this host's own still ('auto') is a nicety:
+          // refused (a gifos.tv that does not know this check's rule yet), the listing goes up with the standard picture
+          if (mode === 'auto' && !(j && j.ok)) { note = noteOf('gifos.tv did not take it (' + ((j && j.error) || 'refused') + ').'); return; }
+          thumb = answer(j, T('tvThumbFail', 'The thumbnail did not upload.'), T).thumb;
+        });
+      }).then(function () {
+        on();
+        return sign('tvlist', { title: c.title, desc: c.desc, thumb: thumb, tip: c.tip, pw: c.pw, cat: c.cat, tags: c.tags, lang: c.lang, k: kindNow() }).then(function (w) { return postOrder(w, true); });
+      }).then(function (j) {
+        answer(j, T('tvListFail', 'The listing was not published.'), T);
+        url = j.url; delisted = !!j.delisted;
+        // an 'auto' listing whose maker gave no thumbnail (no picture yet, held, blurred, refused) tries the thumbnail again
+        // on the next list() with the same fields, and sends nothing unless it then has one
+        setListed(rk, { url: url, at: Date.now(), delisted: delisted, h: mode === 'auto' && !thumb && thumbMaker ? h + '!' : h, thumb: thumb });
+        on();
+        onAirFor = '';
+        return goOnAir().then(function (a) { answer(a, T('tvAirFail', 'Could not go on air.'), T); });
+      }).then(function () {
+        on();
+        return root.fetch(API + '/api/l' + url.replace(/^https?:\/\/[^/]+/, ''), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); });
+      }).then(function (j) {
+        on();
+        if (!j || !j.listing) throw new Error(T('tvCheckFail', 'Published, but gifos.tv does not show it yet.'));
+        return { ok: true, url: url, delisted: delisted, thumb: thumb, thumbNote: note || undefined };
+      }).catch(function (e) { return { ok: false, error: String((e && e.message) || e), url: url || undefined }; });
+    }
   }
   function unlist(T) {
     T = typeof T === 'function' ? T : en;
