@@ -127,10 +127,18 @@
   doc.addEventListener('visibilitychange', function () { if (cap && !wakeLock && doc.visibilityState === 'visible') holdWake(); });
 
   // ---- the session frame ----
+  // The frame takes the phone's viewport in CSS pixels (the phone gets its own layout), scaled down to fit this window
+  // if it must: the capture is of what is painted, and touches are fractions of the frame, so both still line up.
   function sizeFrame() {
-    var f = $('rc-frame'); if (!f) return;
+    var f = $('rc-frame'), wrap = $('rc-stagewrap'); if (!f) return;
     f.style.width = viewport.w + 'px'; f.style.height = viewport.h + 'px';
+    var top = wrap ? wrap.getBoundingClientRect().top + (parseFloat(root.getComputedStyle(wrap).paddingTop) || 0) : 0;
+    var k = Math.min(1, (root.innerHeight - top) / viewport.h, root.innerWidth / viewport.w);
+    f.style.transformOrigin = '0 0';
+    f.style.transform = k < 1 ? 'scale(' + k.toFixed(4) + ')' : '';
+    if (wrap) { wrap.style.height = Math.ceil(viewport.h * k) + 'px'; wrap.style.width = Math.ceil(viewport.w * k) + 'px'; }
   }
+  root.addEventListener('resize', function () { if (sess.live) sizeFrame(); });
   function bump() { epoch++; if (sess.proven) send({ t: 'epoch', epoch: epoch }); }
   var frameWin = null;
   function frameLoaded() {

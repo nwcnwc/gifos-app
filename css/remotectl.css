@@ -24,7 +24,7 @@ html, body { margin: 0; background: var(--rc-bg); color: var(--rc-text); font: 1
 .rc-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
 .rc-log { font-size: .85rem; color: var(--rc-muted); padding-left: 20px; }
 .rc-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 16px; background: #3a1d0a; border-bottom: 2px solid var(--rc-warn); font-weight: 600; }
-.rc-stagewrap { padding-top: 56px; display: flex; justify-content: center; }
+.rc-stagewrap { padding-top: 56px; margin: 0 auto; box-sizing: content-box; }
 .rc-frame { border: 0; background: #000; display: block; }
 /* the phone */
 body.rc-phone { overflow: hidden; position: fixed; inset: 0; }
