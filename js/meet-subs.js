@@ -1567,7 +1567,7 @@
   }
   // The captor's signer: the pass key when ck (the room's captor key) is this browser's pass key, else the
   // subscription's. Never the key itself: {pubB64, order(o)}, where order signs ONLY a room order, the JSON object
-  // {act, ts, room, by, ...} the room checks (act a lower-case order word, never 'capture'; ts now). That key also signs
+  // {act, ts, room, by, ...} the room checks (act a lower-case order word, never 'capture'). That key also signs
   // the payment service's asks (askMessage: tagged text, never JSON), so an order can never stand in for one.
   const ORDER_ACT_RE = /^[a-z]{2,16}$/;
   async function captureKeys(ck) {
@@ -1577,7 +1577,7 @@
     const order = async (o) => {
       if (!o || typeof o !== 'object' || Array.isArray(o) || Object.getPrototypeOf(o) !== Object.prototype) throw new Error('not a room order');
       if (typeof o.act !== 'string' || !ORDER_ACT_RE.test(o.act) || o.act === 'capture') throw new Error('not a room order');
-      if (typeof o.room !== 'string' || !o.room || (o.by != null && typeof o.by !== 'string') || !Number.isFinite(o.ts) || Math.abs(Date.now() - o.ts) > 60000) throw new Error('not a room order');
+      if (typeof o.room !== 'string' || !o.room || (o.by != null && typeof o.by !== 'string') || !Number.isFinite(o.ts)) throw new Error('not a room order');   // its age is the room's to judge (admVerify)
       const sp = JSON.stringify(o);
       return Object.freeze({ sp, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(sp))) });
     };
