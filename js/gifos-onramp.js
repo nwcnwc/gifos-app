@@ -1,5 +1,6 @@
 /*
  * gifos-onramp.js — buy USDC into the user's Base Account.
+ * Layer: Core (files.json "pay").
  *
  * Coinbase CDP Onramp v2, headless Order API:
  *   POST https://api.cdp.coinbase.com/platform/v2/onramp/orders

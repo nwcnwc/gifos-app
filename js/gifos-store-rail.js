@@ -1,5 +1,6 @@
 /*
  * gifos-store-rail.js — the store rail: how anything is paid for inside the
+ * Layer: Core (files.json "pay").
  * GifOS Meet apps (Android: Google Play; iPhone and iPad: the App Store).
  *
  * In the apps this is the ONLY rail. Every payment the page can start (a
