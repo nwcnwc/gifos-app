@@ -26,6 +26,7 @@
  *   splitAnnexB(bytes) -> NAL units;  packetize(nals, maxPayload) -> [{ payload, marker }]  (also used by tests)
  *
  * Usage: const h264 = require('./ports/h264.js').port({ werift, timings }); h264.source() ...
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';

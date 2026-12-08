@@ -7,6 +7,7 @@
  * incoming-call ring three times, and a system notification when the tab is hidden and the person has already
  * allowed notifications. It never asks for that permission. One tab of this browser shows it (a Web Lock). The
  * Doorbell and a tab that is fully closed are not this page's job.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

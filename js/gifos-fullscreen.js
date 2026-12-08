@@ -1,4 +1,5 @@
 /*
+// Layer: Views.
  * gifos-fullscreen.js — the fullscreen toggle, one implementation for every bar.
  *
  * Two surfaces want the same button: the Home Screen menubar (index.html /

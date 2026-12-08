@@ -18,6 +18,7 @@
  *   ring    my personal room is my bell tower (docs/myroom.md): its page rings here and Answer goes to the call's room.
  *           A call I place rings out from short-lived hidden ring sessions, one per person, at their bell towers
  *           (gifos_mr_ring, left by the page that placed the call); what they hear shows on my bar
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

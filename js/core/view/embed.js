@@ -20,10 +20,12 @@
  * of them a viewer gets (CONTROL_KEYS, data-controls); the info button and its GifOS line always show. Every bar
  * control fades after the meeting's own CHROME_IDLE_MS of no pointer, touch or key, and comes back on any of them;
  * an open panel, the unmute prompt and the password button never fade.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
+  try { delete GifOS.takePurchases; } catch (e) {}   // the embed shows no purchases: nothing on this page takes the purchase handle
   var K = GifOS.viewKit;
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
@@ -47,8 +49,8 @@
     // The controls are presentation only. They never change what the core decides (who is hosted, the password, the
     // sound gate, what the room sends this seat). Keys come from the hash the embedder wrote. The core rebuilds its
     // params from its own whitelist and drops this one.
-    var CONTROL_KEYS = ['volume', 'mute', 'captions', 'audioonly', 'tabs', 'inset', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch'];
-    var CONTROL_DEFAULT = ['volume', 'audioonly', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch'];
+    var CONTROL_KEYS = ['volume', 'mute', 'captions', 'audioonly', 'tabs', 'inset', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch', 'replay'];
+    var CONTROL_DEFAULT = ['volume', 'audioonly', 'fullscreen', 'pip', 'chat', 'transcript', 'reactions', 'names', 'watch', 'replay'];
     function controlsFromHash(hash) {
       var set = new Set();
       var has = false, raw = '';
@@ -126,6 +128,26 @@
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
       paint();
     }
+    // ONE TAP (Nathan 2026-12-07): the viewer's first tap on the player is the sound's gesture AND this viewer's own clear
+    // choice for the Stage, wherever the core's rules offer it (clearNoPwState.offer: a host order such as Blur for all, a
+    // password or a missing right say no, and then the tap only unmutes with the reason still shown). The viewer's own
+    // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
+    // hear() comes first and synchronously: WebKit wants the gesture for the sound.
+    function oneTap() {
+      if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
+      var cst = { mode: '', tapped: false, offer: false };
+      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
+      paint();
+    }
+    // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
+    // answered nothing, so a gifos.tv viewer's own check never ran (found by ONETAP, 2026-12-07; since XVSCREEN e5ed62a6).
+    fn('xvShowsVideo', function () { return true; });
+    function clearOffered() {
+      var cst = { mode: '', tapped: false, offer: false };
+      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      return !!cst.mode && !cst.tapped && cst.offer !== false;
+    }
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
     // room's captor, present). Not hosted: the card, no picture, no sound (the media plane gates the sound on the same
     // check); hosted again: the picture comes back by itself, muted until a tap.
@@ -148,7 +170,7 @@
     // A hosted room without a plan holds five seats. The core knows (leftDialogUp after the relay's 4020), keeps knocking
     // by itself and lets this seat in when a place opens or a right arrives; this view only says so and offers the way in.
     var passWin = null, fullOn = false;
-    function unlimitedPrice() { try { return GifOS.sub.TIERS.unlimited.price || '$5'; } catch (e) { return '$5'; } }
+    function unlimitedPrice() { try { return GifOS.rights.prices().plan || '$5'; } catch (e) { return '$5'; } }   // the cheapest plan with no people line (an offer's words)
     function paintFullDoor(on) {
       var box = $('emb-fd'), row = $('emb-m-pass');
       if (!box) return;
@@ -165,8 +187,8 @@
       box.hidden = !on;
       if (row) row.hidden = !on;
     }
-    // The pass offered at a full door is the one sales read (meetSubs.fullOffers: the cheapest pass whose rights admit there), not a preset name.
-    function passPrice() { try { var o = GifOS.meetSubs.fullOffers().pass; return (o && o.price) || '$1'; } catch (e) { return '$1'; } }
+    // The pass offered at a full door: the cheapest pass on sale whose line items admit there (an offer's words).
+    function passPrice() { try { return GifOS.rights.prices().pass || '$1'; } catch (e) { return '$1'; } }
     // The pass is bought in a top-level window of gifos.app (a frame on another site keeps its own partitioned storage, so a pass bought
     // in a separate tab would not be seen here) and handed back by postMessage: only the pass wallet crosses, only from that window,
     // only to this frame's own origin.
@@ -176,8 +198,8 @@
     root.addEventListener('message', function (ev) {
       var d = ev && ev.data;
       if (!d || d.gifos !== 'embedpass' || ev.origin !== location.origin || !passWin || ev.source !== passWin) return;
-      var MS = GifOS.meetSubs; if (!MS || !MS.installCreds || !d.wallet) return;
-      MS.installCreds(null, d.wallet, 'embed').then(function () { try { MS.boot(); } catch (e) {} paint(); }, function () {});
+      var R = GifOS.rights; if (!R || !R.install || !d.wallet) return;
+      R.install({ wallet: d.wallet, via: 'embed' }).then(function () { try { R.start(); } catch (e) {} paint(); }, function () {});
     });
     var wasHosted = null;
     function paint() {
@@ -219,6 +241,10 @@
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
       var heard = !!M.serviceHeard;
       $('emb-play').hidden = heard || st === 'off';
+      // The one overlay names both when its tap will do both; otherwise it says only what it does.
+      var ps = $('emb-play').querySelector('span');
+      var pw = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
+      if (ps && ps.textContent !== pw) ps.textContent = pw;
       // Second prompt, after the unmute one (never both): sound is on, the Stage is blurred and this viewer may unblur it
       // (offer is false while a host's blur order wins).
       var cst = { mode: '', tapped: false, offer: false, pic: '' };
@@ -669,6 +695,50 @@
       b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
+    // REPLAY (the media plane's replay ear plays the last 10 s this player heard, then back to live). The row shows while the
+    // broadcast plays; a tap closes the menu. The captions of the replayed seconds come back at the replay's pace.
+    var rpSt = null, rpCaps = [], rpTimers = [], rpHeld = null;
+    function paintReplayRow() {
+      var b = $('emb-m-replay');
+      if (!b) return;
+      b.hidden = !(controls.has('replay') && why === 'ok');
+      var playing = !!(rpSt && rpSt.state === 'playing');
+      var st = b.querySelector('.emb-mstate'), lab = b.querySelector('span');
+      if (lab) lab.textContent = playing ? tr('replayLive', 'Back to live') : tr('replay', 'Replay 10 s');
+      var w = playing ? tr('replayIn', 'Live in {n} s', { n: Math.max(0, Math.ceil((rpSt.endsAt - Date.now()) / 1000)) }) : '';
+      if (st && st.textContent !== w) st.textContent = w;
+      b.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+    function rpCapNote(byId, text, label) {
+      var now = Date.now();
+      rpCaps.push({ at: now, byId: byId, text: text, label: label });
+      while (rpCaps.length && now - rpCaps[0].at > root.GifOS.timings.REPLAY10_RING_MS) rpCaps.shift();
+      if (rpSt && rpSt.state === 'playing') { rpHeld = rpCaps[rpCaps.length - 1]; return true; }
+      return false;
+    }
+    function rpCapShow(c) { embCaption(c.byId, c.text, c.label, true); }
+    var rpTick = 0;
+    function paintReplay(st) {   // each Replay state: from the tap's answer, then the Core's model.replay.state() on each count
+      var was = rpSt && rpSt.state;
+      rpSt = st || null;
+      var playing = !!(st && st.state === 'playing');
+      if (playing && was !== 'playing') {
+        rpTimers.forEach(clearTimeout); rpTimers = []; rpHeld = null;
+        var t1 = st.startedAt, t0 = t1 - st.windowMs, rate = st.windowMs / Math.max(1, st.endsAt - st.startedAt);
+        rpCaps.forEach(function (c) { if (c.at >= t0 && c.at <= t1) rpTimers.push(setTimeout(function () { rpCapShow(c); }, Math.max(0, (c.at - t0) / rate))); });
+        clearInterval(rpTick); rpTick = setInterval(function () {
+          var now = C.model.replay.state();
+          if (!(now && now.state === 'playing' && rpSt && now.startedAt === rpSt.startedAt)) paintReplay(now); else paintReplayRow();
+        }, root.GifOS.timings.REPLAY10_PAINT_MS);
+      } else if (!playing && was === 'playing') {
+        clearInterval(rpTick); rpTick = 0;
+        rpTimers.forEach(clearTimeout); rpTimers = [];
+        ccText = ''; ccUntil = 0; armCap();
+        var h = rpHeld; rpHeld = null;
+        if (h) rpCapShow(h);
+      }
+      paintReplayRow();
+    }
     function paintAudioRow() {
       var b = $('emb-m-audioonly');
       if (!b) return;
@@ -939,6 +1009,7 @@
       paintMuteRow();
       paintCcRow();
       paintAudioRow();
+      paintReplayRow();
       paintFloat();
       paintFull();
       paintChatBtn();
@@ -1006,7 +1077,7 @@
       };
       var row = function (id, key, en) { var el = $(id); var s = el && el.querySelector('span'); if (s) s.textContent = tr(key, en); };
       set('emb-play', 'unmute', 'Unmute', 'aria-label');
-      var ps = $('emb-play').querySelector('span'); if (ps) ps.textContent = tr('tapUnmute', 'Tap to unmute');
+      var ps = $('emb-play').querySelector('span'); if (ps) ps.textContent = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
       set('emb-unblur', 'unblur', 'Unblur', 'aria-label');
       var us = $('emb-unblur').querySelector('span'); if (us) us.textContent = tr('tapUnblur', 'Tap to unblur');
       set('emb-lock', 'enterPw', 'Enter password');
@@ -1039,6 +1110,7 @@
       row('emb-m-audioonly', 'audioOnly', 'Audio only');
       row('emb-m-inset', 'stagePic', 'Stage picture');
       row('emb-m-names', 'showNames', 'Show names');
+      paintReplayRow();
       set('emb-watch', 'viewOn', 'View on ' + root.GifOS.env.host);
       set('emb-audionote-txt', 'audioOnly', 'Audio only');
       set('emb-card-title', 'cardTitle', 'Watch clearly');
@@ -1050,14 +1122,16 @@
       paintTitle(); placeInset(); paint();
     }
 
-    fn('showCaption', function (byId, text, label) {   // the core and the media plane call this. The embed keeps its own on/off.
+    fn('showCaption', function (byId, text, label) { embCaption(byId, text, label, false); });   // the core and the media plane call this. The embed keeps its own on/off.
+    function embCaption(byId, text, label, replayed) {
       ccAvail = true;
       syncRows();
+      if (!replayed && rpCapNote(byId, text, label)) return;   // a replay plays: this live line waits for its end
       var who = capWho(byId, label);
       ccText = (who ? who + '. ' : '') + String(text == null ? '' : text);
       ccUntil = Date.now() + 6000;
       armCap();
-    });
+    }
     fn('hideCaptions', function () {
       clearTimeout(ccTimer);
       ccText = '';
@@ -1083,7 +1157,7 @@
     return { names: names, setup: setup };
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
-    $('emb-play').onclick = function () { if (roomHosted()) hear(true); };
+    $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
     // UPDATE_CHECK_MS and when it is shown again; a newer release reloads this frame onto it, the room link kept.
@@ -1110,13 +1184,13 @@
       setInterval(tick, GifOS.timings.UPDATE_CHECK_MS);
       document.addEventListener('visibilitychange', tick);
     })();
-    $('emb-unblur').onclick = function () { try { C.tapUnblur(); } catch (e) {} paint(); };
+    $('emb-unblur').onclick = oneTap;   // sound already on: the same handler only records the clear choice
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
     $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
-    try { if (GifOS.meetSubs) GifOS.meetSubs.boot(); } catch (e) {}   // the pass wallet's own watch (a pass held here re-presents the room's plan)
+    try { if (GifOS.rights.start) GifOS.rights.start(); } catch (e) {}   // the pass wallet's own watch (a pass held here re-presents the room's plan)
     $('emb-tabmenu').onchange = function () { pick(this.value); };
     $('emb-m-inset').onclick = function () { toggleInset(); };
     $('emb-m-names').onclick = function () { showNames = !showNames; document.body.classList.toggle('names-off', !showNames); lsSet('gifos.embed.names', showNames ? '1' : '0'); syncRows(); };
@@ -1150,6 +1224,7 @@
       if (ccOn) armCap(); else paintCapBar();
     };
     $('emb-m-audioonly').onclick = function () { setAudioOnly(!audioOnly); };
+    $('emb-m-replay').onclick = function () { paintReplay(C.act.replay()); setPanel(null); };   // inside the tap: the Core asks the media plane to play
     $('emb-full').onclick = function () { toggleFull(); };
     $('emb-float').onclick = function () { toggleFloat(); };
     $('emb-gear').onclick = function () { setPanel(panel === 'menu' ? null : 'menu'); };

@@ -1,5 +1,6 @@
 /*
  * mltail.js: L33 the multi-level tail: door and row gates (C++: mesh_mltail.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

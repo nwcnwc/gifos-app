@@ -13,6 +13,7 @@
  *   Msg copies (Msg f=m; movedClaimMsg=m; emit of a stored frame) are msg.clone().
  *   ownerOf / standbyOf / backupOwnerOf are roles.js (they return the cell or null).
  *   u2Rows key: C++ ckey(row)*2+(m.tag==3): shared.js u2RowKey.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

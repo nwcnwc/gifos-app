@@ -1,4 +1,5 @@
 /*
+// Layer: Media plane.
  * mesh-pipe.js — ENCODED PASSTHROUGH for forwarded media (roadmap §9a).
  *
  * A browser cannot forward video without re-encoding it: ontrack hands you raw

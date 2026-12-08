@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-progress.js — true progress while a person waits to get into a meeting.
  *
  * Every wait on the way in (and back in) reads "Step X of Y: <what is happening>".

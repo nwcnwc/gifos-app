@@ -7,6 +7,7 @@
  * cloneVE, cloneKStmt, cloneDig), and a struct pushed from one list into
  * another is always a copy, so a later in-place sum never reaches the source.
  * Every sort is stable (Array.prototype.sort), as the sim's std::stable_sort.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

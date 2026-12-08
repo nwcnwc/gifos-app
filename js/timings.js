@@ -1,6 +1,7 @@
 /*
  * timings.js: every wait, timeout, lifetime and period the pages use, in one table.
  * GENERATED from the timings source: do not edit by hand.
+ * Layer: Core.
  * The unit of each value is in its comment (tick = 500 ms).
  */
 (function (root) {
@@ -52,6 +53,7 @@
     BLUR_VIEW_MIN_FRAC: 0.009,   // ratio
     BODYCAM_AUDIO_SEG_MS: 300000,   // ms
     BODYCAM_CHUNK_MS: 1000,   // ms
+    BODYCAM_EVENT_KEEP_MS: 2592000000,   // ms
     BODYCAM_LOC_AGE_MS: 30000,   // ms
     BODYCAM_LOC_WAIT_MS: 10000,   // ms
     BODYCAM_PURGE_MS: 600000,   // ms
@@ -76,7 +78,9 @@
     CAM_STILL_MS: 600000,   // ms
     CAM_THUMB_MAX_MS: 60000,   // ms
     CAM_THUMB_MS: 5000,   // ms
+    CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_PAUSE_MS: 1800000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
@@ -329,6 +333,16 @@
     RELOAD_HOLD_MS: 15000,   // ms
     REMIX_DOC_TIMEOUT: 8000,   // ms
     RENEW_EVERY_S: 120,   // s
+    REPLAY10_BACK_MS: 7500,   // ms
+    REPLAY10_DUCK: 0.25,   // ratio
+    REPLAY10_END_SLACK_MS: 700,   // ms
+    REPLAY10_FADE_MS: 120,   // ms
+    REPLAY10_GAP_MS: 500,   // ms
+    REPLAY10_MIN_MS: 1000,   // ms
+    REPLAY10_MS: 10000,   // ms
+    REPLAY10_PAINT_MS: 250,   // ms
+    REPLAY10_RATE: 1.5,   // ratio
+    REPLAY10_RING_MS: 10500,   // ms
     REPLAY_MS: 30000,   // ms
     ROW_HOLD_MS: 5000,   // ms
     ROW_MIX_ELECT: 16,   // tick
