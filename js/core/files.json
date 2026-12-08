@@ -165,6 +165,7 @@
    "js/core/view/shareshots.js",
    "js/core/view/subs.js",
    "js/core/view/care.js",
+   "js/core/view/setup.js",
    "js/core/view/view.js",
    "js/gifos-identity-ui.js",
    "js/core/view/myroom.js",

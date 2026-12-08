@@ -91,7 +91,26 @@
     return TONE.notes.length;
   }
 
-  const API = { duties, profile: duties, paused, lookIns, lookInText, watchingText, MONITORED_TEXT, playTone, TONE };
+  // foundRoom() -> {room, v, pw}: a NEW HOSTED ROOM for this camera device (one-step setup, js/core/view/setup.js). The
+  // room's name names nothing (care-names' random room when loaded), the host key is 32 random bytes made here (no host
+  // password exists to type or lose) and the room password is random words made here; both are kept on this device only,
+  // under the same keys the lobby's "Start a hosted meeting" writes (the host key, and the room password the host's lock
+  // re-asserts on arrival). v is the room's public verifier: the link. A dead device means a new room and one re-scan.
+  const ROOM_ABC = 'abcdefghjkmnpqrstvwxyz23456789';
+  const rnd = (n) => root.crypto.getRandomValues(new Uint8Array(n));
+  const word = (n) => Array.from(rnd(n), (b) => ROOM_ABC[b % ROOM_ABC.length]).join('');
+  async function foundRoom() {
+    const room = G.careNames && G.careNames.randomRoom ? G.careNames.randomRoom() : 'room-' + word(16);
+    const K = Array.from(rnd(32), (b) => b.toString(16).padStart(2, '0')).join('');
+    const v = (await G.net.edKeysFromSeedHex(K)).verifier;
+    const pw = word(4) + '-' + word(4) + '-' + word(4);
+    root.localStorage.setItem('gifos_vadm_' + room + '.' + v, K);
+    root.localStorage.setItem('gifos_vpw_' + room + '.' + v, pw);
+    root.localStorage.setItem('gifos_vpwat_' + room + '.' + v, String(Date.now()));
+    return { room, v, pw };
+  }
+
+  const API = { duties, profile: duties, paused, foundRoom, lookIns, lookInText, watchingText, MONITORED_TEXT, playTone, TONE };
   G.careMonitor = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
