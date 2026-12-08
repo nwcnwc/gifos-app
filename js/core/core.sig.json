@@ -1,6 +1,6 @@
 {
  "v": 1,
- "build": "0.9.28.113",
+ "build": "0.9.28.114",
  "signer": "gifos.app",
  "files": {
   "js/app-owner.js": "daf1f9876dbc45c33210f88b59a173cb9b02fcd5ca3acf513046250eefa49da5",
@@ -12,7 +12,7 @@
   "js/core/media/nones.json": "7d2eb896463019791353607f70ee9fd01d0666f2325e4978d5f6c7ebd2da3ae7",
   "js/core/media/plane-node.js": "afd2c763e7a1aade80a8d99c72e19cd366f87cfbe59b18e7af6094e228313244",
   "js/core/media/xvcheck.js": "641e46c4c394c93e840f75cc1f7b995585ab766c5a8f7975ee569dac0555cbfa",
-  "js/core/meeting.js": "139e49aeb479a2e3702b6328d74af5c683adec0d662854de55c0e21fa9c905b7",
+  "js/core/meeting.js": "102d54e6ef42199027206fdde20a70134a73ec2a4507b42471d77ad9e23a7ad6",
   "js/core/node.js": "ca1fdce4031e1b278cc9430bbbd425bd75ecefbf4c6f7ef223d6b4b9eeff6f98",
   "js/core/platform.json": "ff63aab6f5c875f1206fbcfa080d47e7e2af32b636700eb2fe9deb154287a20d",
   "js/core/ports/h264.js": "9cb7f3e1b96a7cf84289727561a48fb0c907a0dc58334487038f2dc5ee569dd4",
@@ -57,7 +57,7 @@
   "js/meet-zones.js": "71773f5cf0b9f9b2d587f4d01c59d4c611a680dbfb3c717fe6d0c2dfe9301309",
   "js/mesh-identity.js": "e7c41650476bf262b0ba41d9970072b77eb748c16d1d9267c73fb4af8e5e1a79",
   "js/mesh-media.js": "e260c0863adb884f3da1d76426be478d7beb53c5b9015af3262a1669e7c3780c",
-  "js/mesh-wire.js": "a8f821bf824420f9e0ccfd5588d1b263d0c5f71f6183b1a4ca3a9984c004caf8",
+  "js/mesh-wire.js": "7691833ed951284ff9c1870325c8cdc647d66b3aea8c47f2f8981e8fa18918be",
   "js/mesh/books.js": "092db7b0f42029f95830cfc42f5f3180466832730e7a3510364785d3b97b8c6e",
   "js/mesh/burst.js": "70e72093587a0f383f199c799cd55eb952ecf3d18d88b401500db52a10dcec25",
   "js/mesh/c7proof.js": "defc7b5cc309af34d6b04a052704cdf9cf5080f1a99d68ffdd7318a6cd1591ac",
@@ -120,10 +120,10 @@
   "js/mesh/util.js": "3568c05855c54738d77b96d2645205105cc2213eb4e7f23e236e6e90a29a5b58",
   "js/mesh/witness.js": "57fbb5be7700b06efab185322f1be7875ef8b64fcd9c8edb65b34410010135c6",
   "js/relay-config.js": "1c53dde42da42178df1f982a1001d8b6eaea822e6d2c5a696c380f0287e67353",
-  "js/runtime.js": "07b6563c91e93810b1d381ffee07dbf9ca0ebd2e6bfac89d94f81954b48383bf",
+  "js/runtime.js": "6227227284837777ea5177a789ddcd16ac3748b10f6d7a1f33b5f768c104ee78",
   "js/safeguard/video.json": "6c5cd6940f6f2f2b5eeb3ba7a808fdc0ff06a400dcb26793a6a928a7f7d4db44",
   "js/site-env.js": "4380e23bd3aff4439bc97980e16efdce6aa733e3ca59bf2e190a385e801aa21d",
-  "js/timings.js": "d8f78325f8759f813e4222a6bd30b103b2d611f9e10f9c76a9372c058ec7bf58"
+  "js/timings.js": "414569c76e8b2596d1ddd7ad7577da43cb3f446d460ebf118742a2b5c25d65f9"
  },
- "sig": "cSiZfZcTaoHt4KeinxclHQ67jzdE1RaXLU2YuebjYSeDLrz7Bnz13cbNC5kHo3YQgnO6P3+D5VOGaSNbCjlXBw=="
+ "sig": "h7ua8WBlV6SBTciwH/X6WJsyLW/UbNER65YXNyEPp/in6BT3FOyhRq0OZXzI9krJ/qAr71xGG/QVwDu8xtYEAg=="
 }
