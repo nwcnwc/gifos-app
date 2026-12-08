@@ -2186,7 +2186,9 @@
     let myRoomPart = null;          // My Room (js/meet-myroom.js): this meeting's cards and rings, once the room is known (myRoomStart)
     // A hidden door that listens for rings in one private room: a session page its parent (a personal room standing by,
     // js/core/view/myroom.js through js/meet-host.js) joins with listen set. It joins quiet and lets no caller in.
-    let MR_LISTEN = false;
+    // NO_RIGHT: a session that is no meeting a person sits in (that listening door, or Meeting Bot's own control, probe
+    // and remote seats: the host's join says control) carries no plan or pass: the plan's places are for meetings.
+    let MR_LISTEN = false, NO_RIGHT = false;
     const waitAdmitted = new Set(); // host pressed Admit: the next WHOHOME may be answered
     const waitQueue = new Map(), waitSrc = {};   // waitSrc (DEBUG): which door listed each waiting page (its own, or a seat's word)
     // A host's waiting room survives an update reload: the switch, who was
@@ -23781,7 +23783,7 @@
     // admin's fresh ticket into the room; losing it (the subscription moved to
     // a newer meeting) takes the room's plan back out.
     function subsJoin() {
-      if (!subsOn()) return;
+      if (!subsOn() || NO_RIGHT) return;
       GifOS.rights.enter(subsMeetId(), {
         // The room's name as this person sees it and how many are in it: kept in this browser's memory of the meetings its
         // plan powers, so a later "move your plan here?" can name this one (the payment service never learns names).
@@ -25222,6 +25224,7 @@
           }
           if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, NAME_MAX);
           MR_LISTEN = !!(msg && msg.listen);
+          NO_RIGHT = MR_LISTEN || !!(msg && msg.control);
           NO_MEDIA = MR_LISTEN || !!(msg && msg.media === false);
           if (NO_MEDIA) {   // no call controls and no auto-float for a session that never holds a device
             const ms = navigator.mediaSession;
