@@ -10,6 +10,7 @@
  * These four keys stay on this device on purpose. An invitation waiting to go out, one just received, a reminder
  * and a room handed to Calendar are this browser's, not a setting that follows a person (they are not in the
  * identity follow list). The calendar itself lives in the app's own database.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * mesh-wire.js — binds the mesh control plane (js/mesh/: the ported 0.9.25 sim seat, behind
  * js/mesh/page/env.js, the seat's world on a page) to the REAL transports.
  * (Below: the relay socket and S4 notes; the seat itself is js/mesh/seat.js.)

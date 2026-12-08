@@ -17,6 +17,7 @@
  * the GIF, so dropping a snapshot GIF resumes exactly where it was saved.
  *
  * Attaches to `GifOS.runtime`.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});

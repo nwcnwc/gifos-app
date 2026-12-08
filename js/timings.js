@@ -1,6 +1,7 @@
 /*
  * timings.js: every wait, timeout, lifetime and period the pages use, in one table.
  * GENERATED from the timings source: do not edit by hand.
+ * Layer: Core.
  * The unit of each value is in its comment (tick = 500 ms).
  */
 (function (root) {

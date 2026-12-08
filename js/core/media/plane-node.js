@@ -24,6 +24,7 @@
  *
  * Install: the host links the core with no media part, hands the declared nones, then calls
  * GifOS.planeNode.install(meeting.media, meeting.core) before meeting.run(). Each name below replaces its stand-in.
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';

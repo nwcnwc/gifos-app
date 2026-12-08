@@ -4,6 +4,7 @@
  * Used to seed a seat's random stream from its id and to fingerprint a
  * seat's state in the DEBUG trace. Plain uint32 math: the bytes are the
  * UTF-8 encoding of the string, `h ^= byte; h = imul(h, 16777619) >>> 0`.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

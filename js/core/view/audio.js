@@ -13,6 +13,7 @@
  *     abilities, Talk, Stop/Hide/Lead and full screen.
  * Every other name the core and the plane ask of the view is the kit's counted stand-in. Nothing here decides a rule:
  * who may run an app, who hosts, Talk on or off, the password and who is muted are the core's answers.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

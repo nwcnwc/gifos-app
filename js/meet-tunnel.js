@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-tunnel.js — the web path of a relayed link.
  *
  * Some company networks decrypt and inspect all web traffic. They let only

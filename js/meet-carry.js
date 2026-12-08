@@ -20,6 +20,7 @@
  * decode and the jitter buffer) and the carried page's door socket
  * (createDoor). run.html wires them: the carried page in carryGuest*, the
  * carrier in carryHost*.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

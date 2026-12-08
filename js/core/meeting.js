@@ -3,6 +3,7 @@
  * Lifted from the meeting page by the core lift (stamp d49d42da).
  * The statements below are the meeting page's own, in the page's order. A name another part owns is read
  * through that part (__C the core, __M the media plane, __V the view). The linker is host.js.
+ * Layer: Core.
  */
 (function (root) {
   var GifOS = root.GifOS = root.GifOS || {};

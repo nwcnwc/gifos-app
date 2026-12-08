@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * mesh-identity.js — per-PARTICIPANT cryptographic identity for the GifOS mesh
  * (healing-laws.md rules S4 + S5). This is the security layer that makes C3's
  * healer-authorization UNFORGEABLE: an impostor cannot sign as the designated

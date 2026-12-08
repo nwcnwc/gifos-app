@@ -19,6 +19,7 @@
  *   endHolds, pipeLost     who may hold an end, and when an end is lost
  *   standbyEnd, standbyPair, standbyStands   the sweep: which pair of seats of the two rooms holds the spare path
  *   takeoverOk             may the spare path take a lost pipe over
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
