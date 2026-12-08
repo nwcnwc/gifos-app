@@ -54,6 +54,7 @@
     BLUR_VIEW_MIN_FRAC: 0.009,   // ratio
     BODYCAM_AUDIO_SEG_MS: 300000,   // ms
     BODYCAM_CHUNK_MS: 1000,   // ms
+    BODYCAM_EVENT_KEEP_MS: 2592000000,   // ms
     BODYCAM_LOC_AGE_MS: 30000,   // ms
     BODYCAM_LOC_WAIT_MS: 10000,   // ms
     BODYCAM_PURGE_MS: 600000,   // ms
@@ -70,15 +71,27 @@
     CAL_RX_PER_MIN: 30,   // count
     CAL_RX_WINDOW_MS: 60000,   // ms
     CAL_SNOOZE_MS: 300000,   // ms
+    CAM_AL_KEEP_MS: 600000,   // ms
+    CAM_ASK_MS: 15000,   // ms
+    CAM_CLEAR_MS: 30000,   // ms
     CAM_DARK_MS: 5000,   // ms
+    CAM_ESC_MS: 120000,   // ms
     CAM_FALL_STILL_MS: 4000,   // ms
     CAM_FALL_WIN_MS: 3000,   // ms
     CAM_LOOK_MS: 500,   // ms
     CAM_MOTION_BEAT_MS: 5000,   // ms
-    CAM_STILL_MS: 600000,   // ms
+    CAM_POSE_BURST_GAP_MS: 20000,   // ms
+    CAM_POSE_DUTY_DESK_PCT: 10,   // pct
+    CAM_POSE_DUTY_PHONE_PCT: 5,   // pct
+    CAM_POSE_GAP_MAX_MS: 15000,   // ms
+    CAM_RERING_MS: 300000,   // ms
+    CAM_RINGS_MAX: 8,   // count
+    CAM_STILL_MS: 7200000,   // ms
     CAM_THUMB_MAX_MS: 60000,   // ms
     CAM_THUMB_MS: 5000,   // ms
+    CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_PAUSE_MS: 1800000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms

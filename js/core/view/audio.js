@@ -602,13 +602,11 @@
     fn('appStageAsk', function () {});
     fn('appStageAskClose', function () {});
     fn('appCopyPaint', function () {
-      var el = $('appcopy'), cp = C.model.apps.appCopy();
-      cp.paintedAt = Date.now();
+      var el = $('appcopy');
       var done = appMountEl.querySelector('iframe') || C.appMode !== 'client';
-      var big = null;
-      // the core's defrag sweeps a stream that stopped; the largest one still coming is the one shown
-      if (!done) cp.streams.forEach(function (s) { if (!big || s.n > big.n) big = s; });
-      if (done || !big) { if (el) el.remove(); if (done) { cp.streams.clear(); cp.fid = null; } cp.shown = 0; return; }
+      // the core sweeps a stream that stopped; the largest one still coming is the one shown
+      var big = C.act.appCopyPainted(!!done);
+      if (!big) { if (el) el.remove(); return; }
       var box = el || (function () { var d = document.createElement('div'); d.id = 'appcopy'; appMountEl.appendChild(d); return d; })();
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';

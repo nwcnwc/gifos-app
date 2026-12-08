@@ -17,6 +17,17 @@
  *                            a few kB a second. Opening a camera lifts the park: full video, at once. Listening, talking
  *                            and the record trigger are the seat's own controls.
  *
+ * THE ALARM is one word in the camera's own status (`cw.al`): every watcher, the Monitor wall, a late joiner and the
+ * camera's own screen read that one word. The camera asks on its own screen first ("Are you OK?", CAM_ASK_MS); unanswered,
+ * it rings (the host's Doorbell), escalates and re-rings on the table's waits until someone acknowledges. An acknowledgement
+ * is the acker's own status word (`cwa`); the camera copies who and when into `cw.al`, so everyone sees one truth. The
+ * alarm is kept on the device, so a reload carries on with it.
+ *
+ * A PERSON, NOT THE PICTURE: where the device can run the pose model (js/meet-pose.js), the camera finds the person's
+ * joints in its own picture on this device and decides a fall or no movement from the person, so a television, a fan or a
+ * pet does not reset the inactivity clock and sitting down hard is not a fall. The joints never leave the device. Where
+ * the model cannot run, the status says so (`cw.pose: 0`) and the picture-change rules below decide alone.
+ *
  * THE RECORD TRIGGER is the meeting's own (js/meet-bodycam.js): a seat's recording notice (status `rec`) turning on starts
  * recording on every bodycam seat in the meeting. A watcher's Record starts this seat's own meeting recorder, so its notice
  * goes on for everyone and every bodycam camera in that meeting records on its own device. No second trigger exists.
@@ -26,7 +37,7 @@
 (function (root) {
   'use strict';
   const GifOS = root.GifOS = root.GifOS || {};
-  const VERSION = 1;
+  const VERSION = 2;
 
   // ---- pure helpers (unit-tested) --------------------------------------------
 
@@ -52,42 +63,224 @@
     return { at: Date.now(), w, h, t, d: m.d };
   }
 
-  // The camera's word in its status: { on:1, m: last movement (its clock, ms), ev: { k, at, n } } or null.
+  // The camera's word in its status: { on:1, m: last movement (its clock, ms), ev: { k, at, n }, dark, pose, al } or null.
   function cleanCw(cw) {
     if (!cw || typeof cw !== 'object' || cw.on !== 1) return null;
     const out = { on: 1, m: Number(cw.m) > 0 ? Number(cw.m) : 0 };
     const ev = cw.ev;
     if (ev && typeof ev === 'object' && EVENTS[ev.k] && Number(ev.at) > 0) out.ev = { k: ev.k, at: Number(ev.at), n: (ev.n | 0) >>> 0 };
     if (cw.dark === 1) out.dark = 1;
+    if (cw.pose === 0 || cw.pose === 1) out.pose = cw.pose;
+    const al = cleanAl(cw.al);
+    if (al) out.al = al;
     return out;
   }
 
-  // THE CAMERA'S OWN LOOK, decided on the device. feed({ t, score, lum, acc }) -> events [{ k, at }].
+  // ---- the alarm word ------------------------------------------------------------
+  // cw.al = { id, k, at, s, by?, byAt?, mv? }: id = when it began (the camera's clock, ms; one per alarm), k = what,
+  // s = 'ask' (the camera's own screen asks first) | 'up' (ringing) | 'ok' (cancelled on the camera; nothing rang) | 'ack'.
+  const ALARM_KINDS = { fall: 1, still: 1, help: 1, dark: 1 };   // dark rings only where a line item asks for it
+  const ALARM_STATES = { ask: 1, up: 1, ok: 1, ack: 1 };
+  const NAME_MAX = 64;
+  function cleanAl(a) {
+    if (!a || typeof a !== 'object' || !ALARM_KINDS[a.k] || !ALARM_STATES[a.s]) return null;
+    const id = Number(a.id), at = Number(a.at);
+    if (!(id > 0) || !(at > 0) || !isFinite(id) || !isFinite(at)) return null;
+    const out = { id, k: a.k, at, s: a.s };
+    if (a.s === 'ack') {
+      out.by = typeof a.by === 'string' ? a.by.slice(0, NAME_MAX) : '';
+      out.byAt = Number(a.byAt) > 0 ? Number(a.byAt) : 0;
+    }
+    if (a.mv === 1) out.mv = 1;
+    return out;
+  }
+  // An acknowledgement in the acker's status: { c: camera seat id, id: alarm id } or null.
+  function cleanAck(x) {
+    if (!x || typeof x !== 'object' || typeof x.c !== 'string' || !x.c || x.c.length > 128) return null;
+    const id = Number(x.id); return id > 0 && isFinite(id) ? { c: x.c, id } : null;
+  }
+
+  // THE ALARM MACHINE, on the camera device. Pure over its clock and kept state; every call returns what to do:
+  //   [{ do: 'ring', tier }, { do: 'audit', kind, f }, { do: 'beat' }, { do: 'save' }]
+  //   tier 1 = the first people to call (caregivers, family), 2 = the next (dispatch, admin), 0 = everyone.
+  // T: CAM_ASK_MS, CAM_ESC_MS, CAM_RERING_MS, CAM_RINGS_MAX, CAM_CLEAR_MS, CAM_AL_KEEP_MS.
+  function alarmMachine(T, kept) {
+    let a = kept && cleanAl(kept) ? Object.assign({}, kept) : null;   // + askEnd, r (rounds rung), nextAt, mvAt
+    const live = () => !!a && (a.s === 'ask' || a.s === 'up');
+    function word() { return a ? cleanAl(a) : null; }
+    function ringRound(now, out) {
+      a.r = (a.r | 0) + 1; a.rangAt = now;
+      if (a.r === 1) { out.push({ do: 'ring', tier: 1 }); a.nextAt = now + T.CAM_ESC_MS; }
+      else if (a.r === 2) { out.push({ do: 'ring', tier: 2 }, { do: 'ring', tier: 1 }); a.nextAt = now + T.CAM_RERING_MS; }
+      else { out.push({ do: 'ring', tier: 0 }); a.nextAt = now + T.CAM_RERING_MS; }
+    }
+    function up(now, out) { a.s = 'up'; out.push({ do: 'audit', kind: 'alarm-up', f: { id: a.id, k: a.k } }); ringRound(now, out); out.push({ do: 'beat' }, { do: 'save' }); }
+    // A rule fired (or the person asked for help). One alarm at a time: a live one is not replaced.
+    function open(now, k) {
+      const out = [];
+      if (!ALARM_KINDS[k] || live()) return out;
+      a = { id: now, k, at: now, s: 'ask', askEnd: now + T.CAM_ASK_MS, r: 0 };
+      out.push({ do: 'audit', kind: 'alarm', f: { id: a.id, k } });
+      if (k === 'help') up(now, out); else out.push({ do: 'beat' }, { do: 'save' });
+      return out;
+    }
+    // The person on the camera's screen: "I'm OK" (only while it asks) or "Call for help" (now).
+    function answer(now, v) {
+      const out = [];
+      if (v === 'help') { if (a && a.s === 'ask') up(now, out); else if (!live()) return open(now, 'help'); return out; }
+      if (v === 'ok' && a && a.s === 'ask') { a.s = 'ok'; a.endAt = now + T.CAM_AL_KEEP_MS; out.push({ do: 'audit', kind: 'alarm-ok', f: { id: a.id } }, { do: 'beat' }, { do: 'save' }); }
+      return out;
+    }
+    // Someone acknowledged (the host checked who, and that they may).
+    function ack(now, id, by) {
+      const out = [];
+      if (!live() || a.id !== id) return out;
+      a.s = 'ack'; a.by = String(by || '').slice(0, NAME_MAX); a.byAt = now; a.endAt = now + T.CAM_AL_KEEP_MS; delete a.mv;
+      // Phones that were rung learn it was answered (one quiet ring, after the Doorbell's own cool-down since the last one).
+      if ((a.r | 0) > 0 && T.ALARM_ACK_RING_MS > 0) a.ackRingAt = Math.max(now, (a.rangAt || 0) + T.ALARM_ACK_RING_MS);
+      out.push({ do: 'audit', kind: 'alarm-ack', f: { id: a.id, by: a.by } }, { do: 'beat' }, { do: 'save' });
+      return out;
+    }
+    // Every look: the clock moves on. moving = the person is up and moving now (rings stop after CAM_CLEAR_MS of it).
+    function tick(now, moving) {
+      const out = [];
+      if (!a) return out;
+      if (a.s === 'ask' && now >= a.askEnd) up(now, out);
+      else if (a.s === 'up') {
+        if (moving) { if (!a.mvAt) a.mvAt = now; if (!a.mv && now - a.mvAt >= T.CAM_CLEAR_MS) { a.mv = 1; out.push({ do: 'beat' }, { do: 'save' }); } }
+        else a.mvAt = 0;
+        if (!a.mv && now >= a.nextAt && (a.r | 0) < T.CAM_RINGS_MAX) { ringRound(now, out); out.push({ do: 'save' }); }
+      } else if (a.s === 'ack' && a.ackRingAt && now >= a.ackRingAt) {
+        a.ackRingAt = 0; out.push({ do: 'ring', tier: 0, ack: 1 }, { do: 'save' });
+      } else if ((a.s === 'ok' || a.s === 'ack') && now >= (a.endAt || 0)) {
+        out.push({ do: 'audit', kind: 'alarm-end', f: { id: a.id } }, { do: 'beat' }); a = null; out.push({ do: 'save' });
+      }
+      return out;
+    }
+    return { open, answer, ack, tick, word, live, kept: () => (a ? Object.assign({}, a) : null) };
+  }
+
+  // ---- the person (pose) ----------------------------------------------------------
+  // Thresholds on the joints the pose model finds (17 points: nose, eyes, ears, shoulders 5-6, elbows, wrists, hips 11-12,
+  // knees, ankles; x across and y down the picture, 0..1, with a score 0..1).
+  //   kpMin    a torso this sure is a person;  kpWeak  this sure is where a person probably is (a body on the floor scores low)
+  //   upDeg    torso within this of vertical is upright (standing, walking, sitting)
+  //   drop     a fall: the hips end at least this many standing-heights lower than when last upright, and the body is no
+  //            taller than `tall` of it (a person walking closer grows); or the body is at most `shrink` as tall with the
+  //            hips `shrinkDrop` lower. Sitting down hard drops the hips about 0.3, bending 0.2: under the line.
+  //   move     the person moved: their joints shifted this share of their height between two looks
+  //   gate     a change in the picture this much over the room's usual (excess) asks for a look at once
+  //   edge     a person last seen this close to the picture's edge may simply have walked out
+  const POSE = { kpMin: 0.3, kpWeak: 0.15, upDeg: 35, drop: 0.35, tall: 0.8, shrink: 0.5, shrinkDrop: 0.2, move: 0.06, gate: 0.04, edge: 0.04, run: 6 };
+  const TORSO = [5, 6, 11, 12];
+  // One look -> { p: 'up' | 'down' | 'low' | 'none', sc, hip: [x,y], h, box: [x0,y0,x1,y1] }. 'low' = a person, not upright,
+  // not clearly down. ref = the last upright look ({ hip, h }) or null.
+  function posture(kp, ref, P) {
+    P = P || POSE;
+    if (!Array.isArray(kp) || kp.length < 17) return { p: 'none', sc: 0 };
+    const sc = TORSO.reduce((s, i) => s + (Number(kp[i] && kp[i][2]) || 0), 0) / 4;
+    if (!(sc >= P.kpWeak)) return { p: 'none', sc };
+    const mid = (i, j) => [(kp[i][0] + kp[j][0]) / 2, (kp[i][1] + kp[j][1]) / 2];
+    const sh = mid(5, 6), hip = mid(11, 12);
+    const ang = Math.atan2(Math.abs(sh[0] - hip[0]), Math.abs(sh[1] - hip[1])) * 180 / Math.PI;
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const k of kp) if (k && k[2] >= P.kpWeak) { x0 = Math.min(x0, k[0]); x1 = Math.max(x1, k[0]); y0 = Math.min(y0, k[1]); y1 = Math.max(y1, k[1]); }
+    const h = Math.max(1e-3, y1 - y0), box = [x0, y0, x1, y1];
+    const out = { p: 'low', sc, hip, h, box, ang };
+    if (ref && ref.h > 0) {
+      const drop = (hip[1] - ref.hip[1]) / ref.h, size = h / ref.h;
+      out.drop = drop; out.size = size;
+      if ((drop >= P.drop && size <= P.tall) || (size <= P.shrink && drop >= P.shrinkDrop)) { out.p = 'down'; return out; }
+    }
+    if (sc >= P.kpMin && ang <= P.upDeg) out.p = 'up';
+    return out;
+  }
+  // How far the person moved between two looks, in shares of their height (the median shift of the joints both looks see).
+  function shift(a, b, P) {
+    P = P || POSE;
+    if (!a || !b) return 0;
+    const d = [];
+    for (let i = 0; i < 17; i++) if (a[i] && b[i] && a[i][2] >= P.kpWeak && b[i][2] >= P.kpWeak) d.push(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]));
+    if (d.length < 3) return 1;   // too few joints in common to say it is the same pose
+    d.sort((x, y) => x - y);
+    return d[d.length >> 1];
+  }
+
+  // THE POSE LANE: when to look. Looks cost a share of one processor (CAM_POSE_DUTY_*_PCT): after a look of `cost` ms the
+  // lane rests cost x (1/duty - 1). A big change in the picture asks for a run of looks at once (at most one run per
+  // CAM_POSE_BURST_GAP_MS), a possible fall asks for its check look, and while anything moved in the last minute or a
+  // person was last seen, a look is never further apart than CAM_POSE_GAP_MAX_MS.
+  function poseLane(T, phone) {
+    const duty = (phone ? T.CAM_POSE_DUTY_PHONE_PCT : T.CAM_POSE_DUTY_DESK_PCT) / 100;
+    let freeAt = 0, lastAt = 0, runLeft = 0, runAt = -Infinity, wantAt = 0, spent = 0, since = 0;
+    return {
+      // ctx: { spike (a big change now), active (moved in the last minute or a person last seen) } -> 'run' | 'want' | 'routine' | ''
+      due(now, ctx) {
+        if (!since) since = now;
+        if (ctx && ctx.spike && now - runAt >= T.CAM_POSE_BURST_GAP_MS) { runAt = now; runLeft = POSE.run; }
+        if (runLeft > 0) return 'run';
+        if (wantAt && now >= wantAt) return 'want';
+        if (now >= freeAt) return 'routine';
+        if (ctx && ctx.active && now - lastAt >= T.CAM_POSE_GAP_MAX_MS) return 'routine';
+        return '';
+      },
+      done(now, why, cost) {
+        cost = Math.max(1, Number(cost) || 0); spent += cost; lastAt = now;
+        if (why === 'run' && runLeft > 0) runLeft--;
+        if (why === 'want') wantAt = 0;
+        freeAt = now + cost * (1 / duty - 1);
+      },
+      want(at) { wantAt = wantAt ? Math.min(wantAt, at) : at; },
+      duty: (now) => (now > since ? spent / (now - since) : 0),
+      cut() { runLeft = 0; },
+    };
+  }
+
+  // The room's usual change: a picture with a television, a fan or a moving curtain always changes a little. The usual is
+  // the low end (20th percentile) of the last half minute of looks; only change over it is the person.
+  function usual(n) {
+    const win = [], N = n || 60;
+    return { add(v) { if (isFinite(v)) { win.push(v); if (win.length > N) win.shift(); } }, get() { if (win.length < 4) return 0; const s = win.slice().sort((a, b) => a - b); return s[Math.floor(s.length * 0.2)]; } };
+  }
+
+  // THE CAMERA'S OWN LOOK, decided on the device. feed({ t, score, lum, acc, pose }) -> events [{ k, at }].
   //   score  how much of the picture changed since the last look (0..1, mean absolute difference of a small grey frame)
   //   lum    how bright the picture is (0..1); null when there is no picture
   //   acc    the device's acceleration magnitude in m/s² (with gravity), or null where there is no sensor
-  // o: { motion, burst, darkLum, stillMs, fallStillMs, fallWinMs, darkMs } (thresholds and waits; js/timings.js holds the waits)
+  //   pose   a pose look that finished since the last feed: { kp, at } (kp: 17 joints, or null when nobody was found);
+  //          null: the model cannot run on this device; undefined: no look finished this time
+  // o: { motion, burst, darkLum, stillMs, fallStillMs, fallWinMs, darkMs, gapMs, P } (thresholds and waits; js/timings.js
+  //    holds the waits). stillMs 0 = no inactivity alarm.
   function detector(o) {
-    o = Object.assign({ motion: 0.02, burst: 0.3, darkLum: 0.04, stillMs: 600000, fallStillMs: 4000, fallWinMs: 3000, darkMs: 5000 }, o || {});
+    o = Object.assign({ motion: 0.02, burst: 0.3, darkLum: 0.04, stillMs: 600000, fallStillMs: 4000, fallWinMs: 3000, darkMs: 5000, gapMs: 15000, P: POSE }, o || {});
+    const P = o.P;
     let lastMotion = 0, stillSaid = false, burstAt = 0, burstEnd = 0, freeAt = 0, impactAt = 0, darkSince = 0, darkSaid = false, started = 0, fallSaid = 0;
+    let poseOn = false, ref = null, prevKp = null, personAt = 0, cand = null, spikeAt = 0, lastT = 0, upMovingAt = 0;
+    const base = usual(60);
     function feed(x) {
       const t = +x.t || 0, out = [];
       if (!started) { started = t; lastMotion = t; }
-      // No picture: the camera is on but dark for a while (covered, black, a frozen dead source).
+      const dt = lastT ? t - lastT : 0; lastT = t;
+      // No picture: the camera is on but dark for a while (covered, black, a frozen dead source). The inactivity clock
+      // stands still while dark: nobody can be judged in a dark room.
       if (x.lum != null && x.lum < o.darkLum) { if (!darkSince) darkSince = t; if (!darkSaid && t - darkSince >= o.darkMs) { darkSaid = true; out.push({ k: 'dark', at: t }); } }
       else if (x.lum != null) { if (darkSaid) out.push({ k: 'live', at: t }); darkSince = 0; darkSaid = false; }
+      if (darkSaid && dt > 0) lastMotion = Math.min(t, lastMotion + dt);
       const s = Number(x.score);
-      const moving = isFinite(s) && s >= o.motion;
+      base.add(s);
+      const ex = isFinite(s) ? s - base.get() : NaN;
+      if (isFinite(ex) && ex >= P.gate) spikeAt = t;
+      if (x.pose === null) poseOn = false;
+      else if (x.pose !== undefined) { poseOn = true; onPose(x.pose, t, out); }
+      const moving = poseOn ? (isFinite(ex) && ex >= o.motion && !personSeen(t)) : (isFinite(s) && s >= o.motion);
       if (moving) {
         if (t - lastMotion > 2 * o.fallStillMs || stillSaid) out.push({ k: 'motion', at: t });
         lastMotion = t; stillSaid = false;
-        if (s >= o.burst) { if (!burstAt || t - burstEnd > o.fallWinMs) burstAt = t; burstEnd = t; }
       }
-      // A FALL, from the picture: a burst of large change (a body dropping through the frame: at least `burst` of the frame
-      // in one look, more than a person talking or turning, measured at 0.1-0.23 on talking heads), then stillness for a while.
-      // A heuristic: a person who sits down hard and stays still reads the same. The motion sensor below is the stronger
-      // signal on a worn phone; an on-device pose model is the next step for fixed cameras.
-      if (burstEnd && !moving && t - burstEnd >= o.fallStillMs && t - lastMotion >= o.fallStillMs) {
+      if (!poseOn && moving && s >= o.burst) { if (!burstAt || t - burstEnd > o.fallWinMs) burstAt = t; burstEnd = t; }
+      // A FALL, from the picture alone (no pose model): a burst of large change (a body dropping through the frame: at
+      // least `burst` of the frame in one look, more than a person talking or turning), then stillness for a while.
+      if (!poseOn && burstEnd && !moving && t - burstEnd >= o.fallStillMs && t - lastMotion >= o.fallStillMs) {
         if (burstEnd - burstAt <= o.fallWinMs && burstEnd > fallSaid) { fallSaid = burstEnd; out.push({ k: 'fall', at: t }); }
         burstAt = 0; burstEnd = 0;
       }
@@ -100,10 +293,41 @@
         if (impactAt && t - impactAt > o.fallStillMs + o.fallWinMs) impactAt = 0;
       }
       // NO MOVEMENT for a long time (inactivity), said once per still stretch.
-      if (!stillSaid && t - lastMotion >= o.stillMs) { stillSaid = true; out.push({ k: 'still', at: t }); }
+      if (o.stillMs > 0 && !stillSaid && t - lastMotion >= o.stillMs) { stillSaid = true; out.push({ k: 'still', at: t }); }
       return out;
     }
-    return { feed, lastMotion: () => lastMotion, dark: () => darkSaid };
+    const personSeen = (t) => !!personAt && t - personAt <= o.gapMs;
+    // A FALL, from the person: they were upright (no longer ago than the gap between looks may be), the picture changed,
+    // and then they are down: hips well below where they stood (or the person is gone from the middle of the room, where
+    // nobody walks out of the picture), and they stay there, not moving, for the fall's stillness wait. Sitting down hard
+    // ends upright or above the line, and lying down on purpose passes through sitting, which is upright at the bed.
+    function onPose(r, t, out) {
+      const kp = r && r.kp;
+      const ps = kp ? posture(kp, ref, P) : { p: 'none', sc: 0 };
+      if (ps.p !== 'none') {
+        if (prevKp && shift(prevKp, kp, P) >= P.move) { lastMotion = t; if (stillSaid) out.push({ k: 'motion', at: t }); stillSaid = false; if (ps.p === 'up') upMovingAt = upMovingAt || t; }
+        else upMovingAt = 0;
+        personAt = t; prevKp = kp;
+      } else { prevKp = null; upMovingAt = 0; }
+      if (ps.p === 'up') { ref = { t, hip: ps.hip, h: ps.h, box: ps.box }; cand = null; return; }
+      if (!cand) {
+        if (!ref || t - ref.t > o.gapMs) return;
+        // Down is the person's own joints: no change in the picture is needed (a small person far away barely changes it).
+        // Gone from the middle of the room needs the picture to have changed too: nobody vanishes without moving.
+        const inside = ref.box[0] > P.edge && ref.box[2] < 1 - P.edge && ref.box[3] < 1 - P.edge;
+        if (ps.p === 'down' || (ps.p === 'none' && inside && spikeAt >= ref.t)) cand = { t, kp: kp || null };
+        return;
+      }
+      // the check look, a stillness wait later: still down (or still gone) and not moving -> a fall
+      if (t - cand.t < o.fallStillMs) { if (ps.p === 'down' && cand.kp && shift(cand.kp, kp, P) >= P.move) cand = { t, kp }; return; }
+      const still = ps.p === 'none' ? !cand.kp : (ps.p !== 'up' && (!cand.kp || shift(cand.kp, kp, P) < P.move));
+      if (still && (ps.p === 'down' || ps.p === 'none' || ps.p === 'low')) { fallSaid = t; out.push({ k: 'fall', at: t }); ref = null; cand = null; }
+      else if (ps.p === 'down') cand = { t, kp };
+      else cand = null;
+    }
+    return { feed, lastMotion: () => lastMotion, dark: () => darkSaid, pose: () => poseOn,
+      checkAt: () => (cand ? cand.t + o.fallStillMs : 0), active: (t) => personSeen(t) || t - lastMotion <= 60000,
+      spike: (t) => spikeAt === t, upMoving: (t) => !!upMovingAt && personSeen(t) };
   }
 
   // Should a WATCH seat ask peer `pid` to park the camera it sends here? Everything it has not opened, unless:
@@ -124,20 +348,60 @@
   //   status(), beat()            my status object; send my beat now
   //   camOn(), look(), thumb(lv)  my camera is on; a look at it ({ score, lum, acc } | null); a still blurred to lv
   //                               ({ w, h, t, d } | null)
+  //   pose()                      a pose look at my camera: a promise of { kp, ms } (kp null: nobody found) or null (the
+  //                               model cannot run here); phone(): this device is a phone (its share of a processor)
   //   myBlur()                    the blur level my sent camera video wears (0 clear, 1 min, 2 max); -1: it sends no camera
   //   recording(), record(on)     my own meeting recorder: is it on; start or stop it (a promise; a string answer is why not)
   //   park()                      re-send my parks (deltas only)
   //   listen(on), mic(on)         my own sound: hear the room or not (local only); my microphone
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
+  //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
+  //   audit(kind, fields)         the record of what happened (ids and kinds only, never a picture)
+  //   rights()                    the Rights face: value('stillMin'), value('alarmAck'), can('alarmRingDark')
+  //   ask(alarm | null)           paint this device's own alarm screen ("Are you OK?", "Ana has seen this")
+  //   keep(v?)                    this device's kept alarm: keep() reads it, keep(v) writes it (null clears)
+  //   mayAck(pid, rule)           that seat proved who it is on its own channel and may acknowledge under rule
+  //   nameOf(pid)                 the name the room shows for that seat
   //   log(s)                      the debug trace
   // }
   function make(host) {
     const T = host.T || {};
     const opened = new Set();         // WATCH: the cameras this seat has opened (full video)
     const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }
-    const stats = { asks: 0, sent: 0, got: 0, why: '' };   // what this seat did (debug export, tests)
+    const stats = { asks: 0, sent: 0, got: 0, why: '', poses: 0, poseMs: 0, rings: 0 };   // what this seat did (debug export, tests)
     let det = null, timer = null, thumbBusy = false, evN = 0, motionBeatAt = 0, listening = true, lastEvents = [];
+    let lane = null, poseBusy = false, poseRes, poseNone = false, shown = '';
+    const R = () => { try { return host.rights ? host.rights() : null; } catch (e) { return null; } };
+    const rv = (k) => { const r = R(); try { return r && typeof r.value === 'function' ? r.value(k) : undefined; } catch (e) { return undefined; } };
+    const rc = (k) => { const r = R(); try { return !!(r && typeof r.can === 'function' && r.can(k)); } catch (e) { return false; } };
+    const keep = (v) => { try { return v === undefined ? (host.keep ? host.keep() : null) : (host.keep ? host.keep(v) : null); } catch (e) { return null; } };
+    const am = host.camera ? alarmMachine(T, keep()) : null;
     const cw = () => { const s = host.status(); if (!s.cw) s.cw = { on: 1, m: 0 }; return s.cw; };
+    const trace = (s) => { try { host.log(s); } catch (e) {} };
+
+    // The alarm's word rides my status; the device's own screen follows it.
+    function paintAlarm() {
+      const w = am ? am.word() : null;
+      if (w) cw().al = w; else { const s = host.status(); if (s.cw) delete s.cw.al; }
+      const sig = w ? w.id + w.s + (w.by || '') + (w.mv ? 1 : 0) : '';
+      if (sig !== shown) { shown = sig; try { if (host.ask) host.ask(w); } catch (e) {} }
+    }
+    function act(list) {
+      if (!list || !list.length) return;
+      paintAlarm();
+      for (const x of list) {
+        if (x.do === 'ring') {
+          const w = Object.assign({}, am.word(), { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
+          trace('camwatch ring tier=' + x.tier + ' id=' + (w && w.id));
+          Promise.resolve().then(() => (host.ring ? host.ring(x.tier, w) : 'no bell')).then((r) => {
+            const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
+            try { if (host.audit) host.audit('alarm-ring', { id: w && w.id, tier: x.tier, sent }); } catch (e) {}
+          }, () => {});
+        } else if (x.do === 'audit') { try { if (host.audit) host.audit(x.kind, x.f); } catch (e) {} trace('camwatch ' + x.kind + ' ' + JSON.stringify(x.f)); }
+        else if (x.do === 'beat') { try { host.beat(); } catch (e) {} }
+        else if (x.do === 'save') keep(am.kept());
+      }
+    }
 
     function say(ev) {
       const c = cw();
@@ -146,25 +410,63 @@
       if (ev.k === 'dark') c.dark = 1;
       if (ev.k === 'live') delete c.dark;
       lastEvents.push({ k: ev.k, at: c.ev.at, n: evN }); if (lastEvents.length > 50) lastEvents.shift();
-      try { host.log('camwatch ev ' + ev.k + ' n=' + evN); } catch (e) {}
+      trace('camwatch ev ' + ev.k + ' n=' + evN);
       try { host.beat(); } catch (e) {}
+      // A fall or no movement opens the alarm; dark only where the device's line items say to ring for it.
+      if (am && (ev.k === 'fall' || ev.k === 'still' || (ev.k === 'dark' && rc('alarmRingDark')))) act(am.open(Date.now(), ev.k));
+    }
+
+    // The inactivity time: the signed stillMin (minutes; 0 = off) of this device, else the table's default.
+    function stillMs() { const m = Number(rv('stillMin')); return isFinite(m) && m >= 0 && rv('stillMin') !== undefined && rv('stillMin') !== null ? m * 60000 : T.CAM_STILL_MS; }
+
+    function startPose(now, why) {
+      if (poseBusy || poseNone || typeof host.pose !== 'function') return;
+      poseBusy = true;
+      Promise.resolve().then(() => host.pose()).then((r) => {
+        poseBusy = false;
+        if (r === null) { poseNone = true; poseRes = null; return; }
+        if (!r) { lane.done(Date.now(), why, 1); return; }
+        stats.poses++; stats.poseMs += r.ms || 0;
+        lane.done(Date.now(), why, r.ms);
+        poseRes = { kp: r.kp || null, at: now };
+        if (host.debug) {   // debug: each look, what the model saw (posture without a reference, torso score, views tried)
+          const q = stats.pose || (stats.pose = []), ps = r.kp ? posture(r.kp, null) : null;
+          q.push([why, Math.round(r.ms || 0), ps ? ps.p : 'none', ps ? Math.round(ps.sc * 100) : 0, r.views || 1, ps ? ps.hip.map((v) => Math.round(v * 100)) : null, ps ? Math.round(ps.h * 100) : 0, ps ? Math.round(ps.ang) : 0]);
+          if (q.length > 120) q.shift();
+        }
+      }, () => { poseBusy = false; poseNone = true; poseRes = null; });
     }
 
     async function cameraLook() {
-      if (!host.camOn()) { if (det) { det = null; const s = host.status(); if (s.cw) { delete s.cw; try { host.beat(); } catch (e) {} } } return; }
+      const now0 = Date.now();
+      if (am) act(am.tick(now0, !!(det && det.upMoving(now0))));
+      if (!host.camOn()) {
+        if (det) { det = null; const s = host.status(); if (s.cw && !(am && am.word())) { delete s.cw; try { host.beat(); } catch (e) {} } }
+        return;
+      }
       if (!det) {
-        det = detector({ stillMs: T.CAM_STILL_MS, fallStillMs: T.CAM_FALL_STILL_MS, fallWinMs: T.CAM_FALL_WIN_MS, darkMs: T.CAM_DARK_MS });
-        cw(); try { host.beat(); } catch (e) {}
+        det = detector({ stillMs: stillMs(), fallStillMs: T.CAM_FALL_STILL_MS, fallWinMs: T.CAM_FALL_WIN_MS, darkMs: T.CAM_DARK_MS, gapMs: T.CAM_POSE_GAP_MAX_MS });
+        lane = lane || poseLane(T, !!(host.phone && host.phone()));
+        cw(); paintAlarm(); try { host.beat(); } catch (e) {}
       }
       let l = null;
       try { l = await host.look(); } catch (e) { l = null; }
       const now = Date.now();
       if (host.debug && l) { const r = stats.looks || (stats.looks = []); r.push([Math.round((l.score || 0) * 1000) / 1000, l.lum == null ? null : Math.round(l.lum * 100) / 100]); if (r.length > 240) r.shift(); }   // debug: the look series
-      const evs = det.feed({ t: now, score: l ? l.score : NaN, lum: l ? l.lum : null, acc: l && l.acc != null ? l.acc : null });
+      const pr = poseNone ? null : poseRes; poseRes = undefined;
+      const evs = det.feed({ t: now, score: l ? l.score : NaN, lum: l ? l.lum : null, acc: l && l.acc != null ? l.acc : null, pose: pr });
+      const c = cw();
+      const pz = !poseNone && det.pose() ? 1 : 0;   // 1 only once the model has answered on this device
+      if (c.pose !== pz) { c.pose = pz; try { host.beat(); } catch (e) {} }
       for (const ev of evs) say(ev);
+      // When to look for the person next: a big change, a possible fall's check, or the lane's own pace.
+      if (!poseNone && !det.dark()) {
+        const ca = det.checkAt(); if (ca) lane.want(ca);
+        const why = lane.due(now, { spike: det.spike(now), active: det.active(now) });
+        if (why) startPose(now, why);
+      }
       // The last movement rides the ordinary beat; a fresh one is said at most once per CAM_MOTION_BEAT_MS on its own.
       const m = det.lastMotion();
-      const c = cw();
       if (m > (c.m || 0)) { c.m = m; if (now - motionBeatAt >= T.CAM_MOTION_BEAT_MS) { motionBeatAt = now; try { host.beat(); } catch (e) {} } }
     }
 
@@ -188,12 +490,14 @@
     }
 
     function tick() {
+      if (host.onTick) { try { host.onTick(); } catch (e) {} }   // the Doorbell's in-room enrolment keeps its own pace
       if (host.camera) { cameraLook(); cameraThumbs(); }
-      if (host.watch) { try { host.park(); } catch (e) {} }
+      if (host.watch) { try { host.park(); } catch (e) {} if (!listening) { try { host.listen(false); } catch (e) {} } }   // tracks that arrived since are held too
     }
 
     function start() {
       if (timer || !(host.camera || host.watch)) return;
+      if (am && am.word()) { cw(); paintAlarm(); try { host.beat(); } catch (e) {} }   // a reload mid-alarm carries on with it
       timer = setInterval(tick, T.CAM_LOOK_MS || 500);
     }
 
@@ -203,6 +507,30 @@
       if (m.k === 'thumb') {
         if (!host.watch) return;
         const t = cleanThumb(m); if (t) { stats.got++; thumbs.set(p.id, t); }
+      }
+    }
+
+    // A peer's status arrived. The camera takes an acknowledgement of its live alarm from a seat that proved who it is on
+    // its own channel and may acknowledge; anyone who acknowledged drops its word once the camera shows it.
+    function peerStatus(from, cur, st) {
+      if (!st || !from) return;
+      if (am) {
+        const x = cleanAck(st.cwa), w = am.word();
+        if (x && w && x.c === host.myId() && x.id === w.id && (w.s === 'ask' || w.s === 'up')) {
+          const rule = rv('alarmAck') === 'care' ? 'care' : 'any';
+          let ok = false; try { ok = !!host.mayAck(from, rule); } catch (e) {}
+          if (ok) { let by = ''; try { by = host.nameOf(from) || ''; } catch (e) {} act(am.ack(Date.now(), x.id, by)); }
+          else trace('camwatch ack refused from ' + String(from).slice(0, 8) + ' rule=' + rule);
+        }
+      }
+      const mine = cleanAck(host.status().cwa);
+      if (mine && mine.c === from) {
+        const c = cleanCw(st.cw), al = c && c.al;
+        if (!al || al.id !== mine.id || al.s === 'ack' || al.s === 'ok') {
+          delete host.status().cwa;
+          if (al && al.s === 'ack' && al.id === mine.id) { try { if (host.audit) host.audit('alarm-acked', { id: mine.id, camera: from }); } catch (e) {} }
+          try { host.beat(); } catch (e) {}
+        }
       }
     }
 
@@ -226,15 +554,32 @@
         const th = thumbs.get(r.id) || null;
         people.push({ id: r.id, name: r.name, bot: !!r.bot, here: !!r.here, camera: !st.camOff, muted: st.muted !== false, rec: !!st.rec,
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
-          thumb: th, blur: host.blurOf(r.id) });
+          thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? c.al : null, pose: c && c.pose !== undefined ? c.pose : null });
       }
-      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(), people };
+      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
+        alarm: am ? am.word() : null, people };
     }
     function open(pid, on) {
       pid = String(pid || '');
       if (on === false) opened.delete(pid); else opened.add(pid);
       try { host.park(); } catch (e) {}
       return ok({ opened: Array.from(opened) });
+    }
+    // Acknowledge a camera's live alarm: my status carries it until the camera shows it acknowledged.
+    function ack(cameraId) {
+      cameraId = String(cameraId || '');
+      const r = host.people().find((x) => !x.me && x.id === cameraId);
+      const c = r && cleanCw(r.st && r.st.cw), al = c && c.al;
+      if (!al || !(al.s === 'ask' || al.s === 'up')) return fail('No alarm to acknowledge on that camera.');
+      host.status().cwa = { c: cameraId, id: al.id };
+      try { host.beat(); } catch (e) {}
+      return ok({ id: al.id });
+    }
+    // On the camera's own screen: "I'm OK" (while it asks) or "Call for help".
+    function answer(v) {
+      if (!am) return fail('Not a camera seat.');
+      if (v !== 'ok' && v !== 'help') return fail('Answer ok or help.');
+      act(am.answer(Date.now(), v)); return ok({ alarm: am.word() });
     }
     // Record here: this seat's own meeting recorder (its notice is the meeting's record trigger for bodycam seats).
     function record(on) {
@@ -244,12 +589,12 @@
     function listen(on) { listening = !!on; try { host.listen(listening); } catch (e) { return fail(e && e.message || e); } return ok({ listening }); }
     function mic(on) { try { return Promise.resolve(host.mic(!!on)).then(() => ok({ mic: !!on })); } catch (e) { return fail(e && e.message || e); } }
     // DEBUG only (the page passes force only with debug on): play an event as if this camera saw it, to test the watchers.
-    function force(k) { if (!host.camera || !EVENTS[k]) return fail('Not a camera seat, or no such event.'); say({ k }); return ok({ n: evN }); }
-    const api = { v: VERSION, state, open, record, listen, mic, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(stats)) };
+    function force(k) { if (!host.camera || !EVENTS[k]) return fail('Not a camera seat, or no such event.'); say({ k }); return ok({ n: evN, alarm: am ? am.word() : null }); }
+    const api = { v: VERSION, state, open, ack, answer, record, listen, mic, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
     if (host.debug) api.force = force;
 
-    return { start, tick, onFrame, onParkAsk, dropPeer, parks, thumbEvery, api, opened, thumbs };
+    return { start, tick, onFrame, onParkAsk, peerStatus, dropPeer, parks, thumbEvery, api, opened, thumbs };
   }
 
-  GifOS.camWatch = { VERSION, EVENTS, make, detector, thumbAsk, cleanThumb, cleanCw, wantsPark };
+  GifOS.camWatch = { VERSION, EVENTS, POSE, make, detector, thumbAsk, cleanThumb, cleanCw, cleanAl, cleanAck, wantsPark, posture, shift, poseLane, usual, alarmMachine };
 })(typeof window !== 'undefined' ? window : globalThis);

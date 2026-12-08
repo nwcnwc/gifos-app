@@ -1,5 +1,6 @@
 /*
  * gifos-install.js — download an App Store listing's GIF and PROVE it is the
+ * Layer: Core (files.json "os").
  * app the catalog says, in one place for every page that installs:
  *
  *   - the App Store itself (store.js) installs by navigation and keeps its
