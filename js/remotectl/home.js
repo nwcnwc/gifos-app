@@ -373,7 +373,10 @@
   function startPicture() {
     if (!cap || !R || !sess.proven) return;
     if (!pictureOn) {
-      pictureOn = R.shareIn(new MediaStream([cap.video]));
+      // The picture rides the seat's own video (the main sender to its row mate, the phone): in a two-seat room that is
+      // the one direct path; a screen share would wait for the Stage feed. Blur and the checks apply as to any camera.
+      var r = R.cameraIn(cap.video, 0);
+      pictureOn = !!(r && r.ok !== false);
       if (cap.audio) R.voiceIn(cap.audio);
     }
   }
