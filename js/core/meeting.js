@@ -534,17 +534,17 @@
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder() })),
       me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
-      room: Object.freeze(watched('room', { room: () => room, params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
-      members: Object.freeze(watched('members', { ids: () => rosterIds, state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st) })),
+      members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st) })),
       roster: Object.freeze(watched('roster', { peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts })),
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
-      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
+      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
       consts: Object.freeze(watched('consts', { IS_MOBILE: () => IS_MOBILE, IS_ANDROID: () => IS_ANDROID, PIP_CARD_ROWS: () => PIP_CARD_ROWS, PIP_CARD_W: () => PIP_CARD_W, PIP_CARD_H: () => PIP_CARD_H, UPDATE_RESUME_KEY: () => UPDATE_RESUME_KEY, AI_SPARK_SVG: () => AI_SPARK_SVG, RENAME_RESET: () => RENAME_RESET, SCALE: () => SCALE, MEET_PATH: () => MEET_PATH, PW_ADMIN_ONLY: () => PW_ADMIN_ONLY, WHO_GROUPS: () => WHO_GROUPS, CAST_SURFACE: () => CAST_SURFACE, MEET_MARKS: () => MEET_MARKS, MEET_HIST: () => MEET_HIST, BC_INTENT: () => BC_INTENT, DEL_ICON: () => DEL_ICON, REACTS: () => REACTS, MAX_FILE: () => MAX_FILE, TIMING_KEY: () => TIMING_KEY, CC_LANG_KEY: () => CC_LANG_KEY, CC_LANGS: () => CC_LANGS, CC_ON_PHONE: () => CC_ON_PHONE, AUDIENCE_REACTS: () => AUDIENCE_REACTS, BC_AT_KEY: () => BC_AT_KEY, RUN_DEFAULTS: () => RUN_DEFAULTS, AGENT_FORCED: () => AGENT_FORCED })),
     });
     const act = Object.freeze({
@@ -591,6 +591,8 @@
       mintHostedRoom: (chosen, pass, guestPw) => mintHostedRoom(chosen, pass, guestPw),
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
+      chooseFork: (key) => chooseFork(key),
+      readRoomLicense: () => readRoomLicense(),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -2572,7 +2574,25 @@
     // stage — both notions are dead: the Stage is a decoupled chosen set
     // (stageIds), and a row is a place in the tree.
     const meshSeat = () => (meshNode ? meshNode.seat : null);
-    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; };
+    // meshCoord, and THE VIEW'S MESH AND CLASSIFIER QUESTIONS (LAYERDONE family 11): a view never reads the mesh object or
+    // GifOS.explicit; it asks these through model.members / model.net / model.room and acts through act.chooseFork /
+    // act.readRoomLicense. (One declaration: the core's step numbers are dense.)
+    const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; },
+      meshOn = () => !!meshNode,   // this page runs a mesh seat
+      byeHeld = (pid) => !!(meshNode && meshNode.byeIsHeld && meshNode.byeIsHeld(pid)),   // a page gone whose cell is held
+      farCount = () => (meshNode && typeof meshNode.meetingFar === 'function' ? meshNode.meetingFar() : 0),   // people my room fold names beyond my room
+      relaySocketed = () => !!(meshNode && typeof meshNode.socketed === 'function' && meshNode.socketed() && typeof meshNode.relayUp === 'function' && meshNode.relayUp()),
+      readRoomLicense = () => { if (meshNode && typeof meshNode.READ_THE_ROOM_LICENSE === 'function') meshNode.READ_THE_ROOM_LICENSE(); },
+      // the fork pick (two rooms under one name): the person's choice of island, as the test lever makes it
+      chooseFork = (gkey) => { try { return !!(meshNode && meshNode.chooseFork && meshNode.chooseFork(gkey)); } catch (e) { return false; } },
+      // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves. null
+      // when no check applies, else a promise of null (it may go) or the words that say why not.
+      fileGuard = (f) => {
+        const G = GifOS.explicit && GifOS.explicit.guard;
+        if (!(G && G.isMedia(f.mime))) return null;
+        return G.check(f.bytes, f.mime).then((v) => (v.ok ? null : G.refusal(v, f.mime)));
+      },
+      fileBlurredWord = () => { const G = GifOS.explicit && GifOS.explicit.guard; return G ? G.words('blurred') : 'Blurred for safety'; };   // a blocked file's tile
     const meshOccAt = (c) => { const s = meshSeat(); if (!s) return null; return s.occGet(net.topo.ckey(c)); };
     // My row, read from my seat itself (the page's view of it is refreshed once a beat): a seat that just took its cell
     // knows the row its placement named, and a placer holds the newcomer it just placed in its row (its own vouch). Both
@@ -25638,7 +25658,7 @@
       // host sign-in, and guard.* (state, credentials, capture, password, blur_all). Every op acts as this seat, with the
       // rights any person in this seat has: a guest cannot do what only a host may. The checks are the buttons' own.
       const AGENT_ROOM_OPS = ['agenda.get', 'agenda.add', 'agenda.next', 'app.list', 'app.run', 'app.stop', 'app.state', 'stage.get', 'stage.set', 'stage.grant',
-        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all', 'guard.mute_guests'];
+        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all', 'guard.mute_guests', 'guard.retake'];
       async function agentRoomOp(op, a) {
         a = a && typeof a === 'object' ? a : {};
         const yes = (v) => ({ ok: true, v: v });
@@ -25759,6 +25779,7 @@
                 locked_out: !!pwBlocked,
                 // this meeting's right: held, or moved to another meeting (never which kind of credential carries it)
                 subscription: rt ? { held: rt.held, moved: rt.moved } : null,
+                retake: !!(M && M.retake),   // guard.retake: the page takes this meeting's right back itself
                 rights: rights,
                 subs_on: !!subsOn(),
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
@@ -25772,6 +25793,11 @@
               try { bytes = Uint8Array.from(atob(String(a.gif_b64 || '')), (c) => c.charCodeAt(0)); } catch (e) { return no('That is not a file in base64.'); }
               const st = await M.install(bytes);
               return yes({ loaded: true, status: st.status, took: st.took });
+            }
+            case 'guard.retake': {
+              if (!M || !M.retake) return no('This page cannot take a meeting right back (it has no subscription code).');
+              const rt = await M.retake(subsMeetId());
+              return yes(rt ? { held: rt.held, moved: rt.moved } : null);
             }
             case 'guard.capture': {
               if (!canTake()) return no('The page does not offer "Make me host" now (the room is held, or the subscription has no ticket for this meeting yet).');
@@ -27031,7 +27057,7 @@
       // Greeter-list forensics (fragment founding): what onGreeters saw —
       // listLen, decryptable count, relay founded flag, action taken.
       greeterTrace: () => { try { return meshNode && meshNode.greeterTrace ? meshNode.greeterTrace() : []; } catch (e) { return []; } },
-      chooseFork: (gkey) => { try { return !!(meshNode && meshNode.chooseFork && meshNode.chooseFork(gkey)); } catch (e) { return false; } },
+      chooseFork: (gkey) => chooseFork(gkey),
       forkPaused: () => { try { const s = meshSeat(); return !!(s && s.forkPaused); } catch (e) { return false; } },
       // DEBUG-TREE — REMOVE BEFORE LAUNCH. Gossip a probe; every seat self-
       // reports; resolve the whole-mesh census (array of meshSelfReport()).
