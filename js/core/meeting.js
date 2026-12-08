@@ -25367,12 +25367,13 @@
           if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
           window.__gifosRecBot = true;
           if (!spkRec) {
+            // every voice in the room gets its own clips: a declared bot is a person on the Stage (bots are people)
             spkRec = __G.speakerRec.start(() => {
               const out = [];
               for (const [pid, p] of peers) {
                 const m = meters.get(pid);
                 const st = statusOf.get(pid) || {};
-                if (!m || !m.track || m.track.readyState !== 'live' || st.bot) continue;
+                if (!m || !m.track || m.track.readyState !== 'live') continue;
                 out.push({ id: pid, name: (p && p.name) || rosterNames[pid] || '', lang: trLangOf(st.lang || st.dl), stream: new MediaStream([m.track]) });
               }
               return out;
