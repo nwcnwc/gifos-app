@@ -903,6 +903,34 @@
       heldPicture: (src, isSent) => { const H = root.xvHold; return H && typeof H.track === 'function' ? H.track(src, isSent) : null; },
     }) : null;
     function xvSync(on) { if (xvCheck) xvCheck.sync(on); else { try { C.xvCantSet('engine'); } catch (e) {} } }
+    // THE gifos.tv THUMBNAIL of a seat with no screen (js/meet-tvair.js setThumbMaker: gifosAgent tv.list with thumbnail
+    // 'auto', how a camera lists itself): my own picture's newest keyframe, 640 x 360, exactly as the Publish dialog takes
+    // a still of the Stage: only while the Stage shows me clear (a thumbnail never shows clear what viewers see blurred),
+    // never while the check holds my picture, and checked by the same video chain as every look (the verdict gifos.tv
+    // stores beside it names that chain and its rule).
+    function tvThumb() {
+      const P = root.xvPort, X = GifOS.explicit && GifOS.explicit.video;
+      const t = xvOwnTrack();
+      if (!t) return Promise.resolve({ note: 'this seat sends no picture.' });
+      let lv = 2;
+      try { lv = C.blurLevelFor('me', false, false, 'stage') | 0; } catch (e) {}
+      if (lv > 0) return Promise.resolve({ note: 'viewers see the Stage blurred.' });
+      if (C.xvTrip && C.xvTrip.has('me')) return Promise.resolve({ note: 'the explicit-content check is holding the picture.' });
+      const st = P && X && typeof P.still === 'function' ? P.still(t, 640, 360) : null;
+      if (!st) return Promise.resolve({ note: 'this computer cannot check a still of this picture.' });
+      const was = typeof X.loaded === 'function' && X.loaded();
+      // models this look loaded with no check loop running are dropped after it (the loop's own idle unload is not armed)
+      const done = (x) => { try { if (!was && !(xvCheck && xvCheck.state()) && typeof X.unload === 'function') X.unload(); } catch (e) {} return x; };
+      return st.then((pic) => X.open({ backend: P.backend(), mobile: true }).then((chain) => chain.frame(pic)).then((r) => {
+        if (!r || r.hit) return { note: 'it may show nudity or sexual content.' };
+        // the look took a while (seconds on a small board): the Stage and the hold are read again before the upload
+        let lv2 = 2;
+        try { lv2 = C.blurLevelFor('me', false, false, 'stage') | 0; } catch (e) {}
+        if (lv2 > 0 || (C.xvTrip && C.xvTrip.has('me'))) return { note: 'the picture changed while it was checked.' };
+        return pic.jpeg(240 * 1024).then((jpeg) => ({ jpeg: jpeg, verdict: { m: 'xv-chain', v: X.RULE, ok: 1 } }));
+      })).then(done, (e) => { done(); throw e; });
+    }
+    if (GifOS.tvAir && typeof GifOS.tvAir.setThumbMaker === 'function') GifOS.tvAir.setThumbMaker(tvThumb);
     function xvState() { return xvCheck ? xvCheck.state() : null; }
     function xvElHeld(el) { return xvCheck ? xvCheck.elHeld(el) : null; }
     function packFor(kind, skip) {
