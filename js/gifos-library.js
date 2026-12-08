@@ -146,7 +146,7 @@
   async function request(method, path, body) {
     const sg = await signer();
     const bytes = body == null ? null : body instanceof Uint8Array ? body : enc.encode(JSON.stringify(body));
-    const r = await sg.send(base(), method, path, bytes, !(body instanceof Uint8Array) && body != null ? 'application/json' : null);
+    const r = await sg.send(method, path, bytes, !(body instanceof Uint8Array) && body != null ? 'application/json' : null);
     let j = null; try { j = await r.json(); } catch (e) { j = null; }
     if (!r.ok) throw fail((j && j.error) || 'http-' + r.status, (j && j.message) || ('The library answered ' + r.status + '.'), Object.assign({ status: r.status }, j || {}));
     return j;

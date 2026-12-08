@@ -47,6 +47,9 @@
   const GifOS = (root.GifOS = root.GifOS || {});
   const TM = GifOS.timings || require('./timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
   const SUB = GifOS.sub;
+  // WebCrypto as gifos-ed.js took it at load (a later script cannot wrap it to read a seed); the live one where that file
+  // is not loaded.
+  const SUBTLE = () => (GifOS.ed && GifOS.ed.subtle) || crypto.subtle;
   // THE VIEW PORT. This file is the subscription's LOGIC and has no screen: no document, no element, no alert. Where
   // a decision needs a person to see or answer something it asks the view the page registered (js/core/view/subs.js:
   // attachView({ canChoose, askMove, overflowNote, away, changed, download, broadcast })). With no view attached (a
@@ -636,10 +639,22 @@
   // My library (js/gifos-library.js) reaches the files service through this: the first credential held here whose signed
   // line items carry storage, WHATEVER KIND it is (the Rights wall: a subscription or a pass), the plan in use first. The
   // library gets a capability, never the credential: {storage: true, libraryKey (non-extractable AES key from the
-  // credential's seed), send(base, method, path, bytes, contentType) -> Response}. send makes the request itself, with
+  // credential's seed), send(method, path, bytes, contentType) -> Response} to this site's files service only. send makes the request itself, with
   // the credential's signed document and its key over proofMessage('files\0<method>\0<path>\0<body sha256>', nonce): its
   // one message. The document (the license or pass) goes to the files service only. null: nothing here carries storage.
   const FILES_METHODS = ['GET', 'PUT', 'POST', 'PATCH', 'DELETE'];
+  // The files service the document may go to: this site's (GifOS.env.files). A local test stack (localhost, or no page)
+  // with no page location may point elsewhere (gifos_files / GIFOS_FILES_URL); a page on the real site never can.
+  function filesBase() {
+    const host = (root.location && root.location.hostname) || '';
+    const local = !root.location || /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(host);
+    let o = null;
+    if (local) { try { o = safeStore().getItem('gifos_files'); } catch (e) { o = null; } o = o || root.GIFOS_FILES_URL || null; }
+    return String(o || siteEnv().files || '').replace(/\/$/, '');
+  }
+  // fetch as it was when this file loaded (a later wrapper never sees the document go out); the live one before that.
+  const FETCH0 = typeof root.fetch === 'function' ? root.fetch.bind(root) : null;
+  const sendFetch = (u, o) => (FETCH0 || fetch)(u, o);
   const FILES_PATH_RE = /^\/v1\/[A-Za-z0-9._~%\/-]*$/;
   async function librarySigner() {
     const cur = await credential().catch(() => null), first = cur ? cur.subId : null;
@@ -651,18 +666,19 @@
       const k = await keyOfSeed(c.seed);
       const te = new TextEncoder();
       const docB64 = b64(te.encode(JSON.stringify(doc)));
-      const send = async (base, method, p, body, contentType) => {
+      const send = async (method, p, body, contentType) => {
         if (FILES_METHODS.indexOf(method) < 0 || typeof p !== 'string' || !FILES_PATH_RE.test(p) || p.indexOf('..') >= 0) throw new Error('not a files request');
-        if (typeof base !== 'string' || !/^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/.test(base)) throw new Error('not a files service');
+        const base = filesBase();
+        if (!base) throw new Error('My library is not offered on this site');
         const bytes = body == null ? new Uint8Array(0) : body instanceof Uint8Array ? body : te.encode(String(body));
         const at = nowS();
         const nonce = at + '.' + b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        const bodyHex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+        const bodyHex = Array.from(new Uint8Array(await SUBTLE().digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
         const ctx = 'files\x00' + method + '\x00' + p + '\x00' + bodyHex;
         const sig = b64(await GifOS.ed.sign(k.priv, te.encode(SUB.proofMessage(ctx, nonce))));
         const headers = { 'X-Gifos-License': docB64, 'X-Gifos-Nonce': nonce, 'X-Gifos-Sig': sig };
         if (contentType) headers['Content-Type'] = String(contentType);
-        return fetch(base.replace(/\/$/, '') + p, { method, headers, body: method === 'GET' ? undefined : bytes });
+        return sendFetch(base + p, { method, headers, body: method === 'GET' ? undefined : bytes });
       };
       return Object.freeze({ storage: true, libraryKey: await libraryKey(c.seeds[0], c.id), send });
     }
@@ -675,8 +691,8 @@
   function libraryKey(seed, id) {
     if (libKeyMemo.k !== seed + '|' + id) {
       libKeyMemo = { k: seed + '|' + id, p: (async () => {
-        const ikm = await crypto.subtle.importKey('raw', fromB64(seed), 'HKDF', false, ['deriveKey']);
-        return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + id) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        const ikm = await SUBTLE().importKey('raw', fromB64(seed), 'HKDF', false, ['deriveKey']);
+        return SUBTLE().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + id) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       })() };
     }
     return libKeyMemo.p;
@@ -805,7 +821,7 @@
   // storeClaim(priv) -> claim(action, id, at): the key's signature on one store claim (askMessage('store-sub' | 'store-pass',
   // the store's purchase id, at)) for the store rail; it signs nothing else.
   const storeClaim = (priv) => async (action, id, at) => {
-    if ((action !== 'store-sub' && action !== 'store-pass') || typeof id !== 'string' || !id || !Number.isInteger(at)) throw new Error('not a store claim');
+    if ((action !== 'store-sub' && action !== 'store-pass') || typeof id !== 'string' || !id || !SUB.askFresh(at, nowS())) throw new Error('not a store claim');
     return b64(await GifOS.ed.sign(priv, new TextEncoder().encode(SUB.askMessage(action, id, at))));
   };
   async function storeKey(fresh) {
@@ -1571,14 +1587,20 @@
   // the payment service's asks (askMessage: tagged text, never JSON), so an order can never stand in for one.
   const ORDER_ACT_RE = /^[a-z]{2,16}$/;
   async function captureKeys(ck) {
-    const w = ck ? await wallet().catch(() => null) : null;
-    const pk = w ? await walletKey(w) : null;
-    const k = pk && pk.pub === ck ? pk : await myKey();
+    if (typeof ck !== 'string' || !ck) return null;
+    const w = await wallet().catch(() => null);
+    const pk = w ? await walletKey(w).catch(() => null) : null;
+    const k = pk && pk.pub === ck ? pk : await myKey().catch(() => null);
+    if (!k || k.pub !== ck) return null;   // not a key held here: nothing (and no word on what is held)
     const order = async (o) => {
-      if (!o || typeof o !== 'object' || Array.isArray(o) || Object.getPrototypeOf(o) !== Object.prototype) throw new Error('not a room order');
-      if (typeof o.act !== 'string' || !ORDER_ACT_RE.test(o.act) || o.act === 'capture') throw new Error('not a room order');
-      if (typeof o.room !== 'string' || !o.room || (o.by != null && typeof o.by !== 'string') || !Number.isFinite(o.ts)) throw new Error('not a room order');   // its age is the room's to judge (admVerify)
-      const sp = JSON.stringify(o);
+      // Serialized ONCE, then the bytes that will be signed are read back and checked (a toJSON or a getter cannot
+      // show one object to the check and sign another).
+      let sp, p;
+      try { sp = JSON.stringify(o); p = JSON.parse(sp); } catch (e) { throw new Error('not a room order'); }
+      if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('not a room order');
+      if (typeof p.act !== 'string' || !ORDER_ACT_RE.test(p.act) || p.act === 'capture') throw new Error('not a room order');
+      if (typeof p.room !== 'string' || !p.room || (p.by != null && typeof p.by !== 'string') || !Number.isFinite(p.ts)) throw new Error('not a room order');
+      if (Math.abs(Date.now() - p.ts) > SUB.ASK_WINDOW_S * 1000) throw new Error('not a room order');   // signed now, never ahead
       return Object.freeze({ sp, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(sp))) });
     };
     return Object.freeze({ pubB64: k.pub, order });
@@ -1759,7 +1781,7 @@
   // careRef(pid) -> an opaque name of one care credential (a hash of its id).
   async function careRef(pid) {
     if (!pid) return null;
-    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
+    const d = new Uint8Array(await SUBTLE().digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
     return 'c' + Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
   }
   function careWipe(pid) {
@@ -1851,8 +1873,11 @@
   //                                      askMessage('hostbot-results:<op>:<job>', buyerKey, at), op list|get|delete
   //   wrap(bytes) / unwrap(bytes)        AES-GCM under its device key, AAD bound to the hosted-bot result wrap only
   const HB_B64U22 = /^[A-Za-z0-9_-]{22}$/, HB_BOX_RE = /^[A-Za-z0-9_-]{1,40}$/;
-  async function credRef(id) {
-    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gifos-cred-ref\x00' + id)));
+  // ref: keyed by the credential's first device seed (a secret of this device), so nobody who saw its id elsewhere can
+  // link the two.
+  async function credRef(id, seed) {
+    const k = await SUBTLE().importKey('raw', fromB64(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const h = new Uint8Array(await SUBTLE().sign('HMAC', k, new TextEncoder().encode('gifos-cred-ref\x00' + id)));
     return b64(h).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 22);
   }
   async function credHandle(c, id) {
@@ -1864,29 +1889,29 @@
     const AD = te.encode(WRAP_AD + 'hostbot');
     const hex = (u) => Array.from(u, (x) => x.toString(16).padStart(2, '0')).join('');
     return Object.freeze({
-      ref: await credRef(wire), agentHost: botGrant(c.grants),
+      ref: await credRef(wire, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),
       order: async (boxes) => {
-        const xs = await Promise.all((boxes || []).map(async (bx) => ({ bx, h: hex(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(String(wire) + '\0' + bx.id)))) })));
+        const xs = await Promise.all((boxes || []).map(async (bx) => ({ bx, h: hex(new Uint8Array(await SUBTLE().digest('SHA-256', te.encode(String(wire) + '\0' + bx.id)))) })));
         return xs.sort((x, y) => (x.h < y.h ? -1 : x.h > y.h ? 1 : 0)).map((x) => x.bx);
       },
       summonProof: async (box, sid, at, H) => {
-        if (typeof box !== 'string' || !HB_BOX_RE.test(box) || typeof sid !== 'string' || !HB_B64U22.test(sid) || !Number.isInteger(at) || typeof H !== 'string' || !HB_B64U22.test(H)) throw new Error('not a summon');
+        if (typeof box !== 'string' || !HB_BOX_RE.test(box) || typeof sid !== 'string' || !HB_B64U22.test(sid) || !SUB.askFresh(at, nowS()) || typeof H !== 'string' || !HB_B64U22.test(H)) throw new Error('not a summon');
         return b64(await GifOS.ed.sign(k.priv, te.encode(SUB.proofMessage('hostbot:' + box, 'summon:' + sid + ':' + at + ':' + H))));
       },
       ask: async (op, job, at) => {
-        if (['list', 'get', 'delete'].indexOf(op) < 0 || !Number.isInteger(at) || (op === 'list' ? job : (typeof job !== 'string' || !HB_B64U22.test(job)))) throw new Error('not a results ask');
+        if (['list', 'get', 'delete'].indexOf(op) < 0 || !SUB.askFresh(at, nowS()) || (op === 'list' ? job : (typeof job !== 'string' || !HB_B64U22.test(job)))) throw new Error('not a results ask');
         return Object.freeze({ buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, te.encode(SUB.askMessage('hostbot-results:' + op + ':' + (op === 'list' ? '' : job), k.pub, at)))) });
       },
       wrap: async (bytes) => {
         const dk = await devKey(c.seeds[0]);
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: AD }, dk.key, bytes));
+        const ct = new Uint8Array(await SUBTLE().encrypt({ name: 'AES-GCM', iv, additionalData: AD }, dk.key, bytes));
         const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
       },
       // under any key this credential ever held here (a re-keyed credential keeps its old results readable), or null
       unwrap: async (u8) => {
         for (const seed of c.seeds) {
-          try { const dk = await devKey(seed); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12), additionalData: AD }, dk.key, u8.slice(12))); } catch (e) {}
+          try { const dk = await devKey(seed); return new Uint8Array(await SUBTLE().decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12), additionalData: AD }, dk.key, u8.slice(12))); } catch (e) {}
         }
         return null;
       },
@@ -1969,11 +1994,13 @@
     const out = { keys: [], signer: null, recovery: [] };
     const seen = new Set();
     const addKey = async (seed, ctx) => { if (!seed || seen.has(seed)) return; seen.add(seed); out.keys.push(await A.deviceKey(fromB64(seed), ctx)); };
+    let best = 0;   // which credential signs is chosen here; the ring shows only whether an organization's key is in it
     const signWith = async (seed, by, rank) => {
-      if (out.signer && out.signer.rank >= rank) return;
+      if (out.signer && best >= rank) return;
+      best = rank;
       const k = await GifOS.ed.keysFromSeed(fromB64(seed));
       // signs one sealed-file record only ('gifos-atrest-v1' \0 header hash \0 n \0 chain); `by` names no credential kind
-      out.signer = { pub: k.pubRaw, sign: (m) => { if (!ATREST_REC_RE.test(m instanceof Uint8Array ? new TextDecoder().decode(m) : '')) return Promise.reject(new Error('not a sealed-file record')); return GifOS.ed.sign(k.priv, m); }, by: 'rights', rank };
+      out.signer = { pub: k.pubRaw, sign: (m) => { if (!ATREST_REC_RE.test(m instanceof Uint8Array ? new TextDecoder().decode(m) : '')) return Promise.reject(new Error('not a sealed-file record')); return GifOS.ed.sign(k.priv, m); }, by: 'rights', rank: rank >= 4 ? 4 : 3 };
     };
     const subs = readLedger().subs;
     for (const id of Object.keys(subs)) {

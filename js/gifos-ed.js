@@ -48,7 +48,16 @@
   const VENDOR_URL = OWN_SRC ? new URL('vendor/nacl-fast.js', OWN_SRC).href : 'js/vendor/nacl-fast.js';
 
   const ED_PKCS8 = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
-  const subtle = () => root.crypto && root.crypto.subtle;
+  // WebCrypto's methods are taken ONCE, as this file loads: a script that later replaces crypto.subtle.importKey (or
+  // anything on it) never sees a seed going in or a key coming out.
+  const SUBTLE = (() => {
+    const s = root.crypto && root.crypto.subtle;
+    if (!s) return null;
+    const o = {};
+    for (const k of ['importKey', 'exportKey', 'sign', 'verify', 'generateKey', 'digest', 'deriveKey', 'deriveBits', 'encrypt', 'decrypt']) if (typeof s[k] === 'function') o[k] = s[k].bind(s);
+    return Object.freeze(o);
+  })();
+  const subtle = () => SUBTLE;
 
   // ---- the js engine: load the vendored tweetnacl exactly once ---------------
   let naclP = null;
@@ -169,5 +178,8 @@
     } catch (e) { return false; }
   }
 
-  GifOS.ed = { engine, keysFromSeed, generateSealed, sign, verify };
+  // Frozen and fixed on GifOS: the rights layer signs through it, so no later script may wrap keysFromSeed or sign to
+  // read a seed or borrow a key. (A second load keeps the first.)
+  const ED = Object.freeze({ engine, keysFromSeed, generateSealed, sign, verify, subtle: SUBTLE });
+  try { Object.defineProperty(GifOS, 'ed', { value: ED, writable: false, configurable: false, enumerable: true }); } catch (e) {}
 })(typeof window !== 'undefined' ? window : globalThis);
