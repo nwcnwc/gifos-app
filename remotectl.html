@@ -18,6 +18,7 @@
      session frame (this computer's GifOS, sized to the phone) and shares it; on the phone it shows that picture full
      screen and sends touches. The session is an ordinary two-seat meeting on the same signed core as the meeting page
      (js/core/files.json "core", then "media"), with this page's own view part (js/core/view/remotectl.js). -->
+<main id="rc-soon" class="rc-card"><h1>Remote Control</h1><p class="rc-note">Remote Control is coming soon.</p></main>
 <main id="rc-home" hidden>
   <header class="rc-head"><h1>Remote Control</h1><p class="rc-sub">Use this computer's GifOS from your phone.</p></header>
   <section id="rc-unsupported" class="rc-card rc-warn" hidden>
@@ -203,7 +204,8 @@ window.addEventListener('DOMContentLoaded', function () {
   if (!GifOS.runtime) GifOS.runtime = { SYSTEM_HEADER: {} };
   var started = false;
   GifOS.rcStart = function () { if (started) return; started = true; GifOS.core.startPage(); };
-  if (GifOS.rcEnd) GifOS.rcEnd.boot();
+  // 0.9.28.117: Remote Control is not open yet (coming soon). Neither end boots, so this page never arms the
+  // computer and never pairs a phone; the page only shows its coming-soon line (#rc-soon).
 });
 </script>
 </body>
