@@ -308,6 +308,9 @@
     // a section link with an open channel: a change, a blur order or a camera turned off among them, reaches every mate
     // within a tick or two of a lost copy. The section's table (my kept (author, number) pairs) is hashed; a peer whose
     // hash differs sends me its pairs and I push it each frame newer or missing there, marked to stay there.
+    // A copy goes again when its ack has not come by the second mesh tick after it left: never before the ack's round trip
+    // could be in (a copy sent just before a tick boundary would otherwise go twice), and within a second of a lost one.
+    const ST_ACK_TICKS = 2;
     const kept = new Map();   // author pid -> { n, e: the frame as I pass it on }
     const stPend = new Map();   // peer -> Map(author pid -> { n, e, nf, due }): copies awaiting that peer's ack
     let keptPc = null;
@@ -320,7 +323,7 @@
     }
     function stSend(p, e, n, nf) {
       let q = stPend.get(p); if (!q) stPend.set(p, q = new Map());
-      const w = q.get(e.src); if (!w || w.n <= n) q.set(e.src, { n, e, nf: !!nf, due: T() + 1 });
+      const w = q.get(e.src); if (!w || w.n <= n) q.set(e.src, { n, e, nf: !!nf, due: T() + ST_ACK_TICKS });
       counters.stTx++; o.emit(p, frameOf(nf ? Object.assign({}, e, { nf: 1 }) : e));
     }
     function stKeep(src, n, e) { const s = raw(); const pc = s && s.hasCoord ? s.coord.pc : null; if (pc !== keptPc) { kept.clear(); stPend.clear(); keptPc = pc; } kept.set(src, { n, e }); }
@@ -328,10 +331,13 @@
       const e = { gid, src: me, m: payload, sc, st: 1 }; stKeep(me, gseqOf(gid, me), e);
       for (const p of sectionPeers()) stSend(p, e, gseqOf(gid, me));
     }
+    // A status that came over a peer's own channel is acked there (ST.5) once judged: taken, a copy, or refused by the page.
+    // One the budget drops is not acked: its sender sends it again, and the budget has refilled by then.
     function stRecv(m) {
-      const n = gseqOf(m.gid, m.src), k = kept.get(m.src);
-      if (!Number.isFinite(n) || (k && n <= k.n)) { counters.stCopy++; return; }   // ST.3: a copy
+      const n = gseqOf(m.gid, m.src), k = kept.get(m.src), ack = () => { if (m.lk != null) stAckOut(m.lk, m.gid); };
+      if (!Number.isFinite(n) || (k && n <= k.n)) { counters.stCopy++; ack(); return; }   // ST.3: a copy
       if (!budget(m.lk != null ? m.lk : m.from, m.src)) { counters.gspDropped++; return; }
+      ack();
       ids.learn(m.src);
       const ag = Number.isInteger(m.ag) && m.ag > 0 ? Math.min(m.ag, 1 << 20) : 0;
       let own = m.m; try { if (m.m && typeof m.m === 'object') own = JSON.parse(JSON.stringify(m.m)); } catch (e) {}
@@ -345,17 +351,17 @@
       if (m.nf) return;   // ST.4: a frame pushed to catch me up stays here
       for (const p of sectionPeers()) if (p !== m.src && p !== m.from) stSend(p, e, n);
     }
-    function stResend() {   // ST.5: every copy not acked goes again, each tick, while the peer is a section link I can send to
+    function stResend() {   // ST.5: every copy not acked goes again while the peer is a section link I can send to
       if (!stPend.size) return;
       const sp = sectionPeers(), t = T();
       for (const [p, q] of Array.from(stPend)) {
         if (!sp.has(p) || (o.canSend && !o.canSend(p))) { stPend.delete(p); continue; }   // the table sync catches it up when it is a link again
-        for (const r of q.values()) { if (r.due > t) continue; r.due = t + 1; counters.stResent++; o.emit(p, frameOf(r.nf ? Object.assign({}, r.e, { nf: 1 }) : r.e)); }
+        for (const r of q.values()) { if (r.due > t) continue; r.due = t + ST_ACK_TICKS; counters.stResent++; o.emit(p, frameOf(r.nf ? Object.assign({}, r.e, { nf: 1 }) : r.e)); }
         if (!q.size) stPend.delete(p);
       }
     }
     const gidSrc = (gid) => (typeof gid === 'string' ? gid.slice(0, gid.lastIndexOf(':')) : '');
-    // stAckOut(peer, gid): a state frame came over that peer's own channel: ack it (taken or a copy, ST.5).
+    // stAckOut(peer, gid): a state frame came over that peer's own channel: ack it (ST.5).
     function stAckOut(peer, gid) { if (typeof gid !== 'string' || !gidSrc(gid) || peer == null || peer === me) return; counters.stAckOut++; o.emit(peer, { t: 'GSA', gid }); }
     // stAck(peer, gid): that peer acked a copy (over its own channel): it holds the author's frame at or past that number.
     function stAck(peer, gid) {

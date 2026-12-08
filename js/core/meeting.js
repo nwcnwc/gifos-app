@@ -2573,17 +2573,13 @@
     let beatSet = new Set();   // my beat targets at my last beat (meshNode.beatTargets): the authors that beat to me directly
     const freshSt = (id) => { const st = statusOf.get(id); if (!st) return false; const r = memberRows.get(id); if (!r) return Date.now() - stSeen(st) <= 15000; return (r.state === 'live' || r.state === 'late') && (id === myId || beatSet.has(id) || (!!meshNode && typeof meshNode.stKeeps === 'function' && meshNode.stKeeps(id))); };
     // DEBUG=on only: how often ST.6 and the old reading (a status heard within 15 s) disagree, per author, sampled each beat.
-    function stReadSample() {
-      try {
-        const D = (window.__stRead = window.__stRead || { n: 0, both: 0, stOnly: 0, oldOnly: 0, by: {} }), now = Date.now();
-        for (const [id, st] of statusOf) {
-          if (id === myId) continue;
-          const a = freshSt(id), b = now - stSeen(st) <= 15000; D.n++;
-          if (a && b) D.both++; else if (a !== b) { if (a) D.stOnly++; else D.oldOnly++; const e = D.by[id] || (D.by[id] = { stOnly: 0, oldOnly: 0, first: now, last: 0, row: '' }); if (a) e.stOnly++; else e.oldOnly++; e.last = now; const r = memberRows.get(id); e.row = r ? r.state : '-'; }
-        }
-      } catch (e) {}
+    function stReadOne(id) {
+      if (id === myId) return;
+      const D = window.__stRead, st = statusOf.get(id), now = Date.now(), a = freshSt(id), b = !!st && now - stSeen(st) <= 15000;
+      const r = memberRows.get(id), e = D.by[id] || (D.by[id] = { n: 0, stOnly: 0, oldOnly: 0, first: now, last: 0, row: '' });
+      e.n++; if (a !== b) { if (a) e.stOnly++; else e.oldOnly++; e.last = now; } e.row = r ? r.state : '-';
     }
-    const digStageEntry = (id) => { const d = digLists(); return d ? d.stage.find((e) => e.id === id) || null : null; };
+    function stReadSample() { try { window.__stRead = window.__stRead || { by: {} }; Array.from(statusOf.keys()).forEach(stReadOne); } catch (e) {} }
     // ---- rows from COORDS (no more roster arithmetic, no deacons) ----------
     // My row is a fact of my SEAT: the occupants of (pc, r, 0..C-1). The old
     // computeRows derived rows from relay-roster join order with row 0 as the

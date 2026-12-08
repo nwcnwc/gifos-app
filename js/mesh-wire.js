@@ -807,8 +807,7 @@
         delete m.lk; delete m.s4ok;
         if (direct === true && via != null) m.lk = via;
         if (via != null && m.from == null) m.from = via;
-        if (m.st && direct === true && via != null) layer.stAckOut(String(via), m.gid);   // LAW ST.5: every status copy on a channel is acked, taken or a copy
-        if (layer.seen && layer.seen(m.gid, m.lk, !!m.st)) return;   // a copy of a frame already taken: dedup BEFORE paying for a verification
+        if (layer.seen && layer.seen(m.gid, m.lk, !!m.st)) { if (m.st && m.lk != null) layer.stAckOut(String(m.lk), m.gid); return; }   // LAW ST.5: a status copy on a channel is acked (the layer acks the rest once it has judged them)   // a copy of a frame already taken: dedup BEFORE paying for a verification
         // one whose verification is in flight, by the same kind of way: a copy on a proven channel is not held back by
         // one on no channel, which the app may refuse for its channel alone (layer.js gref)
         const pk = m.gid + (m.lk != null ? '|lk' : '|');
