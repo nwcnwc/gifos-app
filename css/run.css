@@ -20,3 +20,44 @@ body.app-run #anote-full, body.app-run #ainv-link { display: block; margin: 12px
 body.app-run #ainv-link { width: 100%; box-sizing: border-box; }
 /* The folded one-row bar (js/core/view/audio.js wireAppMore): every word on the row at one size, every target 44px. */
 body.app-run #appbar[data-fold="1"] > button { font-size: 16px; }
+/* THE STAGE INSET (js/core/view/audio.js, the view kit's stageInset): the Stage picture floating over the app, never beside
+   it, so the app keeps its whole box. Square, top-right by default (clear of thumbs and the bottom bar); the viewer drags it
+   to any corner, taps it for the large size, folds it to a chip. All of it is this viewer's own drawing. */
+html body.app-run #stagefeed { position: fixed; z-index: 30; display: block; padding: 0; margin: 0; width: max(96px, min(30vmin, 260px)); height: max(96px, min(30vmin, 260px));
+  border-radius: 8px; overflow: hidden; background: #111; box-shadow: 0 4px 22px rgba(0,0,0,.55); cursor: grab; touch-action: none; transition: left .25s, top .25s, width .2s; }
+html body.app-run #stagefeed[hidden] { display: none; }
+html body.app-run.has-app #stagefeed:not([hidden]) { display: block; }   /* over the meeting page's rule that hides the Stage while an app is up */
+html body.app-run.run-stage-big #stagefeed { width: min(50vmin, 420px); height: min(50vmin, 420px); }
+html body.app-run.run-stage-dragging #stagefeed { transition: none; cursor: grabbing; }
+html body.app-run[data-inset="tr"] #stagefeed { right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(var(--appbar-h, 52px) + 8px); }
+html body.app-run[data-inset="tl"] #stagefeed { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(var(--appbar-h, 52px) + 8px); }
+html body.app-run[data-inset="br"] #stagefeed { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(var(--abar-h, 0px) + 12px); }
+html body.app-run[data-inset="bl"] #stagefeed { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(var(--abar-h, 0px) + 12px); }
+html body.app-run #stagefeed .rowtile { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
+html body.app-run #stagefeed .rowtile video { width: 100%; height: 100%; object-fit: contain; display: block; }
+html body.app-run #stagefeed .rlabel { display: none; }
+html body.app-run #stagefeed .stgnames { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+html body.app-run #stagefeed .stgname { position: absolute; box-sizing: border-box; padding: .2em .5em; background: rgba(10,10,15,.62); color: #eef;
+  font-weight: 600; font-family: system-ui, sans-serif; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body.app-run #stagefeed .stgname[hidden] { display: none; }
+html body.app-run #stagefeed .stage-acts { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 3; display: flex; gap: 6px; pointer-events: none; }
+html body.app-run #stagefeed .stage-act { pointer-events: auto; min-width: 32px; height: 32px; border: 0; border-radius: 16px; padding: 0 10px; background: rgba(0,0,0,.6); color: #fff;
+  font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
+html body.app-run #stagefeed .stage-act[hidden] { display: none; }
+html body.app-run #stagefeed .stage-leave { margin-left: auto; background: rgba(176,0,32,.9); }
+html body.app-run.run-stage-folded #stagefeed { width: auto; height: auto; background: transparent; box-shadow: none; overflow: visible; cursor: default; }
+html body.app-run.run-stage-folded #stagefeed .rowtile, html body.app-run.run-stage-folded #stagefeed .stage-act:not(#stage-min) { display: none; }
+html body.app-run.run-stage-folded #stagefeed .stage-acts { position: static; }
+html body.app-run.run-stage-folded #stagefeed #stage-min { height: 36px; padding: 0 14px; background: rgba(214,40,48,.92); }
+@media (max-width: 480px) {
+  html body.app-run #stagefeed { width: max(84px, min(32vmin, 160px)); height: max(84px, min(32vmin, 160px)); }
+  html body.app-run.run-stage-big #stagefeed { width: min(50vmin, 420px); height: min(50vmin, 420px); }
+}
+/* the camera button: how you appear on the Stage */
+body.app-run #abar #acam[hidden] { display: none; }
+body.app-run #abar #acam.on { background: var(--c-white, #fff); color: var(--c-ink, #111); }
+body.app-run #camchooser { position: fixed; z-index: 45; left: 0; top: 0; display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: calc(100vw - 16px);
+  padding: 8px; background: var(--c-white, #fff); color: var(--c-ink, #111); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.28); }
+body.app-run #camchooser[hidden] { display: none !important; }
+body.app-run #camchooser button { min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 1px solid #ccc; background: #fff; color: #111; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+body.app-run #camchooser button[aria-checked="true"] { background: #111; color: #fff; }

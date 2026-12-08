@@ -2,12 +2,17 @@
  * GifOS Core: part "view" for run.html, the app runtime. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
  * run.html runs apps: an app on its own (#id=), an app room (a link with a code) and an app-first meeting (#app=.. and its room).
- * Its meeting view is audio only: who is here, your mic, Leave, and "Full meeting" (the same meeting on meet.html, with
- * video, the Stage and everything else). No tiles, no Stage, no broadcast. The meeting itself is the same signed core and
+ * Its meeting view is the app, the voices and the Stage: who is here, your mic, your camera (it shows on the Stage only),
+ * Leave, "Full meeting" (the same meeting on meet.html, with the Rows and everything else), and the Stage picture as a
+ * floating inset over the app (the view kit's stageInset, the embed's inset), for a game streamer and their audience. No
+ * Row or Stadium pictures, no broadcast. This page is the app surface (GifOS.viewSurface 'app'): the core keeps a camera
+ * here on the Stage only. The meeting itself is the same signed core and
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
  *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the media plane wires itself (micBtn: micTap), so mute is the plane's own;
+ *   - so is the camera button (camBtn: the plane's camera choice; the core steps the person onto the Stage at the pick);
+ *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
  *   - the app pane is the app runtime's (GifOS.runtime on #appmount) with its bar: name, Invite, Save, Help, Steal,
  *     abilities, Talk, Stop/Hide/Lead and full screen.
@@ -17,13 +22,14 @@
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
+  GifOS.viewSurface = { name: 'app', page: 'run.html' };   // the app surface: the core keeps a camera on the Stage only here
   var K = GifOS.viewKit;
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
-    var micBtn = $('mic'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
-    var H = K.host(L, { elements: { micBtn: micBtn } });
+    var micBtn = $('mic'), camBtn = $('acam'), stagefeedEl = $('stagefeed'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
+    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn, stagefeedEl: stagefeedEl } });
     var C = H.C, M = H.M, fn = H.fn;
     var body = document.body;
     var T = function (k, d) { try { return C.uiText(k, d); } catch (e) { return d; } };
@@ -114,7 +120,83 @@
       micBtn.title = muted ? 'You are muted — tap to speak' : 'Your mic is on — tap to mute';
       $('mic-word').textContent = w;
       paintWho();
+      paintStage();
     });
+
+    // ---- the Stage: its picture floats over the app, and the camera lives there ------------------------------------
+    // Everything drawn here reads the core (model.stage, myStatus, the plane's facePaint): who is on the Stage, may I step up,
+    // am I on it, is my camera on, how blurred this viewer sees it. Moving, folding, enlarging the inset, its full screen and
+    // its float are this viewer's own drawing: what the seat receives, decodes for others and forwards never changes.
+    var SG = function () { try { return C.model.stage; } catch (e) { return null; } };
+    function stageOn() { var g = SG(); try { return !!(g && g.ids().length); } catch (e) { return false; } }
+    function stageMine() { var g = SG(); try { return !!(g && g.onNow()); } catch (e) { return false; } }
+    function stageMay() { var g = SG(); try { return !!(g && g.mayStep()); } catch (e) { return false; } }
+    function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
+    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
+    function stageLevel() { var p = stageLevel.el || (stageLevel.el = document.createElement('i')); return facePaint(p, { pic: 'strip' }, 'pic'); }
+    var inset = K.stageInset({
+      el: stagefeedEl, minBtn: $('stage-min'), key: 'gifos.run.inset', corner: 'tr', sizes: true,
+      active: stageOn,
+      cls: { folded: 'run-stage-folded', dragging: 'run-stage-dragging', big: 'run-stage-big' },
+      words: { chip: T('stageChip', 'Stage'), unfold: T('stageShow', 'Show the Stage'), fold: T('stageFold', 'Minimize the Stage') },
+    });
+    var flt = K.stageFloat(M, {
+      id: 'stage-lens', source: stageVideo,
+      level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
+      live: function () { return stageOn() && !!stageVideo(); },
+    });
+    function paintStage() {
+      var on = stageOn(), mine = stageMine(), st = me();
+      if (stagefeedEl.hidden === on) stagefeedEl.hidden = !on;
+      body.classList.toggle('stage-on', on);
+      inset.place();
+      var v = stageVideo();
+      if (v) facePaint(v, { pic: 'strip' });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
+      // the chip says when it is my own camera that is live on the Stage
+      var mb = $('stage-min');
+      if (mb && inset.state().min) { var cw = mine && !st.camOff ? T('stageChipLive', 'On Stage · camera on') : T('stageChip', 'Stage'); if (mb.textContent !== cw) mb.textContent = cw; }
+      $('stage-leave').hidden = !mine;
+      var fb = $('stage-full'); if (fb) fb.hidden = !v;
+      try { K.stageNames(C, M); } catch (e) {}
+      // the camera button: shown to a person who may take the Stage (or is on it); the core decides who may
+      var camOn = !st.camOff, show = !!(C.ROOM && C.ROOM.kind !== 'app') && (mine || stageMay());
+      camBtn.hidden = !show;
+      camBtn.classList.toggle('on', camOn); camBtn.classList.toggle('off', !camOn);
+      camBtn.setAttribute('aria-pressed', camOn ? 'true' : 'false');
+      var cwd = camOn ? T('camOffWord', 'Camera off') : T('camOnWord', 'Camera');
+      if ($('acam-word').textContent !== cwd) $('acam-word').textContent = cwd;
+      camBtn.title = camOn ? T('camOffTip', 'Turn your camera off') : T('camOnTipStage', 'Turn on your camera: it shows on the Stage');
+      try { K.clearButtons(C, $('abar'), '', $('afull')); } catch (e) {}
+      flt.aim();
+    }
+    fn('paintStage', paintStage);
+    // the plane's camera choice: each pick is the person's own. With the camera off, the core first steps the person onto
+    // the Stage (act.stageCam) or says why not, and the camera stays off.
+    K.camChooser(M, $('camchooser'), {
+      keep: '#camchooser, #acam', after: paintStage,
+      pick: function () { return !me().camOff || C.act.stageCam(); },
+    });
+    $('stage-leave').onclick = function (e) { e.stopPropagation(); C.act.stepDown(); paintStage(); };
+    $('stage-full').onclick = function (e) {
+      e.stopPropagation();
+      if (K.fullscreen.on()) { K.fullscreen.leaveStage(stageVideo); return; }
+      K.fullscreen.enterStage(stageVideo, stageLevel() === 0);
+    };
+    // THE FLOAT: hiding this tab floats the Stage picture with no tap (the core's handler for the browser's own
+    // enter-picture-in-picture action calls these). A picture this viewer sees blurred floats only through the lens.
+    var pipTrace = (root.__pipTrace = root.__pipTrace || []);
+    fn('pipNote', function (k, x) { var e = Object.assign({ t: Date.now(), k: k, vis: document.visibilityState }, x || {}); pipTrace.push(e); if (pipTrace.length > 200) pipTrace.shift(); });
+    fn('awayFull', function () {});
+    fn('enterPip', function (manual, byBrowser) {
+      if (!(manual || byBrowser)) return;   // a hide alone never asks from the visibility handler (the browser's action does)
+      if (!stageOn() || !stageVideo()) return;
+      flt.open();
+    });
+    root.__gifosRunStage = function () {   // test read (the page's own state only)
+      var v = stageVideo();
+      return { on: stageOn(), mine: stageMine(), may: stageMay(), inset: inset.state(), video: !!v, playing: !!(v && v.readyState >= 2 && !v.paused),
+        level: v ? stageLevel() : null, cls: v ? v.className : '', camBtn: !camBtn.hidden, float: flt.read() };
+    };
 
     // ---- the status line --------------------------------------------------------------------------------------------
     fn('paintStatusLine', function (s) {
@@ -685,6 +767,13 @@
       if (v !== abarH) { abarH = v; document.documentElement.style.setProperty('--abar-h', v); }
     }
     try { new ResizeObserver(paintAbarH).observe($('abar')); } catch (e) { root.addEventListener('resize', paintAbarH); }
+    // the Stage inset's top corners sit under the app's bar (--appbar-h)
+    var appbarH = '';
+    function paintAppbarH() {
+      var ab = $('appbar'), h = ab && ab.offsetHeight ? ab.getBoundingClientRect().bottom : 0, v = Math.round(h) + 'px';
+      if (v !== appbarH) { appbarH = v; document.documentElement.style.setProperty('--appbar-h', v); }
+    }
+    try { new ResizeObserver(paintAppbarH).observe($('appbar')); } catch (e) { root.addEventListener('resize', paintAppbarH); }
     $('afull').onclick = function (e) { e.preventDefault(); location.href = fullHref(); };
     $('anote-full').onclick = function (e) { e.preventDefault(); location.href = fullHref(); };
     $('anote-close').onclick = function () { $('anote').style.display = 'none'; };
@@ -700,7 +789,8 @@
         paintBar(); paintWho();
         try { names.paintControls(); } catch (e) {}
         try { names.applyRoomHelp(); } catch (e) {}
-        setInterval(appWaitTick, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat
+        setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
+        paintStage(); paintAppbarH();
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };
