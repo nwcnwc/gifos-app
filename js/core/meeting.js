@@ -28698,6 +28698,11 @@
         // the pipe's gossip (the vouch) waits on that mix's announce; with the plane off a pipe carried nothing at all.
         if (pipePeers().length) return true;
         if (BROADCAST) return false;
+        // A SEAT BELOW SECTION 1 ALWAYS HAS THE MEETING ABOVE IT. Its section hangs under an owner's cell, so the room goes on
+        // past its row whatever its view names: a seat placed into a row whose head and mates left (a stale placement, before
+        // the room rules them gone) names nobody outside its row, and read that way it folded nothing, so the room's sound its
+        // uplink brought ('sdn') was claimed and never played.
+        if (c.pc !== 0) return true;
         // SUB.4 at every seat of a joined room, not only at a pipe's end: my room fold counts the people of the other rooms (far,
         // per door), so the meeting goes on past my row although none of it is in my occ. A one-row room's non-end seat read its
         // room as just its row: no Stadium plane, no claim of its head's 'sdm', deaf and blind to the whole far room (pk42 B2).
