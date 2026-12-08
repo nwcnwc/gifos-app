@@ -48,7 +48,16 @@
   const VENDOR_URL = OWN_SRC ? new URL('vendor/nacl-fast.js', OWN_SRC).href : 'js/vendor/nacl-fast.js';
 
   const ED_PKCS8 = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
-  const subtle = () => root.crypto && root.crypto.subtle;
+  // WebCrypto's methods are taken ONCE, as this file loads: a script that later replaces crypto.subtle.importKey (or
+  // anything on it) never sees a seed going in or a key coming out.
+  const SUBTLE = (() => {
+    const s = root.crypto && root.crypto.subtle;
+    if (!s) return null;
+    const o = {};
+    for (const k of ['importKey', 'exportKey', 'sign', 'verify', 'generateKey', 'digest', 'deriveKey', 'deriveBits', 'encrypt', 'decrypt']) if (typeof s[k] === 'function') o[k] = s[k].bind(s);
+    return Object.freeze(o);
+  })();
+  const subtle = () => SUBTLE;
 
   // ---- the js engine: load the vendored tweetnacl exactly once ---------------
   let naclP = null;
@@ -109,8 +118,12 @@
     if ((await engine()) === 'native') {
       const pkcs8 = new Uint8Array(ED_PKCS8.length + 32);
       pkcs8.set(ED_PKCS8, 0); pkcs8.set(seed, ED_PKCS8.length);
-      const priv = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', true, ['sign']);
-      const jwk = await subtle().exportKey('jwk', priv);
+      // The public half is read once from an extractable import; the key handed out is a second, NON-extractable import
+      // of the same seed, so no script that gets hold of it can read the private bytes back (the seed is the portable
+      // identity, the key object is only a signer).
+      const tmp = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', true, ['sign']);
+      const jwk = await subtle().exportKey('jwk', tmp);
+      const priv = await subtle().importKey('pkcs8', pkcs8, 'Ed25519', false, ['sign']);
       return { priv, pubRaw: jwkXtoRaw(jwk.x) };
     }
     const nacl = await loadNacl();
@@ -119,8 +132,8 @@
   }
 
   // ---- a key that can sign and can NEVER be read -----------------------------
-  // For MONEY (docs/payments.md). keysFromSeed() mints extractable keys on
-  // purpose: an identity must be portable, exportable, restorable. A payment
+  // For MONEY (docs/payments.md). keysFromSeed() keys are portable through
+  // their SEED (the key object itself is not extractable). A payment
   // key is the opposite — it must be impossible to exfiltrate, so an XSS in
   // the OS page becomes a bounded signing oracle instead of permanent theft.
   //
@@ -165,5 +178,8 @@
     } catch (e) { return false; }
   }
 
-  GifOS.ed = { engine, keysFromSeed, generateSealed, sign, verify };
+  // Frozen and fixed on GifOS: the rights layer signs through it, so no later script may wrap keysFromSeed or sign to
+  // read a seed or borrow a key. (A second load keeps the first.)
+  const ED = Object.freeze({ engine, keysFromSeed, generateSealed, sign, verify, subtle: SUBTLE });
+  try { Object.defineProperty(GifOS, 'ed', { value: ED, writable: false, configurable: false, enumerable: true }); } catch (e) {}
 })(typeof window !== 'undefined' ? window : globalThis);

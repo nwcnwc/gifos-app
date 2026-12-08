@@ -330,6 +330,9 @@
   // careProofMessage(text): what a care seat's pass key signs to show a far seat its staff identity on one link (text:
   // that link's own signed proof statement, so the signature names this link and nothing else).
   const careProofMessage = (text) => 'gifos-care-staff\x00' + String(text);
+  // careAuditMessage(h, what): what a care pass key signs in its audit log: one entry (h: the entry's SHA-256 hex), or
+  // with what === 'export' the export as a whole (h: the SHA-256 hex of the export body).
+  const careAuditMessage = (h, what) => (what === 'export' ? 'gifos-care-audit-export-v1\x00' : 'gifos-care-audit-v1\x00') + String(h);
   // careMay(role, act) -> may a holder of this role do act (record | export | lookIn | auditExport)? role null: no care
   // rule applies (true). An unknown act is refused under any role.
   function careMay(role, act) {
@@ -1366,7 +1369,7 @@
     ACL_FLAGS, ACL_SCOPE, aclAdd, aclJoin, aclLimit, aclHas, aclView, aclFromSay,
     TIERS, TIER_IDS, PERIODS, NEGOTIATED, ADDONS, usd, covers, upgradeOk, upgradeCharge, APP_TIERS, tiersSoldIn, tiersListed, GRANT_APPS, GRANT_LABELS, grantLabels, FREE, TEXT, PEOPLE_LIMIT, LICENSE_KIND, SELLER, KEY_RE, edKeyOk, edKeyWeak, edSigWeak, edVerify, SUB_ID_RE, ASK_WINDOW_S,
     FREE_PLAN, FREE_LIMIT, PLANS, PLAN_IDS, PRODUCT_IDS, presetOf, isPlan, isPaid,
-    checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh,
+    checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh, careAuditMessage,
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
     TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,

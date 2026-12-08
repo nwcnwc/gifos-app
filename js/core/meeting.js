@@ -12960,7 +12960,7 @@
     // signature valid over the exact minted string (sp). The relay's adm
     // stamp is gone, and K never leaves this device (the old scheme put K
     // itself in the socket URL).
-    let admKeys = null;              // { priv, pub, pubB64, verifier } — set on sign-in / load
+    let admKeys = null;              // the room admin key { priv, pub, pubB64, verifier } (sign-in / load), or the captor's { pubB64, order } (no key)
     // HOST PRESENCE IS A FACT OF THE ROOM'S OWN MEMBER LIST. A host claims its role on its own name in the room's fold (the
     // mesh names a claimant first at every room size and across joined rooms) and its signed statement rides beside that
     // name. This page checks the statement once (the host key signed it for this room and for that member, HOST_PROOF_MS
@@ -13257,7 +13257,9 @@
       if (!admKeys) return null;
       // `by` is signed: the admin claims their own peer id inside the proof,
       // so presence tracking can't be spoofed by whoever re-gossips it.
-      const sp = JSON.stringify(Object.assign({ act, ts: Date.now(), room: roomKey(), by: myId }, extra || {}));
+      const o = Object.assign({ act, ts: Date.now(), room: roomKey(), by: myId }, extra || {});
+      if (admKeys.order) { const w = await admKeys.order(o); return { sp: w.sp, sig: w.sig, pub: admKeys.pubB64 }; }   // the captor: the rights layer signs the order, the key stays there
+      const sp = JSON.stringify(o);
       return { sp, sig: await net.edSign(admKeys.priv, sp), pub: admKeys.pubB64 };
     }
     async function admVerify(w, act, maxAge) { // -> parsed signed payload, or null

@@ -47,6 +47,9 @@
   const GifOS = (root.GifOS = root.GifOS || {});
   const TM = GifOS.timings || require('./timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
   const SUB = GifOS.sub;
+  // WebCrypto as gifos-ed.js took it at load (a later script cannot wrap it to read a seed); the live one where that file
+  // is not loaded.
+  const SUBTLE = () => (GifOS.ed && GifOS.ed.subtle) || crypto.subtle;
   // THE VIEW PORT. This file is the subscription's LOGIC and has no screen: no document, no element, no alert. Where
   // a decision needs a person to see or answer something it asks the view the page registered (js/core/view/subs.js:
   // attachView({ canChoose, askMove, overflowNote, away, changed, download, broadcast })). With no view attached (a
@@ -633,10 +636,26 @@
     try { if (lic.buyerKey !== (await myKey()).pub) return null; } catch (e) { return null; }
     return lic;
   }
-  // My library (js/gifos-library.js) signs its requests with this: the first credential held here whose signed line
-  // items carry storage, WHATEVER KIND it is (the Rights wall: a subscription or a pass), the plan in use first. It hands
-  // over that credential's signed document (the current one, or the last after it ended: the keep window), signs with its
-  // key, and opens the library with the key derived from its seed. null: no credential here carries storage.
+  // My library (js/gifos-library.js) reaches the files service through this: the first credential held here whose signed
+  // line items carry storage, WHATEVER KIND it is (the Rights wall: a subscription or a pass), the plan in use first. The
+  // library gets a capability, never the credential: {storage: true, libraryKey (non-extractable AES key from the
+  // credential's seed), send(method, path, bytes, contentType) -> Response} to this site's files service only. send makes the request itself, with
+  // the credential's signed document and its key over proofMessage('files\0<method>\0<path>\0<body sha256>', nonce): its
+  // one message. The document (the license or pass) goes to the files service only. null: nothing here carries storage.
+  const FILES_METHODS = ['GET', 'PUT', 'POST', 'PATCH', 'DELETE'];
+  // The files service the document may go to: this site's (GifOS.env.files). A local test stack (localhost, or no page)
+  // with no page location may point elsewhere (gifos_files / GIFOS_FILES_URL); a page on the real site never can.
+  function filesBase() {
+    const host = (root.location && root.location.hostname) || '';
+    const local = !root.location || /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(host);
+    let o = null;
+    if (local) { try { o = safeStore().getItem('gifos_files'); } catch (e) { o = null; } o = o || root.GIFOS_FILES_URL || null; }
+    return String(o || siteEnv().files || '').replace(/\/$/, '');
+  }
+  // fetch as it was when this file loaded (a later wrapper never sees the document go out); the live one before that.
+  const FETCH0 = typeof root.fetch === 'function' ? root.fetch.bind(root) : null;
+  const sendFetch = (u, o) => (FETCH0 || fetch)(u, o);
+  const FILES_PATH_RE = /^\/v1\/[A-Za-z0-9._~%\/-]*$/;
   async function librarySigner() {
     const cur = await credential().catch(() => null), first = cur ? cur.subId : null;
     const list = (await heldCreds(null).catch(() => [])).slice().sort((a, b) => (b.id === first) - (a.id === first));
@@ -645,7 +664,23 @@
       const doc = g && g.storage ? c.doc() : null;
       if (!doc) continue;
       const k = await keyOfSeed(c.seed);
-      return { grants: g, license: doc, sign: async (text) => b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))), libraryKey: await libraryKey(c.seeds[0], c.id) };
+      const te = new TextEncoder();
+      const docB64 = b64(te.encode(JSON.stringify(doc)));
+      const send = async (method, p, body, contentType) => {
+        if (FILES_METHODS.indexOf(method) < 0 || typeof p !== 'string' || !FILES_PATH_RE.test(p) || p.indexOf('..') >= 0) throw new Error('not a files request');
+        const base = filesBase();
+        if (!base) throw new Error('My library is not offered on this site');
+        const bytes = body == null ? new Uint8Array(0) : body instanceof Uint8Array ? body : te.encode(String(body));
+        const at = nowS();
+        const nonce = at + '.' + b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const bodyHex = Array.from(new Uint8Array(await SUBTLE().digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+        const ctx = 'files\x00' + method + '\x00' + p + '\x00' + bodyHex;
+        const sig = b64(await GifOS.ed.sign(k.priv, te.encode(SUB.proofMessage(ctx, nonce))));
+        const headers = { 'X-Gifos-License': docB64, 'X-Gifos-Nonce': nonce, 'X-Gifos-Sig': sig };
+        if (contentType) headers['Content-Type'] = String(contentType);
+        return sendFetch(base + p, { method, headers, body: method === 'GET' ? undefined : bytes });
+      };
+      return Object.freeze({ storage: true, libraryKey: await libraryKey(c.seeds[0], c.id), send });
     }
     return null;
   }
@@ -656,8 +691,8 @@
   function libraryKey(seed, id) {
     if (libKeyMemo.k !== seed + '|' + id) {
       libKeyMemo = { k: seed + '|' + id, p: (async () => {
-        const ikm = await crypto.subtle.importKey('raw', fromB64(seed), 'HKDF', false, ['deriveKey']);
-        return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + id) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        const ikm = await SUBTLE().importKey('raw', fromB64(seed), 'HKDF', false, ['deriveKey']);
+        return SUBTLE().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-library'), info: new TextEncoder().encode('gifos-library-v1\x00' + id) }, ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       })() };
     }
     return libKeyMemo.p;
@@ -783,13 +818,19 @@
   // this app already has (a plan change keeps its key), else a purchase
   // started earlier and not yet confirmed, else a new one.
   const STORE_PENDING = 'gifos-store-pending';
+  // storeClaim(priv) -> claim(action, id, at): the key's signature on one store claim (askMessage('store-sub' | 'store-pass',
+  // the store's purchase id, at)) for the store rail; it signs nothing else.
+  const storeClaim = (priv) => async (action, id, at) => {
+    if ((action !== 'store-sub' && action !== 'store-pass') || typeof id !== 'string' || !id || !SUB.askFresh(at, nowS())) throw new Error('not a store claim');
+    return b64(await GifOS.ed.sign(priv, new TextEncoder().encode(SUB.askMessage(action, id, at))));
+  };
   async function storeKey(fresh) {
     const cur = activeCred();
     const held = readJson(STORE_PENDING);
     let seedB64 = !fresh && cur ? cur.seed : held && typeof held.seed === 'string' ? held.seed : null;
     if (!seedB64) { const seed = new Uint8Array(32); crypto.getRandomValues(seed); seedB64 = b64(seed); writeJson(STORE_PENDING, { seed: seedB64 }); }
     const k = await GifOS.ed.keysFromSeed(fromB64(seedB64));
-    return { seed: seedB64, buyerKey: b64(k.pubRaw), sign: async (text) => b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))) };
+    return { seed: seedB64, buyerKey: b64(k.pubRaw), claim: storeClaim(k.priv) };
   }
   async function keepStoreSub(k, r) {
     // The store confirmed the purchase: its own record (the seed now lives there, so the scratch seed can go).
@@ -812,7 +853,7 @@
       const old = mine.find((p) => p.what === 'sub' && p.token);
       if (old) replace = { token: old.token, mode: (SUB.TIERS[tier].vouches || 0) >= (SUB.TIERS[cur.tier].vouches || 0) ? 'upgrade' : 'downgrade' };
     }
-    const r = await rail.pay({ what: 'sub', tier, period, buyerKey: k.buyerKey, sign: k.sign, replace });
+    const r = await rail.pay({ what: 'sub', tier, period, buyerKey: k.buyerKey, claim: k.claim, replace });
     if (r.state === 'done' && r.subId) return keepStoreSub(k, r);
     if (r.state === 'pending') { say(tx('store.pending', rail.TEXT.notConfirmed)); return { status: 'APPROVAL_PENDING' }; }
     return readState();
@@ -830,7 +871,7 @@
   async function passRequest() {
     const w = await ensureWallet();
     const k = await walletKey(w);
-    return { what: 'pass', buyerKey: k.pub, held: w.passes, sign: async (text) => b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))) };
+    return { what: 'pass', buyerKey: k.pub, held: w.passes, claim: storeClaim(k.priv) };
   }
   async function buyPassInApp(say) {
     const rail = RAIL();
@@ -851,7 +892,7 @@
     if (!rail) return [];
     let subKey = null;
     const got = await rail.restore({
-      sub: async () => { subKey = await storeKey(false); return { buyerKey: subKey.buyerKey, sign: subKey.sign }; },
+      sub: async () => { subKey = await storeKey(false); return { buyerKey: subKey.buyerKey, claim: subKey.claim }; },
       pass: async () => passRequest(),
     });
     for (const r of got) {
@@ -1540,13 +1581,29 @@
     const k = via === 'pass' ? await walletKey(await wallet()) : await myKey(), sp = JSON.stringify(Object.assign({ act: 'capture', ts: Date.now(), room }, peer ? { peer: String(peer) } : {}));
     return { tk, w: { sp, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(sp))), pub: k.pub } };
   }
-  // The keys that sign as the captor: the pass key when ck (the room's captor
-  // key) is this browser's pass key, else the subscription's.
+  // The captor's signer: the pass key when ck (the room's captor key) is this browser's pass key, else the
+  // subscription's. Never the key itself: {pubB64, order(o)}, where order signs ONLY a room order, the JSON object
+  // {act, ts, room, by, ...} the room checks (act a lower-case order word, never 'capture'). That key also signs
+  // the payment service's asks (askMessage: tagged text, never JSON), so an order can never stand in for one.
+  const ORDER_ACT_RE = /^[a-z]{2,16}$/;
   async function captureKeys(ck) {
-    const w = ck ? await wallet().catch(() => null) : null;
-    const pk = w ? await walletKey(w) : null;
-    const k = pk && pk.pub === ck ? pk : await myKey();
-    return { priv: k.priv, pubB64: k.pub };
+    if (typeof ck !== 'string' || !ck) return null;
+    const w = await wallet().catch(() => null);
+    const pk = w ? await walletKey(w).catch(() => null) : null;
+    const k = pk && pk.pub === ck ? pk : await myKey().catch(() => null);
+    if (!k || k.pub !== ck) return null;   // not a key held here: nothing (and no word on what is held)
+    const order = async (o) => {
+      // Serialized ONCE, then the bytes that will be signed are read back and checked (a toJSON or a getter cannot
+      // show one object to the check and sign another).
+      let sp, p;
+      try { sp = JSON.stringify(o); p = JSON.parse(sp); } catch (e) { throw new Error('not a room order'); }
+      if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('not a room order');
+      if (typeof p.act !== 'string' || !ORDER_ACT_RE.test(p.act) || p.act === 'capture') throw new Error('not a room order');
+      if (typeof p.room !== 'string' || !p.room || (p.by != null && typeof p.by !== 'string') || !Number.isFinite(p.ts)) throw new Error('not a room order');
+      if (Math.abs(Date.now() - p.ts) > SUB.ASK_WINDOW_S * 1000) throw new Error('not a room order');   // signed now, never ahead
+      return Object.freeze({ sp, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(sp))) });
+    };
+    return Object.freeze({ pubB64: k.pub, order });
   }
   async function credentialsNow() {
     const n = nowS();
@@ -1687,12 +1744,14 @@
     const raw = best.w.passes.find((p) => { const x = passOf(p); return !!x && x.id === best.o.id; });
     return Object.assign({}, best.c, { pid: best.o.id, key: best.o.buyerKey, seed: best.w.seed, pass: raw ? { passJson: raw.passJson, sig: raw.sig } : null });
   }
-  // careSign(text) -> base64 Ed25519 signature by the care pass's own key (the audit log's signer), or null.
-  async function careSign(text) {
+  // careSign(h, what) -> the audit log's signature: the care pass's own key over SUB.careAuditMessage(h, what) (one entry,
+  // or what 'export' the export; h a SHA-256 hex), or null. It signs nothing else.
+  async function careSign(h, what) {
+    if (typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(h)) throw new Error('not an audit entry digest');
     const st = await careStaff();
     if (!st) return null;
     const k = await GifOS.ed.keysFromSeed(fromB64(st.seed));
-    return { sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text))), key: st.key, pid: st.pid };
+    return { sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.careAuditMessage(h, what === 'export' ? 'export' : 'entry')))), key: st.key, pid: st.pid };
   }
   // careProof(room, text) -> {tk, ps}: this device's meeting right for the room (it names the staff member, signed by the
   // organization's key) and the pass key's signature over text (the link's own proof statement), or null.
@@ -1722,7 +1781,7 @@
   // careRef(pid) -> an opaque name of one care credential (a hash of its id).
   async function careRef(pid) {
     if (!pid) return null;
-    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
+    const d = new Uint8Array(await SUBTLE().digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
     return 'c' + Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
   }
   function careWipe(pid) {
@@ -1804,34 +1863,59 @@
   // hostbot-hosted fails if this part names a kind of credential).
   const botGrant = (grants) => { const g = SUB.grantsOk(grants); return g ? g.agentHost | 0 : 0; };
   const botMeets = new Map();   // credential id -> {id, room, c, tag, ticket, exp, gen, timer, joining}
-  // handle(c, id?) -> the OS layer's handle of one credential (id: its own id as its ticket names it).
+  // handle(c, id?) -> the OS layer's handle of one credential (id: its own id as its ticket names it). The handle carries
+  // no id, key or document, and signs only its own two messages:
+  //   ref            an opaque name for this credential on this device (what kept jobs are filed under)
+  //   agentHost      how many bots its line items allow
+  //   order(boxes)   the pool boxes in this credential's order (SHA-256(id \0 box id) ascending, as the box checks)
+  //   summonProof(box, summonId, at, H)  its ticket key over proofMessage('hostbot:<box>', 'summon:<id>:<at>:<H>')
+  //   ask(op, job, at)                   the signed fields of a results request: {buyerKey, at, sig}, sig over
+  //                                      askMessage('hostbot-results:<op>:<job>', buyerKey, at), op list|get|delete
+  //   wrap(bytes) / unwrap(bytes)        AES-GCM under its device key, AAD bound to the hosted-bot result wrap only
+  const HB_B64U22 = /^[A-Za-z0-9_-]{22}$/, HB_BOX_RE = /^[A-Za-z0-9_-]{1,40}$/;
+  // ref: keyed by the credential's first device seed (a secret of this device), so nobody who saw its id elsewhere can
+  // link the two.
+  async function credRef(id, seed) {
+    const k = await SUBTLE().importKey('raw', fromB64(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const h = new Uint8Array(await SUBTLE().sign('HMAC', k, new TextEncoder().encode('gifos-cred-ref\x00' + id)));
+    return b64(h).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 22);
+  }
   async function credHandle(c, id) {
     const k = await keyOfSeed(c.seed);
     const A = GifOS.atRest;
     const te = new TextEncoder();
+    const wire = id || c.id;
     const devKey = (seed) => A.deviceKey(fromB64(seed), c.ctx);
-    return {
-      key: id || c.id, buyerKey: k.pub, agentHost: botGrant(c.grants),
-      sign: async (text) => b64(await GifOS.ed.sign(k.priv, te.encode(text))),
-      // ask(action, at) -> the signed fields of a results request to a pool box for this credential (the box reads them
-      // as its contract says; the caller sends them as they are).
-      ask: async (action, at) => ({ cred: id || c.id, buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, te.encode(SUB.askMessage(action, id || c.id, at)))) }),
-      // wrap(bytes, bind) -> iv | AES-GCM under this credential's device key (the key its sealed files use), AAD bound to `bind`
-      wrap: async (bytes, bind) => {
+    const AD = te.encode(WRAP_AD + 'hostbot');
+    const hex = (u) => Array.from(u, (x) => x.toString(16).padStart(2, '0')).join('');
+    return Object.freeze({
+      ref: await credRef(wire, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),
+      order: async (boxes) => {
+        const xs = await Promise.all((boxes || []).map(async (bx) => ({ bx, h: hex(new Uint8Array(await SUBTLE().digest('SHA-256', te.encode(String(wire) + '\0' + bx.id)))) })));
+        return xs.sort((x, y) => (x.h < y.h ? -1 : x.h > y.h ? 1 : 0)).map((x) => x.bx);
+      },
+      summonProof: async (box, sid, at, H) => {
+        if (typeof box !== 'string' || !HB_BOX_RE.test(box) || typeof sid !== 'string' || !HB_B64U22.test(sid) || !SUB.askFresh(at, nowS()) || typeof H !== 'string' || !HB_B64U22.test(H)) throw new Error('not a summon');
+        return b64(await GifOS.ed.sign(k.priv, te.encode(SUB.proofMessage('hostbot:' + box, 'summon:' + sid + ':' + at + ':' + H))));
+      },
+      ask: async (op, job, at) => {
+        if (['list', 'get', 'delete'].indexOf(op) < 0 || !SUB.askFresh(at, nowS()) || (op === 'list' ? job : (typeof job !== 'string' || !HB_B64U22.test(job)))) throw new Error('not a results ask');
+        return Object.freeze({ buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, te.encode(SUB.askMessage('hostbot-results:' + op + ':' + (op === 'list' ? '' : job), k.pub, at)))) });
+      },
+      wrap: async (bytes) => {
         const dk = await devKey(c.seeds[0]);
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(WRAP_AD + String(bind || '')) }, dk.key, bytes));
+        const ct = new Uint8Array(await SUBTLE().encrypt({ name: 'AES-GCM', iv, additionalData: AD }, dk.key, bytes));
         const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
       },
-      // unwrap(bytes, bind) -> the clear bytes, under any key this credential ever held here (a re-keyed credential keeps
-      // its old results readable), or null.
-      unwrap: async (u8, bind) => {
+      // under any key this credential ever held here (a re-keyed credential keeps its old results readable), or null
+      unwrap: async (u8) => {
         for (const seed of c.seeds) {
-          try { const dk = await devKey(seed); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12), additionalData: te.encode(WRAP_AD + String(bind || '')) }, dk.key, u8.slice(12))); } catch (e) {}
+          try { const dk = await devKey(seed); return new Uint8Array(await SUBTLE().decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12), additionalData: AD }, dk.key, u8.slice(12))); } catch (e) {}
         }
         return null;
       },
-    };
+    });
   }
   // botCreds() -> a handle per held credential carrying agentHost (results are fetched with these, in a meeting or not).
   async function botCreds() {
@@ -1903,16 +1987,20 @@
   // use, then the pass key). A well-signed pass or the current license that carries `recoveryKey` (an organization's
   // public recovery key, SUB.recoveryKeyOk) makes sealing required here and adds that key to every file. A pass counts
   // after it ends too: a care device keeps sealing.
+  const ATREST_REC_RE = /^gifos-atrest-v1\x00[0-9a-f]{64}\x00\d{1,12}\x00[0-9a-f]{64}$/;
   async function atRestKeys() {
     const A = GifOS.atRest;
     if (!A) return null;
     const out = { keys: [], signer: null, recovery: [] };
     const seen = new Set();
     const addKey = async (seed, ctx) => { if (!seed || seen.has(seed)) return; seen.add(seed); out.keys.push(await A.deviceKey(fromB64(seed), ctx)); };
+    let best = 0;   // which credential signs is chosen here; the ring shows only whether an organization's key is in it
     const signWith = async (seed, by, rank) => {
-      if (out.signer && out.signer.rank >= rank) return;
+      if (out.signer && best >= rank) return;
+      best = rank;
       const k = await GifOS.ed.keysFromSeed(fromB64(seed));
-      out.signer = { pub: k.pubRaw, sign: (m) => GifOS.ed.sign(k.priv, m), by, rank };
+      // signs one sealed-file record only ('gifos-atrest-v1' \0 header hash \0 n \0 chain); `by` names no credential kind
+      out.signer = { pub: k.pubRaw, sign: (m) => { if (!ATREST_REC_RE.test(m instanceof Uint8Array ? new TextDecoder().decode(m) : '')) return Promise.reject(new Error('not a sealed-file record')); return GifOS.ed.sign(k.priv, m); }, by: 'rights', rank: rank >= 4 ? 4 : 3 };
     };
     const subs = readLedger().subs;
     for (const id of Object.keys(subs)) {
@@ -2049,7 +2137,9 @@
       staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ref: await careRef(st.pid) }); },
       // exportPass() -> the care pass as the organization signed it, for the organization's own audit export (js/care-audit.js).
       exportPass: async () => { const st = await careStaff(); return st && st.pass ? Object.freeze(Object.assign({}, st.pass)) : null; },
-      sign: async (text) => { const s = await careSign(text); return s ? Object.freeze({ sig: s.sig, key: s.key }) : null; },
+      // sign(h) / signExport(h): the audit signature on one entry digest / on the export's digest (careSign); nothing else
+      sign: async (h) => { const s = await careSign(h, 'entry'); return s ? Object.freeze({ sig: s.sig, key: s.key }) : null; },
+      signExport: async (h) => { const s = await careSign(h, 'export'); return s ? Object.freeze({ sig: s.sig, key: s.key }) : null; },
       proof: careProof, check: careCheck,
       // wipe() -> how many wallets left: every wallet on this device holding a care pass, with its key.
       wipe: () => careWipe(null),
