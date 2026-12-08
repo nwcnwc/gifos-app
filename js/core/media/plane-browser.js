@@ -2289,8 +2289,7 @@
     // UA (meet.js --profile phone does), and WebKit keeps navigator.vendor
     // 'Apple Computer, Inc.' under any UA. Chromium says 'Google Inc.',
     // Firefox ''. The UA test is the fallback for an engine that hides it.
-    // localStorage gifos_wk_tile=off bypasses the WebKit tile path (a bisect switch for the harness).
-    const WEBKIT_TILE = WEBKIT_ENGINE && (() => { try { return localStorage.getItem('gifos_wk_tile') !== 'off'; } catch (e) { return true; } })();
+    const WEBKIT_TILE = WEBKIT_ENGINE;   // every WebKit seat plays remote video through the tile path (no off switch: no-off-paths)
     const WK_TILE_HOLD = GifOS.timings.WK_TILE_HOLD;    // ms the sender keeps the camera parked for a held re-seat
     const WK_TILE_BIND_AT = GifOS.timings.WK_TILE_BIND_AT; // ms into the hold when the tile is bound (frames have stopped by then)
     // A COPY THAT COMES BACK LANDS IN THE STREAM IT LEFT. A sender keeps one stream id per copy for the life of the page
