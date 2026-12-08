@@ -5480,7 +5480,7 @@
     yield 730;
 
     // ---- who's talking: per-stream audio meters → glowing tile border --------
-    let ac = null;
+    let ac = null, acHeld = false;   // acHeld: CAMERA WATCH playout hold, the meeting context stays suspended on purpose (listen)
     // A VOICE IS METERED WHERE IT ARRIVES. Anyone holding a Stage seat (on the Stage, or sharing from the Row) sends their
     // voice on their Stage feed only (outboundPlan), and their Row link audio is parked silence. So their talking verdict
     // reads the Stage feed's audio ('stg:<id>', stageVoice); everyone else's reads the Row link (meters). One verdict per
@@ -5630,6 +5630,7 @@
     // Named so a test can see that the state handler itself resumed, not a
     // later sweep. Hidden or not: a suspended meeting context starts again.
     function onMeetAudioState() {
+      if (ac && acHeld) { if (ac.state === 'running' && typeof ac.suspend === 'function') ac.suspend().catch(() => {}); return; }   // the playout hold (listen)
       if (ac && (ac.state === 'suspended' || ac.state === 'interrupted')) ac.resume().catch(() => {});
     }
     yield 744;
@@ -28805,8 +28806,12 @@
               try { (0, /*()*/__M.applyBuses)(); } catch (e) {}
             }
             const cell = meshCoord(), composes = !!(cell && (cell.i === 0 || cell.i === 1) && roomBeyondRow());
-            const hold = !on && !composes && !(__M.recRec && __M.recRec.state !== 'inactive');
+            // never while my microphone is on (talking back: my voice may run through the meeting context)
+            const hold = !on && !composes && !(__M.recRec && __M.recRec.state !== 'inactive') && myStatus.muted !== false;
             try { if (typeof __M.playoutHold === 'function') (0, /*()*/__M.playoutHold)(hold); } catch (e) {}
+            // ... and the meeting's audio context stops rendering here (a running context keeps the audio output busy even
+            // in silence: about 1.3% of a core per room on a Monitor wall); listening again resumes it
+            if (acHeld !== hold) { acHeld = hold; try { onMeetAudioState(); } catch (e) {} }
             return hold;
           },
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
