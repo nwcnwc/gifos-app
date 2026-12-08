@@ -2,6 +2,26 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.116",
+      "date": "2026-12-08",
+      "headline": "Replay the last 10 seconds, one tap on TV, and offices that hear each other",
+      "features": [
+        "Replay: hear the last 10 seconds of a meeting again, then go back to live.",
+        "Stream it: a third way to share an app live.",
+        "Report and Block buttons on the meeting app bar.",
+        "On gifos.tv and embedded players, one tap turns on the sound and clear video."
+      ],
+      "fixes": [
+        "Two offices behind strict firewalls hear each other again when they join at the same time.",
+        "When the network drops and comes back, the meeting reconnects at once instead of waiting.",
+        "Bots now hear people who start talking after the bot joined.",
+        "If the copy of the Stage you are hearing stops, a backup copy takes over as soon as it wakes.",
+        "A camera or microphone that goes quiet is restarted the same way on every device.",
+        "The meeting app bar no longer refits itself on every frame.",
+        "Paid meeting rights use a new, simpler form, so older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
       "version": "0.9.28.115",
       "date": "2026-12-07",
       "headline": "Passes read clearly on the plans page",

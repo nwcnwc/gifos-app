@@ -901,6 +901,13 @@ function bellTag(i) { return 'gifos-call-' + String(i || 'x'); }
 // The 'ack' ring turns it, silently, into who acknowledged it. A tap opens the room with the microphone off (no Answer
 // note): the person looks first.
 var BELL_ALARM = { fall: 'Possible fall', still: 'No movement for a long time', help: 'Call for help', offline: 'Camera offline', ack: 'Acknowledged' };
+// An inactivity alarm where the camera's pose model saw nobody (note.ns, note.mn = the limit in minutes): never "No movement"
+// then (the words of js/meet-camwatch.js label()).
+function bellAlarmWords(note) {
+  if (note.a !== 'still' || note.ns !== 1) return BELL_ALARM[note.a];
+  var mn = +note.mn || 0, h = mn / 60;
+  return mn > 0 ? 'Nobody seen for ' + (h >= 1 ? (Math.round(h * 10) / 10) + (h === 1 ? ' hour' : ' hours') : mn + (mn === 1 ? ' minute' : ' minutes')) : 'Nobody seen for a long time';
+}
 function bellAlarmTag(i) { return 'gifos-alarm-' + String(i || 'x'); }
 async function bellAlarm(note, label, m, at) {
   var when = +m.ts || Date.now(), url = String(at.url || '/meet'), tag = bellAlarmTag(m.i);
@@ -911,7 +918,7 @@ async function bellAlarm(note, label, m, at) {
       data: { kind: 'alarm-ack', url: url, i: m.i, id: note.id || '' }, icon: BELL_ICON, badge: BELL_BADGE,
     });
   }
-  return self.registration.showNotification(BELL_ALARM[note.a] + ': ' + label, {
+  return self.registration.showNotification(bellAlarmWords(note) + ': ' + label, {
     body: bellTime(when), tag: tag, renotify: true, requireInteraction: true, timestamp: when,
     vibrate: [800, 400, 800, 400, 800, 400, 800],
     data: { kind: 'alarm', url: url, i: m.i, a: note.a, id: note.id || '', at: when }, icon: BELL_ICON, badge: BELL_BADGE,

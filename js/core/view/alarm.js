@@ -5,6 +5,7 @@
  * (GifOS.alarmView.show(alarm, answer)); the buttons hand the person's answer back through `answer` ('ok' or 'help').
  * It reads no other state and changes none.
  *   ask   a full screen "Are you OK?" with one large "I'm OK" button and "Call for help", a tone, and the question spoken
+ *         (an inactivity alarm where nobody was seen says "Nobody seen for N hours", the alarm's own words al.say)
  *         (where the device can speak). Nothing rings anyone until the ask's time is up.
  *   up    "Calling for help" stays on screen until someone acknowledges.
  *   ack   "<name> has seen this" for a while.   ok: "Glad you're OK", briefly.   none: nothing.
@@ -65,7 +66,9 @@
     const b = el('div', { class: 'cw-box' }); box.appendChild(b);
     if (al.s === 'ask') {
       b.appendChild(el('h2', { id: 'cw-alarm-title' }, 'Are you OK?'));
-      b.appendChild(el('p', {}, (WHAT[al.k] || '') + ' If nobody answers, help will be called.'));
+      // an empty room (the pose model sees nobody) is never "you have not moved": it says nobody was seen, and for how long
+      const what = al.k === 'still' && al.ns === 1 ? (al.say || 'Nobody seen for a long time') + '.' : (WHAT[al.k] || '');
+      b.appendChild(el('p', {}, what + ' If nobody answers, help will be called.'));
       const ok = el('button', { class: 'cw-ok', type: 'button' }, 'I’m OK'); ok.addEventListener('click', reply('ok')); b.appendChild(ok);
       const help = el('button', { class: 'cw-help', type: 'button' }, 'Call for help'); help.addEventListener('click', reply('help')); b.appendChild(help);
       tone(true);
