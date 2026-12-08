@@ -440,7 +440,8 @@
   //            key; a wall proves the host key or a care credential), signing with the host key when it holds it, else
   //            its care credential's key. An ask that came before the Doorbell was on is answered when it comes on.
   function part(host) {
-    const asked = new Set(), asks = new Map(), given = new Set(), log = [];
+    const asked = new Set(), asks = new Map(), given = new Set(), waiting = new Map(), noKeyAt = new Map(), log = [];
+    const T0 = () => T().CAM_MOTION_BEAT_MS || 0;   // how often a seat that could not sign yet tries again (one camera beat)
     const note = (s) => { log.push([Date.now(), s]); if (log.length > 50) log.shift(); };
     const seat = (pid) => { try { return (host.seats() || []).find((x) => x && x.id === pid) || null; } catch (e) { return null; } };
     const tierOf = (st) => { const t = st && +st.ringTier; return t >= 1 ? Math.floor(t) : 1; };
@@ -448,11 +449,13 @@
     const careSigner = () => { const S = GifOS.meetSubs; return S && typeof S.careSign === 'function' ? (text) => S.careSign(text) : null; };
     async function give(pid) {
       const ck = asks.get(pid); if (!ck || given.has(pid) || !on() || !trusted(seat(pid))) return;
-      given.add(pid);   // once per ask: a seat that cannot sign for the room (no host key, no care credential) is not asked again
+      if (Date.now() - (noKeyAt.get(pid) || 0) < T0()) return;
+      given.add(pid);
       let signer = null;
       if (!hostSecret(host.room, String(host.v || '').toLowerCase())) {
         const S = GifOS.meetSubs, st = S && typeof S.careStaff === 'function' ? await S.careStaff().catch(() => null) : null;
-        if (!st) { note('nokey ' + pid); return; }
+        // no key to sign with yet (the care credential still loading): try again a little later
+        if (!st) { given.delete(pid); noKeyAt.set(pid, Date.now()); note('nokey ' + pid); return; }
         signer = careSigner();
       }
       const f = await offer(host.room, host.v, ck, host.label ? host.label() : host.room, undefined, signer).catch(() => null);
@@ -463,7 +466,10 @@
       if (m.op === 'ask' && PUB_RE.test(String(m.ck || ''))) {
         note('ask from ' + pid + (on() ? '' : ' (Doorbell off)') + (trusted(seat(pid)) ? '' : ' untrusted ' + JSON.stringify(seat(pid)))); if (asks.get(pid) !== m.ck) given.delete(pid); asks.set(pid, m.ck); return give(pid); }
       if (m.op === 'give' && host.ringer && m.f) {
-        const x = seat(pid); if (!trusted(x)) { note('untrusted ' + pid + ' ' + JSON.stringify(x)); return false; }
+        const x = seat(pid);
+        // a seat whose proof is still being checked: its handle waits, and is taken once the seat is proven
+        if (!trusted(x)) { waiting.set(pid, m.f); note('untrusted ' + pid + ' ' + JSON.stringify(x)); return false; }
+        waiting.delete(pid);
         const ok = await take(m.f, host.room, host.v, (pub, hostSigned) => (hostSigned || (x.staff && (!x.staff.key || x.staff.key === pub)) ? tierOf(x.staff) : 0)).catch(() => false);
         note((ok ? 'took ' : 'refused ' + takeWhy + ' ') + pid);
         return ok;
@@ -476,6 +482,8 @@
         if (ck) for (const x of host.seats() || []) if (x && x.id && !asked.has(x.id)) { asked.add(x.id); host.send(x.id, { k: 'cwbell', op: 'ask', ck }); }
       }
       if (on()) for (const pid of asks.keys()) if (!given.has(pid)) await give(pid);
+      for (const [pid, f] of Array.from(waiting)) if (trusted(seat(pid))) await onFrame(pid, { k: 'cwbell', op: 'give', f });
+      if (waiting.size > 64) waiting.delete(waiting.keys().next().value);
     }
     const me = { room: host.room, onFrame, tick, held: () => heldAll(host.room, host.v), log: () => log.slice() };
     parts.push(me); if (parts.length > 8) parts.shift();

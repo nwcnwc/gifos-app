@@ -129,8 +129,8 @@
       const a = f.api(); const s = a && a.state ? a.state() : null;
       if (!s) continue;
       for (const p of s.people) {
-        if (p.bot && !p.cam) continue;
         const k = tileKey(f.k, p.name);
+        if (!p.cam && !last.has(k)) continue;   // a tile is a camera (a seat in camera mode); one whose picture went off stays
         cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
       }
       f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere;
