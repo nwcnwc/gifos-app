@@ -248,20 +248,22 @@
       connect();
     };
     const wake = () => kick(false);
-    // THE NETWORK WENT AWAY (the host's offline edge): a socket on it is closed (1006), as a browser closes the
-    // connections of a network that is gone. One that stayed held would read OPEN through the whole dark with every frame
-    // lost, and at the return 'online' could not reconnect it (a held socket is in flight) until a keep-alive found it
-    // dead. Closed, it takes the reconnect path (backoff in the dark, then at once on 'online') and frames wait in the queue.
+    // THE NETWORK CHANGED (the host's offline and online edges): the socket held on the old network is closed (1006),
+    // as a browser closes the connections of a network that went away. At 'offline' an open socket would otherwise read
+    // OPEN through the whole dark with every frame lost; at 'online' a connect begun in the dark would hold the reconnect
+    // until its own deadline, and a held socket cannot be kicked. Closed, it takes the reconnect path: backoff in the dark,
+    // then at once on 'online'; frames wait in the queue meanwhile.
     const gone = () => {
       const old = ws;
       if (!old || closed) return;
       const close = old.onclose;
       old.onopen = old.onmessage = old.onclose = null;
       try { old.close(); } catch (e) { /* already dead */ }
-      if (typeof close === 'function') close.call(old, { code: 1006, reason: 'network gone', wasClean: false });
+      if (typeof close === 'function') close.call(old, { code: 1006, reason: 'network changed', wasClean: false });
     };
+    const back = () => { gone(); wake(); };
     const onVis = () => { if (!document.hidden) wake(); };
-    if (root.addEventListener) { root.addEventListener('online', wake); root.addEventListener('offline', gone); root.addEventListener('pageshow', wake); }
+    if (root.addEventListener) { root.addEventListener('online', back); root.addEventListener('offline', gone); root.addEventListener('pageshow', wake); }
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visibilitychange', onVis);
       document.addEventListener('resume', wake); // Page Lifecycle: tab just unfroze
@@ -284,7 +286,7 @@
       clearTimeout(bornTimer);
       clearTimeout(slowTimer);
       if (timer) { clearTimeout(timer); timer = null; }
-      if (root.removeEventListener) { root.removeEventListener('online', wake); root.removeEventListener('offline', gone); root.removeEventListener('pageshow', wake); }
+      if (root.removeEventListener) { root.removeEventListener('online', back); root.removeEventListener('offline', gone); root.removeEventListener('pageshow', wake); }
       if (typeof document !== 'undefined' && document.removeEventListener) {
         document.removeEventListener('visibilitychange', onVis);
         document.removeEventListener('resume', wake);
