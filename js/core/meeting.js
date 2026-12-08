@@ -6865,9 +6865,21 @@
       let hop = null;
       try { hop = fwdNextCoord(s.coord, net.topo.unck(k)); } catch (e) { hop = null; }
       const pid = hop ? s.occGet(net.topo.ckey(hop)) : null;
-      if (pid == null || pid === myId || pid === to) return null; // hop IS the target ⇒ no channel (checked above)
-      const p = peers.get(pid);
-      return live(p) ? p : null;
+      const p = (pid == null || pid === myId || pid === to) ? null : peers.get(pid); // hop IS the target ⇒ no channel (checked above)
+      if (live(p)) return p;
+      // L14.15: the uplink is the step up. A branch whose chain up is cut holds one live way out, its head's uplink. The
+      // climb (a mate to its head's cell, the head to its owner's cell) with no open channel, and an open uplink of
+      // mine: the uplink is the step, and the seat above routes on from its own cell. Before, the frame fell to the
+      // crumb and the last-resort peer, which from a head are the rows below it: lost there on every retry, so no
+      // offer of a cut row crossed the cut. A step sideways or down is never replaced.
+      const c = s.coord, upl = s.l14Up;
+      if (hop && upl && upl !== to && upl !== myId && c.pc !== 0) {
+        let climb = false;
+        if (c.i !== 0) climb = hop.pc === c.pc && hop.r === c.r && hop.i === 0;
+        else { let o = null; try { o = net.topo.up(c); } catch (e) { o = null; } climb = !!o && net.topo.ckey(o) === net.topo.ckey(hop); }
+        if (climb) { const q = peers.get(upl); if (live(q)) return q; }
+      }
+      return null;
     }
     // sponsorSend: carry envelope envl toward envl.to when the relay cannot
     // (§FWD). Returns true iff the frame was handed to SOME viable path.
@@ -7211,7 +7223,10 @@
       for (const [pid, p] of peers) if (pid !== to && pid !== myId && p && p.dc && p.dc.readyState === 'open') return true;
       return false;
     }
-    const fsigEnvelope = (to, card, m, rt) => Object.assign({ k: 'fsig', from: myId, to, tc: coordKeyOf(to), id: fwdId(), ttl: 12, c: card, m }, rt ? { rt } : {});
+    // L14.16: an E2 or E3 dial names its far end's cell. The backup owner and the standby sit in no cell of the E2 source's
+    // view (occ holds its own links' cells), so the offer left with no cell and no hop could step toward it. The seat
+    // holds both cells with the ids (its owner's word): a walked negotiation names them.
+    const fsigEnvelope = (to, card, m, rt) => { let tc = coordKeyOf(to); if (!tc) { const s = meshSeat(); try { tc = (s && typeof s.farEndCell === 'function' ? s.farEndCell(to) : null) || tc; } catch (e) { /* the view's cell stands */ } } return Object.assign({ k: 'fsig', from: myId, to, tc, id: fwdId(), ttl: 12, c: card, m }, rt ? { rt } : {}); };
     // fsigSend(to, inner, rt): THE way a walked negotiation frame (offer, answer, ice, appstop) leaves. True when a walk can start.
     function fsigSend(to, inner, rt) {
       if (!inner || !FSIG_SEALED.has(inner.kind) || !fsigWalkable(to)) return false;
