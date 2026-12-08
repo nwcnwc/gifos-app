@@ -1538,8 +1538,9 @@
           snapshot: function(id){ return rpc({ type:'meet', op:'snapshot', meetingId: id }); },
           // REBROADCAST: the host's Rebroadcast button with a video file the app holds (a File or Blob: it travels by
           // reference, never copied). Only the host of a broadcast (a /cast link) may; viewers see Prerecorded.
-          // opts: { title, at (start second), blur ('none' | 'min' | 'max': the bar's pick, standing for this film) }. onRebroadcast(cb): { meetingId, state: started|ended|stopped|error, why, title, pos, dur }.
-          rebroadcast: function(id, file, opts){ opts = opts || {}; var b = opts.blur === 'none' ? 0 : opts.blur === 'min' ? 1 : opts.blur === 'max' ? 2 : opts.blur; return rpc({ type:'meet', op:'rebroadcast', meetingId: id, blob: file, title: opts.title == null ? '' : String(opts.title), at: Number(opts.at) || 0, blur: (b === 0 || b === 1 || b === 2) ? b : null }); },
+          // opts: { title, at (start second) }. A rebroadcast is its own ask to be clear (the room's rules and the explicit-content
+          // checks still gate it), so it takes no blur pick (an old app's opts.blur is ignored). onRebroadcast(cb): { meetingId, state: started|ended|stopped|error, why, title, pos, dur }.
+          rebroadcast: function(id, file, opts){ opts = opts || {}; return rpc({ type:'meet', op:'rebroadcast', meetingId: id, blob: file, title: opts.title == null ? '' : String(opts.title), at: Number(opts.at) || 0 }); },
           stopRebroadcast: function(id){ return rpc({ type:'meet', op:'stopRebroadcast', meetingId: id }); },
           onRebroadcast: function(cb){ if (typeof cb === 'function') meetSubs.rb.push(cb); },
           onTranscriptLine: function(cb){ if (typeof cb === 'function') meetSubs.tr.push(cb); },
@@ -5208,7 +5209,7 @@
             else if (op === 'watch') done(host.watch(d.meetingId, !!d.on));
             else if (op === 'meetingState') done(host.meetingState(d.meetingId));
             else if (op === 'snapshot') done(host.snapshot(d.meetingId));
-            else if (op === 'rebroadcast') done(d.blob instanceof root.Blob ? host.rebroadcast(d.meetingId, d.blob, { title: d.title, at: d.at, blur: d.blur }) : Promise.reject(new Error('unplayable: Pass the video as a file.')));
+            else if (op === 'rebroadcast') done(d.blob instanceof root.Blob ? host.rebroadcast(d.meetingId, d.blob, { title: d.title, at: d.at }) : Promise.reject(new Error('unplayable: Pass the video as a file.')));
             else if (op === 'stopRebroadcast') done(host.stopRebroadcast(d.meetingId));
             else if (op === 'hostOrder') done(host.hostOrder(d.meetingId));
             else if (op === 'speakers') done(host.speakers(d.meetingId, !!d.on));

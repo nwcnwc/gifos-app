@@ -1226,6 +1226,7 @@
   "meet.trNoteWho": "[no se sabe quién habló]",
   "meet.trNoteEcho": "[¿eco?]",
   "meet.trNoteHard": "[difícil de oír]",
+  "meet.trNoteGap": "[no se transcribió: este dispositivo estaba ocupado]",
   "meet.stCaptionsOtherMic": "Los subtítulos escuchan un micrófono distinto al de tu llamada. Pon el micrófono de la llamada como predeterminado del sistema o activa Whisper en Ajustes > Subtítulos.",
   "meet.setCcLocal": "Subtítulos en este teléfono",
   "meet.setCcLocalHelp": "Un modelo de voz en tu navegador escribe tus subtítulos. Tu voz nunca sale del teléfono; solo el texto va a la reunión.",

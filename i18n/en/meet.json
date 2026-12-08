@@ -1237,6 +1237,7 @@
   "meet.trNoteWho": "[not sure who spoke]",
   "meet.trNoteEcho": "[echo?]",
   "meet.trNoteHard": "[hard to hear]",
+  "meet.trNoteGap": "[not written down: this device was busy]",
   "meet.setCcLocal": "Captions on this phone",
   "meet.setCcLocalHelp": "A speech model in your browser writes your captions. Your voice never leaves the phone; only the text goes to the meeting.",
   "meet.setCcLocalReady": "Ready. The speech model is on this phone.",
