@@ -1,5 +1,6 @@
 /*
  * gifos-pay-broker.js — the OS side of gifos.charge(): verify, ask, move, record.
+ * Layer: Core (files.json "pay").
  *
  * The app asks, the OS asks the human, the OS moves the money
  * (docs/payments.md). This file is the trusted middle: it runs ONLY on the OS

@@ -1,5 +1,6 @@
 /*
  * gifos-base-net.js — the one Base network config.
+ * Layer: Core (files.json "pay").
  *
  * Two networks live here and nowhere else an app can edit:
  *   Base mainnet (8453)  — what the OS pays on. USDC 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.
