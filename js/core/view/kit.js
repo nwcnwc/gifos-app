@@ -883,7 +883,27 @@
     });
   }
 
+  // ---- THE MEDIA LIBRARY'S PURE HELPERS (decision D2): a view never names GifOS.meshMedia; it takes these ----
+  // clock(ms, tick): a paint clock that keeps time in a hidden tab (the library's Worker clock), else an interval.
+  // Returns stop().
+  function clock(ms, tick) {
+    var MM = GifOS.meshMedia, clk = MM && MM.workerClock;
+    if (typeof clk === 'function') { var h = clk(ms, tick); return function () { h.stop(); }; }
+    var iv = setInterval(tick, ms); return function () { clearInterval(iv); };
+  }
+  // faceRect(j, n, cols, w, h): where the composite placed cell j of n in a w x h picture (the library's faceSrcRect), or
+  // null where no library offers it.
+  function faceRect(j, n, cols, w, h) {
+    var MM = GifOS.meshMedia;
+    return MM && typeof MM.faceSrcRect === 'function' ? MM.faceSrcRect(j, n, cols, w, h) : null;
+  }
+  // packGrid(n, kind): the grid the packer lays n faces in ({ cols, rows }), or null where no library offers it.
+  function packGrid(n, kind) {
+    var MM = GifOS.meshMedia;
+    return MM && typeof MM.packGrid === 'function' ? MM.packGrid(n, kind) : null;
+  }
+
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, esc: esc };
+  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

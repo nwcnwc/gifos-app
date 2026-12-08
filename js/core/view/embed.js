@@ -497,13 +497,9 @@
     // and asks the view to lay out again (layout, paintStagePlate), which repaints the player.
     // ---- SHARES: screen, app and agenda as tabs; the selected one fills the player and the Stage floats in one inset --
     // The core keeps the list and the choice (ctRefresh, GifOS.meetContent); this view only draws them. Viewers receive.
-    fn('ctInit', function () {
-      if (C.CT) return C.CT;
+    fn('ctInit', function () {   // the core keeps the shares' data (act.ctStart); this player's DOM is its own (#emb-share)
       if (!GifOS.meetContent || !GifOS.meetAgenda) return null;
-      C.CT = { el: $('emb-share'), panes: new Map(), st: GifOS.meetContent.state(), items: [], plan: null,
-        ag: null, agW: null, agStart: 0, agLocal: false, agEdit: false, agTick: 0, present: false, presentFs: false,
-        facesHidden: false, speaker: null, speakerAt: 0, lastSig: '', phone: false, rect: null };
-      return C.CT;
+      return C.act.ctStart();
     });
     fn('ctAppInfo', function () {   // an app someone in the room shares (this player runs no apps: it names it)
       var by = null, nm = '';
