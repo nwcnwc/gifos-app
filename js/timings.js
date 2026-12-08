@@ -34,6 +34,7 @@
     APP_STEAL_DONE_MS: 4000,   // ms
     APP_WAIT_SAY_MS: 12000,   // ms
     APP_WAIT_SHOW_MS: 2000,   // ms
+    AUDIO_DTX_MS: 400,   // ms
     AUDIO_QUANTUM_MS: 20,   // ms
     AWAKE_MS: 3000,   // ms
     BANNER_HOLD: 5000,   // ms
