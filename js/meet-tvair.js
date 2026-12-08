@@ -124,16 +124,31 @@
     keepDue = Date.now() + wait;
     keepTimer = setTimeout(keepAlive, wait);
   }
+  // ONE on-air note at a time per room: a second ask while one is in flight (the beat's tick and a list() at the same
+  // moment) gets the same answer, not a second signed note and proof of work
+  var airAsk = null;
   function goOnAir() {
     var rk = rkNow();
+    if (airAsk && airAsk.rk === rk) return airAsk.p;
+    var p = goOnAirNow(rk);
+    var mine = airAsk = { rk: rk, p: p };
+    p.then(function () { if (airAsk === mine) airAsk = null; }, function () { if (airAsk === mine) airAsk = null; });
+    return p;
+  }
+  function goOnAirNow(rk) {
     onAirFor = rk;
+    var sentFor = listed(rk);   // the listing this note speaks for: a 404 clears only that one, never one made meanwhile
     if (!offNote) signOff();   // the off-air note is ready from the first second: a host that closes early still sends it
     return askCount().then(function () { return sign('tvair', { on: 1, k: kindNow() }); }).then(function (w) {
       return postAir(w, true);
     }).then(function (j) {
       if (onAirFor !== rk) return j;
       if (j.status === 403 && j.pow && ticket) { ticket.drop(); onAirFor = ''; return j; }
-      if (j.status === 404) { setListed(rk, null); stopKeep(); return j; }   // no longer listed (stopped elsewhere)
+      if (j.status === 404) {   // no longer listed (stopped elsewhere)
+        var now = listed(rk);
+        if (!now || !sentFor || now.at === sentFor.at) { setListed(rk, null); stopKeep(); }
+        return j;
+      }
       if (!j.ok) { onAirFor = ''; return j; }
       if (j.delisted) { var l = listed(rk); if (l) { l.delisted = true; setListed(rk, l); } }
       schedule(j.next);
@@ -240,7 +255,7 @@
         if (t && t.jpeg && t.verdict) return order(t);
         var air = onAirFor === rk && keepDue ? Promise.resolve({ ok: true }) : (onAirFor = '', goOnAir());   // keepDue: gifos.tv answered an on-air note
         return air.then(function (a) {
-          if (a && a.status === 404) return order(t);
+          if (a && a.status === 404) return (t ? Promise.resolve(t) : make()).then(order);   // listed again in full, with its thumbnail
           return { ok: true, url: had.url, delisted: !!had.delisted, thumb: had.thumb || '', unchanged: true, thumbNote: t && t.note ? noteOf(t.note) : undefined };
         });
       });
