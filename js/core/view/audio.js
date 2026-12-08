@@ -390,13 +390,7 @@
       C.act.appLead();
     };
     // TALK: the app host's switch on its app ad (the core's), read by everyone here
-    function roomAudioOn() {
-      if (!body.classList.contains('app-room')) return false;
-      if (C.appMode === 'host') return !!(me().app && me().app.audio);
-      var w = C.findSharedApp();
-      return !!(w && w.audio);
-    }
-    fn('roomAudioOn', roomAudioOn);
+    function roomAudioOn() { return C.model.room.talkOn(); }
     function refreshAudioBtn() {
       var b = $('appaudio');
       var show = C.ROOM.kind === 'app' && !C.ROOM.solo && body.classList.contains('app-room') && C.appMode === 'host' && !!me().app;

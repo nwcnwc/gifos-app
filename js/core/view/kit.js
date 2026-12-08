@@ -52,7 +52,6 @@
       if (own.call(els, 'blur' + x)) return;
       var c = document.createElement('canvas'); vr('blur' + x, c); vr('blur' + x + 'ctx', c.getContext('2d'));
     });
-    if (!own.call(els, 'paintFaders')) vr('paintFaders', function () {});
     Object.keys(needs).forEach(function (n) {   // any other element a core asks for: a detached stand-in, never a throw at load
       if (needs[n] || own.call(els, n)) return;
       var d = Object.getOwnPropertyDescriptor(names, n);
