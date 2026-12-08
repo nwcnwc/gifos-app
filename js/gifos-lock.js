@@ -305,7 +305,6 @@
   }
 
   async function canPasskeyLock() {
-    if (overrideRaw()) return { ok: true, test: true };
     const C = root.PublicKeyCredential;
     if (!C || typeof root.navigator === 'undefined' || !root.navigator.credentials) {
       return { ok: false, reason: CANNOT };
@@ -328,33 +327,7 @@
     return { ok: true };
   }
 
-  function overrideRaw() {
-    const direct = GifOS.lock && GifOS.lock._prfOverride;
-    if (direct) return direct instanceof Uint8Array ? direct : new Uint8Array(direct);
-    try {
-      const s = root.localStorage && root.localStorage.getItem('gifos_lock_test_prf');
-      if (s) return b64d(s);
-    } catch (e) {}
-    return null;
-  }
-  async function overrideKey() {
-    const raw = overrideRaw();
-    if (!raw) return null;
-    return keyFromPrf(raw);
-  }
-
   async function createLock(appName, fileId) {
-    const forced = await overrideKey();
-    if (forced) {
-      return {
-        key: forced,
-        meta: {
-          v: 1, credId: b64e(rand(16)), userId: b64e(rand(16)), salt: b64e(rand(32)),
-          rpId: rpId() || '', createdAt: (store() && store().nowISO) ? store().nowISO() : '',
-          test: true,
-        },
-      };
-    }
     const cap = await canPasskeyLock();
     if (!cap.ok) throw new Error(cap.reason);
     const userId = rand(16);
@@ -448,8 +421,6 @@
       return passLockKey(meta, opts.passphrase);
     }
     if (!meta || !meta.credId || !meta.salt) throw new Error('This app is passkey-locked, but the lock record is missing.');
-    const forced = await overrideKey();
-    if (forced) return forced;
     const cap = await canPasskeyLock();
     if (!cap.ok) throw new Error('This passkey is not on this device.');
     const credId = b64d(meta.credId);
@@ -660,8 +631,7 @@
   // Lock a new item: passkey where one can give PRF, passphrase otherwise or
   // by choice. Returns { key, meta } or null (cancelled). Shows its own sheets.
   async function chooseAndCreate(appName, fileId) {
-    const forced = await overrideKey();
-    const cap = forced ? { ok: true } : await canPasskeyLock();
+    const cap = await canPasskeyLock();
     let note = '';
     if (cap.ok) {
       const act = await showSheet('lock', appName);
@@ -854,9 +824,6 @@
       set: (id, key) => sessions.set(id, key),
       del: (id) => sessions.delete(id),
     },
-    // Test-only: a page may stuff a raw 32-byte PRF here to skip WebAuthn
-    // when the virtual authenticator has no hmac-secret. Production never sets it.
-    _prfOverride: null,
   };
 
   GifOS.seal = {

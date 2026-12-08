@@ -1593,6 +1593,10 @@
       camEye.prev = r.g;
       return { score, lum: sum / (W * H * 255), acc: null };
     });
+    // CAMERA WATCH: where the person in my camera's picture is. The Node plane has no pose model yet: with a camera it
+    // answers null (cannot check), so the camera watch says so in its status and decides from the picture alone; with no
+    // camera it answers undefined (nothing to look at now), as the browser plane does.
+    def('camPose', () => (camGrey(8, 6) ? null : undefined));
     def('camThumb', (lv) => {
       const W = 80, probe = camGrey(8, 6); if (!probe) return null;
       const H = Math.max(8, Math.min(320, Math.round(W * probe.fh / probe.fw)));
@@ -1629,6 +1633,9 @@
     def('attachLocalTracks', attachLocalTracks);
     def('dropEndedRemoteTracks', dropEndedRemoteTracks);
     def('peerAudioTracks', peerAudioTracks);
+    // CAMERA WATCH: a watching seat that is not listening takes no room sound (the agent's audio.in included): every remote
+    // audio track it holds is switched off here, and on again when it listens. Local only. -> how many tracks changed.
+    def('playoutHold', (on) => { let n = 0; for (const [, p] of C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; } return n; });
     // A leaving peer's tracks leave every live fold now. The output track stays: another fold may still be shipping it.
     function retireMixTracks(tracks) {
       if (!tracks || !tracks.length) return;

@@ -739,25 +739,19 @@ onrtctransform = (e) => {
   // Idle safety: a report older than 1s is stale (content stopped — its wants
   // stopped too); an over-minted delta template is dropped free at the
   // worker's idle-queue gate.
-  // MEASUREMENT LEVER (2026-08-10, docs/bug-pipe-stg-freeze-2026-08-05.md).
+  // THE DRAINER (measured 2026-08-10, docs/bug-pipe-stg-freeze-2026-08-05.md).
   // The drainer is the only thing that mints BEYOND 1-for-1 demand, and the
   // stg-freeze chain profile found the over-mint ratio tracking decode failure
   // almost perfectly: at one stall, mints/wants of 1.00 decoded 29 of 29, 1.03
   // decoded 15 of 31, and 1.26 decoded 4 of 30. Dropping an over-minted delta
   // in the WORKER does not un-mint the canvas frame — Chrome still encodes and
   // sends it, carrying no swapped payload — so the suspicion is that catch-up
-  // mints corrupt the receiver's reference chain. `gifos_pipe_drain=off`
-  // disables it so that can be measured as an interleaved A/B rather than
-  // argued. Default is unchanged (on).
-  const drainOn = () => { try { return localStorage.getItem('gifos_pipe_drain') !== 'off'; } catch (e) { return true; } };
+  // mints corrupt the receiver's reference chain (measured and kept: the drain
+  // is always on).
   let drainTimer = null;
-  // 33ms catch-up mints only while a carrier is registered. The flag is
-  // read when the timer starts, not 30 times a second. A mid-meeting
-  // toggle of gifos_pipe_drain takes effect on the next pipe, after the
-  // last carrier is released.
+  // 33ms catch-up mints only while a carrier is registered.
   function startDrain() {
     if (drainTimer) return;
-    if (!drainOn()) return;
     drainTimer = setInterval(() => {
       const now = Date.now();
       for (const [pid, w] of lastWant) {
@@ -823,7 +817,7 @@ onrtctransform = (e) => {
   // A WORKER-MINTED CARRIER where the browser has a track generator whose
   // writable can move to the worker (Chromium): the forward then never
   // touches the main thread. Elsewhere, the canvas carrier below.
-  const genOk = () => { try { return typeof MediaStreamTrackGenerator === 'function' && typeof VideoFrame === 'function' && typeof OffscreenCanvas === 'function' && localStorage.getItem('gifos_pipe_gen') !== 'off'; } catch (e) { return false; } };
+  const genOk = () => { try { return typeof MediaStreamTrackGenerator === 'function' && typeof VideoFrame === 'function' && typeof OffscreenCanvas === 'function'; } catch (e) { return false; } };
   function makeCarrier() {
     if (typeof document === 'undefined') return null;
     if (genOk()) {
@@ -908,7 +902,7 @@ onrtctransform = (e) => {
   // links are wired like any pipe: pipeSender(sender, srcId, pipeId, carrier). A new track under the same srcId
   // replaces the old one without touching the links. Where the browser cannot (no track processor, no encoder, no
   // worker-minted carrier), this returns false and each link keeps its own encoder.
-  const encOk = () => { try { return supported() && genOk() && typeof MediaStreamTrackProcessor === 'function' && typeof VideoEncoder === 'function' && localStorage.getItem('gifos_pipe_enc') !== 'off'; } catch (e) { return false; } };
+  const encOk = () => { try { return supported() && genOk() && typeof MediaStreamTrackProcessor === 'function' && typeof VideoEncoder === 'function'; } catch (e) { return false; } };
   const encSrcs = new Map(); // srcId -> { track, bps, fps, codec }
   // Which codecs the one encoder can make here ('h264', 'vp8'): asked once, known a moment after the page loads.
   // Asked only where the one encoder can run at all (encOk). The question is not free everywhere: on Linux WebKit
