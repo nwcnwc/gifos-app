@@ -4,8 +4,8 @@
   "appId": "periodic-table",
   "name": "Periodic Table",
   "shortName": "Table",
-  "version": "1.0",
-  "minBuild": 947,
+  "version": "1.1",
+  "minBuild": 5861,
   "tagline": "All 118 elements, and a quiz you can race a friend on.",
   "description": "All 118 live on this device. Tap a cell: the table stays put, a card fills with the name, number, mass, family and electrons. Filter alkali metals, noble gases, the rest. Make the cells bigger and pan if you want to read the map itself.\n\nTest yourself: what is the symbol for Gold? Which of these is a noble gas? Four choices, one right. Misses show up at the end. Your best score is saved.\n\nQuiz a friend from one link: open A friend, then Invite in the bar above the app, and send it. You both get the same questions and race to ten right.\n\nAn unofficial port of Periodic Table by calebephrem. This copy adds the race from one invite.",
   "author": {
@@ -40,14 +40,14 @@
   "cover": "/apps/periodic-table/cover.jpg",
   "screenshots": [],
   "gif": "/apps/periodic-table/periodic-table.gif",
-  "bytes": 176934,
+  "bytes": 219792,
   "download": 0,
   "provides": null,
-  "sha256": "263d4081f0bdb6d0be7c1e1130f422d337a68fdd691463f149e731028691a1c1",
+  "sha256": "382f25f1f68a1723baa661386e362a803b15dd198a26d073e9c07e22a967dfb8",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-08"
   },
   "porter": {
     "name": "GifOS",

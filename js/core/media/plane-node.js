@@ -870,6 +870,7 @@
       const lv = (id) => { try { return C.xvLv(id) | 0; } catch (e) { return 2; } };
       const own = xvOwnPic(xvOwnTrack());
       if (own && own.el && (held('me') || lv('me') < 2)) out.push({ id: 'me', el: own.el });
+      // 'me:stg' (a screen shared from the Row, its own outgoing picture) has no source here: this plane sends no screen.
       const P = root.xvPort;
       if (P) {
         const seen = new Set();
@@ -1171,13 +1172,13 @@
       fb.stdFdec = s.d; fb.stdB = s.b;
     }
     function watchOne(rk, pri, now) {
-      if (!pri || typeof C.isRedun !== 'function' || !C.isRedun(rk)) return;
+      if (!pri || typeof C.isRedun !== 'function' || (!C.isRedun(rk) && rk.indexOf('sdxu:') !== 0)) return;   // SUB.4.1.3: sdxu is watched for flow
       const fb = mosFb.get(rk);
       if (!fb) return;
       if (typeof M.mosHeld === 'function' && M.mosHeld(pri)) return;
       if (pri.stream && typeof pri.stream.getTracks === 'function' && !pri.stream.getTracks().length) { sampleStandby(rk, fb); return; }
-      const stage = rk.indexOf('stg:') === 0;
-      const bytes = pipeCount(pri, stage);
+      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || rk.indexOf('sdxu:') === 0;   // SUB.4.1.3: a head's pipe mix is a voice pipe
+      const bytes = pipeCount(pri, voicePipe);
       if (stage && pri.stream && typeof pri.stream.getVideoTracks === 'function' && pri.stream.getVideoTracks().length) {
         const pv = pipeCount(pri, false);
         if (pv !== -1 && pv.b > 0 && pv.b > (fb.pvB > 0 ? fb.pvB : 0)) { fb.pvAt = now; fb.pvB = pv.b; }
@@ -1214,7 +1215,7 @@
           fb.dark = false; fb.suspect = false; fb.q = 0; fb.flowSince = 0;
           fb.fp = Math.min(3, (fb.fp || 0) + 1); fb.fpDecayAt = now;
         }
-      } else if (!fb.dark && ((fb.q || 0) >= (MOS_QUALIFY << Math.min(3, fb.fp || 0)) || (stage && (fb.q || 0) > 0))) {
+      } else if (!fb.dark && ((fb.q || 0) >= (MOS_QUALIFY << Math.min(3, fb.fp || 0)) || (voicePipe && (fb.q || 0) > 0))) {
         // The browser also requires a standby before it sets dark on a non-stage slot, because its only act is the wake.
         // slotDark has to answer a pipe whose packets stopped, so the bit is set on the flat window either way; the wake still needs a standby.
         // The sweep applies the bit. Reconciling here wakes a pipe a receiver just parked.

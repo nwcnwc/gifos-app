@@ -1419,5 +1419,22 @@
   "meet.setXvInOn": "An",
   "meet.setXvInHelp": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Nichts wird irgendwohin gesendet. Mit einem bezahlten Tarif lässt es sich ausschalten.",
   "meet.setXvInHelpPaid": "Prüft das Video, das du empfängst, auf diesem Gerät und macht sexuell explizite Bilder unscharf. Dein Tarif erlaubt dir, es auszuschalten. Es ändert nur, was du siehst: Was du sendest, folgt der Einstellung des Hosts.",
-  "meet.subRenewIsOff": "Die automatische Verlängerung ist aus. Dein Tarif läuft bis {date}. Dir wird nichts mehr berechnet."
+  "meet.subRenewIsOff": "Die automatische Verlängerung ist aus. Dein Tarif läuft bis {date}. Dir wird nichts mehr berechnet.",
+  "meet.setAtRest": "Aufnahmen und Transkripte verschlüsselt speichern",
+  "meet.setAtRestHelp": "Aufnahmen, Transkripte, Screenshot-ZIPs und die Liste der Anwesenden werden als verschlüsselte .gifosseal-Dateien gespeichert. Ein Dateibrowser, ein Backup oder jeder, der die Datei findet, sieht nur durcheinandergewürfelte Bytes. Sie lassen sich hier öffnen, auf einem Gerät, das Ihre Me & My Contacts oder Ihre Tarif- oder Pass-Datei hat. Bewahren Sie eine Kopie dieser Datei auf: Ohne sie lassen sich diese Dateien nicht öffnen.",
+  "meet.setAtRestOpen": "Verschlüsselte Datei öffnen",
+  "meet.setAtRestKey": "Wiederherstellungsschlüssel der Organisation (für die Archivverantwortlichen Ihrer Organisation):",
+  "meet.setAtRestKeyAl": "Wiederherstellungsschlüssel der Organisation",
+  "meet.setAtRestReq": "Von Ihrer Organisation vorgeschrieben: Die Dateien werden verschlüsselt, und der Wiederherstellungsschlüssel Ihrer Organisation kann sie ebenfalls öffnen.",
+  "meet.setAtRestOn": "An: Aufnahmen, Transkripte und Screenshot-ZIPs werden verschlüsselt gespeichert.",
+  "meet.setAtRestOpening": "Wird geöffnet …",
+  "meet.setAtRestOpened": "Geöffnet und als {name} gespeichert. Diese Kopie ist nicht verschlüsselt.",
+  "meet.setAtRestSigned": "Die Signatur stimmt.",
+  "meet.setAtRestFail": "Diese Datei konnte nicht geöffnet werden.",
+  "meet.setAtRestPickFile": "Wählen Sie nun die verschlüsselte Datei aus.",
+  "meet.recEnc": "Diese Aufnahme verschlüsselt speichern",
+  "meet.recEncHelp": "Wird als verschlüsselte .gifosseal-Datei gespeichert. Öffnen Sie sie unter Einstellungen > Verschlüsselte Datei öffnen.",
+  "meet.recEncReq": "Von Ihrer Organisation vorgeschrieben: Diese Aufnahme wird verschlüsselt gespeichert.",
+  "meet.recEncNoKey": "Dieses Gerät hat noch keinen Schlüssel. Schalten Sie in den Einstellungen „Aufnahmen und Transkripte verschlüsselt speichern“ ein (das legt Me & My Contacts an) oder laden Sie Ihre Tarif- oder Pass-Datei.",
+  "meet.recEncNoReplay": "Eine verschlüsselte Aufnahme kann nicht auf dem Telefon wiedergegeben oder erneut gesendet werden."
 }

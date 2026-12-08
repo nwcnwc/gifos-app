@@ -1419,5 +1419,22 @@
  "meet.setXvIn": "屏蔽我接收的视频中的露骨内容",
  "meet.setXvInOn": "开启",
  "meet.setXvInHelp": "在此设备上检查你接收的视频，并将色情露骨的画面模糊处理。不会发送到任何地方。付费方案可以关闭此功能。",
- "meet.setXvInHelpPaid": "在此设备上检查你接收的视频，并将色情露骨的画面模糊处理。你的方案允许你关闭它。它只改变你看到的内容：你发送的内容遵循主持人的设置。"
+ "meet.setXvInHelpPaid": "在此设备上检查你接收的视频，并将色情露骨的画面模糊处理。你的方案允许你关闭它。它只改变你看到的内容：你发送的内容遵循主持人的设置。",
+ "meet.setAtRest": "加密保存录制内容和文字记录",
+ "meet.setAtRestHelp": "录制内容、文字记录、截图压缩包以及参会者名单会保存为加密的 .gifosseal 文件。文件浏览器、备份，或任何找到该文件的人，看到的都只是一堆打乱的字节。它们可以在这里打开，需要在持有你的 Me & My Contacts 或你的套餐或通行证文件的设备上。请保留该文件的副本：没有它，这些文件无法打开。",
+ "meet.setAtRestOpen": "打开加密文件",
+ "meet.setAtRestKey": "组织恢复密钥（供你所在组织的记录负责人使用）：",
+ "meet.setAtRestKeyAl": "组织恢复密钥",
+ "meet.setAtRestReq": "你的组织要求：文件会被加密，你的组织的恢复密钥也可以打开它们。",
+ "meet.setAtRestOn": "已开启：录制内容、文字记录和截图压缩包会加密保存。",
+ "meet.setAtRestOpening": "正在打开…",
+ "meet.setAtRestOpened": "已打开，并保存为 {name}。该副本未加密。",
+ "meet.setAtRestSigned": "其签名无误。",
+ "meet.setAtRestFail": "无法打开此文件。",
+ "meet.setAtRestPickFile": "现在请选择加密文件。",
+ "meet.recEnc": "加密保存此录制内容",
+ "meet.recEncHelp": "保存为加密的 .gifosseal 文件。请在设置 > 打开加密文件 中打开它。",
+ "meet.recEncReq": "你的组织要求：此录制内容会加密保存。",
+ "meet.recEncNoKey": "此设备还没有密钥。请在设置中开启“加密保存录制内容和文字记录”（这会创建 Me & My Contacts），或载入你的套餐或通行证文件。",
+ "meet.recEncNoReplay": "加密的录制内容无法在手机上回放或重新广播。"
 }

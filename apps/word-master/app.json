@@ -4,8 +4,8 @@
   "appId": "word-master",
   "name": "Word Master",
   "shortName": "Words",
-  "version": "1.0.0",
-  "minBuild": 947,
+  "version": "1.0.1",
+  "minBuild": 5861,
   "tagline": "Six guesses, as many words as you like. Race a friend on the same secret.",
   "description": "You have six tries to find a five-letter word. After each guess the letters change colour: green if a letter is right and in the right place, yellow if it belongs in the word somewhere else, and gray if it does not belong at all. Guess any real word. When you finish, play another — there is no once-a-day limit.\n\nOn your own it is a quiet streak, saved on this device inside the app. Send the invite and two of you get the same secret word. You never see each other's letters — only how many guesses the other person has used. First to find it wins; if you both get there, fewer guesses wins.\n\nAn unofficial port of Word Master by octokatherine, MIT-licensed. Play as many rounds as you want.",
   "author": {
@@ -39,14 +39,14 @@
   "cover": "/apps/word-master/cover.jpg",
   "screenshots": [],
   "gif": "/apps/word-master/word-master.gif",
-  "bytes": 209634,
+  "bytes": 251993,
   "download": 0,
   "provides": null,
-  "sha256": "10f8e17bbb700317e1925826d2917bf1a2d5a8719c71e72f26a5cafd978a0359",
+  "sha256": "3a4ebc4fc59b76f60a324b650475ca3913c38af4d312061b1d0ed259b34cd9da",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-08"
   },
   "porter": {
     "name": "GifOS",
