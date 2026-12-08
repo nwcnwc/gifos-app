@@ -12,6 +12,7 @@
  *
  * Draw order is part of the behaviour: every call site draws in place, and
  * a draw whose result is not used still advances the stream.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

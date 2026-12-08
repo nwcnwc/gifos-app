@@ -1,4 +1,5 @@
 /*
+// Layer: Mesh contract.
  * env.js: the ported seat's world on a real page (page adapter job A1).
  *
  * The seat (js/mesh/*.js) never touches a pc, a socket, a timer or the DOM. It sees only its world `w`

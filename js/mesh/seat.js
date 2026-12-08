@@ -25,6 +25,7 @@
  * OMap / OSet iterate the same way); C++ m[k] is util.ins(m, k, mk), never get(); a struct copy is
  * state.copy(v, type) or msg.clone(m) (never a shared reference); sorts are Array.prototype.sort (stable);
  * hashes are hash.js; a cell key's parts are topo.ckPc / ckR / ckI (never >>). Every function names its C++.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

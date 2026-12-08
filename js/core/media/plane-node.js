@@ -24,6 +24,7 @@
  *
  * Install: the host links the core with no media part, hands the declared nones, then calls
  * GifOS.planeNode.install(meeting.media, meeting.core) before meeting.run(). Each name below replaces its stand-in.
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';
@@ -184,7 +185,8 @@
     function bindClaim(rk, claim) { if (claim) claim.el = null; }
     function unbindClaim(rk, claim) { if (claim) claim.el = null; }
     function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    function picRead(claim) { return { w: 0, frames: 0 }; }
+    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in).
+    function picRead(x) { return { w: 0, h: 0, frames: 0 }; }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
     function rowEdge(why, keep) {
@@ -1591,6 +1593,10 @@
       camEye.prev = r.g;
       return { score, lum: sum / (W * H * 255), acc: null };
     });
+    // CAMERA WATCH: where the person in my camera's picture is. The Node plane has no pose model yet: with a camera it
+    // answers null (cannot check), so the camera watch says so in its status and decides from the picture alone; with no
+    // camera it answers undefined (nothing to look at now), as the browser plane does.
+    def('camPose', () => (camGrey(8, 6) ? null : undefined));
     def('camThumb', (lv) => {
       const W = 80, probe = camGrey(8, 6); if (!probe) return null;
       const H = Math.max(8, Math.min(320, Math.round(W * probe.fh / probe.fw)));
@@ -1615,6 +1621,19 @@
     // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
     // no WebKit forwarding; no Stage strip is painted.
     def('camChooserOpen', () => false);
+    // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
+    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    const nodeTestHooks = (v) => {
+      if (!v) return;
+      v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
+      v.camChooserOpenForTest = () => M.camChooserOpen();
+    };
+    def('order', (verb, ...args) => {
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const f = NODE_ORDERS[verb];
+      if (!f) throw new Error('order: no verb ' + verb);
+      return f(...args);
+    });
     def('camTrackForTest', () => Promise.resolve((C.localStream && C.localStream.getVideoTracks()[0]) || null));
     def('heardStage', () => 1);
     def('poke', () => {});
@@ -1627,6 +1646,9 @@
     def('attachLocalTracks', attachLocalTracks);
     def('dropEndedRemoteTracks', dropEndedRemoteTracks);
     def('peerAudioTracks', peerAudioTracks);
+    // CAMERA WATCH: a watching seat that is not listening takes no room sound (the agent's audio.in included): every remote
+    // audio track it holds is switched off here, and on again when it listens. Local only. -> how many tracks changed.
+    def('playoutHold', (on) => { let n = 0; for (const [, p] of C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; } return n; });
     // A leaving peer's tracks leave every live fold now. The output track stays: another fold may still be shipping it.
     function retireMixTracks(tracks) {
       if (!tracks || !tracks.length) return;

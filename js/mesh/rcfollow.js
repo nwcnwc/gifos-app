@@ -1,5 +1,6 @@
 /*
  * rcfollow.js: L19.1 probe loops, L9.19 rollback, L6.4 keep, L9.20 deaf (C++: mesh_rcfollow.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

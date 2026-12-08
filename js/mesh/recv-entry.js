@@ -10,6 +10,7 @@
  *   COMPACT_*, L25_TWICE   the sim's counters are w.lv counters.
  *   L31_VIA     the `ijvia` gate lever (OMap<int,int>) is `this.w.L31_VIA` (a Map, or unset = empty).
  *   vector copies (roster=m.roster, lastGreeters=m.list, rcPend=m) are copied, never shared.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

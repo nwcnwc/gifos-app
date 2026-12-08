@@ -10,6 +10,7 @@
  *   descOn()     the sim's MESH_DESC measurement switch is `this.w.DESC_ON` (unset = off, as the sim by default).
  *   l33Skip      the in/out flag of serveFindS1 is a holder object { v: bool }.
  *   NOROOM_BYDEPTH / MESH_DUPLOG / MESH_MOVELOG: sim-only counters and forensics, left out (no seat reads them).
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

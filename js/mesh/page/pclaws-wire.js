@@ -12,6 +12,7 @@
  *   - an L16 or L23 refusal of an offer goes back over the relay (io.refuse: the `busy` type) and the page closes the pc.
  * Ids are the seat's ints (the adapter's peer-id table). One instance per page; `me` is my seat id.
  * The page plumbing (io) owns the pcs; this file never touches one and never decides who is gone.
+ * Layer: Mesh contract.
  */
 (function (root) {
   'use strict';

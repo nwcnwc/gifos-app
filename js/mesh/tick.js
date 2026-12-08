@@ -15,6 +15,7 @@
  *   - u2Rows is keyed ckey(row)*2 + variant flag (u2RowKey / u2RowCell, in shared.js). l2Around tests the flag
  *     (key&1) since sim cbef32d8d.
  *   - L2_TAKE_N / MAX / SUM are the module counters of the C++ `up2stat` report.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

@@ -4,6 +4,7 @@
  *
  * The data members are the sim's (seat-fields.js STRUCTS); state.js creates them and fills the defaults.
  * Every method takes the caller's clock (`now`): a seat passes its own TICK, the fabric the shared one.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

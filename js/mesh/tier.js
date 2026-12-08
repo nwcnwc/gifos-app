@@ -3,6 +3,7 @@
  * Out-parameters: l4HeadPick returns {a, b} or null; l4Links fills the array it is handed (as the C++ does).
  * Callees other units define (take, requeue, recv, lgHeadPick, lgLightSeat ...) are called by name on the Seat.
  * Three mesh.cpp free helpers the C1 pass did not carry (l4Pack, l4Meet, coordStr) are local below.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

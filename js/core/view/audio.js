@@ -13,6 +13,7 @@
  *     abilities, Talk, Stop/Hide/Lead and full screen.
  * Every other name the core and the plane ask of the view is the kit's counted stand-in. Nothing here decides a rule:
  * who may run an app, who hosts, Talk on or off, the password and who is muted are the core's answers.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';
@@ -115,6 +116,29 @@
       $('mic-word').textContent = w;
       paintWho();
     });
+
+    // ---- the 10-second Replay: one button after the mic (built here; the page's markup stays thin). A tap asks the Core
+    // (act.replay) inside the gesture: the last 10 s this device heard, faster, then back to live; a tap while it plays is
+    // back to live at once. While it plays the button counts down from the Core's model.replay.state().
+    (function () {
+      var b = document.createElement('button');
+      b.id = 'replaybtn'; b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.t = 'replay';
+      b.title = T('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
+      var st = null, tick = 0;
+      var paint = function (s) {
+        var was = st && st.state === 'playing';
+        st = s || null;
+        var playing = !!(st && st.state === 'playing');
+        b.textContent = playing ? T('replayLive', 'Live') + ' ' + Math.max(0, Math.ceil((st.endsAt - Date.now()) / 1000)) : T('replay', 'Replay');
+        b.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        if (st && st.short) C.setStatus(T('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
+        if (playing && !was) { clearInterval(tick); tick = setInterval(function () { var now = C.model.replay.state(); paint(now && now.state === 'playing' && now.startedAt === st.startedAt ? st : now); }, GifOS.timings.REPLAY10_PAINT_MS); }
+        if (!playing) { clearInterval(tick); tick = 0; }
+      };
+      b.onclick = function () { paint(C.act.replay()); };
+      paint(null);
+      micBtn.after(b);
+    })();
 
     // ---- the status line --------------------------------------------------------------------------------------------
     fn('paintStatusLine', function (s) {
@@ -574,13 +598,11 @@
     fn('appStageAsk', function () {});
     fn('appStageAskClose', function () {});
     fn('appCopyPaint', function () {
-      var el = $('appcopy'), cp = C.model.apps.appCopy();
-      cp.paintedAt = Date.now();
+      var el = $('appcopy');
       var done = appMountEl.querySelector('iframe') || C.appMode !== 'client';
-      var big = null;
-      // the core's defrag sweeps a stream that stopped; the largest one still coming is the one shown
-      if (!done) cp.streams.forEach(function (s) { if (!big || s.n > big.n) big = s; });
-      if (done || !big) { if (el) el.remove(); if (done) { cp.streams.clear(); cp.fid = null; } cp.shown = 0; return; }
+      // the core sweeps a stream that stopped; the largest one still coming is the one shown
+      var big = C.act.appCopyPainted(!!done);
+      if (!big) { if (el) el.remove(); return; }
       var box = el || (function () { var d = document.createElement('div'); d.id = 'appcopy'; appMountEl.appendChild(d); return d; })();
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';

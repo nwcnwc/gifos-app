@@ -1,6 +1,7 @@
 /*
  * headword.js: D5.2 a row-mate believes its head's vacancy word unless it holds counter-evidence, seat side (C++: mesh_headword.inc).
  * lv: the measurement counters D52_DROP, D52_KEEP, D52_FLAG, D52_RESTORE.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

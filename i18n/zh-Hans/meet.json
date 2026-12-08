@@ -1437,5 +1437,18 @@
  "meet.recEncHelp": "保存为加密的 .gifosseal 文件。请在设置 > 打开加密文件 中打开它。",
  "meet.recEncReq": "你的组织要求：此录制内容会加密保存。",
  "meet.recEncNoKey": "此设备还没有密钥。请在设置中开启“加密保存录制内容和文字记录”（这会创建 Me & My Contacts），或载入你的套餐或通行证文件。",
- "meet.recEncNoReplay": "加密的录制内容无法在手机上回放或重新广播。"
+ "meet.recEncNoReplay": "加密的录制内容无法在手机上回放或重新广播。",
+  "meet.replay": "回放",
+  "meet.replayLive": "直播",
+  "meet.replayTip": "以更快的速度重听最近 10 秒，然后回到实时会议。仅在此设备上：不会发送或保存任何内容。",
+  "meet.replayLiveTip": "立即回到实时会议",
+  "meet.replayShort": "还没有可回放的内容：回放会保留你听到的最近 10 秒。",
+  "meet.replayPill": "正在回放最近 {s} 秒。{n} 秒后回到实时",
+  "meet.barReport": "举报",
+  "meet.barReportTip": "向 GifOS 举报此应用（邮件只写明应用，不含本次会议）",
+  "meet.barBlock": "屏蔽",
+  "meet.barBlockTip": "在此设备上屏蔽此应用：它不会再在这里显示或运行",
+  "meet.appBlockedStatus": "🧩 已在此设备上屏蔽该应用，它不会再在这里显示或运行。",
+  "meet.appBlockedSession": "🧩 已在本次会议中隐藏该应用。分享者使用的是旧版 GifOS，因此无法永久屏蔽。",
+  "meet.appBlockedRun": "🧩 你已在此设备上屏蔽此应用。"
 }

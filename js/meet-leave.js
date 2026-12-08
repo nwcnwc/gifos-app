@@ -4,6 +4,7 @@
  * track.enabled = false blacks the local preview and any composite that
  * draws it. Cancel puts back exactly the tracks and enabled flags that were
  * live, and never turns on a mic, camera, or share that was off.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

@@ -33,6 +33,7 @@
  *
  * Signature is carried in a "GIFOSSIG" Application Extension block, a sibling of
  * the "GIFOS1.0" filesystem block. Attaches to GifOS.sign.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
