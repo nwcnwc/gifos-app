@@ -28751,9 +28751,10 @@
           // seat that records (the recording keeps every voice) or that composes its row's sound for the rest of the room.
           listen: (on) => {
             const m = __M.mix;
-            if (m) {
-              if (!on) { if (!m._cw) m._cw = { stage: m.stage, row: m.row, stadium: m.stadium }; m.stage = 0; m.row = 0; m.stadium = 0; }
-              else if (m._cw) { Object.assign(m, m._cw); delete m._cw; }
+            // the faders change (and the buses run) only when listening changes: the watch asks again on every look
+            if (m && !on === !m._cw) {
+              if (!on) { m._cw = { stage: m.stage, row: m.row, stadium: m.stadium }; m.stage = 0; m.row = 0; m.stadium = 0; }
+              else { Object.assign(m, m._cw); delete m._cw; }
               try { (0, /*()*/__M.applyBuses)(); } catch (e) {}
             }
             const cell = meshCoord(), composes = !!(cell && (cell.i === 0 || cell.i === 1) && roomBeyondRow());

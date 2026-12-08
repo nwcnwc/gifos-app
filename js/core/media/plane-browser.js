@@ -6450,7 +6450,7 @@
     // and the person is told. A separate sweep re-kicks any companion the
     // platform merely PAUSED (an interruption that ends without a rejection).
     const blockedAudio = new Set();
-    let audioKickArmed = false, audioNoteQueued = false;
+    let audioKickArmed = false, audioNoteQueued = false, playHeld = false;   // playHeld: CAMERA WATCH playout hold (playoutHold), no companion plays here
     function audioUnblocked(el) {
       blockedAudio.delete(el);
       soundHeldCheck();
@@ -6763,9 +6763,6 @@
       // A sound made here by a fold (a Section-1 head's Stadium ear) is heard through its parts, never as a WebAudio
       // track in an element: Chromium resamples such a track to catch up after a hiccup and the voices go up in
       // pitch (createFoldPlayer). A remote track keeps its plain companion.
-      const fd = foldOfStream(src);
-      if (el._aud && (fd ? el._aud.fold !== fd : !!el._aud.direct)) releaseAudio(el);
-      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked); else { el._aud = new Audio(); el._aud.autoplay = true; } }
       el.muted = true; // the <video> is picture-only, always — sound lives in the companion
       // Muting is what makes a late srcObject legal to play. The element is
       // often still paused from the unmuted autoplay attempt at claim time,
@@ -6776,6 +6773,12 @@
       const heldPid = heldTile && heldTile.dataset && heldTile.dataset.peer;
       const held = heldPid && heldPid !== __C.myId && typeof __C.mediaOk === 'function' && (0, /*()*/__C.mediaOk)(heldPid) === false;
       if (!held && el.srcObject && (el.paused || el.readyState === 0)) { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      // CAMERA WATCH playout hold: this device plays no room sound at all, so no companion plays (paused, detached, dropped:
+      // a muted element still costs the audio output); playoutHold(false) runs the buses again and this attaches a fresh one.
+      if (playHeld) { releaseAudio(el); return; }
+      const fd = foldOfStream(src);
+      if (el._aud && (fd ? el._aud.fold !== fd : !!el._aud.direct)) releaseAudio(el);
+      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked); else { el._aud = new Audio(); el._aud.autoplay = true; } }
       if (el._aud.srcObject !== src) {
         el._aud.srcObject = src;
         let pr = null; try { pr = el._aud.play(); } catch (e) { audioBlocked(el._aud, e); }
@@ -10463,11 +10466,14 @@
       return at > 0 ? { w: W, h: H, t: 'jpeg', d: url.slice(at + 1) } : null;
     }
     // CAMERA WATCH: a watching seat that is not listening plays no room sound on this device at all: every remote audio track
-    // it holds is switched off here (and on again when it listens). Local only: nothing is sent and nothing changes for anyone.
-    // -> how many tracks changed.
+    // it holds is switched off here (and on again when it listens), and no companion <audio> element plays (busVolume drops
+    // them while held; the buses run again on a change, so they are dropped or attached at once). Local only: nothing is sent
+    // and nothing changes for anyone. Called again on every look (tracks that arrived since are held too): a repeat costs one
+    // pass over the tracks, never a bus run. -> how many tracks changed.
     function playoutHold(on) {
       let n = 0;
       for (const [, p] of __C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; }
+      if (playHeld !== !!on) { playHeld = !!on; try { applyBuses(); } catch (e) {} }
       return n;
     }
     // CAMERA WATCH: where the person in my own camera's picture is, found on this device (js/meet-pose.js reads my camera
