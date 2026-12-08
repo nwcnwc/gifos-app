@@ -25599,7 +25599,9 @@
     }
     function agentAudioTracks(who) {
       const out = [];
-      const add = (st) => { const t = st && st.getAudioTracks && st.getAudioTracks()[0]; if (t && t.readyState === 'live' && out.indexOf(t) < 0) { out.push(t); return true; } return false; };
+      // Each stream's sound is the track the page's own ear plays (stageEarLiveTrack: not ended, unmuted first). A copy
+      // that came back on a new line can hold its old track before the new one, and WebKit and Firefox keep an ended one.
+      const add = (st) => { const t = st && (0, /*()*/__M.stageEarLiveTrack)(st); if (t && t.readyState === 'live' && out.indexOf(t) < 0) { out.push(t); return true; } return false; };
       const mates = rowMates(), stg = stageIds();
       if (who !== 'room') { const p = peers.get(who); if (p && mates.includes(who) && !stg.includes(who)) add(p.relayed ? (relayVia.get(who) || {}).stream : p.stream); return out; }
       for (const pid of mates) { const p = peers.get(pid); if (p && !stg.includes(pid) && !isHeld(pid)) add(p.relayed ? (relayVia.get(pid) || {}).stream : p.stream); }
