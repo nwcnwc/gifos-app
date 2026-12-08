@@ -208,12 +208,13 @@
   function handles() { const a = readJson(KEY.handles, []); return Array.isArray(a) ? a.filter((h) => h && h.i && h.h && h.k) : []; }
   // offer(room, v, k, label, exp, signer) -> a frame for the page that proved key k, or null (the doorbell is off on
   // this device, or this device can sign for the room with neither the room's host key nor signer). One handle per room
-  // and key, renewed when it runs low. signer(text) -> {sig, key}: the giver's own key where the caller trusts it (a care
-  // credential, js/meet-subs.js careSign); the host key is used whenever this device holds it.
+  // and key, renewed when it runs low. The host key signs whenever this device holds it; otherwise signer: true signs with
+  // this device's own Doorbell owner key (the caller takes it only from a seat it verified on that seat's own link, e.g. a
+  // proven care credential), or a function(text) -> {sig, key}.
   async function offer(room, v, k, label, exp, signer) {
     v = String(v || '').toLowerCase();
     if (!on() || !ROOM_RE.test(room || '') || !VER_RE.test(v) || !PUB_RE.test(String(k || ''))) return null;
-    const K = hostSecret(room, v); if (!K && typeof signer !== 'function') return null;
+    const K = hostSecret(room, v); if (!K && !signer) return null;
     const m = me(), r = roomKey(room, v);
     let h = handles().find((x) => x.r === r && x.k === k && x.x - Date.now() > (T().BELL_RENEW_BEFORE_MS || 0));
     if (!h) {
@@ -234,7 +235,7 @@
     const s = b64u(await ringSecret(mst, h.i, k));
     const sp = JSON.stringify({ act: 'bell', room: r, k, h: h.h, s, x: h.x, o: await ownerTag(mst, r) });
     if (K) { const hk = await net().edKeysFromSeedHex(K); return { op: 'bell', sp, sig: await net().edSign(hk.priv, sp), pub: hk.pubB64 }; }
-    const g = await signer(sp).catch(() => null);
+    const g = signer === true ? await ownerKey(m).then(async (ok) => ({ sig: await net().edSign(ok.priv, sp), key: ok.pubB64 })).catch(() => null) : await Promise.resolve(signer(sp)).catch(() => null);
     return g && typeof g.sig === 'string' && PUB_RE.test(String(g.key || '')) ? { op: 'bell', sp, sig: g.sig, pub: g.key } : null;
   }
   // cutKey(room, v, k): the handles given for this room to that key ring no more (a card revoked). cut(room, v): every
@@ -438,30 +439,23 @@
   //            that proved the host key or a care credential, with that seat's ring tier (line item ringTier, else 1).
   //   giver    a seat with the Doorbell on answers an ask from a seat it trusts the same way (a camera proves the host
   //            key; a wall proves the host key or a care credential), signing with the host key when it holds it, else
-  //            its care credential's key. An ask that came before the Doorbell was on is answered when it comes on.
+  //            with its own Doorbell key: the ringer's trust is what the giver proved on its own link, not the signature.
+  //            An ask that came before the Doorbell was on is answered when it comes on.
   function part(host) {
-    const asked = new Set(), asks = new Map(), given = new Set(), waiting = new Map(), noKeyAt = new Map(), log = [];
-    const T0 = () => T().CAM_MOTION_BEAT_MS || 0;   // how often a seat that could not sign yet tries again (one camera beat)
+    const asked = new Set(), asks = new Map(), given = new Set(), waiting = new Map(), failAt = new Map(), log = [];
+    const T0 = () => T().CAM_MOTION_BEAT_MS || 0;   // how often a give that failed (the Doorbell not reached) is tried again (one camera beat)
     const note = (s) => { log.push([Date.now(), s]); if (log.length > 50) log.shift(); };
     const seat = (pid) => { try { return (host.seats() || []).find((x) => x && x.id === pid) || null; } catch (e) { return null; } };
     const tierOf = (st) => { const t = st && +st.ringTier; return t >= 1 ? Math.floor(t) : 1; };
     const trusted = (x) => !!x && (x.host || !!x.staff);
-    // the care credential only through the Rights layer (GifOS.rights.care): who this device is, and its signature
-    const careFace = () => (GifOS.rights && GifOS.rights.care) || null;
-    const careSigner = () => { const C = careFace(); return C && typeof C.sign === 'function' ? (text) => C.sign(text) : null; };
     async function give(pid) {
       const ck = asks.get(pid); if (!ck || given.has(pid) || !on() || !trusted(seat(pid))) return;
-      if (Date.now() - (noKeyAt.get(pid) || 0) < T0()) return;
+      if (Date.now() - (failAt.get(pid) || 0) < T0()) return;
       given.add(pid);
-      let signer = null;
-      if (!hostSecret(host.room, String(host.v || '').toLowerCase())) {
-        const C = careFace(), st = C && typeof C.staff === 'function' ? await C.staff().catch(() => null) : null;
-        // no key to sign with yet (the care credential still loading): try again a little later
-        if (!st) { given.delete(pid); noKeyAt.set(pid, Date.now()); note('nokey ' + pid); return; }
-        signer = careSigner();
-      }
-      const f = await offer(host.room, host.v, ck, host.label ? host.label() : host.room, undefined, signer).catch(() => null);
-      if (f) { host.send(pid, { k: 'cwbell', op: 'give', f }); note('give ' + pid); } else note('nogive ' + pid);
+      // signed with the room's host key when this device holds it, else with this device's own Doorbell key (the ringer
+      // takes that only from a seat it verified on that seat's link)
+      const f = await offer(host.room, host.v, ck, host.label ? host.label() : host.room, undefined, true).catch(() => null);
+      if (f) { host.send(pid, { k: 'cwbell', op: 'give', f }); note('give ' + pid); } else { given.delete(pid); failAt.set(pid, Date.now()); note('nogive ' + pid); }
     }
     async function onFrame(pid, m) {
       if (!m || m.k !== 'cwbell') return;
