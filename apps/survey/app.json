@@ -4,8 +4,8 @@
   "appId": "survey",
   "name": "Survey",
   "shortName": "Survey",
-  "version": "1.5",
-  "minBuild": 947,
+  "version": "1.6",
+  "minBuild": 5861,
   "tagline": "Ask the room, and watch the votes come in.",
   "description": "Put up one question or a short survey. Each question is a single choice or any number of choices, and a question can also take a written answer.\n\nEveryone in the meeting sees the counts and the bars as votes arrive. Close the survey when you are finished, or reopen it. Turn on anonymous votes when the results should show counts without names.\n\nNothing to set up and no account to make. The survey stays with the people in the room.",
   "author": {
@@ -40,13 +40,13 @@
   "cover": "/apps/survey/cover.jpg",
   "screenshots": [],
   "gif": "/apps/survey/survey.gif",
-  "bytes": 172643,
+  "bytes": 179875,
   "download": 0,
   "provides": null,
-  "sha256": "faa0873f7ec02ace366aa49359d8344a23dbff2ad333242d9ac206af261e7ce2",
+  "sha256": "6230c4872c261e4aa9ab4b337216e85f92a7584a2705884f602f30971b207da2",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-11-27"
+    "ts": "2026-12-08"
   }
 }
