@@ -107,6 +107,7 @@
   "js/mesh-pipe.js",
   "js/meet-bgfx.js",
   "js/gifos-explicit.js",
+  "js/meet-pose.js",
   "js/core/media/textclear.js",
   "js/core/media/xvcheck.js",
   "js/core/media/plane-browser.js"
@@ -155,6 +156,7 @@
    "js/core/view/shareshots.js",
    "js/core/view/subs.js",
    "js/core/view/care.js",
+   "js/core/view/alarm.js",
    "js/core/view/setup.js",
    "js/core/view/view.js",
    "js/gifos-identity-ui.js",
@@ -170,6 +172,7 @@
    "js/core/view/shareshots.js",
    "js/core/view/subs.js",
    "js/core/view/care.js",
+   "js/core/view/alarm.js",
    "js/core/view/setup.js",
    "js/core/view/view.js",
    "js/gifos-identity-ui.js",
@@ -182,6 +185,7 @@
   "run.html": [
    "js/core/view/subs.js",
    "js/core/view/care.js",
+   "js/core/view/alarm.js",
    "js/core/view/audio.js",
    "js/calendar-bridge.js",
    "js/calendar-remind.js"

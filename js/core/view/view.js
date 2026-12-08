@@ -9542,7 +9542,7 @@
       (0, /*()*/__M.recLibraryOption)(bg);
       // Encrypted: starts as the Settings > Saved files choice and is this recording's own pick from there; it never writes that
       // setting. A required seal is on and fixed; with no key on this device it cannot be picked (Settings starts one).
-      const AR = GifOS.atRest, encRow = bg.querySelector('#rec-enc-row'), enc = bg.querySelector('#rec-enc');
+      const AR = typeof GifOS !== 'undefined' ? GifOS.atRest : null, encRow = bg.querySelector('#rec-enc-row'), enc = bg.querySelector('#rec-enc');
       const encHelp = () => {
         const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
         const h = bg.querySelector('#rec-enc-row small'), w = encRow._w;
