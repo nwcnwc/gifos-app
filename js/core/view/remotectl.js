@@ -6,11 +6,12 @@
  * core and browser media plane as the meeting page. This file is its view: it keeps the view contract with the core
  * (js/core/view/kit.js) and hands the running end (js/remotectl/home.js or js/remotectl/phone.js) the core's Remote
  * Control routes only:
- *   model.rc.peer()      the other seat, once the core has authenticated its channel
+ *   model.rc.seats()     the other seats present; rc.linked(id) its channel is authenticated and open; rc.isHost(id)
+ *                        it proved this room's host key (the phone's own home)
  *   model.rc.tracks(id)  that seat's live received tracks (the phone: the home picture and sound; the home: the phone's
  *                        mic and camera)
  *   model.rc.buffered()  the channel's unsent bytes (the input wire merges moves while it is busy)
- *   act.rcSend / act.rcListen   frames {k:'rc'} on the authenticated channel
+ *   act.rcSend(id, m) / act.rcListen   frames {k:'rc'} to one seat, on its authenticated channel
  *   act.voiceIn / act.cameraIn / act.shareIn   this end's own voice, camera and screen, carried as the seat's
  * Nothing here decides a rule of the meeting.
  */
@@ -31,10 +32,12 @@
     });
     H.fn('replaceAddress', function () {});   // the session's address is this page's own
     var routes = {
-      peer: function () { return C.model.rc.peer(); },
+      seats: function () { return C.model.rc.seats(); },
+      linked: function (id) { return C.model.rc.linked(id); },
+      isHost: function (id) { return C.model.rc.isHost(id); },
       tracks: function (id) { return C.model.rc.tracks(id); },
-      buffered: function () { return C.model.rc.buffered(); },
-      send: function (m) { return C.act.rcSend(m); },
+      buffered: function (id) { return C.model.rc.buffered(id); },
+      send: function (id, m) { return C.act.rcSend(id, m); },
       listen: function (fn) { C.act.rcListen(fn); },
       proven: function (pid) { C.act.rcProven(pid); },
       voiceIn: function (t) { return C.act.voiceIn(t); },

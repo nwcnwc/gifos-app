@@ -49,7 +49,7 @@
   }
   function pairTap() {
     // the passkey that unlocks every session, made now (a real tap); then join the room and offer this phone's key
-    P().makeUnlock().then(function () { return P().device(); }).then(function (d) { dev = d; state = 'pairing'; join(); }, function () {
+    P().makeUnlock().then(function () { return P().device(); }).then(function (d) { dev = d; state = 'pairing'; join(); say('Compare with the computer: ' + P().fingerprint(d.id)); }, function () {
       startCard('This phone needs a screen lock (fingerprint, face or PIN) to use Remote Control.', 'OK', function () {});
     });
   }
@@ -65,12 +65,17 @@
     if (GifOS.rcStart) GifOS.rcStart();
   }
 
-  function send(m) { return R ? R.send(m) : false; }
+  // frames go to the home seat only; the home seat is one that proved the room's host key (only the paired home holds it)
+  function send(m) { return R && homePid ? R.send(homePid, m) : false; }
+  function homeSeat() { var o = R.seats(); for (var i = 0; i < o.length; i++) if (R.isHost(o[i]) && R.linked(o[i])) return o[i]; return ''; }
+  function onlyHome() { var o = R.seats(); return o.length === 1 && o[0] === homePid; }
   function vp() { return { w: root.innerWidth, h: root.innerHeight }; }
   var helloT = null;
   function tick() {
     if (!R) return;
-    var p = R.peer();
+    var p = homeSeat();
+    // this phone's mic and camera reach every seat present: they stay on only while the room is this phone and its home
+    if ((micTrack || camTrack) && !onlyHome()) { stopLocal(); R.voiceIn(null); R.cameraIn(null); say('Someone else is in the session room: microphone and camera are off.'); }
     if (p && p !== homePid) {   // a new channel to home (first, or after a drop): prove again
       homePid = p;
       if (state === 'pairing') send({ t: 'pair', code: pairCode, dev: dev.id, pub: dev.pub, name: phoneName() });
@@ -82,8 +87,9 @@
   function phoneName() { var ua = root.navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android phone' : 'Phone'; }
   function onFrame(pid, m) {
     if (!m || typeof m.t !== 'string') return;
+    if (!pid || pid !== homePid || !R.isHost(pid)) return;   // only the room's proven host: this phone's own home
     if (m.t === 'chal' && typeof m.n === 'string' && dev) {
-      P().sign(dev, home.room, m.n).then(function (sig) { var v = vp(); send({ t: 'proof', dev: dev.id, sig: sig, w: v.w, h: v.h }); });
+      P().sign(dev, home.room, m.n, R.myId(), pid).then(function (sig) { var v = vp(); send({ t: 'proof', dev: dev.id, sig: sig, w: v.w, h: v.h }); });
     } else if (m.t === 'paired') { pairCode = ''; state = 'hello'; send({ t: 'hello', dev: dev.id }); }
     else if (m.t === 'ok') {
       if (m.w && m.h) shape = { w: m.w, h: m.h };
@@ -196,6 +202,7 @@
 
   // ---- this phone's own mic and cameras: only by a tap here ----
   function setMic(on) {
+    if (on && !onlyHome()) { say('Someone else is in the session room: the microphone stays off.'); return; }
     if (!on) { if (micTrack) { micTrack.stop(); micTrack = null; R.voiceIn(null); } paintBtns(); send(mediaMsg()); return; }
     root.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
       micTrack = s.getAudioTracks()[0]; R.voiceIn(micTrack); paintBtns(); send(mediaMsg());
@@ -204,6 +211,7 @@
   function setCam(facing) {
     if (camTrack) { camTrack.stop(); camTrack = null; R.cameraIn(null); }
     if (!facing) { paintBtns(); send(mediaMsg()); return; }
+    if (!onlyHome()) { say('Someone else is in the session room: the camera stays off.'); paintBtns(); return; }
     camFacing = facing;
     root.navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 12 } } }).then(function (s) {
       camTrack = s.getVideoTracks()[0]; R.cameraIn(camTrack, 0); paintBtns(); send(mediaMsg());
@@ -235,7 +243,7 @@
 
   function attach(routes) {
     R = routes;
-    sender = new GifOS.rcWire.Sender({ send: send, buffered: function () { return R.buffered(); } });
+    sender = new GifOS.rcWire.Sender({ send: send, buffered: function () { return R.buffered(homePid); } });
     R.listen(onFrame);
     wireTouch();
     paintBtns();

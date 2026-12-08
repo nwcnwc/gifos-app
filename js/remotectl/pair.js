@@ -15,9 +15,13 @@
  * PAIRING happens while standing at the home computer. Its Remote Control screen shows a link and QR code with H, the
  * room and a one-time code that lives RC_PAIR_MS. The phone opens it, joins the room and offers its public key with
  * the code; the home computer asks "Allow <phone> to control this computer?" and only its own Allow tap adds the grant.
- * EACH SESSION the home computer sends a fresh challenge; the phone signs it, after its local unlock, with its device
- * key; the home checks the signature against the grant list. Holding H alone (a copied pairing link, a removed phone)
- * reaches the room and nothing else: an unproven seat gets no picture, no sound and no input.
+ * The first offer spends the code; the home recomputes the device id from the key, and both screens show the same
+ * fingerprint to compare.
+ * EACH SESSION the home computer sends a fresh challenge to one seat; the phone signs it, after its local unlock, with its
+ * device key, over the room, the challenge and BOTH seats of that channel, and signs only for a seat that proved the
+ * room's host key (its own home). The home checks the signature against the grant list for the seat it arrived from.
+ * Holding H alone (a copied pairing link) reaches the room and nothing else: the picture and sound go out only while the
+ * room holds exactly the home and the proven phone, and frames from any other seat are ignored. Remove re-keys the room.
  * ES5 + Promises, like the pages that load it.
  */
 (function (root) {
@@ -105,13 +109,17 @@
   function remove(id) { var g = grants(), n = g.filter(function (x) { return x.id !== id; }); writeJson(GRANTS_KEY, n); return n.length !== g.length; }
   // A fresh challenge for one session.
   function challenge() { return b64u(rand(32)); }
-  function msgOf(room, n, devId) { return enc(CTX + '|session|' + room + '|' + devId + '|' + n); }
-  // verify(room, n, devId, sig) -> the grant, or null.
-  function verify(room, n, devId, sig) {
+  // the signed words: this room, this device, this challenge, and BOTH seats of this channel (the phone's and the home's),
+  // so a proof made for one channel is worth nothing on another
+  function msgOf(room, n, devId, phoneSeat, homeSeat) { return enc(CTX + '|session|' + room + '|' + devId + '|' + n + '|' + String(phoneSeat || '') + '|' + String(homeSeat || '')); }
+  // verify(room, n, devId, sig, phoneSeat, homeSeat) -> the grant, or null. phoneSeat: the seat the proof ARRIVED from;
+  // homeSeat: this computer's own seat.
+  function verify(room, n, devId, sig, phoneSeat, homeSeat) {
+    if (!phoneSeat || !homeSeat) return Promise.resolve(null);
     var g = grants().filter(function (x) { return x.id === devId; })[0];
     if (!g || typeof sig !== 'string' || sig.length > 200 || typeof n !== 'string' || n.length > 100) return Promise.resolve(null);
     return subtle().importKey('jwk', { kty: 'EC', crv: 'P-256', x: g.pub.x, y: g.pub.y, ext: true }, ECDSA, false, ['verify'])
-      .then(function (k) { return subtle().verify(SIG, k, unb64u(sig), msgOf(room, n, devId)); })
+      .then(function (k) { return subtle().verify(SIG, k, unb64u(sig), msgOf(room, n, devId, phoneSeat, homeSeat)); })
       .then(function (ok) { return ok ? g : null; }, function () { return null; });
   }
 
@@ -133,6 +141,17 @@
       put: function (pair) { return tx('readwrite', function (s) { return s.put(pair, 'device'); }); },
     };
   }
+  // A device's id is the hash of its public key: the home computer recomputes it, never takes the phone's word.
+  function idOf(pub) { if (!pub || typeof pub.x !== 'string' || typeof pub.y !== 'string') return Promise.resolve(''); return sha(pub.x + '.' + pub.y).then(function (d) { return hex(d).slice(0, 32); }); }
+  // What both screens show while pairing, to compare: eight characters of the id.
+  function fingerprint(id) { var a = String(id || '').toUpperCase().slice(0, 8); return a.slice(0, 4) + '-' + a.slice(4); }
+  // REKEY (Remove): this computer's room, room password, host key and every grant are made new on the next start.
+  function rekey() {
+    var h = readJson(HOME_KEY, null), st = store();
+    try { if (h && h.room && h.v) { st.removeItem('gifos_vadm_' + h.room + '.' + h.v); st.removeItem('gifos_vpw_' + h.room + '.' + h.v); st.removeItem('gifos_vpwat_' + h.room + '.' + h.v); } } catch (e) {}
+    try { st.removeItem(HOME_KEY); st.removeItem(GRANTS_KEY); } catch (e) {}
+    pending = null;
+  }
   // device(keys) -> { id, pub (JWK x/y), priv (CryptoKey) }: made once, kept.
   function device(keys) {
     keys = keys || idbKeys();
@@ -145,7 +164,7 @@
         });
       });
     }).then(function (p) {
-      return sha(p.pub.x + '.' + p.pub.y).then(function (d) { return { id: hex(d).slice(0, 32), pub: p.pub, priv: p.priv }; });
+      return idOf(p.pub).then(function (id) { return { id: id, pub: p.pub, priv: p.priv }; });
     });
   }
   // take(link) -> the home's record from a pairing link, kept on this phone (the room's password goes where the meeting
@@ -166,8 +185,8 @@
     });
   }
   function paired() { var p = readJson(PHONE_KEY, null); return p && HEX64.test(p.H || '') && ROOM_RE.test(p.room || '') && VER_RE.test(p.v || '') ? p : null; }
-  // sign(dev, room, n) -> signature (b64u) of this session's challenge.
-  function sign(dev, room, n) { return subtle().sign(SIG, dev.priv, msgOf(room, n, dev.id)).then(b64u); }
+  // sign(dev, room, n, phoneSeat, homeSeat) -> signature (b64u) of this session's challenge on this channel.
+  function sign(dev, room, n, phoneSeat, homeSeat) { return subtle().sign(SIG, dev.priv, msgOf(room, n, dev.id, phoneSeat, homeSeat)).then(b64u); }
 
   // THE LOCAL UNLOCK: the phone's own fingerprint, face or PIN, through a passkey made at pairing (userVerification
   // required). It stands between a found, unlocked phone and the home computer. No passkey support: Remote Control
@@ -207,7 +226,7 @@
   GifOS.rcPair = {
     roomHash: roomHash,
     home: home, newCode: newCode, codeOk: codeOk, endPairing: endPairing, pairLink: pairLink,
-    grants: grants, grant: grant, remove: remove, challenge: challenge, verify: verify,
+    grants: grants, grant: grant, remove: remove, rekey: rekey, idOf: idOf, fingerprint: fingerprint, challenge: challenge, verify: verify,
     device: device, take: take, paired: paired, sign: sign, canUnlock: canUnlock, makeUnlock: makeUnlock, unlock: unlock,
     roomFromH: roomFromH,
   };
