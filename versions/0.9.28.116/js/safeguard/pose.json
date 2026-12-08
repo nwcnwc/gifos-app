@@ -1,5 +1,5 @@
 {
-  "about": "On-device pose check for camera watch (falls and inactivity): finds one person's joints in the camera's own picture. The model file is pinned by SHA-256; the page fetches it from the GifOS model host (the base of the runtime's catalog) at <base>/<key>, checks every byte and hands the bytes to the pose worker, which makes no request of its own. The runtime is the one the explicit check already pins (runtimeFrom names that catalog), so a device downloads it once. src names the published upstream file; convert says how the ONNX copy was made from it. Output: 17 joints (nose, eyes, ears, shoulders, elbows, wrists, hips, knees, ankles) as y, x, score on the 192 x 192 input.",
+  "about": "On-device pose check for camera watch (falls and inactivity): finds one person's joints in the camera's own picture. The model file is pinned by SHA-256; the page fetches it from the GifOS model host (the base of the runtime's catalog) at <base>/<key>, checks every byte and hands the bytes to the pose worker, which makes no request of its own. The runtime is the one the explicit check already pins (runtimeFrom names that catalog), so a device downloads it once. src is our ONNX copy, published as a gifos-app release asset (tag pose-models-1) that the deploy's model step copies to the model host; upstream names the published file it was made from and convert says how. Output: 17 joints (nose, eyes, ears, shoulders, elbows, wrists, hips, knees, ankles) as y, x, score on the 192 x 192 input.",
   "version": 1,
   "runtimeFrom": "video.json",
   "model": "movenet-singlepose-lightning",
@@ -9,7 +9,8 @@
     "key": "movenet-singlepose-lightning-3/4f62df5bd97d77c55583ad2aef2ddfa391ea985e66ea7f15be0275ad1e4b1eb7/movenet-lightning-fp32.onnx",
     "sha256": "4f62df5bd97d77c55583ad2aef2ddfa391ea985e66ea7f15be0275ad1e4b1eb7",
     "bytes": 9420972,
-    "src": "https://www.kaggle.com/models/google/movenet/tfLite/singlepose-lightning/1 (3.tflite, sha256 0491b130b2dd622d71a180936e957212341daca78e9f6a04e0d9c2045eff2ecb)",
+    "src": "https://github.com/nwcnwc/gifos-app/releases/download/pose-models-1/movenet-lightning-fp32.onnx",
+    "upstream": "https://www.kaggle.com/models/google/movenet/tfLite/singlepose-lightning/1 (3.tflite, sha256 0491b130b2dd622d71a180936e957212341daca78e9f6a04e0d9c2045eff2ecb)",
     "convert": "tf2onnx 1.17.0 --tflite --opset 17, fp32",
     "license": "Apache-2.0"
   }
