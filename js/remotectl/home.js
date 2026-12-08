@@ -93,11 +93,15 @@
   function arm() {
     if (!supported()) return Promise.reject(new Error('unsupported'));
     var md = root.navigator.mediaDevices;
-    return md.getDisplayMedia({
-      video: { frameRate: 15 },
-      audio: { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
-    }).then(function (s) {
+    var ask = function (audio) {
+      return md.getDisplayMedia({
+        video: { frameRate: 15 },
+        audio: audio ? { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
+        preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
+      });
+    };
+    // A computer whose sound device will not start still sends its picture: the tab's sound is the part to lose.
+    return ask(true).catch(function (e) { if (e && e.name === 'NotReadableError') return ask(false); throw e; }).then(function (s) {
       var v = s.getVideoTracks()[0], a = s.getAudioTracks()[0] || null;
       var st = v && v.getSettings ? v.getSettings() : {};
       if (!v || (st.displaySurface && st.displaySurface !== 'browser')) { s.getTracks().forEach(function (t) { t.stop(); }); armFail = st.displaySurface || 'none'; throw new Error('not-this-tab'); }
