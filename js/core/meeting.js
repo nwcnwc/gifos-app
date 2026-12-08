@@ -22231,7 +22231,8 @@
     // heard first-hand) or 'mix' (a mix of several voices), lang the language
     // the engine listened in or detected ('' unknown).
     const trs = new Map(); // id -> { id, byId, by, at, text }
-    const TR_SEND_KEY = 'gifos_cc_send', TR_MODE_KEY = 'gifos_tr_mode';
+    // TR_TEXT_MAX: a caption line's most characters (longer words are cut into lines by writeBotSpoken, never dropped).
+    const TR_SEND_KEY = 'gifos_cc_send', TR_MODE_KEY = 'gifos_tr_mode', TR_TEXT_MAX = 400;
     let trDrops = 0;
     let trRxAt = 0; // when a shared line from another writer last arrived (the "receiving" mark)
     // Translate everything to English is live on this page (trEnSync keeps it).
@@ -22486,7 +22487,7 @@
       // down a whole row, and a single shared budget dropped real sentences.
       if (!backfill && w !== myId && !chatRateOk('tr:' + w + '>' + String(m.byId))) { if (typeof capTrace === 'function') capTrace(m, 'rate'); return false; }
       const src = m.src === 'mic' || m.src === 'ear' || m.src === 'mix' ? m.src : (w === String(m.byId) ? 'mic' : 'ear');
-      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, NAME_MAX), at: m.at || 0, text: String(m.text || '').slice(0, 400), w, src, lang: trLangOf(m.lang) };
+      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, NAME_MAX), at: m.at || 0, text: String(m.text || '').slice(0, TR_TEXT_MAX), w, src, lang: trLangOf(m.lang) };
       if (m.ld) line.ld = 1;
       if (m.tl) line.tl = 1; // a translation (its words are not the speaker's)
       if (m.lo) line.lo = 1; // kept on this page only: a 'hi' replay leaves it out (the room has my own words)
@@ -22575,7 +22576,7 @@
       if (window.GifOS && GifOS.meetHost && typeof GifOS.meetHost.suppressBotLine === 'function'
           && GifOS.meetHost.suppressBotLine(!!myStatus.bot, text, forId, myId, botSpokenLines)) return;
       const mine = !forId || forId === myId;
-      const m = { id: uid('t'), byId: myId, by: myName(), at: at || Date.now(), text: text.slice(0, 400), w: myId, src: 'mic', lang: trLangOf(lang || trLang()) };
+      const m = { id: uid('t'), byId: myId, by: myName(), at: at || Date.now(), text: text.slice(0, TR_TEXT_MAX), w: myId, src: 'mic', lang: trLangOf(lang || trLang()) };
       if (detected && m.lang) m.ld = 1;
       if (end > m.at) m.end = end;
       if (how === 'tl' || how === 'lo') m.tl = 1;
@@ -22613,14 +22614,14 @@
     // What the bot SAYS is written down by the bot, from the words it was
     // handed: its microphone is never captioned (above), so this is the only
     // way the room's transcript holds the bot's side. One line per reply, to
-    // the whole room. Lines over a caption's 400 characters are cut at a space.
+    // the whole room. Lines over a caption's TR_TEXT_MAX characters are cut at a space.
     function writeBotSpoken(text, from) { // from: when the voice that says it began (a streamed voice), else now
       let rest = String(text || '').replace(/\s+/g, ' ').trim();
       if (!rest || !myStatus.bot) return;
       const now = Date.now(), at = from > 0 && from <= now ? from : now;
       for (let i = 0; rest; i++) {
-        let cut = rest.length <= 400 ? rest.length : rest.lastIndexOf(' ', 400);
-        if (cut <= 0) cut = 400;
+        let cut = rest.length <= TR_TEXT_MAX ? rest.length : rest.lastIndexOf(' ', TR_TEXT_MAX);
+        if (cut <= 0) cut = TR_TEXT_MAX;
         const m = { id: uid('t'), byId: myId, by: myName(), at: at + i, text: rest.slice(0, cut).trim(), w: myId, src: 'mic', lang: trLang() };
         rest = rest.slice(cut).trim();
         if (takeTr(m)) sendAll({ k: 'tr', m });
@@ -25806,7 +25807,7 @@
       }
       const T = GifOS.timings;
       return {
-        T: { AGENT_TICK_MS: T.AGENT_TICK_MS, AGENT_VOICE_TAIL_MS: T.AGENT_VOICE_TAIL_MS },
+        T: { AGENT_TICK_MS: T.AGENT_TICK_MS, AGENT_VOICE_TAIL_MS: T.AGENT_VOICE_TAIL_MS, AGENT_WORDS_CUT_MS: T.AGENT_WORDS_CUT_MS },
         myId: () => myId, myName: () => myName(), isBot: () => !!myStatus.bot,
         capState: (v, w) => { try { return capTrust ? capTrust.stateOf(v, w) : 'unknown'; } catch (e) { return 'unknown'; } },
         isAdminId: (id) => hasAdminRoom() && admins.includes(id),

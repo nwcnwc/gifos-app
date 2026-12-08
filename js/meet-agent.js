@@ -134,7 +134,7 @@
     let seq = 0, primed = false, tickT = null, active = false, lastSig = {}, joinedSent = false, leftSent = false;
     let notesSubscribed = false;
     let voice = null;             // { ctx, dest, track, sources:Set, sayId, interrupt, tailT, pcmAt, rate }
-    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsAdd)
+    let streamed = { text: '', at: 0 }, wordsT = null;   // the words a streamed voice handed, not yet written (wordsJoin)
     let portSeq = 0;
 
     function emit(type, data) {
@@ -247,6 +247,7 @@
     function voiceLive() {
       if (!voice) return;
       clearTimeout(voice.tailT); voice.tailT = null;
+      clearTimeout(wordsT); wordsT = null;   // late words wait for this stretch's tail now, so the stretch stays one line
       host.playVoice(voice.track);   // the page unmutes my senders only while I speak
     }
     function voiceIdleSoon() {
@@ -260,8 +261,11 @@
       }, T.AGENT_VOICE_TAIL_MS);
     }
     function voiceStop(why) {
+      if (!voice) { wordsWrite(); return; }
+      // What has sounded stays said: a chunk already started keeps its words; one that never started drops them.
+      const now = voice.ctx.currentTime;
+      for (const s of Array.from(voice.sources)) { if (s.words && s.startAt <= now) wordsJoin(s.words, s.startWall); s.words = ''; }
       wordsWrite();
-      if (!voice) return;
       for (const s of Array.from(voice.sources)) { try { s.stop(); } catch (e) {} }
       voice.sources.clear();
       voice.pcmAt = 0;
@@ -270,16 +274,23 @@
       if (voice.sayId) { const id = voice.sayId; voice.sayId = ''; emit('say.done', { id: id, stopped: why || 'stop' }); }
     }
     // THE WORDS OF A STREAMED VOICE. audio.out may hand the words its audio says (write(pcm, { text })): a streaming
-    // text-to-speech or a speech-to-speech model knows them. The words of one stretch of voice are the bot's own
-    // transcript line, written once when the stretch ends (its tail, a stop, a clear or a close), as say() writes its
-    // text: the room never gets speech-to-text of a bot's own voice. A line that reaches a caption's 400 characters is
-    // written at once. Words that come after their audio has ended are written after the same tail.
-    function wordsAdd(text) {
-      const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    // text-to-speech or a speech-to-speech model knows them. A line is what has sounded: the words ride their own chunk
+    // of audio and join the line when that chunk has played, timed from when the line's first chunk sounded. The line is
+    // written once its stretch of voice ends (the voice tail, a stop, a clear or a close), or once it has run
+    // AGENT_WORDS_CUT_MS, as say() writes its text: the room never gets speech-to-text of a bot's own voice. A chunk cut
+    // off before it started takes its words with it. Words with no audio of their own (a model's transcript that comes
+    // after its audio) join at once and are written after the same tail. The Core cuts a long line into caption lines.
+    function wordsOf(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+    function wordsJoin(text, at) {
+      const t = wordsOf(text);
       if (!t) return;
-      if (!streamed.text) streamed.at = Date.now();
+      if (streamed.text && at - streamed.at >= T.AGENT_WORDS_CUT_MS) wordsWrite();
+      if (!streamed.text) streamed.at = at;
       streamed.text = streamed.text ? streamed.text + ' ' + t : t;
-      if (streamed.text.length >= 400) { wordsWrite(); return; }
+    }
+    function wordsLate(text) {
+      if (!wordsOf(text)) return;
+      wordsJoin(text, Date.now());
       if (!voice || !voice.sources.size) { clearTimeout(wordsT); wordsT = setTimeout(wordsWrite, T.AGENT_VOICE_TAIL_MS); }
     }
     function wordsWrite() {
@@ -290,15 +301,20 @@
     }
     function voiceClose() { voiceStop('closed'); if (voice) { try { voice.ctx.close(); } catch (e) {} } voice = null; }
     function bargeIn() { if (voice && voice.sayId && voice.interrupt === 'stop') voiceStop('interrupted'); }
-    function playBuffer(buf) {
+    function playBuffer(buf, words) {
       const v = voice;
       const src = v.ctx.createBufferSource();
       src.buffer = buf;
       src.connect(v.dest);
       const at = Math.max(v.ctx.currentTime, v.pcmAt || 0);
       v.pcmAt = at + buf.duration;
+      src.words = wordsOf(words); src.startAt = at; src.startWall = Date.now() + Math.round((at - v.ctx.currentTime) * 1000);
       v.sources.add(src);
-      src.onended = () => { v.sources.delete(src); if (!v.sources.size) voiceIdleSoon(); };
+      src.onended = () => {
+        v.sources.delete(src);
+        if (src.words) { wordsJoin(src.words, src.startWall); src.words = ''; }
+        if (!v.sources.size) voiceIdleSoon();
+      };
       voiceLive();
       src.start(at);
     }
@@ -364,9 +380,8 @@
         const buf = v.ctx.createBuffer(1, raw.length, p.rate);
         const ch = buf.getChannelData(0);
         for (let i = 0; i < raw.length; i++) ch[i] = raw[i] / 32768;
-        playBuffer(buf);
-      }
-      wordsAdd(a.text);
+        playBuffer(buf, a.text);
+      } else wordsLate(a.text);
       return ok();
     }
 
