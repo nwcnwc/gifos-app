@@ -28,11 +28,11 @@ html, body { margin: 0; background: var(--rc-bg); color: var(--rc-text); font: 1
 .rc-stagewrap { padding-top: 56px; margin: 0 auto; box-sizing: content-box; }
 .rc-frame { border: 0; background: #000; display: block; }
 /* the phone */
-body.rc-phone { overflow: hidden; position: fixed; inset: 0; }
-#rc-phone { position: fixed; inset: 0; }
-.rc-picture { position: absolute; inset: 0 0 52px 0; background: #000; }
+body.rc-phone { overflow: hidden; height: 100vh; }
+#rc-phone { position: relative; width: 100%; height: 100vh; }
+.rc-picture { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; background: #000; }
 .rc-picture video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.rc-touch { position: absolute; inset: 0 0 52px 0; touch-action: none; outline: none; }
+.rc-touch { position: absolute; top: 0; right: 0; bottom: 52px; left: 0; touch-action: none; outline: none; }
 .rc-ripple { position: fixed; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); opacity: 0; pointer-events: none; z-index: 5; }
 .rc-ripple.go { animation: rc-rip .35s ease-out; }
 @keyframes rc-rip { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.4); } }

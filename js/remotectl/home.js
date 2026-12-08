@@ -86,7 +86,7 @@
         // REMOVE RE-KEYS: the room, its password and every grant are made new, so a removed phone (or a copied pairing
         // link) holds nothing that reaches this computer. The other phones pair again.
         endSession('removed');
-        GifOS.rcPair.rekey();
+        GifOS.rcPair.freshRoom();
         root.location.reload();
       };
       li.appendChild(b); ul.appendChild(li);

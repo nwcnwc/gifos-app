@@ -145,8 +145,8 @@
   function idOf(pub) { if (!pub || typeof pub.x !== 'string' || typeof pub.y !== 'string') return Promise.resolve(''); return sha(pub.x + '.' + pub.y).then(function (d) { return hex(d).slice(0, 32); }); }
   // What both screens show while pairing, to compare: eight characters of the id.
   function fingerprint(id) { var a = String(id || '').toUpperCase().slice(0, 8); return a.slice(0, 4) + '-' + a.slice(4); }
-  // REKEY (Remove): this computer's room, room password, host key and every grant are made new on the next start.
-  function rekey() {
+  // A FRESH ROOM (Remove): this computer's room, room password, host key and every grant are made new on the next start.
+  function freshRoom() {
     var h = readJson(HOME_KEY, null), st = store();
     try { if (h && h.room && h.v) { st.removeItem('gifos_vadm_' + h.room + '.' + h.v); st.removeItem('gifos_vpw_' + h.room + '.' + h.v); st.removeItem('gifos_vpwat_' + h.room + '.' + h.v); } } catch (e) {}
     try { st.removeItem(HOME_KEY); st.removeItem(GRANTS_KEY); } catch (e) {}
@@ -218,15 +218,15 @@
   // The session page's address: the room and its verifier, plus the test/debug keys the meeting reads (relay, DEBUG)
   // carried from the address it was opened with. Nothing else is carried (a pairing secret never stays in the address).
   function roomHash(room, v, from) {
-    var q = []; if (room) q.push('room=' + encodeURIComponent(room), 'v=' + v);
-    var m = String(from || '').replace(/^#/, '').split('&');
-    for (var i = 0; i < m.length; i++) if (/^(relay|DEBUG)=[^&]{1,300}$/.test(m[i])) q.push(m[i]);
-    return q.length ? '#' + q.join('&') : '';
+    var rest = [], m = String(from || '').replace(/^#/, '').split('&');
+    for (var i = 0; i < m.length; i++) if (/^(relay|DEBUG)=[^&]{1,300}$/.test(m[i])) rest.push(m[i]);
+    var h = GifOS.link.hash({ room: room || '', v: v || '', rest: rest });   // the one room-link grammar (js/core/link.js)
+    return h ? (h.charAt(0) === '#' ? h : '#' + h) : '';
   }
   GifOS.rcPair = {
     roomHash: roomHash,
     home: home, newCode: newCode, codeOk: codeOk, endPairing: endPairing, pairLink: pairLink,
-    grants: grants, grant: grant, remove: remove, rekey: rekey, idOf: idOf, fingerprint: fingerprint, challenge: challenge, verify: verify,
+    grants: grants, grant: grant, remove: remove, freshRoom: freshRoom, idOf: idOf, fingerprint: fingerprint, challenge: challenge, verify: verify,
     device: device, take: take, paired: paired, sign: sign, canUnlock: canUnlock, makeUnlock: makeUnlock, unlock: unlock,
     roomFromH: roomFromH,
   };
