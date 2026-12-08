@@ -446,7 +446,7 @@
       const pr = poseNone ? null : poseRes; poseRes = undefined;
       const evs = det.feed({ t: now, score: l ? l.score : NaN, lum: l ? l.lum : null, acc: l && l.acc != null ? l.acc : null, pose: pr });
       const c = cw();
-      const pz = poseNone ? 0 : 1;
+      const pz = !poseNone && det.pose() ? 1 : 0;   // 1 only once the model has answered on this device
       if (c.pose !== pz) { c.pose = pz; try { host.beat(); } catch (e) {} }
       for (const ev of evs) say(ev);
       // When to look for the person next: a big change, a possible fall's check, or the lane's own pace.

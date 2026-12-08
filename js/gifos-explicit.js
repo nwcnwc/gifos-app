@@ -1363,7 +1363,10 @@
   const guard = { opts: undefined /* tools only: { base } for a local model host */, check: guardCheck, refusal, blurredUrl, words: say, uploadWarning, FRAMES: GUARD_FRAMES, HITS: GUARD_HITS,
     seen: (h) => verdicts.get(h), _verdicts: verdicts, isMedia: (m) => isPictureMime(m) || isVideoMime(m) };
 
-  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score,
+  // The one download-and-verify path for on-device models: other on-device checks (the camera watch's pose model,
+  // js/meet-pose.js) fetch their pinned files through it and share its cache, so a runtime is downloaded once per device.
+  const pins = { pinned, fetchRuntime, cache: openCache };
+  GifOS.explicit = { guard, MODEL, VERSION, STILL_LINE, VIDEO_LINE, unsupported, catalog, open, classify, checkStill, tracker, blockOn, receiveOn, mosaicCheckable, MOSAIC_GRID_MAX, _score: score, pins,
     video: {
       RULE, fuseScore, testFrame, softAsBlur, catalog: videoCatalog, open: videoOpen, watch, mobile: mobileUa, unsupported: videoUnsupported,
       unload: videoUnload, warm: videoWarm, loaded: () => !!chainP,

@@ -1563,6 +1563,10 @@
       camEye.prev = r.g;
       return { score, lum: sum / (W * H * 255), acc: null };
     });
+    // CAMERA WATCH: where the person in my camera's picture is. The Node plane has no pose model yet: with a camera it
+    // answers null (cannot check), so the camera watch says so in its status and decides from the picture alone; with no
+    // camera it answers undefined (nothing to look at now), as the browser plane does.
+    def('camPose', () => (camGrey(8, 6) ? null : undefined));
     def('camThumb', (lv) => {
       const W = 80, probe = camGrey(8, 6); if (!probe) return null;
       const H = Math.max(8, Math.min(320, Math.round(W * probe.fh / probe.fw)));
