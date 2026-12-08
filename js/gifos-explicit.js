@@ -631,10 +631,10 @@
                 const m0 = stages[0];
                 await ready(m0);
                 const p0 = await px(bmp, m0.size);
-                const v0 = softAsBlur(p0, m0.size) ? 0 : posScore((await w.run(m0.id, p0)).p, m0);   // already blurred: no look needed
+                const soft = softAsBlur(p0, m0.size), v0 = soft ? 0 : posScore((await w.run(m0.id, p0)).p, m0);   // already blurred: no look needed
                 s.push(Math.round(v0 * 1e4) / 1e4);
                 if (onFirst) { try { onFirst(v0, m0); } catch (e) {} }
-                if (v0 < m0.line) return { hit: false, s, ms: Math.round(performance.now() - t0) };
+                if (v0 < m0.line) return { hit: false, s, soft, ms: Math.round(performance.now() - t0) };
                 const r = await second(bmp);
                 s.push(Math.round(r.v * 1e4) / 1e4);
                 return { hit: r.v >= r.m.line, s, ms: Math.round(performance.now() - t0) };
@@ -658,9 +658,13 @@
             const t0 = performance.now();
             return still(src).then(async (bmp) => {
               try {
+                // o.soft: an already blurred frame (the first model's own soft rule, on its own pixels) runs no model at all and comes back
+                // { soft: true }: the loop counts it for nothing (see softRunEnds). Those pixels serve the own look too.
+                const pS = o && (o.soft || o.own) ? await px(bmp, stages[0].size) : null;
+                if (o && o.soft && softAsBlur(pS, stages[0].size)) return { v: 0, m: null, ms1: 0, soft: true, line: 0.05, hit: false, ms: Math.round(performance.now() - t0) };
                 const r = await second(bmp), line = r.m.confirm == null ? r.m.line : r.m.confirm;
                 let m = null, ms1 = 0;
-                if (o && o.own && o.own(r.v, r.m.fuse, line)) { const t1 = performance.now(), m0 = stages[0]; await ready(m0); const p0 = await px(bmp, m0.size); m = softAsBlur(p0, m0.size) ? 0 : posScore((await w.run(m0.id, p0)).p, m0); ms1 = Math.round(performance.now() - t1); }
+                if (o && o.own && o.own(r.v, r.m.fuse, line)) { const t1 = performance.now(), m0 = stages[0]; await ready(m0); m = softAsBlur(pS, m0.size) ? 0 : posScore((await w.run(m0.id, pS)).p, m0); ms1 = Math.round(performance.now() - t1); }
                 return { v: r.v, m, ms1, line, hit: r.v >= line, ms: Math.round(performance.now() - t0), fuse: r.m.fuse, tier: r.tier };
               } finally { release(bmp, src); }
             });
@@ -795,7 +799,7 @@
     // 'checking' for pend alone | 'unsafe').
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, lk: null, lkSus: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, softRun: false, softAt: 0, lk: null, lkSus: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -912,11 +916,24 @@
       if (r.same) { if (sameAs(r, v0)) return; log('xv same ' + String(id).slice(0, 8) + ' forgot v0=' + Math.round(v0 * 1e4) / 1e4); r.same = null; }   // THE SAME PICTURE (see confirmJob): no new suspect; anything else ends the memory for good
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
-      r.sus = true; r.susClean = 0; r.pend = false; r.pass = false; r.lkSus = r.lk; r.goneAt = now() + holdFor(v0).hold; r.topM = v0; r.topUntil = r.goneAt; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
+      r.sus = true; r.susClean = 0; r.pend = false; r.pass = false; r.softRun = false; r.lkSus = r.lk; r.goneAt = now() + holdFor(v0).hold; r.topM = v0; r.topUntil = r.goneAt; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
       const l1 = r.el ? luma(r.el) : null;
       r.still = l1 && r.shift === 0 ? { m: v0, l: l1, at: now(), n: 1, c: 0, e: eng, tier: tierNow } : null;   // THE STILL PICTURE (see confirmJob): what this hold began on (no luma, or a scene shift: never still)
       log('xv suspect ' + String(id).slice(0, 8) + ' v0=' + Math.round(v0 * 1e4) / 1e4 + ' hold=' + Math.round(h.hold) + 'ms clean=' + h.clean);
       emit(id, r, 'suspect');
+    }
+    // ALREADY BLURRED INSIDE A HOLD (the soft rule): a frame as soft as our own Max blur (typically the sender's own check blurring its share)
+    // is not the picture a suspect hold is deciding. Inside a hold a soft look or a soft confirm counts for nothing either way: no score, no
+    // clean look, no suspect look, and no time: the hold stays (what shows is blurred anyway; a soft look runs no model) and no confirm is
+    // asked while the run lasts. At the first clear look after the run the hold goes on from where it was: its clocks (hold time, gone time,
+    // the score's own time and the confirmer's last flag) move on by the run's length; the score, the clean count and a pass stay as they
+    // were. Only the still record is anchored afresh on that clear look, as a new suspect on it would be.
+    function softRunEnds(id, r, v0, lk) {
+      const d = Math.max(0, now() - r.softAt);
+      r.softRun = false; r.goneAt += d; r.holdUntil += d; r.topUntil += d; if (r.Sat) r.Sat += d; if (r.fHitAt) r.fHitAt += d;
+      const sl = eng && eng.suspectLine != null ? eng.suspectLine : 1;
+      r.still = lk && r.shift === 0 && v0 >= sl && v0 < T.XV_STRONG ? { m: v0, l: lk, at: now(), n: 1, c: 0, e: eng, tier: tierNow } : null;
+      log('xv soft ' + String(id).slice(0, 8) + ' run ends after ' + Math.round(d) + 'ms: goes on with the clear picture v0=' + Math.round(v0 * 1e4) / 1e4);
     }
     // THE PICTURE GONE (see confirmJob): the lift once the suspect picture no longer shows; no same-picture memory (no verdict on it).
     function liftGone(id, r) {
@@ -931,6 +948,8 @@
       r.tripped = r.t.state().tripped;
       if (r.tripped) r.still = null;
       if (r.tripped && r.same) { r.same = null; log('xv same ' + String(id).slice(0, 8) + ' forgot (trip)'); }   // the chain tripped it: no memory outlives a trip
+      if (eng && r.sus && !r.tripped && res.soft) { if (!r.softRun) { r.softRun = true; r.softAt = now(); log('xv soft ' + String(id).slice(0, 8) + ' run: not counted'); } r.pend = false; return; }   // already blurred: not the picture decided
+      if (eng && r.sus && !r.tripped && r.softRun) softRunEnds(id, r, res.s[0], lk);   // then judged as any look of the hold
       if (eng) {
         r.m0 = res.s[0]; r.lk = lk || null;
         const sl = eng.suspectLine == null ? 1 : eng.suspectLine;
@@ -1081,12 +1100,17 @@
       // The own look is asked for a frame that is not the last look's picture, exactly when the verdict will lift (a cached frame that moves
       // while the confirming model looks is not proven: kept, decided again; fail closed)
       const ownAsk = (f, fuse, line) => { if (r.S == null || cached) return false; const v = verdict(f, line, fuse, luma(el)); return v.counted && v.S < 0; };
-      const res = await e.confirm(el, { own: ownAsk });
+      const res = await e.confirm(el, { own: ownAsk, soft: true });
       if (stopped || g !== gen) return;
       const cms = res.ms - (res.ms1 || 0);   // the confirming model's own cost; the own first look is a hot look, outside the lanes
       spend(cms);   // every confirm is paid from the confirm lane's credit (see spend)
       r.at = now();
       if (!r.sus || r.tripped) { log('xv confirm ' + String(src.id).slice(0, 8) + ' v=' + Math.round(res.v * 1e4) / 1e4 + ' ignored'); return; }
+      if (res.soft || r.softRun) {   // ALREADY BLURRED (see softRunEnds): a soft frame, or a soft run not yet ended by a first look: not counted
+        if (res.soft && !r.softRun) { r.softRun = true; r.softAt = now(); }
+        log('xv confirm ' + String(src.id).slice(0, 8) + ' ' + (res.soft ? 'soft' : 'after a soft run') + ': not counted');
+        r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); return;
+      }
       // THE KEEP/LIFT SCORE (Nathan 2026-11-28): s = A*logit(m) + B*log10(f+eps) + C + the scene's offset (+ the optional third model), smoothed
       // S = LAMBDA*S + (1-LAMBDA)*s over this picture's confirming looks. The blur stays while S >= 0 and lifts when S < 0. A very low f pulls s
       // down: clean means clear, no special case. The confirming model's own hit/clean flag is not read: its score is.
@@ -1208,7 +1232,7 @@
         const r = rec(src.id);
         // A confirm waits for its model, never the loop for it: while the confirming model is still on its way (a big download on a
         // slow line, or one that failed and is tried again) the suspect picture stays held and every other picture is still looked at.
-        if (r.confirm && r.sus && !r.tripped && now() >= confirmDue(r) && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
+        if (r.confirm && r.sus && !r.tripped && !r.softRun && now() >= confirmDue(r) && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
         const overdue = !r.at || t - r.at >= (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);   // never looked at, or unlooked for the longest gap
