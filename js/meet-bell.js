@@ -288,21 +288,26 @@
   // room with a proved giver, or the room of a card that giver just handed me). Kept only when its key is one of mine and
   // that room's host key signed it, or, with trust(pub, hostSigned) -> tier (0 = no), the key trust vouches for signed it.
   // One handle per (room, owner): a giver's newer handle replaces its older one; other owners' handles stay.
+  let takeWhy = '';   // why the last take refused (the debug log of a room's part)
   async function take(f, room, v, trust) {
+    takeWhy = 'shape';
     if (!f || typeof f.sp !== 'string' || f.sp.length > 2048 || typeof f.sig !== 'string' || typeof f.pub !== 'string') return false;
     let o; try { o = JSON.parse(f.sp); } catch (e) { return false; }
     const at = o && o.act === 'bell' && ((k) => (k.v && ROOM_RE.test(k.room) ? [String(o.room), k.room, k.v] : null))(LKX().splitKey(String(o.room || '')));
     if (!at || roomKey(at[1], at[2]) !== roomKey(room, v) || !PUB_RE.test(String(o.k || '')) || typeof o.h !== 'string' || o.h.length > 600 || typeof o.s !== 'string' || unb64u(o.s).length !== 32 || !(+o.x > Date.now())) return false;
     const own = typeof o.o === 'string' && /^[A-Za-z0-9_-]{16}$/.test(o.o) ? o.o : '';
+    takeWhy = 'sig';
     const hostSigned = await net().edProven(at[2], f.pub, f.sig, f.sp);
     let t = 1;
     if (typeof trust === 'function') {
       if (!hostSigned && !(await net().edVerify(f.pub, f.sig, f.sp))) return false;
       t = +(await Promise.resolve(trust(f.pub, hostSigned)).catch(() => 0)) || 0;
       if (hostSigned) t = Math.max(1, t);
-      if (!(t >= 1)) return false;
+      if (!(t >= 1)) { takeWhy = 'trust'; return false; }
     } else if (!hostSigned) return false;
+    takeWhy = 'notmine';
     if (!(await seedFor(o.k, at[1], at[2]))) return false;
+    takeWhy = '';
     const r = roomKey(at[1], at[2]);
     const was = held().find((h) => h.r === r && (h.o || '') === own);
     if (was && was.h === o.h && (was.t || 1) === t) return true;
@@ -455,11 +460,12 @@
     }
     async function onFrame(pid, m) {
       if (!m || m.k !== 'cwbell') return;
-      if (m.op === 'ask' && PUB_RE.test(String(m.ck || ''))) { if (asks.get(pid) !== m.ck) given.delete(pid); asks.set(pid, m.ck); return give(pid); }
+      if (m.op === 'ask' && PUB_RE.test(String(m.ck || ''))) {
+        note('ask from ' + pid + (on() ? '' : ' (Doorbell off)') + (trusted(seat(pid)) ? '' : ' untrusted ' + JSON.stringify(seat(pid)))); if (asks.get(pid) !== m.ck) given.delete(pid); asks.set(pid, m.ck); return give(pid); }
       if (m.op === 'give' && host.ringer && m.f) {
-        const x = seat(pid); if (!trusted(x)) { note('untrusted ' + pid); return false; }
+        const x = seat(pid); if (!trusted(x)) { note('untrusted ' + pid + ' ' + JSON.stringify(x)); return false; }
         const ok = await take(m.f, host.room, host.v, (pub, hostSigned) => (hostSigned || (x.staff && (!x.staff.key || x.staff.key === pub)) ? tierOf(x.staff) : 0)).catch(() => false);
-        note((ok ? 'took ' : 'refused ') + pid);
+        note((ok ? 'took ' : 'refused ' + takeWhy + ' ') + pid);
         return ok;
       }
     }
@@ -471,9 +477,13 @@
       }
       if (on()) for (const pid of asks.keys()) if (!given.has(pid)) await give(pid);
     }
-    return { onFrame, tick, held: () => heldAll(host.room, host.v), log: () => log.slice() };
+    const me = { room: host.room, onFrame, tick, held: () => heldAll(host.room, host.v), log: () => log.slice() };
+    parts.push(me); if (parts.length > 8) parts.shift();
+    return me;
   }
+  const parts = [];   // this page's room parts (one per meeting it is in): what the debug export and tests read
+  const partsSeen = () => parts.map((p) => ({ room: p.room, held: p.held().length, log: p.log() }));
 
-  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, pressAll, ladder, part, alarmCall, callHex, callerKey, heldAll, ALARM_WORDS, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me, rangHere, warm: () => getKey().then(() => true, () => false) };
+  GifOS.bell = { KEY, pushable, on, enable, disable, devices, remove, pause, test, offer, take, press, pressAll, ladder, part, partsSeen, alarmCall, callHex, callerKey, heldAll, ALARM_WORDS, cut, cutKey, flushCuts, handles, held, heldFor, takeRings, takeAnswer, mirror, deviceName, me, rangHere, warm: () => getKey().then(() => true, () => false) };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.bell;
 })(typeof window !== 'undefined' ? window : globalThis);
