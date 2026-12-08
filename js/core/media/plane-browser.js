@@ -2880,10 +2880,11 @@
       for (const [k2, f2] of __C.mosIn) {
         if (k2.indexOf('stg:') !== 0 || k2 === 'stg:' + __C.myId || !f2.stream) continue;
         if (!onStage.has(k2.slice(4).split('^')[0])) continue;
-        want2.set(k2, f2.stream);
+        want2.set(k2, f2.ear || f2.stream);   // a dead primary's woken standby plays at the wake (claimRedun: f.ear)
       }
       if (!stageEar.bound) stageEar.bound = new Map();
-      for (const [k2, sid] of [...stageEar.sids]) { const st2 = want2.get(k2); if (!st2 || st2.id !== sid) { stageEar.fold.remove(k2); stageEar.sids.delete(k2); stageEar.bound.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); } }
+      let moved = false;   // a copy left or joined the fold
+      for (const [k2, sid] of [...stageEar.sids]) { const st2 = want2.get(k2); if (!st2 || st2.id !== sid) { moved = true; stageEar.fold.remove(k2); stageEar.sids.delete(k2); stageEar.bound.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); } }
       for (const [k2, st2] of want2) {
         // Same announced id, new MediaStream object: a video m-line leaving
         // (camera idle-stop) renegotiates, and the receiver follows the new
@@ -2893,17 +2894,21 @@
         if (!stageEar.sids.has(k2) || swapped) {
           if (swapped) { stageEar.fold.remove(k2); stageEar.sids.delete(k2); if (stageEar.watch) stageEar.watch.delete(k2); }
           stageEar.fold.add(k2, st2, 1); stageEar.sids.set(k2, st2.id); stageEar.bound.set(k2, st2); if (typeof armStageEar === 'function') armStageEar(k2);
+          moved = true;
         } else if (typeof stageEar.fold.has === 'function' && typeof stageEar.fold.follow === 'function') {
           // Same container object, NEW audio track: the stager's sound left the feed and came back (a stage feed whose
           // sound stopped and started on a new m-line). The old receiver track has ended and the new one sits in the
           // same stream, so neither check above sees it. Follow the container's live track; a key the fold let go
           // (no live track at that moment) is added again every sweep until a live track is there to bind.
-          if (stageEar.fold.has(k2)) { if (stageEar.fold.follow(k2, st2) && typeof armStageEar === 'function') armStageEar(k2); }
-          if (!stageEar.fold.has(k2)) { stageEar.fold.add(k2, st2, 1); if (stageEar.fold.has(k2) && typeof armStageEar === 'function') armStageEar(k2); }
+          if (stageEar.fold.has(k2)) { if (stageEar.fold.follow(k2, st2)) { moved = true; if (typeof armStageEar === 'function') armStageEar(k2); } }
+          if (!stageEar.fold.has(k2)) { stageEar.fold.add(k2, st2, 1); if (stageEar.fold.has(k2)) { moved = true; if (typeof armStageEar === 'function') armStageEar(k2); } }
         }
         const gm = (0, /*()*/__C.modOf)(k2.slice(4).split('^')[0]).mute;
         if (stageEar.fold.setGain) stageEar.fold.setGain(k2, (gm && gm.on) ? 0 : 1); // a cached older fold lacks it: held at 1, as before
       }
+      // What a person hears is the fold's parts (createFoldPlayer), which follow the fold on their own 400 ms clock: a copy that
+      // joined or left is heard (or stops) now, not up to one clock later.
+      if (moved && typeof stageEar.el.sync === 'function') { try { stageEar.el.sync(); } catch (e) {} }
       setStageEarLevel();
     }
     // A stage source built while the sender was muted latches that silence.
@@ -3047,14 +3052,15 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      out.bound = !!(ear && ear.sids.has(k2) && ear.bound && f.stream && ear.bound.get(k2) === f.stream);
+      const es = f.ear || f.stream;   // the copy the ear plays: the claim's, or a dead primary's woken standby (claimRedun)
+      out.bound = !!(ear && ear.sids.has(k2) && ear.bound && es && ear.bound.get(k2) === es);
       // ...and the fold sums a track of that very stream: an ear bound to one copy while its source reads another is deaf
       const fd = ear ? ear.fold : null; // parts() reads the fold's bookkeeping: no audio node
       if (out.bound && fd && typeof fd.parts === 'function') {
         const part = fd.parts().find((x) => x.k === k2);
-        out.bound = !!part && f.stream.getAudioTracks().indexOf(part.track) >= 0;
+        out.bound = !!part && es.getAudioTracks().indexOf(part.track) >= 0;
       }
-      if (f.stream) { const t = stageEarLiveTrack(f.stream); out.trackLive = !!t && t.readyState === 'live'; }
+      if (es) { const t = stageEarLiveTrack(es); out.trackLive = !!t && t.readyState === 'live'; }
       if (ear) out.earOpen = !ear.el.muted && !ear.el.paused;
       const w = ear && ear.watch ? ear.watch.get(k2) : null;
       if (w) {
