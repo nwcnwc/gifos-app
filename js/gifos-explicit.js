@@ -91,7 +91,33 @@
   const WASM_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
   const WASM_THREADS = [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 4, 1, 3, 1, 1, 10, 11, 1, 9, 0, 65, 0, 254, 16, 2, 0, 26, 11];
   let vWhy = null;
+  // THE DEVICE'S OWN MODEL RUNNER (gifos_ai_config.xv = { url }; a meeting-bot box sets it, the Settings screen does not
+  // offer it): a box that runs the check's models once for all of its seats, as it runs speech to text. videoOpen then uses
+  // it as its backend (hostWorker) on this page's own pixels: the same chain, lines and holds, the models run there. Frames
+  // go to that runner and nowhere else. POST <url>/load { id, sha256 } -> { ms, loadMs, sha256 } (the runner loads that
+  // chain entry from its own copy of the catalog, checked against its pin); POST <url>/run?id=&sha256= <RGBA> -> { p, ms }.
+  // Any failure or stall of the runner is a device that cannot check (FAIL CLOSED), as for the page's own worker.
+  let devAt = null, devBe = null;
+  function deviceRunner() {
+    let u = '';
+    try { const c = JSON.parse(root.localStorage.getItem('gifos_ai_config') || '{}') || {}; u = c.xv && typeof c.xv.url === 'string' ? c.xv.url.replace(/\/+$/, '') : ''; } catch (e) { u = ''; }
+    if (u === devAt) return devBe;
+    devAt = u;
+    const shaOf = new Map();   // id -> the pinned bytes this page loaded: every look names them, so a runner on other bytes refuses
+    const json = (r) => (r.ok ? r.json() : r.text().then((t) => { throw new Error('check failed: ' + (t || 'HTTP ' + r.status).slice(0, 120)); }));
+    devBe = !u ? null : {
+      catalog: () => videoCatalog(),
+      load: (m) => fetch(u + '/load', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: m.id, sha256: m.file && m.file.sha256 }) }).then(json).then((t) => { shaOf.set(m.id, m.file && m.file.sha256); return t; }),
+      run: (id, rgba) => fetch(u + '/run?id=' + encodeURIComponent(id) + '&sha256=' + encodeURIComponent(shaOf.get(id) || ''), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: rgba }).then(json).then((r) => {
+        if (!r || !Array.isArray(r.p) || !r.p.length || !r.p.every((x) => typeof x === 'number' && isFinite(x))) throw new Error('check failed: no scores');
+        return r;
+      }),
+      close: () => {},   // the runner is the device's, shared by its seats: it unloads by itself
+    };
+    return devBe;
+  }
   function videoUnsupported() {
+    if (deviceRunner()) return '';   // the models run on the device's runner: this page needs no WebAssembly of its own
     const why = unsupported();
     if (why) return why;
     if (vWhy == null) {
@@ -500,7 +526,8 @@
     } catch (e) { w.close(); throw e; }
   }
 
-  // A HOST'S OWN MODEL RUNNER (opts.backend; the Node Core's js/core/ports/xv.js over its host's runner): it loads each model
+  // A HOST'S OWN MODEL RUNNER (opts.backend: the Node Core's js/core/ports/xv.js over its host's runner; or the device's runner,
+  // deviceRunner above, which leaves pixels() out: the page reads its own): it loads each model
   // by its pin and runs frames, in place of this page's worker. The chain, the lines and every decision stay this one code.
   //   backend.catalog() -> Promise<video.json>      backend.load(m) -> Promise<{ ms, sha256 }> (m: a chain entry; the host
   //   fetches m.file and checks every byte against its pin, and says which bytes it loaded)
@@ -547,7 +574,7 @@
   function videoOpen(opts) {
     if (chainP) return chainP;
     opts = opts || {};
-    const be = opts.backend || null;
+    const be = opts.backend || deviceRunner();
     const why = be ? '' : videoUnsupported();
     if (why) return Promise.reject(new Error('this device cannot run the video check (' + why + ')'));
     const mine = chainP = (async () => {
@@ -557,8 +584,10 @@
       if (!meter.total) meter.total = ['js', 'wasm', 'mjs'].reduce((a, k) => a + (c.runtime[k].bytes || 0), 0) + c.chain.filter((m) => !m.lazy).reduce((a, m) => a + (m.file.bytes || 0), 0);
       const w = be ? hostWorker(be) : vworker();
       // the frame as a model's RGBA input: this page's canvas, or the host's own pixels (a decoded frame of a Node track)
-      const px = be ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
-      const still = be ? (src) => Promise.resolve(src) : snap;
+      // A page's host runner (a box that runs the models for its seats) takes this page's own pixels: it names no pixels().
+      const hostPx = !!(be && typeof be.pixels === 'function');
+      const px = hostPx ? (src, size) => Promise.resolve(be.pixels(src, size)) : (src, size) => Promise.resolve(vpixels(src, size));
+      const still = hostPx ? (src) => Promise.resolve(src) : snap;
       try {
         if (!be) await w.runtime(await fetchRuntime(c.runtime, pin, cache), 'wasm');
         const stages = c.chain.map((m) => Object.assign({}, m, { ready: null, ms: 0 }));
@@ -691,7 +720,7 @@
   // The page samples ONE frame at a time across all of them, oldest look first, a picture with a fresh hit first (its
   // second look comes within the burst time, so a trip takes seconds). The gap after a frame keeps the check's share
   // of one processor at the duty limit (lower on phones, to keep them cool): a slow device looks less often, never
-  // stops looking. Nothing leaves the page: no frame, no score, no trip.
+  // stops looking. Nothing leaves the page (on a device with its own runner, frames go to that runner only): no score, no trip.
   // The keep/lift score of a held picture: m = first-model score, f = confirming-model score, shift = the scene's offset (<= 0),
   // fuse = the confirming tier's fit { a, b, c, g } from video.json: s = a*logit(m) + b*g(f) + c + shift, g = log10(f+eps) ('log')
   // or logit(f) ('logit'), whichever suits that model's score scale (FREEPIKSWAP: fitted per tier on real confirming scores).
