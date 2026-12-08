@@ -532,6 +532,22 @@
       'agenda.set': (a) => host.agendaSet(a && a.items),
       profile: (a) => host.profile(a || {}),
       leave: () => { stopAll(); return host.leave(); },
+      // gifos.tv: list the hosted room this seat hosts, with the Core's one listing order (js/meet-tvair.js list; the
+      // Publish dialog uses the same). thumbnail 'auto' (default): a still of this seat's own picture, made and checked
+      // by this host (a seat with no screen: the Node media plane); 'none': the standard picture.
+      'tv.list': (a) => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.list !== 'function') return fail('This site has no TV directory.');
+        a = a || {};
+        return A.list({ title: a.title, desc: a.desc, cat: a.category || a.cat, tags: a.tags, lang: a.lang, tip: a.tip, pw: a.pw, thumb: a.thumbnail === 'none' ? 'none' : 'auto' })
+          .then((r) => (r.ok ? ok({ url: r.url, delisted: r.delisted, thumb: r.thumb, thumbNote: r.thumbNote, unchanged: !!r.unchanged }) : fail(r.error)));
+      },
+      'tv.unlist': () => {
+        const A = GifOS.tvAir;
+        if (!A || typeof A.unlist !== 'function') return fail('This site has no TV directory.');
+        return A.unlist().then((r) => (r.ok ? ok() : fail(r.error)));
+      },
+      'tv.state': () => (GifOS.tvAir && GifOS.tvAir.state ? ok(GifOS.tvAir.state()) : fail('This site has no TV directory.')),
       'audio.out.open': audioOutOpen,
       'audio.out.write': audioOutWrite,
       'audio.out.clear': (a) => { if (!portOf(a, 'audio.out')) return fail('That audio port is closed.'); voiceStop('cleared'); return ok(); },
@@ -610,6 +626,9 @@
         reply({ id: d.id, result: { ok: true, version: VERSION } });
         return;
       }
+      // gifos.tv listing orders publish to a public directory in the host's name: never from another window (a page that
+      // frames or opened this one); a seat lists through its own transport (the SDK, a camera's core)
+      if (/^tv\.(list|unlist)$/.test(String(d.call || ''))) { reply({ id: d.id, result: { ok: false, error: 'gifos.tv listing is not offered to other windows.' } }); return; }
       agent.api.call(String(d.call || ''), d.args || {}).then((result) => {
         if (result && result.track) delete result.track;   // a live track cannot cross windows
         reply({ id: d.id, result: result });
