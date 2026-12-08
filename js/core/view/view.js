@@ -12838,7 +12838,7 @@
         refuse: d ? d.refuse : null, part: d ? !!d.part : null, handN: d ? d.handN : null, hands: d ? d.hands.map((e) => e.id) : [], stage: d ? d.stage.map((e) => e.id) : [],
         apps: d ? d.apps.map((e) => e.id) : [], votes: d ? d.votes.length : 0, display: __C.model.members.count(), consentIds: (0, /*()*/__C.roomConsentIds)().length,
         fresh: Array.from(__C.model.roster.statusOf().keys()).filter((id) => id !== __C.model.me.myId() && __C.model.members.state(id) === 'live'), coord: (0, /*()*/__C.meshCoord)(), label: statusEl.textContent,
-        statusN: Math.max(0, __C.model.members.count() - 1), dcLinks: Array.from(__C.model.roster.peers().values()).filter((p) => p.dc && p.dc.readyState === 'open').length }; },
+        statusN: Array.from(__C.model.roster.statusOf().keys()).filter((id) => id !== __C.model.me.myId()).length, dcLinks: Array.from(__C.model.roster.peers().values()).filter((p) => p.dc && p.dc.readyState === 'open').length }; },
       handqShown: () => handqEl.classList.contains('on'),
       handqText: () => handqEl.textContent,
       armBroadcastHostForTest: () => {

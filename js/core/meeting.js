@@ -10481,15 +10481,16 @@
       for (const pid of rosterIds) {
         if (pid === myId) continue;
         const st = statusOf.get(pid) || {};
-        // A hand needs a member the Seat still holds. A vanished peer's raised hand must not linger.
-        if (st.hand && held(pid)) q.set(pid, { i: pid, t: st.hand, n: (peers.get(pid) || {}).name || rosterNames[pid] || '…' });
+        // A hand needs a status that still speaks for its author (LAW ST.6: the Seat holds the member, and the status reaches
+        // me by my section's table or its own beat). A vanished peer's raised hand must not linger.
+        if (st.hand && freshSt(pid)) q.set(pid, { i: pid, t: st.hand, n: (peers.get(pid) || {}).name || rosterNames[pid] || '…' });
       }
       if (myStatus.hand) q.set(myId, { i: myId, t: myStatus.hand, n: myName() });
       // Beyond my section the room's hands arrive folded — the K earliest (G9).
       // A section-mate's own fresh status wins over a fold about it.
       const dg = digLists();
       if (dg) for (const e of dg.hands) {
-        if (!e.id || e.id === myId || q.has(e.id) || held(e.id) || !notTomb(e.id)) continue;
+        if (!e.id || e.id === myId || q.has(e.id) || freshSt(e.id) || !notTomb(e.id)) continue;   // only a status that speaks (ST.6) wins over the fold
         q.set(e.id, { i: e.id, t: e.k, n: foldName(e.nm, (peers.get(e.id) || {}).name || rosterNames[e.id]) });
       }
       const out = Array.from(q.values()).sort((a, b) => (a.t - b.t) || (a.i < b.i ? -1 : 1));
@@ -14844,15 +14845,12 @@
       }
       expireTombs(now);
       pruneModParked(now);
-      // A status the Seat calls gone, with no pair and no cell, is not a member. Drop it so the map tracks the room.
-      {
-        const seatOcc = meshSeat();
-        const occLive = new Set();
-        if (seatOcc && seatOcc.occ) for (const v of seatOcc.occ.values()) if (v) occLive.add(v);
-        for (const [pid] of statusOf) {
-          if (pid === myId || peers.has(pid) || occLive.has(pid)) continue;
-          if (memberState(pid) === 'gone') { if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid); }
-        }
+      // A status that no longer speaks for its author (LAW ST.6: neither in my section's table nor beating to me, or its author
+      // gone) and holds no pair of mine is dropped, so the map holds my section and my links, not the room: the fold speaks for
+      // the rest. A pair keeps its status while it stands.
+      for (const [pid] of statusOf) {
+        if (pid === myId || peers.has(pid) || freshSt(pid)) continue;
+        if (typeof dropStatus === 'function') dropStatus(pid); else statusOf.delete(pid);
       }
       // No page dial here: the seat dials every pc it needs and re-dials on
       // its own clock (L17 / L3.8); a second clock here raced it.
