@@ -38,7 +38,7 @@
   if(location.protocol==='about:')return;
   var h=location.hash||'',q=new URLSearchParams(h.replace(/^#/,''));
   var L=window.GifOSLink?window.GifOSLink.read(location.pathname,'',h):null;
-  if(q.get('id')||(L&&L.code)||q.get('app')||q.get('watch')==='1')return;
+  if(q.get('id')||(L&&L.code)||q.get('app'))return;
   var page='meet',path=location.pathname,app=!!window.GifosNative,ours=!app&&/(^|\.)gifos\.app$/.test(location.hostname);
   // the gifos.app root on the default channel: the loader below moves the visitor into the live release in one step
   if(ours&&path.indexOf('/versions/')===-1){var edge=null,ask=null;try{edge=localStorage.getItem('gifos_channel');ask=sessionStorage.getItem('gifos_ask_edge');}catch(e){}if(edge!=='edge'&&!ask)return;}
