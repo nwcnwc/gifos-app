@@ -6456,9 +6456,6 @@
       __C.myStatus.bcend = 0;
       __C.myStatus.rb = Date.now();
       r.starting = false;
-      // An app's rebroadcast says its blur pick up front (o.blur: 0 No blur, 1 Min, 2 Max), the pick a person makes
-      // on the rebroadcast bar; it stands for this film (the bar's pick is offered again and taken: view paintRbNow).
-      if (o.blur === 0 || o.blur === 1 || o.blur === 2) { r.blur = o.blur; try { (0, /*()*/__C.setPersonalBlur)(o.blur, true); } catch (e) {} }
       // A FALSE END. A browser may raise 'ended' well before the film's length (seen on Chromium on a Raspberry Pi:
       // a quarter of 40-minute films, at random places, files intact): the demuxer gave up on one spot. That is not
       // the end: play on a step past the spot (one step more each time it repeats there). Only a film that cannot get

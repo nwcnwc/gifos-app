@@ -338,7 +338,6 @@
       if (!(typeof Blob === 'function' && blob instanceof Blob)) return Promise.reject(new Error('unplayable: Pass the video as a file.'));
       o = o || {};
       var msg = { blob: blob, title: o.title == null ? '' : String(o.title), at: Number(o.at) || 0 };
-      if (o.blur === 0 || o.blur === 1 || o.blur === 2) msg.blur = o.blur;
       return call(id, 'rebroadcast', msg);
     },
     stopRebroadcast: function (id) { return call(id, 'stopRebroadcast', {}); },
