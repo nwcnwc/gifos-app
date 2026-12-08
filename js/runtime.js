@@ -1550,7 +1550,8 @@
           // THE HOST'S BOT. hostBot({ on, name }) asks this device to wake this app whenever it
           // hosts a meeting (the OS asks the person first); hostBot() reads it back. onHostWake(cb)
           // receives each wake: { link, password, tok, host, room } of the meeting being hosted.
-          // where: 'local' (a tab on this device, the default) or 'hosted' (a pool box; needs the Hosted bot add-on).
+          // where: 'local' (a tab on this device, the default) or 'hosted' (a pool box; needs a credential carrying agentHost).
+          // The answer's hosted: true when this device holds such a credential (the app offers Hosted only then).
           hostBot: function(opts){ return rpc(opts ? { type:'meet', op:'hostBot', on: !!opts.on, name: opts.name == null ? '' : String(opts.name), where: opts.where === 'hosted' ? 'hosted' : opts.where === 'local' ? 'local' : undefined } : { type:'meet', op:'hostBot' }); },
           // HOSTED RESULTS: hostedResults({ all }) -> [{ box, job, subId, at, name, type, kind, bytes }]: the transcripts the
           // hosted bot sealed for this device's add-on, opened and checked, still kept on the box; all: ask every box
@@ -4296,14 +4297,18 @@
     const appId = String((manifest && manifest.appId) || '');
     const cur = HB.get();
     const mine = cur && cur.appId === appId ? cur : null;
-    const view = (r) => ({ on: !!(r && r.on), name: (r && r.name) || '', where: (r && r.where) || 'local' });
-    if (d.on === undefined) return Promise.resolve(view(mine));
-    if (!d.on) return Promise.resolve(view(mine ? HB.set(Object.assign({}, mine, { on: false })) : null));
+    // hosted: this device holds a credential whose signed line items carry agentHost (a hosted bot plan or pass), so the
+    // app may offer Hosted. Read from line items only (GifOS.meetSubs.botCreds); a page without them reads false.
+    const S = root.GifOS && root.GifOS.meetSubs;
+    const held = () => (S && typeof S.botCreds === 'function' ? S.botCreds().then((c) => Array.isArray(c) && c.length > 0, () => false) : Promise.resolve(false));
+    const view = (r) => held().then((hosted) => ({ on: !!(r && r.on), name: (r && r.name) || '', where: (r && r.where) || 'local', hosted }));
+    if (d.on === undefined) return view(mine);
+    if (!d.on) return view(mine ? HB.set(Object.assign({}, mine, { on: false })) : null);
     const name = String(d.name || '').slice(0, 40);
     const where = d.where === 'hosted' || d.where === 'local' ? d.where : (mine && mine.where) || 'local';
     const save = () => view(HB.set({ appId: appId, name: name, hash: String(root.location.hash || ''), on: true, where: where }));
     // Already allowed for this app: a new name, a moved tab or where it runs needs no second question.
-    if (mine && mine.on) return Promise.resolve(save());
+    if (mine && mine.on) return save();
     return confirmHostBot(manifest, name).then((yes) => (yes ? save() : view(mine)));
   }
   // Hosted results go only to the app this device's host bot is set up with (the app that summoned it).
