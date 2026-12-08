@@ -1512,7 +1512,7 @@
       }
       let stad = false;
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && f.stream);
+        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1555,7 +1555,8 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      const t = f.stream ? stageEarLiveTrack(f.stream) : null;
+      const es = f.ear || f.stream;   // the copy audio.in takes: the claim's, or a dead primary's woken standby (claimRedun)
+      const t = es ? stageEarLiveTrack(es) : null;
       out.bound = !!t;
       out.trackLive = !!t && t.readyState === 'live';
       out.audible = listed && out.bound && !out.lost && out.trackLive && !out.modMuted;

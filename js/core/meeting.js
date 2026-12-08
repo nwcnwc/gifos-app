@@ -9540,6 +9540,9 @@
       // kept old track would be put into the new container first, and a stream holds one track per id: the new live sound
       // would never join it, and the old one leaves at the close (the container plays nothing while the packets arrive).
       p.pc = pc; p.connected = false; p.pendingIce = queued || []; p.dc = null; p.incoming = []; p.soloTracks = null; p.deadSince = 0; p.rebuiltAt = Date.now(); p.checkingSince = 0;
+      // Its copies are no candidates from now: a stage copy it carried is known dead now, so the claim pass runs now (the ear
+      // takes the woken standby, claimRedun), not at the next sweep.
+      try { (0, /*()*/__M.schedReconcile)(); } catch (e) {}
       // A new pc gathers afresh: its first host candidate must leave at once,
       // so the old pc's batch (sawHost, a pending flush) is dropped.
       { const ib = iceBatch.get(p.id); if (ib && ib.t) clearTimeout(ib.t); iceBatch.delete(p.id); }
@@ -20126,7 +20129,7 @@
       if (pri && typeof viewRests === 'function' && viewRests(rk)) {
         if (std) { dropStandby(rk); std = null; }
         pri.rest = true;
-        fb.rest = now; fb.wakeAt = 0; fb.dark = false; fb.picDead = false; fb.suspect = false;
+        fb.rest = now; fb.wakeAt = 0; fb.dark = false; fb.picDead = false; fb.suspect = false; pri.ear = null;
         if (pri && !inCand(pri) && pri.deadAt && now - pri.deadAt > __M.MOS_GRACE) { dropMosIn(rk); pri = null; (0, /*()*/__M.repaintRedun)(rk, null); }
         if (!cand.length) { __M.mosFb.delete(rk); return; }
         for (const x of cand) demand(x.from, x.key, x.sid, false, false, false, true);
@@ -20288,6 +20291,19 @@
           else (0, /*()*/__M.unbindClaim)(rk, old);
         }
       } else { fb.wakeAt = 0; if (!stdIsPref) fb.prefSince = 0; }
+      // THE EAR DOES NOT WAIT ON A COPY KNOWN DEAD. A primary that is no
+      // candidate any more (its pc closed, its stream or its announce gone: deadAt, the word the grace teardown and stgLost
+      // read) carries nothing, so waiting a pass for the woken standby to prove its flow was only silence at the ear. The
+      // stage ear (every host's: the browser's fold, a Node seat's audio.in) takes the woken standby's voice at the wake. The
+      // picture keeps make-before-break (the swap above, on the standby's flow). One copy per key: the ear plays the standby
+      // INSTEAD of the primary, never both, and goes back to the primary's own the moment it is a candidate again.
+      if (pri) {
+        const ear = (rk.indexOf('stg:') === 0 && !priLive && std && std.stream && fb.wakeAt && std.stream.getAudioTracks().length) ? std.stream : null;
+        if ((pri.ear || null) !== ear) {
+          pri.ear = ear; (0, /*()*/__M.schedReconcile)();   // the ear follows in this sweep, or the next one at once
+          if (DEBUG_ON) (0, /*()*/__M.swapPicNote)(rk, 'ear', ear ? 'standby at the wake (primary dead)' : 'claim');
+        }
+      }
       // GRACE teardown: a dead primary whose standby never materialized/flowed.
       if (pri && !inCand(pri) && pri.deadAt && now - pri.deadAt > __M.MOS_GRACE) { dropMosIn(rk); pri = null; (0, /*()*/__M.repaintRedun)(rk, null); }
       // A copy flows only while its sender holds the feed (stgCarry).
@@ -25585,7 +25601,7 @@
       for (const pid of mates) { const p = peers.get(pid); if (p && !stg.includes(pid) && !isHeld(pid)) add(p.relayed ? (relayVia.get(pid) || {}).stream : p.stream); }
       let stad = false;
       for (const [k, f] of mosIn) {
-        if (k.indexOf('stg:') === 0) add(f && f.stream);
+        if (k.indexOf('stg:') === 0) add(f && (f.ear || f.stream));   // the stage ear's copy (claimRedun: a dead primary's woken standby)
         else if ((k === 'sdm' || k === 'sd') && add(f && f.stream)) stad = true;
       }
       // A head plays its own ear fold as the Stadium (mixIn 'ear': the rows past its own, its pipes and subs). A seat
@@ -26948,7 +26964,7 @@
       upForTest: () => { const r = meshNode && meshNode.raw; const f = []; for (const [k, v] of mosIn) { const d = mosStandby.get(k); f.push(k + ":" + String(v.via).slice(0, 8) + (d ? "|" + String(d.via).slice(0, 8) : "")); } return { e1dn: r ? r.e1Dn : null, hot: r ? r.u2Hot : null, u2: r ? r.u2Id : null, f }; },
       audioForTest: async () => { let b = 0; for (const p of peers.values()) { if (!p.pc) continue; const st = await p.pc.getStats(); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") b += x.bytesReceived || 0; }); } return b; },
       // Stage audio as a person hears it: per stage key, the packets on the claimed copy and whether the ear is bound to that very stream.
-      stageHeardForTest: async () => { const out = {}; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || k === "stg:" + myId || !v.stream) continue; const p = peers.get(v.via); if (!p || !p.pc) continue; const t = v.stream.getAudioTracks()[0]; let pk = 0, en = 0; if (t) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") { pk = Math.max(pk, x.packetsReceived || 0); en = Math.max(en, x.totalAudioEnergy || 0); } }); } let vf = -1; const vt = v.stream.getVideoTracks()[0]; if (vt) { const sv = await p.pc.getStats(vt); sv.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "video") vf = Math.max(vf, x.framesDecoded || 0); }); } const d = mosStandby.get(k); out[k.slice(4, 12)] = { p: pk, en, vf, ear: !!(__M.stageEar && __M.stageEar.bound && __M.stageEar.bound.get(k) === v.stream), via: String(v.via).slice(0, 8), key: v.key || null, std: d ? String(d.via).slice(0, 8) : null, stdKey: d ? d.key : null }; } return out; },
+      stageHeardForTest: async () => { const out = {}; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || k === "stg:" + myId || !v.stream) continue; const p = peers.get(v.via); if (!p || !p.pc) continue; const t = v.stream.getAudioTracks()[0]; let pk = 0, en = 0; if (t) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") { pk = Math.max(pk, x.packetsReceived || 0); en = Math.max(en, x.totalAudioEnergy || 0); } }); } let vf = -1; const vt = v.stream.getVideoTracks()[0]; if (vt) { const sv = await p.pc.getStats(vt); sv.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "video") vf = Math.max(vf, x.framesDecoded || 0); }); } const d = mosStandby.get(k); out[k.slice(4, 12)] = { p: pk, en, vf, ear: !!(__M.stageEar && __M.stageEar.bound && __M.stageEar.bound.get(k) === (v.ear || v.stream)), via: String(v.via).slice(0, 8), key: v.key || null, std: d ? String(d.via).slice(0, 8) : null, stdKey: d ? d.key : null }; } return out; },
       // A parked standby at rest: what its receiver and my parked senders have moved, per pipe, plus the whole page's transport bytes.
       stageIdleForTest: async () => { const std = []; for (const [k, v] of mosStandby) { if (!k.startsWith("stg:") || !v.stream) continue; const p = peers.get(v.via); if (!p || !p.pc) continue; let bytes = 0, pk = 0; for (const t of v.stream.getTracks()) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp") { bytes += x.bytesReceived || 0; pk += x.packetsReceived || 0; } }); } std.push({ k: k.slice(4, 12), via: String(v.via).slice(0, 8), key: v.key, kinds: v.stream.getTracks().map((t) => t.kind).join(), bytes, pk }); } const park = []; let parked = 0, hot = 0; for (const [jk, j] of mosJobs) { if (j.key.indexOf("stg:") !== 0) continue; if (j.active) { hot++; continue; } parked++; let bytes = 0, pk = 0; for (const sd of j.senders) { try { const st = await sd.getStats(); st.forEach((x) => { if (x.type === "outbound-rtp") { bytes += x.bytesSent || 0; pk += x.packetsSent || 0; } }); } catch (e) {} } park.push({ jk: jk.slice(0, 24), bytes, pk }); } let txAll = 0, rxAll = 0; for (const p of peers.values()) { if (!p.pc) continue; const st = await p.pc.getStats(); st.forEach((x) => { if (x.type === "transport") { txAll += x.bytesSent || 0; rxAll += x.bytesReceived || 0; } }); } return { std, park, parked, hot, txAll, rxAll, pcs: [...peers.values()].filter((q) => q.pc).length }; },
       stageFoForTest: () => (window.__stgFoLog || []).slice(),
