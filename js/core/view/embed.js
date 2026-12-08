@@ -120,7 +120,7 @@
     // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
     // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
     // its sharer's Stage picture. No answer (no media plane): blurred.
-    function facePaint(el, subj, kind) { var lv; try { lv = M.facePaint(el, subj, kind); } catch (e) { lv = null; } return typeof lv === 'number' ? lv : 2; }
+    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
     function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
     var shotProbe = document.createElement('i');   // a detached element: the level a share shot would be taken at
     function watchCount() { return K.watchCount(C); }
@@ -497,13 +497,9 @@
     // and asks the view to lay out again (layout, paintStagePlate), which repaints the player.
     // ---- SHARES: screen, app and agenda as tabs; the selected one fills the player and the Stage floats in one inset --
     // The core keeps the list and the choice (ctRefresh, GifOS.meetContent); this view only draws them. Viewers receive.
-    fn('ctInit', function () {
-      if (C.CT) return C.CT;
+    fn('ctInit', function () {   // the core keeps the shares' data (act.ctStart); this player's DOM is its own (#emb-share)
       if (!GifOS.meetContent || !GifOS.meetAgenda) return null;
-      C.CT = { el: $('emb-share'), panes: new Map(), st: GifOS.meetContent.state(), items: [], plan: null,
-        ag: null, agW: null, agStart: 0, agLocal: false, agEdit: false, agTick: 0, present: false, presentFs: false,
-        facesHidden: false, speaker: null, speakerAt: 0, lastSig: '', phone: false, rect: null };
-      return C.CT;
+      return C.act.ctStart();
     });
     fn('ctAppInfo', function () {   // an app someone in the room shares (this player runs no apps: it names it)
       var by = null, nm = '';
@@ -566,42 +562,23 @@
       var w = tr('appOpen', '{name} is open in this meeting. Watch on GifOS to see it.', { name: it.name || tr('anApp', 'An app') });
       if (box.textContent !== w) { box.textContent = w; box.dataset.sig = ''; }
     }
-    // The Stage inset: one squarish floating box with every Stage face (the media part's one Stage picture). Drag it;
-    // it settles in the nearest corner and remembers it (this browser only); the minimize button folds it to a chip.
-    var INSET_KEY = 'gifos.embed.inset';
-    var inset = { corner: 'br', min: false };
-    try {
-      var sv = JSON.parse(lsGet(INSET_KEY) || 'null');
-      if (sv && /^(t|b)(l|r)$/.test(sv.corner)) {
-        inset.corner = sv.corner;                 // saved corner, default br
-        if (controls.has('inset')) inset.min = !!sv.min;   // without inset, a saved min=true is ignored
-      }
-    } catch (e) {}
-    function saveInset() { lsSet(INSET_KEY, JSON.stringify(inset)); }
-    function placeInset() {
-      document.body.dataset.inset = inset.corner;
-      document.body.classList.toggle('emb-stage-folded', controls.has('inset') && inset.min);
-      var mb = $('emb-inset-min');
-      if (mb) {
-        mb.hidden = !controls.has('inset');
-        mb.setAttribute('aria-pressed', inset.min ? 'true' : 'false');
-        mb.textContent = inset.min ? tr('stage', 'Stage') : '–';
-        mb.title = inset.min ? tr('showStage', 'Show the Stage') : tr('minStage', 'Minimize the Stage');
-      }
-      paintInsetRow();
-    }
-    placeInset();
+    // The Stage inset: one squarish floating box with every Stage face (the media part's one Stage picture), the view
+    // kit's one inset (viewKit.stageInset). Drag it; it settles in the nearest corner and remembers it (this browser
+    // only); the minimize button folds it to a chip. Without the inset control it stays put and unfolded.
+    var insetCtl = K.stageInset({
+      el: stagefeedEl, minBtn: $('emb-inset-min'), key: 'gifos.embed.inset', corner: 'br',
+      active: function () { return document.body.classList.contains('emb-has-share'); },
+      locked: function () { return !controls.has('inset'); },
+      cls: { folded: 'emb-stage-folded', dragging: 'emb-dragging' },
+      words: { chip: tr('stage', 'Stage'), unfold: tr('showStage', 'Show the Stage'), fold: tr('minStage', 'Minimize the Stage') },
+      onPaint: function () { paintInsetRow(); },
+    });
+    function placeInset() { insetCtl.place(); }
     root.__gifosEmbedInset = names.embedInsetForTest = function () {   // test read (the page's own state only)
       return insetState();
     };
-    function insetState() { return { corner: inset.corner, min: inset.min, share: document.body.classList.contains('emb-has-share') }; }
-    function toggleInset() {
-      if (!controls.has('inset')) return;
-      if (!document.body.classList.contains('emb-has-share')) return;
-      inset.min = !inset.min;
-      saveInset();
-      placeInset();
-    }
+    function insetState() { var s = insetCtl.state(); return { corner: s.corner, min: s.min, share: document.body.classList.contains('emb-has-share') }; }
+    function toggleInset() { insetCtl.fold(); }
     function setToggle(row, on, onWord, offWord) {
       row.setAttribute('aria-checked', on ? 'true' : 'false');
       var st = row.querySelector('.emb-mstate');
@@ -614,7 +591,7 @@
       var share = document.body.classList.contains('emb-has-share');
       row.disabled = !share;
       if (!share) { row.setAttribute('aria-checked', 'false'); var s0 = row.querySelector('.emb-mstate'); if (s0) s0.textContent = ''; return; }
-      setToggle(row, !inset.min, tr('shown', 'Shown'), tr('hiddenWord', 'Hidden'));
+      setToggle(row, !(insetCtl && insetCtl.state().min), tr('shown', 'Shown'), tr('hiddenWord', 'Hidden'));
     }
     function visibleVideo() {
       if (document.body.classList.contains('emb-has-share')) return $('emb-share-video');
@@ -622,156 +599,25 @@
     }
 
     // ---- FLOAT (picture in picture) --------------------------------------------------------------------------------
-    // An element float paints a <video>'s raw frames (no CSS). A picture this viewer sees blurred floats only through
-    // the LENS: a canvas redrawn through the media plane's blurDraw at the same strength as the Stage's CSS blur,
-    // captured into a hidden <video> (the meeting's PIPBLUR rule, view.js pipFloatEl). A clear picture floats itself.
-    // While anything floats, the float follows the level: a raw float whose picture turns blurred moves to the lens.
+    // The view kit's float (viewKit.stageFloat): a picture this viewer sees blurred floats only through the LENS, at the
+    // same strength as the Stage's CSS blur; a clear picture floats itself; while anything floats it follows the level.
     function levelOf(v) {
       if (!v) return 2;
       var probe = levelOf.el || (levelOf.el = document.createElement('i'));   // a detached element: the float draws on the lens
       if (v === $('emb-share-video')) return facePaint(probe, shareFace(v.dataset.sid), 'pic');   // a share wears its sharer's blur (paintPane)
       return facePaint(probe, { pic: 'strip' }, 'pic');
     }
-    function floatEl() { try { return document.pictureInPictureElement || null; } catch (e) { return null; } }
-    function wkFloating(v) { return !!(v && v.webkitPresentationMode === 'picture-in-picture'); }
-    function floating() { return !!floatEl() || wkFloating(visibleVideo()) || !!(lens && wkFloating(lens.video)); }
-    function floatSupported() { return !!K.pip.kind(visibleVideo() || document.createElement('video')) && !!(window.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream); }
-    var lens = null;
-    function lensMake() {
-      if (lens) return lens;
-      try {
-        var canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
-        var ctx = canvas.getContext('2d');
-        var stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
-        if (!ctx || !track) return null;
-        var video = document.createElement('video');
-        video.id = 'emb-lens';
-        video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
-        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-        video.srcObject = stream;
-        document.body.appendChild(video);
-        var pr = video.play(); if (pr && pr.catch) pr.catch(function () {});
-        lens = { canvas: canvas, ctx: ctx, stream: stream, track: track, video: video, src: null, timer: 0, rd: null, clone: null, frame: null, srcTrack: null };
-        video.addEventListener('enterpictureinpicture', function () { lensRun(true); paintFloat(); });
-        video.addEventListener('leavepictureinpicture', function () { lensRun(false); paintFloat(); });
-        return lens;
-      } catch (e) { return null; }
-    }
-    function lensFrac(level) {
-      var rs = document.documentElement.style, T = GifOS.timings;
-      return level >= 2 ? (parseFloat(rs.getPropertyValue('--blur-view-max')) || T.BLUR_VIEW_MAX_FRAC)
-        : level >= 1 ? (parseFloat(rs.getPropertyValue('--blur-view-min')) || T.BLUR_VIEW_MIN_FRAC) : 0;
-    }
-    function lensPaint() {
-      var Z = lens;
-      if (!Z) return;
-      var src = visibleVideo(), level = levelOf(src);
-      var f = Z.frame, from = f || src;
-      var sw = f ? f.displayWidth : (src && src.videoWidth), sh = f ? f.displayHeight : (src && src.videoHeight);
-      if (!from || !(sw > 0 && sh > 0) || !roomHosted() || audioOnly) {
-        Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height);
-      } else {
-        var k = Math.min(1, 480 / Math.max(sw, sh));   // a float is small: 480 px on the long side is plenty
-        var w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k));
-        if (Z.canvas.width !== w || Z.canvas.height !== h) { Z.canvas.width = w; Z.canvas.height = h; }
-        var frac = lensFrac(level);
-        try {
-          if (frac > 0) {
-            // Drawn 15% over size, as the Stage's CSS scales up its blur, so the blur's soft rim falls outside the float.
-            var dw = w * 1.15, dh = h * 1.15;
-            M.blurDraw(Z.ctx, from, (w - dw) / 2, (h - dh) / 2, dw, dh, frac);
-          } else Z.ctx.drawImage(from, 0, 0, w, h);
-        } catch (e) { Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, w, h); }   // a picture that cannot be blurred is never drawn clear
-      }
-      try { if (typeof Z.track.requestFrame === 'function') Z.track.requestFrame(); } catch (e) {}
-    }
-    // Frames come from the source track where the browser can read one (a hidden tab may stop painting the element),
-    // else from the element itself.
-    function lensPump() {
-      var Z = lens;
-      if (!Z) return;
-      var src = visibleVideo(), tk = null;
-      try { tk = src && src.srcObject && src.srcObject.getVideoTracks()[0]; } catch (e) { tk = null; }
-      if (Z.srcTrack === tk && (Z.rd || typeof window.MediaStreamTrackProcessor !== 'function')) return;
-      lensPumpStop();
-      Z.srcTrack = tk;
-      if (!tk || tk.readyState !== 'live' || typeof window.MediaStreamTrackProcessor !== 'function') return;
-      var rd = null;
-      try { Z.clone = tk.clone(); rd = new window.MediaStreamTrackProcessor({ track: Z.clone }).readable.getReader(); } catch (e) { if (Z.clone) { try { Z.clone.stop(); } catch (x) {} Z.clone = null; } return; }
-      Z.rd = rd;
-      (function next() {
-        rd.read().then(function (r) {
-          if (r.done || Z.rd !== rd) { if (r.value) { try { r.value.close(); } catch (e) {} } return; }
-          if (Z.frame) { try { Z.frame.close(); } catch (e) {} }
-          Z.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
-          next();
-        }, function () {});
-      })();
-    }
-    function lensPumpStop() {
-      var Z = lens;
-      if (!Z) return;
-      if (Z.rd) { var r = Z.rd; Z.rd = null; try { r.cancel(); } catch (e) {} }
-      if (Z.clone) { try { Z.clone.stop(); } catch (e) {} Z.clone = null; }
-      if (Z.frame) { try { Z.frame.close(); } catch (e) {} Z.frame = null; }
-      Z.srcTrack = null;
-    }
-    function lensRun(on) {
-      var Z = lens;
-      if (!Z) return;
-      clearInterval(Z.timer); Z.timer = 0;
-      if (!on) { lensPumpStop(); return; }
-      lensPump();
-      lensPaint();
-      Z.timer = setInterval(function () { lensPump(); lensPaint(); }, lensMs());
-    }
-    function lensMs() { return Math.round(1e3 / GifOS.timings.PIP_LENS_FPS); }   // one paint per lens frame
-    function lensUp() { return !!lens && (floatEl() === lens.video || wkFloating(lens.video)); }
-    function request(el) {
-      try {
-        if (typeof el.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) return Promise.resolve(el.requestPictureInPicture());
-        if (typeof el.webkitSetPresentationMode === 'function') { el.webkitSetPresentationMode('picture-in-picture'); return Promise.resolve(); }
-      } catch (e) { return Promise.reject(e); }
-      return Promise.reject(new Error('no float'));
-    }
-    function exitFloat() {
-      try { if (document.pictureInPictureElement) { var ex = document.exitPictureInPicture(); if (ex && ex.catch) ex.catch(function () {}); } } catch (e) {}
-      [visibleVideo(), lens && lens.video].forEach(function (v) { if (wkFloating(v)) { try { v.webkitSetPresentationMode('inline'); } catch (e) {} } });
-    }
-    function lensReady() {
-      var Z = lensMake();
-      if (!Z) return Promise.resolve(null);
-      lensPump(); lensPaint();
-      if (Z.video.readyState >= 1) return Promise.resolve(Z.video);
-      return new Promise(function (res) {
-        var done = false, fin = function () { if (done) return; done = true; res(Z.video.readyState >= 1 ? Z.video : null); };
-        Z.video.addEventListener('loadedmetadata', fin, { once: true });
-        setTimeout(fin, GifOS.timings.PIP_CARD_READY_MS);
-        var tick = setInterval(function () { if (done) { clearInterval(tick); return; } lensPaint(); }, lensMs());
-      });
-    }
-    function toggleFloat() {
-      if (floating()) { exitFloat(); return; }
-      var v = visibleVideo();
-      if (!v || audioOnly) return;
-      if (levelOf(v) === 0) { request(v).then(paintFloat, function () {}); return; }
-      lensReady().then(function (el) { if (el) request(el).then(paintFloat, function () {}); });
-    }
-    // While something floats: a raw float whose picture is now blurred moves to the lens (a float may change its
-    // element with no tap while one is up), or closes when no lens can be made. Audio only closes the float.
-    function aimFloat() {
-      var up = floatEl();
-      if (!up) { paintFloat(); return; }
-      if (audioOnly) { exitFloat(); return; }
-      if (lensUp()) { paintFloat(); return; }
-      if (levelOf(up) > 0) {
-        var Z = lensMake();
-        if (!Z) { exitFloat(); return; }
-        lensPaint();
-        request(Z.video).then(paintFloat, function () { exitFloat(); });
-      }
-      paintFloat();
-    }
+    var flt = K.stageFloat(M, {
+      id: 'emb-lens', source: visibleVideo, level: levelOf,
+      live: function () { return roomHosted() && !audioOnly; },
+      onChange: function () { paintFloat(); },
+    });
+    function floating() { return flt.floating(); }
+    function floatSupported() { return flt.supported(); }
+    function exitFloat() { flt.exit(); }
+    function toggleFloat() { if (!audioOnly) flt.toggle(); }
+    // Audio only closes the float.
+    function aimFloat() { flt.aim(); paintFloat(); }
     function paintFloat() {
       var b = $('emb-float');
       if (!b) return;
@@ -781,10 +627,7 @@
       var w = on ? tr('floatStop', 'Stop floating') : tr('float', 'Float');
       if (b.getAttribute('aria-label') !== w) { b.setAttribute('aria-label', w); b.title = w; }
     }
-    root.__gifosEmbedFloat = function () {   // test read (the page's own state only)
-      var up = floatEl();
-      return { supported: floatSupported(), floating: floating(), lens: lensUp(), el: up ? (up.id || up.tagName) : null, level: levelOf(visibleVideo()) };
-    };
+    root.__gifosEmbedFloat = function () { return flt.read(); };   // test read (the page's own state only)
 
     // ---- FULL SCREEN: the whole player (the document) takes the screen; iPhone, which has no element full screen,
     // gives the visible video its own. The owner's snippet must allow it (allow="fullscreen", allowfullscreen).
@@ -1345,37 +1188,8 @@
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
     try { if (GifOS.rights.start) GifOS.rights.start(); } catch (e) {}   // the pass wallet's own watch (a pass held here re-presents the room's plan)
     $('emb-tabmenu').onchange = function () { pick(this.value); };
-    $('emb-inset-min').onclick = function (e) { e.stopPropagation(); toggleInset(); };
     $('emb-m-inset').onclick = function () { toggleInset(); };
     $('emb-m-names').onclick = function () { showNames = !showNames; document.body.classList.toggle('names-off', !showNames); lsSet('gifos.embed.names', showNames ? '1' : '0'); syncRows(); };
-    (function drag() {   // pointer drag of the inset; on release it snaps to the nearest corner
-      var sf = stagefeedEl, start = null;
-      sf.addEventListener('pointerdown', function (e) {
-        if (!controls.has('inset')) return;   // without inset the picture stays put
-        if (e.target && e.target.closest && e.target.closest('#emb-inset-min')) return;   // the minimize button is a tap, not a drag
-        if (!document.body.classList.contains('emb-has-share') || inset.min) return;
-        var r = sf.getBoundingClientRect(); start = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false };
-        try { sf.setPointerCapture(e.pointerId); } catch (x) {}
-      });
-      sf.addEventListener('pointermove', function (e) {
-        if (!start) return;
-        var dx = e.clientX - start.x, dy = e.clientY - start.y;
-        if (!start.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
-        start.moved = true; document.body.classList.add('emb-dragging');
-        sf.style.left = (start.l + dx) + 'px'; sf.style.top = (start.t + dy) + 'px'; sf.style.right = 'auto'; sf.style.bottom = 'auto';
-      });
-      var end = function () {
-        if (!start) return;
-        if (start.moved) {
-          var r = sf.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-          inset.corner = (cy < innerHeight / 2 ? 't' : 'b') + (cx < innerWidth / 2 ? 'l' : 'r');
-          saveInset();
-        }
-        start = null; sf.style.left = sf.style.top = sf.style.right = sf.style.bottom = '';
-        document.body.classList.remove('emb-dragging'); placeInset();
-      };
-      sf.addEventListener('pointerup', end); sf.addEventListener('pointercancel', end);
-    })();
     $('emb-pw-later').onclick = function () { $('emb-card').hidden = true; paint(); };
     $('emb-card').onsubmit = function (e) {
       e.preventDefault();
@@ -1484,19 +1298,7 @@
     $('emb-people-close').onclick = function () { setPanel(null, true); };
     $('emb-dev-later').onclick = function () { $('emb-dev-card').hidden = true; paint(); };
     $('emb-dev-card').onsubmit = function (e) { e.preventDefault(); devConfirmed(); };
-    Array.prototype.forEach.call($('camchooser').querySelectorAll('button[data-cam-blur]'), function (b) {
-      b.onclick = function () {
-        var lvl = +b.dataset.camBlur, then = M.camPickThen;
-        M.closeCamChooser();
-        if (typeof then === 'function') then(lvl); else M.pickCamera(lvl);
-        paint();
-      };
-    });
-    document.addEventListener('pointerdown', function (e) {   // a tap anywhere else closes the camera choice, as on /meet
-      var t = e.target;
-      if (!M.camChooserOpen() || (t && t.closest && t.closest('#camchooser, #emb-cam'))) return;
-      M.dismissCamChooser();
-    }, true);
+    K.camChooser(M, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
     document.addEventListener('pointerdown', function (e) {
       if (!panel) return;
       var t = e.target, p = PANELS[panel];

@@ -18,6 +18,7 @@
     AGENT_KEEP_MS: 86400000,   // ms
     AGENT_TICK_MS: 250,   // ms
     AGENT_VOICE_TAIL_MS: 500,   // ms
+    AGENT_WORDS_CUT_MS: 15000,   // ms
     AGE_GATE_MS: 120000,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
@@ -262,6 +263,7 @@
     MYROOM_RENEW_AFTER_MS: 86400000,   // ms
     MYROOM_RING_MS: 30000,   // ms
     MYROOM_TICK_MS: 1000,   // ms
+    NET_LOOK_MS: 500,   // ms
     NEW_PEER_BEAT_GAP_MS: 2000,   // ms
     NEW_PEER_BEAT_MS: 400,   // ms
     NOSOCK_WIN: 40,   // tick
