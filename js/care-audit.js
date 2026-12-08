@@ -204,7 +204,7 @@
     return lines.join('\n') + '\n';
   }
 
-  // ---- alarms and remote recording (CAREFEAT: js/meet-camwatch.js, js/monitor.js) --------------------------------------
+  // ---- alarms and remote recording (js/meet-camwatch.js, js/monitor.js) ----------------------------------------------
   // The kinds an alarm and a watcher write, with the fields each may carry: ids and kinds only, never a picture, a name
   // of a resident or a room's name (room: the meeting's hash, as join writes it). The camera device writes alarm,
   // alarm-up, alarm-ok, alarm-ring, alarm-ack (by: who acknowledged), alarm-end; the acker writes alarm-acked; a watcher whose
