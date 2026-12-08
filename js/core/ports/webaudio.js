@@ -26,7 +26,8 @@
  * encode(Buffer int16, frames) and decode(Buffer)): wasm by default, so the participant's sandbox loads no native code.
  * DTX: while a voice this port sends is digital silence (a quiet mic, a voice between lines), it encodes and sends one
  * packet per AUDIO_DTX_MS instead of one per quantum, as Opus DTX does in a browser; the first packet after a silent
- * stretch carries the RTP marker (RFC 7587).
+ * stretch carries the RTP marker (RFC 7587). A received packet of a silent stretch (after a DTX gap, unmarked, or
+ * TOC-only) is digital zero to every listener: codec comfort output is never folded into a mix (decodedTap).
  *
  * Usage: const wa = require('./ports/webaudio.js').port({ Opus, werift, timings: GifOS.timings }); then wa.AudioContext.
  * Layer: Media plane.
@@ -197,19 +198,30 @@
     }
     // ONE DECODER PER REMOTE TRACK: every source reading a track (the meter, the agent's ears, a mix) shares one Opus
     // decoder and one RTP subscription; the first listener opens them, the last one gone frees them.
+    // A DTX GAP IS SILENCE. A sender in a silent stretch sends one packet per AUDIO_DTX_MS (this port: an encoded
+    // silent frame; a browser: a TOC-only DTX packet, then a comfort-noise update every 400 ms). Such a packet comes
+    // after a timestamp gap with the next sequence number and no marker (the first packet of a talkspurt carries the
+    // marker, RFC 7587), or is TOC-only (2 bytes or less: no frame, RFC 6716 3.2). Its decode is comfort or concealment
+    // made up by the codec (dither, leftover state), not the sender's sound: every listener (a duty mix, an ear, a
+    // meter) gets digital zero for it, so a mix of quiet seats stays digital zero and its own voice goes DTX. It is
+    // still decoded (the decoder's state and the packet's length). No level enters it: a whisper is sound.
     const decoded = new WeakMap();   // a remote track -> its tap
     let decoders = 0;
     function decodedTap(t) {
       let tap = decoded.get(t);
       if (tap) return tap;
       const listeners = new Map();   // listener -> the context it reads for (a decode error is that context's)
-      let dec = null, sub = null, said = false;
+      let dec = null, sub = null, said = false, last = null;   // last: the previous packet's ssrc, seq, ts and length
       const open = () => {
-        dec = new Opus(RTP_RATE, 1); decoders++;
+        dec = new Opus(RTP_RATE, 1); decoders++; last = null;
         sub = t.onReceiveRtp.subscribe((rtp, ext, info) => {
           if (info && info.type && info.type !== 'media') return;
           if (!rtp || !rtp.payload || !rtp.payload.length) return;
           let x; try { x = fromI16(dec.decode(rtp.payload)); } catch (e) { if (!said) { said = true; const err = new Error('webaudio: an Opus packet did not decode (' + String(e && e.message || e) + ')'); for (const c of new Set(listeners.values())) c._fail(err); } return; }
+          const h = rtp.header || {};
+          const gap = !!last && h.ssrc === last.ssrc && ((h.sequenceNumber - last.seq) & 0xffff) === 1 && ((h.timestamp - last.ts) >>> 0) > last.n && ((h.timestamp - last.ts) >>> 0) < 0x80000000;
+          last = { ssrc: h.ssrc, seq: h.sequenceNumber, ts: h.timestamp, n: x.length };
+          if (rtp.payload.length <= 2 || (gap && !h.marker)) x = new Float32Array(x.length);
           for (const f of listeners.keys()) { try { f(x); } catch (e) {} }
         });
       };
