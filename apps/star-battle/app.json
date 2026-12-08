@@ -4,8 +4,8 @@
   "appId": "star-battle",
   "name": "Star Battle",
   "shortName": "Star Battle",
-  "version": "1.0.1",
-  "minBuild": 947,
+  "version": "1.0.2",
+  "minBuild": 5861,
   "tagline": "Friends who open your link fly extra ships in the same sky.",
   "description": "Send the invite and extra ships appear in the same sky, each person flying their own. Everyone is shooting the same wave.\n\nYou fly a little yellow ship across a field of stars. Red saucers come in from the right. Rocks take two hits. Friends look like you — do not shoot them. Fuel leaks away one point a second; catch a falling bottle or the run is over.\n\nOn a phone the stick is under your left thumb and fire is under your right — hold fire to keep shooting. On a computer it is W A S D and the space bar, the way it always was. P pauses. M mutes.\n\nAn unofficial port of Star Battle by gd4Ark, MIT-licensed. This copy adds the extra ships over a meeting.",
   "author": {
@@ -39,14 +39,14 @@
   "cover": "/apps/star-battle/cover.jpg",
   "screenshots": [],
   "gif": "/apps/star-battle/star-battle.gif",
-  "bytes": 789411,
+  "bytes": 832121,
   "download": 0,
   "provides": null,
-  "sha256": "b40ac839df2ad9642ba3fd638003d41977b53aa06b77b62ab88e915177992db4",
+  "sha256": "3750b2ff86ce21881c9e60de85d62024e6853ce3b87d207002fd9bd033dd38fd",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-08"
   },
   "porter": {
     "name": "GifOS",

@@ -4,7 +4,7 @@
   "appId": "meeting-bot",
   "name": "Meeting Bot",
   "shortName": "Meet Bot",
-  "version": "0.9.28.3",
+  "version": "0.9.28.4",
   "minBuild": 2723,
   "tagline": "A meeting bot you drive from another device.",
   "description": "RUN puts the bot in meetings on this computer. CONTROL, on any other device, uses the same name and password to open the secret admin meeting and drive that bot.\n\nThe bot has no camera. Everyone sees a bot badge, and the usual recording and transcribing indicators. Transcripts and recordings stay on the bot's computer. Control downloads them from there, in pieces, over the meeting itself.\n\nOne bot of a given name should run at a time. A weak name and password is refused.",
@@ -44,13 +44,13 @@
   "cover": "/apps/meeting-bot/cover.jpg",
   "screenshots": [],
   "gif": "/apps/meeting-bot/meeting-bot.gif",
-  "bytes": 108518,
+  "bytes": 109760,
   "download": 0,
   "provides": null,
-  "sha256": "06375e59e7c26830e0bdbc5e1f672c331499238e4a5e02ea8ee6a7291fb2bc8b",
+  "sha256": "6f58adfef95727bfcded32dab55f949a682a5ace252e27ddc179e78561a4b70c",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-12-07"
+    "ts": "2026-12-08"
   }
 }

@@ -2,6 +2,21 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.113",
+      "date": "2026-12-07",
+      "headline": "Ear mode on phones, smoother phone video, and steadier sound between linked offices",
+      "features": [
+        "Hold your phone to your ear like a call: Ear mode moves the sound to the earpiece.",
+        "Recordings can be saved encrypted, right from the record dialog."
+      ],
+      "fixes": [
+        "Phone cameras keep a full 30 frames a second in meetings, and the video check uses less of the phone.",
+        "A screen you share is checked in seconds and stays clear, from the Stage or from your row.",
+        "Linked offices keep hearing a row when its leader drops or leaves.",
+        "A meeting's recording bot stays when the host changes the room password."
+      ]
+    },
+    {
       "version": "0.9.28.112",
       "date": "2026-12-07",
       "headline": "Quicker rejoin in Safari, and steadier sound between linked offices",

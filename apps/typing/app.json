@@ -4,8 +4,8 @@
   "appId": "typing",
   "name": "Typing",
   "shortName": "Type",
-  "version": "1.0",
-  "minBuild": 947,
+  "version": "1.1",
+  "minBuild": 5861,
   "tagline": "Typing practice that keeps your history — and lets you race a friend.",
   "description": "A passage appears. Type it. Speed is the letters you got right, not the ones you mashed; accuracy sits quietly beside it. Finish a run and it goes into your history.\n\nLessons start on the home row, then the other rows, then punctuation. Switch between plain English and programmer lines whenever you like.\n\nPress Play a friend, then Invite in the bar above the app, and send the link. You both get the same passage and start together. First to finish wins; if you both finish, the higher speed takes it.\n\nAn unofficial port of Programmer's Typing Practice by climech. The original is a stream of random characters with no score. This version adds passages, lessons, a live result, and a race — and it works with the real keyboard on a phone.",
   "author": {
@@ -39,14 +39,14 @@
   "cover": "/apps/typing/cover.jpg",
   "screenshots": [],
   "gif": "/apps/typing/typing.gif",
-  "bytes": 202261,
+  "bytes": 245275,
   "download": 0,
   "provides": null,
-  "sha256": "dc5a87cb8e6ae9a9a3eab73c9c31028c07c1c1b9de40f00213091d2521a18200",
+  "sha256": "83c9dbf4ca00bda65059411e775ed2ace228cef628499bebc8518d5993df89f4",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-08"
   },
   "porter": {
     "name": "GifOS",

@@ -4,8 +4,8 @@
   "appId": "matter-sandbox",
   "name": "Matter Sandbox",
   "shortName": "Matter",
-  "version": "1.0.0",
-  "minBuild": 947,
+  "version": "1.1.0",
+  "minBuild": 5861,
   "tagline": "A 2D physics toy box. The pile lives in the GIF; one invite is the same room.",
   "description": "Close it, keep the GIF, and the stack is still there. Send the invite and a friend drops boxes in the same room — no account, no install, works on a plane.\n\nGrab anything and throw it. Tap to drop boxes, balls, or a ragdoll. Pull the slingshot at a pyramid. Slide gravity from moon-light through reverse. Reset for a fresh pile.\n\nThe Matter.js demos are a page you visit. This one is a file you keep, and a room you share.",
   "author": {
@@ -43,14 +43,14 @@
   "cover": "/apps/matter-sandbox/cover.jpg",
   "screenshots": [],
   "gif": "/apps/matter-sandbox/matter-sandbox.gif",
-  "bytes": 269696,
+  "bytes": 312759,
   "download": 0,
   "provides": null,
-  "sha256": "c756d54d25ade85d9bdfa2aabc9b44e392fcd9b51c966a04d39402683b77a230",
+  "sha256": "2ab0b5fda218cdc580ae79f49041e4182f08dcc19d05b00d85b204aceaa1dd99",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-08"
   },
   "porter": {
     "name": "GifOS",
