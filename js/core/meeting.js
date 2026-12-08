@@ -16047,7 +16047,7 @@
       });
     }
     yield 1777;
-    // STREAM IT (Nathan 2026-12-07/08): the third Invite choice from a solo app. Not an app room: a HOSTED meeting with this
+    // STREAM IT: the third Invite choice from a solo app. Not an app room: a HOSTED meeting with this
     // app (#app=<fileId>&room=&v=, the app surface), this device its host (the host key is kept here; the host password is
     // made here and never shown), and the room password the streamer chose, so a face on the Stage can be clear. Answers the
     // page to open; the app's own app-room link and choices are untouched.
