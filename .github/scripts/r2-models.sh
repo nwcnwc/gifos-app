@@ -4,7 +4,8 @@
 # (the Offline Captions / Whisper encoder and decoder, tiny and base, the
 # on-device captions engine and models phones run, js/ondevice/models.json, and
 # the camera background-effects runtime and model, js/bgfx/models.json, and the
-# on-device explicit-picture check, js/safeguard/models.json and video.json), on
+# on-device explicit-picture check, js/safeguard/models.json and video.json, and
+# the camera watch's pose model, js/safeguard/pose.json), on
 # Cloudflare R2 behind the gifos.app edge cache, so a page that picks Whisper
 # never contacts an outside site. The deploy workflow runs it before the site
 # goes up: --check, --apply, then --verify, and the deploy stops if --verify
@@ -63,7 +64,7 @@ case "${1:-}" in
   ''|--check) MODE=check ;;
   --apply) MODE=apply ;;
   --verify) MODE=verify ;;
-  -h|--help) sed -n '2,42p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
   *) echo "usage: $0 [--check|--apply|--verify]" >&2; exit 2 ;;
 esac
 
@@ -143,6 +144,13 @@ def walk(o):
     elif isinstance(o, list):
         for v in o: walk(v)
 walk(json.load(open(sys.argv[1])))' "$VIDEO_LIST")"
+fi
+# The camera watch's pose model (js/safeguard/pose.json): our ONNX copy, a gifos-app release asset, downloaded from its pinned
+# source and checked like the rest (the runtime is video.json's, listed above).
+POSE_LIST="$APP/js/safeguard/pose.json"
+if [ -f "$POSE_LIST" ]; then
+  MODELS="$MODELS
+$(python3 -I -c 'import json,sys; f=json.load(open(sys.argv[1]))["file"]; print(f["key"], f["sha256"], f["bytes"], f["src"])' "$POSE_LIST")"
 fi
 while read -r key sha _bytes src; do
   case "$key" in */"$sha"/*) ;; *) die "key $key does not hold its sha256" ;; esac

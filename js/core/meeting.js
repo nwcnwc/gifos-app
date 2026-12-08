@@ -5480,7 +5480,7 @@
     yield 730;
 
     // ---- who's talking: per-stream audio meters → glowing tile border --------
-    let ac = null;
+    let ac = null, acHeld = false;   // acHeld: CAMERA WATCH playout hold, the meeting context stays suspended on purpose (listen)
     // A VOICE IS METERED WHERE IT ARRIVES. Anyone holding a Stage seat (on the Stage, or sharing from the Row) sends their
     // voice on their Stage feed only (outboundPlan), and their Row link audio is parked silence. So their talking verdict
     // reads the Stage feed's audio ('stg:<id>', stageVoice); everyone else's reads the Row link (meters). One verdict per
@@ -5630,6 +5630,7 @@
     // Named so a test can see that the state handler itself resumed, not a
     // later sweep. Hidden or not: a suspended meeting context starts again.
     function onMeetAudioState() {
+      if (ac && acHeld) { if (ac.state === 'running' && typeof ac.suspend === 'function') ac.suspend().catch(() => {}); return; }   // the playout hold (listen)
       if (ac && (ac.state === 'suspended' || ac.state === 'interrupted')) ac.resume().catch(() => {});
     }
     yield 744;
@@ -14157,6 +14158,7 @@
             return turnLinks.held(was) ? 2 : 1;
           },
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
+          look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           go: () => (turnLinks && turnLinks.go ? turnLinks.go() : -1),   // SUB.10: the door my pipe end says my subroom walks to
           walk: (n, p) => !!(turnLinks && turnLinks.walk && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
@@ -28764,6 +28766,7 @@
             if (!(__G.bell && typeof __G.bell.pressAll === 'function')) { if (clog) clog('camwatch ring: no Doorbell on this page (tier ' + tier + ')'); return 'no bell'; }
             const note = { n: displayName(myId) || '', a: al ? al.k : '', id: al ? al.id : 0 };
             if (al && al.by) note.by = al.by;
+            if (al && al.k === 'still') { if (al.ns === 1) note.ns = 1; if (al.mn > 0) note.mn = al.mn; }   // "Nobody seen for N hours" on the owner's phone
             return __G.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + (al ? al.r | 0 : 0), tier);
           },
           // The care audit writes only on a care device (careAudit.alarm); the debug trace has every event either way.
@@ -28797,14 +28800,19 @@
           // seat that records (the recording keeps every voice) or that composes its row's sound for the rest of the room.
           listen: (on) => {
             const m = __M.mix;
-            if (m) {
-              if (!on) { if (!m._cw) m._cw = { stage: m.stage, row: m.row, stadium: m.stadium }; m.stage = 0; m.row = 0; m.stadium = 0; }
-              else if (m._cw) { Object.assign(m, m._cw); delete m._cw; }
+            // the faders change (and the buses run) only when listening changes: the watch asks again on every look
+            if (m && !on === !m._cw) {
+              if (!on) { m._cw = { stage: m.stage, row: m.row, stadium: m.stadium }; m.stage = 0; m.row = 0; m.stadium = 0; }
+              else { Object.assign(m, m._cw); delete m._cw; }
               try { (0, /*()*/__M.applyBuses)(); } catch (e) {}
             }
             const cell = meshCoord(), composes = !!(cell && (cell.i === 0 || cell.i === 1) && roomBeyondRow());
-            const hold = !on && !composes && !(__M.recRec && __M.recRec.state !== 'inactive');
+            // never while my microphone is on (talking back: my voice may run through the meeting context)
+            const hold = !on && !composes && !(__M.recRec && __M.recRec.state !== 'inactive') && myStatus.muted !== false;
             try { if (typeof __M.playoutHold === 'function') (0, /*()*/__M.playoutHold)(hold); } catch (e) {}
+            // ... and the meeting's audio context stops rendering here (a running context keeps the audio output busy even
+            // in silence: about 1.3% of a core per room on a Monitor wall); listening again resumes it
+            if (acHeld !== hold) { acHeld = hold; try { onMeetAudioState(); } catch (e) {} }
             return hold;
           },
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
