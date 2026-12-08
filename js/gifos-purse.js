@@ -1,5 +1,6 @@
 /*
  * gifos-purse.js — what this computer bought, what it spent, what it agreed to.
+ * Layer: Core (files.json "pay").
  *
  * The OS's own record keeping for the selling direction (docs/payments.md
  * §Apps that sell). Three things, all held by the OS and NONE of them by the

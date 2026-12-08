@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * gifos-identity.js — "Me & My Contacts" (was "My identity"): one sealed GIF in the Identity folder that holds who you are on GifOS.
  * Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *

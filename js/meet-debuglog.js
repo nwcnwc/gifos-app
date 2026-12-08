@@ -16,6 +16,7 @@
  * - The store is a ring with a size cap: when it is over the cap, the
  *   oldest batches go first.
  * - Every batch carries its session id, its time and the room id.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

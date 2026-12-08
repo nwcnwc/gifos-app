@@ -17,6 +17,7 @@
  * the GIF, so dropping a snapshot GIF resumes exactly where it was saved.
  *
  * Attaches to `GifOS.runtime`.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
@@ -953,12 +954,12 @@
         }
         if(d.type==='meet-event' && d.event){
           var ev = d.event, list = [];
-          if (ev.type === 'transcript') list = meetSubs.tr;
-          else if (ev.type === 'participants') list = meetSubs.pe;
-          else if (ev.type === 'chat') list = meetSubs.ch;
-          else if (ev.type === 'xfer') list = meetSubs.xf;
-          else if (ev.type === 'hostWake') list = meetSubs.hw;
-          else if (ev.type === 'rebroadcast') list = meetSubs.rb;
+          if (ev.type === 'transcript') list = meetHears.tr;
+          else if (ev.type === 'participants') list = meetHears.pe;
+          else if (ev.type === 'chat') list = meetHears.ch;
+          else if (ev.type === 'xfer') list = meetHears.xf;
+          else if (ev.type === 'hostWake') list = meetHears.hw;
+          else if (ev.type === 'rebroadcast') list = meetHears.rb;
           for (var mi = 0; mi < list.length; mi++) { try { list[mi](ev); } catch (err) {} }
         }
         // Provider service plumbing (docs/providers.md): when this app is
@@ -997,7 +998,7 @@
         }
       });
       var provHandlers = null;
-      var meetSubs = { tr: [], pe: [], ch: [], xf: [], hw: [], rb: [] };
+      var meetHears = { tr: [], pe: [], ch: [], xf: [], hw: [], rb: [] };
       var roomCbs = [], roomLast = null;
       // Android Chrome only lets the container's Back trap "stick" once the page
       // has real user activation, and the user touches the APP, not the frame
@@ -1558,11 +1559,11 @@
           // checks still gate it), so it takes no blur pick (an old app's opts.blur is ignored). onRebroadcast(cb): { meetingId, state: started|ended|stopped|error, why, title, pos, dur }.
           rebroadcast: function(id, file, opts){ opts = opts || {}; return rpc({ type:'meet', op:'rebroadcast', meetingId: id, blob: file, title: opts.title == null ? '' : String(opts.title), at: Number(opts.at) || 0 }); },
           stopRebroadcast: function(id){ return rpc({ type:'meet', op:'stopRebroadcast', meetingId: id }); },
-          onRebroadcast: function(cb){ if (typeof cb === 'function') meetSubs.rb.push(cb); },
-          onTranscriptLine: function(cb){ if (typeof cb === 'function') meetSubs.tr.push(cb); },
-          onParticipants: function(cb){ if (typeof cb === 'function') meetSubs.pe.push(cb); },
-          onChat: function(cb){ if (typeof cb === 'function') meetSubs.ch.push(cb); },
-          onXfer: function(cb){ if (typeof cb === 'function') meetSubs.xf.push(cb); },
+          onRebroadcast: function(cb){ if (typeof cb === 'function') meetHears.rb.push(cb); },
+          onTranscriptLine: function(cb){ if (typeof cb === 'function') meetHears.tr.push(cb); },
+          onParticipants: function(cb){ if (typeof cb === 'function') meetHears.pe.push(cb); },
+          onChat: function(cb){ if (typeof cb === 'function') meetHears.ch.push(cb); },
+          onXfer: function(cb){ if (typeof cb === 'function') meetHears.xf.push(cb); },
           // THE HOST'S BOT. hostBot({ on, name }) asks this device to wake this app whenever it
           // hosts a meeting (the OS asks the person first); hostBot() reads it back. onHostWake(cb)
           // receives each wake: { link, password, tok, host, room } of the meeting being hosted.
@@ -1574,7 +1575,7 @@
           // (Look for results). hostedDone(item) deletes one on the box once the app has filed it.
           hostedResults: function(opts){ return rpc({ type:'meet', op:'hostedResults', all: !!(opts && opts.all) }); },
           hostedDone: function(item){ return rpc({ type:'meet', op:'hostedDone', box: item && item.box, job: item && item.job }); },
-          onHostWake: function(cb){ if (typeof cb === 'function') { meetSubs.hw.push(cb); rpc({ type:'meet', op:'hostWakeReady' }).catch(function(){}); } },
+          onHostWake: function(cb){ if (typeof cb === 'function') { meetHears.hw.push(cb); rpc({ type:'meet', op:'hostWakeReady' }).catch(function(){}); } },
           // A recording bot seat: the host's signed order, per-speaker clips, and the share pictures it kept.
           hostOrder: function(id){ return rpc({ type:'meet', op:'hostOrder', meetingId: id }); },
           speakers: function(id, on){ return rpc({ type:'meet', op:'speakers', meetingId: id, on: !!on }); },

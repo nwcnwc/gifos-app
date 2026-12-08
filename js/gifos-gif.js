@@ -8,6 +8,7 @@
  *
  * Pure JS — no DOM — so it runs in the browser and is testable in Node.
  * Attaches to a global `GifOS.gif` namespace.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});

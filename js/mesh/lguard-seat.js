@@ -1,5 +1,6 @@
 /*
  * lguard-seat.js: L29 load guard, the seat side (C++: mesh_lguard_seat.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

@@ -14,6 +14,7 @@
  * l33WordRegrant); free functions through FREE (cellOk, ownerCoordOf, coordStr, l35HandOn, l35Hinted,
  * bumpMoves); the fabric through this.f. fabricDialUplink(me, x, refer): refer is an array the fabric leaves as given (the sim: (void)refer)
  * place, the call returns the bool.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

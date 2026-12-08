@@ -12,6 +12,7 @@
  * The JSON form is the sim's proof form (mesh_proof.inc): a Map is [[k, v], ...] and a Set [...] in
  * insertion order; a Msg, Dig or KStmt is sparse (msg.js); every other struct whole, in field order; a
  * pair is [a, b]; a pointer null.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

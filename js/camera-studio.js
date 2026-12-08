@@ -1,5 +1,6 @@
 /*
  * camera-studio.js — full-viewport camera overlay owned by the trusted parent.
+ * Layer: Core (files.json "os").
  *
  * A sandboxed app is an opaque origin and must never receive a live MediaStream.
  * Camera.app (and gifos.camera()) ask the OS for a studio session; this module

@@ -3,6 +3,7 @@
  * Out-parameters: a C++ function that fills one returns the value (none here). Callees other units define
  * (take, requeue, lineOf, lineAdopt, entryTerm, ownedLinkCell, l33NoSock, l33NoSockAsk ...) are
  * called by name on the Seat, as the C++ does.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

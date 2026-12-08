@@ -23,7 +23,6 @@
   "downStreams": {
    "$": "Map"
   },
-  "gdOverride": 0,
   "gridApplied": {
    "$": "Map"
   },
@@ -63,7 +62,6 @@
   "speech": null,
   "speechProved": false,
   "stageEar": null,
-  "stagedSelfWas": false,
   "stripPack": null,
   "trackQ": null,
   "wakeLock": null,

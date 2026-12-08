@@ -17,6 +17,7 @@
  *   onOwnerWalk(row, me)    is `me` a seat the row's owner could name, by structure alone:
  *                           the far end serves on the owner's word (L2.2d)
  *   e2SrcOf(row, occ)       the seat of the row that holds E2: the heir, or a lone head (L2.1b)
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

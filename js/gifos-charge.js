@@ -1,5 +1,6 @@
 /*
  * gifos-charge.js — may this app take money, from whom, and how much?
+ * Layer: Core (files.json "pay").
  *
  * The SELLING direction (docs/payments.md §Apps that sell): an app asks its own
  * user for payment — unlock, per-item, tip, subscription — and the money goes

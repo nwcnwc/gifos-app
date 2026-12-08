@@ -1,5 +1,6 @@
 /*
  * rcdead.js: L35 a name I no longer hold is not dialled (free functions of the realcheck dead-dial job, seat side) (C++: mesh_rcdead.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

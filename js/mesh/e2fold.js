@@ -6,6 +6,7 @@
  * Free functions (l48Row, l48AddE2, l48Drop, l48Sub, l48Newer, l48Resolve, l48Echo) are exported; the two seat methods
  * (l48SiFold, l48Up) are added to the Seat. The hooks live where the sim has them (digest.js rollup / rootFold /
  * upRefuted / digForget1, live.js PHONE, recv-seated.js onPong / onU2, tick.js up2Tick, entry.js take).
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

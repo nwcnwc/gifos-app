@@ -1,5 +1,6 @@
 /*
  * gifos-ondevice.js — ON-DEVICE CAPTIONS for the meeting page.
+ * Layer: Media plane (files.json "mediaLib").
  *
  * A phone writes its own captions with a speech model that runs inside the
  * browser (js/ondevice/captions-worker.js, a Web Worker running sherpa-onnx
