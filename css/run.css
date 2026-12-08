@@ -20,3 +20,8 @@ body.app-run #anote-full, body.app-run #ainv-link { display: block; margin: 12px
 body.app-run #ainv-link { width: 100%; box-sizing: border-box; }
 /* The folded one-row bar (js/core/view/audio.js wireAppMore): every word on the row at one size, every target 44px. */
 body.app-run #appbar[data-fold="1"] > button { font-size: 16px; }
+/* GifOS Monitor's frame for a room (#watch=1): the one opened camera, full size over the page. Its blur is the
+   meeting page's own (.tile video.blur1 / .blur2 in meet.css, classes the media plane sets). */
+.ear.watch-open { position: fixed; inset: 0; z-index: 50; display: block; background: #000; }
+.ear.watch-open > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ear.watch-open > :not(video) { display: none; }

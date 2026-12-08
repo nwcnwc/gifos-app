@@ -2,8 +2,9 @@
  * monitor.js — GifOS Monitor: one screen that keeps an eye on many cameras. Copyright (c) 2026 Crowd Concepts, Inc.
  * All rights reserved. Layer: Surfaces (monitor.html's own view; it reads the meeting only through window.gifosWatch).
  *
- * Every room on the wall is an ordinary meeting this device may join, and the Monitor is an ordinary seat in each: the
- * meeting page itself (meet.html#room=…&watch=1), in a frame of its own. That seat brings no camera and no microphone,
+ * Every room on the wall is an ordinary meeting this device may join, and the Monitor is an ordinary seat in each, in a
+ * frame of its own: the meeting with its audio-only view (run.html#room=…&watch=1), which draws no grid of tiles, only
+ * the one camera the Monitor opens, full size, through the meeting's own tile and blur. That seat brings no camera and no microphone,
  * parks every camera it has not opened and takes a small still every few seconds instead (js/meet-camwatch.js), so a
  * wall of rooms costs a few kB a second. Open a camera and its full video flows at once; close it and it parks again.
  *
@@ -111,7 +112,7 @@
     el.className = 'mon-frame';
     el.title = 'Room ' + r.room;
     el.setAttribute('allow', 'microphone; autoplay; fullscreen');
-    el.src = 'meet.html#' + L().hash({ room: r.room, v: r.v || undefined }) + '&watch=1' + passOn();
+    el.src = 'run.html#' + L().hash({ room: r.room, v: r.v || undefined }) + '&watch=1' + passOn();
     doc.getElementById('frames').appendChild(el);
     // win(): the room's page (same origin): this device's own seat there, with its care rules and audit log
     f = { r, k, el, at: now, win: () => { try { return el.contentWindow || null; } catch (e) { return null; } }, api: () => { try { return el.contentWindow && el.contentWindow.gifosWatch; } catch (e) { return null; } } };

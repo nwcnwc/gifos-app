@@ -724,6 +724,26 @@
     $('left-rejoin').onclick = function () { location.reload(); };
     $('left-close').onclick = function () { location.href = C.homeHref(); };
 
+    // ---- WATCH MODE (#watch=1: GifOS Monitor's frame for one room) ---------------------------------------------------
+    // The Monitor shows a room's cameras as small stills it asks for itself and opens one camera at a time, full size, in
+    // this frame. That camera's own tile is shown over the page: the same <video> the media plane plays it into, carrying
+    // the receiver's blur classes the plane sets on it (blur1 / blur2, drawn by css/meet.css's .tile video rules), so an
+    // opened camera is drawn exactly as the meeting page draws it. Nothing else is drawn: no grid, no other tile.
+    var watchOn = /(^#|&)watch=1(&|$)/.test(location.hash || ''), shown = null;
+    function watchPaint() {
+      var W = root.gifosWatch, pid = null, p = null;
+      try { var s = W && W.state ? W.state() : null; if (s) for (var i = 0; i < s.people.length; i++) if (s.people[i].opened) { pid = s.people[i].id; break; } } catch (e) {}
+      try { p = pid ? C.peers.get(pid) : null; } catch (e) { p = null; }
+      var tile = (p && p.tile) || null;
+      if (shown && shown !== tile) { shown.classList.remove('tile', 'watch-open'); shown.hidden = true; ears.appendChild(shown); }
+      shown = tile;
+      body.classList.toggle('watch-open', !!shown);
+      if (!shown) return;
+      if (!shown.classList.contains('watch-open')) { shown.classList.add('tile', 'watch-open'); shown.hidden = false; body.appendChild(shown); }
+      var bw = (root.innerWidth || 320) + 'px';
+      if (shown.style.getPropertyValue('--bw') !== bw) shown.style.setProperty('--bw', bw);   // the tile's width: what the blur strength is a share of
+    }
+
     var names = H.finish();
     return {
       names: names,
@@ -732,6 +752,7 @@
         try { names.paintControls(); } catch (e) {}
         try { names.applyRoomHelp(); } catch (e) {}
         setInterval(appWaitTick, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat
+        if (watchOn) setInterval(watchPaint, GifOS.timings.CAM_LOOK_MS);   // the Monitor's open camera, at the watch seat's own pace
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };
