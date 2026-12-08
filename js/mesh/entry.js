@@ -341,6 +341,7 @@
           const doorListed = (x) => { if (x < 0) return false; for (const g of this.lastGreeters) if (g === x) return true; return false; };
           let aid = this.firstHandLive(ckey(admc)) ? this.occGet(ckey(admc)) : (doorListed(this.occGet(ckey(admc))) ? this.occGet(ckey(admc)) : -1); let fh = aid >= 0 && this.firstHandLive(ckey(admc));
           if (aid < 0 || aid === id) { const hx = this.occGet(ckey(admh)); aid = this.firstHandLive(ckey(admh)) ? hx : (doorListed(hx) ? hx : -1); fh = aid >= 0 && this.firstHandLive(ckey(admh)); }
+          if (aid >= 0 && this.l711Late(aid)) aid = -1;   // L7.11.1
           // ONCE PER SEEKER when the admitter is only door-listed (mesh.js twin, fwdSeen).
           if (aid >= 0 && aid !== id && !fh) { const fs = this.fwdSeen.get(mm.nc); if (fs !== undefined && TICK - fs <= 240) aid = -1; else { if (this.fwdSeen.size >= 64) eraseFirst(this.fwdSeen); this.fwdSeen.set(mm.nc, TICK); } }
           // S1BOUNCE: the FIND came back from the very seat I would forward to: the cell is mine as the head of the row above.
@@ -449,7 +450,7 @@
           if (this.coord.i !== 0) {
             const hk = ckey({ pc: 0, r: this.coord.r, i: 0 }); const h = this.occGet(hk);
             const rs = this.relaySeen.get(mm.nc); const rfresh = rs !== undefined && TICK - rs[0] < K.RELAY_SEEN;
-            if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
+            if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
               this.relaySeen.set(mm.nc, rfresh ? [rs[0], rs[1] + 1] : [TICK, 1]); if (this.relaySeen.size > 64) eraseFirst(this.relaySeen);
               const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.emit(h, m); this.findAck(mm, hk, true); return true;
             }
@@ -496,7 +497,7 @@
       if (mm.tag !== 1 && mm.sh < C && !(l33Skip)) {   /* L33.6 */
         const ol = ownedLinks(this.coord); const n = ol.length; const peers = [];
         for (let q = 0; q < n; q++) {
-          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k)) continue;
+          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */) continue;
           if (this.coord.pc === 0 ? this.firstHandLive(k) : true) peers.push(x);
         }
         if (peers.length) {
@@ -525,6 +526,7 @@
       for (let pass = 0; pass < 2; pass++)
         for (const q of idx) {
           const rk = ckey(rc[q]); const x = this.occGet(rk); if (x < 0 || x === id) continue;
+          if (this.l711LateDown(rk, x)) { if (pass === 0) this.trace('L7.11-LATE', id, this.coord, 'nc=%d hop=%d', mm.nc, x); continue; }   // L7.11.1: a late keeper is handed no knocker (rcleft.js)
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {
             if (descOn(this)) this.f.descNote(rc, dcls, dkid, q, pass, pcDepth(this.coord.pc));
