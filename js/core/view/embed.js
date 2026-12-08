@@ -24,6 +24,7 @@
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
+  try { delete GifOS.takePurchases; } catch (e) {}   // the embed shows no purchases: nothing on this page takes the purchase handle
   var K = GifOS.viewKit;
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 

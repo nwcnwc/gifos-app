@@ -1959,18 +1959,15 @@
   // name (GifOS.takePurchases): the Settings plan view (js/core/view/subs.js), /subscription, /auto-renew. Nothing else
   // can reach a record: the core, the meeting page, the OS and apps read GifOS.rights, which answers permissions only
   // and carries opaque proofs for servers.
-  // Which screens this page has: /subscription and /auto-renew add their own page to the plan view; the embed has none.
-  // Each name is taken once, and the handle is gone once the page has loaded (every screen takes it as its script runs).
-  const pagePath = (opened && opened.path) || '';
-  const PURCHASE_SCREENS = Object.freeze(/\/embed(?:\.html)?$/.test(pagePath) ? [] : /\/subscription(?:\.html)?$/.test(pagePath) ? ['view', 'subscription']
-    : /\/auto-renew(?:\.html)?$/.test(pagePath) ? ['view', 'autoRenew'] : ['view']);
+  // Each screen name is taken once. The page's own view seals the handle once the page has loaded (js/core/view/subs.js;
+  // the embed's view, which shows no purchases, at once), so nothing that runs later can take it.
+  const PURCHASE_SCREENS = Object.freeze(['view', 'subscription', 'autoRenew']);
   const taken = new Set();
   GifOS.takePurchases = function (name) {
     if (PURCHASE_SCREENS.indexOf(name) < 0 || taken.has(name)) return null;
     taken.add(name);
     return api;
   };
-  try { if (root.document && root.addEventListener) root.addEventListener('DOMContentLoaded', () => { delete GifOS.takePurchases; }, { once: true }); } catch (e) {}
   // in(room) -> null (no meeting right asked for here) or {held, moved, can(word)}: the meeting rights this page holds
   // for that meeting, whatever credentials they come from (can reads the union of their verified line items).
   function inMeeting(room) {

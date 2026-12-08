@@ -15,6 +15,9 @@
   'use strict';
   const GifOS = (root.GifOS = root.GifOS || {});
   const M = GifOS.takePurchases ? GifOS.takePurchases('view') : null;
+  // The purchase handle is for this page's purchase screens only, which take it as their scripts run: once the page
+  // has loaded it is gone.
+  try { document.addEventListener('DOMContentLoaded', () => { delete GifOS.takePurchases; }, { once: true }); } catch (e) {}
   if (!M || !M.attachView) return;   // the logic did not load: nothing to draw
   const SUB = GifOS.sub;
   const NOPAGE = !!(GifOS.host && GifOS.host.page === false);
