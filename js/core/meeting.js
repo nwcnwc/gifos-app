@@ -2973,6 +2973,9 @@
     // said at once, once for a burst of changes in one turn (LAW ST: no class of change waits for a beat).
     let stSayQ = false;
     function stSayNow() { if (stSayQ) return; stSayQ = true; Promise.resolve().then(() => { stSayQ = false; try { broadcastStatus(); } catch (e) {} }); }
+    // Once a mesh tick: my status as built now differs from what I last said (a mic, camera or order set by any path that
+    // does not call for a beat itself): say it now, not at my next beat.
+    function stSayIfChanged() { if (!stLast.key || pulseHalt) return; try { if (JSON.stringify(stContent(statusPayload())) !== stLast.key) broadcastStatus(); } catch (e) {} }
     // A peer asked for my whole status (its held copy does not match my stub): it gets it at once, on our channel.
     function stAnswer(p) {
       if (!p || !p.dc || p.dc.readyState !== 'open') return;
@@ -14178,6 +14181,7 @@
         // meshSendDC also returns true for a dump onto some other peer; the
         // wire must not treat that as the door (mesh-wire entryDelivered).
         dcOpen: (to) => { const p = peers.get(to); return !!(p && p.dc && p.dc.readyState === 'open'); },
+        afterTick: () => stSayIfChanged(),   // LAW ST: a change of my status is said within the mesh tick it happens in, whatever set it
         onBehind: healBehindDoor, // door blobs a key I replaced opens: their writers missed the grant (§LOCK door-side heal)
         // Deep-socket drop waits until at least one DataChannel is open (§FWD:
         // an unwired deep newcomer must stay relay-reachable or inbound

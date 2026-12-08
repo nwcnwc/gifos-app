@@ -1293,7 +1293,7 @@
             n = w.n; lastTickAt = w.at;
             if (w.absent > 0) { try { penv.absence(w.absent); } catch (e) {} }
           } else lastTickAt = nowT;
-          for (let i = 0; i < n && !stopped; i++) { penv.tick(); env.TICK = penv.world.TICK; layer.afterTick(); }
+          for (let i = 0; i < n && !stopped; i++) { penv.tick(); env.TICK = penv.world.TICK; layer.afterTick(); if (opts.afterTick) { try { opts.afterTick(); } catch (e) {} } }   // opts.afterTick: the page's own once-a-tick look (LAW ST: a status change is said within the tick)
           treeMemAsk(); refreshPreLeave(); presealByes();
         } else lastTickAt = 0;
         if (seat.stranded && !strandedFired) { strandedFired = true; if (opts.onStranded) opts.onStranded(); }
