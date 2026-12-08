@@ -3963,7 +3963,13 @@
     // xvNoLook (XVSKIP): true only while xvLv reads a picture's level as the room's and the person's blur rules give it, with the
     // check's own holds left out: the question 'would this picture go clear?' that decides whether a check is required at all.
     let xvNoLook = false, xvTicking = false, xvNeedNow = false;   // xvNeedNow: a check is required now (set by every xvTick, which every state pass runs first)
-    const xvSeen = new Map();   // XVSKIP: String(id) -> id, the pictures the check has looked at while required (the loop's lifts): a clear-able picture not in it is held 'checking'
+    // xvSeen (XVSKIP): String(id) -> id, the pictures the check has looked at while required (the loop's lifts): a clear-able picture not in it is held 'checking'.
+    // xvRelook (PWCLEAR 2026-12-07): String(id) -> { id, n }, a picture taken out of xvSeen because it went blurred, and the
+    // loop's look count for it (n) when it last could not go clear. The loop reports edges only, and a picture it kept
+    // looking at (a Min picture is still checked, or a blurred moment shorter than its sense) gives no new edge when it
+    // can go clear again: it was held 'checking' for good (the sender's own camera at Max, a share after Blur for all
+    // was lifted). It counts as seen again at the loop's first clean look after it could go clear (xvTickRun).
+    const xvSeen = new Map(), xvRelook = new Map();
     // xvEyes: a Meeting Bot session frame is being shown through the bot's eyes (its session's watch op).
     let xvEyes = false;
     // The explicit-content blocker's two switches (see THE EXPLICIT-CONTENT BLOCKER): XV_IN_KEY '0' = this viewer turned
@@ -27975,8 +27981,23 @@
       if (!on && xvTrip.size) { for (const id of Array.from(xvTrip)) xvSet(id, false); }
       // XVSKIP: what the check has looked at counts only while a check is required and the picture could still go clear; a picture
       // that went blurred (or a check no longer required) must be looked at again when it could go clear again.
-      if (!need) xvSeen.clear();
-      else for (const [k, id] of Array.from(xvSeen)) { const base = typeof id === 'string' && id.indexOf('pk:') === 0 ? id.slice(3) : id; if ((id === 'me:stg' ? xvLv('me', 'stg') : xvLv(base)) !== 0) xvSeen.delete(k); }   // 'me:stg': the screen I share from the Row, read as its Stage-feed picture
+      const lvOf = (id) => { const base = typeof id === 'string' && id.indexOf('pk:') === 0 ? id.slice(3) : id; return id === 'me:stg' ? xvLv('me', 'stg') : xvLv(base); };   // 'me:stg': the screen I share from the Row, read as its Stage-feed picture
+      if (!need) { xvSeen.clear(); xvRelook.clear(); return; }
+      for (const [k, id] of Array.from(xvSeen)) if (lvOf(id) !== 0) { xvSeen.delete(k); xvRelook.set(k, { id, n: -1 }); }
+      // XVRELOOK: the loop's look count per picture; a look taken after the picture could go clear, with nothing held on it,
+      // is the look XVSKIP asks for. Looks taken while it could not go clear do not count; a picture the loop forgot comes
+      // back as new and its own first look says the rest (xvSet).
+      if (!xvRelook.size) return;
+      let pics = null;
+      try { const s = typeof __M.xvState === 'function' ? (0, /*()*/__M.xvState)() : null; pics = s && s.pics; } catch (e) { pics = null; }
+      let saw = false;
+      for (const [k, o] of Array.from(xvRelook)) {
+        const r = pics && pics[k], n = r ? +r.n || 0 : 0;
+        if (xvSeen.has(k) || xvTrip.has(o.id) || !r) { xvRelook.delete(k); continue; }   // seen or held already, or forgotten by the loop (it comes back as new)
+        if (lvOf(o.id) !== 0 || o.n < 0) { o.n = n; continue; }
+        if (n > o.n && !r.kind && !r.tripped && !r.sus) { xvSeen.set(k, o.id); xvRelook.delete(k); saw = true; try { clog('xv seen ' + String(k).slice(0, 9) + ' relook'); } catch (e) {} }
+      }
+      if (saw) { reactRoomState(); try { (0, /*()*/__V.paintStageBlurWhy)(); } catch (e) {} }
     }
     // A listed room's host page: the setting stays on for as long as the room is listed (the listing overrides it).
     function xvKeepOn() {
