@@ -23,7 +23,6 @@
   "downStreams": {
    "$": "Map"
   },
-  "gdOverride": 0,
   "gridApplied": {
    "$": "Map"
   },
