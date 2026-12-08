@@ -17322,7 +17322,7 @@
           const held = Object.assign({}, m, { __held: true }), hp = p, t0 = Date.now();
           if (typeof clog === 'function') clog('roffer-glare-lever ' + String(p.id).slice(0, 6) + ': my ICE restart first');
           sendOffer(p.id, true);
-          const go = () => { if (peers.get(hp.id) !== hp || !hp.pc) return; if (hp.pc.signalingState === 'have-local-offer' && hp.offerSentPc === hp.pc && hp.offerSentAt >= t0) { onDc(hp, hp.dc, held); return; } if (Date.now() - t0 < 5000) setTimeout(go, 5); };
+          const go = () => { if (peers.get(hp.id) !== hp || !hp.pc) return; if (hp.pc.signalingState === 'have-local-offer' && hp.offerSentPc === hp.pc && hp.offerSentAt >= t0) { onDc(hp, hp.dc, held); return; } if (Date.now() - t0 < GLARE_YIELD_MS) setTimeout(go); };
           go();
           return;
         }
