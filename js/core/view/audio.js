@@ -899,7 +899,6 @@
         try { names.applyRoomHelp(); } catch (e) {}
         setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
         paintStage(); paintAppbarH();
-        setInterval(appWaitTick, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat
         if (watchOn) setInterval(watchPaint, GifOS.timings.CAM_LOOK_MS);   // the Monitor's open camera, at the watch seat's own pace
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
