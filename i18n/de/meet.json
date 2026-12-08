@@ -1443,5 +1443,12 @@
   "meet.replayTip": "Die letzten 10 Sekunden schneller noch einmal hören, dann zurück zum Live-Gespräch. Nur auf diesem Gerät: nichts wird gesendet oder gespeichert.",
   "meet.replayLiveTip": "Jetzt zurück zur Live-Besprechung",
   "meet.replayShort": "Noch nichts zum Wiederholen: Nochmal behält die letzten 10 Sekunden, die Sie gehört haben.",
-  "meet.replayPill": "Die letzten {s} s noch einmal. Live in {n} s"
+  "meet.replayPill": "Die letzten {s} s noch einmal. Live in {n} s",
+  "meet.barReport": "Melden",
+  "meet.barReportTip": "Diese App an GifOS melden (eine Mail, die die App nennt, nie dieses Meeting)",
+  "meet.barBlock": "Blockieren",
+  "meet.barBlockTip": "Diese App auf diesem Gerät blockieren: Sie wird hier nie wieder angezeigt oder ausgeführt",
+  "meet.appBlockedStatus": "🧩 App auf diesem Gerät blockiert. Sie wird hier nicht mehr angezeigt oder ausgeführt.",
+  "meet.appBlockedSession": "🧩 App für dieses Meeting ausgeblendet. Wer sie teilt, nutzt ein älteres GifOS, daher lässt sie sich nicht dauerhaft blockieren.",
+  "meet.appBlockedRun": "🧩 Du hast diese App auf diesem Gerät blockiert."
 }
