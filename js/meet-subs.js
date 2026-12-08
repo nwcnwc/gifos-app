@@ -1881,16 +1881,21 @@
     const h = new Uint8Array(await SUBTLE().sign('HMAC', k, new TextEncoder().encode('gifos-cred-ref\x00' + id)));
     return b64(h).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 22);
   }
+  // botCid: a credential's local id -> the cid its meeting tickets name (ticket shape A: only the payment service can
+  // derive it, so the page learns it from its own verified ticket). The box orders by the cid; a handle made outside a
+  // meeting orders by it once known (else by the local id: only which box is asked first; kept jobs name their box).
+  const botCid = new Map();
   async function credHandle(c, id) {
     const k = await keyOfSeed(c.seed);
     const A = GifOS.atRest;
     const te = new TextEncoder();
-    const wire = id || c.id;
+    if (id) botCid.set(c.id, id);
+    const wire = id || botCid.get(c.id) || c.id;
     const devKey = (seed) => A.deviceKey(fromB64(seed), c.ctx);
     const AD = te.encode(WRAP_AD + 'hostbot');
     const hex = (u) => Array.from(u, (x) => x.toString(16).padStart(2, '0')).join('');
     return Object.freeze({
-      ref: await credRef(wire, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),
+      ref: await credRef(c.id, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),   // the same ref in and out of a meeting (kept jobs match it)
       order: async (boxes) => {
         const xs = await Promise.all((boxes || []).map(async (bx) => ({ bx, h: hex(new Uint8Array(await SUBTLE().digest('SHA-256', te.encode(String(wire) + '\0' + bx.id)))) })));
         return xs.sort((x, y) => (x.h < y.h ? -1 : x.h > y.h ? 1 : 0)).map((x) => x.bx);
@@ -1969,12 +1974,13 @@
   // service does not answer for (lapsed, unreachable, revoked) is left out; the next call asks again.
   async function botTickets(room) {
     if (!room) return [];
-    const out = [], tag = await SUB.meetingTag(room);
+    const out = [], seen = new Set(), tag = await SUB.meetingTag(room);
     for (const c of await heldCreds(room)) {
       if (!c.live || botGrant(c.grants) < 1) continue;
       const t = await botTicketOf(c, room);
       const r = t && await SUB.meetingRight(t, verifyPay, nowS(), tag).catch(() => null);
-      if (!r || botGrant(r.grants) < 1 || out.some((x) => x.cred.key === r.cred)) continue;
+      if (!r || botGrant(r.grants) < 1 || seen.has(r.cred)) continue;
+      seen.add(r.cred);
       out.push({ ticket: t, cred: await credHandle(Object.assign({}, c, { grants: r.grants }), r.cred) });
     }
     return out;
