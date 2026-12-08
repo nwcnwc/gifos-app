@@ -1,5 +1,6 @@
 /*
  * gaps3.js: L39 third release gaps fix pass, seat side (C++: mesh_gaps3.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

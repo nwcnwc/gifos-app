@@ -25,6 +25,7 @@
  * OMap / OSet iterate the same way); C++ m[k] is util.ins(m, k, mk), never get(); a struct copy is
  * state.copy(v, type) or msg.clone(m) (never a shared reference); sorts are Array.prototype.sort (stable);
  * hashes are hash.js; a cell key's parts are topo.ckPc / ckR / ckI (never >>). Every function names its C++.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
@@ -45,7 +46,7 @@
   const FABRIC_CALLS = Object.freeze([
     'fabricAdmitLog', 'fabricCallFrame', 'fabricDial', 'fabricDialFails', 'fabricDialJoin', 'fabricDialUplink', 'fabricHoldDial',
     'fabricUpDecline', 'fabricUpTake', 'fabricDoorDrop', 'fabricDoorHanded', 'fabricDoors', 'fabricDupMint',
-    'fabricFreeCells', 'fabricKickClose', 'fabricL23Busy', 'fabricLeft', 'fabricLieFor', 'fabricLinkOpen', 'fabricOpenPeers',
+    'fabricFreeCells', 'fabricKickClose', 'fabricL23Busy', 'fabricLeft', 'fabricLieFor', 'fabricLinkOpen', 'fabricPcLate', 'fabricOpenPeers',
     'fabricLinkState', 'fabricMyDoors', 'fabricMyKnocks', 'fabricMyNat', 'fabricMyTier', 'fabricNoSock',
     'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
@@ -437,6 +438,7 @@
     admitterReachable(k) {
       const x = this.occGet(k); if (x < 0 || x === this.id) return false;
       if (this.translost.has(k)) return false;
+      if (this.l711Late(x)) return false;   // L7.11.1: a late keeper is handed no knocker
       if (this.firstHandLive(k)) return true;
       if (this.ledgerNamed(k)) return true;
       return this.f.fabricLinkOpen(this.id, x);

@@ -78,5 +78,8 @@
   "embed.fullPass": "Pase de {price}: 4 horas de Unlimited",
   "embed.fullWait": "Entrarás automáticamente en cuanto quede un sitio libre.",
   "embed.msgEnded": "Esta transmisión acaba de terminar.",
-  "embed.msgOffAir": "Esta transmisión no está en vivo ahora. Puede que acabe de terminar. Se reproduce aquí sola cuando vuelva."
+  "embed.msgOffAir": "Esta transmisión no está en vivo ahora. Puede que acabe de terminar. Se reproduce aquí sola cuando vuelva.",
+  "embed.replay": "Repetir 10 s",
+  "embed.replayLive": "Volver al directo",
+  "embed.replayIn": "En vivo en {n} s"
 }

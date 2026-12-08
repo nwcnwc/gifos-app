@@ -3,6 +3,7 @@
  *
  * The meeting page hosts the signed core, the browser media plane and the meeting's view part (js/core/view/view.js,
  * one part for the meeting and the broadcast page). This file names the surface; it decides no rule of the meeting.
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

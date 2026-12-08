@@ -1,10 +1,13 @@
 /*
  * GifOS: "Publish to GifOS.tv" on the broadcast page (cast.html; meet.html loads it too and it stays idle there). Copyright (c) 2026 Crowd Concepts, Inc.
  * All rights reserved.
+ * Layer: Views (files.json "pageLib").
  *
  * gifos.tv is the public directory of live GifOS broadcasts. A hosted room's admin presses "Publish to GifOS.tv" in
  * the Stream link card, fills in a public title, a public description and a thumbnail (an upload, or a still taken
- * from the Stage), and confirms. The page then, with each step shown as it happens:
+ * from the Stage), and confirms. This dialog makes and checks the picture (step 1); the rest is the Core's listing
+ * order, GifOS.tvAir.list (js/meet-tvair.js), the same one a seat with no screen (a camera) uses through gifosAgent
+ * tv.list; this dialog shows its steps as they happen:
  *   1. makes the thumbnail: a 640x360 JPEG drawn on a canvas on this device (so nothing but pixels leaves it). The
  *      picture is checked ON THIS DEVICE for sexually explicit content (GifOS.explicit, js/gifos-explicit.js) as soon as
  *      it is picked; nothing about it is sent anywhere for the check. A picture that trips the check, or that this
@@ -69,28 +72,18 @@
     return checkLoad;
   }
   var TITLE_MAX = 80, DESC_MAX = 500, THUMB_W = 640, THUMB_H = 360, THUMB_MAX = 240 * 1024, TAGS_MAX = 3, TAG_MAX = 24;
-  // THE CATEGORIES, in gifos.tv's order (its tv/src/discover.js CATS: same slugs). English here; each has a translation.
-  var CATS = [['talk', 'Talk & Podcasts'], ['music', 'Music'], ['gaming', 'Gaming'], ['faith', 'Faith & Community'], ['family', 'Family'], ['education', 'Education & How-to'], ['news', 'News & Politics'], ['sports', 'Sports'], ['tech', 'Tech & AI'], ['art', 'Art & Making'], ['business', 'Business'], ['film', 'Film & Clips'], ['chat', 'Just Chatting']];
+  // THE CATEGORIES are the Core's (GifOS.tvAir.cats, gifos.tv's order and slugs); each has a translation here.
+  var CATS = AIR.cats;
   // Languages offered for a listing (the page's own is added when it is not here); names in this page's language.
   var LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'bn', 'id', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
   var ctx = null, busy = false, dlg = null;
 
   function T(k, en) { try { return (ctx && ctx.text && ctx.text(k, en)) || en; } catch (e) { return en; } }
   function listed() { return ctx ? AIR.listed(ctx.roomKey()) : null; }
-  function setListed(v) { if (ctx) AIR.setListed(ctx.roomKey(), v); }
   function hosted() { return !!(ctx && ctx.roomKey && AIR.hosted(ctx.roomKey())); }
 
-  // ---- the wire (the listing and the thumbnail; on air is GifOS.tvAir's) ----------
-  function tokenFor() { return AIR.token(); }
-  function postOrder(w, withToken) {
-    return (withToken ? tokenFor() : Promise.resolve('')).then(function (jt) {
-      return root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined }) });
-    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
-  }
-  function kindNow() { try { var k = ctx.kind && ctx.kind(); return k === 'pre' || k === 'bot' ? k : 'live'; } catch (e) { return 'live'; } }
-  function sha256hex(buf) {
-    return root.crypto.subtle.digest('SHA-256', buf).then(function (d) { return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); });
-  }
+  // The wire (the thumbnail, the listing, on air, Stop listing) is the Core's: GifOS.tvAir.list / unlist (js/meet-tvair.js),
+  // the one listing order every host uses. This dialog makes the picture and shows the steps.
 
   // ---- the thumbnail ----------------------------------------------------------------
   function drawCover(src, sw, sh) {
@@ -302,49 +295,17 @@
       fail: function (m) { if (i >= 0 && i < lis.length) lis[i].className = 'bad'; err.textContent = m; },
     };
   }
-  function check(j, what) {
-    if (j && j.ok) return j;
-    var m = (j && (j.error || (j.busy && T('tvBusy', 'gifos.tv is very busy right now, please try again later')))) || what;
-    throw new Error(m);
-  }
   function publish(body, foot, f) {
     busy = true;
     foot.textContent = '';
     var names = [T('tvS1', 'Making the thumbnail'), T('tvS2', 'Person check'), T('tvS3', 'Proving it’s your room'), T('tvS4', 'Uploading the thumbnail'), T('tvS5', 'Publishing the listing'), T('tvS6', 'Going on air'), T('tvS7', 'Checking gifos.tv')];
-    var ui = stepsUi(body, names), thumb = '', url = '', blob = null, bytes = null, w = null;
+    var ui = stepsUi(body, names);
     ui.next();
-    (f.canvas && f.verdict ? toJpeg(f.canvas) : Promise.resolve(null)).then(function (b) {
-      blob = b;
-      ui.next();
-      return tokenFor();
-    }).then(function (jt) {
-      if (!jt && !AIR.tokenOff()) throw new Error(T('tvPowFail', 'The person check did not finish. Try again.'));
-      ui.next();
-      return (blob ? blob.arrayBuffer().then(function (ab) { bytes = ab; return sha256hex(ab); }).then(function (sha) { return ctx.sign('tvthumb', { sha: sha, chk: f.verdict }); }) : Promise.resolve(null));
-    }).then(function (tw) {
-      w = tw;
-      ui.next();
-      if (!bytes) return null;
-      return tokenFor().then(function (jt) {
-        return root.fetch(API + '/api/thumb', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'image/jpeg', 'x-gifos-jt': jt, 'x-gifos-order': JSON.stringify(w) }, body: bytes });
-      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) { thumb = check(j, T('tvThumbFail', 'The thumbnail did not upload.')).thumb; });
-    }).then(function () {
-      ui.next();
-      return ctx.sign('tvlist', { title: f.title, desc: f.desc, thumb: thumb, tip: f.tip, pw: f.pw, cat: f.cat, tags: f.tags, lang: f.lang, k: kindNow() }).then(function (lw) { return postOrder(lw, true); });
-    }).then(function (j) {
-      check(j, T('tvListFail', 'The listing was not published.'));
-      url = j.url;
-      setListed({ url: url, at: Date.now(), delisted: !!j.delisted });
-      ui.next();
-      return AIR.goOnAir().then(function (a) { check(a, T('tvAirFail', 'Could not go on air.')); });
-    }).then(function () {
-      ui.next();
-      var p = url.replace(/^https?:\/\/[^/]+/, '');
-      return root.fetch(API + '/api/l' + p, { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); });
-    }).then(function (j) {
-      ui.next();
+    (f.canvas && f.verdict ? toJpeg(f.canvas).then(function (b) { return b.arrayBuffer(); }) : Promise.resolve(null)).then(function (ab) {
+      return AIR.list({ title: f.title, desc: f.desc, tip: f.tip, pw: f.pw, cat: f.cat, tags: f.tags, lang: f.lang, thumb: ab ? { jpeg: ab, verdict: f.verdict } : 'none' }, ui.next, T);
+    }).then(function (r) {
       busy = false;
-      if (!j || !j.listing) throw new Error(T('tvCheckFail', 'Published, but gifos.tv does not show it yet.'));
+      if (!r.ok) throw new Error(r.error);
       showListed(body, foot, listed());
       paint();
     }).catch(function (e) {
@@ -358,10 +319,9 @@
   }
   function doStop(body, foot, btn) {
     busy = true; btn.disabled = true;
-    ctx.sign('tvunlist', {}).then(function (w) { return postOrder(w, false); }).then(function (j) {
+    AIR.unlist(T).then(function (j) {
       busy = false;
-      if (!j.ok) throw new Error(j.error || T('tvStopFail', 'Could not stop listing. Try again.'));
-      setListed(null); AIR.stop();
+      if (!j.ok) throw new Error(j.error);
       body.textContent = ''; foot.textContent = '';
       body.appendChild(el('p', { cls: 'ok', text: T('tvStopped', 'No longer listed on gifos.tv.') }));
       var done = el('button', { type: 'button', cls: 'go', text: T('tvDone', 'Done') }); done.onclick = close; foot.appendChild(done);

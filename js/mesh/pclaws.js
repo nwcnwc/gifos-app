@@ -25,6 +25,7 @@
  * fabricDialUplink is left as the caller's (the sim does not touch it: `(void)refer`).
  * LDOORS is a std::set in the sim (ascending key order): walked here in ascending order.
  * Every function names its C++.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

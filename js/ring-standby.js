@@ -19,6 +19,7 @@
  * connected the next time we are both online.
  * The switch is stored as My Room's device-only `stay` flag (its first name, "stay in my personal room", is retired: a
  * device that had it on now simply rings).
+ * Layer: Views.
  */
 (function (root) {
   'use strict';

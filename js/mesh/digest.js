@@ -11,6 +11,7 @@
  * l4Bad, l373Blind ...) are called as methods of the seat by their C++ name; heal's free function l1MoverCell
  * is called as FREE.l1MoverCell(seat, cell). gate() (a thread-pool fence) has no JS form. PROOF_IN is the
  * sim's proof tape, not behaviour. ADMIT_SITE (a thread_local label) is this.w.ADMIT_SITE.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

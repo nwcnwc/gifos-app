@@ -7759,6 +7759,7 @@ The Store itself does not keep a shopping cart in this icon.
                widgets: [{ id: 'now', name: 'Clock', entry: 'widget/index.html', sizes: ['wide', 'medium', 'small'], bare: true }] }),
                'index.html': themeHtml(CLOCK_HTML, 'full'), 'widget/index.html': CLOCK_WIDGET_HTML }),
     });
+    // Remote Control (remotectl.html): not in the Tools folder in 0.9.28.116 (coming soon; the page neither arms nor pairs).
 
     const encGroup = (g) => Promise.all([
       Promise.all(g.apps.filter(want).map(enc)),

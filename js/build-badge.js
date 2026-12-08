@@ -1,5 +1,6 @@
 /*
  * build-badge.js — say which build you are looking at, on every page.
+ * Layer: Surfaces (files.json "chrome").
  *
  * The version used to be legible only from the address bar (/versions/0.8.5/…),
  * which is exactly the wrong place for it: the URL is the thing people copy and

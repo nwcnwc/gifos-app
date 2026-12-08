@@ -15,6 +15,9 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
     }
+    // The GifOS Meet apps' signed web bundles: /native/<channel>/<release>/bundle.bin and bundle.sig.json, published
+    // at the cut into the model bucket under the same key. The apps check the signature themselves; this only serves.
+    if (url.pathname.startsWith("/native/")) return serveNative(request, env, ctx, url);
     const key = gifKey(url.pathname);
     // A request that is not an app file is the rest of the site.
     if (!key) return fetch(request);
@@ -49,6 +52,34 @@ export default {
     return resp;
   },
 };
+
+// A published release never changes in place (the cut refuses to overwrite a different bundle), so an hour at the edge
+// only delays a re-cut made before the deploy; an app that reads a stale half refuses it on the hash and tries later.
+const NATIVE_HOLD_SECONDS = 3600;
+const NATIVE_KEY = /^native\/[a-z0-9-]+\/\d+(\.\d+){1,3}\/bundle\.(bin|sig\.json)$/;
+
+async function serveNative(request, env, ctx, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  }
+  const key = url.pathname.slice(1);
+  if (!NATIVE_KEY.test(key) || !env.NATIVE) return new Response("not found", { status: 404 });
+  const cacheKey = new Request(url.origin + "/" + key, { method: "GET" });
+  if (request.method === "GET") {
+    const hit = await caches.default.match(cacheKey);
+    if (hit) return hit;
+  }
+  const obj = await env.NATIVE.get(key);
+  if (!obj) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+  const headers = new Headers();
+  headers.set("content-type", key.endsWith(".json") ? "application/json" : "application/octet-stream");
+  headers.set("cache-control", "public, max-age=" + NATIVE_HOLD_SECONDS);
+  if (obj.httpEtag) headers.set("etag", obj.httpEtag);
+  if (obj.size != null) headers.set("content-length", String(obj.size));
+  const resp = new Response(request.method === "HEAD" ? null : obj.body, { status: 200, headers });
+  if (request.method === "GET") ctx.waitUntil(caches.default.put(cacheKey, resp.clone()));
+  return resp;
+}
 
 function gifKey(pathname) {
   let path;

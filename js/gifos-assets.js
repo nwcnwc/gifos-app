@@ -1,5 +1,6 @@
 /*
  * gifos-assets.js — install-time app assets: DOWNLOAD, VERIFY, CACHE.
+ * Layer: Core (files.json "os").
  *
  * An app whose payload is genuinely too big to ride inside its GIF — model
  * weights in the tens of MB to gigabytes, typically on a public host like

@@ -24,6 +24,7 @@
  *
  * A trusted ear's verdict on a speaker (vt 0 on its ear line) counts as one big
  * mismatch of that speaker's own source.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};

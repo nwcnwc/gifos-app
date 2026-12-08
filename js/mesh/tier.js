@@ -3,6 +3,7 @@
  * Out-parameters: l4HeadPick returns {a, b} or null; l4Links fills the array it is handed (as the C++ does).
  * Callees other units define (take, requeue, recv, lgHeadPick, lgLightSeat ...) are called by name on the Seat.
  * Three mesh.cpp free helpers the C1 pass did not carry (l4Pack, l4Meet, coordStr) are local below.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';
@@ -70,7 +71,7 @@
       if (mm.th >= this.w.lv.L4_HOPS) { this.trace('TIERTAKE', this.id, this.coord, 'nc=%d th=%d tier=%d nat=%d cell=%s', mm.nc, mm.th, mm.tier, mm.nat, coordStr(f)); return false; }
       const ol = ownedLinks(this.coord), n = ol.length; let peers = [];
       for (let q = 0; q < n; q++) {
-        if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || x === mm.nc || this.translost.has(k)) continue;
+        if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || x === mm.nc || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */) continue;
         if (this.coord.pc === 0 ? this.firstHandLive(k) : true) peers.push(x);
       }
       if (peers.length === 0) return false;
