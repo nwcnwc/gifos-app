@@ -2066,6 +2066,16 @@
     const held = !!((meet && meet.ticket) || (pmeet && pmeet.ticket));
     return Object.freeze({ held, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
+  // retake(room) -> in(room): take this meeting's right back with a fresh join, for every credential here whose right
+  // for that meeting is not held (moved to another meeting or seat, or full): whatever kind it is, the same call. room
+  // null: the meeting this page is in. A bot (the guard) calls it instead of leaving and joining the room again.
+  async function retake(room) {
+    const r = room != null ? room : (meet && meet.room) || (pmeet && pmeet.room) || null;
+    if (r == null) return inMeeting(null);
+    if (meet && meet.room === r && !meet.ticket && !meet.pending) { stopTimer(); meet = null; await joinMeeting(r); }
+    if (pmeet && pmeet.room === r && !pmeet.ticket && !pmeet.pending && pmeet.moved !== 'revoked') await passJoin(r, true);
+    return inMeeting(r);
+  }
   // A proof for a server or the room, carrying one permission: opaque to the caller (it forwards it as it is).
   //   'room'            the room's order (this meeting's right and its key's signature over the room); o.xoff
   //   'relay'           this browser's meeting right as the relay reads it
@@ -2081,11 +2091,12 @@
     if (word === 'storage') return librarySigner();
     return Promise.reject(new Error('no proof for ' + word));
   }
-  // verify(order, room) -> {grants, exp, cred} of the right an order the room carries shows (cred: opaque, for a report),
-  // or null.
+  // verify(order, room) -> {grants, exp, cred, xoff} of the right an order the room carries shows (cred: opaque, for a
+  // report; xoff: the holder's own signed word that the room's explicit check is off), or null. Every verified field of
+  // the order passes; only what names the purchase (plan name, kind) stays here.
   async function verifyOrder(order, room) {
     const t = await roomTier(order, room);
-    return t ? Object.freeze({ grants: t.grants, exp: t.exp, cred: t.cred || null }) : null;
+    return t ? Object.freeze({ grants: t.grants, exp: t.exp, cred: t.cred || null, xoff: !!t.xoff }) : null;
   }
   // offer(word, opts): this person lacks a permission; the purchase code picks what to offer and at what price.
   //   opts.buy 'plan': buy the cheapest plan sold here that grants it; 'pass': the pass. -> {ok}
@@ -2116,7 +2127,7 @@
       return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null);
     },
     on: (fn) => { if (typeof fn !== 'function') return () => {}; heard.add(fn); return () => heard.delete(fn); },
-    in: inMeeting,
+    in: inMeeting, retake,
     enter: joinMeeting, leave: leaveMeeting, start: boot,
     proofFor, verify: verifyOrder,
     hostKeys: captureKeys,

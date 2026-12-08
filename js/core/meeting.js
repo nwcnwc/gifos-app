@@ -25444,7 +25444,7 @@
       // host sign-in, and guard.* (state, credentials, capture, password, blur_all). Every op acts as this seat, with the
       // rights any person in this seat has: a guest cannot do what only a host may. The checks are the buttons' own.
       const AGENT_ROOM_OPS = ['agenda.get', 'agenda.add', 'agenda.next', 'app.list', 'app.run', 'app.stop', 'app.state', 'stage.get', 'stage.set', 'stage.grant',
-        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all', 'guard.mute_guests'];
+        'host.signin', 'host.state', 'guard.state', 'guard.credentials', 'guard.capture', 'guard.password', 'guard.blur_all', 'guard.mute_guests', 'guard.retake'];
       async function agentRoomOp(op, a) {
         a = a && typeof a === 'object' ? a : {};
         const yes = (v) => ({ ok: true, v: v });
@@ -25565,6 +25565,7 @@
                 locked_out: !!pwBlocked,
                 // this meeting's right: held, or moved to another meeting (never which kind of credential carries it)
                 subscription: rt ? { held: rt.held, moved: rt.moved } : null,
+                retake: !!(M && M.retake),   // guard.retake: the page takes this meeting's right back itself
                 rights: rights,
                 subs_on: !!subsOn(),
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
@@ -25578,6 +25579,11 @@
               try { bytes = Uint8Array.from(atob(String(a.gif_b64 || '')), (c) => c.charCodeAt(0)); } catch (e) { return no('That is not a file in base64.'); }
               const st = await M.install(bytes);
               return yes({ loaded: true, status: st.status, took: st.took });
+            }
+            case 'guard.retake': {
+              if (!M || !M.retake) return no('This page cannot take a meeting right back (it has no subscription code).');
+              const rt = await M.retake(subsMeetId());
+              return yes(rt ? { held: rt.held, moved: rt.moved } : null);
             }
             case 'guard.capture': {
               if (!canTake()) return no('The page does not offer "Make me host" now (the room is held, or the subscription has no ticket for this meeting yet).');
