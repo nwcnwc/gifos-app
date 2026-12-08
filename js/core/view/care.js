@@ -27,8 +27,8 @@
     const M = () => GifOS.careMonitor || {};
     const mk = (tag, attrs, text) => { const e = doc.createElement(tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
     const hhmm = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
-    // camera(state, act): state {on, paused (until, ms; 0 = live), watching [names], lookIn (text or null), dark}; act(what):
-    // 'pause' | 'resume' | 'help' (the Core decides; this only reports the press).
+    // camera(state, act): state {on, paused (until, ms; 0 = live), picks [pause minutes], watching [names], lookIn (text or
+    // null), dark}; act(what, min): 'pause' (one of the picks) | 'resume' | 'help' (the Core decides; this only reports the press).
     function camera(state, act) {
       if (!state || !state.on) { if (box) { box.remove(); box = null; } return; }
       if (!doc.getElementById('care-cam-css')) { const st = mk('style', { id: 'care-cam-css' }); st.textContent = CAM_CSS; (doc.head || doc.documentElement).appendChild(st); }
@@ -42,11 +42,11 @@
       if (look) box.appendChild(mk('div', { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' }, look));
       if (state.dark) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'dark' }, 'Too dark to watch.'));
       const btns = mk('div', { class: 'care-cam-btns' });
-      const b1 = state.paused ? mk('button', { type: 'button', 'data-care-cam': 'resume' }, 'Turn the camera back on') : mk('button', { type: 'button', 'data-care-cam': 'pause' }, 'Pause camera ' + Math.round(((GifOS.timings && GifOS.timings.CARE_PAUSE_MS) || 0) / 60000) + ' min');
-      b1.onclick = () => { try { act(state.paused ? 'resume' : 'pause'); } catch (e) {} };
+      if (state.paused) { const b = mk('button', { type: 'button', 'data-care-cam': 'resume' }, 'Turn the camera back on'); b.onclick = () => { try { act('resume'); } catch (e) {} }; btns.appendChild(b); }
+      else (state.picks || []).forEach((min, i) => { const b = mk('button', { type: 'button', 'data-care-cam': 'pause', 'data-min': String(min) }, M().pauseLabel ? M().pauseLabel(min, i) : String(min)); b.onclick = () => { try { act('pause', min); } catch (e) {} }; btns.appendChild(b); });
       const b2 = mk('button', { type: 'button', 'data-care-cam': 'help' }, 'Call for help');
       b2.onclick = () => { try { act('help'); } catch (e) {} };
-      btns.appendChild(b1); btns.appendChild(b2);
+      btns.appendChild(b2);
       box.appendChild(btns);
     }
     GifOS.careView = Object.freeze({ camera });

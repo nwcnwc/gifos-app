@@ -3,7 +3,6 @@
   "platform": [
    "Audio",
    "Blob",
-   "GifOS",
    "MediaMetadata",
    "MediaStream",
    "RTCPeerConnection",
@@ -14,6 +13,7 @@
    "URLSearchParams",
    "WEBKIT_ENGINE",
    "Worker",
+   "__G",
    "atob",
    "btoa",
    "clearInterval",

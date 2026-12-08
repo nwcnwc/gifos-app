@@ -1512,7 +1512,7 @@
       }
       let stad = false;
       for (const [k, f] of C.mosIn) {
-        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && f.stream);
+        if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
         else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
@@ -1555,7 +1555,8 @@
       const fb = mosFb.get(k2);
       out.claim = { key: k2, via: String(f.via).slice(0, 8), dead: !!f.deadAt, dark: !!(fb && fb.dark), hop: f.meta ? f.meta.h : null };
       out.lost = stgLost(k2);
-      const t = f.stream ? stageEarLiveTrack(f.stream) : null;
+      const es = f.ear || f.stream;   // the copy audio.in takes: the claim's, or a dead primary's woken standby (claimRedun)
+      const t = es ? stageEarLiveTrack(es) : null;
       out.bound = !!t;
       out.trackLive = !!t && t.readyState === 'live';
       out.audible = listed && out.bound && !out.lost && out.trackLive && !out.modMuted;
@@ -1641,6 +1642,20 @@
     def('poke', () => {});
     def('wkFwdNeeded', () => false);
     def('paintStageStrip', () => {});
+    // A STREAM THE HOST MADE as this seat's screen share (the browser plane's shareStream): the same orders (the host's
+    // video switch, the screen grant, a Stage seat), then the Stage carries it as the share.
+    def('shareStream', (s) => {
+      const vt = s && s.getVideoTracks ? s.getVideoTracks()[0] : null;
+      if (!vt || C.myStatus.scr) return false;
+      if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
+      if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
+      try { vt.contentHint = 'text'; } catch (e) {}
+      C.screenStream = s;
+      C.myStatus.scr = Date.now();
+      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      refreshOutbound();
+      return true;
+    });
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);

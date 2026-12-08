@@ -903,7 +903,24 @@
     return MM && typeof MM.packGrid === 'function' ? MM.packGrid(n, kind) : null;
   }
 
+  // THE CARE LINES: the core says changed('care') when the care camera seat's standing line changes (model.care.line) and
+  // changed('alarm') when the camera watch asks about an alarm (model.care.alarm); js/core/view/care.js and alarm.js paint
+  // them on any surface that loaded them. The person's presses go back as act.careCamera / act.alarmAnswer; the core decides.
+  function careLines(C) {
+    C.onChanged('care', function () {
+      var V = GifOS.careView, line = null;
+      try { line = C.model.care.line(); } catch (e) { line = null; }
+      if (!line || !V || typeof V.camera !== 'function') return;
+      try { V.camera(line, function (what) { return C.act.careCamera(what); }); } catch (e) {}
+    });
+    C.onChanged('alarm', function () {
+      var V = GifOS.alarmView, al = null;
+      try { al = C.model.care.alarm(); } catch (e) { al = null; }
+      if (!al || !V || typeof V.show !== 'function') return;
+      try { V.show(al, function (v) { return C.act.alarmAnswer(v); }); } catch (e) {}
+    });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, esc: esc };
+  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
