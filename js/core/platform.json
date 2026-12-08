@@ -80,6 +80,7 @@
    "File",
    "GifOS",
    "MediaStream",
+   "ReferenceError",
    "URL",
    "clearInterval",
    "clearTimeout",

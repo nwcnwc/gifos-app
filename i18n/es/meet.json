@@ -1437,5 +1437,11 @@
   "meet.recEncHelp": "Se guarda como un archivo .gifosseal cifrado. Ábrelo en Ajustes > Abrir un archivo cifrado.",
   "meet.recEncReq": "Lo exige tu organización: esta grabación se guarda cifrada.",
   "meet.recEncNoKey": "Este dispositivo aún no tiene ninguna clave. Activa «Guardar grabaciones y transcripciones cifradas» en Ajustes (eso crea Me & My Contacts) o carga tu archivo de plan o pase.",
-  "meet.recEncNoReplay": "Una grabación cifrada no se puede reproducir en el teléfono ni retransmitir."
+  "meet.recEncNoReplay": "Una grabación cifrada no se puede reproducir en el teléfono ni retransmitir.",
+  "meet.replay": "Repetir",
+  "meet.replayLive": "En vivo",
+  "meet.replayTip": "Vuelve a escuchar los últimos 10 segundos, más rápido, y después regresa al directo. Solo en este dispositivo: no se envía ni se guarda nada.",
+  "meet.replayLiveTip": "Volver ahora a la reunión en vivo",
+  "meet.replayShort": "Aún no hay nada que repetir: Repetir guarda los últimos 10 segundos que escuchaste.",
+  "meet.replayPill": "Repitiendo los últimos {s} s. En vivo en {n} s"
 }

@@ -1447,5 +1447,11 @@
   "meet.recEncHelp": "Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.",
   "meet.recEncReq": "Required by your organization: this recording is saved encrypted.",
   "meet.recEncNoKey": "This device holds no key yet. Turn on \u201cSave recordings and transcripts encrypted\u201d in Settings (it starts Me & My Contacts), or load your plan or pass file.",
-  "meet.recEncNoReplay": "An encrypted recording cannot be replayed on the phone or rebroadcast."
+  "meet.recEncNoReplay": "An encrypted recording cannot be replayed on the phone or rebroadcast.",
+  "meet.replay": "Replay",
+  "meet.replayLive": "Live",
+  "meet.replayTip": "Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.",
+  "meet.replayLiveTip": "Back to the live meeting now",
+  "meet.replayShort": "Nothing to replay yet: Replay keeps the last 10 seconds you heard.",
+  "meet.replayPill": "Replaying the last {s} s. Live in {n} s"
 }

@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * gifos-net.js — the shared transport fabric for GifOS multiplayer.
  *
  * Every room shape rides this one module: app rooms and meetings (run.html /

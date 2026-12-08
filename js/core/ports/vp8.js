@@ -11,6 +11,7 @@
  * decoder per track, shared by every reader, freed when the last reader leaves.
  *
  * Usage: const vp8 = require('./ports/vp8.js').port({ libav, werift, timings, Worker }); then vp8.surface({ fps }).
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';

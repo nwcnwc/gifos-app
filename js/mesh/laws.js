@@ -1,6 +1,7 @@
 /*
  * laws.js: the mesh's shared constants (ticks unless noted).
  * GENERATED from the constants source: do not edit by hand.
+ * Layer: Seat laws.
  * A *_PER_C entry is multiplied by C, the seats per row.
  */
 (function (root) {

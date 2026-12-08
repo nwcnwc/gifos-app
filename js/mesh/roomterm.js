@@ -1,5 +1,6 @@
 /*
  * roomterm.js: the room term: what a seat observes (L8.46) and entry on first-hand silence (L8.47) (C++: mesh_roomterm.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

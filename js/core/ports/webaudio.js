@@ -25,6 +25,7 @@
  * encode(Buffer int16, frames) and decode(Buffer)): wasm by default, so the participant's sandbox loads no native code.
  *
  * Usage: const wa = require('./ports/webaudio.js').port({ Opus, werift, timings: GifOS.timings }); then wa.AudioContext.
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';

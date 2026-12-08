@@ -1,4 +1,5 @@
 /*
+// Layer: Media plane.
  * meet-bgfx.js — CAMERA BACKGROUND EFFECTS: None, Blur, or a picture behind you.
  *
  * WHERE IT RUNS. In the one camera pipe (js/core/media/plane-browser.js, the canvas

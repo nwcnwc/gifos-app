@@ -17,6 +17,7 @@
  *   FOLLOW_HOLD_MS  whoever took the view keeps it at least this long
  *   FOLLOW_GAP_MS   a pause shorter than this is still the same turn
  * The person on the big view also keeps it while they are still talking.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};
