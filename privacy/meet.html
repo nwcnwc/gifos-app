@@ -64,7 +64,7 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
   <div class="topbar"><a href="/"><span class="brand">GifOS</span></a></div>
   <div class="wrap">
     <h1><span class="brand">GifOS</span> Meet privacy policy</h1>
-    <p>Effective: 6 December 2026.</p>
+    <p>Effective: 7 December 2026.</p><!-- Hosted bot wording: set this date to the day the hosted bot goes on sale. -->
     <p>GifOS Meet is built so that we hold as little about you as possible. There are no accounts. This policy covers
     GifOS Meet on the web (gifos.app/meet), the GifOS Meet app for Android and the GifOS Meet app for iPhone, and the
     plans offered for them. Other GifOS apps have their own policies; see the <a href="/privacy">GifOS privacy index</a>.</p>
@@ -76,7 +76,8 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
     <h2>Meetings</h2>
     <ul>
       <li><b>Audio, video, chat and files</b> go between the people in the meeting, end-to-end encrypted so that only
-      they can read them. Our servers do not record or store them. The meeting server never carries audio or video.</li>
+      they can read them. Our servers do not record or store them, unless a host adds the hosted bot (see
+      <a href="#hosted-bot">Hosted bot</a> below). The meeting server never carries audio or video.</li>
       <li><b>The meeting server (relay)</b> introduces people in a room to each other. It passes along the connection
       messages between them and sees temporary room and participant identifiers derived from the meeting link, and your
       IP address, which every internet connection reveals. It keeps nothing: a room exists only while people are in it,
@@ -126,7 +127,8 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
       that company's privacy policy. GifOS never receives the audio. <b>Whisper</b> runs on your computer and sends your
       voice nowhere; its speech model is downloaded once from gifos.app.</li>
       <li><b>Recordings and transcripts</b> are made on your device and saved on your device. GifOS Meet never uploads
-      them. The one way one leaves your device through GifOS is My library, below: GifOS Broadcast only, and only when a
+      them. The hosted bot, below, is separate: it records on our server for the host who adds it. The one way a
+      recording or transcript you made leaves your device through GifOS is My library, below: GifOS Broadcast only, and only when a
       Streamer subscriber chooses to save it there. With <b>Save recordings and transcripts encrypted</b> on (Settings →
       Saved files), or when your organization's plan requires it, recordings, transcripts and screenshot zips are saved
       encrypted with a key from your Me &amp; My Contacts or your plan or pass file, and they open only in GifOS on a device
@@ -140,9 +142,70 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
       <li><b>Debug logs</b> stay on your device unless you export and send one yourself.</li>
     </ul>
 
+    <!-- BEGIN hosted-bot privacy section. Draft 2026-12-07, pending legal review: swap this whole block after review. -->
+    <h2 id="hosted-bot">Hosted bot (add-on)</h2>
+    <p>The hosted bot is an optional paid add-on. A host who has it can have their own meeting bot, running on a
+    GifOS server, join a meeting they host, record it and make a transcript for them. It is the only part of GifOS
+    Meet where a GifOS server can hear or see meeting content. If no host of your meeting uses it, this section does
+    not apply to you.</p>
+    <ul>
+      <li><b>Who decides.</b> The host decides whether to record, uses the bot as their tool, and decides what happens
+      to the transcript. Where applicable data protection law treats the host as the controller (or "business") for
+      the meeting content, it treats us as the host's processor (or "service provider"): we handle that content on the
+      host's instructions, given by switching the bot on, to make the transcript and deliver it to them.</li>
+      <li><b>Notice and consent.</b> The bot records only while the host's order to record stands. GifOS Meet is built
+      to show participants a recording notice when they join, or when recording starts, and while it goes on.
+      Recording can continue after the host leaves, until the host stops it, the meeting empties or a time limit is
+      reached. Recording laws differ: in some places everyone recorded must agree. The host is responsible for
+      telling participants and for getting any consent the law requires. If you do not want to be recorded, tell the
+      host, or do not join, or leave.</li>
+      <li><b>What it handles.</b> The bot joins as the host's participant and, like any participant, receives what the
+      meeting sends to participants. It records each speaker's audio labelled with their display name, pictures of
+      shared screens, and when people spoke, and from these makes the transcript. The transcript is currently made by
+      speech-to-text software on the servers that run the bot, not by an outside AI company. Like every GifOS page,
+      the bot's page runs the explicit-content check on what it receives, and keeps no record of it. From the host's
+      device the bot receives the meeting link and password, the host's display name, the bot's name and language,
+      and a signed proof of the add-on, which holds a subscription identifier and a public key but no name or email
+      address. As on any internet connection, the server also sees IP addresses; it does not log them.</li>
+      <li><b>What it is used for.</b> Meeting content is used only to make and deliver the host's transcript. Usage
+      counts and technical logs, never meeting content, are used to run the service and apply its limits; for these
+      we rely on our legitimate interest in running and protecting the service. We do not sell or share meeting
+      content, use it for advertising or analytics, or use it to train AI models or improve our products. The bot
+      makes no voiceprints: it labels speakers by the place they joined the meeting with, not by their voice.</li>
+      <li><b>How long it is kept.</b> The meeting password is held only until the bot's job ends. Audio is deleted
+      once it has been transcribed, or after a limited period if transcription cannot be completed. The result
+      (transcript and pictures) is encrypted and kept until the host's device confirms it has it, or for a limited
+      period (currently up to 30 days), whichever comes first. To apply usage limits, a server counts the hours used
+      under a code derived from the add-on's key, by calendar month, and deletes the count after the month ends. Our
+      servers also keep short technical logs (such as when a job started and ended, and errors) for a limited
+      time.</li>
+      <li><b>Encryption.</b> The meeting stays end-to-end encrypted between its participants. The bot is one of
+      them, so it can hear and see what it records, and while it is in the meeting and while the transcript is
+      made, the audio is processed on our server unencrypted, as transcription requires. Before the result is
+      stored for delivery, it is encrypted so that only devices that hold the host's add-on can open it: the key
+      that opens it is itself locked to the host's devices, and we hold no key we can use to open it. We take
+      reasonable steps to protect our servers, but no system is perfectly secure.</li>
+      <li><b>Where.</b> The bot and transcription run on servers we operate or rent from hosting providers,
+      currently in the United States. Using the hosted bot means meeting content is processed in the United States,
+      and possibly other countries where we or our providers operate, whose laws may differ from yours.</li>
+      <li><b>Providers.</b> We use hosting and server providers and network providers (such as Cloudflare), which
+      handle data for us under agreements with us; PayPal handles payment under its own policy. Ask us and we will
+      tell you which providers we currently use.</li>
+      <li><b>Your rights.</b> Depending on where you live, you may have the right to ask for access to, correction,
+      deletion or a copy of your personal data, to object to or restrict its use, and to complain to your data
+      protection authority. For a recording or transcript, ask the host: they decide about it, and only the host's
+      devices can open it. We have no accounts and cannot open a host's results, so we usually cannot link a request
+      to any data we hold; we will respond as applicable law requires. Write to
+      <a href="mailto:support@gifos.app">support@gifos.app</a>. We will not treat you differently for asking.</li>
+      <li><b>Legal demands.</b> We may disclose what we hold when the law requires it, or to protect people, our
+      rights or the service. Results waiting for delivery are encrypted, and we hold no key we can use to open
+      them.</li>
+    </ul>
+    <!-- END hosted-bot privacy section. -->
+
     <h2>Plans and payments</h2>
     <p>GifOS Meet offers the Room 20, Unlimited, Family business, Small business, Business, Large business and
-    Enterprise plans, the $1 pass and tips. They are handled by our payment service
+    Enterprise plans, the hosted bot add-on, the $1 pass and tips. They are handled by our payment service
     (pay.gifos.app). On the web, PayPal handles the payment and its privacy policy applies. In the Android app and the
     iPhone app, where a purchase is offered, Google Play or the App Store handles it under Google's or Apple's own
     privacy policy. We never receive your card details,
@@ -169,7 +232,8 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
     device. Uninstalling the app or clearing site data deletes them.</p>
 
     <h2>Children</h2>
-    <p>GifOS Meet is for adults. It is not for anyone under 18.</p>
+    <p>GifOS Meet, including the hosted bot, is for adults. It is not for anyone under 18, and we do not knowingly
+    collect personal data from children.</p>
 
     <h2>Changes and contact</h2>
     <p>We will post any change on this page with a new effective date. Questions: <a href="mailto:support@gifos.app">support@gifos.app</a>.</p>

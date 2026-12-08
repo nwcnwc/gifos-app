@@ -64,7 +64,7 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
   <div class="topbar"><a href="/"><span class="brand">GifOS</span></a></div>
   <div class="wrap">
     <h1><span class="brand">GifOS</span> Meet terms of service</h1>
-    <p>Effective: 5 December 2026.</p>
+    <p>Effective: 7 December 2026.</p><!-- Hosted bot wording: set this date to the day the hosted bot goes on sale. -->
     <p>These terms are an agreement between you and <b>Crowd Concepts, Inc.</b>, California, USA, which makes GifOS
     ("GifOS", "we", "us"). They cover GifOS Meet on the web (gifos.app/meet), the GifOS Meet app for Android and the
     GifOS Meet app for iPhone, and the plans, passes and tips offered in them. By using GifOS Meet you agree to them.
@@ -78,9 +78,12 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
       between the people in a meeting. There are no accounts: you choose a display name, and that is all.</li>
       <li><b>End-to-end encrypted.</b> Audio, video, chat, names and files are encrypted between the people in the
       meeting. Our servers pass connection messages and, when a direct connection is impossible, encrypted media; they
-      cannot read meeting content. So GifOS cannot see, record or recover what is said or shared in a meeting.</li>
+      cannot read meeting content. So GifOS cannot see, record or recover what is said or shared in a meeting, unless
+      its host adds the hosted bot (below), which takes part in the meeting as a participant.</li>
       <li><b>Recordings and captions</b> are made and kept on your own device. No GifOS Meet plan stores your
-      recordings, captions or transcripts: GifOS Meet offers no cloud storage.</li>
+      recordings, captions or transcripts: GifOS Meet offers no cloud storage. The one exception is the hosted bot
+      add-on (below), which records on our server for the host and holds the encrypted result only until the host's
+      device collects it.</li>
       <li><b>Streamer plan and My library (GifOS Broadcast only).</b> The Streamer plan is sold only in the GifOS
       Broadcast app (gifos.app/cast), and these terms cover it. It adds My library: cloud storage where a Streamer
       subscriber may choose to save their own recordings and transcripts. Nothing is saved there unless that
@@ -120,12 +123,48 @@ requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
       once count together. Every plan is listed at <a href="https://gifos.app/subscription">gifos.app/subscription</a>.</li>
       <li><b>The four-hour pass</b>, $1 once: the Unlimited plan's meeting rights for 4 hours
       from purchase. Passes stack: a pass bought while you still hold pass time starts when that time ends.</li>
+      <li><b>Hosted bot</b>, $3 a month: an add-on, held as its own subscription beside any plan (or none), that
+      lets your own meeting bot, running on a GifOS server, record meetings you host and make transcripts for you. See
+      <a href="#hosted-bot">Hosted bot</a> below.</li>
       <li><b>Tips</b> to GifOS, any amount offered. A tip is a thank-you; it buys nothing and grants no feature.</li>
     </ul>
     <p>Prices are in US dollars; in the apps the store shows the price in your currency, with any tax it adds. Meetings
     connect people directly. Only when a firewall blocks a direct connection does a fallback relay of ours (TURN) pass
     the encrypted media, which it cannot read. That relay is shared capacity: at busy times it may be slowed, and video
     slows down before audio.</p>
+
+    <!-- BEGIN hosted-bot terms section. Draft 2026-12-07, pending legal review: swap this whole block after review. -->
+    <h2 id="hosted-bot">Hosted bot (add-on)</h2>
+    <ul>
+      <li><b>You are the one recording.</b> When you switch the hosted bot on, you decide to record the meeting and
+      the bot acts as your tool. You must follow the recording, privacy and data protection laws that apply to you
+      and to the people in your meeting, including giving any notice and getting any consent they require. The
+      notice GifOS shows participants helps you do this, but it is not legal advice and may not be enough
+      everywhere. Do not use the hosted bot to record anyone without the consent the law requires, or to record
+      children. You confirm you have given every notice and got every consent the law requires, and, as far as the
+      law allows, you are responsible for claims that arise from your recording.</li>
+      <li><b>Not for specially regulated data.</b> The hosted bot is not designed for information that needs special
+      handling by law, such as health information under HIPAA. Do not use it for such information. We do not sign
+      business associate agreements.</li>
+      <li><b>How we handle your meeting content.</b> Where applicable data protection law treats you as the
+      controller (or "business") and us as your processor (or "service provider") for personal data in your
+      recorded meetings, we: process it only to provide the hosted bot as you instruct by using it, or where the
+      law requires; do not sell or share it, or retain, use or disclose it for any other purpose or outside our
+      direct business relationship with you; bind the people who may handle it to confidentiality; protect it with
+      reasonable security measures; use other providers to help only under obligations of the same kind, which you
+      authorize; delete it as our <a href="/privacy/meet#hosted-bot">privacy policy</a> describes; and, as far as
+      we reasonably can and as required by applicable law, help you meet your own obligations and give you the
+      information needed to show we meet ours. Because we keep no contact details for hosts, any notice we must give
+      you, such as of a security incident, may be given by posting it on gifos.app. If your organization needs a
+      separate data processing agreement, contact us.</li>
+      <li><b>Limits.</b> Usage limits apply, currently up to 4 hours per meeting and 40 hours a month per add-on,
+      and we may change them. The bot needs the meeting to let it in and may fail to join, record or deliver.
+      Speech-to-text makes mistakes: check a transcript before relying on it. A result that is not collected in
+      time, or that is locked to keys no device of yours still holds, cannot be recovered.</li>
+      <li><b>Billing.</b> The hosted bot is a monthly subscription, billed, renewed, cancelled and refunded as set
+      out below for subscriptions.</li>
+    </ul>
+    <!-- END hosted-bot terms section. -->
 
     <h2>Meetings at once</h2>
     <p>Each plan or pass gives its rights in a number of meetings at the same time: <b>one</b>, unless the plan says
