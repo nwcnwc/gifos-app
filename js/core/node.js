@@ -336,6 +336,31 @@ function opusCodec(Opus, nativeFactory) {
   return Codec;
 }
 
+// A CONNECT THAT FAILS ENDS AS IN A BROWSER. A browser fails a socket that never opened (refused, or closed before the
+// upgrade) in one step: readyState reads CLOSED, 'error' fires, then 'close' (1006). Some Node releases fire only the
+// 'error' and leave the socket CONNECTING, with no 'close' at all (and close() then fires another 'error' and leaves it
+// CLOSING), so a seat noticed a relay that was not there only at its connect deadline. browserSocket(RealWS) is the
+// platform's WebSocket with the browser's ending: an 'error' while CONNECTING fails the socket (CLOSED, then one
+// 'close' 1006), and whatever the platform fires after that is dropped. On a platform that already ends this way
+// nothing changes (its 'error' arrives with the socket CLOSED and its own 'close' follows).
+function browserSocket(RealWS) {
+  return class BrowserSocket extends RealWS {
+    get readyState() { return this.__failed ? 3 : super.readyState; }
+    dispatchEvent(ev) {
+      if (this.__failed) return true;
+      if (!(ev && ev.type === 'error' && super.readyState === 0)) return super.dispatchEvent(ev);
+      this.__failed = true;
+      super.dispatchEvent(ev);
+      let close;
+      try { close = new CloseEvent('close', { code: 1006, reason: '', wasClean: false }); } catch (e) { close = Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }); }
+      super.dispatchEvent(close);
+      queueMicrotask(() => { try { super.close(); } catch (e) {} });   // the platform's own attempt ends too; its events are dropped
+      return true;
+    }
+    close(code, reason) { if (this.__failed) return; return code === undefined ? super.close() : super.close(code, reason); }
+  };
+}
+
 // A LINK'S STUN MEMORY STAYS SMALL. werift remembers every STUN request id a candidate pair ever received
 // (CandidatePair.requestTransactionIds), to count retransmissions. The far end checks the link's consent every few
 // seconds for as long as it lives, so a 24-hour link kept ~30,000 ids (~2 MB) and a camera with ten viewers grew by
@@ -417,7 +442,7 @@ function participant(opts) {
 
   // sockets: the platform's WebSocket, with callback errors kept and every socket closed by close()
   const sockets = new Set();
-  const RealWS = globalThis.WebSocket;
+  const RealWS = browserSocket(globalThis.WebSocket);
   class WebSocketHost extends RealWS {
     // the page's Origin on the upgrade, as a browser sends it (the relay refuses a socket with none)
     constructor(url, protocols) { super(url, Object.assign(protocols === undefined ? {} : { protocols }, { headers: { Origin: location.origin } })); sockets.add(this); this.addEventListener('close', () => sockets.delete(this)); }
@@ -916,4 +941,4 @@ function createMeeting(opts) {
   return h;
 }
 
-module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds };
+module.exports = { debugDisk, createMeeting, makeStorage, loadSite, siteDir, pageUrl, boundIceRequestIds, browserSocket };
