@@ -26,9 +26,6 @@
   "gridApplied": {
    "$": "Map"
   },
-  "jobPinned": null,
-  "jobVideoAt": null,
-  "kfEv": null,
   "l14Packs": {
    "$": "Map"
   },
@@ -37,8 +34,6 @@
   "mosFb": {
    "$": "Map"
   },
-  "mosHeld": null,
-  "mySelfStream": null,
   "packLoop": null,
   "pipeDeny": {
    "$": "Set"

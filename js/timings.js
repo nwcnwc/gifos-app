@@ -18,6 +18,7 @@
     AGENT_KEEP_MS: 86400000,   // ms
     AGENT_TICK_MS: 250,   // ms
     AGENT_VOICE_TAIL_MS: 500,   // ms
+    AGENT_WORDS_CUT_MS: 15000,   // ms
     AGE_GATE_MS: 120000,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
@@ -262,6 +263,7 @@
     MYROOM_RENEW_AFTER_MS: 86400000,   // ms
     MYROOM_RING_MS: 30000,   // ms
     MYROOM_TICK_MS: 1000,   // ms
+    NET_LOOK_MS: 500,   // ms
     NEW_PEER_BEAT_GAP_MS: 2000,   // ms
     NEW_PEER_BEAT_MS: 400,   // ms
     NOSOCK_WIN: 40,   // tick
@@ -323,6 +325,14 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ASK_MS: 60000,   // ms
+    RC_FLUSH_MS: 20,   // ms
+    RC_LINK_TICK_MS: 500,   // ms
+    RC_PAIR_MS: 300000,   // ms
+    RC_PRESS_MS: 500,   // ms
+    RC_SETTLE_MS: 500,   // ms
+    RC_STALE_MS: 2500,   // ms
+    RC_UNLOCK_MS: 60000,   // ms
     REACH_PROBE_MS: 2500,   // ms (REACH_PROBE)
     REACT_COALESCE_MS: 250,   // ms
     RECONNECT_CAP_MS: 5000,   // ms
@@ -490,6 +500,7 @@
     XV_CHANGE_MIN_MS: 1500,   // ms
     XV_CLEAN_MAX: 4,   // count
     XV_CLEAN_MIN: 1,   // count
+    XV_CONFIRM_BAND: 0.6,   // ratio
     XV_CONFIRM_SURE: 0.001,   // ratio
     XV_DUTY_DESK_PCT: 20,   // pct
     XV_DUTY_PHONE_PCT: 10,   // pct

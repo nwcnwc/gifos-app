@@ -605,6 +605,7 @@
   }
   // The JSON sealed into a move package: the credential, with libSeed so My library survives the move, and the pass wallet.
   async function movePackage() {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const c = await credential();
     if (!c) throw new Error('No subscription on this browser.');
     const cred = Object.assign({}, c, { libSeed: c.libSeed || c.seed });
@@ -843,7 +844,9 @@
     rejoin(true);
     return st;
   }
+  // No money moves and no plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function subscribeInApp(tier, period, say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const cur = activeCred();
     const k = await storeKey(false);
@@ -875,6 +878,7 @@
     return { what: 'pass', buyerKey: k.pub, held: w.passes, claim: storeClaim(k.priv) };
   }
   async function buyPassInApp(say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const req = await passRequest();
     const r = await rail.pay(req);
@@ -889,6 +893,7 @@
   // closed). A plan moves to this app's key; it still works in one meeting
   // at a time.
   async function restoreInApp() {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     if (!rail) return [];
     let subKey = null;
@@ -976,6 +981,7 @@
   }
   // opts.from: the unfinished checkout this one continues (its row then says it was started again, and names this one).
   async function subscribe(tier, period, say, opts) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     if (RAIL()) return subscribeInApp(tier, period, say || (() => {}));
     const upgrade = await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
     const seed = new Uint8Array(32); crypto.getRandomValues(seed);
@@ -1207,6 +1213,7 @@
   }
   // Buy: a PayPal order for $1, approved in PayPal's window, then claimed.
   async function buyPass(say) {
+    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     say = say || (() => {});
     if (RAIL()) return buyPassInApp(say);
     const w = await ensureWallet();
