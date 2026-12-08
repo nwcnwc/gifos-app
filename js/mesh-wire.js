@@ -802,11 +802,12 @@
         });
         return;
       }
+      if (m.t === 'GSA') { if (direct === true && via != null) layer.stAck(String(via), m.gid); return; }   // LAW ST.5: a peer acks a status copy on its own channel
       if (ident.GOSSIP_T && ident.GOSSIP_T.has(m.t)) {
         delete m.lk; delete m.s4ok;
         if (direct === true && via != null) m.lk = via;
         if (via != null && m.from == null) m.from = via;
-        if (layer.seen && layer.seen(m.gid, m.lk)) return;   // a copy of a frame already taken: dedup BEFORE paying for a verification
+        if (layer.seen && layer.seen(m.gid, m.lk, !!m.st)) { if (m.st && m.lk != null) layer.stAckOut(String(m.lk), m.gid); return; }   // LAW ST.5: a status copy on a channel is acked (the layer acks the rest once it has judged them)   // a copy of a frame already taken: dedup BEFORE paying for a verification
         // one whose verification is in flight, by the same kind of way: a copy on a proven channel is not held back by
         // one on no channel, which the app may refuse for its channel alone (layer.js gref)
         const pk = m.gid + (m.lk != null ? '|lk' : '|');
@@ -1292,7 +1293,7 @@
             n = w.n; lastTickAt = w.at;
             if (w.absent > 0) { try { penv.absence(w.absent); } catch (e) {} }
           } else lastTickAt = nowT;
-          for (let i = 0; i < n && !stopped; i++) { penv.tick(); env.TICK = penv.world.TICK; layer.afterTick(); }
+          for (let i = 0; i < n && !stopped; i++) { penv.tick(); env.TICK = penv.world.TICK; layer.afterTick(); if (opts.afterTick) { try { opts.afterTick(); } catch (e) {} } }   // opts.afterTick: the page's own once-a-tick look (LAW ST: a status change is said within the tick)
           treeMemAsk(); refreshPreLeave(); presealByes();
         } else lastTickAt = 0;
         if (seat.stranded && !strandedFired) { strandedFired = true; if (opts.onStranded) opts.onStranded(); }
@@ -1434,8 +1435,9 @@
       layer = GifOS.meshPortLayer.create({
         peer, raw: () => raw,
         emit: (to, f) => { if (!stopped || f.t === 'GSP') env2send(to, f); },
-        onGossip: opts.onGossip ? (src, m, ag, scoped, link) => (stopped ? undefined : opts.onGossip(src, m, (ag || 0) * tickMs, !!scoped, link)) : null,
+        onGossip: opts.onGossip ? (src, m, ag, scoped, link) => (stopped ? undefined : opts.onGossip(src, m, (ag || 0) * tickMs, scoped === 'state' ? 'state' : !!scoped, link)) : null,
         ckey: (c) => net.topo.ckey(c), ownedLinks: (c) => net.topo.ownedLinks(c),
+        canSend: (p) => typeof opts.dcOpen !== 'function' || !!opts.dcOpen(p),
         pipes: () => (penv ? penv.pipePeers() : []),   // the far ends of my joining connections that are up: room-wide traffic crosses them
       });
       seat = layer.view; seat.answerDoor = answerHeld; seat.recheckDoor = recheckHeld; seat.recheckEntry = replayHeld;
@@ -1491,7 +1493,13 @@
       recvCtl(m, via, direct, origin) { if (!stopped && seat && m) ingest(m, via, direct, origin); }, // via: the delivering peer; direct === true ONLY for a frame off that peer's own DataChannel (run.html's pair intake) — never for a sponsor envelope or the relay
       // Room-wide app traffic (chat/status/votes/files): flood over the mesh —
       // the relay session is only the greeter pool now, not the room.
-      gossip(payload, opts) { if (!stopped && layer) layer.gossip(payload, opts); }, // opts: { scope: 'section', ephemeral } — see js/mesh/page/layer.js
+      gossip(payload, opts) { if (!stopped && layer) layer.gossip(payload, opts); }, // opts: { scope: 'section', ephemeral | state } — see js/mesh/page/layer.js
+      // LAW ST, the status table (js/mesh/page/layer.js): its hash and pairs ride my beat to a section link; a peer's pairs
+      // ask me to push what it lacks; the Core reads whether an author is in my table, and lets one go with its status.
+      stHash() { return layer ? layer.stHash() : ''; }, stPairs() { return layer ? layer.stPairs() : []; },
+      stPush(p, pairs) { return !stopped && layer ? layer.stPush(String(p), pairs) : 0; },
+      stKeeps(p) { return !!layer && layer.stKeeps(String(p)); }, stForget(p) { if (layer) layer.stForget(String(p)); },
+      stIsSection(p) { return !!layer && layer.stIsSection(String(p)); }, stStats() { return layer ? layer.stStats() : null; },
       // § G / G9 — the rollup digest's application face (healing-laws § G).
       // setLeaf: THIS seat's own room-global facts (hand, stage claim, app ad,
       // away, votes) — the next fold reads them. setRefuses: my own first-hand

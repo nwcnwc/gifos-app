@@ -93,7 +93,9 @@
     const m = /[#&]add=([^&]*)/.exec(root.location.hash || '');
     if (!m) return;
     let n = 0; for (const s of decodeURIComponent(m[1]).split('|')) if (addLink(s)) n++;
-    try { root.history.replaceState(null, '', root.location.pathname); } catch (e) {}
+    // The address rests at the page with the add list gone; the page's own settings (DEBUG, relay) stay, every room's frame reads them.
+    const rest = (root.location.hash || '').replace(/^#/, '').split('&').filter((x) => x && !/^add=/.test(x)).join('&');
+    try { root.history.replaceState(null, '', root.location.pathname + (rest ? '#' + rest : '')); } catch (e) {}
     root.__monitorAdded = n;
   })();
 

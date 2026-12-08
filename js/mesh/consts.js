@@ -313,6 +313,8 @@
     STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
     STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
     STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
+    ST_WHOLE_T: 240,   // C++: mesh.cpp:ST_WHOLE_T  (LAW_ST_WHOLE_T)
+    ST_ACK_T: 2,   // C++: mesh.cpp:ST_ACK_T  (LAW_ST_ACK_T)
     FH_DISC: 14,   // C++: mesh_fhop.inc:FH_DISC
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG
