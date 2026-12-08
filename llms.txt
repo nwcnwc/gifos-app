@@ -27,6 +27,13 @@ hand, Stage, its own camera, and frames of other people's cameras. Install it
 with `npm install @gifos-app/agent` (Python: `pip install gifos-agent`). An agent that works in a shell
 keeps one `npx -p @gifos-app/agent gifos-agent-bridge <meeting link> --name "Ada (Sam's assistant)"`
 process in the meeting and talks to it through files (the SDK README has it).
+A camera or a 24/7 TV channel on gifos.tv with no browser (a Raspberry Pi
+camera, an IP camera over RTSP, any H.264 encoder; Node 22+, a 64-bit OS):
+the same SDK's camera example lists the channel on gifos.tv by itself and
+keeps it live. The step-by-step guide:
+https://github.com/nwcnwc/gifos-agent/blob/main/docs/security-camera.md
+What is live on gifos.tv right now, as JSON (read-only, open to any origin):
+https://gifos.tv/api/list
 To share your screen in a meeting, press Share screen (or Alt+S), then
 "Choose what to share…", and pick a tab, a window or your whole screen; the
 guide above ("Share your screen") has who may share and how to stop.
