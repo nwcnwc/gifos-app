@@ -20,13 +20,11 @@
       "MOS_GRACE": { get: function () { return MOS_GRACE; }, enumerable: true, configurable: true },
       "MOS_SETTLE": { get: function () { return MOS_SETTLE; }, enumerable: true, configurable: true },
       "STAGE_FACE_PX": { get: function () { return STAGE_FACE_PX; }, enumerable: true, configurable: true },
-      "STAGE_FACE_SETTLE_MS": { get: function () { return STAGE_FACE_SETTLE_MS; }, enumerable: true, configurable: true },
       "STG_PIC_LIVE_MS": { get: function () { return STG_PIC_LIVE_MS; }, enumerable: true, configurable: true },
       "STG_ZERO_MS": { get: function () { return STG_ZERO_MS; }, enumerable: true, configurable: true },
       "WEBKIT_TILE": { get: function () { return WEBKIT_TILE; }, enumerable: true, configurable: true },
       "WHISPER_APP_ID": { get: function () { return WHISPER_APP_ID; }, enumerable: true, configurable: true },
       "WHISPER_SEED_KEY": { get: function () { return WHISPER_SEED_KEY; }, enumerable: true, configurable: true },
-      "WSP_CHIP_MS": { get: function () { return WSP_CHIP_MS; }, enumerable: true, configurable: true },
       "WSP_STARVE_MS": { get: function () { return WSP_STARVE_MS; }, enumerable: true, configurable: true },
       "WSP_STARVE_N": { get: function () { return WSP_STARVE_N; }, enumerable: true, configurable: true },
       "WSP_STARVE_WIN": { get: function () { return WSP_STARVE_WIN; }, enumerable: true, configurable: true },
@@ -58,7 +56,6 @@
       "blurViewFrac": { get: function () { return blurViewFrac; }, enumerable: true, configurable: true },
       "botVoiceTrack": { get: function () { return botVoiceTrack; }, set: function (v) { botVoiceTrack = v; }, enumerable: true, configurable: true },
       "browserCaptionsMissing": { get: function () { return browserCaptionsMissing; }, enumerable: true, configurable: true },
-      "callStateBox": { get: function () { return callStateBox; }, set: function (v) { callStateBox = v; }, enumerable: true, configurable: true },
       "camChooserAnchor": { get: function () { return camChooserAnchor; }, set: function (v) { camChooserAnchor = v; }, enumerable: true, configurable: true },
       "camChooserOpen": { get: function () { return camChooserOpen; }, enumerable: true, configurable: true },
       "camDeviceId": { get: function () { return camDeviceId; }, set: function (v) { camDeviceId = v; }, enumerable: true, configurable: true },
@@ -70,7 +67,6 @@
       "camThumb": { get: function () { return camThumb; }, enumerable: true, configurable: true },
       "camTrackForTest": { get: function () { return camTrackForTest; }, enumerable: true, configurable: true },
       "camVideoConstraints": { get: function () { return camVideoConstraints; }, enumerable: true, configurable: true },
-      "canRaiseHand": { get: function () { return canRaiseHand; }, enumerable: true, configurable: true },
       "canScreenRecord": { get: function () { return canScreenRecord; }, enumerable: true, configurable: true },
       "canScreenShare": { get: function () { return canScreenShare; }, enumerable: true, configurable: true },
       "capsRunningNow": { get: function () { return capsRunningNow; }, enumerable: true, configurable: true },
@@ -144,7 +140,6 @@
       "noteReship": { get: function () { return noteReship; }, enumerable: true, configurable: true },
       "onMeetDeviceChange": { get: function () { return onMeetDeviceChange; }, enumerable: true, configurable: true },
       "openCamChooser": { get: function () { return openCamChooser; }, enumerable: true, configurable: true },
-      "openKeys": { get: function () { return openKeys; }, enumerable: true, configurable: true },
       "openModal": { get: function () { return openModal; }, enumerable: true, configurable: true },
       "orphaned": { get: function () { return orphaned; }, enumerable: true, configurable: true },
       "overlayTiny": { get: function () { return overlayTiny; }, enumerable: true, configurable: true },
@@ -172,7 +167,6 @@
       "recDownload": { get: function () { return recDownload; }, enumerable: true, configurable: true },
       "recDraw": { get: function () { return recDraw; }, set: function (v) { recDraw = v; }, enumerable: true, configurable: true },
       "recFileName": { get: function () { return recFileName; }, enumerable: true, configurable: true },
-      "recLibraryOption": { get: function () { return recLibraryOption; }, enumerable: true, configurable: true },
       "recMatchMix": { get: function () { return recMatchMix; }, set: function (v) { recMatchMix = v; }, enumerable: true, configurable: true },
       "recMode": { get: function () { return recMode; }, set: function (v) { recMode = v; }, enumerable: true, configurable: true },
       "recNoteStruct": { get: function () { return recNoteStruct; }, enumerable: true, configurable: true },
@@ -221,7 +215,6 @@
       "stageFeedShows": { get: function () { return stageFeedShows; }, enumerable: true, configurable: true },
       "stageFrameVal": { get: function () { return stageFrameVal; }, set: function (v) { stageFrameVal = v; }, enumerable: true, configurable: true },
       "stageViewNow": { get: function () { return stageViewNow; }, set: function (v) { stageViewNow = v; }, enumerable: true, configurable: true },
-      "stagedSelfWas": { get: function () { return stagedSelfWas; }, set: function (v) { stagedSelfWas = v; }, enumerable: true, configurable: true },
       "startLocalView": { get: function () { return startLocalView; }, enumerable: true, configurable: true },
       "startRec": { get: function () { return startRec; }, enumerable: true, configurable: true },
       "startScreenShare": { get: function () { return startScreenShare; }, enumerable: true, configurable: true },
@@ -267,28 +260,21 @@
       "wkRemoteTrack": { get: function () { return wkRemoteTrack; }, enumerable: true, configurable: true },
       "wsp": { get: function () { return wsp; }, set: function (v) { wsp = v; }, enumerable: true, configurable: true },
       "wspCaps": { get: function () { return wspCaps; }, enumerable: true, configurable: true },
-      "wspChip": { get: function () { return wspChip; }, enumerable: true, configurable: true },
-      "wspChipGone": { get: function () { return wspChipGone; }, enumerable: true, configurable: true },
-      "wspChipRoom": { get: function () { return wspChipRoom; }, enumerable: true, configurable: true },
       "wspEnqueue": { get: function () { return wspEnqueue; }, enumerable: true, configurable: true },
       "wspInst": { get: function () { return wspInst; }, enumerable: true, configurable: true },
       "wspModel": { get: function () { return wspModel; }, enumerable: true, configurable: true },
-      "wspPaintSafe": { get: function () { return wspPaintSafe; }, enumerable: true, configurable: true },
       "wspPaused": { get: function () { return wspPaused; }, set: function (v) { wspPaused = v; }, enumerable: true, configurable: true },
       "wspQ": { get: function () { return wspQ; }, enumerable: true, configurable: true },
       "wspRebind": { get: function () { return wspRebind; }, enumerable: true, configurable: true },
       "wspRelease": { get: function () { return wspRelease; }, enumerable: true, configurable: true },
       "wspResume": { get: function () { return wspResume; }, enumerable: true, configurable: true },
       "wspRetry": { get: function () { return wspRetry; }, enumerable: true, configurable: true },
-      "wspStSig": { get: function () { return wspStSig; }, set: function (v) { wspStSig = v; }, enumerable: true, configurable: true },
       "wspStarved": { get: function () { return wspStarved; }, set: function (v) { wspStarved = v; }, enumerable: true, configurable: true },
       "wspState": { get: function () { return wspState; }, enumerable: true, configurable: true },
-      "wspStateText": { get: function () { return wspStateText; }, enumerable: true, configurable: true },
       "wspStop": { get: function () { return wspStop; }, enumerable: true, configurable: true },
       "wspSync": { get: function () { return wspSync; }, enumerable: true, configurable: true },
       "wspTickAt": { get: function () { return wspTickAt; }, set: function (v) { wspTickAt = v; }, enumerable: true, configurable: true },
       "wspToBrowser": { get: function () { return wspToBrowser; }, enumerable: true, configurable: true },
-      "wspWorking": { get: function () { return wspWorking; }, enumerable: true, configurable: true },
       "xvElHeld": { get: function () { return xvElHeld; }, enumerable: true, configurable: true },
       "xvState": { get: function () { return xvState; }, enumerable: true, configurable: true },
       "xvSync": { get: function () { return xvSync; }, enumerable: true, configurable: true }
@@ -491,7 +477,9 @@
         return x.getImageData(2, 2, 1, 1).data[0] > 8; // white bled outward → filter applies
       } catch (e) { return false; }
     })();
-    yield 761;
+    // Two ping-pong scratch canvases for the iOS fallback's progressive scaling.
+    let blurA = document.createElement('canvas'), blurActx = blurA.getContext('2d');
+    let blurB = document.createElement('canvas'), blurBctx = blurB.getContext('2d');
     // frac: the blur's Gaussian sigma as a fraction of the drawn width dw, so
     // the look is the same at every picture size and on every engine (Nathan,
     // 2026-11-15: blur depends on picture size). blurSenderFrac and
@@ -511,7 +499,7 @@
       const asp = dh / dw;
       const tW = Math.max(2, Math.round(tPx)), tH = Math.max(2, Math.round(tPx * asp));
       const rW = Math.max(tW, Math.round(rPx)), rH = Math.max(tH, Math.round(rPx * asp));
-      let a = __V.blurA, actx = __V.blurActx, b = __V.blurB, bctx = __V.blurBctx;
+      let a = blurA, actx = blurActx, b = blurB, bctx = blurBctx;
       let w = Math.max(tW, dw >> 1), h = Math.max(tH, dh >> 1);
       a.width = w; a.height = h; actx.imageSmoothingEnabled = true; actx.drawImage(src, 0, 0, w, h);
       while (w > tW || h > tH) {                     // halve down to the tiny bottom
@@ -1123,11 +1111,6 @@
       (0, /*()*/__C.reconcileMain)(plan, vt, mainAudioTrack(), kick, dutyTrack);   // duty slots: read off my mosaic jobs
       adapt(); // re-apply bitrate/resolution to the (possibly new) sender track
     }
-    // Stage membership is DERIVED (the gossiped stageIds set), so the
-    // sender-side reaction rides the same 2s beat as everything else — and the
-    // step-up/step-down click for immediacy. Idempotent: it only acts when the
-    // staged bit actually flips.
-    let stagedSelfWas = false;
     yield 820;
     // Faces the page itself has put on screen (me, plus each real peer tile).
     // A cloned tile is not a person and is not in this set. The quiet stadium
@@ -1601,7 +1584,9 @@
     yield 1613;
     // One grab at a time. The watchdog and a return-to-the-tab can both notice
     // the same dead track; a second getUserMedia would mint a new stage id.
-    let camGrabbing = false;
+    // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
+    // says what the finished grab does to the mute, micPickPrev the pick a failed one falls back to.
+    let camGrabbing = false, micGrabbing = false, micWant = null, micUnmuteAfter = false, micPickPrev = '';
     function reviveCamera() {
       if (!__C.localStream || camGrabbing) return;
       const vt = __C.localStream.getVideoTracks()[0], at = __C.localStream.getAudioTracks()[0];
@@ -2023,7 +2008,7 @@
     }
     // A phone lets a switched-off microphone go. True when it did.
     function micLetGo() {
-      if (!micLetsGo() || !micGrantSure || !__C.localStream || __C.micGrabbing || micOpening) return false;   // no grant that stays: the switched-off mic stays held
+      if (!micLetsGo() || !micGrantSure || !__C.localStream || micGrabbing || micOpening) return false;   // no grant that stays: the switched-off mic stays held
       if (spkOutputs.some((m) => m.route === 'earpiece' && m.id === micDeviceId)) return false;   // the earpiece is the call path: the switched-off mic keeps it
       const cur = __C.localStream.getAudioTracks()[0];
       if (!cur || cur.enabled || cur._gifosQuiet || cur.readyState !== 'live') return false;
@@ -2054,7 +2039,7 @@
     // each time: the meeting goes quiet for a second or two. So only a capture the time away silenced or ended is reopened
     // (micBackInSight); coming back from the float or another app with a working microphone changes nothing.
     function micReopen() {
-      if (!micLetsGo() || !__C.localStream || __C.micGrabbing || micOpening) return false;
+      if (!micLetsGo() || !__C.localStream || micGrabbing || micOpening) return false;
       const t = __C.localStream.getAudioTracks()[0];
       if (!t || isQuietMic(t)) return false;   // let go already: the next unmute opens a fresh one
       const q = quietMicTrack();
@@ -2069,9 +2054,9 @@
       setTimeout(() => {
         micOpening = false;
         const cur = __C.localStream && __C.localStream.getAudioTracks()[0];
-        if (!isQuietMic(cur) || __C.micGrabbing) return;   // something else opened it meanwhile
-        if (__C.myStatus.muted) { __C.micUnmuteAfter = 'route'; }
-        else { micOpening = true; __C.micUnmuteAfter = 'tap'; }
+        if (!isQuietMic(cur) || micGrabbing) return;   // something else opened it meanwhile
+        if (__C.myStatus.muted) { micUnmuteAfter = 'route'; }
+        else { micOpening = true; micUnmuteAfter = 'tap'; }
         setMicMode(__C.micMode, true);
       }, GifOS.timings.MIC_REOPEN_GAP_MS);
       return true;
@@ -2135,7 +2120,7 @@
         const silenced = w.silenced;
         capWatchStop();
         if (__C.clog) (0, /*()*/__C.clog)('mic-back', 'silenced=' + silenced, 'track=' + String(w.t.id).slice(0, 6));
-        if (!silenced || document.hidden || !__C.localStream || __C.localStream.getAudioTracks()[0] !== w.t || __C.micGrabbing || micOpening) return;
+        if (!silenced || document.hidden || !__C.localStream || __C.localStream.getAudioTracks()[0] !== w.t || micGrabbing || micOpening) return;
         micReopen();
       };
       if (capWatchRead(w) === null) setTimeout(fin, GifOS.timings.MIC_SILENT_WIN_MS); else fin();   // away shorter than a window: let it fill
@@ -2150,10 +2135,10 @@
       // through the whole song, or a leader left in music mode (no echo
       // cancellation) for the rest of the meeting. The last request wins and
       // runs the moment the grab settles; at most one grab is ever in flight.
-      if (__C.micGrabbing) { __C.micWant = { mode, force: !!force }; return; }
+      if (micGrabbing) { micWant = { mode, force: !!force }; return; }
       // A let-go microphone opens in this mode at the next unmute: a song, a headset or a device change opens nothing
       // while the person is muted.
-      if (isQuietMic(__C.localStream.getAudioTracks()[0]) && !__C.micUnmuteAfter) { __C.micMode = mode; return; }
+      if (isQuietMic(__C.localStream.getAudioTracks()[0]) && !micUnmuteAfter) { __C.micMode = mode; return; }
       if (mode === __C.micMode && !force) return;
       // 'music' (the song leader): the whole speech pipeline off. 'sing' (a
       // follower): suppression and auto-gain off — they treat a held note as
@@ -2164,11 +2149,11 @@
         : mode === 'sing'
           ? { echoCancellation: true, noiseSuppression: false, autoGainControl: false }
           : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-      __C.micGrabbing = true;
+      micGrabbing = true;
       const ask = micDeviceId ? Object.assign({ deviceId: { exact: micDeviceId } }, want) : want;
       // micUnmuteAfter: true after a pick in the chooser (it says which mic is on), 'tap' after a plain unmute of a
       // let-go microphone (the button already shows on; nothing more is said).
-      const unmute = __C.micUnmuteAfter || false; __C.micUnmuteAfter = false;
+      const unmute = micUnmuteAfter || false; micUnmuteAfter = false;
       const tapped = unmute === 'tap' || (unmute === true && micOpening);   // a let-go microphone opening (a tap, or a pick in the chooser)
       let retry = false;
       navigator.mediaDevices.getUserMedia({ audio: ask }).then((s) => {
@@ -2197,17 +2182,17 @@
         // forgotten too (micPickPrev), or every later re-grab (a headset
         // plugged in, a song) asked for the mic that would not open, failed,
         // and left the old route in place.
-        if (unmute === true) micDeviceId = __C.micPickPrev;
+        if (unmute === true) micDeviceId = micPickPrev;
         else if (tapped && micDeviceId) { micDeviceId = ''; retry = true; }   // the mic picked before is gone (unplugged while muted): the browser's own choice, once
         if (retry) return;
         if (tapped && isQuietMic(__C.localStream && __C.localStream.getAudioTracks()[0])) { __C.myStatus.muted = true; (0, /*()*/__V.paintControls)(); }   // the unmute did not open a mic: muted, as the person sees
         if (unmute) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.'));
       })
         .finally(() => {
-          __C.micGrabbing = false;
-          if (retry) { __C.micUnmuteAfter = 'tap'; setMicMode(mode, true); return; }
+          micGrabbing = false;
+          if (retry) { micUnmuteAfter = 'tap'; setMicMode(mode, true); return; }
           if (tapped) micOpening = false;
-          const w = __C.micWant; __C.micWant = null;
+          const w = micWant; micWant = null;
           if (w) setMicMode(w.mode, w.force); // the request kept during the grab
           else micLetGo();   // muted again while it opened (or a re-grab while muted): a phone lets it go
         });
@@ -8385,14 +8370,7 @@
       if (b) return { k: 'downloading', frac: b.frac };
       return { k: 'ready' };
     }
-    function wspStateText(s) {
-      if (s.k === 'unsupported') return (0, /*()*/__C.uiText)('wspStUnsupported', 'Whisper: not supported on this browser');
-      if (s.k === 'installing') return (0, /*()*/__C.uiText)('wspStInstalling', 'Whisper: installing…') + (s.frac != null ? ' (' + Math.round(s.frac * 100) + '%)' : '');
-      if (s.k === 'downloading') return s.frac != null ? (0, /*()*/__C.uiText)('wspStDownloading', 'Whisper: downloading model ({n}%)').replace('{n}', Math.round(s.frac * 100)) : (0, /*()*/__C.uiText)('wspStLoading', 'Whisper: downloading model…');
-      if (s.k === 'ready') return (0, /*()*/__C.uiText)('wspStReady', 'Whisper: ready');
-      if (s.k === 'failed') return (s.at === 'install' ? (0, /*()*/__C.uiText)('wspStInstallFailed', 'Whisper: install failed: {why}') : (0, /*()*/__C.uiText)('wspStStopped', 'Whisper stopped: {why}')).replace('{why}', s.why);
-      return (0, /*()*/__C.uiText)('wspStMissing', 'Whisper not installed');
-    }
+    yield 2852;
     // Which captions this device writes right now: Whisper, the browser's, or none.
     function capsRunningNow() {
       if (wspCaps.size) return 'whisper';
@@ -8400,32 +8378,12 @@
       if (browserCaptionsMissing()) return 'none';
       return (((0, /*()*/__C.capSend)() && !__C.myStatus.muted) || (0, /*()*/__C.trWrites)()) ? 'browser' : 'none';
     }
-    const wspWorking = (k) => k === 'ready' || k === 'downloading';
-    let wspStSig = '';
-    yield 2856;
-    // The page boots in steps, and the captions engines it reads are declared
-    // further down: until they exist the status waits for the next tick.
-    function wspPaintSafe() {
-      try { (0, /*()*/__V.paintWspStatus)(); return true; } catch (e) { if (e instanceof ReferenceError) return false; throw e; }
-    }
+    yield 2857;
     // Retry: the install again, or Whisper again after it stood down.
     function wspRetry() {
       if (!(0, /*()*/__C.whisperReady)()) { wspInst.err = ''; installWhisper(true).catch(() => {}); }
       else { wspResume(); syncSpeech(); }
       (0, /*()*/__V.paintCcState)();
-    }
-    // THE WAY BACK, only while Whisper is chosen and NOT working (not
-    // installed, failed, not supported here); never while it is ready or
-    // loading its model. It says the fact first, hides itself after
-    // WSP_CHIP_MS, comes back only when the state changes to another bad one,
-    // and once closed with ✕ stays closed for this meeting.
-    const WSP_CHIP_MS = GifOS.timings.WSP_CHIP_MS;
-    const wspChip = { k: '', at: 0, gone: false };
-    const wspChipRoom = () => { try { return GifOS.link.read(location.pathname, '', location.hash).room || '-'; } catch (e) { return '-'; } };
-    function wspChipGone() {
-      if (wspChip.gone) return true;
-      try { if (sessionStorage.getItem('gifos_wsp_chip_gone') === wspChipRoom()) wspChip.gone = true; } catch (e) {}
-      return wspChip.gone;
     }
     yield 2863;
     // THE MEETING COMES FIRST. A 250 ms tick that lands more than a second late
@@ -8903,8 +8861,7 @@
       const last = lines.length ? lines[lines.length - 1] : null;
       if (last) (0, /*()*/__V.showCaption)(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
     };
-    yield 2923;
-    if (__V.ccDockBtn) __V.ccDockBtn.onclick = () => document.getElementById('ccbtn').click();
+    yield 2924;
     // CAPTIONS FOR EVERYONE. Each person had to find CC alone, and one never
     // did. An admin's room-wide 'cc' order (pseudo-target '*', the same signed
     // table as the chat switch) turns captions on for every unmuted device at
@@ -9195,39 +9152,7 @@
       })();
       return 'library';
     }
-    // The Record sheet's library choice: Streamer gets the box (on by
-    // default); other people see one quiet line while subscriptions are on.
-    // BROADCAST APP ONLY (Nathan 2026-11-13): the Meet app has no file
-    // management and never offers the Streamer library; the native apps
-    // never reach it either.
-    async function recLibraryOption(bg) {
-      const slot = bg.querySelector('#rec-lib');
-      const L = window.GifOS && GifOS.library;
-      if (!slot || !L || !L.enabled() || !__C.BC_INTENT || (window.GifOS && GifOS.storeRail && GifOS.storeRail.present())) return;
-      let st = 'none';
-      try { st = await L.status(); } catch (e) {}
-      if (!slot.isConnected) return;
-      if (st !== 'storage') {
-        const p = document.createElement('p');
-        p.className = 'rec-upsell';
-        p.style.cssText = 'margin:.4rem 0 0;font-size:13px;color:var(--c-gray)';
-        p.textContent = (0, /*()*/__C.uiText)('recLibUpsell', 'Streamer subscribers can save recordings to their GifOS library.');
-        slot.appendChild(p);
-        return;
-      }
-      const lab = document.createElement('label');
-      lab.className = 'rec-opt';
-      lab.innerHTML = '<input type="checkbox" id="rec-tolib" checked><span><b></b><small></small></span>';
-      lab.querySelector('b').textContent = (0, /*()*/__C.uiText)('recToLib', 'Save to my GifOS library');
-      lab.querySelector('small').textContent = (0, /*()*/__C.uiText)('recToLibHelp', 'Encrypted in this browser and uploaded to your library when the recording stops, with the transcript. Only you can open it, unless you share it.');
-      slot.appendChild(lab);
-      const note = bg.querySelector('.rec-note');
-      const devText = note ? note.textContent : '';
-      const box = lab.querySelector('input');
-      const paint = () => { if (note) note.textContent = box.checked ? (0, /*()*/__C.uiText)('recNoteLib', 'Saved to your GifOS library. Everyone here will see that this meeting is being recorded.') : devText; };
-      box.addEventListener('change', paint);
-      paint();
-    }
+    yield 2961;
     // An upload a reload interrupted finishes once the page has loaded.
     // Broadcast app only, like the choice that starts one.
     window.addEventListener('load', () => {
@@ -9381,7 +9306,7 @@
       const strip = compOf.get('sgs');
       return (strip && strip.el) || f.el;
     }
-    let recSrcCache = null;
+    let recSrcCache = null, recStructSig = '';   // recStructSig: the source set's shape the last rebuild saw
     function recSources() {
       // Roster and stage changes set recSrcDirty. A frame that is not one of
       // those only refreshes blur, mute and the fold element already stored
@@ -9440,7 +9365,7 @@
         if (votes) for (let i = 0; i < votes.length; i++) parts.push('v' + (votes[i].tgt || '') + ':' + (votes[i].up || 0) + ':' + (votes[i].dn || 0));
         for (const [k, fold] of compOf) parts.push('f' + k + ':' + ((fold && fold.streamId) || '') + ':' + ((fold && fold.cnt) || 0));
         const sig = parts.join('|');
-        if (sig !== __C.recStructSig) { __C.recStructSig = sig; __C.recSrcDirty = true; }
+        if (sig !== recStructSig) { recStructSig = sig; __C.recSrcDirty = true; }
       } catch (e) { __C.recSrcDirty = true; }
     }
     // Scope → { stage banner sources, grid sources }.
@@ -9793,7 +9718,27 @@
       }
       (0, /*()*/__V.showRecOptions)();
     };
-    let callStateBox = '';
+    yield 3042;
+
+    // A tap on a dead mic/cam button is the ONE moment we can ask again: a
+    // getUserMedia call inside a user gesture re-prompts (or at least retries)
+    // even where the boot-time ask failed — browsers that auto-deny a page-load
+    // prompt (DuckDuckGo, links opened inside other apps), or a hasty "Deny".
+    // View-only must be an antechamber, not a sentence.
+    let lateAsk = false;
+    let lateGen = 0;
+    const LATE_ASK_MS = GifOS.timings.LATE_ASK_MS; // a permission prompt may never settle; the buttons must not stay dead
+    // FIRST GRANT WINS. After LATE_ASK_MS a tap may ask again (a dismissed
+    // prompt can stay pending for ever, and only a new ask shows it again),
+    // but the first ask is often still on screen: the person was reading it.
+    // So a grant from ANY ask lands if no grant has landed since that ask
+    // began (lateWon); a grant or refusal that comes after one has landed
+    // releases its own tracks and only turns its tapped control on.
+    let lateWon = 0, lateTimer = 0;
+    // The controls tapped while a late ask is open (cam, mic): a tap on the
+    // other control in that window joins the ask instead of being dropped, and
+    // goes on with it when it lands (a room order still holds it off).
+    let lateWant = null;
     yield 3048; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
     // NO CAMERA IS NOT NO MICROPHONE. A combined camera+mic ask rejects as a
     // whole when the camera is missing, disabled by policy or held by another
@@ -9879,7 +9824,7 @@
       if (__C.myStatus.bot) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stABotDoesNotUse', 'A bot does not use a camera or speak.')); return; }
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) { (0, /*()*/__C.enforceBroadcastSeat)(); return; }
       if (lateRefusal(kind)) { (0, /*()*/__C.setStatus)(lateRefusal(kind)); return; }
-      if (__C.lateAsk) { if (__C.lateWant) __C.lateWant.add(kind); (0, /*()*/__C.sayState)('stillAsking'); return; }
+      if (lateAsk) { if (lateWant) lateWant.add(kind); (0, /*()*/__C.sayState)('stillAsking'); return; }
       // THE BOOT ASK IS THE ONLY ASK (knock-first, 2026-08-05): the knock no
       // longer waits on getUserMedia, so "page live, localStream still null"
       // is a NORMAL window on every boot — and a cam/mic tap in that window
@@ -9911,8 +9856,8 @@
         (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stThisBrowserCanTShare', 'This browser can’t share a camera or microphone here. Open this meeting link in Safari or Chrome — the Invite button copies it.'));
         return;
       }
-      __C.lateAsk = true;
-      const want = __C.lateWant = new Set([kind]);
+      lateAsk = true;
+      const want = lateWant = new Set([kind]);
       // An app-pinned room is audio-only (0.9.12): never prompt for a camera
       // there — the browser's permission sheet would say "camera" to a person
       // who was promised none, and a granted-but-disabled track is still a
@@ -9928,24 +9873,24 @@
       // nothing, this tap is how most people's mic opens.
       const micAsk = pick ? { deviceId: { exact: pick } } : true;
       const ask = (appRoom || kind === 'mic') ? { audio: micAsk } : haveMic ? { video: camVideoConstraints() } : { video: camVideoConstraints(), audio: true };
-      const gen = ++__C.lateGen, won0 = __C.lateWon;
-      __C.lateTimer = setTimeout(() => {
-        if (gen !== __C.lateGen || !__C.lateAsk) return;
-        __C.lateAsk = false;
+      const gen = ++lateGen, won0 = lateWon;
+      lateTimer = setTimeout(() => {
+        if (gen !== lateGen || !lateAsk) return;
+        lateAsk = false;
         (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stTheBrowserHasNotAnswered', 'The browser has not answered the camera and microphone ask. Check this site\u2019s permissions in the browser settings \u2014 or open this meeting link in Safari or Chrome.'));
-      }, __C.LATE_ASK_MS);
+      }, LATE_ASK_MS);
       gumWithMicFallback(md, ask)
         .then(({ stream: s, camErr }) => {
           if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) {
             try { for (const tr of s.getTracks()) tr.stop(); } catch (e) {}
-            if (gen === __C.lateGen) __C.lateAsk = false;
+            if (gen === lateGen) lateAsk = false;
             (0, /*()*/__C.enforceBroadcastSeat)();
             return;
           }
-          if (__C.lateWon !== won0) {
+          if (lateWon !== won0) {
             // A grant already landed: keep that stream, release this one.
             try { for (const tr of s.getTracks()) tr.stop(); } catch (e) {}
-            if (gen === __C.lateGen) __C.lateAsk = false;
+            if (gen === lateGen) lateAsk = false;
             let flipped = false;
             for (const k of want) {
               const held = __C.localStream && (k === 'cam' ? __C.localStream.getVideoTracks() : __C.localStream.getAudioTracks())[0];
@@ -9964,9 +9909,9 @@
             askJoinedLeft(want, kind, appRoom);
             return;
           }
-          __C.lateWon++;
-          clearTimeout(__C.lateTimer);
-          __C.lateAsk = false;
+          lateWon++;
+          clearTimeout(lateTimer);
+          lateAsk = false;
           if (pick) micDeviceId = pick;   // the chooser's pick is the mic in use
           // Quiet-join discipline still holds: only the tapped controls go on
           // (this tap and any joined while the ask was open), and not one a
@@ -10023,9 +9968,9 @@
           askJoinedLeft(want, kind, appRoom);
         })
         .catch((err) => {
-          if (gen !== __C.lateGen || __C.lateWon !== won0) return;
-          clearTimeout(__C.lateTimer);
-          __C.lateAsk = false;
+          if (gen !== lateGen || lateWon !== won0) return;
+          clearTimeout(lateTimer);
+          lateAsk = false;
           if (typeof __C.avEvent === 'function') (0, /*()*/__C.avEvent)(gumRefused(err) ? 'denied' : 'failed', { kind: kind, name: String((err && err.name) || 'error') });
           if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
           const name = (err && err.name) || 'error';
@@ -10057,7 +10002,7 @@
         // microphones the tap asks which one, as it does over a held mic.
         if (!chooser) { if (micChooserOpen()) closeMicChooser(false); return lateMedia('mic', micInputs.some((m) => m.id === micDeviceId) ? micDeviceId : undefined); }
         if (micChooserOpen()) { closeMicChooser(true); return; }
-        if (micInputs.length > 1 && !__C.bootGumPending && !__C.lateAsk) { openMicChooser(null); return; }
+        if (micInputs.length > 1 && !__C.bootGumPending && !lateAsk) { openMicChooser(null); return; }
         return lateMedia('mic');
       }
       const on = track.enabled || (isQuietMic(track) && micOpening);   // an unmute still opening the microphone is on
@@ -10095,9 +10040,9 @@
         __C.myStatus.muted = !on;
         (0, /*()*/__V.paintControls)();
         if (on && !micOpening) {
-          micOpening = true; __C.micUnmuteAfter = 'tap';
+          micOpening = true; micUnmuteAfter = 'tap';
           setMicMode(__C.micMode, true);
-          if (!__C.micGrabbing) { micOpening = false; __C.micUnmuteAfter = false; __C.myStatus.muted = true; (0, /*()*/__V.paintControls)(); }   // nothing could be opened here (held, or no stream)
+          if (!micGrabbing) { micOpening = false; micUnmuteAfter = false; __C.myStatus.muted = true; (0, /*()*/__V.paintControls)(); }   // nothing could be opened here (held, or no stream)
         }
         return;
       }
@@ -10207,10 +10152,10 @@
       if (!track) { lateMedia('mic', id); return; }   // no mic open yet: open the picked one (a refusal says so, nothing changes)
       if ((0, /*()*/__C.amGloballyMuted)()) { (0, /*()*/__C.sayState)((0, /*()*/__C.modOf)('me').mute && (0, /*()*/__C.modOf)('me').mute.wait ? 'micWaitRoom' : 'mutedByHost', { by: ((0, /*()*/__C.modOf)('me').mute || {}).by }); return; }
       if (id === micIdOf(track)) { setMicOn(track, true); return; }
-      __C.micPickPrev = micDeviceId;   // a pick that will not open goes back to this one (the camera's camPickPrev)
+      micPickPrev = micDeviceId;   // a pick that will not open goes back to this one (the camera's camPickPrev)
       micDeviceId = id;
       if (isQuietMic(track)) { micOpening = true; __C.myStatus.muted = false; (0, /*()*/__V.paintControls)(); }   // a phone's let-go mic: on at once, as a tap
-      __C.micUnmuteAfter = true;
+      micUnmuteAfter = true;
       setMicMode(__C.micMode, true);
     }
     // One row of a device pop-up, and a section name over rows.
@@ -10244,7 +10189,7 @@
         // a held microphone (on, or switched off) reopens on the route; a let-go one opens switched off for the earpiece
         // (the earpiece needs the call path), and the loudspeaker needs nothing more: a phone with no microphone plays there
         if (!isQuietMic(t)) setMicMode(__C.micMode, true);
-        else if (rt.route === 'earpiece') { __C.micUnmuteAfter = 'route'; setMicMode(__C.micMode, true); }
+        else if (rt.route === 'earpiece') { micUnmuteAfter = 'route'; setMicMode(__C.micMode, true); }
         return;
       }
       const def = speakerChoices().find((x) => spkDefGroup && x.group === spkDefGroup);
@@ -10326,7 +10271,7 @@
         closeMicChooser(false);
       }, true);
     }
-    if (__V.unmuteBtn) __V.unmuteBtn.onclick = () => __V.micBtn.onclick();
+    yield 3087;
     function kickStageMic(track) {
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (!track || track.kind !== 'audio' || track.readyState !== 'live' || !track.enabled) return;
@@ -10495,97 +10440,6 @@
       }
       openCamChooser(__V.camBtn);
     };
-    // M and V match the desktop habit (Meet uses different chords; the letter
-    // under a thumb is what a volunteer remembers). Never while typing.
-    document.addEventListener('keydown', (e) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target;
-      if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
-      const k = (e.key || '').toLowerCase();
-      // F (Full screen) has one handler, with the shortcut sheet's keys
-      // below; a second one here toggled it open and shut on one press.
-      if (k === 's') {
-        // Share, as Zoom gives it a key: wherever this person has Share (the
-        // dock, More, or More's stand-in beside the chat), never for a viewer
-        // who has not been allowed to share.
-        if (!document.querySelector('.bar') || document.querySelector('#lobby.show') || (0, /*()*/__V.topNameModal)()) return;
-        if (!shareOffered()) return;
-        e.preventDefault();
-        document.getElementById('sharebtn').click();
-        return;
-      }
-      if (k === 'c' || k === 'r' || k === 'h') {
-        // Chat, Reactions and the hand, as Zoom and Meet give them keys.
-        if (!document.querySelector('.bar') || document.querySelector('#lobby.show') || (0, /*()*/__V.topNameModal)()) return;
-        if (k === 'h') {
-          if (!canRaiseHand()) return;
-          e.preventDefault();
-          __V.handBtn.click();
-          return;
-        }
-        const btn = document.getElementById(k === 'c' ? 'chatbtn' : 'reactbtn');
-        if (!btn || btn.offsetParent === null) return;
-        e.preventDefault();
-        btn.click();
-        // Land where the next key does something: the message box, or the
-        // first reaction (Escape closes either and comes back).
-        if (k === 'c' && (0, /*()*/__V.chatPanelOpen)()) { const box = document.getElementById('chat-in'); if (box) box.focus(); }
-        if (k === 'r') {
-          const tray = document.getElementById('reacttray');
-          const first = tray && !tray.hasAttribute('hidden') && tray.querySelector('button:not([hidden])');
-          if (first) first.focus();
-        }
-        return;
-      }
-      if (k !== 'm' && k !== 'v') return;
-      const btn = k === 'm' ? __V.micBtn : __V.camBtn;
-      if (!btn || btn.offsetParent === null) return;
-      e.preventDefault();
-      btn.click();
-    });
-    // A service host has no hand to raise (theirs is hidden in More); a
-    // viewer has it on the dock, and anyone in a small group can raise one.
-    function canRaiseHand() {
-      if (!__V.handBtn || __V.handBtn.style.display === 'none') return false;
-      const svc = __C.BROADCAST;
-      return !svc || !!(__V.handBtn.parentElement && __V.handBtn.parentElement.classList.contains('bar'));
-    }
-    // Share is offered when its button is not hidden by the room's rules;
-    // folded under More (or moved there beside the chat) still counts.
-    function shareOffered() {
-      const b = document.getElementById('sharebtn');
-      if (!b || document.body.classList.contains('app-room')) return false;
-      if (b.getAttribute('aria-disabled') === 'true') return false;
-      return b.classList.contains('inmore') || getComputedStyle(b).display !== 'none';
-    }
-    yield 3106;
-    function openKeys() {
-      const rows = [];
-      // A grayed slot is shown but not usable, so its key is not listed.
-      const usable = (b) => !!(b && b.offsetParent !== null && b.getAttribute('aria-disabled') !== 'true');
-      if (usable(__V.micBtn)) rows.push(['M', 'Mute or unmute']);
-      if (usable(__V.camBtn)) rows.push(['V', 'Choose Max blur, Min blur, or No blur, or turn video off']);
-      const chatB = document.getElementById('chatbtn'), reactB = document.getElementById('reactbtn');
-      if (usable(chatB)) rows.push(['C', 'Open or close the chat']);
-      if (usable(reactB)) rows.push(['R', 'Open Reactions']);
-      if (canRaiseHand()) rows.push(['H', 'Raise or lower your hand']);
-      const fsB = document.getElementById('appfull');
-      if (fsB && fsB.offsetParent !== null) rows.push(['F', 'Open or close Full screen']);
-      if (shareOffered()) rows.push(['S', 'Share your screen, or stop sharing']);
-      rows.push(['Esc', 'Close a sheet or the chat, then fold More']);
-      rows.push(['Tab', 'Move through the controls, top to bottom']);
-      rows.push(['Arrows', 'On the grip: move the controls']);
-      rows.push(['?', 'Show this list']);
-      const dl = document.getElementById('keys-list');
-      dl.textContent = '';
-      for (const [k, what] of rows) {
-        const dt = document.createElement('dt'), kb = document.createElement('kbd'), dd = document.createElement('dd');
-        kb.textContent = k; dt.appendChild(kb); dd.textContent = what;
-        dl.appendChild(dt); dl.appendChild(dd);
-      }
-      __V.keysModal.style.display = 'flex';
-      queueMicrotask(__V.syncModalFocus);
-    }
     yield 3452;
     function dbgMeterSources() {
       const out = [];
@@ -10691,7 +10545,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 744, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STAGE_FACE_SETTLE_MS":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_CHIP_MS":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"acClockInfo":1,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"audioKickArmed":0,"avHold":0,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blockedAudio":0,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"callStateBox":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canRaiseHand":1,"canScreenRecord":0,"canScreenShare":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"dbgRowFaces":0,"degOf":0,"detachTrack":1,"dismissCamChooser":1,"downFolds":0,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gdOverride":0,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"hearState":1,"heardStage":1,"holdMainVideo":1,"hopMs":1,"installWhisper":1,"jobPinned":0,"jobVideoAt":0,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":0,"kickJob":1,"kickMainAudio":1,"kickMainVideo":1,"kickStageMic":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":0,"mySelfStream":0,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openKeys":1,"openModal":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recLibraryOption":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"recoverShareTimer":0,"refreshOutbound":1,"refreshTrBtn":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sdViewSt":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareRecoverMode":0,"shipContainers":0,"slotDark":1,"soundHeld":1,"speakerChoices":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"stagedSelfWas":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkEar":0,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspChip":0,"wspChipGone":1,"wspChipRoom":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaintSafe":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStSig":0,"wspStarved":0,"wspState":1,"wspStateText":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"wspWorking":0,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"screenSteppedUp":0,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"trKeeps":1,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"AI_SPARK_SVG":0,"chatOpen":0,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"recStructSig":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"lateAsk":0,"lateWant":0,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"lateGen":0,"lateWon":0,"lateTimer":0,"LATE_ASK_MS":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"personOnStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"battNow":0,"micGrabbing":0,"micWant":0,"micMode":0,"micUnmuteAfter":0,"micPickPrev":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1},"view":{"blurA":0,"blurActx":0,"blurB":0,"blurBctx":0,"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showFlipButton":1,"showCamBack":1,"paintSpkBtn":1,"paintStadiumTile":1,"paintControls":1,"showResharePrompt":1,"hideResharePrompt":1,"paintShare":1,"dropStaleShareWin":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintWspStatus":1,"paintCcView":1,"showCaption":1,"ccDockBtn":0,"hideCaptions":1,"renderTranscript":1,"renderChat":1,"chatPanel":0,"paintChatBtn":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"unmuteBtn":0,"camBtn":0,"topNameModal":1,"handBtn":0,"chatPanelOpen":1,"keysModal":0,"syncModalFocus":1,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 734, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"acClockInfo":1,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"audioKickArmed":0,"avHold":0,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blockedAudio":0,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"canScreenShare":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"dbgRowFaces":0,"degOf":0,"detachTrack":1,"dismissCamChooser":1,"downFolds":0,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gdOverride":0,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"hearState":1,"heardStage":1,"holdMainVideo":1,"hopMs":1,"installWhisper":1,"jobPinned":0,"jobVideoAt":0,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":0,"kickJob":1,"kickMainAudio":1,"kickMainVideo":1,"kickStageMic":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":0,"mySelfStream":0,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"recoverShareTimer":0,"refreshOutbound":1,"refreshTrBtn":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sdViewSt":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareRecoverMode":0,"shipContainers":0,"slotDark":1,"soundHeld":1,"speakerChoices":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkEar":0,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"screenSteppedUp":0,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"trKeeps":1,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"AI_SPARK_SVG":0,"chatOpen":0,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"personOnStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"battNow":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showFlipButton":1,"showCamBack":1,"paintSpkBtn":1,"paintStadiumTile":1,"paintControls":1,"showResharePrompt":1,"hideResharePrompt":1,"paintShare":1,"dropStaleShareWin":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"renderTranscript":1,"renderChat":1,"chatPanel":0,"paintChatBtn":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
