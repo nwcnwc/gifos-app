@@ -2,6 +2,7 @@
  * shared.js: the small C++ free functions more than one unit calls, written once.
  * Registered with Seat.free (so FREE.cellOk(...) works for units that only see the seat) and exported for
  * units that require this file. C1 (seat.js) holds no copy of these.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

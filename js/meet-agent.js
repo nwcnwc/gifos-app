@@ -20,6 +20,7 @@
  * to park the camera it sends here (the 'vis' park the page already speaks), so
  * nothing is decoded; video.in.open lifts the park on that one link. Frames given
  * out pass through the same receiver-side blur the page draws on tiles.
+ * Layer: Core.
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};
@@ -346,24 +347,40 @@
     }
 
     // audio.in: the room as this page plays it (who:'room'), or one person where this page holds their own track.
+    // THE PORT FOLLOWS ITS SOURCE while it is open: the tracks the page plays change through a meeting (a talker's stream
+    // arrives after the port opened, a Stage feed starts or moves to another copy, a seat moves under another head), so the
+    // port reads the page's answer again once per agent tick, off its own audio clock, and takes each new track and lets go
+    // of each one the page no longer plays. The room opens before anyone is heard (silence until a voice arrives). One
+    // person opens only where this seat holds their own voice now.
     function audioInOpen(a) {
       const rule = notesOk(); if (!rule.ok) return rule;
       const rate = [16000, 24000, 48000].indexOf(+a.rate) >= 0 ? +a.rate : 16000;
       const who = a.who || 'room';
-      const tracks = host.audioTracks(who);
-      if (!tracks.length) return fail(who === 'room' ? 'No one is heard yet.' : 'This seat does not hold that person’s own voice; open who:"room".');
+      const first = host.audioTracks(who);
+      if (!first.length && who !== 'room') return fail('This seat does not hold that person’s own voice; open who:"room".');
       const Ctx = root.AudioContext || root.webkitAudioContext;
       if (!Ctx) return fail('This browser cannot hear for the agent.');
       noteSubscribe();
       const ctx = new Ctx({ sampleRate: rate });
       const mixIn = ctx.createGain();
-      const srcs = tracks.map((t) => { const s = ctx.createMediaStreamSource(new MediaStream([t])); s.connect(mixIn); return s; });
+      const srcs = new Map();   // a track the page plays -> its source in this port's mix
+      const follow = (tracks) => {
+        for (const [t, s] of Array.from(srcs)) if (tracks.indexOf(t) < 0) { srcs.delete(t); try { s.disconnect(); } catch (e) {} }
+        for (const t of tracks) {
+          if (srcs.has(t)) continue;
+          try { const s = ctx.createMediaStreamSource(new MediaStream([t])); s.connect(mixIn); srcs.set(t, s); } catch (e) {}
+        }
+      };
+      follow(first);
+      let followedAt = Date.now();
       const frame = Math.round(rate / 50);   // 20 ms of samples
       const proc = ctx.createScriptProcessor(1024, 1, 1);
       const sink = ctx.createGain(); sink.gain.value = 0;   // keeps the processor pulled, plays nothing
       let held = new Int16Array(0);
-      const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); ctx.close(); } catch (e) {} } });
+      const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); srcs.clear(); ctx.close(); } catch (e) {} } });
       proc.onaudioprocess = (e) => {
+        if (!ports.has(id)) return;   // a buffer already queued when the port closed: no source is made again, no frame is sent
+        if (Date.now() - followedAt >= T.AGENT_TICK_MS) { followedAt = Date.now(); try { follow(host.audioTracks(who)); } catch (err) {} }
         const f = e.inputBuffer.getChannelData(0);
         const out = new Int16Array(held.length + f.length);
         out.set(held);
@@ -401,8 +418,9 @@
       function draw() {
         const s = host.videoSource(who);
         const el = s && s.el;
-        if (!el || !(el.videoWidth > 0)) return null;
-        const w = want, h = Math.max(2, Math.round(want * el.videoHeight / el.videoWidth));
+        const pic = el && host.pic(el);   // the plane's reading of the picture (the core never reads an element's facts)
+        if (!pic || !(pic.w > 0)) return null;
+        const w = want, h = Math.max(2, Math.round(want * pic.h / pic.w));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
         const frac = host.blurFrac(s.pid || who, el);   // el: at Max until the page's check has looked at this very picture

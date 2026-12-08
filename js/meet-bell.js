@@ -24,6 +24,7 @@
  *
  * The service worker (sw.js) reads what it needs from IndexedDB 'gifos-bell' (it cannot read localStorage): the ring
  * master secret, the handle id -> {room, verifier, label} map and how long a ring rings.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

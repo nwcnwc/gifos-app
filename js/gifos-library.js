@@ -1,5 +1,6 @@
 /*
  * gifos-library.js — My library: the page side of cloud recordings.
+ * Layer: Core (files.json "os").
  *
  * END-TO-END ENCRYPTED. Streamer subscribers save meeting recordings and
  * transcripts to a private library (files.gifos.app), and only they can

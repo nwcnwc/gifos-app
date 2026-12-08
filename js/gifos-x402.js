@@ -1,5 +1,6 @@
 /*
  * gifos-x402.js — the x402 wire format, and the refusals that guard it.
+ * Layer: Core (files.json "pay").
  *
  * Transport binding (x402 v2, specs/transports-v2/http.md):
  *   server -> 402 + `PAYMENT-REQUIRED`  : base64 JSON PaymentRequired

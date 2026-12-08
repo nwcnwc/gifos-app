@@ -1,5 +1,6 @@
 /*
  * gaps.js: L37 release gaps fix pass, seat side (C++: mesh_gaps.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

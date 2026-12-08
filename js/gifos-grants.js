@@ -15,6 +15,7 @@
  *   decide()  the broker's whole rule for one request, pure, so it is the same everywhere and can be read in one place.
  *
  * Attaches to GifOS.grants; require()-able for tools.
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

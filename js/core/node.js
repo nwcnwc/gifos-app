@@ -1,4 +1,5 @@
 /*
+// Layer: Surfaces.
  * node.js: the GifOS core in Node. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
  * createMeeting(opts) runs ONE meeting participant with no browser: the core part (meeting.js) and the page
@@ -102,12 +103,12 @@ const MEDIA_ACTS = new Set([
   'bindClaim', 'ccMixStop', 'ccMixSync', 'clockSample', 'closeCamChooser', 'detachTrack', 'dropContainer',
   'dropEndedRemoteTracks', 'dutyMuteTick', 'facePaint', 'headLinkUp', 'holdMainVideo', 'keepAwake',
   'keepMeetingAudio', 'kfEv', 'kickJob', 'kickMainAudio', 'kickMainVideo', 'kickStageMic', 'maybeShowFlip',
-  'noteAudioDevices', 'noteReship', 'paintTiming', 'parkSender', 'playTileVideo', 'producerKey', 'quietAtDoor',
-  'reactSing', 'recDraw', 'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'refreshTrBtn', 'releaseAudio',
-  'repaintRedun', 'resumeReload', 'retireMixTracks', 'rowEdge', 'schedClaim', 'schedReconcile', 'startScreenShare',
-  'startWhisper', 'stgCarry', 'stgFoNote', 'stopBlurPipe', 'stopScreenShare', 'stopSpeech', 'stopWhisper',
-  'swapPicNote', 'syncAvatarFeed', 'syncSpeech', 'toggleSing', 'unbindClaim', 'warnRecorderNewApp', 'withScrPipe',
-  'wkQuietBind', 'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
+  'noteAudioDevices', 'noteReship', 'paintTiming', 'parkSender', 'playTileVideo', 'playoutHold', 'producerKey',
+  'quietAtDoor', 'reactSing', 'recDraw', 'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'refreshTrBtn',
+  'releaseAudio', 'repaintRedun', 'resumeReload', 'retireMixTracks', 'rowEdge', 'schedClaim', 'schedReconcile',
+  'startScreenShare', 'startWhisper', 'stgCarry', 'stgFoNote', 'stopBlurPipe', 'stopScreenShare', 'stopSpeech',
+  'stopWhisper', 'swapPicNote', 'syncAvatarFeed', 'syncSpeech', 'toggleSing', 'unbindClaim', 'warnRecorderNewApp',
+  'withScrPipe', 'wkQuietBind', 'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
 ]);
 // MEDIA-ACTS:END
 

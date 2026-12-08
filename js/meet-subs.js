@@ -1,4 +1,5 @@
 /*
+// Layer: Core.
  * meet-subs.js — GifOS subscriptions in the meeting page.
  *
  * THE LOGIC ONLY (THINPAGE G5): no screen here. The cards (Settings group, full-room / move / overflow / host prompts, the
@@ -1774,7 +1775,7 @@
     if (!c || !t.buyerKey) return null;
     let ok = false;
     try { ok = !!(await verifyKey(t.buyerKey, fromB64(proof.ps), new TextEncoder().encode(SUB.careProofMessage(text)))); } catch (e) { ok = false; }
-    return ok ? { role: c.role, staffId: c.staffId, staffName: c.staffName } : null;
+    return ok ? { role: c.role, staffId: c.staffId, staffName: c.staffName, ringTier: c.ringTier || 1 } : null;
   }
   // careWipe(pid) -> how many wallets were removed: every wallet (in use or kept) holding a care pass, or the pass pid,
   // leaves this device, with its key. Used once the organization revoked this device's pass.
@@ -2091,12 +2092,11 @@
     if (word === 'storage') return librarySigner();
     return Promise.reject(new Error('no proof for ' + word));
   }
-  // verify(order, room) -> {grants, exp, cred, xoff} of the right an order the room carries shows (cred: opaque, for a
-  // report; xoff: the holder's own signed word that the room's explicit check is off), or null. Every verified field of
-  // the order passes; only what names the purchase (plan name, kind) stays here.
+  // verify(order, room) -> {grants, exp, cred, xoff?} of the right an order the room carries shows (cred: opaque, for a
+  // report; xoff: the order carries the holder's own signed word that the room's explicit check is off), or null.
   async function verifyOrder(order, room) {
     const t = await roomTier(order, room);
-    return t ? Object.freeze({ grants: t.grants, exp: t.exp, cred: t.cred || null, xoff: !!t.xoff }) : null;
+    return t ? Object.freeze(Object.assign({ grants: t.grants, exp: t.exp, cred: t.cred || null }, t.xoff === true ? { xoff: true } : {})) : null;
   }
   // offer(word, opts): this person lacks a permission; the purchase code picks what to offer and at what price.
   //   opts.buy 'plan': buy the cheapest plan sold here that grants it; 'pass': the pass. -> {ok}
@@ -2143,9 +2143,9 @@
       waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
     }),
     care: Object.freeze({
-      // staff() -> {role, staffId, staffName, idleLockMin, ref}: who this device is for its organization; ref names its care
+      // staff() -> {role, staffId, staffName, idleLockMin, ringTier, ref}: who this device is for its organization; ref names its care
       // credential opaquely (a change of ref is a new credential), never the pass itself.
-      staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ref: await careRef(st.pid) }); },
+      staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ringTier: st.ringTier || 1, ref: await careRef(st.pid) }); },
       // exportPass() -> the care pass as the organization signed it, for the organization's own audit export (js/care-audit.js).
       exportPass: async () => { const st = await careStaff(); return st && st.pass ? Object.freeze(Object.assign({}, st.pass)) : null; },
       // sign(h) / signExport(h): the audit signature on one entry digest / on the export's digest (careSign); nothing else

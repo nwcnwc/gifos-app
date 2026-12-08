@@ -1,5 +1,6 @@
 /*
  * gifos-avatar.js — the picture stored next to the screen name.
+ * Layer: Core (files.json "os").
  *
  * A GIF is kept byte for byte (it must stay animated; this file never
  * redraws one). A still is scaled down in the browser. Peers receive the

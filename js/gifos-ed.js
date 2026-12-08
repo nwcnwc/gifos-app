@@ -35,6 +35,7 @@
  *
  * Test hook: set root.GIFOS_ED_FORCE_JS = true BEFORE first use to force the
  * js engine on a browser that has native (byte-compat and interop suites).
+ * Layer: Core.
  */
 (function (root) {
   'use strict';

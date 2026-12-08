@@ -1,5 +1,6 @@
 /*
  * gaps2.js: L38 second release gaps fix pass, seat side (C++: mesh_gaps2.inc). Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

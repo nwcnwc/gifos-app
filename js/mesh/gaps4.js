@@ -1,6 +1,7 @@
 /*
  * gaps4.js: L40 (gaps4), a same-cell contest of two unproven claims ends with one seat, seat side (C++: mesh_gaps4.inc).
  * Methods only, added to the Seat; callees other units define are called by name on the Seat.
+ * Layer: Seat laws.
  */
 (function (root) {
   'use strict';

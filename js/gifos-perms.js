@@ -1,5 +1,6 @@
 /*
  * gifos-perms.js — the app "Abilities" acknowledgement + opt-out UI.
+ * Layer: Core (files.json "os").
  *
  * Used by every way an app can run — solo in its own tab, in an app room, or
  * inside a meeting (all one page now: run.html) — so the challenge, and the
