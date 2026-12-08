@@ -10572,6 +10572,9 @@
         pcA.setRemoteDescription(msg.sdp)
           .then(() => {
             if (negA && negA.answerSetting === pcA) negA.answerSetting = null;
+            // A turn the polite end asked for while this offer was out (rwait) is given now: its offer was rolled back to
+            // answer mine (a crossing restart), and only that turn lets it go again (else it waits TURN_BUSY_MS).
+            if (negA && p.neg === negA && negA.turnWanted && p.pc === pcA) giveTurn(p);
             // THE GLARE IS OVER: the far end answered my dial, so it yielded. A yield still armed would fire on this pc's
             // next renegotiation, roll it back to answer a dead offer and rebuild a live pc (pk42: the pipe, 'glare-failed').
             if (negA && p.neg === negA) { clearTimeout(negA.glareTimer); negA.glareTimer = null; negA.glareOffer = null; }
