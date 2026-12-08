@@ -434,8 +434,16 @@
   // named takes the no-grant value (nothing added: line 5, no flags, 0 links, one meeting): defaults fill nothing. The
   // result must also pass grantsOk, the one validator every verifier runs.
   function parseGrantList(text) {
+    const r = parseWords(text);
+    if (r.error) return r;
+    const ok = grantsOk(Object.assign({ roomLimit: FREE_LIMIT, admitAtFullDoor: false, captureOpenRoom: false, turnVideoLinks: 0, storage: false, meetings: 1 }, r.words));
+    return ok ? { grants: ok } : { error: 'the grants fail the line-item check' };
+  }
+  // parseWords("staffId=cg-01,staffName=Ada") -> { words } | { error }: the named words alone, each read by the text rules
+  // above (no defaults filled, no whole-set check): a preset row's per-device values (pay/mint-pass.mjs --values).
+  function parseWords(text) {
     if (typeof text !== 'string' || !text.trim()) return { error: 'empty grant list' };
-    const g = { roomLimit: FREE_LIMIT, admitAtFullDoor: false, captureOpenRoom: false, turnVideoLinks: 0, storage: false, meetings: 1 };
+    const g = {};
     const seen = {};
     for (const raw of text.split(',')) {
       const t = raw.trim();
@@ -478,8 +486,7 @@
       else if (v === 'false') g[k] = false;
       else return { error: k + ' is a flag: use ' + k + ', ' + k + '=true or ' + k + '=false' };
     }
-    const ok = grantsOk(g);
-    return ok ? { grants: ok } : { error: 'the grants fail the line-item check' };
+    return { words: g };
   }
   // The words of a refusal at a full door and the host's upgrade offer (display only, never a decision): the free
   // line's words when the room's signed line items (grants; null: none shown) leave its people line at the default.
@@ -1455,7 +1462,7 @@
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,
     passStart, passRights, meetingRight, heldRights, rank, rightsJson, rightsFace, offerPrices, heldCredential, CRED_ID_RE,
     CARE_ROLES, CARE_MAY, CARE_IDLE_MIN, careOf, careMay, careProofMessage,
-    ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, DEVICE_WORDS, deviceOf, revokedSet, rightRevoked, captureRight, captureTicket,
+    ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, parseWords, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, DEVICE_WORDS, deviceOf, revokedSet, rightRevoked, captureRight, captureTicket,
     PASS_TICKET_KIND, PASS_REC_RE, passRecId, passTicketMessage, passChain, checkPassTicket, verifyPassTicket, isPassTicket,
     WALLET_KIND, walletOk,
     CRED_KIND, credentialOk, credentialFiles, credentialFromFiles, walletFromFiles,
