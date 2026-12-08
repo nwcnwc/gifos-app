@@ -78,7 +78,6 @@
       "bannedOut": { get: function () { return bannedOut; }, set: function (v) { bannedOut = v; }, enumerable: true, configurable: true },
       "barKind": { get: function () { return barKind; }, enumerable: true, configurable: true },
       "barPlan": { get: function () { return barPlan; }, enumerable: true, configurable: true },
-      "battNow": { get: function () { return battNow; }, set: function (v) { battNow = v; }, enumerable: true, configurable: true },
       "bcActButtons": { get: function () { return bcActButtons; }, enumerable: true, configurable: true },
       "bcEndedInRoom": { get: function () { return bcEndedInRoom; }, enumerable: true, configurable: true },
       "bcHostStored": { get: function () { return bcHostStored; }, enumerable: true, configurable: true },
@@ -419,7 +418,6 @@
       "slowModeOn": { get: function () { return slowModeOn; }, enumerable: true, configurable: true },
       "slugRoom": { get: function () { return slugRoom; }, enumerable: true, configurable: true },
       "speakingOf": { get: function () { return speakingOf; }, enumerable: true, configurable: true },
-      "stadFaceIdAt": { get: function () { return stadFaceIdAt; }, enumerable: true, configurable: true },
       "stageCeilingKbps": { get: function () { return stageCeilingKbps; }, enumerable: true, configurable: true },
       "stageCell": { get: function () { return stageCell; }, enumerable: true, configurable: true },
       "stageClaimOf": { get: function () { return stageClaimOf; }, enumerable: true, configurable: true },
@@ -536,7 +534,7 @@
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY })),
       me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
@@ -545,6 +543,10 @@
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
+      // the media plane's reports (planMeasured), as it sent them: subscribe with onChanged('media.<kind>')
+      media: Object.freeze(watched('media', { devices: () => measured('devices'), power: () => measured('power') })),
+      // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
+      care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
@@ -563,6 +565,8 @@
       ctStart: () => ctStart(),
       agendaEdit: (on, local) => ctAgendaEdit(on, local),
       sink: (el, facts) => sinkAdd(el, facts),
+      careCamera: (what) => careCamPress(what),
+      alarmAnswer: (v) => alarmAnswer(v),
       unsink: (el) => sinkDrop(el),
       faceReact: (emoji) => sendFaceReact(emoji),
       appCopyPainted: (done) => appCopyPainted(done),
@@ -777,7 +781,7 @@
     // document is same-origin with the page that framed it.
     const pageOrigin = () => {
       if (location.origin && location.origin !== 'null') return location.origin;
-      return GifOS.host.parentOrigin();
+      return __G.host.parentOrigin();
     };
     // ---- ONE RUNTIME: the entry mints the room's TRAITS (docs/one-runtime.md).
     // The link is the promise — which component is pinned is decided HERE, at
@@ -812,7 +816,9 @@
     // the Stage, never the Rows. There a camera lives on the Stage only (STAGE_CAM_ONLY): off the Stage my picture is my card
     // (mainVideoChoice), a camera pick steps me up first (stageCamPick), and every step down turns the camera off (setStage).
     // It is a rule about my own picture: what I receive and forward for others is the same on every surface.
-    const SURFACE = (GifOS.viewSurface || {}).name || '';
+    // The surface is the host's fact, handed through the seam table (js/core/view/meet.js, cast.js, audio.js and the Node host
+    // set it). SURFACE_ROWS: this surface draws the Rows' comfy tiles (meet.html and cast.html say rows: js/meet-views.js).
+    const SURFACE = (__G.viewSurface || {}).name || '', SURFACE_ROWS = !!(__G.viewSurface || {}).rows;
     const BC_INTENT = !!(EMBED && !EMBED.bad) || SURFACE === 'cast',
       STAGE_CAM_ONLY = SURFACE === 'app';
     // ---- LINK-BORNE LAUNCH ARGUMENTS: #id=<file>&go.<key>=<value> -----------
@@ -980,7 +986,7 @@
         let cardOnce = false;   // the card opens once; later refusals only update it while it is open
         const info = {
           link: shareLink, password: () => roomPw || '', tok, host: myName(), room: meetId, lang: uiLang(),
-          rights: () => (GifOS.rights && GifOS.rights.proofFor ? GifOS.rights.proofFor('agentHost', { room: meetId }) : Promise.resolve([])),
+          rights: () => (__G.rights && __G.rights.proofFor ? __G.rights.proofFor('agentHost', { room: meetId }) : Promise.resolve([])),
           hosting: () => { const h = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!h && h.tok === tok; },
           onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
         };
@@ -1007,7 +1013,7 @@
     })();
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
-      const HB = window.GifOS && GifOS.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
+      const HB = __G.hostBot;   // a page without the OS host-bot layer (meet-host.js) wakes nobody
       const rec = HB && HB.get();
       if (!rec || !rec.on) return;
       const key = roomKey();
@@ -1464,14 +1470,14 @@
     (0, /*()*/__V.applyChrome)();
     yield 147;
     function applyAvatarFile(file) {
-      if (!file || !window.GifOS || !GifOS.avatar) return Promise.resolve(null);
-      return GifOS.avatar.prepareFile(file).then(async (res) => {
+      if (!file || !__G.avatar) return Promise.resolve(null);
+      return __G.avatar.prepareFile(file).then(async (res) => {
         if (res && !res.ok && res.guard && res.error) { setStatus(res.error); return null; }   // UPLOADGUARD: the plain refusal
         if (!res || !res.ok) return null;
         let mime = res.mime, b64 = res.b64, hash = res.hash;
         if (!b64 && res.bytes) {
-          b64 = GifOS.avatar.toB64(res.bytes);
-          hash = await GifOS.avatar.hashBytes(res.bytes);
+          b64 = __G.avatar.toB64(res.bytes);
+          hash = await __G.avatar.hashBytes(res.bytes);
         }
         if (!b64 || !hash) return null;
         return __G.store.setAvatar({ mime: mime, hash: hash, b64: b64 });
@@ -1678,14 +1684,16 @@
           return Promise.resolve();
         },
         nameOf: (pid) => nameForPeer(pid),
+        // A file the policy needs only in Bodycam mode (the content-credentials signer), loaded once, on demand.
+        load: (src) => (0, /*()*/__V.loadScriptOnce)(src),
         log: (e) => { if (DEBUG_ON) { try { ((L) => { L.push(Object.assign({ bc: 1 }, e)); if (L.length > 400) L.shift(); })(window.__bodycamTrace || (window.__bodycamTrace = [])); } catch (x) {} } },
         // The duty this seat's line items give it (a camera seat records as a wearer, a wall as a van), and whether this
         // room lets anyone record (a monitor room without monitorRecord: no).
         duty: () => careCam.duty(),
-        recordAllowed: () => !GifOS.monitorRoomNoRecord,
+        recordAllowed: () => !__G.monitorRoomNoRecord,
       },
       bodycamAttach = () => {
-        const B = GifOS.bodycam;
+        const B = __G.bodycam;
         if (!B || B.__core === bodycamCore || !(B.settings().on || careCam.duty().recorder)) return;
         B.__core = bodycamCore;
         B.attach(bodycamCore);
@@ -1695,21 +1703,21 @@
       // its camera AND microphone come on by themselves at every join and reload. THE ONE EXCEPTION to the safety-first
       // rule (every other path joins quiet: test page-unit care-monitor). The device shows a standing line ("This room is
       // monitored"), who is watching, a tone + notice at each look-in (a seat opens this camera's picture: it joins, or a
-      // parked watcher opens it), and its person's two buttons: Pause camera (CARE_PAUSE_MS; watchers are told; it comes
-      // back by itself) and Call for help (the camera watch's help alarm). The Views paint it (js/core/view/care.js).
+      // parked watcher opens it), and its person's buttons: one Pause per signed pick (pauseMin, read through the Rights
+      // layer: "Pause camera 30 min", "Going out: 4 h"; watchers are told; it comes back by itself) and Call for help (the camera watch's help alarm). The Views paint it (js/core/view/care.js).
       careCam = (() => {
         const NONE = Object.freeze({ camera: false, recorder: null, monitorRoom: false, recordAllowed: true, explicitOff: false });
         const PAUSE_KEY = 'gifos_care_pause';   // this device only: the person's pause outlives a reload, never the pause time
-        let d = NONE, rights = null, asking = null, timer = null, opening = false, toneAc = null, shown = '';
+        let d = NONE, rights = null, asking = null, timer = null, opening = false, toneAc = null, shown = '', line = null;
         let open = new Set(), firstLook = true;
         const pausedUntil = () => { try { const v = +localStorage.getItem(PAUSE_KEY) || 0; return v > Date.now() ? v : 0; } catch (e) { return 0; } };
         const askRights = () => {
-          const R = window.GifOS && GifOS.rights;
+          const R = __G.rights;
           if (asking || !R || typeof R.all !== 'function') return;
           asking = R.all().then((r) => { rights = r; }, () => {}).then(() => { asking = null; });
         };
         function decide() {
-          const M = GifOS.careMonitor, S = GifOS.sub, C = GifOS.care;
+          const M = __G.careMonitor, S = __G.sub, C = __G.care;
           if (!M || !rights) { d = NONE; return d; }
           let staff = false, may = true;
           try { staff = !!(C && C.staff && C.staff()); may = !C || !C.may || C.may('record'); } catch (e) {}
@@ -1756,24 +1764,27 @@
           return out;
         }
         function tone() {
-          try { if (!toneAc) toneAc = newMeetAudioContext(true); if (toneAc && toneAc.state === 'suspended') toneAc.resume().catch(() => {}); GifOS.careMonitor.playTone(toneAc); } catch (e) {}
+          try { if (!toneAc) toneAc = newMeetAudioContext(true); if (toneAc && toneAc.state === 'suspended') toneAc.resume().catch(() => {}); __G.careMonitor.playTone(toneAc); } catch (e) {}
         }
+        // The standing line as last drawn: the view paints it on changed('care') (js/core/view/care.js through the view kit).
         function paint(lookIn) {
-          const V = GifOS.careView;
-          if (!V || typeof V.camera !== 'function') return;
           const until = pausedUntil();
           const names = rosterIds.filter((id) => id !== myId).map((id) => nameForPeer(id) || 'Someone');
-          const state = d.camera && mediaJoined ? { on: true, paused: until, watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
+          const state = d.camera && mediaJoined ? { on: true, paused: until, picks: pausePicks(), watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
           const key = JSON.stringify(state);
           if (key === shown && !lookIn) return;
           shown = key;
-          try { V.camera(state, act); } catch (e) {}
+          line = state;
+          changed('care');
         }
-        // The person's buttons on the camera device.
-        function act(what) {
+        // The pause lengths this device's rights allow (pauseMin, minutes; the Rights layer fills its absent value).
+        const pausePicks = () => (rights && Array.isArray(rights.pauseMin) ? rights.pauseMin.slice() : []);
+        // The person's buttons on the camera device. pause: min, one of the signed picks.
+        function act(what, min) {
           if (!d.camera) return false;
           if (what === 'pause') {
-            const until = Date.now() + __G.timings.CARE_PAUSE_MS;
+            if (pausePicks().indexOf(+min) < 0) return false;
+            const until = Date.now() + __G.careMonitor.pauseMs(+min);
             try { localStorage.setItem(PAUSE_KEY, String(until)); } catch (e) {}
             const v = localStream && localStream.getVideoTracks()[0], a = localStream && localStream.getAudioTracks()[0];
             if (v) v.enabled = false; if (a) a.enabled = false;
@@ -1805,11 +1816,11 @@
           if (!until) standOn();
           // look-ins: a seat newly receiving my picture (not the ones already here when this page came up)
           const now = lookers();
-          const fresh = firstLook ? [] : GifOS.careMonitor.lookIns(Array.from(open), now, myId);
+          const fresh = firstLook ? [] : __G.careMonitor.lookIns(Array.from(open), now, myId);
           open = new Set(now); firstLook = false;
           let said = null;
           for (const id of fresh) {
-            said = GifOS.careMonitor.lookInText(nameForPeer(id));
+            said = __G.careMonitor.lookInText(nameForPeer(id));
             if (!(myStatus.cw && myStatus.cw.dark === 1) && !until) tone();   // silent while dark or paused; the notice always shows
             try { (window.__careLookIns = window.__careLookIns || []).push({ at: Date.now(), id: String(id).slice(0, 8), name: nameForPeer(id) || '', tone: !(myStatus.cw && myStatus.cw.dark === 1) && !until }); } catch (e) {}
             clog('care look-in ' + String(id).slice(0, 8));
@@ -1819,10 +1830,12 @@
         return {
           duty: () => d,
           start: () => { if (!timer) { timer = setInterval(tick, __G.timings.CARE_CAM_TICK_MS); tick(); } },
-          act, tick,
+          act, tick, line: () => line,
           state: () => ({ duty: d, paused: pausedUntil(), open: Array.from(open), rights: !!rights, camOff: myStatus.camOff, muted: myStatus.muted }),
         };
       })(),
+      // the care camera seat's standing line (model.care.line) and its person's buttons (act.careCamera)
+      careLine = () => careCam.line(), careCamPress = (what) => careCam.act(what),
       // GIFOS.TV ON AIR (js/meet-tvair.js): a room this device listed stays live on gifos.tv while its host is in it, on
       // every host (a page, or a host with no screen: a camera or TV channel). The Core hands what the notes are signed
       // and asked with; the policy file decides when (on air, keep-alive, off air) and talks to nothing for an unlisted room.
@@ -1837,7 +1850,7 @@
         keepBlock: () => xvKeepOn(),   // a listed room keeps "Block explicit content" on
       },
       tvAirTick = () => {
-        const A = GifOS.tvAir;
+        const A = __G.tvAir;
         if (!A) return;
         if (A.__core !== tvAirCore) { A.__core = tvAirCore; A.attach(tvAirCore); } else A.tick();
       };
@@ -2529,7 +2542,7 @@
       },
       atDoor() { return atWaitDoor; },
     };
-    try { (window.GifOS = window.GifOS || {}).meetWait = meetWait; } catch (e) {}
+    try { __G.meetWait = meetWait; } catch (e) {}
     // Peers the relay answered {t:'nosock'} for, and when: what "unreachable by relay" means. Everyone routes one way: try the relay, nosock says no, then the sponsor path.
     const relayNoSock = new Map();
     const RELAY_NOSOCK_MS = __G.timings.RELAY_NOSOCK_MS;
@@ -2615,11 +2628,11 @@
       // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves. null
       // when no check applies, else a promise of null (it may go) or the words that say why not.
       fileGuard = (f) => {
-        const G = GifOS.explicit && GifOS.explicit.guard;
+        const G = __G.explicit && __G.explicit.guard;
         if (!(G && G.isMedia(f.mime))) return null;
         return G.check(f.bytes, f.mime).then((v) => (v.ok ? null : G.refusal(v, f.mime)));
       },
-      fileBlurredWord = () => { const G = GifOS.explicit && GifOS.explicit.guard; return G ? G.words('blurred') : 'Blurred for safety'; };   // a blocked file's tile
+      fileBlurredWord = () => { const G = __G.explicit && __G.explicit.guard; return G ? G.words('blurred') : 'Blurred for safety'; };   // a blocked file's tile
     const meshOccAt = (c) => { const s = meshSeat(); if (!s) return null; return s.occGet(net.topo.ckey(c)); };
     // My row, read from my seat itself (the page's view of it is refreshed once a beat): a seat that just took its cell
     // knows the row its placement named, and a placer holds the newcomer it just placed in its row (its own vouch). Both
@@ -3240,7 +3253,7 @@
       if (frozeThisBeat(beatGap, nowMono - hbLastMono, peers.size)) frozeGap = beatGap;
       hbLastAt = nowBeat;
       hbLastMono = nowMono;
-      if (frozeGap && !GifOS.host.hidden()) { (0, /*()*/__M.resumeReload)(); return; }
+      if (frozeGap && !__G.host.hidden()) { (0, /*()*/__M.resumeReload)(); return; }
       // THE WAKE PROBE: a beat this late means the page was away — frozen,
       // suspended, blocked — for longer than every peer's receive-silence
       // threshold, and each of them has judged that silence (see wakeProbe).
@@ -3282,7 +3295,7 @@
       // freshness window): a phone in a pocket keeps its seat without waking
       // the relay 21,600 times a day. The worker clock makes the 12s REAL —
       // under the old DOM timer a pocketed phone actually beat every 25-60s.
-      const throttled = GifOS.host.hidden() && hbTick % 3 !== 0;
+      const throttled = __G.host.hidden() && hbTick % 3 !== 0;
       // Beat whenever anyone can hear us: the relay socket, or any live
       // DataChannel (status prefers DCs — see sendSig — so a healing relay
       // socket no longer silences the room's pulse).
@@ -3581,7 +3594,7 @@
     function sendVisPark() {
       for (const k of [...visParkSent.keys()]) if (!peers.has(k)) visParkSent.delete(k);
       const recording = !!(typeof __M.recRec !== 'undefined' && __M.recRec && __M.recRec.state !== 'inactive');
-      const hidden = GifOS.host.hidden() && !recording;
+      const hidden = __G.host.hidden() && !recording;
       let floatPid = null;
       if (hidden) { const t = pipTarget(); if (t && t.kind === 'speaker' && !t.far && !t.dark) floatPid = t.pid; }
       for (const [pid, p] of peers) {
@@ -4127,7 +4140,7 @@
     }
     function xvPct() {
       try {
-        const V = GifOS.explicit && GifOS.explicit.video, p = V && V.progress && V.progress();
+        const V = __G.explicit && __G.explicit.video, p = V && V.progress && V.progress();
         return p && !p.ready && p.pct != null ? p.pct : null;
       } catch (e) { return null; }
     }
@@ -4188,7 +4201,7 @@
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
     // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
     // 'repick'): clearNoPwTick.
-    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
+    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1, sessionViewOps = null; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
     // with the camera on: soft in a soft room, clear in a clear one. The same
@@ -4371,7 +4384,7 @@
     function paidMeeting() {
       try {
         if (!subsOn()) return false;
-        const m = GifOS.rights.in && GifOS.rights.in(subsMeetId());
+        const m = __G.rights.in && __G.rights.in(subsMeetId());
         if (m && m.can('admitAtFullDoor')) return true;   // a meeting right with nothing signed holds nothing back
         return !!(av && subsRoomTier() && subsGrants && subsGrants.admitAtFullDoor);   // the room's plan grants what a paid one does
       } catch (e) { return false; }
@@ -4591,7 +4604,7 @@
     }
     yield 538;
     function displayName(pid) {
-      const staffed = pid !== myId && typeof GifOS !== 'undefined' && GifOS.care && GifOS.care.peerLabel ? GifOS.care.peerLabel(pid) : null;
+      const staffed = pid !== myId && __G.care && __G.care.peerLabel ? __G.care.peerLabel(pid) : null;
       if (staffed) return staffed;   // CARE: a far seat that proved its staff identity on its own link shows the signed name
       const renamed = hostRename(pid);
       if (renamed) return renamed;
@@ -4807,7 +4820,7 @@
       }
       if (!isMe && t.label) {
         // CARE: a far seat that proved its staff identity on its own link wears the signed name with a check mark.
-        const staffed = GifOS.care && GifOS.care.peerLabel ? GifOS.care.peerLabel(id) : null;
+        const staffed = __G.care && __G.care.peerLabel ? __G.care.peerLabel(id) : null;
         const renamed = staffed || hostRename(id);
         if (renamed && t.label.textContent !== renamed) {
           t.label.textContent = renamed;
@@ -4819,13 +4832,6 @@
         }
       }
       const st = (isMe ? myStatus : (typeof shownStatus === 'function' ? shownStatus(id) : statusOf.get(id))) || {};
-      // Camera-off art: an avatar URL when one is already on the status or
-      // peer, otherwise the initials painted just above. After the myStatus
-      // read so a source test can still stop on that name.
-      if (t.avatar && typeof GifOS !== 'undefined' && GifOS.meetViews && GifOS.meetViews.avatarUrl) {
-        const url = GifOS.meetViews.avatarUrl(st, isMe ? null : t);
-        if (url || (t.avatar.classList && t.avatar.classList.contains('has-img'))) GifOS.meetViews.paintAvatar(t.avatar, url, t.avatar.textContent);
-      }
       const mod = modOf(id);
       const gMute = mod.mute && mod.mute.on, gBlur = mod.blur && mod.blur.on, gCam = mod.cam && mod.cam.on;
       const chips = [];
@@ -4915,17 +4921,9 @@
       // chipsHtml never goes stale. It is the page's one writer of a tile's chips (repaint-cascade counts it).
       if (typeof t.writeChips !== 'function') t.writeChips = (h) => { if (t.chipsHtml !== h) { t.chipsHtml = h; t.chips.innerHTML = h; reactStats.chipWrites++; } };
       t.writeChips(chipHtml);
-      try { (0, /*()*/__V.paintTileChrome)(t, id, isMe, st); } catch (e) {}
       const dark = rowFaceDark(st) || !!gCam || (!isMe && typeof shareBlocked === 'function' && !!shareBlocked(id));
-      if (dark && t.avatar && typeof GifOS !== 'undefined' && GifOS.meetViews && GifOS.meetViews.paintShade) {
-        const sid = shadeKey(isMe ? 'me' : id);
-        try {
-          GifOS.meetViews.paintShade(t.tile, sid);
-          GifOS.meetViews.paintShade(t.avatar, sid);
-          const url = GifOS.meetViews.avatarUrl(st, isMe ? null : t) || '';
-          GifOS.meetViews.paintAvatar(t.avatar, url, t.avatar.textContent || nameInitial(isMe ? myName() : displayName(id)));
-        } catch (e) {}
-      }
+      // the tile's chrome, its camera-off art and a dark seat's shade are the view's (paintTileChrome)
+      try { (0, /*()*/__V.paintTileChrome)(t, id, isMe, st, dark); } catch (e) {}
       t.tile.classList.toggle('noroute', !isMe && !!t.noRoute);
       t.tile.classList.toggle('reconnecting', reconnecting);
       t.tile.classList.toggle('cam-off', dark); // admin video-off, and an unpermitted screen claim, hide the tile on every receiver; a permitted share is not a dark seat
@@ -5131,7 +5129,7 @@
     yield 616;
     function ctAgendaOn() { return !!(CT && !ctAgHidden() && ((CT.ag && CT.ag.items.length) || CT.agLocal)); }
     function ctAgCtx(who) { return { adminRoom: hasAdminRoom(), isAdmin: who === myId ? !!amAdmin : (Array.isArray(admins) && admins.indexOf(who) >= 0) }; }
-    function ctCanEditAgenda() { return !!(CT && myId && GifOS.meetAgenda.canEdit(CT.ag, myId, ctAgCtx(myId))); }
+    function ctCanEditAgenda() { return !!(CT && myId && __G.meetAgenda.canEdit(CT.ag, myId, ctAgCtx(myId))); }
     function ctRefresh() {
       if (!(0, /*()*/__V.ctInit)()) return [];
       const MC = __G.meetContent;
@@ -5232,7 +5230,7 @@
       } catch (e) { return; }
       ctRefresh();
       const it = CT.items.find((i) => i.key === o.key);
-      const ctx = { adminRoom: hasAdminRoom(), isAdmin: Array.isArray(admins) && admins.indexOf(o.by) >= 0, agendaEditor: !!GifOS.meetAgenda.canEdit(CT.ag, o.by, ctAgCtx(o.by)) };
+      const ctx = { adminRoom: hasAdminRoom(), isAdmin: Array.isArray(admins) && admins.indexOf(o.by) >= 0, agendaEditor: !!__G.meetAgenda.canEdit(CT.ag, o.by, ctAgCtx(o.by)) };
       if (!it || !__G.meetContent.canBring(o.by, it, ctx)) { ctNote('bring-refused', { key: o.key, by: String(o.by).slice(0, 8) }); return; }
       const moved = __G.meetContent.bring(CT.st, { key: o.key, at: +o.at, by: o.by });
       ctNote('bring-in', { key: o.key, by: String(o.by).slice(0, 8), moved: moved });
@@ -5250,7 +5248,7 @@
     // proven: the signature checked out as the host's own (an admin room's
     // agenda is honored only from a verified admin signature).
     function ctAgendaTake(a, w, el, ageMs, why, proven, g) {
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       const prev = CT.ag;
       const ctx = hasAdminRoom() ? { adminRoom: true, isAdmin: !!proven } : { adminRoom: false, grantOk: !!g };
       if (!MA.accept(prev, a, ctx)) { ctNote('agenda-refused', { v: a.v, by: String(a.by).slice(0, 8), why: why }); return false; }
@@ -5269,7 +5267,7 @@
       return true;
     }
     async function ctAgendaSign(a) {
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       const h = MA.hash(a);
       if (hasAdminRoom()) return admSigned('agenda', { h: h, v: a.v });
       if (!myIdentity || !myId) return null;
@@ -5278,7 +5276,7 @@
     }
     async function ctAgendaVerify(a, w) {
       if (!w || typeof w.sp !== 'string' || typeof w.sig !== 'string' || typeof w.pub !== 'string' || w.sp.length > 600) return false;
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       const h = MA.hash(a);
       if (hasAdminRoom()) {
         // Infinity: a latecomer re-proves the version the room holds. An old
@@ -5296,9 +5294,9 @@
     async function ctAgendaIn(m, why) {
       if (!(0, /*()*/__V.ctInit)() || !m) return;
       const ageMs = gossipAgeMs; // read now: it is cleared when this frame's handler returns
-      const a = GifOS.meetAgenda.clean(m.a);
+      const a = __G.meetAgenda.clean(m.a);
       if (!a || !a.by) return;
-      if (CT.ag && (a.v < CT.ag.v || (a.v === CT.ag.v && GifOS.meetAgenda.hash(a) === GifOS.meetAgenda.hash(CT.ag)))) return;
+      if (CT.ag && (a.v < CT.ag.v || (a.v === CT.ag.v && __G.meetAgenda.hash(a) === __G.meetAgenda.hash(CT.ag)))) return;
       if (!(await ctAgendaVerify(a, m.w))) { ctNote('agenda-bad-sig', { v: a.v, why: why }); return; }
       const g = (!hasAdminRoom() && m.g && (await ctGrantVerify(a, m.g))) ? m.g : null;
       const had = !!(CT.ag && CT.ag.items.length);
@@ -5309,13 +5307,13 @@
     // editor's version without having seen the hand-over.
     async function ctGrantSign(a) {
       if (!myIdentity || !myId) return null;
-      const sp = JSON.stringify({ t: 'agenda-ed', room: roomKey(), g: GifOS.meetAgenda.grantBody(a) });
+      const sp = JSON.stringify({ t: 'agenda-ed', room: roomKey(), g: __G.meetAgenda.grantBody(a) });
       return { sp: sp, sig: await net.edSign(myIdentity.priv, sp), pub: myIdentity.pubB64 };
     }
     async function ctGrantVerify(a, g) {
       if (!g || typeof g.sp !== 'string' || typeof g.sig !== 'string' || typeof g.pub !== 'string' || g.sp.length > 2000) return false;
       let o; try { o = JSON.parse(g.sp); } catch (e) { return false; }
-      if (!o || o.t !== 'agenda-ed' || o.room !== roomKey() || o.g !== GifOS.meetAgenda.grantBody(a)) return false;
+      if (!o || o.t !== 'agenda-ed' || o.room !== roomKey() || o.g !== __G.meetAgenda.grantBody(a)) return false;
       try {
         if ((await __G.meshIdentity.peerIdOf(g.pub)) !== a.owner) return false;
         return !!(await net.edVerify(g.pub, g.sig, g.sp));
@@ -5323,7 +5321,7 @@
     }
     async function ctAgendaPublish(next, why) {
       if (!next || !CT) return false;
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       const a = MA.clean(next);
       if (!a) return false;
       // A stop for everyone (open-floor rooms): anyone, signed by whoever pressed it (meet-agenda canStop).
@@ -5355,12 +5353,12 @@
     }
     function ctAgendaClock() {
       if (!CT || !CT.ag) return null;
-      return GifOS.meetAgenda.clock(CT.ag, CT.agStart, Date.now());
+      return __G.meetAgenda.clock(CT.ag, CT.agStart, Date.now());
     }
     function ctAgendaShortTime() {
       const c = ctAgendaClock();
       if (!c || !c.timed) return '';
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       return c.over > 0 ? '+' + MA.mmss(c.over) : MA.mmss(c.left);
     }
     function ctAgendaOver() { const c = ctAgendaClock(); return !!(c && c.timed && c.over > 0); }
@@ -5382,9 +5380,9 @@
     window.__meetContentDo = {
       select: (k) => ctSelect(k, 'test'), all: (on) => { if (CT) { CT.st.all = !!on; try { (0, /*()*/__V.layout)(); } catch (e) {} } },
       present: (on) => (0, /*()*/__V.ctPresent)(!!on, 'test'), bring: (k) => ctBring(k), agendaOpen: () => (0, /*()*/__V.ctAgendaOpen)(),
-      agendaAdd: (t, min) => ctAgendaPublish(GifOS.meetAgenda.add(CT && CT.ag, myId, t, min), 'test-add'),
-      agendaNext: () => ctAgendaPublish(GifOS.meetAgenda.next(CT && CT.ag, myId), 'test-next'),
-      agendaHand: (pid, on) => ctAgendaPublish(GifOS.meetAgenda.hand(CT && CT.ag, myId, pid, on !== false), 'test-hand'),
+      agendaAdd: (t, min) => ctAgendaPublish(__G.meetAgenda.add(CT && CT.ag, myId, t, min), 'test-add'),
+      agendaNext: () => ctAgendaPublish(__G.meetAgenda.next(CT && CT.ag, myId), 'test-next'),
+      agendaHand: (pid, on) => ctAgendaPublish(__G.meetAgenda.hand(CT && CT.ag, myId, pid, on !== false), 'test-hand'),
       faces: (hidden) => (0, /*()*/__V.ctFaces)(hidden),
     };
     yield 683;
@@ -5423,14 +5421,7 @@
     }
     yield 696;
     function twPeer(id) { return id && peers.get(id); }
-    yield 698;
-    // Who is under a point on the Stadium picture (meetViews.stadFaceAt, fed this page's cell list), or null.
-    function stadFaceIdAt(w, x, y) {
-      const MV = window.GifOS && GifOS.meetViews;
-      if (!MV || !MV.stadFaceAt) return null;
-      const m = (0, /*()*/__V.comfyStadMeta)();
-      return MV.stadFaceAt(w, x, y, { ids: m.ids || (m.n > 0 && m.n === (0, /*()*/__V.comfyStadRoster)().length ? (0, /*()*/__V.comfyStadRoster)() : null), cols: m.cols });
-    }
+    yield 699;
     // The Captions button for person id: opens the one captions card (capSourceOpen), with a warning mark while their own
     // captions are in doubt. null when this page has no caption trust, for yourself, or (unless always) for a person this
     // page has never held a caption line for.
@@ -5469,10 +5460,14 @@
       // THE NOTIFY MECHANISM (LAYERDONE): the core says a topic changed; whoever paints it (the view) subscribed with
       // onChanged. Synchronous, in subscription order, so paint order is what a direct call gave; a throwing painter
       // never stops the next one. A painter that subscribes paints the present state at once. Topics so far:
-      // 'transcript' (the Transcript window and its button).
+      // 'transcript' (the Transcript window and its button), 'media.<kind>' (a plane report, planMeasured).
       topicFns = new Map(),
       onChanged = (topic, fn) => { if (!topicFns.has(topic)) topicFns.set(topic, []); topicFns.get(topic).push(fn); fn(); },
       changed = (topic) => { for (const fn of topicFns.get(topic) || []) { try { fn(); } catch (e) {} } },
+      // UP FROM THE PLANE, kept: the last report of each kind (planMeasured), served to the view as model.media.<kind>()
+      // (null before the first). Declared here, before the plane's first report at load (the power facts).
+      planMeasures = {},
+      measured = (kind) => planMeasures[kind] || null,
       stageVoice = (() => {
         const all = new Map(); // pid -> { an, src, data, tid }: the Stage feed's audio, for a Stage seat holder
         const drop = (id) => {
@@ -5635,7 +5630,7 @@
       // While a floating window shows the meeting it follows the speaker, so it reads every beat it gets.
       // A page that PACKS faces (a row head, Section 1's room pack, the Stage strip) burns this verdict into a picture
       // other people watch, so it reads at the full beat while hidden too.
-      if (GifOS.host.hidden() && ++meterHiddenTick % 5 && !floatUp() && !(__M.prodPack || __M.roomPack || __M.stripPack || (__M.l14Packs && __M.l14Packs.size))) return;
+      if (__G.host.hidden() && ++meterHiddenTick % 5 && !floatUp() && !(__M.prodPack || __M.roomPack || __M.stripPack || (__M.l14Packs && __M.l14Packs.size))) return;
       // ALL-MUTED ROOM: 720ms, not 180ms (2026-07-30 power work). The read is
       // already skipped per-muted-participant below, but the WAKEUP was not —
       // and a room where nobody has unmuted (the default: join-quiet) spun
@@ -5732,7 +5727,7 @@
       // A new voice re-aims a floating window at once (the heartbeat's re-aim is seconds away).
       let talkSig = '';
       for (const [id, on] of speakingOf) if (on && id !== 'me') talkSig += id + ',';
-      if (talkSig !== meterTalkSig) { meterTalkSig = talkSig; if (GifOS.host.hidden() && floatUp()) { try { (0, /*()*/__V.pipReaim)(); } catch (e) {} } }
+      if (talkSig !== meterTalkSig) { meterTalkSig = talkSig; if (__G.host.hidden() && floatUp()) { try { (0, /*()*/__V.pipReaim)(); } catch (e) {} } }
     });
     yield 743;
     // Parked-phone idleness state lives HERE (above keepAwake's first call)
@@ -8097,12 +8092,12 @@
         step();
       });
       return waitBacklog().then(() => new Promise((resolve) => {
-        const gap = (GifOS.avatar && GifOS.avatar.chunkDelay) ? GifOS.avatar.chunkDelay(dc ? dc.bufferedAmount : 0) : 40;
+        const gap = (__G.avatar && __G.avatar.chunkDelay) ? __G.avatar.chunkDelay(dc ? dc.bufferedAmount : 0) : 40;
         setTimeout(resolve, gap);
       }));
     }
     function sendAvatarTo(p) {
-      if (!p || !p.dc || p.dc.readyState !== 'open' || !GifOS.avatar) return Promise.resolve();
+      if (!p || !p.dc || p.dc.readyState !== 'open' || !__G.avatar) return Promise.resolve();
       const ident = __G.store.identity();
       const hash = (ident.avatar && ident.avatar.hash) || '';
       // The picture goes at my own blur (a camera that is off sends no video; the avatar is a still under the same
@@ -8129,13 +8124,13 @@
         return dcSend(p, { k: 'av', h: '', clear: 1 }).then(() => finish(p.dc === dc), () => finish(false));
       }
       const rec = avatarRecord();
-      if (!rec || rec.hash !== hash || typeof GifOS.avatar.wireStill !== 'function') { finish(false); return Promise.resolve(); }
+      if (!rec || rec.hash !== hash || typeof __G.avatar.wireStill !== 'function') { finish(false); return Promise.resolve(); }
       let frac = 0;
       try { frac = lvl >= 2 ? __G.timings.BLUR_MAX_FRAC : lvl >= 1 ? __G.timings.BLUR_MIN_FRAC : 0; } catch (e) { frac = 0.06; }   // the camera's sender blur radii
       let aborted = false;
-      return GifOS.avatar.wireStill(rec, frac).then((still) => {
+      return __G.avatar.wireStill(rec, frac).then((still) => {
         if (!still || p._avGen !== gen) { finish(false); return; }
-        const parts = GifOS.avatar.chunks(still.bytes, { hash: still.hash, mime: still.mime });
+        const parts = __G.avatar.chunks(still.bytes, { hash: still.hash, mime: still.mime });
         if (!parts.length) { finish(false); return; }
         let chain = Promise.resolve();
         for (let i = 0; i < parts.length; i++) {
@@ -8153,9 +8148,9 @@
     }
     yield 1084;
     function takeAvatar(p, m) {
-      if (!p || !GifOS.avatar) return;
+      if (!p || !__G.avatar) return;
       let ib = avInboxes.get(p.id);
-      if (!ib) { ib = GifOS.avatar.makeInbox(); avInboxes.set(p.id, ib); }
+      if (!ib) { ib = __G.avatar.makeInbox(); avInboxes.set(p.id, ib); }
       const box = ib.push(m);
       if (!box) return;
       if (box.clear) {
@@ -8167,13 +8162,13 @@
       }
       if (box.error || !box.done) return;
       const bytes = box.bytes, mime = box.mime, want = box.hash;
-      GifOS.avatar.hashBytes(bytes).then(async (h) => {
+      __G.avatar.hashBytes(bytes).then(async (h) => {
         if (h !== want || !peers.has(p.id)) return;
-        let url = 'data:' + mime + ';base64,' + GifOS.avatar.toB64(bytes);
+        let url = 'data:' + mime + ';base64,' + __G.avatar.toB64(bytes);
         // UPLOADGUARD (receiver side, covers a hacked sender): the picture is checked on this device before any surface
         // draws it. An explicit one is drawn as a blur of itself with "Blurred for safety", no way to unblur. A check
         // that errors keeps the picture off (the letter shows) and the verdict is not cached, so the next send retries.
-        const G = GifOS.explicit && GifOS.explicit.guard;
+        const G = __G.explicit && __G.explicit.guard;
         let note = '';
         if (G) {
           const v = await G.check(bytes, mime);
@@ -8228,7 +8223,7 @@
       if (meshNode && !(opts && opts.scope)) txStats.roomFlood = (txStats.roomFlood || 0) + 1; // room-wide floods I ORIGINATED (flags a message sent to everyone instead of its own section)
       if (meshNode) meshNode.gossip({ a: 1, msg }, opts); // opts: { scope: 'section', ephemeral } for the heartbeat — see THE STATUS PLANE
     }
-    const myName = () => (GifOS.care && GifOS.care.myName && GifOS.care.myName()) || window.__gifosMeetName || __G.store.identity().name || 'Guest';   // a care device is its signed staff name
+    const myName = () => (__G.care && __G.care.myName && __G.care.myName()) || window.__gifosMeetName || __G.store.identity().name || 'Guest';   // a care device is its signed staff name
 
     // Exactly ONE side initiates each pairing, chosen by peer-id order — the
     // same rule no matter who joined, rejoined, or reloaded first. No glare.
@@ -8585,19 +8580,30 @@
     // (the browser from getStats inbound-rtp on the slot's receivers, Node from the port's per-track RTP count). The core
     // keeps a last-arrival tick per kind (owedArriveA, owedArriveV, key pid|slot). Opus DTX sends 1 packet per 400 ms of
     // silence, inside one L29_STARVE reading.
-    var planMeasures = {};   // var, as planLast
+    // Every kind is kept (planMeasures) and announced (changed('media.<kind>')) after the core's own reading of it.
+    // 'devices': { speakers, flip }, what the person can pick (the view paints the speaker and flip buttons from it).
+    // 'power': { battery, losing, idle, touched }, the plane's power facts; the core derives the power level and its
+    // dials (MP) and keeps the parked state; touched is a touch or a return to the tab (activity, as a voice is).
+    // 'rung': the camera rung adapt() last applied.
     function planMeasured(kind, m) {
       planMeasures[kind] = m;
       // 'rowmix': one sample of the copies L49 asked about (rowMixAsks). The election steps on it, here in the core.
-      if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else rowMixStep(m); return; }
-      if (kind !== 'owed' || !Array.isArray(m)) return;
-      const t = owedTick(); owedAt.report = t;
-      for (const r of m) if (r && r[2]) {
-        const key = String(r[0]) + '|' + r[1];
-        if (r[2].audio) owedArriveA.set(key, t);
-        if (r[2].video) owedArriveV.set(key, t);
-      }
-      if (owedArriveA.size > 256 || owedArriveV.size > 256) { owedArriveA.clear(); owedArriveV.clear(); }   // keys of slots no longer owed: a bound, the next sample refills
+      if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else rowMixStep(m); }
+      else if (kind === 'owed' && Array.isArray(m)) {
+        const t = owedTick(); owedAt.report = t;
+        for (const r of m) if (r && r[2]) {
+          const key = String(r[0]) + '|' + r[1];
+          if (r[2].audio) owedArriveA.set(key, t);
+          if (r[2].video) owedArriveV.set(key, t);
+        }
+        if (owedArriveA.size > 256 || owedArriveV.size > 256) { owedArriveA.clear(); owedArriveV.clear(); }   // keys of slots no longer owed: a bound, the next sample refills
+      } else if (kind === 'power' && m) {
+        battNow = m.battery || null; idleNow = !!m.idle;
+        if (m.touched) lastActive = m.touched;
+        powNow = MP.level({ mobile: IS_MOBILE, battery: battNow, losing: !!m.losing, parked: idleNow });
+        powDials = MP.dials(powNow.level);
+      } else if (kind === 'rung') lastQ = m;
+      changed('media.' + kind);
     }
     // ---- L29.5 THE SILENT DUTY, the core's reading (docs/healing-laws.md L29.5) -----------------------------------------
     // WHAT I AM OWED: [[peerId, slot, senderCell, made, kinds]], the mirror of dutySlots: every seat my view names whose cell
@@ -9040,7 +9046,7 @@
       else ph = directPath === 'pending' && !(r.lastGreeters && r.lastGreeters.length) ? 'probing' : 'knocking';
       return { phase: ph, index: JOIN_PHASES.indexOf(ph), of: JOIN_PHASES.length, probe: directPath };
     }
-    try { window.GifOS.meetJoin = { PHASES: JOIN_PHASES, phase: joinPhase }; } catch (e) {}
+    try { __G.meetJoin = { PHASES: JOIN_PHASES, phase: joinPhase }; } catch (e) {}
     function turnIo() {
       const K = __G.meshConsts.consts, T = __G.meshTopo;
       return {
@@ -9258,14 +9264,14 @@
     // A subscriber's vouch: its meeting ticket for this meeting and its key's signature over the room (meet-subs roomOrder).
     // A four-hour pass vouches the same way with its pass meeting ticket (one meeting at a time, like a subscription).
     function turnSubIn(from, o) {
-      if (!o || typeof o !== 'object' || !GifOS.rights.verify) return;
-      GifOS.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
+      if (!o || typeof o !== 'object' || !__G.rights.verify) return;
+      __G.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
     }
     // a subscriber restates its vouch every half renewal period (turnStep); two of those unheard and it is gone
-    const turnSubFreshMs = () => (GifOS.sub && GifOS.sub.RENEW_EVERY_S ? GifOS.sub.RENEW_EVERY_S * 1000 : 0);
+    const turnSubFreshMs = () => (__G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 : 0);
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
-      GifOS.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
+      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
     function turnHeld(pid, facts) {
@@ -9309,7 +9315,7 @@
       for (const p of peers.values()) if (turnLinks.holds(p.id) || (p.pc && p.pc.__turnGuarded)) turnApplyVideo(p);
       turnWatch();
       pipeWatch();
-      const every = GifOS.sub && GifOS.sub.RENEW_EVERY_S ? GifOS.sub.RENEW_EVERY_S * 1000 / 2 : 0;   // half the ticket's renewal period
+      const every = __G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 / 2 : 0;   // half the ticket's renewal period
       if (every && Date.now() - turnSubAt > every) { turnSubAt = Date.now(); turnSubOut(); }
     }
     // TURN.9 and TURN.13 read each link pc: its path state every tick (a dead server is a silent cut of the selected
@@ -10428,7 +10434,7 @@
       if (!cur && from !== myId) scheduleNewPeerBeat(); // the first status from a person I held none for: answer with my own beat, whatever path carried theirs
       else if (cur && from !== myId && st.rx - (cur.rx || 0) > 30000 && !(typeof saidGone === 'object' && saidGone && saidGone.has(from)) && !(typeof bannedSeat === 'object' && bannedSeat && bannedSeat.has(from))) scheduleNewPeerBeat(); // 30 s: past a pocketed phone's 12-16 s beat; never for a member that said goodbye or was banned
       statusOf.set(from, st);
-      if (from !== myId && typeof GifOS !== 'undefined' && GifOS.bodycam) { try { bodycamAttach(); GifOS.bodycam.peerStatus(from, cur, st); } catch (e) {} } // a peer's rec turning on is a bodycam trigger (a page without the policy file has none)
+      if (from !== myId && __G.bodycam) { try { bodycamAttach(); __G.bodycam.peerStatus(from, cur, st); } catch (e) {} } // a peer's rec turning on is a bodycam trigger (a page without the policy file has none)
       if (from !== myId && typeof camWatch === 'object' && camWatch) { try { camWatch.peerStatus(from, cur, st); } catch (e) {} } // a camera alarm's acknowledgement (camera) or its echo (acker)
       if (DEBUG_ON && window.__capTrace && DLOG && DLOG.capPeerMoved && DLOG.capPeerMoved(cur, st)) { try { DLOG.capPush(window.__capTrace, DLOG.capPeerRec(from, st)); } catch (e) {} }
       if (DEBUG_ON && (!cur || !!cur.bcend !== !!st.bcend || !!cur.bce !== !!st.bce || !!cur.rec !== !!st.rec || !!cur.stg !== !!st.stg)) { try { ((L) => { L.push({ t: Date.now(), ev: 'st', from: String(from).slice(0, 8), bcend: st.bcend || 0, bce: st.bce || 0, rec: !!st.rec, stg: st.stg || 0, cam: !st.camOff }); if (L.length > 400) L.shift(); })(window.__bcTrace = window.__bcTrace || []); } catch (e) {} }
@@ -11754,7 +11760,7 @@
       const plain = (m) => String(m).replace(/^(?:[\u2600-\u27BF]|[\uD83C-\uD83E][\uDC00-\uDFFF])\uFE0F?\s*/, '');
       if (code === 4010 || code === 4013 || code === 4014) return { code, words: plain(uiText('stThisMeetingNeedsTheCurrent', '\u26d4 This meeting needs the current GifOS. Reload the page to update.')) };   // 4010: the version floor, or no key proof; 4013: a failed key proof; 4014: a frame outside the relay's types
       // 4021: a care organization stopped this device (its care pass was revoked): the device locks and leaves its care pass.
-      if (code === 4021) { try { if (GifOS.care) GifOS.care.stopped('relay'); } catch (e) {} return { code, words: plain(uiText('stCareStopped', '\u26d4 Your organization stopped GifOS care on this device.')) }; }
+      if (code === 4021) { try { if (__G.care) __G.care.stopped('relay'); } catch (e) {} return { code, words: plain(uiText('stCareStopped', '\u26d4 Your organization stopped GifOS care on this device.')) }; }
       if (code === 4011) return { code, words: plain(uiText('stThisRoomAlreadyHasYou', '\u26d4 This room already has you connected from another device. Close it there, or reload here.')) };
       // 4000 'replaced' (WELCOMESTUCK, 0.9.28.39 live): the relay keeps one socket per device in a room, and the same meeting opened
       // again on this device (another tab or window) took this tab's. The code is final (gifos-net FATAL_CLOSES), so the socket never
@@ -11862,9 +11868,9 @@
       // is, so the host's Admit, or the ticket my Answer gave it (js/meet-myroom.js 'tk'), lets it in. Nothing else does.
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
-      if (mediaJoined && typeof GifOS !== 'undefined' && GifOS.bodycam) { try { bodycamAttach(); } catch (e) {} }
-      if (mediaJoined && GifOS.careMonitor) { try { careCam.start(); } catch (e) {} }   // the care camera seat, by its line items
-      if (GifOS.tvAir) { try { tvAirTick(); } catch (e) {} }   // gifos.tv on air for a listed room (nothing for an unlisted one)
+      if (mediaJoined && __G.bodycam) { try { bodycamAttach(); } catch (e) {} }
+      if (mediaJoined && __G.careMonitor) { try { careCam.start(); } catch (e) {} }   // the care camera seat, by its line items
+      if (__G.tvAir) { try { tvAirTick(); } catch (e) {} }   // gifos.tv on air for a listed room (nothing for an unlisted one)
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
       // SUB.9.3 (held() above): a seat of another room that speaks first-hand no more keeps no tile of its own either (the fold shows that room); its tile is back when it is my pipe's end again
       try { const hid = held.apart || (held.apart = new Set()); for (const [pid, r] of memberRows) { if (r.why !== 'named' || !(r.door >= 0)) continue; const q = peers.get(pid); if (!q) continue; const apart = !q.connected && (!turnHolds(pid) || pipePeers().some((e) => e !== pid)); if (apart && !hid.has(pid)) { hid.add(pid); if (hid.size > 64) hid.delete(hid.values().next().value); doorOffGrid.add(pid); if (q.tile) q.tile.remove(); (0, /*()*/__V.layout)(); reactRoomState(); } else if (!apart && hid.has(pid) && q.connected) { hid.delete(pid); restoreDoorTile(q); } } } catch (e) {}
@@ -12005,7 +12011,7 @@
           // (hard-bugs-1019-1108 bug 1). The stadium face stays instead.
           let show = false;
           try {
-            const comfy = !!(meTile && typeof GifOS !== 'undefined' && GifOS.meetViews && comfyRoom());
+            const comfy = !!(meTile && SURFACE_ROWS && comfyRoom());
             const k0 = coordOfPeer.get(pid);
             let mate = !k0 && !linkOnly(s, pid);
             if (k0) { const cc0 = net.topo.unck(k0); mate = cc0.pc === c.pc && cc0.r === c.r; }
@@ -12118,7 +12124,7 @@
         // away, the power level, who I asked to park, my PiP aim, the
         // worker-vs-DOM heartbeat clock, and each sender's negotiated codec +
         // encoder implementation (SoC hardware name vs libvpx/OpenH264).
-        hidden: !!GifOS.host.hidden(), hbVia,
+        hidden: !!__G.host.hidden(), hbVia,
         pow: { level: powNow.level, why: powNow.why },
         parkAsked: Array.from(visParkSent.entries()).filter(([, v]) => v).map(([id]) => String(id).slice(0, 8)),
         parked: Array.from(peers.entries()).filter(([, p]) => p.remoteParkMain).map(([id]) => String(id).slice(0, 8)),
@@ -12796,7 +12802,7 @@
       sendMeshLeave({ type: 'pagehide', back: true });
       sayState('passwordChanged');
       doorLeft = 'password-changed';   // this seat is out of the meeting (the agent's 'left'); the page that loads next knocks anew
-      GifOS.host.reload('password-changed');
+      __G.host.reload('password-changed');
     }
     // Was this page sent back to the door by a password change? The note is
     // read once per page load and is good for this room only.
@@ -13103,17 +13109,17 @@
     let capAcl = null, capProveSig = '';
     const capOn = () => !av && !!capKey && Date.now() < capExp;
     function capAclHear(c) {
-      capAcl = c && c.ck ? { ck: c.ck, acl: c.f && GifOS.sub ? GifOS.sub.aclFromSay({ l: 0, f: c.f, c: c.c }) : null } : null;
+      capAcl = c && c.ck ? { ck: c.ck, acl: c.f && __G.sub ? __G.sub.aclFromSay({ l: 0, f: c.f, c: c.c }) : null } : null;
       try { clearNoPwTick(); } catch (e) {}
     }
     // The captor's page proves the captor key on its own server socket when its right carries a Stage item the server has
     // not said (a sibling session of the same pass, or a socket back after a reload): a fresh capture order, once per ticket.
     async function capProve() {
       if (EMBED || av || !amAdmin || !capOn() || capBusy) return;
-      if (!GifOS.sub || GifOS.sub.aclHas(capAcl && capAcl.ck === capKey ? capAcl.acl : null, 'clearStageInAdminRoom')) return;
-      let o = null; try { o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
+      if (!__G.sub || __G.sub.aclHas(capAcl && capAcl.ck === capKey ? capAcl.acl : null, 'clearStageInAdminRoom')) return;
+      let o = null; try { o = await __G.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
       if (!o || !o.tk || o.tk.sig === capProveSig || !amAdmin || !capOn()) return;
-      const t = await GifOS.sub.captureTicket(o.tk, subsMeetId());
+      const t = await __G.sub.captureTicket(o.tk, subsMeetId());
       if (!t || t.buyerKey !== capKey || !t.grants || t.grants.clearStageInAdminRoom !== true) return;
       capProveSig = o.tk.sig;
       pwLog('capture-prove');
@@ -13124,7 +13130,7 @@
     // so the room is the captor's to the relay again and viewers keep Clear Stage. Same verb and checks as capTry.
     async function capReprove() {
       if (EMBED || av || !amAdmin || !capOn() || capBusy) return;
-      let o = null; try { o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
+      let o = null; try { o = await __G.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
       if (!o || !o.tk || !amAdmin || !capOn()) return;
       capProveSig = o.tk.sig;
       pwLog('capture-reprove');
@@ -13341,7 +13347,7 @@
     async function capTake(c, viaServer) {
       if (av || !c || !c.tk) return;
       if (viaServer && c.ck) capSaidKey = c.ck;
-      const t = await GifOS.sub.captureTicket(c.tk, subsMeetId());   // every page checks the ticket itself (gifos-sub: the shared rules)
+      const t = await __G.sub.captureTicket(c.tk, subsMeetId());   // every page checks the ticket itself (gifos-sub: the shared rules)
       if (!t || (c.ck && t.buyerKey !== c.ck)) return;
       if (!viaServer && capServerKey !== undefined && relayUp() && t.buyerKey !== capServerKey) return;
       if (capKey && capKey !== t.buyerKey && capOn() && !(viaServer || t.buyerKey === capSaidKey)) return;   // two valid claims: the server's pick wins, else the one held
@@ -13349,8 +13355,8 @@
       if (!fresh && t.exp * 1000 <= capExp) return;
       capKey = t.buyerKey; capExp = t.exp * 1000; capTk = c.tk;
       if (fresh) { roleVer.clear(); roleBy.clear(); }   // a host statement read before this key was known is checked again under it
-      let mine = false; try { mine = !EMBED && (await GifOS.rights.hostKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
-      if (mine && !amAdmin) { try { admKeys = await GifOS.rights.hostKeys(capKey); amAdmin = true; } catch (e) {} }
+      let mine = false; try { mine = !EMBED && (await __G.rights.hostKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
+      if (mine && !amAdmin) { try { admKeys = await __G.rights.hostKeys(capKey); amAdmin = true; } catch (e) {} }
       if (!mine && amAdmin) capDemote();
       capRole();
       if (fresh) { if (typeof clog === 'function') clog('capture on key=' + capKey.slice(0, 8) + ' mine=' + mine + ' exp=' + capExp); pwLog('capture-on mine=' + mine); setStatus(mine ? uiText('capYou', 'You have taken charge of this meeting') : uiText('capOther', 'This room has an admin now')); }
@@ -13366,7 +13372,7 @@
     async function capMineCheck() {
       if (EMBED || av || amAdmin || !capKey || !capOn()) return false;   // an embed is never the captor
       const ck = capKey;
-      let k = null; try { k = await GifOS.rights.hostKeys(ck); } catch (e) { k = null; }
+      let k = null; try { k = await __G.rights.hostKeys(ck); } catch (e) { k = null; }
       if (!k || k.pubB64 !== ck || amAdmin || capKey !== ck) return false;
       admKeys = k; amAdmin = true;
       capRole();
@@ -13412,7 +13418,7 @@
     // The captor's page: say the ticket to the room table and, renewed, to the server.
     function capTicketPublish(renew) {
       if (!amAdmin || !capOn()) return;
-      GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }).then((co) => {
+      __G.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }).then((co) => {
         const tk = co && co.tk;
         if (!tk || !amAdmin) return;
         if (renew) relaySendObj({ t: 'capren', tk });
@@ -13426,7 +13432,7 @@
       if (capBusy || av || capOn() || EMBED) return;
       capBusy = true;
       try {
-        const o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId });
+        const o = await __G.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId });
         if (!o) { setStatus(uiText('capNeedPlan', 'You can\'t take charge of this meeting')); return; }
         pwLog('capture-sent');
         relaySendObj({ t: 'capture', tk: o.tk, w: o.w });
@@ -13989,9 +13995,9 @@
         g.state = 'retry';
         if (!g.running) {
           g.running = true;
-          const order = GifOS.host.scriptOrder();
+          const order = __G.host.scriptOrder();
           const note = (m) => { g.trace.push(m); if (typeof clog === 'function') clog('load-gate ' + m); };
-          const load = (src) => GifOS.host.loadScript(src + '?lc=' + g.tries);
+          const load = (src) => __G.host.loadScript(src + '?lc=' + g.tries);
           (async () => {
             note('missing ' + g.failed.join(',') + (g.threw.length ? ' threw ' + g.threw.join(',') : ''));
             let todo = g.failed.slice();
@@ -14288,7 +14294,7 @@
             setStatus(no.words, 0, 'stop');   // the line and the veil keep saying it (relaySaidNo): no wait is on
             // TOO OLD (4010/4013/4014): a page asks its person to tap Update GifOS. A host with no page has no person to
             // ask: it takes the tap (the Node host fetches the signed live core and comes back in this meeting).
-            if (GifOS.host.page === false && __G.update && __G.update.refusedTooOld(no)) GifOS.host.reload('too-old');
+            if (__G.host.page === false && __G.update && __G.update.refusedTooOld(no)) __G.host.reload('too-old');
             return;
           }
           if (code !== 4007) return;
@@ -14403,14 +14409,14 @@
       // THE LICENSE: the relay's reading of this room's permissions (joined.acl, and the answer to a License ask).
       // It is also the one source of this room's Stage clear right (clearNoPwMode): the relay's word, never a peer's.
       if ((m.t === 'acl' && Number.isInteger(m.l) && !m.error) || (m.t === 'joined' && m.acl && Number.isInteger(m.acl.l))) {
-        roomAcl = GifOS.sub ? GifOS.sub.aclFromSay(m.t === 'joined' ? m.acl : m) : null;
+        roomAcl = __G.sub ? __G.sub.aclFromSay(m.t === 'joined' ? m.acl : m) : null;
         // CARE MONITOR ROOMS: a room whose host shows standingCamera records only when that host also shows monitorRecord
         // (js/care-monitor.js); recording reads this word, the relay's from the host-proven socket, never a peer's.
-        try { GifOS.monitorRoomNoRecord = !!(GifOS.sub && GifOS.sub.aclHas(roomAcl, 'standingCamera') && !GifOS.sub.aclHas(roomAcl, 'monitorRecord')); } catch (e) {}
-        try { if (GifOS.licenseView && GifOS.licenseView.heard) GifOS.licenseView.heard(m.t === 'joined' ? m.acl : m); } catch (e) {}
+        try { __G.monitorRoomNoRecord = !!(__G.sub && __G.sub.aclHas(roomAcl, 'standingCamera') && !__G.sub.aclHas(roomAcl, 'monitorRecord')); } catch (e) {}
+        aclSaid = m.t === 'joined' ? m.acl : m; changed('license');   // the License window shows the relay's word (model.room.aclSaid)
         clearNoPwTick();
       }
-      if (m.t === 'tvcnt' && GifOS.tvAir) { try { GifOS.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
+      if (m.t === 'tvcnt' && __G.tvAir) { try { __G.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
       if (m.t === 'joined') relayTv = m.tv === 1;   // this relay vouches for TURN links (see relayTv)
       if (m.t === 'joined') relayHl = m.hl === 1;   // HOSTLATE: an older relay's frame law closes a socket whose {t:'acl'} carries hp
       if (m.t === 'joined' && !av) capServerKey = m.cap && m.cap.ck ? m.cap.ck : null;   // the server's word on the capture at this join
@@ -14418,7 +14424,7 @@
       if (m.t === 'joined' && !av) capProveSig = '';   // every socket is proved afresh: a relay restart (a deploy) forgot the capture and its Stage flags
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
-      if (m.t === 'turned') { if (amAdmin) { try { GifOS.rights.door.turned(m.w); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -14626,7 +14632,7 @@
             // rebuild the pair, once per 30s like the dead sink.
             {
               const v = p.video, r = v.getBoundingClientRect();
-              const vp = GifOS.host.viewport();
+              const vp = __G.host.viewport();
               const inView = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < vp.h && r.left < vp.w;
               const pv = v.getVideoPlaybackQuality ? (0, /*()*/__M.picRead)(v).frames : -1, sp = p.paintProbe;
               if (!judged || !inView || pv < 0) p.paintProbe = null;
@@ -14675,7 +14681,7 @@
     function lgRead() {
       if (lgReadOff()) return;
       const beat = Date.now(), lag = lgBeatAt ? Math.max(0, beat - lgBeatAt - 2000) : 0; lgBeatAt = beat;
-      if (GifOS.host.hidden()) { lgHealthNow = 1; return; }
+      if (__G.host.hidden()) { lgHealthNow = 1; return; }
       const jobs = [];
       for (const p of peers.values()) if (p.pc && p.connected) jobs.push(p.pc.getStats().then((rep) => ({ p, rep })).catch(() => null));
       Promise.all(jobs).then((list) => {
@@ -15006,7 +15012,7 @@
         // Nothing on this pc revives that track. Two samples 4s apart with
         // frames decoded and none shown: rebuild the pair; the far side
         // takes a new fingerprint as a new pc (the NEW-PC RULE).
-        if (p.connected && !GifOS.host.hidden() && p.stream && !p.relayed && p.video && (typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, p.stream))
+        if (p.connected && !__G.host.hidden() && p.stream && !p.relayed && p.video && (typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, p.stream))
             && !p.video.paused && p.video.readyState === 0 && mediaOk(pid) !== false && now - (p.sinkRebuiltAt || 0) > 30000) {
           const vtr = p.stream.getVideoTracks()[0];
           const rx = vtr && vtr.readyState === 'live' && p.pc.getReceivers().find((r) => r.track === vtr);
@@ -15019,7 +15025,7 @@
               if (p.pc !== pc0 || t - prev.at < 4000) return;
               p.sinkProbe = { fd, at: t, pc: pc0 };
               if (fd - prev.fd < 3) return;
-              if (p.video.readyState !== 0 || p.video.paused || !(typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, p.stream)) || GifOS.host.hidden()) return;
+              if (p.video.readyState !== 0 || p.video.paused || !(typeof __M.tileHolds === 'function' && (0, /*()*/__M.tileHolds)(p.video, p.stream)) || __G.host.hidden()) return;
               // ON WEBKIT THIS IS THE ELEMENT, NOT THE PC (see WEBKIT_TILE): a
               // rebuild re-binds the tile on a flowing track, which stalls the
               // page and never paints. Ask the sender for a held re-seat and
@@ -16053,7 +16059,7 @@
     // capabilities.multiplayer is on (the default). false hides Invite.
     let soloShare = null;
     function applySoloShare(man) {
-      const rt = window.GifOS && GifOS.runtime;
+      const rt = __G.runtime;
       soloShare = (rt && typeof rt.multiplayerOn === 'function') ? rt.multiplayerOn(man) : true;
       try { (0, /*()*/__V.paintInviteSlot)(); } catch (e) {}
     }
@@ -16061,7 +16067,7 @@
     // an opt-out app never flashes Invite. Null means "not answered cheaply"
     // (a v1 archive): boot's manifest hook fills soloShare once it has decoded.
     function noteSoloShare(bytes) {
-      const gif = window.GifOS && GifOS.gif;
+      const gif = __G.gif;
       if (!gif || typeof gif.readManifestFrom !== 'function') return Promise.resolve();
       return Promise.resolve().then(() => gif.readManifestFrom(bytes)).then((man) => {
         if (man) applySoloShare(man);
@@ -16120,14 +16126,14 @@
             // store-installed app in the catalog? (app-update.js — one small
             // fetch, silent on failure, says "update GifOS first" when the new
             // version's build floor is above this computer.)
-            if (GifOS.appUpdate) GifOS.appUpdate.nudge(rec).catch(() => {});
+            if (__G.appUpdate) __G.appUpdate.nudge(rec).catch(() => {});
           });
         };
         // Passkey lock: GifOS sheet, then WebAuthn, then unwrap — all in OS
         // chrome, before makeIframe. Cancel does not mount the sandbox.
         const start = () => Promise.resolve(noted).then(() => mount());
-        if (GifOS.lock) {
-          return GifOS.lock.gateOpen(ROOM.fileId, nm).then((ok) => {
+        if (__G.lock) {
+          return __G.lock.gateOpen(ROOM.fileId, nm).then((ok) => {
             if (!ok) { setStatus(uiText('stCancelledThisAppIsPasskey', 'Cancelled — this app is passkey-locked.')); return; }
             return start();
           });
@@ -16265,8 +16271,8 @@
         return;
       }
       __G.store.allItems().then((all) => {
-        const it = GifOS.lock && GifOS.lock.itemOfFile(all, ROOM.fileId);
-        if (it && GifOS.lock.isLockedItem(it)) {
+        const it = __G.lock && __G.lock.itemOfFile(all, ROOM.fileId);
+        if (it && __G.lock.isLockedItem(it)) {
           setStatus(uiText('stThisAppIsPasskeyLocked', 'This app is passkey-locked. Other devices do not have your passkey, so it cannot be shared live.'));
           return;
         }
@@ -16299,7 +16305,7 @@
             const mint = owned
               ? (() => { const sec = net.randHex(24); return sha256hex(sec).then((h) => {
                   const signed = !!(__G.sign && __G.sign.readSig && __G.sign.readSig(rec.bytes));
-                  return { owned: true, short: GifOS.runtime.slug(signed ? nm : nm + '-anon'), av: h.slice(0, 24), sec: sec, k: shortCode(), owner: owner };
+                  return { owned: true, short: __G.runtime.slug(signed ? nm : nm + '-anon'), av: h.slice(0, 24), sec: sec, k: shortCode(), owner: owner };
                 }); })()
               : Promise.resolve({ owned: false, k: shortCode(), owner: owner });
             return Promise.resolve(mint).then((m) => __G.store.setState(ROOM.fileId + '::room', m).then(() => m));
@@ -16344,11 +16350,11 @@
     function applyPageHeader() {
       if (window.__gifosHeaderApp) { (0, /*()*/__V.applyHeaderChoice)(window.__gifosHeaderApp); return; }
       if (BC_SEAT) { (0, /*()*/__V.applyHeaderChoice)(''); return; }   // a broadcast, or an embed (a player: no header)
-      if (ROOM.kind === 'meet') (0, /*()*/__V.applyHeaderChoice)(GifOS.runtime.SYSTEM_HEADER.meet);
+      if (ROOM.kind === 'meet') (0, /*()*/__V.applyHeaderChoice)(__G.runtime.SYSTEM_HEADER.meet);
       else (0, /*()*/__V.applyHeaderChoice)('');
     }
     window.__gifosHeaderFromManifest = (manifest) => {
-      window.__gifosHeaderApp = GifOS.runtime.headerChoice(manifest);
+      window.__gifosHeaderApp = __G.runtime.headerChoice(manifest);
       (0, /*()*/__V.applyHeaderChoice)(window.__gifosHeaderApp);
       // A v1 archive has no cheap manifest read. Boot has decoded it by
       // here, so a solo app learns the opt-out before Invite can flash on.
@@ -16390,8 +16396,8 @@
     // which early-returns without one — can never arm behind the explanation.
     // SOLO is deliberately ungated: a solo app is one tab and no network, and
     // it works fine on a browser that could never meet.
-    const preflighted = (f) => GifOS.host.whenSupported(f);
-    if (params.get('mb') === '1') (0, /*()*/__V.bootMeetSession)();
+    const preflighted = (f) => __G.host.whenSupported(f);
+    if (params.get('mb') === '1') sessionViewOps = (0, /*()*/__V.bootMeetSession)() || null;   // the view's own answers for the session (its screenshots)
     else if (ROOM.solo) bootSoloApp();
     else if (ROOM.kind === 'app') preflighted(bootAppRoom);
     else if (EMBED && EMBED.bad) { /* an embed that names no hosted broadcast joins nothing; its view says why */ }
@@ -16750,7 +16756,7 @@
         dcSend(p, Object.assign({ k: 'dcauth', sp, sig, pub: myIdentity.pubB64 }, att));
         // CARE: a staff device shows the far seat who it is, on this link only: its meeting ticket (signed by the organization's
         // key, naming the staff member) and its pass key's signature over this link's own statement (js/gifos-care.js).
-        if (GifOS.care && GifOS.care.staff && GifOS.care.staff()) GifOS.care.proofFor(subsMeetId(), sp).then((cs) => { if (cs && p.dc === dc && dc.readyState === 'open') dcSend(p, { k: 'carestaff', sp, cs }); }).catch(() => {});
+        if (__G.care && __G.care.staff && __G.care.staff()) __G.care.proofFor(subsMeetId(), sp).then((cs) => { if (cs && p.dc === dc && dc.readyState === 'open') dcSend(p, { k: 'carestaff', sp, cs }); }).catch(() => {});
       }).catch(() => {});
     }
     function dcAuthRecv(p, dc, m) {
@@ -17010,8 +17016,8 @@
         // person's face (takeFaceReact).
         const who = p && p.id;
         if (who && who !== myId && audienceReactFresh(m.id)) { if (BROADCAST) takeAudienceReact(m.e, who); else takeFaceReact(m.e, who); }
-      } else if (m.k === 'bx' && window.GifOS && GifOS.meetSession && typeof window.__gifosMeetEmit === 'function') {
-        GifOS.meetSession.takeXfer(m, window.__gifosMeetEmit);
+      } else if (m.k === 'bx' && __G.meetSession && typeof window.__gifosMeetEmit === 'function') {
+        __G.meetSession.takeXfer(m, window.__gifosMeetEmit);
       } else if (m.k === 'chatack') {
         // Delivery ack for an ackReq chat frame (see FOLLOW-ME DELIVERY WAIT).
         // Addressed by peer id, not re-gossiped — the flood that carried it
@@ -17059,7 +17065,7 @@
         stopFileAsks(f, p && p.id);
         // UPLOADGUARD (receiver side): a picture or video file is checked on this device before it can be opened.
         // xg: 'wait' (checking), 'ok', 'blocked' (explicit: never opened, "Blurred for safety"), 'error' (could not be checked: held).
-        const G = GifOS.explicit && GifOS.explicit.guard;
+        const G = __G.explicit && __G.explicit.guard;
         if (G && f.byId !== myId && G.isMedia(f.mime)) {
           f.xg = 'wait';
           G.check(f.bytes, f.mime).then((v) => {
@@ -17382,8 +17388,8 @@
         // CARE: the far seat's staff identity, bound to this channel: its statement names this link's two certificates and me.
         let sp = null; try { sp = typeof m.sp === 'string' ? JSON.parse(m.sp) : null; } catch (e) { sp = null; }
         const fps = dc ? dcAuthFps(p, dc.__pc || p.pc) : null;
-        if (GifOS.care && GifOS.care.checkPeer && sp && sp.t === 'dcauth' && sp.from === p.id && sp.to === myId && fps && fps.rfp && sp.fp === fps.rfp && (sp.rfp == null || sp.rfp === fps.fp)) {
-          GifOS.care.checkPeer(p.id, subsMeetId(), m.cs, m.sp).then((ok) => { if (ok) { try { updateTile(p.id); } catch (e) {} try { paintRosterSoon(); } catch (e) {} } }).catch(() => {});
+        if (__G.care && __G.care.checkPeer && sp && sp.t === 'dcauth' && sp.from === p.id && sp.to === myId && fps && fps.rfp && sp.fp === fps.rfp && (sp.rfp == null || sp.rfp === fps.fp)) {
+          __G.care.checkPeer(p.id, subsMeetId(), m.cs, m.sp).then((ok) => { if (ok) { try { updateTile(p.id); } catch (e) {} try { paintRosterSoon(); } catch (e) {} } }).catch(() => {});
         }
       } else if (m.k === 'mesh') {
         // Mesh control frames (mesh.js) ride the pair's DC like all control.
@@ -21911,7 +21917,7 @@
         const t = sgaReqTimer.get(sid); if (t) { clearTimeout(t); sgaReqTimer.delete(sid); }
       },
     };
-    if (window.GifOS) GifOS.meetStageData = stageData;
+    __G.meetStageData = stageData;
     yield 2480;
     function placeViewerHand() {
       try { (0, /*()*/__V.placeDockForWidth)(); } catch (e) {}
@@ -22181,7 +22187,7 @@
     const DLOG = __G.debugLog || null;
     let dlogStore = null, dlogRec = null;
     function dlogStoreGet() {
-      if (!dlogStore && DLOG) { try { dlogStore = DLOG.makeStore(DLOG.autoBackend({ indexedDB: window.indexedDB, GifOS: GifOS })); } catch (e) { dlogStore = null; } }
+      if (!dlogStore && DLOG) { try { dlogStore = DLOG.makeStore(DLOG.autoBackend({ indexedDB: window.indexedDB, GifOS: { debugDisk: __G.debugDisk } })); } catch (e) { dlogStore = null; } }
       return dlogStore;
     }
     function dlogRecStart() {
@@ -22691,8 +22697,8 @@
       if (!text) return;
       // The bot's own microphone is never written down, and neither is a line
       // that repeats something the bot just played. Another person's line stays.
-      if (window.GifOS && GifOS.meetHost && typeof GifOS.meetHost.suppressBotLine === 'function'
-          && GifOS.meetHost.suppressBotLine(!!myStatus.bot, text, forId, myId, botSpokenLines)) return;
+      if (__G.meetHost && typeof __G.meetHost.suppressBotLine === 'function'
+          && __G.meetHost.suppressBotLine(!!myStatus.bot, text, forId, myId, botSpokenLines)) return;
       const mine = !forId || forId === myId;
       const m = { id: uid('t'), byId: myId, by: myName(), at: at || Date.now(), text: text.slice(0, TR_TEXT_MAX), w: myId, src: 'mic', lang: trLangOf(lang || trLang()) };
       if (detected && m.lang) m.ld = 1;
@@ -22892,8 +22898,8 @@
     // or 'missing' while its script is not there).
     function ccLocalWhy() {
       if (ccLocalWhyV !== null) return ccLocalWhyV;
-      if (!(window.GifOS && GifOS.ondevice)) return 'missing';
-      ccLocalWhyV = GifOS.ondevice.unsupported(navigator);
+      if (!(__G.ondevice)) return 'missing';
+      ccLocalWhyV = __G.ondevice.unsupported(navigator);
       return ccLocalWhyV;
     }
     function ccLocalLang() { const v = lsGet(CC_LANG_KEY); return (v && v !== 'auto') ? v : (navigator.language || 'en-US'); }
@@ -22928,7 +22934,7 @@
       ccLocal.opens = (ccLocal.opens || 0) + 1;
       Object.assign(ccLocal, { lang: short, state: 'loading', err: '', loaded: 0, total: 0, cached: false, step: -1, progressAt: Date.now(), openAt: Date.now(), phase: 'start' });
       // Every step of the load (bytes arriving, the engine's compile / files / recognizer) is a sign of life: a clip waiting on this load is abandoned only when these stop, never by a clock.
-      const p = GifOS.ondevice.open(lang, { onProgress: (x) => { if (ccLocal.opening !== p) return; ccLocal.progressAt = Date.now(); ccLocal.phase = x.phase || ''; ccLocal.loaded = x.loaded; ccLocal.total = x.total; ccLocal.cached = !!x.cached; ccLocalSay(false); } });
+      const p = __G.ondevice.open(lang, { onProgress: (x) => { if (ccLocal.opening !== p) return; ccLocal.progressAt = Date.now(); ccLocal.phase = x.phase || ''; ccLocal.loaded = x.loaded; ccLocal.total = x.total; ccLocal.cached = !!x.cached; ccLocalSay(false); } });
       ccLocal.opening = p;
       p.then((eng) => {
         if (ccLocal.opening !== p) { try { eng.close(); } catch (x) {} return; }
@@ -23010,7 +23016,7 @@
     const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
     const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
     yield 2779;
-    const whisperReady = () => !!(window.GifOS && GifOS.providers && GifOS.providers.assigned('stt'));
+    const whisperReady = () => !!(__G.providers && __G.providers.assigned('stt'));
     yield 2792;
     function wspSource(id) { const m = meters.get(id); return (m && m.src) ? m.src : null; }
     yield 2826;
@@ -23749,7 +23755,7 @@
     // still read here for what people SEE (which plan the meeting is on) and for
     // the video service's vouches; it decides nothing about who may come in.
     let subsTurnedAway = false, subsTierKey = '', subsTier = null, subsTierExp = 0, subsGrants = null;   // subsTier: the room's verified right (undefined: being checked; null: none), never read by its name; subsGrants: its signed line items (display and the video service's vouches)
-    const subsOn = () => !!(window.GifOS && GifOS.sub && GifOS.rights && GifOS.rights.proofFor);
+    const subsOn = () => !!(__G.sub && __G.rights && __G.rights.proofFor);
     yield 3208;
     // The meeting a subscription ticket names: the room's relay session (a one-way hash of the room code), the same
     // room the relay's TURN vouches name, so the TURN Worker can check a paid ask's ticket against its vouches.
@@ -23779,7 +23785,7 @@
     }
     async function subsPublishRoomPlan() {
       if (!subsOn() || !av || !amAdmin) return;
-      let o = null; try { o = await GifOS.rights.proofFor('room', { room: subsMeetId(), xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
+      let o = null; try { o = await __G.rights.proofFor('room', { room: subsMeetId(), xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
       if (!o) return;
       const r = modTable['*'] = modTable['*'] || {};
       r.sublic = Object.assign(o, { by: myName(), byId: myId });
@@ -23793,7 +23799,7 @@
     // a newer meeting) takes the room's plan back out.
     function subsJoin() {
       if (!subsOn() || NO_RIGHT) return;
-      GifOS.rights.enter(subsMeetId(), {
+      __G.rights.enter(subsMeetId(), {
         // The room's name as this person sees it and how many are in it: kept in this browser's memory of the meetings its
         // plan powers, so a later "move your plan here?" can name this one (the payment service never learns names).
         name: () => LINK.room.replace(/\s+/g, ' ').trim() || null,
@@ -23819,7 +23825,7 @@
     // in flight) and show it. Called when a ticket or a pass arrives or renews.
     function subsRightRefresh() {
       if (!subsOn() || !av) { subsRightTk = null; subsRightSaid = ''; return; }
-      let go; try { go = GifOS.rights.proofFor('relay', { room: subsMeetId() }); } catch (e) { return; }
+      let go; try { go = __G.rights.proofFor('relay', { room: subsMeetId() }); } catch (e) { return; }
       go.then((tk) => {
         if (!tk || !tk.ticketJson || !tk.sig) return;
         subsRightTk = { ticketJson: tk.ticketJson, sig: tk.sig };
@@ -23860,7 +23866,7 @@
       if (first) subsRefused = { limit, at: Date.now(), n: 0, t: 0, tick: meshNode ? meshNode.tickMs() : 0 };
       if (DEBUG_ON) { try { clog('subs turned away at a full door limit=' + limit + (first ? '' : ' again, knock ' + subsRefused.n)); } catch (e) {} }
       subsStandAside();
-      if (first) { leftScreenUp = leftScreenFull = true; try { if (!GifOS.rights.door.full({ limit, onRight: subsKnockAgain })) { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } GifOS.rights.can('admitAtFullDoor').then((ok) => { if (ok && subsRefused === r) { clearInterval(r.w); subsKnockAgain(); } }, () => {}); }; r.w = setInterval(tick, __G.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. The embed has no screen of its own: its view reads leftDialogUp and paints its message, and this watch (showFull's own right check) knocks again the moment a pass is held (the knock itself presents the right, startMesh)
+      if (first) { leftScreenUp = leftScreenFull = true; try { if (!__G.rights.door.full({ limit, onRight: subsKnockAgain })) { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } __G.rights.can('admitAtFullDoor').then((ok) => { if (ok && subsRefused === r) { clearInterval(r.w); subsKnockAgain(); } }, () => {}); }; r.w = setInterval(tick, __G.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. The embed has no screen of its own: its view reads leftDialogUp and paints its message, and this watch (showFull's own right check) knocks again the moment a pass is held (the knock itself presents the right, startMesh)
       subsReknockArm();
       try { updateStatus(); } catch (e) {}
     }
@@ -23878,7 +23884,7 @@
       r.t = setTimeout(subsReknock, w);
       if (DEBUG_ON) { try { clog('subs next knock ' + r.n + ' in ' + Math.round(w / 1000) + 's'); } catch (e) {} }
       // still outside after three refused knocks (about four minutes): the reminder that the pass gets the person in now
-      try { GifOS.rights.door.waiting({ still: r.n > 3 }); } catch (e) {}
+      try { __G.rights.door.waiting({ still: r.n > 3 }); } catch (e) {}
     }
     function subsReknock() {
       const r = subsRefused; if (!r) return;
@@ -23908,14 +23914,14 @@
       subsRefused = null; subsTurnedAway = false; doorToldAt = 0;
       leaving = false; capClosed = false;   // seated: devices may be opened again, each one by a tap
       if (leftScreenFull) leftScreenUp = leftScreenFull = false;   // hideFull takes down a full door's screen (only that one)
-      try { GifOS.rights.door.hide(); } catch (e) {}
+      try { __G.rights.door.hide(); } catch (e) {}
       try { updateStatus(); } catch (e) {}
     }
     if (DEBUG_ON) window.__subsReknockForTest = () => (subsRefused ? { n: subsRefused.n, armed: !!subsRefused.t, aside: subsTurnedAway, sinceMs: Date.now() - subsRefused.at } : null);
     yield 3226;
     function subsStandAside() {
       leaving = true;   // the mesh re-arms and reconnects stand down
-      try { GifOS.rights.leave(); } catch (e) {}
+      try { __G.rights.leave(); } catch (e) {}
       try { stopLocalCapture(); } catch (e) {}
       const mn = meshNode; meshNode = null; meshBootGen++;
       try { if (mn) mn.leave(false); } catch (e) {}
@@ -23933,7 +23939,7 @@
       subsRefused = null; subsTurnedAway = false; doorToldAt = 0;
       leaving = false; capClosed = false;   // a new knock may open devices again (each one asked by a tap)
       if (leftScreenFull) leftScreenUp = leftScreenFull = false;   // hideFull takes down a full door's screen (only that one)
-      try { GifOS.rights.door.hide(); } catch (e) {}
+      try { __G.rights.door.hide(); } catch (e) {}
       try { startMesh(); } catch (e) {}
       try { updateStatus(); } catch (e) {}
     }
@@ -23950,7 +23956,7 @@
       if (postToChat && peers.size > 0) await postMoveNotice(newLink);
       location.replace(MEET_PATH + '#' + LINKS.hash({ room: chosen, v: V }));
       doorLeft = 'admin-room';   // this seat leaves the room it was in
-      GifOS.host.reload('admin-room'); // load the new admin room fresh — I arrive as its admin
+      __G.host.reload('admin-room'); // load the new admin room fresh — I arrive as its admin
     }
 
     // The viewer link only. A password, if the room has one, stays out of the
@@ -24048,7 +24054,7 @@
     }
     window.addEventListener('pagehide', pageHideLeaves);
     // bfcache resume after a pagehide: we already gave up our seat — rejoin fresh.
-    window.addEventListener('pageshow', (e) => { if (e.persisted && leftMesh) GifOS.host.reload('bfcache'); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && leftMesh) __G.host.reload('bfcache'); });
     // THE LEAVE BUTTON (2026-10-02). A meeting had no way out but the tab's
     // close box; "how do I sign off?" went round the room. Leaving is the same
     // instant goodbye an unload sends, done on purpose: share and captions
@@ -24210,9 +24216,9 @@
       try { stageLeaving = true; sessionStorage.removeItem(STAGE_RELOAD_KEY); } catch (e) {} // and off the stage
       if (!bcSeeding && bcSeedOnLeave()) return endServiceKeepSeat();
       leftBehind = Math.max(0, headCount() - 1);
-      try { if (window.GifOS && GifOS.rights && GifOS.rights.leave) GifOS.rights.leave(); } catch (e) {}   // this meeting stops renewing its meeting right
-      try { if (typeof GifOS !== 'undefined' && GifOS.bodycam && GifOS.bodycam.__core === bodycamCore) { GifOS.bodycam.__core = null; GifOS.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
-      try { if (GifOS.tvAir && GifOS.tvAir.__core === tvAirCore) { GifOS.tvAir.__core = null; GifOS.tvAir.detach(); } } catch (e) {}   // a listed room goes off air with the meeting
+      try { if (__G.rights && __G.rights.leave) __G.rights.leave(); } catch (e) {}   // this meeting stops renewing its meeting right
+      try { if (__G.bodycam && __G.bodycam.__core === bodycamCore) { __G.bodycam.__core = null; __G.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
+      try { if (__G.tvAir && __G.tvAir.__core === tvAirCore) { __G.tvAir.__core = null; __G.tvAir.detach(); } } catch (e) {}   // a listed room goes off air with the meeting
       const flushing = stopLocalCapture();
       sendMeshLeave();
       try { if (typeof stopRoomClocks === 'function') stopRoomClocks(); } catch (e) {}
@@ -24267,7 +24273,7 @@
         senders: senders,
         tracks: tracks,
       };
-      leaveSnap = (typeof GifOS !== 'undefined' && GifOS.meetLeave && GifOS.meetLeave.holdOutgoing) ? GifOS.meetLeave.holdOutgoing(ctx) : null;
+      leaveSnap = (__G.meetLeave && __G.meetLeave.holdOutgoing) ? __G.meetLeave.holdOutgoing(ctx) : null;
       outgoingHeld = true;
       leaveAsking = true;
       if (!leaving) { leaving = true; leavingForAsk = true; }
@@ -24284,7 +24290,7 @@
       leaveAsking = false;
       let back = { mic: false, cam: false, screen: false, dropped: [] };
       try {
-        if (snap && typeof GifOS !== 'undefined' && GifOS.meetLeave && GifOS.meetLeave.releaseOutgoing) back = GifOS.meetLeave.releaseOutgoing(null, snap) || back;
+        if (snap && __G.meetLeave && __G.meetLeave.releaseOutgoing) back = __G.meetLeave.releaseOutgoing(null, snap) || back;
       } catch (e) {}
       if (leavingForAsk) { leaving = false; leavingForAsk = false; }
       const micTr = localStream && localStream.getAudioTracks()[0];
@@ -24417,12 +24423,12 @@
     // reconcile once, with MY fresh ad in play, the moment it settles.
     let appBooting = false;
     async function runApp(fileId, name) {
-      if (!window.GifOS || !GifOS.runtime || !__G.store) return;
+      if (!__G.runtime || !__G.store) return;
       if (!canIRunApp()) { setStatus(uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
-      if (GifOS.lock) {
+      if (__G.lock) {
         const all = await __G.store.allItems();
-        const it = GifOS.lock.itemOfFile(all, fileId);
-        if (GifOS.lock.isLockedItem(it)) {
+        const it = __G.lock.itemOfFile(all, fileId);
+        if (__G.lock.isLockedItem(it)) {
           setStatus(uiText('stThisAppIsPasskeyLocked2', 'This app is passkey-locked. Other people in the meeting cannot unlock it, so it cannot be shared live.'));
           return;
         }
@@ -24517,7 +24523,7 @@
         // runtime has the client adapter, render the app LOCALLY from the data
         // stream — actions ride back up the same lane as 'act' frames. The
         // relay session below is the transport until the runtime adapter lands.
-        if (app.mesh && GifOS.runtime.bootClientBus) {
+        if (app.mesh && __G.runtime.bootClientBus) {
           const sidNow = app.s;
           (0, /*()*/__V.appRuntimeClient)({
             s: app.s,
@@ -24959,8 +24965,8 @@
     async function importGif(bytes, rawName) {
       const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       if (!(buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46)) return { error: 'That isn’t a GIF file.' };
-      let archive = null; try { archive = await GifOS.gif.decode(buf); } catch (e) {}
-      const m = archive ? (GifOS.gif.readManifest(archive) || {}) : {};
+      let archive = null; try { archive = await __G.gif.decode(buf); } catch (e) {}
+      const m = archive ? (__G.gif.readManifest(archive) || {}) : {};
       if (!(archive && (m.appId || m.entry))) return { error: 'That GIF isn’t a runnable app — it has no app inside it.' };
       const name = (rawName || m.name || m.appId || 'App').replace(/\.gif$/i, '');
       const fileId = __G.store.uid('file');
@@ -25001,7 +25007,7 @@
       if (d.from === 'sample') {
         try { await (0, /*()*/__V.loadScriptOnce)('js/gifos-icons.js'); } catch (e) {}   // its tile art; a plain tile without it
         await (0, /*()*/__V.loadScriptOnce)('js/sample-apps.js');
-        const seed = await GifOS.samples.build({ only: [d.appId] });
+        const seed = await __G.samples.build({ only: [d.appId] });
         const all = [].concat(seed.loose || []);
         const walk = (g) => { for (const a of g.apps || []) all.push(a); for (const s2 of g.sub || []) walk(s2); };
         for (const g of seed.folders || []) walk(g);
@@ -25098,8 +25104,8 @@
     }
     // Session frame (#mb=1): the parent meet-host drives this document.
     // Ordinary meetings never take this branch.
-    if (params.get('mb') === '1' && window.GifOS && GifOS.meetSession) {
-      window.__gifosMeetEmit = (ev) => { try { GifOS.meetSession.emit(ev); } catch (e) {} };
+    if (params.get('mb') === '1' && __G.meetSession) {
+      window.__gifosMeetEmit = (ev) => { try { __G.meetSession.emit(ev); } catch (e) {} };
       let meetJoined = false;
       const peopleSig = { last: '' };
       // The bot speaks with audio the app already made. This page only plays
@@ -25200,7 +25206,7 @@
         return { thinking: true };
       }
       let spkRec = null, spkDone = null;   // a recording bot's per-speaker clips (GifOS.speakerRec)
-      GifOS.meetSession.install({
+      __G.meetSession.install({
         join(msg) {
           if (meetJoined) return Promise.reject(new Error('This session is already in a meeting.'));
           const parsed = parseMeetInput((msg && (msg.link || msg.room)) || '');
@@ -25295,10 +25301,10 @@
             spkDone = r;
             return r.stop().then(() => ({ on: false, held: r.held() }));
           }
-          if (!(window.GifOS && GifOS.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
+          if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
           window.__gifosRecBot = true;
           if (!spkRec) {
-            spkRec = GifOS.speakerRec.start(() => {
+            spkRec = __G.speakerRec.start(() => {
               const out = [];
               for (const [pid, p] of peers) {
                 const m = meters.get(pid);
@@ -25317,9 +25323,9 @@
           return r.take().then((clips) => ({ clips, held: r.held() }));
         },
         shots() {
-          const S = GifOS.shareShots;
-          const list = (S && typeof S.list === 'function') ? S.list() : [];
-          return Promise.all(list.map((x) => (x.blob ? x.blob.arrayBuffer() : Promise.resolve(null)).then((b) => ({ at: x.at, name: x.name || '', w: x.w || 0, h: x.h || 0, mime: (x.blob && x.blob.type) || 'image/jpeg', bytes: b }))))
+          const list = sessionViewOps && sessionViewOps.shots ? sessionViewOps.shots() : null;   // the surface's screenshots (js/core/view/shareshots.js), or null without them
+          const S = !!list;
+          return Promise.all((list || []).map((x) => (x.blob ? x.blob.arrayBuffer() : Promise.resolve(null)).then((b) => ({ at: x.at, name: x.name || '', w: x.w || 0, h: x.h || 0, mime: (x.blob && x.blob.type) || 'image/jpeg', bytes: b }))))
             .then((shots) => ({ shots: shots.filter((x) => x.bytes), shareShots: !!S }));
         },
         getRecording() {
@@ -25551,8 +25557,8 @@
     const agentFail = (s) => ({ ok: false, error: String(s) });
     // The parks the bot view asks for (sendVisPark): every row mate's camera except the ones an agent watches.
     function botParks(pid, recording) {
-      if (!botViewOn || !(window.GifOS && GifOS.meetAgent)) return false;
-      return GifOS.meetAgent.wantsPark(pid, { botView: true, recording: !!recording, cell: meshCoord(), watching: agentCore ? agentCore.watching() : new Set() });
+      if (!botViewOn || !(__G.meetAgent)) return false;
+      return __G.meetAgent.wantsPark(pid, { botView: true, recording: !!recording, cell: meshCoord(), watching: agentCore ? agentCore.watching() : new Set() });
     }
     function botHidden(pid) { return !!hideBotsOn && !!pid && !!(statusOf.get(pid) || {}).bot; }
     function aiNotesSetting() {
@@ -25595,7 +25601,9 @@
     }
     function agentAudioTracks(who) {
       const out = [];
-      const add = (st) => { const t = st && st.getAudioTracks && st.getAudioTracks()[0]; if (t && t.readyState === 'live' && out.indexOf(t) < 0) { out.push(t); return true; } return false; };
+      // Each stream's sound is the track the page's own ear plays (stageEarLiveTrack: not ended, unmuted first). A copy
+      // that came back on a new line can hold its old track before the new one, and WebKit and Firefox keep an ended one.
+      const add = (st) => { const t = st && (0, /*()*/__M.stageEarLiveTrack)(st); if (t && t.readyState === 'live' && out.indexOf(t) < 0) { out.push(t); return true; } return false; };
       const mates = rowMates(), stg = stageIds();
       if (who !== 'room') { const p = peers.get(who); if (p && mates.includes(who) && !stg.includes(who)) add(p.relayed ? (relayVia.get(who) || {}).stream : p.stream); return out; }
       for (const pid of mates) { const p = peers.get(pid); if (p && !stg.includes(pid) && !isHeld(pid)) add(p.relayed ? (relayVia.get(pid) || {}).stream : p.stream); }
@@ -25616,7 +25624,7 @@
       let agenda = null;
       try {
         if (CT && CT.ag && CT.ag.items.length) {
-          const c = GifOS.meetAgenda.clock(CT.ag, CT.agStart, Date.now());
+          const c = __G.meetAgenda.clock(CT.ag, CT.agStart, Date.now());
           agenda = { items: CT.ag.items.map((i) => ({ text: i.t, min: i.min })), current: CT.ag.cur, leftMs: c ? c.left : null, canEdit: ctCanEditAgenda() };
         }
       } catch (e) { agenda = null; }
@@ -25776,7 +25784,7 @@
       return stageIds().includes(myId) ? agentOk({ onStage: true }) : agentOk({ onStage: false, asked: true });
     }
     async function agentAgendaSet(items) {
-      const MA = GifOS.meetAgenda;
+      const MA = __G.meetAgenda;
       if (!Array.isArray(items)) return agentFail('Give the agenda as a list of { text, min }.');
       if (!ctCanEditAgenda()) return agentFail('Only the agenda’s owner or the host can change it here.');
       let a = CT && CT.ag && CT.ag.items.length ? MA.clear(CT.ag, myId) : MA.empty(myId);
@@ -25842,7 +25850,7 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const until = async (test, ms) => { const end = Date.now() + ms; for (;;) { let v = false; try { v = await test(); } catch (e) { v = false; } if (v || Date.now() >= end) return !!v; await sleep(200); } };
         const seated = () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); };
-        const M = GifOS.rights && GifOS.rights.proofFor ? GifOS.rights : null;   // the Rights layer (permissions only)
+        const M = __G.rights && __G.rights.proofFor ? __G.rights : null;   // the Rights layer (permissions only)
         const appState = () => ({ running: !!appKey, name: appKey && myStatus.app ? String(myStatus.app.name || '') : '', started_by_bot: appMode === 'host', bot_may_run_apps: !!canIRunApp() });
         const stageState = () => {
           const ids = stageIds();
@@ -25863,7 +25871,7 @@
           switch (op) {
             case 'agenda.get': return yes({ supported: true, agenda: agendaNow() });
             case 'agenda.add': {
-              const MA = GifOS.meetAgenda;
+              const MA = __G.meetAgenda;
               const now = CT && CT.ag;
               if (now && now.items.length && !a.append) return no('This meeting already has an agenda (' + now.items.length + ' items). Pass append:true to add to it.');
               if (!ctCanEditAgenda()) return no(why('GifOS did not take the agenda. In a private meeting only the host may change the agenda: sign the bot in with sign_in_as_host.'));
@@ -25881,7 +25889,7 @@
             case 'agenda.next': {
               if (!(CT && CT.ag && CT.ag.items.length)) return no('This meeting has no agenda yet. Use set_agenda first.');
               if (!ctCanEditAgenda()) return no(why('GifOS did not move the agenda on. Only the person who shared it (or the host) may.'));
-              if (!(await ctAgendaPublish(GifOS.meetAgenda.next(CT.ag, myId), 'agent-room-next'))) return no('There is no next item.');
+              if (!(await ctAgendaPublish(__G.meetAgenda.next(CT.ag, myId), 'agent-room-next'))) return no('There is no next item.');
               return yes({ agenda: agendaNow() });
             }
             case 'app.list': return yes(Object.assign({ apps: await apps() }, appState()));
@@ -25938,7 +25946,7 @@
             }
             case 'guard.state': {
               const rt = M ? M.in(subsMeetId()) : null;
-              const rights = typeof GifOS.rights === 'function' ? await GifOS.rights().catch(() => null) : null;
+              const rights = typeof __G.rights === 'function' ? await __G.rights().catch(() => null) : null;
               const capIsOn = capOn();
               const hands = new Map();
               for (const h of handQueue()) if (h && h.i != null) hands.set(String(h.i), typeof h.t === 'number' && h.t > 0 ? h.t : null);
@@ -26040,7 +26048,7 @@
           if (['get', 'getAll', 'put', 'delete'].indexOf(op) < 0) return agentFail('An app data request is get, getAll, put or delete.');
           return Promise.resolve(appClientCtl.db.op(op, String(collection || ''), key, value)).then((r) => agentOk({ result: r }), (e) => agentFail(String((e && e.message) || e)));
         },
-        agendaNext: () => { if (!ctCanEditAgenda()) return agentFail('Only the agenda’s owner or the host can move it here.'); return Promise.resolve(ctAgendaPublish(GifOS.meetAgenda.next(CT && CT.ag, myId), 'agent-next')).then((r) => r ? agentOk() : agentFail('There is no next item.')); },
+        agendaNext: () => { if (!ctCanEditAgenda()) return agentFail('Only the agenda’s owner or the host can move it here.'); return Promise.resolve(ctAgendaPublish(__G.meetAgenda.next(CT && CT.ag, myId), 'agent-next')).then((r) => r ? agentOk() : agentFail('There is no next item.')); },
         agendaSet: agentAgendaSet, profile: agentProfile,
         leave: () => { try { leaveMeeting(); } catch (e) {} return agentOk(); },
         renderBotView: (st) => {
@@ -26053,8 +26061,8 @@
     }
     function agentStart() {
       if (EMBED) return; // no agent API in someone else's page
-      if (!agentCore && window.GifOS && GifOS.meetAgent && __G.timings) {
-        agentCore = GifOS.meetAgent.make(agentHost());
+      if (!agentCore && __G.meetAgent && __G.timings) {
+        agentCore = __G.meetAgent.make(agentHost());
         try { (0, /*()*/__V.bridgeAgentToPage)(agentCore); } catch (e) {}
       }
       if (!agentCore) {
@@ -26068,11 +26076,11 @@
     }
     // ---- MY ROOM (js/meet-myroom.js): cards and rings in a hosted room. The part decides; this is its host. -----------
     function myRoomStart() {
-      if (myRoomPart || EMBED || !av || !room || !(window.GifOS && GifOS.meetMyRoom) || ROOM.kind === 'app') return myRoomPart;
+      if (myRoomPart || EMBED || !av || !room || !(__G.meetMyRoom) || ROOM.kind === 'app') return myRoomPart;
       const openPeer = (id) => { const q = peers.get(id); return q && q.dc && q.dc.readyState === 'open' ? q : null; };
       const hostIds = () => (hasAdminRoom() ? adminsNow().filter((id) => id !== myId) : []);
       const quiet = (st) => !st || (st.muted !== false && st.camOff !== false);
-      myRoomPart = GifOS.meetMyRoom.make({
+      myRoomPart = __G.meetMyRoom.make({
         room: () => room, v: () => av, myId: () => myId, myName: () => myName(), now: () => Date.now(),
         owner: () => !!(av && amAdmin && admKeys),
         send: (id, frame) => { const q = openPeer(id); if (q) dcSend(q, Object.assign({ k: 'mr' }, frame)); },
@@ -26094,7 +26102,7 @@
         reachIds: () => Array.from(peers.keys()).filter((id) => id !== myId && !!openPeer(id)),
         people: () => rosterIds.filter((id) => id !== myId).map((id) => ({ id, name: String(rosterNames[id] || (peers.get(id) || {}).name || '') })),
       });
-      GifOS.meetMyRoom.live = myRoomPart;   // the view's My Room part paints from it
+      __G.meetMyRoom.live = myRoomPart;   // the view's My Room part paints from it
       if (MR_LINK_CARD) myRoomPart.takeLinkCard(MR_LINK_CARD).catch(() => null);
       setInterval(() => { try { myRoomPart.tick(); } catch (e) {} }, __G.timings.MYROOM_TICK_MS);
       return myRoomPart;
@@ -26903,7 +26911,7 @@
       })),
       clearStateForTest: () => clearNoPwState(),   // CLEARSTAGE rooms: the core's clear mode and this viewer's tap
       careCamForTest: () => careCam.state(), careCamAct: (w) => careCam.act(w),
-      xvForTest: () => ({ on: xvOn(), req: xvRequired(), out: xvOutOn(), in: xvInOn(), inReq: xvInReq(), leaves: xvInLeaves(), screen: xvScreen(), loaded: !!(window.GifOS && GifOS.explicit && GifOS.explicit.video && GifOS.explicit.video.loaded && GifOS.explicit.video.loaded()), cant: xvCant, sdBig: xvSdBig, lv: (() => { try { return { me: blurLevelFor('me'), stg: blurLevelFor('me', false, false, 'stg'), stadium: blurLevelFor('stadium'), stage: blurLevelFor('stage') }; } catch (e) { return null; } })(), seen: Array.from(xvSeen.keys()), held: { me: xvHeld('me'), stg: xvHeld('me', 'stg') }, inOff: xvInOff, inStored: xvInStored, standing: xvStanding, permit: xvInPermit, hostOff: xvHostOff(), mine: xvOffMine, field: modStarOn('xblk', true), plan: (() => { const o = (modTable['*'] || {}).sublic; let t = null; try { t = subsRoomTier(); } catch (e) {} return { order: !!o, xoff: !!(o && o.xoff), by: o && o.byId ? String(o.byId).slice(0, 8) : null, tier: t === undefined ? 'checking' : !!t, tierXoff: !!(t && t.xoff), item: !!(t && t.grants && t.grants.explicitBlockOff) }; })(), trip: Array.from(xvTrip), loop: typeof __M.xvState === 'function' ? (0, /*()*/__M.xvState)() : null }),   // the explicit-content blocker: where it is on, its trips, its loop
+      xvForTest: () => ({ on: xvOn(), req: xvRequired(), out: xvOutOn(), in: xvInOn(), inReq: xvInReq(), leaves: xvInLeaves(), screen: xvScreen(), loaded: !!(__G.explicit && __G.explicit.video && __G.explicit.video.loaded && __G.explicit.video.loaded()), cant: xvCant, sdBig: xvSdBig, lv: (() => { try { return { me: blurLevelFor('me'), stg: blurLevelFor('me', false, false, 'stg'), stadium: blurLevelFor('stadium'), stage: blurLevelFor('stage') }; } catch (e) { return null; } })(), seen: Array.from(xvSeen.keys()), held: { me: xvHeld('me'), stg: xvHeld('me', 'stg') }, inOff: xvInOff, inStored: xvInStored, standing: xvStanding, permit: xvInPermit, hostOff: xvHostOff(), mine: xvOffMine, field: modStarOn('xblk', true), plan: (() => { const o = (modTable['*'] || {}).sublic; let t = null; try { t = subsRoomTier(); } catch (e) {} return { order: !!o, xoff: !!(o && o.xoff), by: o && o.byId ? String(o.byId).slice(0, 8) : null, tier: t === undefined ? 'checking' : !!t, tierXoff: !!(t && t.xoff), item: !!(t && t.grants && t.grants.explicitBlockOff) }; })(), trip: Array.from(xvTrip), loop: typeof __M.xvState === 'function' ? (0, /*()*/__M.xvState)() : null }),   // the explicit-content blocker: where it is on, its trips, its loop
       stageForTest: (on) => { if (!!on === !!myStatus.stg) return stageIds().includes(myId); if (on && (!canStage(myId) || stageIds().length >= SCALE.C)) return false; setStage(!!on); return true; },
       // The exact call the strip compositor makes when it packs a seat's cell.
       // Asserted directly because the alternative — reading pixels out of a
@@ -28098,9 +28106,9 @@
       return corePayKeyP;
     }
     function roomTierVia(o, meet) {
-      if (window.GifOS && GifOS.rights && GifOS.rights.verify) return GifOS.rights.verify(o, meet);
+      if (__G.rights && __G.rights.verify) return __G.rights.verify(o, meet);
       const b64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
-      return GifOS.sub.roomTierOf(o, meet, async (sig, msg) => __G.ed.verify(await corePayKey(), sig, msg), async (pub, sig, msg) => __G.ed.verify(b64(pub), sig, msg), Date.now() / 1000).catch(() => null);
+      return __G.sub.roomTierOf(o, meet, async (sig, msg) => __G.ed.verify(await corePayKey(), sig, msg), async (pub, sig, msg) => __G.ed.verify(b64(pub), sig, msg), Date.now() / 1000).catch(() => null);
     }
     // CLEAR VIDEO WITHOUT A PASSWORD (Nathan 2026-11-24). clearNoPwMode(): 'all' when this hosted room has no password,
     // its host is here, and the host's VERIFIED plan (subsRoomTier: pay-signed ticket for this meeting, proven in the
@@ -28116,19 +28124,19 @@
     // No link dependence: whichever host grant the relay said and that holds the item (a hosted room's ACL push, or the
     // capture's flags for the key that holds the capture now); a flagless one never hides the other.
     function hostStageAcl() {
-      if (!GifOS.sub) return null;   // a page without the subscription library (Meeting Bot's run page) reads no host right: blurred
+      if (!__G.sub) return null;   // a page without the subscription library (Meeting Bot's run page) reads no host right: blurred
       const cap = capOn() && capAcl && capAcl.ck === capKey ? capAcl.acl : null;
-      if (GifOS.sub.aclHas(roomAcl, 'clearStageInAdminRoom')) return roomAcl;
-      if (GifOS.sub.aclHas(cap, 'clearStageInAdminRoom')) return cap;
+      if (__G.sub.aclHas(roomAcl, 'clearStageInAdminRoom')) return roomAcl;
+      if (__G.sub.aclHas(cap, 'clearStageInAdminRoom')) return cap;
       return null;
     }
     function clearNoPwMode() {
-      if (roomPw || !GifOS.sub) return '';
+      if (roomPw || !__G.sub) return '';
       if (av && adminPresent()) {
         let t = null; try { t = subsRoomTier(); } catch (e) { t = null; }
-        if (GifOS.sub.clearNoPwRight(t, Date.now() / 1000)) return 'all';
+        if (__G.sub.clearNoPwRight(t, Date.now() / 1000)) return 'all';
       }
-      return GifOS.sub.aclHas(hostStageAcl(), 'clearStageInAdminRoom') ? 'stage' : '';
+      return __G.sub.aclHas(hostStageAcl(), 'clearStageInAdminRoom') ? 'stage' : '';
     }
     function clearNoPwTick() {
       try { if (av) subsRoomTier(); } catch (e) {}
@@ -28145,11 +28153,11 @@
     // THE AGE-GATE HOOK, before any unblur: empty and OFF (no age check is built). A jurisdiction's age assurance
     // replaces GifOS.ageGate: required(ctx) -> true when a check must run; check(ctx) -> Promise<true> when it passed.
     // It fails closed: a throw, a rejection, an answer other than true, or no answer within AGE_GATE_MS keeps the blur.
-    if (window.GifOS && !GifOS.ageGate) GifOS.ageGate = { required: () => false, check: async () => false };
+    if (!__G.ageGate) __G.ageGate = { required: () => false, check: async () => false };
     const AGE_GATE_MS = __G.timings.AGE_GATE_MS;
     async function ageGateOk(ctx) {
       try {
-        const g = GifOS.ageGate;
+        const g = __G.ageGate;
         if (!g || typeof g.required !== 'function') return false;
         if (g.required(ctx) === false) return true;
         const r = await Promise.race([Promise.resolve().then(() => g.check(ctx)), new Promise((res) => setTimeout(() => res(false), AGE_GATE_MS))]);
@@ -28262,20 +28270,20 @@
     // its holder's signed off word, still current. The holder's page re-signs it at every renewal; when they leave or their
     // plan lapses it runs out within the ticket's life and the check comes back on.
     function xvHostOff() {
-      if (modStarOn('xblk', true) || !hasAdminRoom() || !roomPw || !av || !(GifOS.sub && typeof GifOS.sub.xblkOffRight === 'function')) return false;
+      if (modStarOn('xblk', true) || !hasAdminRoom() || !roomPw || !av || !(__G.sub && typeof __G.sub.xblkOffRight === 'function')) return false;
       let t = null; try { t = subsRoomTier(); } catch (e) { t = null; }
-      return GifOS.sub.xblkOffRight(t, Date.now() / 1000);
+      return __G.sub.xblkOffRight(t, Date.now() / 1000);
     }
     function xvOutOn() {
       if (rcHop()) return false;   // REMOTE CONTROL: the session hop between my own proven devices (rcHop)
-      const E = (typeof GifOS !== 'undefined') && GifOS.explicit;
+      const E = __G.explicit;
       const room = { open: !hasAdminRoom(), password: !!roomPw, listed: false, hostBlock: !xvHostOff() };
       if (!E || typeof E.blockOn !== 'function') return room.open || !room.password || room.hostBlock;   // no check library: the same rule (blockOn), so a missing check is a can't, never an off
       return E.blockOn(room);
     }
     // THE VIEWER'S OWN SWITCH: '0' saved = this person turned their incoming check off (any other value, or none: on).
     function xvInOn() {
-      const E = (typeof GifOS !== 'undefined') && GifOS.explicit;
+      const E = __G.explicit;
       if (!E || typeof E.receiveOn !== 'function') return !(xvInOff && xvInPermit);   // no check library: the same rule (receiveOn)
       return E.receiveOn({ off: xvInOff, permitted: xvInPermit });
     }
@@ -28329,7 +28337,7 @@
     // switch does). Read through GifOS.rights only; a lapsed or revoked credential takes the permission and the instruction
     // away together, so the check comes back by itself (xvInOn reads xvInPermit too).
     function xvPermitRefresh() {
-      const S = window.GifOS && GifOS.rights;
+      const S = __G.rights;
       if (!S || !S.proofFor) { xvInPermit = false; return Promise.resolve(false); }
       if (xvPermitAsk) return xvPermitAsk;
       xvPermitAsk = Promise.all([S.can('explicitBlockOff').catch(() => false), S.can('explicitOffStanding').catch(() => false)]).then(([v, st]) => {
@@ -28709,16 +28717,16 @@
           phone: () => !!IS_MOBILE,
           // THE ALARM. Ring: the Doorbell, pressed for every handle this camera holds for its tier (js/meet-bell.js).
           ring: (tier, al) => {
-            if (!(GifOS.bell && typeof GifOS.bell.pressAll === 'function')) { if (clog) clog('camwatch ring: no Doorbell on this page (tier ' + tier + ')'); return 'no bell'; }
+            if (!(__G.bell && typeof __G.bell.pressAll === 'function')) { if (clog) clog('camwatch ring: no Doorbell on this page (tier ' + tier + ')'); return 'no bell'; }
             const note = { n: displayName(myId) || '', a: al ? al.k : '', id: al ? al.id : 0 };
             if (al && al.by) note.by = al.by;
-            return GifOS.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + (al ? al.r | 0 : 0), tier);
+            return __G.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + (al ? al.r | 0 : 0), tier);
           },
           // The care audit writes only on a care device (careAudit.alarm); the debug trace has every event either way.
-          audit: (kind, f) => { try { if (GifOS.careAudit && typeof GifOS.careAudit.alarm === 'function') GifOS.careAudit.alarm(kind, f); } catch (e) {} if (clog) clog('camwatch audit ' + kind + ' ' + JSON.stringify(f || {})); },
+          audit: (kind, f) => { try { if (__G.careAudit && typeof __G.careAudit.alarm === 'function') __G.careAudit.alarm(kind, f); } catch (e) {} if (clog) clog('camwatch audit ' + kind + ' ' + JSON.stringify(f || {})); },
           onTick: () => { if (bell) { try { bell.tick(); } catch (e) {} } },
-          rights: () => (GifOS.rights && typeof GifOS.rights.value === 'function' ? GifOS.rights : null),
-          ask: (al) => { try { if (GifOS.alarmView && typeof GifOS.alarmView.show === 'function') GifOS.alarmView.show(al, (v) => (window.gifosWatch ? window.gifosWatch.answer(v) : null)); } catch (e) {} },
+          rights: () => (__G.rights && typeof __G.rights.value === 'function' ? __G.rights : null),
+          ask: (al) => { alarmAsk = al; changed('alarm'); },   // the view shows it (js/core/view/alarm.js); the answer comes back as act.alarmAnswer
           keep: (v) => {
             if (v === undefined) { try { const x = JSON.parse(lsGet(ALARM_KEY) || 'null'); return x && typeof x === 'object' ? x : null; } catch (e) { return null; } }
             try { if (v) lsSet(ALARM_KEY, JSON.stringify(v)); else localStorage.removeItem(ALARM_KEY); } catch (e) {}
@@ -28728,10 +28736,10 @@
           mayAck: (pid, rule) => {
             const p = peers.get(pid);
             if (!(p && p.dc && p.dc.__authBy === p.id)) return false;
-            if (rule === 'care') return !!(GifOS.care && GifOS.care.peerStaff && GifOS.care.peerStaff(pid));
+            if (rule === 'care') return !!(__G.care && __G.care.peerStaff && __G.care.peerStaff(pid));
             return true;
           },
-          nameOf: (pid) => { const st = GifOS.care && GifOS.care.peerStaff ? GifOS.care.peerStaff(pid) : null; return (st && st.staffName) || displayName(pid) || ''; },
+          nameOf: (pid) => { const st = __G.care && __G.care.peerStaff ? __G.care.peerStaff(pid) : null; return (st && st.staffName) || displayName(pid) || ''; },
           myBlur: () => { const c = mainVideoChoice(); return c.src === 'own-cam' ? (c.blur | 0) : -1; },   // a still wears what my video wears
           recording: () => !!(__M.recRec && __M.recRec.state !== 'inactive'),
           record: (on) => {
@@ -28766,11 +28774,11 @@
       // still's slow pace; a camera or watching seat ticks it with its own looks.
       let bellT = null;
       function startBell() {
-        if (bell || !(GifOS.bell && typeof GifOS.bell.part === 'function')) return;
+        if (bell || !(__G.bell && typeof __G.bell.part === 'function')) return;
         try {
-          bell = GifOS.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: () => displayName(myId) || '',
+          bell = __G.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: () => displayName(myId) || '',
             send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
-            seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: GifOS.care && GifOS.care.peerStaff ? GifOS.care.peerStaff(r.id) : null })); } });
+            seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: __G.care && __G.care.peerStaff ? __G.care.peerStaff(r.id) : null })); } });
         } catch (e) { bell = null; }
         if (bell && !(isCamera() || watch)) bellT = setInterval(() => { try { bell.tick(); } catch (e) {} }, __G.timings.CAM_THUMB_MS);
       }
@@ -28778,11 +28786,11 @@
         startBell();
         if (part || !(isCamera() || watch)) return part;
         if (bellT) { clearInterval(bellT); bellT = null; }   // the camera watch's own tick keeps the enrolment from now on
-        if (!(window.GifOS && GifOS.camWatch && __G.timings)) {
+        if (!(__G.camWatch && __G.timings)) {
           if (!wait) wait = setTimeout(() => { wait = null; start(); }, __G.timings.AGENT_TICK_MS);   // a deferred module still arriving: look again (as the agent does)
           return null;
         }
-        part = GifOS.camWatch.make(host());
+        part = __G.camWatch.make(host());
         window.gifosWatch = part.api;
         part.start();
         return part;
@@ -28796,7 +28804,9 @@
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
         onBell: (p, m) => { if (!bell) startBell(); if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };
-    })();
+    })(),
+      // the alarm the camera watch last asked about (model.care.alarm: the view shows it) and the person's answer (act.alarmAnswer)
+      alarmAsk = null, alarmAnswer = (v) => (window.gifosWatch ? window.gifosWatch.answer(v) : null);
     yield 3551;
     // A QUIET SENDER, SEATED AGAIN: one path for every media plane (browser, Node), the recovery side of reconcileMain.
     // A glare rollback can leave a main sender negotiated sendrecv, its track still attached, and emitting nothing; a
@@ -28862,7 +28872,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2031, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"battNow":0,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stadFaceIdAt":1,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"comfyStadMeta":1,"comfyStadRoster":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"capTrust":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"i18n":0,"link":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetMeters":0,"meetPower":0,"meetProgress":0,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"net":0,"noAppStore":0,"remoteCtl":0,"sign":0,"store":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2029, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CC_ON_PHONE":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcKeepUserStop":0,"bcLastService":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"ccShow":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modTable":0,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosBeyondAt":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbCap":0,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rbTracks":1,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcDirty":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"room":0,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenSteppedUp":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trDrops":0,"trEchoHeld":1,"trEnOn":0,"trEnOnlyEnglish":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"recRec":0,"applyCcAll":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recStarting":0,"recDraw":0,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"ccEngine":1,"phoneCaptions":1,"WSP_WEAK":0,"wspPaused":0,"wspCaps":0,"whisperSupported":1,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recMode":0,"recMatchMix":0,"recQuality":0,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"CC_EARS_KEY":0,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"rbCanvas":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

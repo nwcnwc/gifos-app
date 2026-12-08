@@ -150,9 +150,10 @@
         if (moving) { if (!a.mvAt) a.mvAt = now; if (!a.mv && now - a.mvAt >= T.CAM_CLEAR_MS) { a.mv = 1; out.push({ do: 'beat' }, { do: 'save' }); } }
         else a.mvAt = 0;
         if (!a.mv && now >= a.nextAt && (a.r | 0) < T.CAM_RINGS_MAX) { ringRound(now, out); out.push({ do: 'save' }); }
-      } else if (a.s === 'ack' && a.ackRingAt && now >= a.ackRingAt) {
-        a.ackRingAt = 0; out.push({ do: 'ring', tier: 0, ack: 1 }, { do: 'save' });
-      } else if ((a.s === 'ok' || a.s === 'ack') && now >= (a.endAt || 0)) {
+      }
+      // The quiet ring after an acknowledgement is its own step: a look due for it and for the word's end does both.
+      if (a.s === 'ack' && a.ackRingAt && now >= a.ackRingAt) { a.ackRingAt = 0; out.push({ do: 'ring', tier: 0, ack: 1, al: Object.assign(cleanAl(a) || {}, { r: a.r | 0 }) }, { do: 'save' }); }   // the word as it was: the same look may end it
+      if ((a.s === 'ok' || a.s === 'ack') && now >= (a.endAt || 0)) {
         out.push({ do: 'audit', kind: 'alarm-end', f: { id: a.id } }, { do: 'beat' }); a = null; out.push({ do: 'save' });
       }
       return out;
@@ -391,7 +392,7 @@
       paintAlarm();
       for (const x of list) {
         if (x.do === 'ring') {
-          const w = Object.assign({}, am.word(), { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
+          const w = Object.assign({}, x.al || am.word(), x.al ? {} : { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
           trace('camwatch ring tier=' + x.tier + ' id=' + (w && w.id));
           Promise.resolve().then(() => (host.ring ? host.ring(x.tier, w) : 'no bell')).then((r) => {
             const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
