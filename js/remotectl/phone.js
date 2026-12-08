@@ -87,6 +87,7 @@
     } else if (m.t === 'paired') { pairCode = ''; state = 'hello'; send({ t: 'hello', dev: dev.id }); }
     else if (m.t === 'ok') {
       state = 'on'; sender.setEpoch(m.epoch); sender.reconnected();
+      R.proven(pid);   // the seat that answered this phone's proof: its own home
       say(m.armed ? '' : home.name + ' is not recording its screen: sound, microphone and control only.');
       showPicture();
       send(mediaMsg());

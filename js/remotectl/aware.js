@@ -104,8 +104,23 @@
     try { return !!(s && typeof s.injected === 'function' && s.injected(ev)); } catch (e) { return false; }
   }
 
+  // ---- the session hop (pending a decision: OFF until then) ----
+  // A Remote Control session room carries one person's own home screen to their own phone, and that phone's mic and
+  // camera back: two seats, the same person, each proven (the home checked the phone's device key; the phone reached a
+  // room only its paired home hosts). SESSION_CLEAR says whether that one hop is exempt from the meeting's outgoing blur
+  // and explicit-content holds. It never touches what the home screen itself shows: the meetings inside it apply every
+  // rule to everyone, and the capture is of what they painted, so nothing reaches the phone clearer than the home seat
+  // may see it.
+  var SESSION_CLEAR = false;
+  // sessionClear(s): s = { proven, peer, others } from the core: the seat this surface proved, the seat on the
+  // authenticated channel now, and how many other seats the room has. on: a test's override of SESSION_CLEAR.
+  function sessionClear(s, on) {
+    if (!(on === undefined ? SESSION_CLEAR : on)) return false;
+    return !!(s && s.proven && s.peer && s.proven === s.peer && s.others === 1);
+  }
+
   GifOS.remoteCtl = {
-    aware: aware, allowed: allowed, setAllowed: setAllowed, refuse: refuse, byPerson: byPerson,
+    aware: aware, allowed: allowed, setAllowed: setAllowed, refuse: refuse, byPerson: byPerson, sessionClear: sessionClear,
     cameras: cameras, reconnecting: reconnecting, appState: appState,
     // every remote-aware behaviour, by name (the unit test turns the ability off and checks each answers "no")
     behaviours: ['cameras', 'reconnecting', 'appState'],

@@ -36,6 +36,7 @@
       buffered: function () { return C.model.rc.buffered(); },
       send: function (m) { return C.act.rcSend(m); },
       listen: function (fn) { C.act.rcListen(fn); },
+      proven: function (pid) { C.act.rcProven(pid); },
       voiceIn: function (t) { return C.act.voiceIn(t); },
       cameraIn: function (t, blur) { return C.act.cameraIn(t, blur); },
       shareIn: function (s) { return C.act.shareIn(s); },

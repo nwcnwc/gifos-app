@@ -360,6 +360,7 @@
   function startSession(g, pid, m) {
     var resumed = sess.live && sess.dev === g.id;
     sess.live = true; sess.proven = true; sess.link = 'up'; sess.dev = g.id; sess.name = g.name; peerId = pid;
+    R.proven(pid);
     recv = new GifOS.rcWire.Receiver({ epochNow: function () { return epoch; } });
     if (m.w && m.h) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; }
     sizeFrame();
@@ -390,6 +391,7 @@
     if (!sess.live) return;
     send({ t: 'bye', why: why || '' });
     sess.live = false; sess.proven = false; sess.link = 'down'; sess.dev = null;
+    if (R) R.proven('');
     phoneMic = phoneCam = null;
     waiters.splice(0).forEach(function (w) { w.reject(refuseErr('NotAllowedError', 'Remote Control ended')); });
     var f = $('rc-frame'); if (f) { f.onload = null; f.src = 'about:blank'; }
