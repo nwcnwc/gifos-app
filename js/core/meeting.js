@@ -28284,6 +28284,8 @@
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
           people: () => roomPeople().map((r) => Object.assign({ st: r.me ? myStatus : (statusOf.get(r.id) || null), here: !r.far }, r)),
           blurOf: (pid) => blurLevelFor(pid),
+          // An alarm rings this room's owner through the Doorbell (a handle the owner handed this seat; else 'none').
+          ring: (alarm) => (GifOS.bell && typeof GifOS.bell.press === 'function' && room && av ? GifOS.bell.press(room, av, myName(), null, alarm) : 'none'),
           log: (s) => { if (clog) clog(s); },
         };
       }

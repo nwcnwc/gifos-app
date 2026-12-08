@@ -148,6 +148,12 @@
       lastEvents.push({ k: ev.k, at: c.ev.at, n: evN }); if (lastEvents.length > 50) lastEvents.shift();
       try { host.log('camwatch ev ' + ev.k + ' n=' + evN); } catch (e) {}
       try { host.beat(); } catch (e) {}
+      // AN ALARM RINGS. A fall also presses the Doorbell of this room's owner (the handle the owner's page handed this
+      // seat, js/meet-bell.js), so a caregiver whose GifOS is closed is rung, not only a Monitor that is open. One ring
+      // per fall; the Doorbell's own cool-down and proof of work bound the rest.
+      if (ev.k === 'fall' && host.camera && typeof host.ring === 'function') {
+        Promise.resolve().then(() => host.ring('fall')).then((r) => { stats.rang = (stats.rang | 0) + 1; stats.ring = String(r); try { host.log('camwatch ring fall ' + r); } catch (e) {} }, () => {});
+      }
     }
 
     async function cameraLook() {

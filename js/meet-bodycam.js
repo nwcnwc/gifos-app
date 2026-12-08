@@ -68,6 +68,34 @@
     return (names || []).filter((n) => { const m = /^audio-(\d+)\./.exec(n); return !!m && +m[1] < cut; });
   }
 
+  // ---- THE CHAIN (tamper evidence; the verifier, verify.mjs / verify.html, reads it with these same functions) --------
+  // One chain per shift, chain-<shift start>.jsonl, one line per entry: {"e": entry, "h": head}. entry = {i, t, ev, ...}
+  // (i counts from 0, t = this device's clock). head_i = SHA-256 hex of (head_{i-1} + "\n" + canon(entry_i)), head_-1 =
+  // 64 zeros. A changed, dropped, inserted or reordered entry breaks every head after it; a segment's entry carries the
+  // SHA-256 of its bytes as recorded, so a changed file no longer matches the chain.
+  const ZERO = '0'.repeat(64);
+  function canon(v) {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  const hexOf = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  async function sha256hex(bytes) { return hexOf(await root.crypto.subtle.digest('SHA-256', bytes)); }
+  async function chainNext(prevHead, entry) { return sha256hex(new TextEncoder().encode((prevHead || ZERO) + '\n' + canon(entry))); }
+  // lines: [{e, h}] in file order -> {ok, n, head, bad: index of the first broken line or -1, why}
+  async function chainCheck(lines) {
+    let prev = ZERO;
+    for (let k = 0; k < lines.length; k++) {
+      const L = lines[k];
+      if (!L || !L.e || typeof L.h !== 'string') return { ok: false, n: k, head: prev, bad: k, why: 'not a chain line' };
+      if (L.e.i !== k) return { ok: false, n: k, head: prev, bad: k, why: 'entry ' + k + ' says it is ' + L.e.i };
+      const h = await chainNext(prev, L.e);
+      if (h !== L.h) return { ok: false, n: k, head: prev, bad: k, why: 'head ' + k + ' does not follow from the entries before it' };
+      prev = h;
+    }
+    return { ok: true, n: lines.length, head: prev, bad: -1, why: '' };
+  }
+
   // ---- the setting --------------------------------------------------------------------------------------------------
   function settings() {
     let raw = null;
@@ -175,6 +203,7 @@
   // ---- the runtime --------------------------------------------------------------------------------------------------
   let core = null, tick = null, purgeAt = 0;
   let event = null;      // {why, from, since, rec (segRecorder) | van: true}
+  let stoppedAt = 0;     // when this seat's own stop (the wearer, the app) last ended an event: a peer's edge waits
   let shift = null;      // segRecorder of the shift audio
   let ownMic = null;     // a microphone this file opened (only when the meeting holds none)
   let videoClone = null, audioClone = null;
@@ -270,6 +299,7 @@
     const ev = event;
     if (!ev) return false;
     event = null;
+    if (why !== 'left') stoppedAt = Date.now();
     note('event-stop', { why: why || 'manual', ms: Date.now() - ev.since });
     if (ev.van) { try { await core.meetingRec(false); } catch (e) {} }
     if (ev.rec) await ev.rec.stop();
@@ -281,6 +311,7 @@
   function attach(c) {
     if (core) detach();
     core = c || null;
+    stoppedAt = 0;   // a stop held only within its own meeting
     if (!core) return;
     note('attach', { on: settings().on });
     clearInterval(tick);
@@ -312,6 +343,8 @@
   function peerStatus(from, cur, st) {
     if (!core || !risingEdge(cur, st)) return;
     if (!settings().on) return;
+    // The wearer's stop holds: any seat can flap its rec notice, and a flap must not undo a stop at once.
+    if (!event && stoppedAt && Date.now() - stoppedAt < T().BODYCAM_PEER_REC_GAP_MS) { note('peer-rec-held', { from: String(from || '').slice(0, 8), ms: Date.now() - stoppedAt }); return; }
     note('peer-rec', { from: String(from || '').slice(0, 8) });
     trigger('peer', from);
   }
@@ -329,6 +362,7 @@
     };
   }
 
-  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => ring.slice(), risingEdge, expired, sanitize };
+  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => ring.slice(), risingEdge, expired, sanitize,
+    canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -128,7 +128,10 @@
     } catch (e) {}
   }
   function notify(a, t) {
-    try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(WORDS[a.kind] + ': ' + t.name, { body: 'Room ' + t.f.r.room, tag: a.key + a.kind }); } catch (e) {}
+    const title = WORDS[a.kind] + ': ' + t.name, body = 'Room ' + t.f.r.room, tag = a.key + a.kind;
+    // In GifOS Monitor (the app) the shell shows it as a system notification: a WebView has no web Notification.
+    if (root.GifosNative && typeof root.GifosNative.notify === 'function') { try { root.GifosNative.notify({ title, body, level: a.level, tag }); } catch (e) {} return; }
+    try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(title, { body, tag }); } catch (e) {}
   }
   function raise(alerts, cur) {
     for (const a of alerts) {

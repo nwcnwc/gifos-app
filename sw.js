@@ -892,7 +892,7 @@ function bellTime(at) { try { return new Date(at).toLocaleTimeString([], { hour:
 // ("Dad", "Mom"); the contact's name with its ✓ over the time is clean for all of them, and so is "Missed call: X ✓" with
 // Call back. So the ring is the name and the time, a tap answers it, a swipe turns it down, and a call shows once.
 var BELL_ICON = '/themes/call-icon-192.png', BELL_BADGE = '/themes/call-badge-96.png';
-var BELL_TXT = { ring: 'GifOS call', missed: 'Missed call', back: 'Call back' };
+var BELL_TXT = { ring: 'GifOS call', missed: 'Missed call', back: 'Call back', fall: 'Possible fall' };   // fall: a camera seat's alarm ring (note.a, js/meet-camwatch.js)
 function bellTag(i) { return 'gifos-call-' + String(i || 'x'); }
 function bellMissed(label, when, url, i, r, c) {
   return self.registration.showNotification(BELL_TXT.missed + ': ' + label, {
@@ -936,7 +936,7 @@ async function bellPush(e) {
   // event with nothing on screen, and Chrome then shows its own "updated in the background" notice.) An unanswered ring
   // stays as the record of the call (the name, the time); a tap on it later calls back.
   return self.registration.showNotification(label, {
-    body: bellTime(when) + ' \u00b7 ' + BELL_TXT.ring,
+    body: bellTime(when) + ' \u00b7 ' + (note.a === 'fall' ? BELL_TXT.fall : BELL_TXT.ring),
     tag: tag, renotify: true, requireInteraction: true, timestamp: when,
     vibrate: [800, 400, 800, 400, 800, 400, 800],
     data: { kind: 'ring', url: url, r: r, c: m.c, i: m.i, label: label, at: when, ms: ringMs },

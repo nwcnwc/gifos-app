@@ -272,10 +272,12 @@
     writeJson(KEY.held, [{ r, k: o.k, h: o.h, s: o.s, x: +o.x, at: Date.now() }].concat(held().filter((h) => h.r !== r)).slice(0, 1000));
     return true;
   }
-  // press(room, v, name): ring the owner of this room through the Doorbell, once per call. 'sent' (the Doorbell's
-  // answer to every ring), 'none' (I hold no handle for this room) or 'nokey'.
+  // press(room, v, name, callId, alarm): ring the owner of this room through the Doorbell, once per call. 'sent' (the
+  // Doorbell's answer to every ring), 'none' (I hold no handle for this room) or 'nokey'. alarm: why a camera seat rings
+  // (js/meet-camwatch.js: 'fall'), sealed inside the note like the name, so the owner's ring says it; nothing else.
+  const ALARMS = { fall: 1 };
   const pressed = new Set();
-  async function press(room, v, name, callId) {
+  async function press(room, v, name, callId, alarm) {
     const h = heldFor(room, v); if (!h) return 'none';
     const c = /^[a-f0-9]{8,32}$/.test(String(callId || '')) ? String(callId) : randHex(8);
     if (pressed.has(h.r + '|' + c)) return 'sent';
@@ -283,7 +285,7 @@
     pressed.add(h.r + '|' + c);
     const k = await getKey();
     const ts = now();
-    const n = await sealWith(unb64u(h.s), JSON.stringify({ c, ts, n: String(name || '').slice(0, NAME_MAX()) }), 'gifos-bell-note');
+    const n = await sealWith(unb64u(h.s), JSON.stringify(Object.assign({ c, ts, n: String(name || '').slice(0, NAME_MAX()) }, ALARMS[alarm] ? { a: alarm } : {})), 'gifos-bell-note');
     const r = { h: h.h, ts, c, n };
     r.sig = await net().edSign((await net().edKeysFromSeedHex(seed)).priv, 'gifos-bell-ring|' + r.ts + '|' + r.c + '|' + r.h + '|' + r.n);
     const dev = (await sha256hex('gifos-bell-pow|' + r.sig)).slice(0, 32);
