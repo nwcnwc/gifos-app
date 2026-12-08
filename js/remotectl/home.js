@@ -257,7 +257,8 @@
     if (!wanted) micAsked = false;
   }
   function askPhone(kind, facing) {
-    if (kind === 'audio') { var mt = micTrack(); if (busOut.indexOf(mt) < 0) busOut.push(mt); return Promise.resolve(new MediaStream([mt])); }
+    // each microphone handed to a meeting starts OFF (muted): only the meeting's own unmute turns it on, and that asks the phone
+    if (kind === 'audio') { var mt = micTrack().clone(); mt.enabled = false; busOut.push(mt); return Promise.resolve(new MediaStream([mt])); }
     if (kind === 'video' && phoneCam && phoneCam.readyState === 'live' && camFacing === facing) return Promise.resolve(new MediaStream([phoneCam.clone()]));
     if (!sess.proven) return Promise.reject(refuseErr('NotAllowedError', 'Remote Control is not connected'));
     send({ t: 'ask', what: kind === 'audio' ? 'mic' : 'cam', facing: facing });
