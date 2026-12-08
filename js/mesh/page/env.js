@@ -39,7 +39,7 @@
  *   fabricMyNat          A1     o.measure.nat() (STUN probe; NAT_OPEN until known)
  *   fabricMyTier         A1     o.measure.tier() (UA class)
  *   fabricNoSock         A1     L33.11: arm; the relay's real {t:'nosock'} becomes BUSY{nosock} (either order)
- *   fabricNoteBackoff    meas   count
+ *   fabricNoteBackoff    meas   count; SUB.2.5.1: a backoff at another tick than my hold ends the hold
  *   fabricNoteReseat     meas   count
  *   fabricNoteRollback   meas   count
  *   fabricNoteSwap       meas   count
@@ -50,6 +50,7 @@
  *   fhopActive           A1     true where the page gave a friend-hop face (o.fhop), as the sim's LINKMODEL (friend-hop has no off switch)
  *   fhopFriendFor        A1     sponsorSend's friend rung would carry it (o.fhop.friendFor)
  *   fabricSubProbe       A1     JOIN.2, my first ask stalled: o.sub.probe() (true: the page now dials the heads of the other doors the relay lists)
+ *   fabricSubLook        A1     SUB.2.5.1, my seat is a held newcomer: o.sub.look() (its ask goes when the wait is over; the door list read on tag 4's pace)
  *   fabricSubAsk         A1     a joiner about to found a room on silence: o.sub.ask(was) (was: my seat has sat in this meeting; 1: the page's ask for the list of rooms is open; 2: refused: a newcomer is held, a seat that sat founds as before; 0: no service); o.sub.held() true: a door of the room told the page to wait (3: held)
  *   fabricPipePeers      A1     the far ends of my joining connections that are up (o.sub.pipeEnds(), read once a tick)
  *   fabricSubDoor        A1     my own knock found my door empty: o.sub.doorEmpty() (the page asks for a fresh grant for my door)
@@ -550,7 +551,15 @@
       pipeNow = out;
     }
     const fabricSubProbe = (id) => { const s = seat(); return (id === me && s && s.sr === 0 && subF && subF.probe && subF.probe()) ? 1 : 0; };
-    const fabricSubAsk = (id) => { const s = seat(); if (id === me && s && subF && subF.held && subF.held()) return 3;   /* SUB.2.5: a door of this room told my page to wait (a waiting room, a plan check, a full door): held at any door, with or without a relay service */ if (!(id === me && s && s.sr === 0 && subF && subF.ask)) return 0; const a = subF.ask(!!s.wasSeated); return a === 2 ? (s.wasSeated ? 0 : 2) : a ? 1 : 0; };   // refused, the wait runs: a NEWCOMER's seat is held and founds nothing (2, SUB.2.5); a seat that sat in this meeting (back at the door after a requeue or a cut's leave) founds as 0.9.25 (0): a room that runs never waits at a door
+    // SUB.2.5.1 (C++: mesh_turn.inc SubAsk.held, subHold, subNoteBackoff, fabricSubLook): my seat's hold is the backoff that began in the tick
+    // its founding attempt was held (fabricSubAsk 2); an ask that is open or a founding (0/1), or any backoff at another tick, ends it. While it
+    // stands, the page keeps looking (o.sub.look). The page reads the door list as a frame of its own (tdoors) at tag 4 too, where the sim's
+    // knock carries it: on the page the knock's answer does not.
+    let subHeldAt = -1;
+    const fabricNoteBackoff = (id) => { const s = seat(); if (id === me && s && subHeldAt !== s.TICK) subHeldAt = -1; };
+    const fabricSubLook = (id) => { const s = seat(); if (id === me && s && subHeldAt >= 0 && s.sr === 0 && !s.wasSeated && subF && subF.look) subF.look(); };
+    const fabricSubAsk = (id) => { const a = subAskRaw(id), s = seat(); if (id === me && s) subHeldAt = a === 2 ? s.TICK : -1; return a; };
+    const subAskRaw = (id) => { const s = seat(); if (id === me && s && subF && subF.held && subF.held()) return 3;   /* SUB.2.5: a door of this room told my page to wait (a waiting room, a plan check, a full door): held at any door, with or without a relay service */ if (!(id === me && s && s.sr === 0 && subF && subF.ask)) return 0; const a = subF.ask(!!s.wasSeated); return a === 2 ? (s.wasSeated ? 0 : 2) : a ? 1 : 0; };   // refused, the wait runs: a NEWCOMER's seat is held and founds nothing (2, SUB.2.5); a seat that sat in this meeting (back at the door after a requeue or a cut's leave) founds as 0.9.25 (0): a room that runs never waits at a door
     const fabricPipePeers = (id) => (id === me ? pipeNow.slice() : []);
     const fabricSubDoor = (id) => { if (id === me && subF && subF.doorEmpty) subF.doorEmpty(); };
     const fabricSubRepipe = (id) => { if (id === me && subF && subF.repipe) subF.repipe(); };
@@ -591,10 +600,10 @@
     const noop = () => {};
     const deaths = deathLedger(me);   // fabricVerdict: the seat's death verdicts, drained by the page (drainDeaths)
     const OWN = {
-      fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff: noop, fabricNoteReseat: noop, fabricNoteRollback: noop,
+      fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
       fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
-      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
+      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
       fabricMyNat: () => ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0),
       fabricLeft: () => leaveNow(false), fabricReloadBye: () => leaveNow(true),

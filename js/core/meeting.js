@@ -14157,6 +14157,7 @@
             return turnLinks.held(was) ? 2 : 1;
           },
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
+          look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           go: () => (turnLinks && turnLinks.go ? turnLinks.go() : -1),   // SUB.10: the door my pipe end says my subroom walks to
           walk: (n, p) => !!(turnLinks && turnLinks.walk && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
