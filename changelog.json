@@ -7,6 +7,7 @@
       "headline": "Passes read clearly on the plans page",
       "features": [],
       "fixes": [
+        "TV and embedded players check video for explicit content again.",
         "The plans page names a pass you hold by what it gives you and shows the date it ends, instead of calling it a four-hour pass."
       ]
     },
