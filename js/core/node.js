@@ -555,6 +555,15 @@ function participant(opts) {
           const codecs = nodeCodecs();
           if (codecs) merged.codecs = codecs;   // after cfg, so a caller's list cannot put H264 or PCMU back
           super(merged, ...a);
+          // THE HOST'S RULES HOLD ON EVERY PORT. A port's RTCPeerConnection may be a plain function that returns a connection
+          // it made itself (a wrapper that adds its own options). `new` then hands back that object, and this class's
+          // methods (the addTrack rule, one stream per remote stream, the keyframe hook) were silently not on it: a seat's
+          // first voice sender landed on a parked job's slot and no row mate heard it. The connection is given this class;
+          // an object that is not the port's connection at all is refused.
+          if (Object.getPrototypeOf(this) !== new.target.prototype) {
+            if (!(this instanceof PC)) throw new Error('GifOS core: the webrtc port\'s RTCPeerConnection returned an object that is not one of its connections');
+            Object.setPrototypeOf(this, new.target.prototype);
+          }
           pcs.add(this); this._gifosStreams = new Map(); this._gifosOnTrack = null;
         }
         close() { pcs.delete(this); return super.close(); }
