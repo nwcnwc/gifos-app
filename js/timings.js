@@ -314,6 +314,7 @@
     RC_LINK_TICK_MS: 500,   // ms
     RC_PAIR_MS: 300000,   // ms
     RC_PRESS_MS: 500,   // ms
+    RC_SETTLE_MS: 500,   // ms
     RC_STALE_MS: 2500,   // ms
     RC_UNLOCK_MS: 60000,   // ms
     REACH_PROBE_MS: 2500,   // ms (REACH_PROBE)
