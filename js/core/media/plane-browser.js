@@ -369,7 +369,7 @@
       // Leave and the hostless close set leaving; stopLocalCapture released
       // the lock then, and a later visibilitychange must not take it back.
       if (__C.leaving) return;
-      if (document.documentElement.classList.contains('ear-mode')) return;   // Ear mode: the screen may sleep (js/ear-mode.js)
+      if (document.documentElement && document.documentElement.classList.contains('ear-mode')) return;   // Ear mode: the screen may sleep (js/ear-mode.js)
       try { if (navigator.wakeLock && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { __C.lastActive = Date.now(); if (__C.idleNow) setParked(false); keepAwake(); } });
@@ -9132,7 +9132,7 @@
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
     function recDownload(saved) {
-      const careNo = GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
       if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
       const a = document.createElement('a');
       a.href = saved.href;
