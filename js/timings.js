@@ -18,6 +18,7 @@
     AGENT_TICK_MS: 250,   // ms
     AGENT_VOICE_TAIL_MS: 500,   // ms
     AGE_GATE_MS: 120000,   // ms
+    ALARM_ACK_RING_MS: 30000,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
     APP_ROOM_BEAT_MS: 1000,   // ms
@@ -232,6 +233,7 @@
     MOD_AHEAD_MS: 60000,   // ms
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
+    MON_JOIN_GAP_MS: 500,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms

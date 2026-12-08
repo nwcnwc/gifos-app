@@ -894,6 +894,29 @@ function bellTime(at) { try { return new Date(at).toLocaleTimeString([], { hour:
 var BELL_ICON = '/themes/call-icon-192.png', BELL_BADGE = '/themes/call-badge-96.png';
 var BELL_TXT = { ring: 'GifOS call', missed: 'Missed call', back: 'Call back' };
 function bellTag(i) { return 'gifos-call-' + String(i || 'x'); }
+// AN ALARM (js/meet-camwatch.js, js/monitor.js: a camera's possible fall, no movement, a call for help, a camera gone
+// offline) rides the same ring with a word in its sealed note. It shows as an alarm, never as a call: the label is the
+// owner's own name for that room (a place, never a person), no call words, no buttons. One notification per handle and
+// alarm kind, updated in place by the next round of rings; a late one is shown as it is (an alarm is never a missed call).
+// The 'ack' ring turns it, silently, into who acknowledged it. A tap opens the room with the microphone off (no Answer
+// note): the person looks first.
+var BELL_ALARM = { fall: 'Possible fall', still: 'No movement for a long time', help: 'Call for help', offline: 'Camera offline', ack: 'Acknowledged' };
+function bellAlarmTag(i) { return 'gifos-alarm-' + String(i || 'x'); }
+async function bellAlarm(note, label, m, at) {
+  var when = +m.ts || Date.now(), url = String(at.url || '/meet'), tag = bellAlarmTag(m.i);
+  var by = String(note.by || '').replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, '').trim().slice(0, 40);
+  if (note.a === 'ack') {
+    return self.registration.showNotification(BELL_ALARM.ack + ': ' + label, {
+      body: (by ? by + ' \u00b7 ' : '') + bellTime(when), tag: tag, renotify: false, silent: true, timestamp: when,
+      data: { kind: 'alarm-ack', url: url, i: m.i, id: note.id || '' }, icon: BELL_ICON, badge: BELL_BADGE,
+    });
+  }
+  return self.registration.showNotification(BELL_ALARM[note.a] + ': ' + label, {
+    body: bellTime(when), tag: tag, renotify: true, requireInteraction: true, timestamp: when,
+    vibrate: [800, 400, 800, 400, 800, 400, 800],
+    data: { kind: 'alarm', url: url, i: m.i, a: note.a, id: note.id || '', at: when }, icon: BELL_ICON, badge: BELL_BADGE,
+  });
+}
 function bellMissed(label, when, url, i, r, c) {
   return self.registration.showNotification(BELL_TXT.missed + ': ' + label, {
     body: bellTime(when), tag: bellTag(i), renotify: false, silent: true, icon: BELL_ICON, badge: BELL_BADGE, timestamp: when,
@@ -914,6 +937,7 @@ async function bellPush(e) {
   // A name is the owner's own label, else the caller's: one short line of plain text either way. The ✓: only a contact
   // who proved a member key of our private room holds a handle, so every ring that opens is from someone I know.
   var label = String(at.label || note.n || 'Someone').replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩✓✔]/g, '').trim().slice(0, 40) || 'Someone';
+  if (BELL_ALARM[note.a]) return bellAlarm(note, label, m, at);
   label += ' ✓';
   var when = +m.ts || Date.now(), ringMs = st.ringMs || 30000;
   var rings = (await bellGet(db, 'rings')) || [];
@@ -957,9 +981,9 @@ self.addEventListener('push', function (e) { e.waitUntil(bellPush(e).catch(funct
 // Answer (or Call back) goes straight into the private room: a tab already there comes to the front; a GifOS tab that is
 // not in a meeting (Home, Rooms, the lobby) goes there; else a new tab. The note in IndexedDB 'answer' tells that page the
 // tap was its person's Answer (js/meet-bell.js takeAnswer): the mic opens, the camera stays off, no card in the way.
-async function bellGo(url, r, c) {
+async function bellGo(url, r, c, look) {
   var to = new URL(url, self.location.origin);
-  try { var db = await bellDb(); await bellPut(db, 'answer', { r: r, c: c, at: Date.now() }); } catch (err) {}
+  if (!look) { try { var db = await bellDb(); await bellPut(db, 'answer', { r: r, c: c, at: Date.now() }); } catch (err) {} }   // look: an alarm's tap opens the room, never the mic
   var wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   var same = function (u) { try { var x = new URL(u); return x.origin === to.origin && x.pathname.replace(/\.html$/, '') === to.pathname && x.hash === to.hash; } catch (err) { return false; } };
   var inMeeting = function (u) { try { var x = new URL(u); return /^\/(meet|cast|join)(\.html)?\/?$/.test(x.pathname) && /(^#|&)room=/.test(x.hash); } catch (err) { return true; } };
@@ -987,6 +1011,7 @@ self.addEventListener('notificationclick', function (e) {
       await bellMark(d.c, Date.now() - (+d.at || 0) > (+d.ms || 0) ? 'called back' : 'answered');   // a tap on the ring is its Answer (later: a call back)
       return bellGo(d.url, d.r, d.c);
     }
+    if (d.kind === 'alarm' || d.kind === 'alarm-ack') return bellGo(d.url, '', '', true);
     if (d.kind === 'missed') {
       if (act === 'back') return bellGo(d.url, d.r, d.c);   // a call back: our private room, mic on as for an Answer
       return self.clients.openWindow('/rooms');             // the missed call itself: the Rooms page, which lists it
