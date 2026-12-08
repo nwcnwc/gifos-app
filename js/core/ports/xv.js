@@ -28,6 +28,9 @@
  *   ownPicture(track) -> { el, why }: el is the loop's picture ({ width, height, xvStill(size) }); why says the seat
  *               cannot check that track ('engine': no decoder for its codec): the plane reports it, and the core fails closed
  *   facePicture(source) -> el for a pack's decoded source (vp8 port source(): raw.latest() -> I420)
+ *   still(track, w, h) -> Promise<{ width, height, rgba, xvStill(size), jpeg(maxBytes) }> | null: my H.264 camera's newest
+ *               keyframe as a w x h still (the gifos.tv thumbnail); needs host.stillH264(annexB, w, h) -> RGBA w x h (cover)
+ *               and host.jpeg(rgba, w, h, maxBytes) -> JPEG bytes
  */
 (function (root) {
   'use strict';
@@ -114,7 +117,41 @@
         close() {},
       };
     }
-    return { backend, ownPicture, facePicture, catalog: cat };
+    // A STILL of my own H.264 picture (the gifos.tv thumbnail, meet-tvair.js setThumbMaker): its newest keyframe, decoded by
+    // the host to w x h (scaled to cover, centre crop, as the Publish dialog draws a picture), as a picture the chain can
+    // look at (xvStill: the same w x h pixels stretched to the model's square, as a page's canvas stretches a frame) and
+    // jpeg() for the upload (the host's encoder, baseline, at most maxBytes). null: this track has no such still here.
+    function still(track, w, h) {
+      if (!track || typeof track.gifosKey !== 'function' || typeof host.stillH264 !== 'function' || typeof host.jpeg !== 'function') return null;
+      const k = track.gifosKey();
+      if (!k) return Promise.reject(new Error('no picture yet'));
+      return Promise.resolve(host.stillH264(k.bytes, w, h)).then((rgba) => {
+        if (!rgba || rgba.length !== w * h * 4) throw new Error('no picture yet');
+        return {
+          width: w, height: h, rgba,
+          xvStill(size) { return Promise.resolve(rgbaSquare(rgba, w, h, size)); },
+          jpeg(maxBytes) { return Promise.resolve(host.jpeg(rgba, w, h, maxBytes)); },
+          close() {},
+        };
+      });
+    }
+    return { backend, ownPicture, facePicture, still, catalog: cat };
+  }
+
+  // A w x h RGBA picture stretched to a size x size square, each output pixel the average of the source pixels under it.
+  function rgbaSquare(src, w, h, size) {
+    const out = new Uint8ClampedArray(size * size * 4);
+    for (let oy = 0; oy < size; oy++) {
+      const y0 = Math.floor((oy * h) / size), y1 = Math.max(y0 + 1, Math.floor(((oy + 1) * h) / size));
+      for (let ox = 0; ox < size; ox++) {
+        const x0 = Math.floor((ox * w) / size), x1 = Math.max(x0 + 1, Math.floor(((ox + 1) * w) / size));
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; r += src[i]; g += src[i + 1]; b += src[i + 2]; n++; }
+        const o = (oy * size + ox) * 4;
+        out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+      }
+    }
+    return out;
   }
 
   // THE HELD PICTURE for the Node media plane (plane-node holdTrack): under a blur this plane has no blur pipe, and a picture
@@ -182,7 +219,7 @@
     };
   }
 
-  const api = { port, hold, i420ToRgba };
+  const api = { port, hold, i420ToRgba, rgbaSquare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { const GifOS = root.GifOS = root.GifOS || {}; GifOS.xvPort = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
