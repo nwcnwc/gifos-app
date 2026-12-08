@@ -289,7 +289,9 @@
   //                    (a verified care staff seat only).
   //   alarmRingDark    a camera this holder hosts rings for a picture too dark to watch (absent: never; shown only).
   //   ringTier         CARE: which Doorbell tier this staff device answers (1 first, 2 escalation; absent: 1).
-  //   All six are optional, absent unless minted, holder-scoped (never the room's), written only when they say more
+  //   pauseMin         the pause lengths, in minutes, the person at a camera this holder is may pick (1 to 4 picks,
+  //                    each 1..1440, ascending; absent: 30 and 240, "Pause camera 30 min" and "Going out: 4 h").
+  //   All seven are optional, absent unless minted, holder-scoped (never the room's), written only when they say more
   //   than the absent value.
   // Every word but the optional ones must be present: `meetings` missing reads as 1, `agentHost` missing as 0, `overflow`
   // missing as 'ask' (Nathan 2026-11-22). ISSUED CREDENTIALS NEVER BREAK (Nathan: "we cannot break people's credentials"): the flag every right
@@ -307,14 +309,16 @@
   const AGENT_HOST_MAX = 1000;
   const GRANT_WORDS = Object.freeze(['roomLimit', 'admitAtFullDoor', 'captureOpenRoom', 'turnVideoLinks', 'storage', 'meetings', 'agentHost', 'overflow', 'clearWithoutPassword', 'clearStageInAdminRoom', 'explicitBlockOff',
     'careRole', 'staffId', 'staffName', 'idleLockMin', 'standingCamera', 'monitorRecord', 'orgMember',
-    'explicitOffStanding', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'ringTier']);
+    'explicitOffStanding', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'ringTier', 'pauseMin']);
   const OPTIONAL_WORDS = Object.freeze({ meetings: 1, agentHost: 0, overflow: 'ask', clearWithoutPassword: false, clearStageInAdminRoom: false, explicitBlockOff: false,
     careRole: null, staffId: null, staffName: null, idleLockMin: null, standingCamera: false, monitorRecord: false, orgMember: false,
-    explicitOffStanding: false, stillMin: null, shiftAudioDays: null, alarmAck: null, alarmRingDark: false, ringTier: null });
+    explicitOffStanding: false, stillMin: null, shiftAudioDays: null, alarmAck: null, alarmRingDark: false, ringTier: null, pauseMin: null });
   // THE CARE DEVICE WORDS a device reads as its own behaviour (CARE DEVICE WORDS above), each with the value it reads as
   // when absent. One table: the validator, the union of held rights and the Rights face all read it.
   const STILL_MIN_MAX = 1440, SHIFT_AUDIO_DAYS_MAX = 30, ALARM_ACKS = Object.freeze(['any', 'care']);
-  const DEVICE_WORDS = Object.freeze({ explicitOffStanding: false, stillMin: null, shiftAudioDays: 0, alarmAck: 'any', alarmRingDark: false });
+  const PAUSE_PICKS_MAX = 4;
+  const DEVICE_WORDS = Object.freeze({ explicitOffStanding: false, stillMin: null, shiftAudioDays: 0, alarmAck: 'any', alarmRingDark: false, pauseMin: Object.freeze([30, 240]) });
+  const pauseOk = (a) => Array.isArray(a) && a.length >= 1 && a.length <= PAUSE_PICKS_MAX && a.every((m, i) => intS(m) && m >= 1 && m <= STILL_MIN_MAX && (i === 0 || m > a[i - 1]));
   function deviceWordsOk(x) {
     const out = {};
     if ('explicitOffStanding' in x) { if (typeof x.explicitOffStanding !== 'boolean') return null; if (x.explicitOffStanding) { if (x.explicitBlockOff !== true) return null; out.explicitOffStanding = true; } }
@@ -322,13 +326,14 @@
     if ('stillMin' in x && x.stillMin !== null) { if (!(intS(x.stillMin) && x.stillMin >= 0 && x.stillMin <= STILL_MIN_MAX)) return null; out.stillMin = x.stillMin; }
     if ('shiftAudioDays' in x && x.shiftAudioDays !== null) { if (!(intS(x.shiftAudioDays) && x.shiftAudioDays >= 0 && x.shiftAudioDays <= SHIFT_AUDIO_DAYS_MAX)) return null; if (x.shiftAudioDays > 0) out.shiftAudioDays = x.shiftAudioDays; }
     if ('alarmAck' in x && x.alarmAck !== null) { if (ALARM_ACKS.indexOf(x.alarmAck) < 0) return null; if (x.alarmAck !== 'any') out.alarmAck = x.alarmAck; }
+    if ('pauseMin' in x && x.pauseMin !== null) { if (!pauseOk(x.pauseMin)) return null; if (String(x.pauseMin) !== String(DEVICE_WORDS.pauseMin)) out.pauseMin = x.pauseMin.slice(); }
     return out;
   }
   // deviceOf(grants) -> the care device words of a signed set, every one filled (absent: its DEVICE_WORDS value).
   function deviceOf(g) {
     const x = g && grantsOk(g);
     const out = Object.assign({}, DEVICE_WORDS);
-    if (x) for (const k of Object.keys(DEVICE_WORDS)) if (k in x) out[k] = x[k];
+    if (x) for (const k of Object.keys(DEVICE_WORDS)) if (k in x) out[k] = Array.isArray(x[k]) ? Object.freeze(x[k].slice()) : x[k];
     return out;
   }
   // ---- CARE: roles as line items (careRole and its staff words above) --------------------------------------------------
@@ -451,7 +456,7 @@
     const seen = {};
     for (const raw of text.split(',')) {
       const t = raw.trim();
-      const m = /^(careRole|staffId|staffName)=(.+)$/.exec(t) || /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(t);   // a care word's value is text (a name)
+      const m = /^(careRole|staffId|staffName)=(.+)$/.exec(t) || /^(pauseMin)=([0-9]+(?:\/[0-9]+)*)$/.exec(t) || /^([A-Za-z]+)(?:=([A-Za-z0-9]+))?$/.exec(t);   // a care word's value is text (a name)
       if (!m) return { error: 'bad item "' + raw.trim() + '"' };
       const k = m[1], v = m[2];
       if (GRANT_WORDS.indexOf(k) < 0) return { error: 'unknown item "' + k + '" (known: ' + GRANT_WORDS.join(', ') + ')' };
@@ -480,6 +485,10 @@
         const max = k === 'stillMin' ? STILL_MIN_MAX : k === 'shiftAudioDays' ? SHIFT_AUDIO_DAYS_MAX : 2;
         if (v !== undefined && /^[0-9]{1,4}$/.test(v) && +v <= max) g[k] = +v;
         else return { error: k + ' needs a whole number up to ' + max };
+      } else if (k === 'pauseMin') {
+        const a = v === undefined ? null : v.split('/').map(Number);
+        if (a && pauseOk(a)) g.pauseMin = a;
+        else return { error: 'pauseMin needs 1-' + PAUSE_PICKS_MAX + ' ascending whole minutes up to ' + STILL_MIN_MAX + ', e.g. pauseMin=30/240' };
       } else if (k === 'alarmAck') {
         if (ALARM_ACKS.indexOf(v) >= 0) g.alarmAck = v;
         else return { error: 'alarmAck needs ' + ALARM_ACKS.join(' or ') };
@@ -700,7 +709,18 @@
   // RENEW_EVERY_S, and a renewal for a meeting dropped from that list is
   // refused, so a dropped meeting loses the subscription within TICKET_S. Payment is checked when the meeting is JOINED, never on a
   // renewal: a meeting that started paid runs to its end.
-  const TICKET_KIND = 'gifos-sub-ticket';
+  // THE GRANT TICKET (ticket shape A, Rights wall 2026-12-08: "no way for an app to even discover what a person has
+  // purchased, only what permissions they have"). ONE kind-free shape for every credential (a subscription, a pass):
+  // {v:2, kind, payeeId, grants, key (the holder's public key), cid, count, meeting, gen, issued, exp}, signed over
+  // grantTicketMessage(ticketJson) (its own domain: no license, receipt or pass verifies as one). It rides in room
+  // orders, door answers, TURN asks, capture orders and hosted-bot summons, so every peer may read it: it names no plan,
+  // no subscription id and no pass id. cid: the opaque credential handle GifOS revokes and reports by, and per-credential
+  // counts key on; count: the opaque per-customer key (stacked passes of one key share it). Both are HMACs under a
+  // secret only the payment service derives (pay/src/cid.js). Any other field is refused: nothing else can ride.
+  const TICKET_KIND = 'gifos-grant-ticket';
+  const GRANT_TICKET_FIELDS = Object.freeze(['v', 'kind', 'payeeId', 'grants', 'key', 'cid', 'count', 'meeting', 'gen', 'issued', 'exp']);
+  const CID_RE = /^[A-Za-z0-9_-]{22}$/;
+  const grantTicketMessage = (ticketJson) => TICKET_KIND + '\x00' + String(ticketJson);
   const TICKET_S = 300;
   const RENEW_EVERY_S = 120;
   const MEETING_RE = /^[0-9a-f]{32}$/;
@@ -710,25 +730,27 @@
     return h;
   }
   function checkTicket(o, nowS, meeting) {
-    if (!o || typeof o !== 'object') return null;
-    if (o.v !== 1 || o.kind !== TICKET_KIND || o.payeeId !== SELLER) return null;
-    if (!grantsOk(o.grants)) return null;
-    if (!edKeyOk(o.buyerKey)) return null;
-    if (!idFits(o.subId)) return null;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    if (Object.keys(o).some((k) => GRANT_TICKET_FIELDS.indexOf(k) < 0)) return null;
+    if (o.v !== 2 || o.kind !== TICKET_KIND || o.payeeId !== SELLER) return null;
+    const grants = grantsOk(o.grants);
+    if (!grants) return null;
+    if (!edKeyOk(o.key)) return null;
+    if (typeof o.cid !== 'string' || !CID_RE.test(o.cid) || typeof o.count !== 'string' || !CID_RE.test(o.count)) return null;
     if (typeof o.meeting !== 'string' || !MEETING_RE.test(o.meeting)) return null;
     if (meeting != null && o.meeting !== meeting) return null;
     if (!intS(o.gen) || o.gen < 1 || !intS(o.issued) || !intS(o.exp)) return null;
     if (o.exp <= o.issued || o.exp - o.issued > TICKET_S + 60) return null;
     if (!(nowS < o.exp) || o.issued > nowS + ASK_WINDOW_S) return null;
-    return o;
+    return Object.assign({}, o, { grants });
   }
-  // verifyTicket({ticketJson, sig}, verify, nowS, meeting) -> the ticket or null.
+  // verifyTicket({ticketJson, sig}, verify, nowS, meeting) -> the grant ticket or null.
   async function verifyTicket(t, verify, nowS, meeting) {
     if (!t || typeof t.ticketJson !== 'string' || typeof t.sig !== 'string' || t.ticketJson.length > 2048) return null;
     let sigBytes; try { sigBytes = b64ToBytes(t.sig); } catch (e) { return null; }
     if (edSigWeak(sigBytes)) return null;
     let ok = false;
-    try { ok = !!(await verify(sigBytes, utf8(t.ticketJson))); } catch (e) { ok = false; }
+    try { ok = !!(await verify(sigBytes, utf8(grantTicketMessage(t.ticketJson)))); } catch (e) { ok = false; }
     if (!ok) return null;
     let o; try { o = JSON.parse(t.ticketJson); } catch (e) { return null; }
     return checkTicket(o, nowS, meeting);
@@ -736,15 +758,13 @@
   // What a meeting right grants in its meeting: its line items (FREE when it carries none readable).
   function ticketRights(t) {
     const x = t && grantsOk(t.grants);
-    return x ? grantsRights(x, t.tier, t.exp, t.subId) : Object.assign({}, FREE);
+    return x ? grantsRights(x, null, t.exp, null) : Object.assign({}, FREE);
   }
 
   // The admin's room order: {ticket:{ticketJson,sig}, proof, at}. The ticket
   // must be current and for THIS room's meeting; proof signs
   // proofMessage(roomContext(room), 'at:' + at) with the ticket's key.
-  // -> {grants, exp, tier (the product's name: display), pass?} or null.
-  // The ticket may be a pass's meeting ticket (passTicket): the room then
-  // reads the pass's line items while that ticket lasts.
+  // -> {grants, exp, cred (the right's opaque cid), xoff?} or null: whatever credential stands behind it.
   async function roomTierOf(order, room, verifyPay, verifyKey, nowS) {
     if (!order || typeof order !== 'object' || order.on === false) return null;
     if (!Number.isInteger(order.at)) return null;
@@ -756,7 +776,7 @@
     // xoff: the order also carries the ticket key's own word that the room's check of what people send is off (xoffNonce);
     // only the holder's device can sign it, so a co-host or a hacked page cannot borrow the holder's ticket to turn it off.
     const xoff = typeof order.xoff === 'string' && await verifyProof(t, roomContext(room), xoffNonce(order.at), order.xoff, verifyKey);
-    const out = t.pass ? { tier: t.tier, grants: t.grants, exp: t.exp, pass: true, cred } : { tier: t.tier, grants: t.grants, exp: t.exp, cred };
+    const out = { grants: t.grants, exp: t.exp, cred };
     if (xoff) out.xoff = true;
     return out;
   }
@@ -772,13 +792,8 @@
     const x = grantsOk(tier.grants);
     return !!x && x.explicitBlockOff === true;
   }
-  // credId(meeting right) -> the id GifOS revokes it by, and nothing more: the subscription id (or a pass key's K-
-  // record), and for a pass ticket the pass id (the revoked-pass list's word). Never the meeting, a key or a signature.
-  function credId(t) {
-    const c = { subId: t && (idFits(t.subId) || (typeof t.subId === 'string' && /^K-[0-9a-f]{24}$/.test(t.subId))) ? t.subId : null };   // K-: a pass key's record
-    if (t && t.pass && typeof t.pid === 'string' && PASS_ID_RE.test(t.pid)) c.pid = t.pid;
-    return c;
-  }
+  // credId(meeting right) -> its cid: the opaque id GifOS reports and revokes it by (never a subscription or pass id).
+  const credId = (t) => (t && typeof t.cred === 'string' && CID_RE.test(t.cred) ? t.cred : null);
   // clearNoPwRight(tier, nowS) -> true only when the room's VERIFIED plan (roomTierOf's answer: a pay-signed meeting
   // ticket for this room, proven by its key in the host's signed orders) is current and its line items say
   // clearWithoutPassword. Anything else (none, forged, run out, revoked: the payment service stops renewing it, so it
@@ -851,9 +866,9 @@
     // row is complete only with them (grantsOk). `may`: further words it may add (optional rows of the design table).
     //   careCamera     the monitored device: standing camera and microphone (its person's recorded consent), the explicit
     //                  check off by standing instruction; may add monitorRecord, stillMin, shiftAudioDays, alarmAck,
-    //                  alarmRingDark (and --recovery-key, which is not a line item).
+    //                  alarmRingDark, pauseMin (and --recovery-key, which is not a line item).
     careCamera: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { standingCamera: true, explicitOffStanding: true })), seconds: () => null, sold: false,
-      values: Object.freeze([]), may: Object.freeze(['monitorRecord', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark']) }),
+      values: Object.freeze([]), may: Object.freeze(['monitorRecord', 'stillMin', 'shiftAudioDays', 'alarmAck', 'alarmRingDark', 'pauseMin']) }),
     //   careCaregiver  a caregiver's phone: role, the verified staff name, the idle lock; check off by standing instruction.
     careCaregiver: Object.freeze({ plan: 'unlimited', grants: Object.freeze(Object.assign({}, TIERS.unlimited.grants, { careRole: 'caregiver', explicitOffStanding: true, orgMember: true })), seconds: () => null, sold: false,
       values: Object.freeze(['staffId', 'staffName']), may: Object.freeze(['idleLockMin', 'ringTier']) }),
@@ -975,17 +990,12 @@
   // passRecId(buyerKey) -> 'K-' + 24 hex: the payment service's one record
   // for a pass key (its newest meetings). Every pass of that key, stacked or
   // copied, shares it.
-  const PASS_TICKET_KIND = 'gifos-pass-ticket';
-  const PASS_TICKET_TAG = 'gifos-pass-ticket';
   const PASS_REC_RE = /^K-[0-9a-f]{24}$/;
   async function passRecId(buyerKey) {
     const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', utf8('gifos-pass-key:' + String(buyerKey))));
     let h = ''; for (let i = 0; i < 12; i++) h += d[i].toString(16).padStart(2, '0');
     return 'K-' + h;
   }
-  // Signed over its own domain (never the bare JSON a receipt, license or
-  // subscription ticket is signed over), so nothing else verifies as one.
-  const passTicketMessage = (ticketJson) => PASS_TICKET_TAG + '\x00' + String(ticketJson);
   // passChain(passes, nowS) -> {live, until} or null. passes: verified
   // passes of ONE key. The live one (the most it grants, then the latest
   // end), and the window it opens: every pass of the same permissions that
@@ -1002,70 +1012,32 @@
     for (const o of list) if (o.buyerKey === live.buyerKey && grantsKey(o.grants) === k && o.start <= until && passEnd(o) > until) until = passEnd(o);
     return { live, until };
   }
-  // checkPassTicket(o, nowS, meeting) -> o or null: {v, kind, payeeId, plan (display),
-  // grants, pid (the pass's id), buyerKey (the pass key), subId (passRecId of
-  // it), meeting, gen, issued, exp}.
-  function checkPassTicket(o, nowS, meeting) {
-    if (!o || typeof o !== 'object') return null;
-    if (o.v !== 1 || o.kind !== PASS_TICKET_KIND || o.payeeId !== SELLER) return null;
-    const grants = grantsOk(o.grants);
-    if (!grants) return null;
-    if (o.pid !== undefined && (typeof o.pid !== 'string' || !PASS_ID_RE.test(o.pid))) return null;
-    if (!edKeyOk(o.buyerKey)) return null;
-    if (typeof o.subId !== 'string' || !PASS_REC_RE.test(o.subId)) return null;
-    if (typeof o.meeting !== 'string' || !MEETING_RE.test(o.meeting)) return null;
-    if (meeting != null && o.meeting !== meeting) return null;
-    if (!intS(o.gen) || o.gen < 1 || !intS(o.issued) || !intS(o.exp)) return null;
-    if (o.exp <= o.issued || o.exp - o.issued > TICKET_S + 60) return null;
-    if (!(nowS < o.exp) || o.issued > nowS + ASK_WINDOW_S) return null;
-    return Object.assign({}, o, { grants });
-  }
-  // verifyPassTicket({ticketJson, sig}, verify, nowS, meeting) -> the ticket or null.
-  async function verifyPassTicket(t, verify, nowS, meeting) {
-    if (!t || typeof t.ticketJson !== 'string' || typeof t.sig !== 'string' || t.ticketJson.length > 2048) return null;
-    let sigBytes; try { sigBytes = b64ToBytes(t.sig); } catch (e) { return null; }
-    if (edSigWeak(sigBytes)) return null;
-    let ok = false;
-    try { ok = !!(await verify(sigBytes, utf8(passTicketMessage(t.ticketJson)))); } catch (e) { ok = false; }
-    if (!ok) return null;
-    let o; try { o = JSON.parse(t.ticketJson); } catch (e) { return null; }
-    o = checkPassTicket(o, nowS, meeting);
-    if (o && o.subId !== (await passRecId(o.buyerKey))) return null;
-    return o;
-  }
   // ownTicketGrants(ticketJson) -> the line items this page's OWN meeting ticket (a subscription's or a pass's, fresh
   // from the payment service, unchecked) carries, or null: what the page shows at a door or tries, never what it accepts.
   function ownTicketGrants(ticketJson) {
     let o; try { o = JSON.parse(String(ticketJson)); } catch (e) { return null; }
     return o && typeof o === 'object' ? grantsOk(o.grants) : null;
   }
-  // A pass ticket as a meeting right: the shape the door, the room's plan and
-  // the TURN Worker read from a ticket. subId (the pass key's record) keys
-  // the TURN Worker's per-customer count: stacked passes count as one.
-  const passTicketAsTicket = (o) => ({ tier: o.plan, grants: o.grants, buyerKey: o.buyerKey, subId: o.subId, meeting: o.meeting, gen: o.gen, exp: o.exp, pass: true, pid: o.pid || null, cred: o.pid || o.subId, count: o.subId });
-  const isPassTicket = (r) => { if (!r || typeof r.ticketJson !== 'string') return false; try { return JSON.parse(r.ticketJson).kind === PASS_TICKET_KIND; } catch (e) { return false; } };
-  // A meeting right carried where a ticket rides (room order, door answer,
-  // TURN ask, capture): a subscription's ticket for this meeting, or a pass's
-  // meeting ticket for it, each with the line items it grants (grants). A
-  // bare pass is NOT one: it names no meeting.
-  // cred: the id of the credential the right stands for (a subscription's id, a pass's own id): what a per-credential
-  // count (the hosted bot's box order, cap and hours) is keyed by, whatever kind of credential it is.
-  // -> ticket-shaped or null.
+  // meetingRight(r, verify, nowS, meeting) -> the meeting right a grant ticket carries where a ticket rides (room order,
+  // door answer, TURN ask, capture, hosted-bot summon), or null: {grants, key, buyerKey (= key), cred (its cid: what a
+  // per-credential count, the hosted bot's box order, a report and a revocation key on), count (the per-customer key),
+  // meeting, gen, exp}. Whatever credential stands behind it, the answer is the same shape. A bare pass is NOT one: it
+  // names no meeting.
   async function meetingRight(r, verify, nowS, meeting) {
     if (!r || typeof r !== 'object' || typeof r.passJson === 'string') return null;
-    if (isPassTicket(r)) { const o = await verifyPassTicket(r, verify, nowS, meeting); return o ? passTicketAsTicket(o) : null; }
     const t = await verifyTicket(r, verify, nowS, meeting);
-    return t ? Object.assign({}, t, { grants: grantsOk(t.grants), cred: t.subId, count: t.subId }) : null;
+    return t ? { grants: t.grants, key: t.key, buyerKey: t.key, cred: t.cid, count: t.count, meeting: t.meeting, gen: t.gen, exp: t.exp } : null;
   }
-  // REVOKED PASSES: revokedSet(text) -> a Set of pass ids from the secret's
-  // text (commas or spaces between ids; anything else is ignored).
+  // REVOKED: revokedSet(text) -> a Set of the words in the secret's text (commas or spaces between; anything else is
+  // ignored): pass ids (the payment service refuses their joins and renewals), holder keys and cids (a meeting right
+  // names its holder key and cid, never a pass id, so the relay, the TURN Worker and the hosted-bot box revoke by them).
   function revokedSet(text) {
     const out = new Set();
-    for (const w of String(text || '').split(/[\s,]+/)) if (PASS_ID_RE.test(w)) out.add(w);
+    for (const w of String(text || '').split(/[\s,]+/)) if (PASS_ID_RE.test(w) || CID_RE.test(w) || (KEY_RE.test(w) && edKeyOk(w))) out.add(w);
     return out;
   }
-  // A meeting right that a revoked pass stands behind (only passes are revoked here).
-  const rightRevoked = (t, revoked) => !!(t && t.pid && revoked && revoked.has(t.pid));
+  // A meeting right whose holder key or cid is on the revoked list.
+  const rightRevoked = (t, revoked) => !!(t && revoked && ((typeof t.key === 'string' && revoked.has(t.key)) || (typeof t.cred === 'string' && revoked.has(t.cred))));
   // captureRight(tk, verify, nowS, meeting, revoked?) -> the meeting right that
   // may take this open room, or null: a current right for THIS meeting whose
   // permissions say capture, from no revoked pass. The relay and every page
@@ -1408,15 +1380,18 @@
     // care monitoring rooms: a room whose host's standing camera watches it records only when that host shows monitorRecord
     standingCamera: 'host', monitorRecord: 'host',
     // care device words: what the holder's own device does (its check's default, its camera's rules): never the room's
-    explicitOffStanding: 'holder', stillMin: 'holder', shiftAudioDays: 'holder', alarmAck: 'holder', alarmRingDark: 'holder', ringTier: 'holder' });
+    explicitOffStanding: 'holder', stillMin: 'holder', shiftAudioDays: 'holder', alarmAck: 'holder', alarmRingDark: 'holder', ringTier: 'holder', pauseMin: 'holder' });
   // The room's flags (room- and host-scoped), in bit order (a new one is appended, never reordered).
   const ACL_FLAGS = Object.freeze(Object.keys(ACL_SCOPE).filter((k) => ACL_SCOPE[k] !== 'holder' && k !== 'roomLimit'));
   const aclSame = (a, n) => !!a && n.l === a.l && n.f === (a.f | 0);
-  const credOk = (c) => !!c && typeof c === 'object' && typeof c.subId === 'string' && c.subId.length > 0;
+  const credOk = (c) => typeof c === 'string' && CID_RE.test(c);   // a meeting right's cid (credId), never a raw id
+  // aclClean(acl): an ACL whose c is not a cid (a room alive across the ticket shape A deploy held {subId, pid}) loses it
+  const aclClean = (acl) => { if (!acl || !('c' in acl) || credOk(acl.c)) return acl; const n = Object.assign({}, acl); delete n.c; return n; };
   // aclAdd(acl, grants, at, by) -> the ACL with a right's line items for the room ORed in (the same object when nothing
   // is new). at: now (ms), kept as the ACL's `s` when its limit changes. by: {host: true} only when the presenter
   // proved THIS room's host key with it (else host-scoped items add nothing), cred: the right's credId.
   function aclAdd(acl, grants, at, by) {
+    acl = aclClean(acl);
     const x = grantsOk(grants);
     if (!x) return acl || null;
     const host = !!by && by.host === true;
@@ -1427,11 +1402,12 @@
     if (aclSame(acl, n)) return acl;
     n.s = acl && n.l === acl.l && acl.s ? acl.s : (+at || 0);
     if (acl && credOk(acl.c)) n.c = acl.c;
-    else if (f !== (a.f | 0) && host && credOk(by.cred)) n.c = by.cred.pid ? { subId: by.cred.subId, pid: by.cred.pid } : { subId: by.cred.subId };
+    else if (f !== (a.f | 0) && host && credOk(by.cred)) n.c = by.cred;
     return n;
   }
   // aclJoin(a, b) -> the union of two ACLs (a itself when b adds nothing; null when both are none).
   function aclJoin(a, b) {
+    a = aclClean(a); b = aclClean(b);
     if (!b) return a || null;
     if (!a) return b;
     const n = { l: a.l === null || b.l === null ? null : Math.max(a.l | 0, b.l | 0), f: (a.f | 0) | (b.f | 0) };
@@ -1446,7 +1422,7 @@
     if (!m || !Number.isInteger(m.l) || m.l < 0) return null;
     const acl = { l: m.l === 0 ? null : m.l, f: Number.isInteger(m.f) && m.f > 0 ? m.f : 0 };
     if (Number.isInteger(m.s) && m.s > 0) acl.s = m.s;
-    if (credOk(m.c) && (SUB_ID_RE.test(m.c.subId) || /^K-[0-9a-f]{24}$/.test(m.c.subId))) acl.c = typeof m.c.pid === 'string' && PASS_ID_RE.test(m.c.pid) ? { subId: m.c.subId, pid: m.c.pid } : { subId: m.c.subId };
+    if (credOk(m.c)) acl.c = m.c;
     return acl;
   }
   // aclLimit(acl) -> the room's people limit from its ACL: a number, or null (no limit). No ACL: the DEFAULTS' limit.
@@ -1464,12 +1440,12 @@
     FREE_PLAN, FREE_LIMIT, PLANS, PLAN_IDS, PRODUCT_IDS, presetOf, isPlan, isPaid,
     checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh, careAuditMessage,
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
-    TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
+    TICKET_KIND, GRANT_TICKET_FIELDS, CID_RE, grantTicketMessage, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,
     passStart, passRights, meetingRight, heldRights, rank, rightsJson, rightsFace, offerPrices, heldCredential, CRED_ID_RE,
     CARE_ROLES, CARE_MAY, CARE_IDLE_MIN, careOf, careMay, careProofMessage,
     ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, parseWords, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, DEVICE_WORDS, deviceOf, revokedSet, rightRevoked, captureRight, captureTicket,
-    PASS_TICKET_KIND, PASS_REC_RE, passRecId, passTicketMessage, passChain, checkPassTicket, verifyPassTicket, isPassTicket,
+    PASS_REC_RE, passRecId, passChain,
     WALLET_KIND, walletOk,
     CRED_KIND, credentialOk, credentialFiles, credentialFromFiles, walletFromFiles,
     PASS_VIAS, STORE_IDS, storeProduct, storeSku, tipPlan, tipSingle, tipOneSheet, storeSubId, storeOrderId, accountUuid,
