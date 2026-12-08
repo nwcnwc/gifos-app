@@ -17066,6 +17066,8 @@
         p.liftWait = null;
       } else if (m.k === 'thumb') {
         if (camWatch) camWatch.onFrame(p, m);   // CAMERA WATCH: a camera's still for a watcher
+      } else if (m.k === 'cwbell') {
+        if (camWatch) camWatch.onBell(p, m);   // CAMERA WATCH: a Doorbell handle offered to (or asked of) a camera or a wall
       } else if (m.k === 'vkick') {
         // The far side sees my main video frozen on its tile (its frozen-tile
         // check). Re-seat the camera on that sender: a fresh encoder start
@@ -28261,6 +28263,7 @@
       const isCamera = () => !EMBED && params.get('camera') === '1', watch = !EMBED && params.get('watch') === '1';
       let part = null, wait = null;
       const ALARM_KEY = 'gifos_cam_alarm';
+      let bell = null;   // the Doorbell's in-room enrolment (js/meet-bell.js): the handles a camera holds, offered by host-proven seats
       function host() {
         return {
           T: GifOS.timings, get camera() { return isCamera(); }, watch, debug: !!DEBUG_ON,
@@ -28274,10 +28277,13 @@
           // THE ALARM. Ring: the Doorbell, pressed for every handle this camera holds for its tier (js/meet-bell.js).
           ring: (tier, al) => {
             if (!(GifOS.bell && typeof GifOS.bell.pressAll === 'function')) { if (clog) clog('camwatch ring: no Doorbell on this page (tier ' + tier + ')'); return 'no bell'; }
-            const note = { c: myId, ts: Date.now(), n: displayName(myId) || '', a: al ? al.k : '' };
-            return GifOS.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + tier + '-' + Date.now(), tier);
+            const note = { n: displayName(myId) || '', a: al ? al.k : '', id: al ? al.id : 0 };
+            if (al && al.by) note.by = al.by;
+            return GifOS.bell.pressAll(room, av, note, 'al' + (al ? al.id : 0) + '-' + (al ? al.r | 0 : 0), tier);
           },
-          audit: (kind, f) => { try { if (GifOS.careAudit && typeof GifOS.careAudit.add === 'function') GifOS.careAudit.add(kind, f); } catch (e) {} if (clog) clog('camwatch audit ' + kind + ' ' + JSON.stringify(f || {})); },
+          // The care audit writes only on a care device (careAudit.alarm); the debug trace has every event either way.
+          audit: (kind, f) => { try { if (GifOS.careAudit && typeof GifOS.careAudit.alarm === 'function') GifOS.careAudit.alarm(kind, f); } catch (e) {} if (clog) clog('camwatch audit ' + kind + ' ' + JSON.stringify(f || {})); },
+          onTick: () => { if (bell) { try { bell.tick(); } catch (e) {} } },
           rights: () => (GifOS.rights && typeof GifOS.rights.value === 'function' ? GifOS.rights : null),
           ask: (al) => { try { if (GifOS.alarmView && typeof GifOS.alarmView.show === 'function') GifOS.alarmView.show(al, (v) => (window.gifosWatch ? window.gifosWatch.answer(v) : null)); } catch (e) {} },
           keep: (v) => {
@@ -28322,6 +28328,13 @@
         }
         part = GifOS.camWatch.make(host());
         window.gifosWatch = part.api;
+        if (GifOS.bell && typeof GifOS.bell.part === 'function') {
+          try {
+            bell = GifOS.bell.part({ room, v: av, ringer: true, label: () => displayName(myId) || '',
+              send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
+              seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: GifOS.care && GifOS.care.peerStaff ? GifOS.care.peerStaff(r.id) : null })); } });
+          } catch (e) { bell = null; }
+        }
         part.start();
         return part;
       }
@@ -28332,6 +28345,7 @@
         thumbEvery: () => (part ? part.thumbEvery() : 0),
         onParkAsk: (p, m) => { if (part) part.onParkAsk(p, m); },
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
+        onBell: (p, m) => { if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };
     })();
     return __L.END;

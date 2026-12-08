@@ -109,7 +109,7 @@
     const live = () => !!a && (a.s === 'ask' || a.s === 'up');
     function word() { return a ? cleanAl(a) : null; }
     function ringRound(now, out) {
-      a.r = (a.r | 0) + 1;
+      a.r = (a.r | 0) + 1; a.rangAt = now;
       if (a.r === 1) { out.push({ do: 'ring', tier: 1 }); a.nextAt = now + T.CAM_ESC_MS; }
       else if (a.r === 2) { out.push({ do: 'ring', tier: 2 }, { do: 'ring', tier: 1 }); a.nextAt = now + T.CAM_RERING_MS; }
       else { out.push({ do: 'ring', tier: 0 }); a.nextAt = now + T.CAM_RERING_MS; }
@@ -136,6 +136,8 @@
       const out = [];
       if (!live() || a.id !== id) return out;
       a.s = 'ack'; a.by = String(by || '').slice(0, NAME_MAX); a.byAt = now; a.endAt = now + T.CAM_AL_KEEP_MS; delete a.mv;
+      // Phones that were rung learn it was answered (one quiet ring, after the Doorbell's own cool-down since the last one).
+      if ((a.r | 0) > 0 && T.ALARM_ACK_RING_MS > 0) a.ackRingAt = Math.max(now, (a.rangAt || 0) + T.ALARM_ACK_RING_MS);
       out.push({ do: 'audit', kind: 'alarm-ack', f: { id: a.id, by: a.by } }, { do: 'beat' }, { do: 'save' });
       return out;
     }
@@ -148,6 +150,8 @@
         if (moving) { if (!a.mvAt) a.mvAt = now; if (!a.mv && now - a.mvAt >= T.CAM_CLEAR_MS) { a.mv = 1; out.push({ do: 'beat' }, { do: 'save' }); } }
         else a.mvAt = 0;
         if (!a.mv && now >= a.nextAt && (a.r | 0) < T.CAM_RINGS_MAX) { ringRound(now, out); out.push({ do: 'save' }); }
+      } else if (a.s === 'ack' && a.ackRingAt && now >= a.ackRingAt) {
+        a.ackRingAt = 0; out.push({ do: 'ring', tier: 0, ack: 1 }, { do: 'save' });
       } else if ((a.s === 'ok' || a.s === 'ack') && now >= (a.endAt || 0)) {
         out.push({ do: 'audit', kind: 'alarm-end', f: { id: a.id } }, { do: 'beat' }); a = null; out.push({ do: 'save' });
       }
@@ -385,7 +389,7 @@
       paintAlarm();
       for (const x of list) {
         if (x.do === 'ring') {
-          const w = am.word(); stats.rings++;
+          const w = Object.assign({}, am.word(), { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
           trace('camwatch ring tier=' + x.tier + ' id=' + (w && w.id));
           Promise.resolve().then(() => (host.ring ? host.ring(x.tier, w) : 'no bell')).then((r) => {
             const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
@@ -480,6 +484,7 @@
     }
 
     function tick() {
+      if (host.onTick) { try { host.onTick(); } catch (e) {} }   // the Doorbell's in-room enrolment keeps its own pace
       if (host.camera) { cameraLook(); cameraThumbs(); }
       if (host.watch) { try { host.park(); } catch (e) {} }
     }

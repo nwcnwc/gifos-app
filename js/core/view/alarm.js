@@ -21,6 +21,7 @@
     '#cw-alarm button{display:block;width:100%;margin:.6rem 0;padding:1.1rem;border-radius:16px;border:0;font-size:1.5rem;font-weight:600;cursor:pointer}' +
     '#cw-alarm .cw-ok{background:#2e9d5b;color:#fff;font-size:2rem;padding:1.4rem}#cw-alarm .cw-help{background:#c83a3a;color:#fff}' +
     '#cw-line{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483600;padding:.5rem .9rem;border-radius:999px;background:rgba(16,24,32,.92);color:#f4f7fa;font:15px system-ui,sans-serif;max-width:calc(100vw - 32px)}';
+  const T = GifOS.timings || {};
   let box = null, line = null, lineT = null, beep = null, spoken = 0;
 
   function css() { if (!doc.getElementById('cw-alarm-css')) { const s = doc.createElement('style'); s.id = 'cw-alarm-css'; s.textContent = CSS; (doc.head || doc.documentElement).appendChild(s); } }
@@ -34,8 +35,8 @@
     try {
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
       const ac = new AC();
-      const one = () => { try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.35); } catch (e) {} };
-      one(); beep = { ac, t: setInterval(one, 2000) };
+      const one = () => { try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (T.CAM_LOOK_MS || 500) / 1500); } catch (e) {} };
+      one(); beep = { ac, t: setInterval(one, 4 * (T.CAM_LOOK_MS || 500)) };
     } catch (e) {}
   }
   function say(text) { try { if (root.speechSynthesis && root.SpeechSynthesisUtterance) { root.speechSynthesis.cancel(); root.speechSynthesis.speak(new root.SpeechSynthesisUtterance(text)); } } catch (e) {} }
@@ -52,8 +53,9 @@
     const reply = (v) => () => { try { if (answer) answer(v); } catch (e) {} };
     if (!al || al.s === 'ok' || al.s === 'ack') {
       close();
-      if (al && al.s === 'ack') note((al.by || 'Someone') + ' has seen this' + (al.byAt ? ' (' + clock(al.byAt) + ')' : '') + '.', 120000);
-      else if (al && al.s === 'ok') note('Glad you’re OK. Nobody was called.', 8000);
+      // An acknowledged alarm's line stays while the camera keeps the word (CAM_AL_KEEP_MS); a cancelled one is said briefly.
+      if (al && al.s === 'ack') note((al.by || 'Someone') + ' has seen this' + (al.byAt ? ' (' + clock(al.byAt) + ')' : '') + '.', 0);
+      else if (al && al.s === 'ok') note('Glad you’re OK. Nobody was called.', T.CAM_ASK_MS);
       else note('', 0);
       return;
     }
