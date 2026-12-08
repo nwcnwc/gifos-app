@@ -10440,7 +10440,7 @@
       }
       openCamChooser(__V.camBtn);
     };
-    yield 3457;
+    yield 3502;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
