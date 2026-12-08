@@ -1645,13 +1645,150 @@
         },
         nameOf: (pid) => nameForPeer(pid),
         log: (e) => { if (DEBUG_ON) { try { ((L) => { L.push(Object.assign({ bc: 1 }, e)); if (L.length > 400) L.shift(); })(window.__bodycamTrace || (window.__bodycamTrace = [])); } catch (x) {} } },
+        // The duty this seat's line items give it (a camera seat records as a wearer, a wall as a van), and whether this
+        // room lets anyone record (a monitor room without monitorRecord: no).
+        duty: () => careCam.duty(),
+        recordAllowed: () => !GifOS.monitorRoomNoRecord,
       },
       bodycamAttach = () => {
         const B = GifOS.bodycam;
-        if (!B || B.__core === bodycamCore || !B.settings().on) return;
+        if (!B || B.__core === bodycamCore || !(B.settings().on || careCam.duty().recorder)) return;
         B.__core = bodycamCore;
         B.attach(bodycamCore);
       },
+      // CARE CAMERA SEAT (js/care-monitor.js duties; CAREFEAT F3). Layer: Core. A device holding standingCamera (its person's
+      // signed standing consent, read through GifOS.rights only) that proved this hosted room's host key is a camera seat:
+      // its camera AND microphone come on by themselves at every join and reload. THE ONE EXCEPTION to the safety-first
+      // rule (every other path joins quiet: test page-unit care-monitor). The device shows a standing line ("This room is
+      // monitored"), who is watching, a tone + notice at each look-in (a seat opens this camera's picture: it joins, or a
+      // parked watcher opens it), and its person's two buttons: Pause camera (CARE_PAUSE_MS; watchers are told; it comes
+      // back by itself) and Call for help (the camera watch's help alarm). The Views paint it (js/core/view/care.js).
+      careCam = (() => {
+        const NONE = Object.freeze({ camera: false, recorder: null, monitorRoom: false, recordAllowed: true, explicitOff: false });
+        const PAUSE_KEY = 'gifos_care_pause';   // this device only: the person's pause outlives a reload, never the pause time
+        let d = NONE, rights = null, asking = null, timer = null, opening = false, toneAc = null, shown = '';
+        let open = new Set(), firstLook = true;
+        const pausedUntil = () => { try { const v = +localStorage.getItem(PAUSE_KEY) || 0; return v > Date.now() ? v : 0; } catch (e) { return 0; } };
+        const askRights = () => {
+          const R = window.GifOS && GifOS.rights;
+          if (asking || !R || typeof R.all !== 'function') return;
+          asking = R.all().then((r) => { rights = r; }, () => {}).then(() => { asking = null; });
+        };
+        function decide() {
+          const M = GifOS.careMonitor, S = GifOS.sub, C = GifOS.care;
+          if (!M || !rights) { d = NONE; return d; }
+          let staff = false, may = true;
+          try { staff = !!(C && C.staff && C.staff()); may = !C || !C.may || C.may('record'); } catch (e) {}
+          d = M.duties({ rights, isHost: !!amAdmin, hosted: !!hasAdminRoom(), watch: !!(typeof camWatch !== 'undefined' && camWatch && camWatch.watch), staff, mayRecord: may,
+            room: { standingCamera: !!(S && S.aclHas(roomAcl, 'standingCamera')), monitorRecord: !!(S && S.aclHas(roomAcl, 'monitorRecord')) } });
+          return d;
+        }
+        // Camera + microphone on, as the standing consent says: the held tracks, else one ask for both (the same ask
+        // the boot makes). Never past a host's order (forcedCamOff, the global mute).
+        function standOn() {
+          if (opening || myStatus.bot || capClosed) return;
+          const vt = localStream && localStream.getVideoTracks().find((t) => t.readyState === 'live');
+          const at = localStream && localStream.getAudioTracks().find((t) => t.readyState === 'live');
+          const camWant = myStatus.camOff && !forcedCamOff('me'), micWant = myStatus.muted && !amGloballyMuted();
+          if (!camWant && !micWant) return;
+          const apply = () => {
+            if (camWant) { const v = localStream && localStream.getVideoTracks()[0]; if (v) { v.enabled = true; myStatus.camOff = false; myNoBlurAt = Date.now(); try { setPersonalBlur(0); } catch (e) {} } }   // the standing consent is this seat's clear pick (no dialog on a device nobody is at); receivers still apply the room's rules
+            if (micWant) { const a = localStream && localStream.getAudioTracks()[0]; if (a) { a.enabled = true; myStatus.muted = false; } }
+            try { if (meTile && meTile.video) meTile.video.style.display = ''; (0, /*()*/__M.attachLocalTracks)(); (0, /*()*/__V.paintControls)(); (0, /*()*/__M.refreshOutbound)(); broadcastStatus(); reactRoomState(); updateTile('me'); updateMediaSession(); } catch (e) {}
+            clog('care camera on (standing consent)');
+          };
+          if ((!camWant || vt) && (!micWant || at)) { apply(); return; }
+          const md = navigator.mediaDevices;
+          if (!md || !md.getUserMedia) return;
+          opening = true;
+          (0, /*()*/__M.gumWithMicFallback)(md, { video: (0, /*()*/__M.camVideoConstraints)(), audio: true }).then((r) => {
+            const st = r && r.stream;
+            if (!st) return;
+            if (!localStream) localStream = new MediaStream();
+            for (const tr of st.getTracks()) {
+              const have = tr.kind === 'video' ? localStream.getVideoTracks() : localStream.getAudioTracks();
+              if (have.some((t) => t.readyState === 'live')) { try { tr.stop(); } catch (e) {} continue; }
+              for (const old of have) { try { localStream.removeTrack(old); } catch (e) {} }
+              localStream.addTrack(tr);
+            }
+            try { meterFor('me', localStream); } catch (e) {}
+            apply();
+          }, () => {}).then(() => { opening = false; });
+        }
+        // Who receives my picture now (a seat whose page has not parked me) and who is in the room at all.
+        function lookers() {
+          const out = [];
+          for (const [id, p] of peers) if (id !== myId && p && !p.remoteParkMain && (p.connected || (p.dc && p.dc.readyState === 'open'))) out.push(id);
+          return out;
+        }
+        function tone() {
+          try { if (!toneAc) toneAc = newMeetAudioContext(true); if (toneAc && toneAc.state === 'suspended') toneAc.resume().catch(() => {}); GifOS.careMonitor.playTone(toneAc); } catch (e) {}
+        }
+        function paint(lookIn) {
+          const V = GifOS.careView;
+          if (!V || typeof V.camera !== 'function') return;
+          const until = pausedUntil();
+          const names = rosterIds.filter((id) => id !== myId).map((id) => nameForPeer(id) || 'Someone');
+          const state = d.camera && mediaJoined ? { on: true, paused: until, watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
+          const key = JSON.stringify(state);
+          if (key === shown && !lookIn) return;
+          shown = key;
+          try { V.camera(state, act); } catch (e) {}
+        }
+        // The person's buttons on the camera device.
+        function act(what) {
+          if (!d.camera) return false;
+          if (what === 'pause') {
+            const until = Date.now() + GifOS.timings.CARE_PAUSE_MS;
+            try { localStorage.setItem(PAUSE_KEY, String(until)); } catch (e) {}
+            const v = localStream && localStream.getVideoTracks()[0], a = localStream && localStream.getAudioTracks()[0];
+            if (v) v.enabled = false; if (a) a.enabled = false;
+            myStatus.camOff = true; myStatus.muted = true; myStatus.cwp = until;
+            try { (0, /*()*/__V.paintControls)(); (0, /*()*/__M.refreshOutbound)(); broadcastStatus(); reactRoomState(); updateTile('me'); } catch (e) {}
+            try { agentChat('Camera paused until ' + new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. It comes back on by itself.'); } catch (e) {}
+            clog('care camera paused');
+            tick();
+            return true;
+          }
+          if (what === 'resume') { try { localStorage.removeItem(PAUSE_KEY); } catch (e) {} tick(); return true; }
+          if (what === 'help') {
+            const W = window.gifosWatch;
+            if (W && typeof W.answer === 'function') { try { return !!(W.answer('help') || {}).ok; } catch (e) {} }
+            try { agentChat('Help is needed here.'); } catch (e) {}
+            return true;
+          }
+          return false;
+        }
+        function tick() {
+          askRights();
+          const was = d.camera;
+          decide();
+          if (d.camera && !was) { clog('care camera seat'); try { camWatch.start(); } catch (e) {} }
+          if (d.recorder && mediaJoined) { try { bodycamAttach(); } catch (e) {} }
+          if (!d.camera || !mediaJoined) { open = new Set(); firstLook = true; paint(); return; }
+          const until = pausedUntil();
+          if (!until && myStatus.cwp) { myStatus.cwp = 0; delete myStatus.cwp; try { broadcastStatus(); } catch (e) {} clog('care camera back from pause'); }
+          if (!until) standOn();
+          // look-ins: a seat newly receiving my picture (not the ones already here when this page came up)
+          const now = lookers();
+          const fresh = firstLook ? [] : GifOS.careMonitor.lookIns(Array.from(open), now, myId);
+          open = new Set(now); firstLook = false;
+          let said = null;
+          for (const id of fresh) {
+            said = GifOS.careMonitor.lookInText(nameForPeer(id));
+            if (!(myStatus.cw && myStatus.cw.dark === 1) && !until) tone();   // silent while dark or paused; the notice always shows
+            try { (window.__careLookIns = window.__careLookIns || []).push({ at: Date.now(), id: String(id).slice(0, 8), name: nameForPeer(id) || '', tone: !(myStatus.cw && myStatus.cw.dark === 1) && !until }); } catch (e) {}
+            clog('care look-in ' + String(id).slice(0, 8));
+          }
+          paint(said);
+        }
+        return {
+          duty: () => d,
+          start: () => { if (!timer) { timer = setInterval(tick, GifOS.timings.CARE_CAM_TICK_MS); tick(); } },
+          act, tick,
+          state: () => ({ duty: d, paused: pausedUntil(), open: Array.from(open), rights: !!rights, camOff: myStatus.camOff, muted: myStatus.muted }),
+        };
+      })(),
       // GIFOS.TV ON AIR (js/meet-tvair.js): a room this device listed stays live on gifos.tv while its host is in it, on
       // every host (a page, or a host with no screen: a camera or TV channel). The Core hands what the notes are signed
       // and asked with; the policy file decides when (on air, keep-alive, off air) and talks to nothing for an unlisted room.
@@ -3976,7 +4113,10 @@
     // their incoming check off on this device; xvInPermit: this device holds explicitBlockOff (xvPermitRefresh);
     // xvOffMine: this host turned the room's outgoing check off and its page signs that off into the room's plan order.
     const XV_IN_KEY = 'gifos_xv_in';
-    let xvInOff = (() => { try { return localStorage.getItem(XV_IN_KEY) === '0'; } catch (e) { return false; } })(), xvInPermit = false, xvPermitAsk = null, xvPermitSeen = false, xvOffMine = false;
+    // xvInStored: what this person stored ('0' off, '1' on, null: never chose); with nothing stored the check starts off only
+    // where the device holds the standing instruction (xvStanding: explicitOffStanding, CAREFEAT F4), else on.
+    let xvInStored = (() => { try { const v = localStorage.getItem(XV_IN_KEY); return v === '0' || v === '1' ? v : null; } catch (e) { return null; } })(), xvStanding = false,
+      xvInOff = xvInStored === '0', xvInPermit = false, xvPermitAsk = null, xvPermitSeen = false, xvOffMine = false;
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
     // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
     // 'repick'): clearNoPwTick.
@@ -11666,6 +11806,7 @@
       if (s.hasCoord && s.state === 3 && amAdmin && holdDoor) { try { for (const v of s.occ.values()) { const id = typeof v === 'string' ? v : ''; if (id && id !== myId && !admins.includes(id) && !pwShut(id) && !waitDeclined.has(id) && !((modTable[id] || {}).dadm || {}).on && doorWaits(id)) sayHeld(id); } } catch (e) {} }
       if (s.hasCoord && s.state === 3 && !pwBlocked && !bannedOut && !iAmWaiting()) mediaJoined = true;
       if (mediaJoined && GifOS.bodycam) { try { bodycamAttach(); } catch (e) {} }
+      if (mediaJoined && GifOS.careMonitor) { try { careCam.start(); } catch (e) {} }   // the care camera seat, by its line items
       if (GifOS.tvAir) { try { tvAirTick(); } catch (e) {} }   // gifos.tv on air for a listed room (nothing for an unlisted one)
       departSweep(s); // D2/D5 event intake FIRST — a freed seat leaves the view this tick
       // SUB.9.3 (held() above): a seat of another room that speaks first-hand no more keeps no tile of its own either (the fold shows that room); its tile is back when it is my pipe's end again
@@ -26492,7 +26633,8 @@
         vState: f.stream && f.stream.getVideoTracks()[0] ? f.stream.getVideoTracks()[0].readyState : null,
       })),
       clearStateForTest: () => clearNoPwState(),   // CLEARSTAGE rooms: the core's clear mode and this viewer's tap
-      xvForTest: () => ({ on: xvOn(), req: xvRequired(), out: xvOutOn(), in: xvInOn(), inReq: xvInReq(), leaves: xvInLeaves(), screen: xvScreen(), loaded: !!(window.GifOS && GifOS.explicit && GifOS.explicit.video && GifOS.explicit.video.loaded && GifOS.explicit.video.loaded()), cant: xvCant, sdBig: xvSdBig, lv: (() => { try { return { me: blurLevelFor('me'), stg: blurLevelFor('me', false, false, 'stg'), stadium: blurLevelFor('stadium'), stage: blurLevelFor('stage') }; } catch (e) { return null; } })(), seen: Array.from(xvSeen.keys()), held: { me: xvHeld('me'), stg: xvHeld('me', 'stg') }, inOff: xvInOff, permit: xvInPermit, hostOff: xvHostOff(), mine: xvOffMine, field: modStarOn('xblk', true), plan: (() => { const o = (modTable['*'] || {}).sublic; let t = null; try { t = subsRoomTier(); } catch (e) {} return { order: !!o, xoff: !!(o && o.xoff), by: o && o.byId ? String(o.byId).slice(0, 8) : null, tier: t === undefined ? 'checking' : !!t, tierXoff: !!(t && t.xoff), item: !!(t && t.grants && t.grants.explicitBlockOff) }; })(), trip: Array.from(xvTrip), loop: typeof __M.xvState === 'function' ? (0, /*()*/__M.xvState)() : null }),   // the explicit-content blocker: where it is on, its trips, its loop
+      careCamForTest: () => careCam.state(), careCamAct: (w) => careCam.act(w),
+      xvForTest: () => ({ on: xvOn(), req: xvRequired(), out: xvOutOn(), in: xvInOn(), inReq: xvInReq(), leaves: xvInLeaves(), screen: xvScreen(), loaded: !!(window.GifOS && GifOS.explicit && GifOS.explicit.video && GifOS.explicit.video.loaded && GifOS.explicit.video.loaded()), cant: xvCant, sdBig: xvSdBig, lv: (() => { try { return { me: blurLevelFor('me'), stg: blurLevelFor('me', false, false, 'stg'), stadium: blurLevelFor('stadium'), stage: blurLevelFor('stage') }; } catch (e) { return null; } })(), seen: Array.from(xvSeen.keys()), held: { me: xvHeld('me'), stg: xvHeld('me', 'stg') }, inOff: xvInOff, inStored: xvInStored, standing: xvStanding, permit: xvInPermit, hostOff: xvHostOff(), mine: xvOffMine, field: modStarOn('xblk', true), plan: (() => { const o = (modTable['*'] || {}).sublic; let t = null; try { t = subsRoomTier(); } catch (e) {} return { order: !!o, xoff: !!(o && o.xoff), by: o && o.byId ? String(o.byId).slice(0, 8) : null, tier: t === undefined ? 'checking' : !!t, tierXoff: !!(t && t.xoff), item: !!(t && t.grants && t.grants.explicitBlockOff) }; })(), trip: Array.from(xvTrip), loop: typeof __M.xvState === 'function' ? (0, /*()*/__M.xvState)() : null }),   // the explicit-content blocker: where it is on, its trips, its loop
       stageForTest: (on) => { if (!!on === !!myStatus.stg) return stageIds().includes(myId); if (on && (!canStage(myId) || stageIds().length >= SCALE.C)) return false; setStage(!!on); return true; },
       // The exact call the strip compositor makes when it packs a seat's cell.
       // Asserted directly because the alternative — reading pixels out of a
@@ -27895,14 +28037,20 @@
     }
     // Whether this device holds explicitBlockOff now (its plan, a live pass, this meeting's ticket), asked again whenever a
     // right arrives or renews (subsRightRefresh) and when the Settings or Host settings switch is painted. -> Promise<bool>
+    // THE STANDING OFF (CAREFEAT F4): a device whose credential carries explicitOffStanding (the issuer's instruction, valid
+    // only beside explicitBlockOff) starts with BOTH halves off and no switch touched: its incoming check, while its person
+    // stored no choice (a stored choice always wins), and, as a host, the room's (xvTickRun signs the off as the Host
+    // switch does). Read through GifOS.rights only; a lapsed or revoked credential takes the permission and the instruction
+    // away together, so the check comes back by itself (xvInOn reads xvInPermit too).
     function xvPermitRefresh() {
       const S = window.GifOS && GifOS.rights;
       if (!S || !S.proofFor) { xvInPermit = false; return Promise.resolve(false); }
       if (xvPermitAsk) return xvPermitAsk;
-      xvPermitAsk = S.can('explicitBlockOff').catch(() => false).then((v) => {
+      xvPermitAsk = Promise.all([S.can('explicitBlockOff').catch(() => false), S.can('explicitOffStanding').catch(() => false)]).then(([v, st]) => {
         xvPermitAsk = null;
-        const was = xvInPermit; xvInPermit = !!v;
-        if (was !== xvInPermit) { try { xvTick(); reactRoomState(); } catch (e) {} }   // the switches repaint when their screens open (they ask this first)
+        const was = xvInPermit, wasOff = xvInOff; xvInPermit = !!v; xvStanding = !!v && !!st;
+        if (xvInStored === null) xvInOff = xvStanding;
+        if (was !== xvInPermit || wasOff !== xvInOff) { try { if (wasOff !== xvInOff) clog('xv in ' + (xvInOff ? 'off' : 'on') + ' (standing)'); xvTick(); reactRoomState(); } catch (e) {} }   // the switches repaint when their screens open (they ask this first)
         return xvInPermit;
       });
       return xvPermitAsk;
@@ -27910,7 +28058,7 @@
     // The viewer's switch (Settings). Turning it off needs the permission now; turning it on never does.
     function xvInSet(on) {
       if (!on && !xvInPermit) return false;
-      xvInOff = !on;
+      xvInOff = !on; xvInStored = on ? '1' : '0';
       try { localStorage.setItem(XV_IN_KEY, on ? '1' : '0'); } catch (e) {}
       try { clog('xv in ' + (on ? 'on' : 'off')); } catch (e) {}
       xvTick(); reactRoomState();
@@ -27966,6 +28114,8 @@
       // A tile waiting on the download repaints its percentage as it moves.
       if (xvSoft.size) { const p = xvPct(); if (p !== xvPctShown) { xvPctShown = p; try { (0, /*()*/__V.paintStageBlurWhy)(); refreshAllTiles(); } catch (e) {} } }
       if (xvOffMine && modStarOn('xblk', true)) xvOffMine = false;   // someone turned it back on: my off word is spent
+      // the standing off as host: a hosted room with a password whose field nobody set; anyone setting it on ends it (as today)
+      if (xvStanding && xvInPermit && amAdmin && hasAdminRoom() && roomPw && !xvOffMine && !((modTable['*'] || {}).xblk)) { try { clog('xv host off (standing)'); xvHostSet(false); } catch (e) {} }
       if (!xvPermitSeen) { xvPermitSeen = true; xvPermitRefresh(); }   // first look at this device's rights (then on each ticket/pass event)
       const need = !!xvOn(), on = need && !!inMeetingNow();
       xvNeedNow = need;

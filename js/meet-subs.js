@@ -1715,7 +1715,7 @@
     if (!c || !t.buyerKey) return null;
     let ok = false;
     try { ok = !!(await verifyKey(t.buyerKey, fromB64(proof.ps), new TextEncoder().encode(SUB.careProofMessage(text)))); } catch (e) { ok = false; }
-    return ok ? { role: c.role, staffId: c.staffId, staffName: c.staffName } : null;
+    return ok ? { role: c.role, staffId: c.staffId, staffName: c.staffName, ringTier: c.ringTier || 1 } : null;
   }
   // careWipe(pid) -> how many wallets were removed: every wallet (in use or kept) holding a care pass, or the pass pid,
   // leaves this device, with its key. Used once the organization revoked this device's pass.
@@ -2044,9 +2044,9 @@
       waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
     }),
     care: Object.freeze({
-      // staff() -> {role, staffId, staffName, idleLockMin, ref}: who this device is for its organization; ref names its care
+      // staff() -> {role, staffId, staffName, idleLockMin, ringTier, ref}: who this device is for its organization; ref names its care
       // credential opaquely (a change of ref is a new credential), never the pass itself.
-      staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ref: await careRef(st.pid) }); },
+      staff: async () => { const st = await careStaff(); if (!st) return null; return Object.freeze({ role: st.role, staffId: st.staffId, staffName: st.staffName, idleLockMin: st.idleLockMin, ringTier: st.ringTier || 1, ref: await careRef(st.pid) }); },
       // exportPass() -> the care pass as the organization signed it, for the organization's own audit export (js/care-audit.js).
       exportPass: async () => { const st = await careStaff(); return st && st.pass ? Object.freeze(Object.assign({}, st.pass)) : null; },
       sign: async (text) => { const s = await careSign(text); return s ? Object.freeze({ sig: s.sig, key: s.key }) : null; },

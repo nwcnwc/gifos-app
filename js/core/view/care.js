@@ -6,11 +6,51 @@
  * unlock, unlock with the PIN or the passkey, or the words for a device its organization stopped), and a small staff
  * line (the verified name and role, Lock, and the audit log's export when js/care-audit.js is loaded). It feeds the
  * logic the person's touches and the page being hidden. Off care, it draws nothing and listens to nothing.
+ * Also the care camera seat's standing line (GifOS.careView.camera, any site): see below.
  * Loaded by every page that has a screen, right after js/core/view/subs.js.
  */
 (function (root) {
   'use strict';
   const GifOS = (root.GifOS = root.GifOS || {});
+  // ---- the care camera seat (js/care-monitor.js duties; the Core's careCam calls this) ---------------------------------
+  // A standing line on the monitored device, never hidden while the camera seat is on: "This room is monitored. Camera
+  // and microphone on.", who is watching, the latest look-in ("Ana is looking in", read aloud), and its person's two
+  // buttons: Pause camera (it comes back by itself; watchers are told) and Call for help. Drawn on any page, care site
+  // or not: the right is the device's standing camera, not a care role.
+  if (root.document) {
+    const doc = root.document;
+    const CAM_CSS = '#care-cam{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);z-index:2147482000;width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:.6rem .8rem;border-radius:14px;background:rgba(10,14,20,.88);color:#eef2f6;font:15px/1.35 system-ui,sans-serif;text-align:center}' +
+      '#care-cam .care-cam-line{font-weight:600}#care-cam .care-cam-who,#care-cam .care-cam-look{color:#c9d3dd;margin-top:.2rem}#care-cam .care-cam-look{color:#ffe08a}' +
+      '#care-cam .care-cam-btns{display:flex;gap:.5rem;justify-content:center;margin-top:.5rem;flex-wrap:wrap}#care-cam button{font:inherit;padding:.45rem .9rem;border-radius:999px;border:1px solid #5a6676;background:transparent;color:inherit;cursor:pointer}' +
+      '#care-cam button[data-care-cam="help"]{background:#c0392b;border-color:#c0392b;color:#fff}';
+    let box = null;
+    const M = () => GifOS.careMonitor || {};
+    const mk = (tag, attrs, text) => { const e = doc.createElement(tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+    const hhmm = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    // camera(state, act): state {on, paused (until, ms; 0 = live), watching [names], lookIn (text or null), dark}; act(what):
+    // 'pause' | 'resume' | 'help' (the Core decides; this only reports the press).
+    function camera(state, act) {
+      if (!state || !state.on) { if (box) { box.remove(); box = null; } return; }
+      if (!doc.getElementById('care-cam-css')) { const st = mk('style', { id: 'care-cam-css' }); st.textContent = CAM_CSS; (doc.head || doc.documentElement).appendChild(st); }
+      if (!box) { box = mk('div', { id: 'care-cam', role: 'status', 'aria-live': 'polite' }); (doc.body || doc.documentElement).appendChild(box); }
+      const look = state.lookIn || (box.dataset.look || '');
+      box.dataset.look = look;
+      box.textContent = '';
+      box.appendChild(mk('div', { class: 'care-cam-line', 'data-care-cam': 'line' }, state.paused ? 'Camera paused until ' + hhmm(state.paused) + '. It comes back on by itself.' : (M().MONITORED_TEXT || 'This room is monitored. Camera and microphone on.')));
+      const who = M().watchingText ? M().watchingText(state.watching || []) : '';
+      if (who) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'who' }, who));
+      if (look) box.appendChild(mk('div', { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' }, look));
+      if (state.dark) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'dark' }, 'Too dark to watch.'));
+      const btns = mk('div', { class: 'care-cam-btns' });
+      const b1 = state.paused ? mk('button', { type: 'button', 'data-care-cam': 'resume' }, 'Turn the camera back on') : mk('button', { type: 'button', 'data-care-cam': 'pause' }, 'Pause camera ' + Math.round(((GifOS.timings && GifOS.timings.CARE_PAUSE_MS) || 0) / 60000) + ' min');
+      b1.onclick = () => { try { act(state.paused ? 'resume' : 'pause'); } catch (e) {} };
+      const b2 = mk('button', { type: 'button', 'data-care-cam': 'help' }, 'Call for help');
+      b2.onclick = () => { try { act('help'); } catch (e) {} };
+      btns.appendChild(b1); btns.appendChild(b2);
+      box.appendChild(btns);
+    }
+    GifOS.careView = Object.freeze({ camera });
+  }
   const C = GifOS.care;
   if (!C || !root.document) return;
   const doc = root.document;
