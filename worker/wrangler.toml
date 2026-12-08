@@ -16,6 +16,16 @@ zone_name = "gifos.app"
 pattern = "gifos.app/_goal.gif*"
 zone_name = "gifos.app"
 
+# The GifOS Meet apps' signed web bundle for each release (native/<channel>/<release>/bundle.bin + bundle.sig.json),
+# kept beside the model files and published by the cut, never committed to this repo.
+[[routes]]
+pattern = "gifos.app/native/*"
+zone_name = "gifos.app"
+
 [[r2_buckets]]
 binding = "GIFS"
 bucket_name = "gifos-gifs"
+
+[[r2_buckets]]
+binding = "NATIVE"
+bucket_name = "gifos-models"
