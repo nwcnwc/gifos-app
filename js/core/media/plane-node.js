@@ -1632,7 +1632,7 @@
       v.camChooserOpenForTest = () => M.camChooserOpen();
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
@@ -1650,9 +1650,9 @@
       if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
       if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
       try { vt.contentHint = 'text'; } catch (e) {}
-      C.screenStream = s;
-      C.myStatus.scr = Date.now();
-      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      // UP, as the browser plane: the core keeps the stream and makes the Stage call (planMeasured 'share')
+      C.planMeasured('share', { can: false, on: true, ask: false, asked: 0, stream: s });
+      if (!C.model.me.screenSteppedUp()) C.broadcastStatus();   // setStage already told the room
       refreshOutbound();
       return true;
     });

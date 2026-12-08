@@ -313,6 +313,8 @@
     STG_BEAT_STALE: 10,   // C++: mesh.cpp:STG_BEAT_STALE  (LAW_STG_BEAT_STALE)
     STG_BEAT_SEEN: 16,   // C++: mesh.cpp:STG_BEAT_SEEN  (LAW_STG_BEAT_SEEN)
     STG_BEAT_FORGET: 600,   // C++: mesh.cpp:STG_BEAT_FORGET  (LAW_STG_BEAT_FORGET)
+    ST_WHOLE_T: 240,   // C++: mesh.cpp:ST_WHOLE_T  (LAW_ST_WHOLE_T)
+    ST_ACK_T: 2,   // C++: mesh.cpp:ST_ACK_T  (LAW_ST_ACK_T)
     FH_DISC: 14,   // C++: mesh_fhop.inc:FH_DISC
     FH_UNLINK: 30,   // C++: mesh_fhop.inc:FH_UNLINK
     FH_RENEG: 2,   // C++: mesh_fhop.inc:FH_RENEG
@@ -604,6 +606,7 @@
     TURN_THROTTLE: 100,   // C++: mesh_turn.inc:TURN_THROTTLE
     TURN_GREEDY: false,   // C++: mesh_turn.inc:TURN_GREEDY
     TURN_SERIAL: 0,   // C++: mesh_turn.inc:TURN_SERIAL
+    SUBL: 0,   // C++: mesh_turn.inc:SUBL
     SIG_RTSEQ: 0,   // C++: mesh_dialsig_fab.inc:SIG_RTSEQ
     HOSTILE_N: 0,   // C++: mesh_hostile.inc:HOSTILE_N
     HOST_OUT: 0,   // C++: mesh_hostile.inc:HOST_OUT

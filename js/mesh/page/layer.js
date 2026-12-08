@@ -100,10 +100,11 @@
    *   o.peer           my peer id (string)
    *   o.raw()          the ported Seat (or null before build)
    *   o.emit(peer, f)  hand a page frame (GSP / GSPS) to the wire (it signs gossip and sends on the dc)
-   *   o.onGossip(src, m, ageTicks, scoped, link) -> false refuses the frame; 'link' refuses only this copy, for the way it came
+   *   o.onGossip(src, m, ageTicks, scoped, link) -> false refuses the frame (scoped: 'state' for a status, LAW ST); 'link' refuses only this copy, for the way it came
    *                    (link: the peer whose own proven channel carried it, if any)
    *   o.ckey(c)        the page's string cell key (net.topo.ckey)
    *   o.ownedLinks(c)  topo owned links of a coord (for the section scope)
+   *   o.canSend(peer)  my channel to that peer is open (a status copy waiting for its ack goes again only over an open one)
    */
   function create(o) {
     const ids = makeIds();
@@ -124,7 +125,7 @@
     function occView() { const s = raw(); if (!s) return new Map(); if (occCache && occAt === s.TICK && occGen === gen) return occCache; occCache = mapCells(s.occ); occAt = s.TICK; occGen = gen; return occCache; }
     function linkSet(want) { const s = raw(), out = new Set(); if (!s) return out; const a = []; s.linkPeers(a, want); for (const x of a) { const p = P(x); if (p != null && p !== me) out.add(p); } return out; }
     function keepSet() { const s = raw(), out = new Set(); if (!s || !s.keeps) return out; for (const k of s.keeps) if (s.TICK < k.until) { const p = P(k.peer); if (p != null) out.add(p); } return out; }
-    const counters = { gspInAll: 0, gspRefused: 0, gspRefusedLink: 0, gspForged: 0, gspDropped: 0, gspStale: 0 };
+    const counters = { gspInAll: 0, gspRefused: 0, gspRefusedLink: 0, gspForged: 0, gspDropped: 0, gspStale: 0, stTx: 0, stResent: 0, stPushed: 0, stAckIn: 0, stAckOut: 0, stCopy: 0 };
     const view = {
       id: me,
       get raw() { return raw(); },
@@ -251,7 +252,7 @@
     // carries nothing). Ids dedupe; a frame is never sent back to the peer it came from.
     const roomPeers = () => { const out = linkSet(15); if (o.pipes) for (const p of o.pipes()) if (p && p !== me) out.add(p); return out; };
     const peersFor = (sc) => (sc !== undefined ? sectionPeers() : roomPeers());
-    function frameOf(e) { const f = { t: e.sc !== undefined ? 'GSPS' : 'GSP', gid: e.gid, src: e.src, m: e.m }; if (e.sc !== undefined) f.sc = e.sc; if (e.eph) f.eph = 1; if (e.s4) f.s4 = e.s4; const ag = (e.ag0 || 0) + (e.at != null ? Math.max(0, T() - e.at) : 0); if (ag > 0) f.ag = ag; return f; }
+    function frameOf(e) { const f = { t: e.sc !== undefined ? 'GSPS' : 'GSP', gid: e.gid, src: e.src, m: e.m }; if (e.sc !== undefined) f.sc = e.sc; if (e.eph) f.eph = 1; if (e.st) f.st = 1; if (e.nf) f.nf = 1; if (e.s4) f.s4 = e.s4; const ag = (e.ag0 || 0) + (e.at != null ? Math.max(0, T() - e.at) : 0); if (ag > 0) f.ag = ag; return f; }
     function remember(gid, src, m, sc, ag0, s4, tx) { const e = { gid, src, m, at: T(), tx: tx || new Map() }; if (sc !== undefined) e.sc = sc; if (ag0) e.ag0 = ag0; if (s4) e.s4 = s4; grecent.push(e); if (grecent.length > 64) grecent.shift(); }
     function budget(link, src) {
       const t = T();
@@ -265,7 +266,12 @@
       const sc = opt && opt.scope === 'section' ? (s.hasCoord ? s.coord.pc : null) : undefined;
       if (sc === null) return;
       const eph = !!(opt && opt.ephemeral);
+      // A frame is what its author said at this moment. The caller may hand a live object (the Core's status record rides
+      // inside its status) and change it later in place; the wire signs a frame once, and every copy of it (a resend for
+      // a missing ack, a catch-up push, a replay) must carry the signed words, or every receiver refuses it as forged.
+      try { payload = JSON.parse(JSON.stringify(payload === undefined ? null : payload)); } catch (e) { return; }
       const gid = me + ':' + (++gseq); gseen.set(gid, T()); gmarkUp(gid, me);
+      if (opt && opt.state && sc !== undefined) { stOwn(gid, payload, sc); return; }
       const tx = new Map();
       if (!eph) remember(gid, me, payload, sc, 0, undefined, tx);
       for (const p of peersFor(sc)) { o.emit(p, frameOf({ gid, src: me, m: payload, sc, eph })); tx.set(p, 1); }
@@ -278,6 +284,7 @@
       if (scoped && (!Number.isInteger(m.sc) || !s.hasCoord || s.coord.pc !== m.sc)) return;
       if (typeof m.gid !== 'string' || typeof m.src !== 'string' || !m.gid.startsWith(m.src + ':')) { counters.gspForged++; return; }
       if (gstale(m.gid, m.src)) { counters.gspStale++; return; }
+      if (m.st) { if (scoped) stRecv(m); return; }   // LAW ST: a status is state, kept by number (a room-wide one is no status)
       if (gseen.has(m.gid) || gref.has(copyKey(m.gid, m.lk))) return;
       if (!budget(m.lk != null ? m.lk : m.from, m.src)) { counters.gspDropped++; return; }
       gseen.set(m.gid, T()); gmarkUp(m.gid, m.src);
@@ -296,6 +303,89 @@
       const e = { gid: m.gid, src: m.src, m: m.m, sc: scoped ? m.sc : undefined, eph: m.eph ? 1 : 0, ag0: ag, s4: m.s4 };
       for (const p of peersFor(e.sc)) if (p !== m.src && p !== m.from) { o.emit(p, frameOf(e)); tx.set(p, 1); }
     }
+    // ---- LAW ST: a status is said once and kept ---------------------------------------------------------------------
+    // A status frame (gossip opt.state) is STATE, its author's latest word, not a pulse. I keep ONE frame per author, the
+    // newest by the author's frame number (the gid's count, which only rises for the life of the identity); a frame at or
+    // below the kept number is a copy: never taken, never passed on. A taken frame goes on to my section links but the
+    // one it came from (Rule 1, the budgets and the signatures as for any gossip). Every copy sent is held for the
+    // receiver's ack (GSA, on that channel) and sent again on each mesh tick until the ack comes or the peer is no longer
+    // a section link with an open channel: a change, a blur order or a camera turned off among them, reaches every mate
+    // within a tick or two of a lost copy. The section's table (my kept (author, number) pairs) is hashed; a peer whose
+    // hash differs sends me its pairs and I push it each frame newer or missing there, marked to stay there.
+    // A copy goes again when its ack has not come by the second mesh tick after it left: never before the ack's round trip
+    // could be in (a copy sent just before a tick boundary would otherwise go twice), and within a second of a lost one.
+    const stAckT = () => (GifOS.meshConsts ? GifOS.meshConsts.consts : require("../consts.js").consts).ST_ACK_T;
+    const kept = new Map();   // author pid -> { n, e: the frame as I pass it on }
+    const stPend = new Map();   // peer -> Map(author pid -> { n, e, nf, due }): copies awaiting that peer's ack
+    let keptPc = null;
+    function stScope() {   // ST.7: a kept frame leaves when my view no longer names its author at a cell of my section; all when I leave it
+      const s = raw(); const pc = s && s.hasCoord ? s.coord.pc : null;
+      if (pc !== keptPc) { kept.clear(); stPend.clear(); keptPc = pc; return; }
+      if (pc === null || !kept.size) return;
+      const here = new Set([me]); for (const [k, v] of s.occ) if (v >= 0 && Math.floor(k / 65536) === pc) { const p = P(v); if (p != null) here.add(p); }
+      for (const a of Array.from(kept.keys())) if (!here.has(a)) kept.delete(a);
+    }
+    function stSend(p, e, n, nf) {
+      let q = stPend.get(p); if (!q) stPend.set(p, q = new Map());
+      const w = q.get(e.src); if (!w || w.n <= n) q.set(e.src, { n, e, nf: !!nf, due: T() + stAckT() });
+      counters.stTx++; o.emit(p, frameOf(nf ? Object.assign({}, e, { nf: 1 }) : e));
+    }
+    function stKeep(src, n, e) { const s = raw(); const pc = s && s.hasCoord ? s.coord.pc : null; if (pc !== keptPc) { kept.clear(); stPend.clear(); keptPc = pc; } kept.set(src, { n, e }); }
+    function stOwn(gid, payload, sc) {
+      const e = { gid, src: me, m: payload, sc, st: 1 }; stKeep(me, gseqOf(gid, me), e);
+      for (const p of sectionPeers()) stSend(p, e, gseqOf(gid, me));
+    }
+    // A status that came over a peer's own channel is acked there (ST.5) once judged: taken, a copy, or refused by the page.
+    // One the budget drops is not acked: its sender sends it again, and the budget has refilled by then.
+    function stRecv(m) {
+      const n = gseqOf(m.gid, m.src), k = kept.get(m.src), ack = () => { if (m.lk != null) stAckOut(m.lk, m.gid); };
+      if (!Number.isFinite(n) || (k && n <= k.n)) { counters.stCopy++; ack(); return; }   // ST.3: a copy
+      if (!budget(m.lk != null ? m.lk : m.from, m.src)) { counters.gspDropped++; return; }
+      ack();
+      ids.learn(m.src);
+      const ag = Number.isInteger(m.ag) && m.ag > 0 ? Math.min(m.ag, 1 << 20) : 0;
+      let own = m.m; try { if (m.m && typeof m.m === 'object') own = JSON.parse(JSON.stringify(m.m)); } catch (e) {}
+      if (o.onGossip) {
+        let ok; try { ok = o.onGossip(m.src, own, ag, 'state', m.lk); } catch (e) {}
+        if (ok === 'link') { counters.gspRefusedLink++; return; }
+        if (ok === false) { counters.gspRefused++; return; }
+      }
+      const e = { gid: m.gid, src: m.src, m: m.m, sc: m.sc, st: 1, s4: m.s4, ag0: ag, at: T() };
+      stKeep(m.src, n, e);
+      if (m.nf) return;   // ST.4: a frame pushed to catch me up stays here
+      for (const p of sectionPeers()) if (p !== m.src && p !== m.from) stSend(p, e, n);
+    }
+    function stResend() {   // ST.5: every copy not acked goes again while the peer is a section link I can send to
+      if (!stPend.size) return;
+      const sp = sectionPeers(), t = T();
+      for (const [p, q] of Array.from(stPend)) {
+        if (!sp.has(p) || (o.canSend && !o.canSend(p))) { stPend.delete(p); continue; }   // the table sync catches it up when it is a link again
+        for (const r of q.values()) { if (r.due > t) continue; r.due = t + stAckT(); counters.stResent++; o.emit(p, frameOf(r.nf ? Object.assign({}, r.e, { nf: 1 }) : r.e)); }
+        if (!q.size) stPend.delete(p);
+      }
+    }
+    const gidSrc = (gid) => (typeof gid === 'string' ? gid.slice(0, gid.lastIndexOf(':')) : '');
+    // stAckOut(peer, gid): a state frame came over that peer's own channel: ack it (ST.5).
+    function stAckOut(peer, gid) { if (typeof gid !== 'string' || !gidSrc(gid) || peer == null || peer === me) return; counters.stAckOut++; o.emit(peer, { t: 'GSA', gid }); }
+    // stAck(peer, gid): that peer acked a copy (over its own channel): it holds the author's frame at or past that number.
+    function stAck(peer, gid) {
+      const q = stPend.get(peer), a = gidSrc(gid); if (!q || !a) return; const r = q.get(a), n = gseqOf(gid, a);
+      counters.stAckIn++; if (r && Number.isFinite(n) && r.n <= n) { q.delete(a); if (!q.size) stPend.delete(peer); }
+    }
+    // ST.4 the table: its hash over the kept (author, number) pairs, the pairs, and the push of what a peer lacks.
+    function stPairs() { return Array.from(kept, ([a, k]) => [a, k.n]).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)); }
+    function stHash() { let h = 2166136261; for (const [a, n] of stPairs()) { const t = a + ':' + n + ';'; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); } return (h >>> 0).toString(16); }
+    function stPush(peer, pairs) {
+      if (peer == null || peer === me || !Array.isArray(pairs)) return 0;
+      const has = new Map(); for (const x of pairs.slice(0, 512)) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) has.set(x[0], x[1]);
+      let n = 0; for (const [a, k] of kept) { if (a === peer) continue; const h = has.get(a); if (h !== undefined && h >= k.n) continue; stSend(peer, k.e, k.n, true); counters.stPushed++; n++; }
+      return n;
+    }
+    const stKeeps = (pid) => kept.has(pid);   // ST.6: the author is in my table
+    function stForget(pid) { kept.delete(pid); }   // the Core let that author's status go: the table sync brings the frame back if it is still said
+    const stIsSection = (pid) => sectionPeers().has(pid);
+    const stStats = () => Object.assign({ kept: kept.size, pend: Array.from(stPend.values()).reduce((a, q) => a + q.size, 0) }, counters);
+
     // SUB.9: a bridge (o.pipes(): a joining connection to another subroom) gets each room-wide frame ONCE, as it happens:
     // no refan copy (its channel is reliable and ordered) and no backlog replay when it comes up or a standby takes it
     // over (the far subroom holds its own room's recent past; pk42: 13-53 KB in one second at pipe up and takeover).
@@ -597,12 +687,13 @@
     const stageBeatAges = (now) => { const o = {}; for (const [k, e] of stgTab) o[k] = now - e.at; return o; };   // every stager I hear: ms since its last beat
 
     // ---- per tick (after the seat's tick) -------------------------------------------------------------------------
-    function afterTick() { const s = raw(); feed(s); if (s && !(s.TICK & 63)) factsSweep(s.TICK); bump(); replayNew(); refan(); }
+    function afterTick() { const s = raw(); feed(s); if (s && !(s.TICK & 63)) factsSweep(s.TICK); bump(); stScope(); stResend(); replayNew(); refan(); }
 
     // seen(gid, lk): a gossip frame I already took, one behind its source's mark, or a copy over a channel whose copy of it
     // was refused for that channel (the wire skips the signature check for all three)
-    const seen = (gid, lk) => typeof gid === 'string' && (gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, gid.slice(0, gid.lastIndexOf(':'))));
-    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
+    // A state frame (st) is seen when it is at or below its author's kept number (LAW ST), never by gid.
+    const seen = (gid, lk, st) => { if (typeof gid !== 'string') return false; const a = gid.slice(0, gid.lastIndexOf(':')); if (st) { const k = kept.get(a), n = gseqOf(gid, a); return !!k && Number.isFinite(n) && n <= k.n; } return gseen.has(gid) || gref.has(copyKey(gid, lk)) || gstale(gid, a); };
+    return { ids, view, gossip, gossipRecv, countForged: () => { counters.gspForged++; }, seen, stAckOut, stAck, stHash, stPairs, stPush, stKeeps, stForget, stIsSection, stStats, setKicks, kickTally, kickDevs, kickCarry, kicked, setLeaf, setRefuses, hosts, roomDigest, people, meetingFar, meetingPeople, massLeave, members, holds, beatTargets, stageBeatWanted, stageBeatTake, stageBeatStale, stageBeatForget, stageBeatAt, stageBeatTargets, stageBeatAges, standbyCands, sideOut, sideIn, afterTick, bump };
   }
 
   const api = Object.freeze({ create, makeIds });

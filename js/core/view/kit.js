@@ -857,17 +857,17 @@
   }
 
   // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
-  // The plain .txt as the media plane writes it; with this device's screenshots (js/core/view/shareshots.js) it is the
-  // .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
+  // The plain .txt as the media plane writes it; with this device's screenshots (model.media.shots(), taken by the media
+  // plane's sampler js/core/media/shots.js) it is the .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
   // With encrypted saving on, either one is saved as a sealed .gifosseal file.
   // f is the media plane's transcriptFile() result; who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
   function trDownload(C, f, who) {
-    var blob = f.blob, name = f.name, SS = null, zipped = Promise.resolve();
-    try { SS = GifOS.shareShots; } catch (e) {}
-    if (SS && SS.list().length) {
+    var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
+    try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}
+    if (SS && pics.length) {
       var mine = C.trLang();
       var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
-      zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
+      zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who, pics).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
     }
     // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made
     // saves nothing (the core says why on the status line).
@@ -880,6 +880,35 @@
       a.download = name;
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, GifOS.timings.TRANSCRIPT_DL_REVOKE_MS);
+    });
+  }
+
+  // A tap on a screenshot in a transcript (img[data-shot]) shows it full size over the page; a tap or Escape closes it.
+  // words(shot) is the surface's caption. Wired once per page.
+  var shotsTapWired = false;
+  function shotsTap(C, words) {
+    if (shotsTapWired) return;
+    shotsTapWired = true;
+    document.addEventListener('click', function (e) {
+      var img = e.target && e.target.closest ? e.target.closest('img[data-shot]') : null;
+      if (!img) return;
+      e.preventDefault();
+      var id = img.getAttribute('data-shot'), s = null, l = [];
+      try { l = C.model.media.shots() || []; } catch (x) {}
+      for (var i = 0; i < l.length; i++) if (l[i].id === id) s = l[i];
+      if (!s) return;
+      var w = ''; try { w = words(s); } catch (x) {}
+      var old = document.getElementById('shareshot-view'); if (old) old.remove();
+      var bg = document.createElement('div');
+      bg.id = 'shareshot-view'; bg.className = 'shareshot-view'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
+      var pic = document.createElement('img'); pic.src = s.url; pic.alt = w;
+      var cap = document.createElement('div'); cap.className = 'shareshot-cap'; cap.textContent = w;
+      bg.appendChild(pic); bg.appendChild(cap);
+      var close = function () { bg.remove(); document.removeEventListener('keydown', key, true); };
+      var key = function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+      bg.addEventListener('click', close);
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(bg);
     });
   }
 
@@ -903,7 +932,24 @@
     return MM && typeof MM.packGrid === 'function' ? MM.packGrid(n, kind) : null;
   }
 
+  // THE CARE LINES: the core says changed('care') when the care camera seat's standing line changes (model.care.line) and
+  // changed('alarm') when the camera watch asks about an alarm (model.care.alarm); js/core/view/care.js and alarm.js paint
+  // them on any surface that loaded them. The person's presses go back as act.careCamera / act.alarmAnswer; the core decides.
+  function careLines(C) {
+    C.onChanged('care', function () {
+      var V = GifOS.careView, line = null;
+      try { line = C.model.care.line(); } catch (e) { line = null; }
+      if (!line || !V || typeof V.camera !== 'function') return;
+      try { V.camera(line, function (what) { return C.act.careCamera(what); }); } catch (e) {}
+    });
+    C.onChanged('alarm', function () {
+      var V = GifOS.alarmView, al = null;
+      try { al = C.model.care.alarm(); } catch (e) { al = null; }
+      if (!al || !V || typeof V.show !== 'function') return;
+      try { V.show(al, function (v) { return C.act.alarmAnswer(v); }); } catch (e) {}
+    });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, clock: clock, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, esc: esc };
+  GifOS.viewKit = { version: 1, clock: clock, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

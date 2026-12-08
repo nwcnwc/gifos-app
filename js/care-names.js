@@ -39,11 +39,13 @@
   const PATIENTWORD = /(^|[\s_-])(patient|pt|client|resident|mrn|dob)([\s_:#.-]|$)/i;
   const DATE = /\b(\d{1,2}[\/.-]\d{1,2}[\/.-](\d{2}|\d{4})|\d{4}-\d{2}-\d{2})\b/;
   const DIGITS = /\d{6,}/;   // a record number, a phone number, a member id
+  const CODE = /^visit-[a-km-z2-9]{16}$/;   // 'visit-' + 16 of B32 below (80 bits)
 
   // looksLikePersonName(name) -> '' or the reason: 'name' | 'honorific' | 'patient' | 'date' | 'number'.
   function looksLikePersonName(name) {
     const s = String(name == null ? '' : name).normalize('NFC').trim();
     if (!s) return '';
+    if (CODE.test(s)) return '';   // our own visit code (visitRoom / randomRoom) names nothing, even when its letters run to digits
     if (DATE.test(s)) return 'date';
     if (DIGITS.test(s.replace(/[\s()+.-]/g, ''))) return 'number';
     if (HONORIFIC.test(s)) return 'honorific';

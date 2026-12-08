@@ -111,15 +111,17 @@
   // A gossip frame names its author (`src`) and the flood guard budgets by
   // author, so the name must be unforgeable: the author signs a statement
   // committing to the frame type, its id, its scope and a hash of the
-  // payload. Relays carry the block unchanged (age and the ephemeral mark are
-  // per-hop and unsigned); a receiver recomputes the statement from the
+  // payload, and its status mark (st). Relays carry the block unchanged (age, the
+  // ephemeral mark and a catch-up push's stay mark are per-hop and unsigned); a receiver recomputes the statement from the
   // frame it holds, so nothing in it can be altered in flight, and pins the
   // author's key TOFU exactly as for fills. Unsigned or forged gossip is
   // dropped at the first honest seat and never forwarded.
   const GOSSIP_T = new Set(['GSP', 'GSPS']);
   async function gossipStatement(from, m, ts) {
     const ph = await net.sha256hex(JSON.stringify(m.m === undefined ? null : m.m));
-    return JSON.stringify({ v: 2, t: m.t, gid: String(m.gid), from, sc: (m.sc === undefined ? null : m.sc), ph, ts: (+ts || 0) });
+    const o = { v: 2, t: m.t, gid: String(m.gid), from, sc: (m.sc === undefined ? null : m.sc), ph, ts: (+ts || 0) };
+    if (m.st) o.st = 1;   // a status (LAW ST: kept by number) is the author's word that it is one: no hop can add or strip the mark
+    return JSON.stringify(o);
   }
   async function signGossip(identity, m) {
     const sp = await gossipStatement(identity.peerId, m, Date.now());
