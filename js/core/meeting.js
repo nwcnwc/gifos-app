@@ -10514,7 +10514,11 @@
             // THE PAIR — the catch swallowed it and nobody ever looked again,
             // while the impolite side sat on an offer that would never be
             // answered. Fall through to the same yield the impolite side uses.
+            // The rolled-back offer carried my changes: they go again once my answer is out (as the roffer branch's polite
+            // rollback does). The far end drops a renegotiation offer that crosses its restart, so nothing else re-offers them.
+            p.renegAgain = true; p.neg.kickVideo = true;
             Promise.resolve(p.pc.setLocalDescription({ type: 'rollback' })).then(accept)
+              .then(() => { if (p.dc && p.dc.readyState === 'open') afterNeg(p); })
               .catch(() => { armGlareYield(p, from, msg); });
             return;
           }
@@ -17406,7 +17410,8 @@
             // Missing it here held the crossing offer and applied it GLARE_YIELD_MS later, after the far end had answered my
             // restart: a stale answer there, two m-line lists, the next offer threw and the pc was rebuilt (a pipe that a
             // standby had just taken over went deaf until its pool move and video had settled on a new pc).
-            const restartOut = (pc) => !!(p.dc && p.dc.readyState === 'open' && p.offerSentPc === pc && p.offerSentKey && offerKeyOf(pc.localDescription) === p.offerSentKey);
+            const restartOut = (pc) => { const so = p.neg.sentOffer; return !!(p.dc && p.dc.readyState === 'open' && p.offerSentPc === pc && p.offerSentKey && offerKeyOf(pc.localDescription) === p.offerSentKey
+              && !(so && so.pc === pc && so.sdp === pc.localDescription.sdp) && !p.neg.answerIn); };   // (a renegotiation offer of the same shape is judged above; an answer being set is held as before)
             const offerOut = () => { const so = p.neg.sentOffer, pc = p.pc; return !!(pc && (p.connected || (p.dc && p.dc.readyState === 'open')) && pc.signalingState === 'have-local-offer' && pc.localDescription
               && ((so && so.pc === pc && so.sdp === pc.localDescription.sdp && p.neg.answerSeen !== so.oid) || restartOut(pc))); };
             if (offerOut()) { if (typeof clog === 'function') clog('roffer-crossed ' + String(p.id).slice(0, 6) + ': mine stands'); return; }
@@ -26737,6 +26742,7 @@
         return { ok: true, armed: String(p.id).slice(0, 8), initiator: iInitiate(p.id), sig: p.pc ? p.pc.signalingState : null };
       },
       negForTest: (pre) => {
+        if (!DEBUG_ON) return null;
         const p = Array.from(peers.values()).find((q) => String(q.id).indexOf(String(pre)) === 0);
         if (!p || !p.pc) return null;
         let mids = []; try { mids = p.pc.getTransceivers().filter((t) => t.mid != null).map((t) => t.mid + ':' + ((t.receiver && t.receiver.track && t.receiver.track.kind) || '?')); } catch (e) {}
