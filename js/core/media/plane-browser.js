@@ -6466,6 +6466,7 @@
     let ctxHeldSweeps = 0, soundHeldSaid = false;
     const ctxStopped = (c) => !!(c && c.state !== 'running' && c.state !== 'closed');
     function earCtxStopped() {
+      if (playHeld) return false;   // a watching seat that is not listening stops its context on purpose: no "sound held" then
       const ears = (typeof wkEar !== 'undefined' && wkEar) || (stageEar && stageEar.fold);
       return !!(ears && ctxStopped(__C.ac));
     }
@@ -6520,7 +6521,7 @@
     // Runs inside the person's tap or key: a resume() or play() outside a gesture is what a phone refuses.
     function audioKick() {
       for (const c of [__C.ac, mixAc]) {
-        if (!ctxStopped(c)) continue;
+        if (!ctxStopped(c) || (playHeld && c === __C.ac)) continue;   // the playout hold keeps the meeting context stopped
         try { const pr = c.resume(); if (pr && pr.then) pr.then(() => soundHeldCheck(), () => {}); } catch (e) {}
       }
       for (const el of Array.from(blockedAudio)) audioRetry(el);
