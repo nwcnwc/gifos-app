@@ -857,6 +857,31 @@
     const x = o && grantsOk(o.grants);
     return x ? Object.assign(grantsRights(x, o.plan, passEnd(o), 'K:' + o.buyerKey), { pass: true }) : Object.assign({}, FREE);
   }
+  // heldCredential(doc, verify, nowS) -> the credential a signed document shows, WHATEVER KIND it is (the Rights wall:
+  // a server decides on what it grants, never on what was bought): a subscription's license {licenseJson, sig}, checked as
+  // of a moment inside its life (a lapsed one still names its credential, for a keep window), or a pass {passJson, sig}.
+  // -> frozen {cred (the credential's own id), key (its holder's public key), grants, exp (null: no end), storage (the signed
+  // storage settings, or null), ke (how often it moved to a new key)} or null.
+  const CRED_ID_RE = /^[A-Za-z0-9-]{4,64}$/;
+  async function heldCredential(doc, verify, nowS) {
+    if (!doc || typeof doc !== 'object' || typeof doc.sig !== 'string') return null;
+    if (typeof doc.passJson === 'string') {
+      const o = await verifyPass(doc, verify).catch(() => null);
+      const g = o && grantsOk(o.grants);
+      if (!g) return null;
+      const end = passEnd(o);
+      const st = o.storage && typeof o.storage === 'object' ? o.storage : null;
+      return Object.freeze({ cred: o.id, key: o.buyerKey, grants: g, exp: Number.isFinite(end) ? end : null, storage: g.storage && st ? st : null, ke: 0 });
+    }
+    if (typeof doc.licenseJson !== 'string') return null;
+    let peek; try { peek = JSON.parse(doc.licenseJson); } catch (e) { return null; }
+    if (!peek || !Number.isInteger(peek.exp)) return null;
+    const at = Math.min(nowS, peek.exp - 1);
+    const o = await verifyLicense(doc, verify, at).catch(() => null);
+    if (!o) return null;
+    const r = rightsOf(o, at);
+    return Object.freeze({ cred: o.subId, key: o.buyerKey, grants: grantsOk(o.grants) || null, exp: o.exp, storage: r.storage || null, ke: Number.isInteger(peek.ke) && peek.ke >= 0 ? peek.ke : 0 });
+  }
   // ---- the pass's meeting ticket ------------------------------------------------
   // passRecId(buyerKey) -> 'K-' + 24 hex: the payment service's one record
   // for a pass key (its newest meetings). Every pass of that key, stacked or
@@ -928,7 +953,7 @@
   // A pass ticket as a meeting right: the shape the door, the room's plan and
   // the TURN Worker read from a ticket. subId (the pass key's record) keys
   // the TURN Worker's per-customer count: stacked passes count as one.
-  const passTicketAsTicket = (o) => ({ tier: o.plan, grants: o.grants, buyerKey: o.buyerKey, subId: o.subId, meeting: o.meeting, gen: o.gen, exp: o.exp, pass: true, pid: o.pid || null, cred: o.pid || o.subId });
+  const passTicketAsTicket = (o) => ({ tier: o.plan, grants: o.grants, buyerKey: o.buyerKey, subId: o.subId, meeting: o.meeting, gen: o.gen, exp: o.exp, pass: true, pid: o.pid || null, cred: o.pid || o.subId, count: o.subId });
   const isPassTicket = (r) => { if (!r || typeof r.ticketJson !== 'string') return false; try { return JSON.parse(r.ticketJson).kind === PASS_TICKET_KIND; } catch (e) { return false; } };
   // A meeting right carried where a ticket rides (room order, door answer,
   // TURN ask, capture): a subscription's ticket for this meeting, or a pass's
@@ -941,7 +966,7 @@
     if (!r || typeof r !== 'object' || typeof r.passJson === 'string') return null;
     if (isPassTicket(r)) { const o = await verifyPassTicket(r, verify, nowS, meeting); return o ? passTicketAsTicket(o) : null; }
     const t = await verifyTicket(r, verify, nowS, meeting);
-    return t ? Object.assign({}, t, { grants: grantsOk(t.grants), cred: t.subId }) : null;
+    return t ? Object.assign({}, t, { grants: grantsOk(t.grants), cred: t.subId, count: t.subId }) : null;
   }
   // REVOKED PASSES: revokedSet(text) -> a Set of pass ids from the secret's
   // text (commas or spaces between ids; anything else is ignored).
@@ -1025,21 +1050,45 @@
   }
 
   // rightsJson(r) -> the plain JSON every interface reads (GifOS.rights(), the SDKs, the MCP servers, the hosted-bot
-  // host): the signed line items in effect and where they come from. label is the product's name, for display only;
-  // decide on the line items. A time that never ends is null; no right held is the defaults with signed false.
+  // host): the signed line items in effect, PERMISSIONS ONLY (the Rights wall, Nathan 2026-12-07: "there's no way for an
+  // app to even discover what a person has purchased, only what permissions they have"). No plan or pass name, no kind
+  // of credential, no purchase id. until: when the union next runs out (null: never). Frozen.
   const endJson = (t) => (t == null || !Number.isFinite(t) ? null : t);
   function rightsJson(r) {
     const x = r && r.signed ? r : FREE;
-    return { signed: !!x.signed, label: x.tier || null, roomLimit: x.roomLimit, admitAtFullDoor: !!x.bypassLimit, captureOpenRoom: !!x.capture,
+    return Object.freeze({ signed: !!x.signed, roomLimit: x.roomLimit, admitAtFullDoor: !!x.bypassLimit, captureOpenRoom: !!x.capture,
       turnVideoLinks: x.vouches | 0, storage: !!(x.grants && x.grants.storage), meetings: x.meetings || 1, agentHost: x.agentHost | 0, overflow: x.overflow === 'keep' ? 'keep' : 'ask',
       clearWithoutPassword: x.clearNoPw === true, clearStageInAdminRoom: x.clearStage === true, explicitBlockOff: x.xblkOff === true,
       standingCamera: x.standingCam === true, monitorRecord: x.monRec === true,
-      until: x.signed ? endJson(x.until) : null,
-      sources: (x.sources || (x.signed ? [{ tier: x.tier, pass: !!x.pass, until: x.until }] : [])).map((s) => ({ label: s.tier || null, pass: !!s.pass, until: endJson(s.until) })) };
+      until: x.signed ? endJson(x.until) : null });
   }
-  // GifOS.rights() -> Promise of rightsJson: THE one rights call. Here (the core, which takes no credentials yet) it is
-  // the defaults; the meeting page's subscription code (meet-subs.js) replaces it with what this person holds.
-  if (typeof GifOS.rights !== 'function') GifOS.rights = async () => rightsJson(FREE);
+  // offerPrices() -> {pass, plan}: the price words of the two offers a page shows without the purchase code loaded (the
+  // embed): the cheapest pass on sale that lets its holder past a full door, and the cheapest plan with no people line.
+  // Words for an offer only; nothing decides on them.
+  function offerPrices() {
+    const amount = (p) => { const v = parseFloat(String(p || '').replace(/[^0-9.]/g, '')); return Number.isFinite(v) ? v : Infinity; };
+    const low = (list) => list.sort((a, b) => amount(a) - amount(b))[0] || null;
+    const pass = low(Object.keys(PASS_PRESETS).filter((k) => PASS_PRESETS[k].sold && PASS_PRESETS[k].grants && PASS_PRESETS[k].grants.admitAtFullDoor).map((k) => PASS_PRESETS[k].price));
+    const plan = low(TIER_IDS.filter((t) => TIERS[t].grants.roomLimit === null).map((t) => TIERS[t].price));
+    return Object.freeze({ pass, plan });
+  }
+  // THE RIGHTS FACE: GifOS.rights, the one thing outside the Rights layer that knows what this person may do. Calling it
+  // is all(); every reply is permissions, frozen. This is the DEFAULTS face (a page without the purchase code: the
+  // embed, the core in Node); the meeting page's Rights layer (meet-subs.js) puts the face of what this person holds in
+  // its place. rightsFace(all, more) builds a face over an all() -> Promise of rightsJson.
+  function rightsFace(all, more) {
+    const word = (w) => { if (GRANT_WORDS.indexOf(w) < 0) throw new Error('unknown permission ' + w); return w; };
+    const f = function () { return all(); };
+    f.all = all;
+    f.value = async (w) => (await all())[word(w)];
+    f.can = async (w) => { const v = (await all())[word(w)]; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null); };
+    f.count = async (w) => { const v = (await all())[word(w)]; return typeof v === 'number' ? v : v === null ? Infinity : v ? 1 : 0; };
+    f.on = () => () => {};
+    f.prices = offerPrices;
+    Object.assign(f, more || {});
+    return Object.freeze(f);
+  }
+  if (!GifOS.rights || !GifOS.rights.all) GifOS.rights = rightsFace(async () => rightsJson(FREE));
 
   // doorVerdict: what a greeter does with a knocker it has no proof from.
   // -> 'let-in' (no limit applies, or the room has space, or the count is not
@@ -1321,7 +1370,7 @@
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
     TICKET_KIND, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,
-    passStart, passRights, meetingRight, heldRights, rank, rightsJson,
+    passStart, passRights, meetingRight, heldRights, rank, rightsJson, rightsFace, offerPrices, heldCredential, CRED_ID_RE,
     CARE_ROLES, CARE_MAY, CARE_IDLE_MIN, careOf, careMay, careProofMessage,
     ROOM_LIMIT_MAX, MEETINGS_MAX, AGENT_HOST_MAX, OVERFLOWS, GRANT_WORDS, OPTIONAL_WORDS, LEGACY_WORDS, DEFAULTS, effective, grantsOk, parseGrantList, grantsRights, ownTicketGrants, fullFreeWords, PASS_PRESETS, presetPass, revokedSet, rightRevoked, captureRight, captureTicket,
     PASS_TICKET_KIND, PASS_REC_RE, passRecId, passTicketMessage, passChain, checkPassTicket, verifyPassTicket, isPassTicket,

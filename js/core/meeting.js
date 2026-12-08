@@ -951,7 +951,7 @@
         let cardOnce = false;   // the card opens once; later refusals only update it while it is open
         const info = {
           link: shareLink, password: () => roomPw || '', tok, host: myName(), room: meetId, lang: uiLang(),
-          rights: () => (GifOS.meetSubs && GifOS.meetSubs.botTickets ? GifOS.meetSubs.botTickets(meetId) : Promise.resolve([])),
+          rights: () => (GifOS.rights && GifOS.rights.proofFor ? GifOS.rights.proofFor('agentHost', { room: meetId }) : Promise.resolve([])),
           hosting: () => { const h = hostRecOrder(); return amAdmin && inMeetingNow() && roomKey() === key && !!h && h.tok === tok; },
           onState: (a) => { if (typeof clog === 'function') clog('hostbot hosted ' + a.how + (a.word ? ' ' + a.word : '') + (a.box ? ' ' + a.box : '')); if (a.how === 'refused') { try { (0, /*()*/__V.hostBotCard)(Object.assign({ where: 'hosted', name: rec.name, update: cardOnce }, a)); } catch (e) {} cardOnce = true; } else if (a.how === 'hosted') { try { (0, /*()*/__V.hostBotCard)({ where: 'hosted', how: 'hosted' }); } catch (e) {} } },
         };
@@ -4160,8 +4160,8 @@
     function paidMeeting() {
       try {
         if (!subsOn()) return false;
-        const m = GifOS.meetSubs.meeting && GifOS.meetSubs.meeting();
-        if (m && m.paid) return true;   // the free plan's ticket holds nothing back
+        const m = GifOS.rights.in && GifOS.rights.in(subsMeetId());
+        if (m && m.can('admitAtFullDoor')) return true;   // a meeting right with nothing signed holds nothing back
         return !!(av && subsRoomTier() && subsGrants && subsGrants.admitAtFullDoor);   // the room's plan grants what a paid one does
       } catch (e) { return false; }
     }
@@ -9065,14 +9065,14 @@
     // A subscriber's vouch: its meeting ticket for this meeting and its key's signature over the room (meet-subs roomOrder).
     // A four-hour pass vouches the same way with its pass meeting ticket (one meeting at a time, like a subscription).
     function turnSubIn(from, o) {
-      if (!o || typeof o !== 'object' || !GifOS.meetSubs) return;
-      GifOS.meetSubs.roomTier(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { tier: t.tier, links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, pass: !!t.pass, at: Date.now() }); }, () => {});
+      if (!o || typeof o !== 'object' || !GifOS.rights.verify) return;
+      GifOS.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
     }
     // a subscriber restates its vouch every half renewal period (turnStep); two of those unheard and it is gone
     const turnSubFreshMs = () => (GifOS.sub && GifOS.sub.RENEW_EVERY_S ? GifOS.sub.RENEW_EVERY_S * 1000 : 0);
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
-      GifOS.meetSubs.roomOrder(subsMeetId()).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
+      GifOS.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
     function turnHeld(pid, facts) {
@@ -9245,7 +9245,7 @@
       return { on: !!turnLinks, worker: GifOS.meetTurn ? GifOS.meetTurn.workerBase() : null, directPath, dev: myDevHash, sid: sessId, seat, door, sub: meshNode ? meshNode.sub : 0,
         standbyCands: meshNode && meshNode.standbyCands ? meshNode.standbyCands() : null,
         links: turnLinks ? turnLinks.dump() : null, direct: Array.from(turnDirect.keys()).map((x) => String(x).slice(0, 8)), facts: Array.from(turnFacts.values()),
-        subs: Array.from(turnSubs, ([k, v]) => ({ pid: k, tier: v.tier, exp: v.exp })), log: turnLog.slice(-80) };
+        subs: Array.from(turnSubs, ([k, v]) => ({ pid: k, links: v.links, exp: v.exp })), log: turnLog.slice(-80) };
     }
     // Per pair: the selected path's candidate types (relay = through a TURN server), the pc's ICE policy, and the bytes
     // sent and received per kind. The proof suites read it.
@@ -12913,9 +12913,9 @@
     async function capProve() {
       if (EMBED || av || !amAdmin || !capOn() || capBusy) return;
       if (!GifOS.sub || GifOS.sub.aclHas(capAcl && capAcl.ck === capKey ? capAcl.acl : null, 'clearStageInAdminRoom')) return;
-      let o = null; try { o = await GifOS.meetSubs.captureOrder(subsMeetId(), myId); } catch (e) { o = null; }
+      let o = null; try { o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
       if (!o || !o.tk || o.tk.sig === capProveSig || !amAdmin || !capOn()) return;
-      const t = await GifOS.meetSubs.captureTicket(o.tk, subsMeetId());
+      const t = await GifOS.sub.captureTicket(o.tk, subsMeetId());
       if (!t || t.buyerKey !== capKey || !t.grants || t.grants.clearStageInAdminRoom !== true) return;
       capProveSig = o.tk.sig;
       pwLog('capture-prove');
@@ -12926,7 +12926,7 @@
     // so the room is the captor's to the relay again and viewers keep Clear Stage. Same verb and checks as capTry.
     async function capReprove() {
       if (EMBED || av || !amAdmin || !capOn() || capBusy) return;
-      let o = null; try { o = await GifOS.meetSubs.captureOrder(subsMeetId(), myId); } catch (e) { o = null; }
+      let o = null; try { o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }); } catch (e) { o = null; }
       if (!o || !o.tk || !amAdmin || !capOn()) return;
       capProveSig = o.tk.sig;
       pwLog('capture-reprove');
@@ -13143,7 +13143,7 @@
     async function capTake(c, viaServer) {
       if (av || !c || !c.tk) return;
       if (viaServer && c.ck) capSaidKey = c.ck;
-      const t = await (GifOS.meetSubs || GifOS.sub).captureTicket(c.tk, subsMeetId());   // the embed loads no meet-subs: gifos-sub checks the same ticket
+      const t = await GifOS.sub.captureTicket(c.tk, subsMeetId());   // every page checks the ticket itself (gifos-sub: the shared rules)
       if (!t || (c.ck && t.buyerKey !== c.ck)) return;
       if (!viaServer && capServerKey !== undefined && relayUp() && t.buyerKey !== capServerKey) return;
       if (capKey && capKey !== t.buyerKey && capOn() && !(viaServer || t.buyerKey === capSaidKey)) return;   // two valid claims: the server's pick wins, else the one held
@@ -13151,8 +13151,8 @@
       if (!fresh && t.exp * 1000 <= capExp) return;
       capKey = t.buyerKey; capExp = t.exp * 1000; capTk = c.tk;
       if (fresh) { roleVer.clear(); roleBy.clear(); }   // a host statement read before this key was known is checked again under it
-      let mine = false; try { mine = !EMBED && (await GifOS.meetSubs.captureKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
-      if (mine && !amAdmin) { try { admKeys = await GifOS.meetSubs.captureKeys(capKey); amAdmin = true; } catch (e) {} }
+      let mine = false; try { mine = !EMBED && (await GifOS.rights.hostKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
+      if (mine && !amAdmin) { try { admKeys = await GifOS.rights.hostKeys(capKey); amAdmin = true; } catch (e) {} }
       if (!mine && amAdmin) capDemote();
       capRole();
       if (fresh) { if (typeof clog === 'function') clog('capture on key=' + capKey.slice(0, 8) + ' mine=' + mine + ' exp=' + capExp); pwLog('capture-on mine=' + mine); setStatus(mine ? uiText('capYou', 'You have taken charge of this meeting') : uiText('capOther', 'This room has an admin now')); }
@@ -13168,7 +13168,7 @@
     async function capMineCheck() {
       if (EMBED || av || amAdmin || !capKey || !capOn()) return false;   // an embed is never the captor
       const ck = capKey;
-      let k = null; try { k = await GifOS.meetSubs.captureKeys(ck); } catch (e) { k = null; }
+      let k = null; try { k = await GifOS.rights.hostKeys(ck); } catch (e) { k = null; }
       if (!k || k.pubB64 !== ck || amAdmin || capKey !== ck) return false;
       admKeys = k; amAdmin = true;
       capRole();
@@ -13214,7 +13214,8 @@
     // The captor's page: say the ticket to the room table and, renewed, to the server.
     function capTicketPublish(renew) {
       if (!amAdmin || !capOn()) return;
-      GifOS.meetSubs.captureCurrent(subsMeetId()).then((tk) => {
+      GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId }).then((co) => {
+        const tk = co && co.tk;
         if (!tk || !amAdmin) return;
         if (renew) relaySendObj({ t: 'capren', tk });
         const r = modTable['*'] = modTable['*'] || {};
@@ -13227,7 +13228,7 @@
       if (capBusy || av || capOn() || EMBED) return;
       capBusy = true;
       try {
-        const o = await GifOS.meetSubs.captureOrder(subsMeetId(), myId);
+        const o = await GifOS.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId });
         if (!o) { setStatus(uiText('capNeedPlan', 'You can\'t take charge of this meeting')); return; }
         pwLog('capture-sent');
         relaySendObj({ t: 'capture', tk: o.tk, w: o.w });
@@ -14216,7 +14217,7 @@
       if (m.t === 'joined' && !av) capProveSig = '';   // every socket is proved afresh: a relay restart (a deploy) forgot the capture and its Stage flags
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
-      if (m.t === 'turned') { if (amAdmin) { try { GifOS.meetSubs.hostTurned(m.w); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      if (m.t === 'turned') { if (amAdmin) { try { GifOS.rights.door.turned(m.w); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -21922,7 +21923,7 @@
           if (d) { try { const w = progressWords(); const tl = turnLinks ? turnLinks.dump().links : [];
             d.net = { relay: relayUp(), dp: directPath, closes: (meshNode && meshNode.stats ? meshNode.stats().closes : []).slice(-5), wait: w ? { flow: w.flow, step: w.step, x: w.x, y: w.y } : null,
               links: tl.slice(0, 8).map((L) => ({ far: String(L.far).slice(0, 8), state: L.state, client: L.client, farBlocked: L.farBlocked, video: L.video, vouched: L.vouched, pool: L.pool, direct: L.direct, sb: L.sb, cred: L.credRefusal || null, paid: L.paidRefusal || null })),
-              subs: Array.from(turnSubs, ([k, v]) => ({ pid: String(k).slice(0, 8), tier: v.tier, links: v.links, pass: !!v.pass, agoS: Math.round((Date.now() - (v.at || 0)) / 1000) })).slice(0, 8) }; } catch (e) { d.net = { err: String(e).slice(0, 80) }; } }
+              subs: Array.from(turnSubs, ([k, v]) => ({ pid: String(k).slice(0, 8), links: v.links, agoS: Math.round((Date.now() - (v.at || 0)) / 1000) })).slice(0, 8) }; } catch (e) { d.net = { err: String(e).slice(0, 80) }; } }
           return d;
         },
       });
@@ -23451,7 +23452,7 @@
     // still read here for what people SEE (which plan the meeting is on) and for
     // the video service's vouches; it decides nothing about who may come in.
     let subsTurnedAway = false, subsTierKey = '', subsTier = null, subsTierExp = 0, subsGrants = null;   // subsTier: the room's verified right (undefined: being checked; null: none), never read by its name; subsGrants: its signed line items (display and the video service's vouches)
-    const subsOn = () => !!(window.GifOS && GifOS.meetSubs && GifOS.sub);
+    const subsOn = () => !!(window.GifOS && GifOS.sub && GifOS.rights && GifOS.rights.proofFor);
     yield 3169;
     // The meeting a subscription ticket names: the room's relay session (a one-way hash of the room code), the same
     // room the relay's TURN vouches name, so the TURN Worker can check a paid ask's ticket against its vouches.
@@ -23481,31 +23482,30 @@
     }
     async function subsPublishRoomPlan() {
       if (!subsOn() || !av || !amAdmin) return;
-      let o = null; try { o = await GifOS.meetSubs.roomOrder(subsMeetId(), { xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
+      let o = null; try { o = await GifOS.rights.proofFor('room', { room: subsMeetId(), xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
       if (!o) return;
       const r = modTable['*'] = modTable['*'] || {};
       r.sublic = Object.assign(o, { by: myName(), byId: myId });
       hostFlood();
     }
     if (DEBUG_ON) window.__subsPublishNow = () => subsPublishRoomPlan();   // DEBUG=on only: a test republishes the room's plan now
-    if (DEBUG_ON) window.__turnSubsForTest = () => Array.from(turnSubs.entries()).map(([pid, s]) => ({ pid: String(pid), tier: s.tier, links: s.links, exp: s.exp, pass: !!s.pass, ticket: s.ticket }));   // DEBUG=on only: the vouches this page holds
+    if (DEBUG_ON) window.__turnSubsForTest = () => Array.from(turnSubs.entries()).map(([pid, s]) => ({ pid: String(pid), links: s.links, exp: s.exp, ticket: s.ticket }));   // DEBUG=on only: the vouches this page holds
     // ONE MEETING AT A TIME: joining asks the payment service for this
     // meeting's ticket (payment is checked then, once). Every renewal puts the
     // admin's fresh ticket into the room; losing it (the subscription moved to
     // a newer meeting) takes the room's plan back out.
     function subsJoin() {
       if (!subsOn()) return;
-      GifOS.meetSubs.joinMeeting(subsMeetId(), {
+      GifOS.rights.enter(subsMeetId(), {
         // The room's name as this person sees it and how many are in it: kept in this browser's memory of the meetings its
         // plan powers, so a later "move your plan here?" can name this one (the payment service never learns names).
         name: () => LINK.room.replace(/\s+/g, ' ').trim() || null,
         people: () => { try { return headCount() || null; } catch (e) { return null; } },
         onTicket: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} },   // a captor re-presents each renewed ticket   // a fresh ticket is a fresh TURN vouch: say it at the next step
         onPass: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} },   // a pass bought, started, renewed or ended: the room's plan, the TURN vouch and a pass captor's ticket now
-        onLost: (why) => {
+        onLost: (why, said) => {
           xvPermitRefresh();   // the explicit-content switches follow the rights this device holds now
-          if (why === 'moved') setStatus('Your subscription is now in use in another meeting.');
-          if (why === 'pass-moved') setStatus(uiText('passMoved', 'Your four-hour pass is in use in another meeting now: it works in one meeting at a time.'));
+          if (said) setStatus(said);   // the Rights layer's own words for the right that moved
           const r = modTable['*'];
           if (amAdmin && !!av && r && r.sublic && r.sublic.on !== false) { r.sublic = { on: false, at: Date.now(), by: myName(), byId: myId }; hostFlood(); }
         },
@@ -23522,7 +23522,7 @@
     // in flight) and show it. Called when a ticket or a pass arrives or renews.
     function subsRightRefresh() {
       if (!subsOn() || !av) { subsRightTk = null; subsRightSaid = ''; return; }
-      let go; try { go = GifOS.meetSubs.meetingRight(subsMeetId()); } catch (e) { return; }
+      let go; try { go = GifOS.rights.proofFor('relay', { room: subsMeetId() }); } catch (e) { return; }
       go.then((tk) => {
         if (!tk || !tk.ticketJson || !tk.sig) return;
         subsRightTk = { ticketJson: tk.ticketJson, sig: tk.sig };
@@ -23563,7 +23563,7 @@
       if (first) subsRefused = { limit, at: Date.now(), n: 0, t: 0, tick: meshNode ? meshNode.tickMs() : 0 };
       if (DEBUG_ON) { try { clog('subs turned away at a full door limit=' + limit + (first ? '' : ' again, knock ' + subsRefused.n)); } catch (e) {} }
       subsStandAside();
-      if (first) { leftScreenUp = leftScreenFull = true; try { if (GifOS.meetSubs.showFull) GifOS.meetSubs.showFull({ limit, onRight: subsKnockAgain }); else { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } GifOS.meetSubs.doorRight().then((ok) => { if (ok && subsRefused === r) { clearInterval(r.w); subsKnockAgain(); } }, () => {}); }; r.w = setInterval(tick, GifOS.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. The embed has no screen of its own: its view reads leftDialogUp and paints its message, and this watch (showFull's own right check) knocks again the moment a pass is held (the knock itself presents the right, startMesh)
+      if (first) { leftScreenUp = leftScreenFull = true; try { if (!GifOS.rights.door.full({ limit, onRight: subsKnockAgain })) { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } GifOS.rights.can('admitAtFullDoor').then((ok) => { if (ok && subsRefused === r) { clearInterval(r.w); subsKnockAgain(); } }, () => {}); }; r.w = setInterval(tick, GifOS.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. The embed has no screen of its own: its view reads leftDialogUp and paints its message, and this watch (showFull's own right check) knocks again the moment a pass is held (the knock itself presents the right, startMesh)
       subsReknockArm();
       try { updateStatus(); } catch (e) {}
     }
@@ -23581,7 +23581,7 @@
       r.t = setTimeout(subsReknock, w);
       if (DEBUG_ON) { try { clog('subs next knock ' + r.n + ' in ' + Math.round(w / 1000) + 's'); } catch (e) {} }
       // still outside after three refused knocks (about four minutes): the reminder that the pass gets the person in now
-      try { GifOS.meetSubs.fullWaiting({ still: r.n > 3 }); } catch (e) {}
+      try { GifOS.rights.door.waiting({ still: r.n > 3 }); } catch (e) {}
     }
     function subsReknock() {
       const r = subsRefused; if (!r) return;
@@ -23611,14 +23611,14 @@
       subsRefused = null; subsTurnedAway = false; doorToldAt = 0;
       leaving = false; capClosed = false;   // seated: devices may be opened again, each one by a tap
       if (leftScreenFull) leftScreenUp = leftScreenFull = false;   // hideFull takes down a full door's screen (only that one)
-      try { GifOS.meetSubs.hideFull(); } catch (e) {}
+      try { GifOS.rights.door.hide(); } catch (e) {}
       try { updateStatus(); } catch (e) {}
     }
     if (DEBUG_ON) window.__subsReknockForTest = () => (subsRefused ? { n: subsRefused.n, armed: !!subsRefused.t, aside: subsTurnedAway, sinceMs: Date.now() - subsRefused.at } : null);
     yield 3187;
     function subsStandAside() {
       leaving = true;   // the mesh re-arms and reconnects stand down
-      try { GifOS.meetSubs.leaveMeeting(); } catch (e) {}
+      try { GifOS.rights.leave(); } catch (e) {}
       try { stopLocalCapture(); } catch (e) {}
       const mn = meshNode; meshNode = null; meshBootGen++;
       try { if (mn) mn.leave(false); } catch (e) {}
@@ -23636,7 +23636,7 @@
       subsRefused = null; subsTurnedAway = false; doorToldAt = 0;
       leaving = false; capClosed = false;   // a new knock may open devices again (each one asked by a tap)
       if (leftScreenFull) leftScreenUp = leftScreenFull = false;   // hideFull takes down a full door's screen (only that one)
-      try { GifOS.meetSubs.hideFull(); } catch (e) {}
+      try { GifOS.rights.door.hide(); } catch (e) {}
       try { startMesh(); } catch (e) {}
       try { updateStatus(); } catch (e) {}
     }
@@ -23913,7 +23913,7 @@
       try { stageLeaving = true; sessionStorage.removeItem(STAGE_RELOAD_KEY); } catch (e) {} // and off the stage
       if (!bcSeeding && bcSeedOnLeave()) return endServiceKeepSeat();
       leftBehind = Math.max(0, headCount() - 1);
-      try { if (window.GifOS && GifOS.meetSubs) GifOS.meetSubs.leaveMeeting(); } catch (e) {}   // this meeting stops renewing its subscription ticket
+      try { if (window.GifOS && GifOS.rights && GifOS.rights.leave) GifOS.rights.leave(); } catch (e) {}   // this meeting stops renewing its meeting right
       try { if (GifOS.bodycam && GifOS.bodycam.__core === bodycamCore) { GifOS.bodycam.__core = null; GifOS.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
       try { if (GifOS.tvAir && GifOS.tvAir.__core === tvAirCore) { GifOS.tvAir.__core = null; GifOS.tvAir.detach(); } } catch (e) {}   // a listed room goes off air with the meeting
       const flushing = stopLocalCapture();
@@ -25451,7 +25451,7 @@
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const until = async (test, ms) => { const end = Date.now() + ms; for (;;) { let v = false; try { v = await test(); } catch (e) { v = false; } if (v || Date.now() >= end) return !!v; await sleep(200); } };
         const seated = () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); };
-        const M = GifOS.meetSubs;
+        const M = GifOS.rights && GifOS.rights.proofFor ? GifOS.rights : null;   // the Rights layer (permissions only)
         const appState = () => ({ running: !!appKey, name: appKey && myStatus.app ? String(myStatus.app.name || '') : '', started_by_bot: appMode === 'host', bot_may_run_apps: !!canIRunApp() });
         const stageState = () => {
           const ids = stageIds();
@@ -25467,7 +25467,7 @@
         };
         const agendaNow = () => { const g = CT && CT.ag; return g ? { n: g.items.length, items: g.items.map((it) => ({ title: String(it.t || it.text || ''), minutes: +(it.min || 0) || 0 })), cur: g.cur == null ? null : g.cur } : null; };
         // "Make me host" is offered to a $5+ subscriber in an open room nobody holds (view capPaint).
-        const canTake = () => !av && !capOn() && subsOn() && !!(M && typeof M.canCapture === 'function' && M.canCapture(subsMeetId())) && !capBusy;
+        const canTake = () => !av && !capOn() && subsOn() && !!(M && M.in(subsMeetId()) && M.in(subsMeetId()).can('captureOpenRoom')) && !capBusy;
         try {
           switch (op) {
             case 'agenda.get': return yes({ supported: true, agenda: agendaNow() });
@@ -25546,8 +25546,7 @@
               return yes({ bot_is_host: true });
             }
             case 'guard.state': {
-              const mt = M && typeof M.meeting === 'function' ? M.meeting() : null;
-              const pm = M && typeof M.passMeeting === 'function' ? M.passMeeting() : null;
+              const rt = M ? M.in(subsMeetId()) : null;
               const rights = typeof GifOS.rights === 'function' ? await GifOS.rights().catch(() => null) : null;
               const capIsOn = capOn();
               const hands = new Map();
@@ -25555,18 +25554,15 @@
               const adm = new Set(admins.map(String));
               const s = meshSeat();
               return yes({
-                supported: !!(M && typeof M.useFile === 'function'),
+                supported: !!M,
                 seated: !!(s && s.state === 3), participants: headCount(), me: myId,
                 admin_room: hasAdminRoom(), host: !!amAdmin,
                 // a captured room's password is its captor's alone (the password button is disabled for everyone else)
                 capture: { on: capIsOn, mine: capIsOn && !(hasAdminRoom() && !amAdmin), can_take: canTake() },
                 password_set: !!roomPw, password_ok: String(roomPw || '') === String(a.want || ''),
                 locked_out: !!pwBlocked,
-                subscription: (!mt && !pm) ? null : (() => {
-                  const sh = !!(mt && mt.held), ph = !!(pm && pm.held);
-                  return { held: sh || ph, via: sh ? 'sub' : ph ? 'pass' : null, pass: !!pm, moved: sh || ph ? null : ((pm && pm.moved) || (mt && mt.moved) || null),
-                    tier: (mt && mt.tier) || (ph ? 'pass' : null), paid: !!(mt && mt.paid) || ph };
-                })(),
+                // this meeting's right: held, or moved to another meeting (never which kind of credential carries it)
+                subscription: rt ? { held: rt.held, moved: rt.moved } : null,
                 rights: rights,
                 subs_on: !!subsOn(),
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
@@ -25575,11 +25571,11 @@
               });
             }
             case 'guard.credentials': {
-              if (!M || typeof M.useFile !== 'function') return no('This page takes no credentials file (it has no subscription code).');
+              if (!M) return no('This page takes no credentials file (it has no subscription code).');
               let bytes;
               try { bytes = Uint8Array.from(atob(String(a.gif_b64 || '')), (c) => c.charCodeAt(0)); } catch (e) { return no('That is not a file in base64.'); }
-              const st = await M.useFile(bytes);
-              return yes({ loaded: true, status: st && st.status ? st.status : null, took: st && st.took ? st.took : null });
+              const st = await M.install(bytes);
+              return yes({ loaded: true, status: st.status, took: st.took });
             }
             case 'guard.capture': {
               if (!canTake()) return no('The page does not offer "Make me host" now (the room is held, or the subscription has no ticket for this meeting yet).');
@@ -27675,7 +27671,7 @@
       return corePayKeyP;
     }
     function roomTierVia(o, meet) {
-      if (window.GifOS && GifOS.meetSubs && typeof GifOS.meetSubs.roomTier === 'function') return GifOS.meetSubs.roomTier(o, meet);
+      if (window.GifOS && GifOS.rights && GifOS.rights.verify) return GifOS.rights.verify(o, meet);
       const b64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
       return GifOS.sub.roomTierOf(o, meet, async (sig, msg) => GifOS.ed.verify(await corePayKey(), sig, msg), async (pub, sig, msg) => GifOS.ed.verify(b64(pub), sig, msg), Date.now() / 1000).catch(() => null);
     }
@@ -27900,10 +27896,10 @@
     // Whether this device holds explicitBlockOff now (its plan, a live pass, this meeting's ticket), asked again whenever a
     // right arrives or renews (subsRightRefresh) and when the Settings or Host settings switch is painted. -> Promise<bool>
     function xvPermitRefresh() {
-      const S = window.GifOS && GifOS.meetSubs;
-      if (!S || typeof S.xblkOffHeld !== 'function') { xvInPermit = false; return Promise.resolve(false); }
+      const S = window.GifOS && GifOS.rights;
+      if (!S || !S.proofFor) { xvInPermit = false; return Promise.resolve(false); }
       if (xvPermitAsk) return xvPermitAsk;
-      xvPermitAsk = S.xblkOffHeld().catch(() => false).then((v) => {
+      xvPermitAsk = S.can('explicitBlockOff').catch(() => false).then((v) => {
         xvPermitAsk = null;
         const was = xvInPermit; xvInPermit = !!v;
         if (was !== xvInPermit) { try { xvTick(); reactRoomState(); } catch (e) {} }   // the switches repaint when their screens open (they ask this first)
@@ -28010,9 +28006,8 @@
     async function reportClearHost(cat, ref, notice) {
       const mode = clearNoPwMode();
       const c = mode === 'all' ? subsTier && subsTier.cred : mode === 'stage' ? (hostStageAcl() || {}).c : null;
-      if (!c || !c.subId) return 'none';
-      const cred = { subId: c.subId };
-      if (c.pid) cred.pid = c.pid;
+      if (!c || !Object.keys(c).some((k) => c[k])) return 'none';
+      const cred = Object.assign({}, c);   // the verifier's opaque credential reference, sent as it is (GifOS revokes by it)
       const base = String(window.GIFOS_PAY_URL || GifOS.env.pay).replace(/\/$/, '');
       // cat: 'illegal' | 'sexual' | 'offensive' | 'copyright' | 'other' (the sheet's choice); ref: the page this came from (the embedding site for an
       // embed), no query or hash. Both optional; the server adds the reporter's IP for abuse review (privacy policy).

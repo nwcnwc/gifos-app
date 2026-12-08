@@ -2,6 +2,19 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.114",
+      "date": "2026-12-07",
+      "headline": "Clear video stays clear, and lighter captions on phones",
+      "features": [],
+      "fixes": [
+        "No blur cameras and shared screens no longer stay blurred ('Preparing to show clear video') after a moment of blur, such as a 'not everyone is ready' spell or a lifted Blur for all.",
+        "A rebroadcast is clear without an extra No blur tap, like a shared screen.",
+        "The message that video stays blurred until a host is here no longer shows when the host is already in the meeting.",
+        "Phones no longer caption a voice that already sends its own captions, so captions keep up and use less of the phone.",
+        "On a slow connection, the phone's caption model loads once instead of starting over."
+      ]
+    },
+    {
       "version": "0.9.28.113",
       "date": "2026-12-07",
       "headline": "Ear mode on phones, smoother phone video, and steadier sound between linked offices",
