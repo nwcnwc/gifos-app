@@ -422,7 +422,7 @@
     if (m.t === 'proof' && typeof m.dev === 'string' && typeof m.rsig === 'string') {
       // the same session on a new channel: its session key, while that session lives
       var cr = chal.get(pid); chal.delete(pid);
-      if (sess.live && Date.now() - sess.lastIn > T().RC_IDLE_MS) sess.locked = true;   // an idle session resumes only through the phone's unlock (a drop never resets the idle clock)
+      if (sess.live && Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; gateMedia(); }   // an idle session resumes only through the phone's unlock (a drop never resets the idle clock)
       if (!cr || !sess.live || !sess.skey || sess.locked || sess.dev !== m.dev || (sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS)) { sess.skey = sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS ? null : sess.skey; sendTo(pid, { t: 'no', why: 'resume' }); return; }
       sx.n = cr;
       GifOS.rcPair.resumeVerify(sess.skey, sx, m.dev, m.rsig, pid, R.myId()).then(function (ok) {
@@ -448,9 +448,9 @@
     if (m.t === 'bye') { endSession('the phone ended it'); return; }
     if (m.t === 'media') { said = { mic: !!m.mic, cam: m.cam === 'user' || m.cam === 'environment' ? m.cam : '' }; readTracks(); return; }
     // THE IDLE LOCK: a session nobody has touched for RC_IDLE_MS takes no more input until the phone's own fingerprint, face
-    // or PIN proves the person again (a phone left lying with the session on is a phone anyone can pick up). Picture,
-    // sound and the meeting go on meanwhile.
-    if (sess.locked || Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; counts.locked = (counts.locked || 0) + 1; send({ t: 'locked' }); return; }
+    // or PIN proves the person again (a phone left lying with the session on is a phone anyone can pick up). The picture pauses
+    // (gateMedia); sound and the meeting go on meanwhile.
+    if (sess.locked || Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; gateMedia(); counts.locked = (counts.locked || 0) + 1; send({ t: 'locked' }); return; }
     var v = recv.accept(m);
     // an aimed touch that arrives before the phone can have seen the screen that replaced the one it aimed at: stale
     if (v.verdict === 'apply' && /^(tap|press|scroll)$|^drag$/.test(v.m.t) && (v.m.t !== 'drag' || v.m.ph === 'start') && Date.now() - bumpAt < T().RC_SETTLE_MS) v = { verdict: 'stale', m: v.m };
@@ -482,20 +482,28 @@
   }
   // THE PICTURE AND SOUND ride this seat's own video and voice while a proven phone is in session. Who receives them is
   // the core's media rule (only the proven seat), not this file's.
-  var pictureOn = false;
+  var pictureOn = false, voiceOn = false;
+  // THE IDLE LOCK pauses the picture: a session untouched for RC_IDLE_MS locks (on this timer, not only when a tap comes),
+  // and a locked session sends the phone no picture at all until the phone's own passkey unlock. Sound and the meeting go
+  // on (only the screen is held back: the picture is what shows the computer to whoever holds the phone).
+  function idleCheck() {
+    if (sess.live && sess.proven && !sess.locked && Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; send({ t: 'locked' }); }
+  }
   function gateMedia() {
-    var want = !!(cap && sess.live && sess.proven);
-    if (want && !pictureOn) {
+    idleCheck();
+    var live = !!(cap && sess.live && sess.proven);
+    var wantPic = live && !sess.locked;
+    if (wantPic && !pictureOn) {
       // the seat's own video is the one direct path to its row mate (a screen share would wait for the Stage feed);
       // blur and the checks apply as to any camera (aware.js sessionClear is the one exemption rule)
       var r = R.cameraIn(cap.video, 0);
       pictureOn = !!(r && r.ok !== false);
-      if (pictureOn && cap.audio) R.voiceIn(cap.audio);
-    } else if (!want && pictureOn) {
+    } else if (!wantPic && pictureOn) {
       try { R.cameraIn(null); } catch (e) {}
-      try { R.voiceIn(null); } catch (e) {}
       pictureOn = false;
     }
+    if (live && !voiceOn && cap.audio && (pictureOn || sess.locked)) { R.voiceIn(cap.audio); voiceOn = true; }
+    else if (!live && voiceOn) { try { R.voiceIn(null); } catch (e) {} voiceOn = false; }
   }
   function startPicture() { gateMedia(); }
   function readTracks() {

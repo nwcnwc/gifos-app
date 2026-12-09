@@ -88,7 +88,7 @@
   // the home's challenge arrived: the passkey signs it after the phone's own unlock, on a tap here (a phone browser lets
   // a passkey prompt open only from a tap)
   function unlockCard() {
-    startCard(relock ? 'Nobody touched ' + home.name + ' for a while. Confirm it’s you to keep using it.' : 'Confirm it’s you to use ' + home.name + '.', 'Unlock', function (ev) {
+    startCard(relock ? 'Locked: unlock to see your computer.' : 'Confirm it’s you to use ' + home.name + '.', 'Unlock', function (ev) {
       if (!ev || ev.isTrusted !== true || !pendingChal || !homePid) return;
       var n = pendingChal, pid = homePid, gen = homeGen, k1 = null; pendingChal = '';
       $('rc-start').hidden = true;
@@ -96,7 +96,7 @@
       // brings its own challenge and its own Unlock). The session key is kept only once the unlock succeeded.
       P().sessionKey().then(function (k) { k1 = k; return P().prove(home, k, n, R.myId(), pid); }).then(function (pr) { if (pid !== homePid || gen !== homeGen || !proving()) return; sk = k1; var v = vp(); pr.t = 'proof'; pr.w = v.w; pr.h = v.h; send(pr); }, function () {
         if (pid !== homePid || gen !== homeGen || !proving()) return;
-        startCard(relock ? 'Not unlocked. Touch works again after your fingerprint, face or PIN.' : 'Not unlocked. Remote Control starts only after your fingerprint, face or PIN.', 'Try again', function () { send({ t: 'hello', dev: home.dev }); });
+        startCard(relock ? 'Still locked. The picture and touch come back after your fingerprint, face or PIN.' : 'Not unlocked. Remote Control starts only after your fingerprint, face or PIN.', 'Try again', function () { send({ t: 'hello', dev: home.dev }); });
       });
     });
   }
@@ -150,7 +150,7 @@
       });
     }
     else if (m.t === 'ok' && (state === 'hello' || state === 'resume' || (state === 'on' && relock))) {
-      relock = false; $('rc-start').hidden = true;
+      relock = false; $('rc-start').hidden = true; if (video) video.hidden = false;
       if (typeof m.w === 'number' && typeof m.h === 'number' && m.w > 0 && m.w < 4000 && m.h > 0 && m.h < 4000) shape = { w: m.w, h: m.h };
       state = 'on'; sender.setEpoch(m.epoch); sender.reconnected();
       R.proven(pid);   // the seat that answered this phone's proof: its own home
@@ -160,7 +160,7 @@
     } else if (m.t === 'no' && (state === 'resume' || (m.why === 'again' && proving()))) { sk = null; state = 'hello'; stopLocal(); R.voiceIn(null); R.cameraIn(null); paintBtns(); send({ t: 'hello', dev: home.dev }); }   // the mic and camera turn on again only by a tap   // prove again: a session key no longer good, or a channel that changed under the proof
     else if (m.t === 'no') { state = 'refused'; sk = null; relock = false; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); if (link) P().leavePairing(link); startCard(m.why === 'clash' ? 'Two devices used this pairing link, so nobody was allowed. Start again at the computer, and keep the code to yourself.' : m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + (home ? home.name : 'that computer') + '. Pair it again at the computer.', 'OK', function () {}); }
     else if (state !== 'on') return;   // the session's own messages only once the session is on (never in a pairing room)
-    else if (m.t === 'locked') { if (!relock) { relock = true; send({ t: 'hello', dev: home.dev }); } }   // the home asks for this phone's unlock: its challenge brings the Unlock card
+    else if (m.t === 'locked') { if (!relock) { relock = true; if (video) video.hidden = true; send({ t: 'hello', dev: home.dev }); } }   // the home asks for this phone's unlock: its challenge brings the Unlock card
     else if (m.t === 'epoch') sender.setEpoch(m.epoch);
     else if (m.t === 'armed') say('');
     else if (m.t === 'ack') { var l = sender.ack(m.seq); stats.acks++; if (l != null) { stats.lat.push(l); if (stats.lat.length > 500) stats.lat.shift(); } }
