@@ -1052,7 +1052,7 @@
             },
           });
         } catch (e) {}
-      }
+      } else if (GifOS.after) GifOS.after(paintStreamLink);   // js/tv-publish.js still on its way: paint its button when it has run
       if (!show) return;
       const input = document.getElementById('bc-link-url');
       if (input && input.value !== url) input.value = url;
@@ -12021,8 +12021,10 @@
     // The app runtime (js/runtime.js, a page script) mounts an app in the page's app pane: as its host (the status line
     // takes the runtime's words when withStatus), or as a client of the host's Stage data lane. The meeting asks only
     // where the runtime is loaded, and gets the runtime's controller back.
-    function appRuntimeBoot(fileId, withStatus, launch) { return GifOS.runtime.boot(appMountEl, fileId, withStatus ? statusEl : null, launch); }
-    function appRuntimeClient(params) { return GifOS.runtime.bootClientBus(appMountEl, params, null, {}); }
+    // An app needs the page's last scripts (the installer, assets, payments, the camera studio): while they are still on
+    // their way (GifOS.after) it opens when they have run.
+    function appRuntimeBoot(fileId, withStatus, launch) { const w = GifOS.after && GifOS.after(null, 'app'); const go = () => GifOS.runtime.boot(appMountEl, fileId, withStatus ? statusEl : null, launch); return w ? w.then(go) : go(); }
+    function appRuntimeClient(params) { const w = GifOS.after && GifOS.after(null, 'app'); const go = () => GifOS.runtime.bootClientBus(appMountEl, params, null, {}); return w ? w.then(go) : go(); }
     function paintSoloApp(on) { if (on) document.body.classList.add('solo-app'); else { document.body.classList.remove('solo-app'); document.documentElement.classList.remove('solo-app'); } }
     function paintTabTitle(t) { document.title = t; }
     function paintAppWho(t) { document.getElementById('appwho').textContent = t; }

@@ -157,6 +157,28 @@
     return m;
   }
 
+  // AFTER: a published meeting page loads its last scripts (the after bundle: gifos-app bundle.mjs) once the page has
+  // started, and nothing waits for them, so a call link joins and is heard without them. Code that needs one of those
+  // scripts before it has run asks here:
+  //   GifOS.after(fn, what)  the after bundle is still on its way: fn runs once it has run (each fn once, in the order
+  //                          asked) -> true. Nothing is on its way (the bundle has run; the repo page; a host with no
+  //                          page) -> false, and fn is not run: the caller goes on as it would.
+  //   GifOS.after(null, what) the same as a Promise that settles when the bundle has run, or null when nothing is coming.
+  // `what` names a person's own action that now waits (an app opening): the load gate's trace notes it and its onWait
+  // (the meeting's progress line) tells the person.
+  const afterQ = [];
+  function after(fn, what) {
+    const g = root.__gifosLoadGate, p = g && g.afterP;
+    if (!p || g.afterIn) return fn ? false : null;
+    if (fn && afterQ.indexOf(fn) < 0) {
+      if (!afterQ.length) p.then(() => { for (const f of afterQ.splice(0)) { try { f(); } catch (e) { setTimeout(() => { throw e; }); } } });
+      afterQ.push(fn);
+    }
+    if (what) { try { g.trace.push('after-wait ' + what); } catch (e) {} try { if (g.onWait) g.onWait(what); } catch (e) {} }
+    return fn ? true : p;
+  }
+  GifOS.after = after;
+
   const api = { version: 1, link, startPage, placeholder, standIn, seams, END, meeting: null };
   GifOS.core = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

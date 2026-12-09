@@ -796,6 +796,7 @@
   "meet.stCarryUp": "已通过另一个人的设备进入会议，因为此浏览器自身无法通话。",
   "meet.stCarryLookingNoPath": "正在通过另一个人的设备加入，因为你的网络阻止了此浏览器的通话…",
   "meet.stCarryUpNoPath": "已通过另一个人的设备进入会议，因为你的网络阻止了此浏览器的通话。",
+ "meet.stLoadRest": "正在加载页面的其余部分…",
  "meet.stLoadIncomplete": "此页面未加载完成，因此无法安全加入。请刷新页面后重试。",
  "meet.setGroupDebug": "调试",
  "meet.setDbgOn": "调试日志",

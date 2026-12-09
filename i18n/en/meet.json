@@ -720,6 +720,7 @@
   "meet.stCarryUp": "In the meeting through another person’s device, because this browser can’t make calls itself.",
   "meet.stCarryLookingNoPath": "Joining through another person’s device, because your network blocks this browser’s calls…",
   "meet.stCarryUpNoPath": "In the meeting through another person’s device, because your network blocks this browser’s calls.",
+  "meet.stLoadRest": "Loading the rest of the page…",
   "meet.stLoadIncomplete": "This page did not finish loading, so it cannot join safely. Reload the page to try again.",
   "meet.stThisRoomAlreadyHasYou": "⛔ This room already has you connected from another device. Close it there, or reload here.",
   "meet.stOpenInAnotherTab": "Open in another tab. Reload here to use this one.",

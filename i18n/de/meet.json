@@ -796,6 +796,7 @@
   "meet.stCarryUp": "Im Meeting über das Gerät einer anderen Person, weil dieser Browser selbst keine Anrufe führen kann.",
   "meet.stCarryLookingNoPath": "Beitritt über das Gerät einer anderen Person, weil Ihr Netzwerk die Anrufe dieses Browsers blockiert…",
   "meet.stCarryUpNoPath": "Im Meeting über das Gerät einer anderen Person, weil Ihr Netzwerk die Anrufe dieses Browsers blockiert.",
+  "meet.stLoadRest": "Der Rest der Seite wird geladen…",
   "meet.stLoadIncomplete": "Diese Seite wurde nicht fertig geladen und kann daher nicht sicher beitreten. Laden Sie die Seite neu und versuchen Sie es erneut.",
   "meet.setGroupDebug": "Fehlersuche",
   "meet.setDbgOn": "Debug-Protokoll",
