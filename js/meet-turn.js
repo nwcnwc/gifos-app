@@ -666,6 +666,7 @@
       return L;
     }
     let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walker's 'x' b 3 never leaves, as when its relay socket moves door
+    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
       // SUB.8.1: a direct standby that found no path within its direct verdict (my own verdict, or the far end's: b 2) was no
@@ -688,7 +689,7 @@
       // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
       // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
       // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
-      if (why !== 'walked') { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
+      if (!KEEP_PC.has(why)) { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}
       if (mineP && refuted) refute(mineP, io.me(), L.far);
@@ -892,6 +893,9 @@
         return;
       }
       if (f.q === 'a') {
+        // ONE LINK A PAIR: a pipe ask for another pipe than the one I hold with this person means it holds mine no more (it walked,
+        // re-founded, asks again): my old link is stale and gives the slot up (its pc stays); dropped, the ask went unanswered for good.
+        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l') { close(L, 'superseded', true); L = null; }
         if (!L) {
           const s = io.seat();
           if (!s || !s.greeter) return;                       // only a seated greeter can be vouched for: say nothing
@@ -1809,6 +1813,11 @@
     function step() {
       const now = io.now(), s0 = io.seat(), s1 = !!(s0 && s0.greeter);
       for (const L of Array.from(links.values())) {
+        // SUB.10.4 / SUB.4.1 BOTH SIDES RETIRE A WALKED LINK: a link joins two doors, so one whose far end now sits in MY door (its
+        // subroom walked in) is no pipe and no standby any more, whatever word reached me ('x' b 3 rides the walker's channel and can
+        // be lost while its relay socket moves door). It ends at my side too, its pc left to the mesh. Kept, it held the pair's one
+        // link slot: the next pipe that person asked for after a later tear was never answered (dialfail every 33 s, deaf for good).
+        if (s0 && L.far && s0.view.indexOf(L.far) >= 0) { close(L, 'samedoor', true); continue; }
         // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
         // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
