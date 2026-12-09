@@ -125,7 +125,7 @@
     var shotProbe = document.createElement('i');   // a detached element: the level a share shot would be taken at
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
-      C.act.heard(!!on);   // the core holds the person's stage sound; the plane mixes by it
+      M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
       paint();
     }
     // ONE TAP (Nathan 2026-12-07): the viewer's first tap on the player is the sound's gesture AND this viewer's own clear
@@ -208,8 +208,8 @@
       if (hosted !== wasHosted) {
         wasHosted = hosted;
         document.body.classList.toggle('emb-unhosted', !hosted);
-        if (!hosted && C.model.media.heard()) C.act.heard(false);
-        else C.act.buses();
+        if (!hosted && M.serviceHeard) M.setServiceHeard(false);
+        else { try { M.applyBuses(); } catch (e) {} }
       }
       paintShares();
       paintStrip();
@@ -239,7 +239,7 @@
       if ($('emb-live-txt').textContent !== word) $('emb-live-txt').textContent = word;
       var cw = st === 'off' ? '' : tr('watching', '{n} watching', { n: watchCount() });
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
-      var heard = !!C.model.media.heard();
+      var heard = !!M.serviceHeard;
       $('emb-play').hidden = heard || st === 'off';
       // The one overlay names both when its tap will do both; otherwise it says only what it does.
       var ps = $('emb-play').querySelector('span');
@@ -318,7 +318,7 @@
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
       $('emb-join-card').hidden = true;
-      if (!C.model.media.heard()) hear(true);   // the Join tap is the person's own: the meeting's sound plays
+      if (!M.serviceHeard) hear(true);   // the Join tap is the person's own: the meeting's sound plays
       var ok = false;
       try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
       if (ok) tell('meeting');
@@ -679,14 +679,15 @@
     function applyVol(v, save) {   // the embed's own knob. Never write localStorage 'gifos_mix' (the meeting page's fader memory).
       v = Math.max(0, Math.min(1, Number(v)));
       if (!isFinite(v)) return;
-      try { C.act.setMix('stage', v, false); } catch (e) {}
+      try { M.mix.stage = v; } catch (e) {}
+      try { M.applyBuses(); } catch (e) {}
       if (save) lsSet('gifos.embed.vol', String(v));
     }
     function paintMuteRow() {
       var b = $('emb-m-mute');
       if (!b) return;
       b.hidden = !(controls.has('mute') && why === 'ok');
-      var heard = !!C.model.media.heard();
+      var heard = !!M.serviceHeard;
       b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
@@ -1181,7 +1182,7 @@
     })();
     $('emb-unblur').onclick = oneTap;   // sound already on: the same handler only records the clear choice
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
-    $('emb-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
+    $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
@@ -1204,13 +1205,13 @@
       var slider = $('emb-m-volume').querySelector('input');
       var saved = readVol();
       var start = saved;
-      if (start == null) { try { start = Number(C.model.media.mix().stage); } catch (e) { start = 1; } }
+      if (start == null) { try { start = Number(M.mix.stage); } catch (e) { start = 1; } }
       if (!isFinite(start)) start = 1;
       slider.value = String(Math.max(0, Math.min(1, start)));
       if (saved != null) applyVol(saved, false);
       slider.oninput = function () { applyVol(this.value, true); };
     }
-    $('emb-m-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
+    $('emb-m-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
     $('emb-m-captions').onclick = function () {
       if (!controls.has('captions')) return;
       ccOn = !ccOn;
