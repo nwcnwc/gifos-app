@@ -88,7 +88,7 @@
   function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }
   function say(box, words) { const e = box.querySelector('.care-err'); if (e) e.textContent = words || ''; }
   function paintLock() {
-    if (!C.on() || !C.locked()) { closeLock(); return; }
+    if (!C.on() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
     css(); exitFloat(); setInert(true);
     const box = lockBox();
     box.textContent = '';

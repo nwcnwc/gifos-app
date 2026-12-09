@@ -26,8 +26,9 @@
  * notices must always reach its person), and a family member or patient (the visitor role, with or without a pass).
  * A FRAME NEVER DECIDES THE LOCK: a meeting page inside a page of this site (the Monitor's room frames, run.html#watch=1)
  * is a seat of the page around it, not a screen of its own. It starts no lock and keeps no idle or hidden clock (it gets
- * no touches; its idle clock would lock the device under a person who is busy on the outer page). It reads the device's
- * one lock word like every page, and its touches count as the outer page's when that page runs the lock.
+ * no touches; its idle clock would lock the device under a person who is busy on the outer page). Its lock is the outer
+ * page's: locked exactly while the outer page shows its lock (an unlocked wall's frames are unlocked, a locked wall covers
+ * them all), never a lock screen of its own; its touches count as the outer page's.
  *
  * A LOST DEVICE. The organization revokes that device's pass id (the revoked-pass list the payment service, the
  * meeting service and the TURN service read). The payment service then signs no meeting ticket for it and says so
@@ -151,6 +152,7 @@
   // staff device or a stopped one (a resident's camera, a visitor or a family phone never shows a lock, even one written
   // on it before).
   function locked() {
+    if (follower()) { try { const P = root.parent.GifOS.care; return !!(P && P.locked()); } catch (e) { return false; } }   // the outer page's lock
     let w = false; try { w = store().getItem(LOCKED_KEY) === '1'; } catch (e) { w = false; }
     return w && (!readOnce || staffDevice() || isStopped());
   }
