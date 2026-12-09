@@ -17473,7 +17473,7 @@
         // down, and a deeper seat would crop them with the old order.
         const stripReorder = m.key === 'sgs' && !!prevAnn && !annNew
           && ((prevAnn.ids || []).join(',') !== (annIds || []).join(',') || prevAnn.n !== m.n || prevAnn.cols !== m.cols);
-        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
+        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), oq: (Number.isInteger(m.oq) && m.oq >= 0 && m.oq < 65536 ? m.oq : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
         if (annNew || stripReorder) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
       } else if (m.k === 'mx-beat') {
         stgBeatIn(p, m);
@@ -19886,7 +19886,7 @@
       // sound, so on every plane both "is my primary alive" and "does the standby flow" read its SOUND pipe, never its
       // picture (a mix sends packets continuously; a mosaic beside a stopped mix is a gap at the ear, not a live copy).
       voiceSlot = (rk) => rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || rk.indexOf('sdrow:') === 0 || rk.indexOf('sdxu:') === 0;
-    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
+    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm, oq: ann.oq }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
     // The strip's CELL ORDER (STAGE-FACES): who sits in cell 0..n-1, as the
     // compositing seat packed it. At most C peer ids, each a short string;
     // anything else is dropped, and a receiver without it falls back to the
@@ -20456,6 +20456,9 @@
       // A failback or picture wake never goes to a copy whose last such wake failed, or that was just left for failing,
       // until the window lapses (fbTried); a failover (primary gone or dark) is not held by it.
       const stdFbOk = !!std && !stdTried(fb, std.via + '|' + std.streamId, now, 'fbTried');
+      // A SWAP NEVER LOSES A PART: a live room-sound primary is left on a way back only for a copy whose announce holds every
+      // outside part the primary's holds (oq). A copy that names none (an older page) is judged as before.
+      const partsOk = !(pri && std && priLive && voiceSlot(rk) && pri.meta && std.meta && Number.isInteger(pri.meta.oq) && Number.isInteger(std.meta.oq)) || (pri.meta.oq & ~std.meta.oq) === 0;
       // L49: the playing sdrow is the row head and its sound does not arrive. Not fb.dark — picture bytes are still moving, and the watchdog would clear that.
       const mixDeaf = !!(pri && rk.indexOf('sdrow:') === 0 && rowMixHold(+rk.slice(6)) && pri.via === occPid({ pc: 0, r: +rk.slice(6), i: 0 }));
       // L49, the way back. The hold moved this row off its head's pipe onto a carried copy. The hold ends on the head's
@@ -20488,7 +20491,7 @@
         && !(((fb.fbTried && fb.fbTried.get(std.via + '|' + std.streamId)) || 0) > fb.outLeftAt));
       // two copies of one producer's mix (a carried copy and its maker's own, after a heir healed into the head cell): no flap to guard
       const sameMix = !!(pri && std && sdHead && std.via === sdHead && pri.meta && pri.meta.src === sdHead);
-      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || u2Over || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))));
+      const wantSwap = !!(pri && std && (!priLive || fb.dark || mixDeaf || u2Over || (partsOk && (mixBack || upBack || headBack || (stdFbOk && (fb.picDead || (stdIsPref && !priIsPref)))))));
       if (wantSwap) {
         if (std && !std.el && std.stream) (0, /*()*/__M.bindClaim)(rk, std); // mint the decoder on wake, not while parked
         if (!fb.wakeAt) { fb.wakeAt = now; fb.f0 = (0, /*()*/__M.picRead)(std).frames; if (DEBUG_ON && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'wake', 'wantSwap priLive=' + (priLive ? 1 : 0) + ' dark=' + (fb.dark ? 1 : 0) + ' picDead=' + (fb.picDead ? 1 : 0)); }
@@ -21224,6 +21227,10 @@
           const dn = mosIn.get('sdn');
           if (dn && dn.stream && !dn.deadAt && !(0, /*()*/__M.slotDark)('sdn')) outA.push(['dn', { in: 'sdn' }]);
         }
+        // THE PARTS A ROOM MIX HOLDS FROM OUTSIDE MY ROW (oq on its announce: bit q for Section-1 row q's product, bit 15 for
+        // the room from above): a seat leaves a live copy of the room's sound only for one that holds every part it has
+        // (claimRedun), so a new head's mix that does not hold the other rows yet is no way back.
+        if (roomMeta) roomMeta.oq = outA.reduce((b, pt) => pt[0] === 'dn' ? (b | 32768) : /^q\d+$/.test(pt[0]) ? (b | (1 << +pt[0].slice(1))) : b, 0);
         for (let j = 0; j < Cn; j++) {
           const fp0 = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
           const fp = fp0 && stagers.indexOf(fp0) >= 0 ? null : fp0;
