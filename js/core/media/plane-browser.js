@@ -1226,6 +1226,10 @@
         if (tune.kbps && q.kbps > +tune.kbps) q = Object.assign({}, q, { kbps: +tune.kbps });
       }
       const track = __C.localStream && __C.localStream.getVideoTracks()[0];
+      // A SCREEN ON THE CAMERA ROUTE (the Remote Control picture: the core's mainVideoChoice says screen) is no camera: its
+      // size is the captured screen's own (a camera rung asked of a capture only shrinks its text), and its senders take
+      // the screen's lane below.
+      const camScreen = (() => { try { const c = (0, /*()*/__C.mainVideoChoice)(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })();
       // SKIP-IF-UNCHANGED, and this one is not a micro-optimisation: re-applying
       // constraints can make the browser RECONFIGURE THE CAPTURE PIPELINE —
       // sensor mode, ISP scaler, buffer pool — and the sender-side maxBitrate
@@ -1262,7 +1266,7 @@
       // A rejected applyConstraints used to clear trackQ.t, so the next
       // adapt() asked again. Back off 30s. A rung change retries at once.
       // OverconstrainedError drops the frameRate cap and tries once more.
-      if (track && constraintDue(trackQ, track, ckey, Date.now())) {
+      if (track && !camScreen && constraintDue(trackQ, track, ckey, Date.now())) {
         trackQ.t = track;
         trackQ.k = ckey;
         trackQ.failK = ckey;
@@ -1316,7 +1320,7 @@
       // MY CAMERA'S rung. That is the whole bug: a 1080p desktop handed a
       // 3-person room's 450k face budget is scaled to mush by the encoder
       // before it ever leaves. Screens get the screen lane.
-      const myScreen = !!(__C.myStatus.scr && __C.screenStream && __C.screenStream.getVideoTracks()[0]);
+      const myScreen = !!(__C.myStatus.scr && __C.screenStream && __C.screenStream.getVideoTracks()[0]) || camScreen;
       const screenBudget = Math.round((0, /*()*/__C.screenCeilingKbps)() * __C.powDials.stageKbps) * 1000;
       // And the same question one hop out: is the thing this node is FORWARDING
       // on the Stage a screen? Gossip already says so on every heartbeat (`scr`),
@@ -8181,9 +8185,15 @@
       }).then((p) => { whisperInstalling = null; ccSay(); syncSpeech(); return p; }, (e) => { whisperInstalling = null; ccSay(); throw e; });
       return whisperInstalling;
     }
-    // The quiet seed: 20 s into a meeting, on an unmetered computer, once. Idle, so it
-    // does not compete with the call. A phone or a cellular link never starts it.
-    setTimeout(() => {
+    // The quiet seed: on an unmetered computer, once, WSP_SEED_MS after this page is IN its meeting (the one join state:
+    // seated, or a viewer watching the Stage), and idle, so it does not compete with the call. A phone or a cellular link
+    // never starts it. Counted from being in, never from the page's start: on a slow or far network (a VPN exit on another
+    // continent) the way in is still fetching what it needs at that time (credentials, the keys that check a video vouch),
+    // and 13 MB on the same connection held the picture back by tens of seconds.
+    setTimeout((() => { let wspInSince = 0; const seedTick = () => {
+      let st = ''; try { st = (__C.model.me.joinState() || {}).state || ''; } catch (e) {}
+      if (st !== 'in' && st !== 'watching') { wspInSince = 0; setTimeout(seedTick, GifOS.timings.WSP_SEED_MS); return; }
+      if (!wspInSince || Date.now() - wspInSince < GifOS.timings.WSP_SEED_MS) { if (!wspInSince) wspInSince = Date.now(); setTimeout(seedTick, wspInSince + GifOS.timings.WSP_SEED_MS - Date.now()); return; }
       const run = () => {
         const seeded = (0, /*()*/__C.lsGet)(WHISPER_SEED_KEY);
         const triedAt = /^tried:(\d+)$/.test(seeded) ? Number(seeded.slice(6)) : 0;
@@ -8194,7 +8204,7 @@
       };
       if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 8000 });
       else run();
-    }, GifOS.timings.WSP_SEED_MS);
+    }; return seedTick; })(), GifOS.timings.WSP_SEED_MS);   // one statement (the plane's step numbers have no slack)
     const WSP_RESCAN_MAX = GifOS.timings.WSP_RESCAN_MAX; // a missing app is not a reason to scan the folder for the whole meeting
     function armWhisperRescan() { // opening Settings arms another bounded look; the install button has its own promise
       if (whisperRescan) return;
@@ -10206,7 +10216,7 @@
       if (!pk || pk.stream !== e.stream) {
         const el = document.createElement('video');
         el.muted = true; el.playsInline = true; el.autoplay = true;
-        try { el.srcObject = new MediaStream(e.stream.getVideoTracks()); el.play().catch(() => {}); } catch (x) { return null; }
+        try { wkBindVideo(el, new MediaStream(e.stream.getVideoTracks())); el.play().catch(() => {}); } catch (x) { return null; }   // bound through the one binder (one-face)
         pk = { el, stream: e.stream }; stillSrc.set(ek, pk);
       }
       const el = pk.el;

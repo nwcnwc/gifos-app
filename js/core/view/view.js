@@ -910,6 +910,19 @@
       };
       paint();
       input.addEventListener('input', paint);
+      // A care staff device: the name is the one its organization's signed pass carries, shown and kept fixed here (the
+      // pass may be read a moment after the card opens: it is filled in then).
+      const passName = () => { try { return (GifOS.care && GifOS.care.myName && GifOS.care.myName()) || ''; } catch (e) { return ''; } };
+      const fixName = () => {
+        const n = passName(); if (!n) return false;
+        input.value = n; input.readOnly = true; input.setAttribute('aria-readonly', 'true');
+        if (!bg.querySelector('#appear-fixed')) { const p = document.createElement('p'); p.id = 'appear-fixed'; p.className = 'appear-warn'; p.textContent = 'Your name comes from your organization\'s pass.'; input.after(p); }
+        const clr = bg.querySelector('#nmcancel'); if (clr) clr.hidden = true;
+        paint();
+        return true;
+      };
+      let unfix = null;
+      if (!fixName() && GifOS.care && typeof GifOS.care.onChange === 'function') unfix = GifOS.care.onChange(() => { if (!bg.isConnected || fixName()) { if (unfix) unfix(); unfix = null; } });
       bg.querySelector('#appear-file').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         (0, /*()*/__C.applyAvatarFile)(file).then(() => paint());
@@ -917,7 +930,8 @@
       input.focus();
       {
         const save = () => {
-          GifOS.store.setName(input.value.trim());
+          if (unfix) { unfix(); unfix = null; }
+          GifOS.store.setName(passName() || input.value.trim());
           try { sessionStorage.setItem('gifos_appear_ok', '1'); sessionStorage.setItem('gifos_appeared', '1'); } catch (e) {}
           bg.remove();
           try { (0, /*()*/__C.refreshAllTiles)(); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__C.pushLeaf)(); } catch (e) {}
@@ -925,6 +939,8 @@
         bg.querySelector('#nmok').onclick = save;
         // Clear blanks the name and the picture, then closes (qa-meet-desktop).
         bg.querySelector('#nmcancel').onclick = () => {
+          if (passName()) return;   // a pass's name is not cleared here
+          if (unfix) { unfix(); unfix = null; }
           input.value = '';
           try { GifOS.store.setName(''); GifOS.store.setAvatar(null); } catch (e) {}
           paint();
@@ -9125,7 +9141,12 @@
       if (__C.model.consts.CC_ON_PHONE()) { if (chip.style.display !== 'none') chip.style.display = 'none'; return; }
       if (!wspPaintSafe()) return;
       let show = false;
-      if (__C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
+      // The way back is for a device that would run Whisper and does not. Where the browser's captions are what this device
+      // runs already (a weak non-Android phone that stored Whisper: the guard keeps the engine on the browser; or the
+      // browser's captions are writing now), "Use browser captions" offers what is so, and the chip only covered the
+      // person's way (coordinator 2026-12-09, SHAREFIX2). Settings -> Captions says it in words (paintWspStatus).
+      const browserHas = __C.model.cc.engine() !== 'whisper' || ((__C.model.media.cc() || {}).run === 'browser');
+      if (!browserHas && __C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
         const k = ((__C.model.media.cc() || {}).wsp || {}).k;
         if (k === 'missing' || k === 'failed' || k === 'unsupported') {
           if (wspChip.k !== k) { wspChip.k = k; wspChip.at = Date.now(); }
