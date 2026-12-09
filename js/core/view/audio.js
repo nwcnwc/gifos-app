@@ -129,7 +129,7 @@
     });
 
     // ---- the Stage: its picture floats over the app, and the camera lives there ------------------------------------
-    // Everything drawn here reads the core (model.stage, myStatus, the plane's facePaint): who is on the Stage, may I step up,
+    // Everything drawn here reads the core (model.stage, myStatus, model.roster.faceLevel): who is on the Stage, may I step up,
     // am I on it, is my camera on, how blurred this viewer sees it. Moving, folding, enlarging the inset, its full screen and
     // its float are this viewer's own drawing: what the seat receives, decodes for others and forwards never changes.
     var SG = function () { try { return C.model.stage; } catch (e) { return null; } };
@@ -137,8 +137,7 @@
     function stageMine() { var g = SG(); try { return !!(g && g.onNow()); } catch (e) { return false; } }
     function stageMay() { var g = SG(); try { return !!(g && g.mayStep()); } catch (e) { return false; } }
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
-    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function stageLevel() { var p = stageLevel.el || (stageLevel.el = document.createElement('i')); return facePaint(p, { pic: 'strip' }, 'pic'); }
+    function stageLevel() { return C.model.roster.faceLevel({ pic: 'strip' }).bl | 0; }
     var inset = K.stageInset({
       el: stagefeedEl, minBtn: $('stage-min'), key: 'gifos.run.inset', corner: 'tr', sizes: true,
       active: stageOn,
@@ -158,7 +157,7 @@
       body.classList.toggle('stage-on', on);
       inset.place();
       var v = stageVideo();
-      if (v) facePaint(v, { pic: 'strip' });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
+      if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
       // the chip says when it is my own camera that is live on the Stage
       var mb = $('stage-min');
       if (mb && inset.state().min) { var cw = mine && !st.camOff ? T('stageChipLive', 'On Stage · camera on') : T('stageChip', 'Stage'); if (mb.textContent !== cw) mb.textContent = cw; }
