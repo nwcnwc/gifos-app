@@ -65,7 +65,6 @@
       "loadScriptOnce": { get: function () { return loadScriptOnce; }, enumerable: true, configurable: true },
       "makeTile": { get: function () { return makeTile; }, enumerable: true, configurable: true },
       "massBannerTick": { get: function () { return massBannerTick; }, enumerable: true, configurable: true },
-      "micBtn": { get: function () { return micBtn; }, enumerable: true, configurable: true },
       "newCanvas": { get: function () { return newCanvas; }, enumerable: true, configurable: true },
       "openBlurWhy": { get: function () { return openBlurWhy; }, enumerable: true, configurable: true },
       "openFsView": { get: function () { return openFsView; }, enumerable: true, configurable: true },
@@ -153,9 +152,7 @@
       "placeFit": { get: function () { return placeFit; }, enumerable: true, configurable: true },
       "placeHandq": { get: function () { return placeHandq; }, enumerable: true, configurable: true },
       "placeQaBand": { get: function () { return placeQaBand; }, enumerable: true, configurable: true },
-      "rbCanvas": { get: function () { return rbCanvas; }, enumerable: true, configurable: true },
       "reassertVisLift": { get: function () { return reassertVisLift; }, enumerable: true, configurable: true },
-      "recBtn": { get: function () { return recBtn; }, enumerable: true, configurable: true },
       "refreshAudioBtn": { get: function () { return refreshAudioBtn; }, enumerable: true, configurable: true },
       "refreshAvatarSurfaces": { get: function () { return refreshAvatarSurfaces; }, enumerable: true, configurable: true },
       "releaseHeld": { get: function () { return releaseHeld; }, enumerable: true, configurable: true },
@@ -166,7 +163,6 @@
       "renderQa": { get: function () { return renderQa; }, enumerable: true, configurable: true },
       "renderTranscript": { get: function () { return renderTranscript; }, enumerable: true, configurable: true },
       "replaceAddress": { get: function () { return replaceAddress; }, enumerable: true, configurable: true },
-      "roomAudioOn": { get: function () { return roomAudioOn; }, enumerable: true, configurable: true },
       "setAppFavicon": { get: function () { return setAppFavicon; }, enumerable: true, configurable: true },
       "setAppGif": { get: function () { return setAppGif; }, enumerable: true, configurable: true },
       "setBotView": { get: function () { return setBotView; }, enumerable: true, configurable: true },
@@ -187,10 +183,8 @@
       "showLoadRefusal": { get: function () { return showLoadRefusal; }, enumerable: true, configurable: true },
       "showLobby": { get: function () { return showLobby; }, enumerable: true, configurable: true },
       "showPwModal": { get: function () { return showPwModal; }, enumerable: true, configurable: true },
-      "showRecOptions": { get: function () { return showRecOptions; }, enumerable: true, configurable: true },
       "showRecReplay": { get: function () { return showRecReplay; }, enumerable: true, configurable: true },
       "showRelayBusy": { get: function () { return showRelayBusy; }, enumerable: true, configurable: true },
-      "showServiceEnded": { get: function () { return showServiceEnded; }, enumerable: true, configurable: true },
       "showShareLink": { get: function () { return showShareLink; }, enumerable: true, configurable: true },
       "showWhoIfOpen": { get: function () { return showWhoIfOpen; }, enumerable: true, configurable: true },
       "stadiumEl": { get: function () { return stadiumEl; }, enumerable: true, configurable: true },
@@ -1649,7 +1643,7 @@
       const mic = d.createElement('button'); mic.type = 'button'; mic.id = 'pf-mic';
       const leave = d.createElement('button'); leave.type = 'button'; leave.className = 'leave'; leave.id = 'pf-leave';
       leave.textContent = (0, /*()*/__C.uiText)('leave', 'Leave');
-      mic.onclick = () => { const b = document.getElementById('mic'); if (b && !b.disabled) (0, /*()*/__M.micTap)(false); docPipPaint(); };   // no chooser: it would open in the meeting page, out of sight
+      mic.onclick = () => { const b = document.getElementById('mic'); if (b && !b.disabled) micCtl.tap(); docPipPaint(); };   // no chooser: it would open in the meeting page, out of sight
       // A broadcast asks before leaving: that question is in the meeting
       // page, so the float closes to show it.
       leave.onclick = () => { const b = document.getElementById('leavebtn'); if (b) b.click(); exitPip(); };
@@ -5781,7 +5775,7 @@
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
-      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && (() => { const m = GifOS.rights.in((0, /*()*/__C.subsMeetId)()); return !!m && m.can('captureOpenRoom'); })();
+      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
       if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? (0, /*()*/__C.uiText)('capYou', 'You have taken charge of this meeting') : (0, /*()*/__C.uiText)('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
@@ -7370,7 +7364,7 @@
     document.getElementById('callbanner-join').onclick = () => {
       __C.act.surface({ callOn: true }); paintCallOn();
       document.getElementById('callbanner').style.display = 'none';
-      (0, /*()*/__M.lateMedia)('mic'); // asks for mic+cam permission; joins quiet-camera, live mic
+      __C.act.late('mic'); // asks for mic+cam permission; joins quiet-camera, live mic
     };
     yield 1827;
     function bootMeetSession() {
@@ -8453,22 +8447,6 @@
     // re-ships down every relayer (see selfShipMemo). Pause holds the same
     // tracks; the picture just stops changing.
     const rbBtn = document.getElementById('rbbtn');
-    yield 2541;
-    // Without a capture: a canvas drawn from the element frame by frame.
-    function rbCanvas(r) {
-      const vid = r.vid;
-      const cv = document.createElement('canvas');
-      cv.width = vid.videoWidth || 640; cv.height = vid.videoHeight || 360;
-      const g = cv.getContext('2d');
-      if (!g || !cv.captureStream) return null;
-      const step = () => {
-        if (__C.model.room.rbNow() !== r) return;
-        try { g.drawImage(vid, 0, 0, cv.width, cv.height); } catch (e) {}
-        if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(step); else requestAnimationFrame(step);
-      };
-      step();
-      return cv.captureStream(30).getVideoTracks()[0] || null;
-    }
     yield 2546;
     function paintRbNow() {
       const r = __C.model.room.rbNow();
@@ -8524,13 +8502,13 @@
       bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
       bg.querySelector('#rb-cancel').onclick = close;
       const last = bg.querySelector('#rb-last');
-      if (last) last.onclick = () => { close(); (0, /*()*/__M.rbStart)({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true }); };
+      if (last) last.onclick = () => { close(); __C.act.rebroadcast({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true }); };
       const file = bg.querySelector('#rb-file');
       file.onchange = () => {
         const f = file.files && file.files[0];
         if (!f) return;
         close();
-        (0, /*()*/__M.rbStart)({ blob: f, title: (0, /*()*/__C.rbTitle)(f.name) });
+        __C.act.rebroadcast({ blob: f, title: (0, /*()*/__C.rbTitle)(f.name) });
       };
     }
     if (rbBtn) rbBtn.onclick = () => {
@@ -9423,6 +9401,15 @@
     };
     yield 2957;
     const recBtn = document.getElementById('recbtn');
+    yield 2969;
+    function recDownload(saved) {
+      const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
+      const a = document.createElement('a');
+      a.href = saved.href;
+      a.download = saved.name || __C.model.rec.fileName();
+      a.click();
+    }
     yield 2971;
     function showRecReplay(saved) {
       try { if (GifOS.care) GifOS.care.note('view', { what: 'recording' }); } catch (e) {}   // CARE: a recording looked at, for the audit log
@@ -9452,7 +9439,7 @@
       const saveBtn = bg.querySelector('#rec-replay-save');
       vid.src = saved.href;
       let kept = already;
-      const keep = () => { if (kept) return; kept = true; (0, /*()*/__M.recDownload)(saved); };
+      const keep = () => { if (kept) return; kept = true; recDownload(saved); };
       // The file is ready before the tap: a share sheet only opens inside
       // the tap, and Safari's tap does not outlast a fetch.
       const shareBtn = bg.querySelector('#rec-replay-share');
@@ -9461,7 +9448,7 @@
       if (navigator.share && navigator.canShare) {
         fetch(saved.href).then((r) => r.blob()).then((blob) => {
           if (!bg.isConnected || !blob.size) return;
-          const name = saved.name || (0, /*()*/__M.recFileName)();
+          const name = saved.name || __C.model.rec.fileName();
           const f = new File([blob], name, { type: String(blob.type || 'video/webm').split(';')[0] });
           let ok = false;
           try { ok = navigator.canShare({ files: [f] }); } catch (e) {}
@@ -9506,7 +9493,7 @@
           vid.removeAttribute('src');
           try { vid.load(); } catch (e) {}
           bg.remove();
-          (0, /*()*/__M.rbStart)({ blob: blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true, saved: saved });
+          __C.act.rebroadcast({ blob: blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true, saved: saved });
         };
       }
       bg.querySelector('#rec-replay-close').onclick = () => {
@@ -9515,7 +9502,7 @@
         vid.removeAttribute('src');
         try { vid.load(); } catch (e) {}
         bg.remove();
-        (0, /*()*/__M.recRelease)(saved);
+        __C.act.recDone(saved);
         if (saved && saved.seed) (0, /*()*/__C.leaveSeededService)();
       };
       const play = vid.play();
@@ -9535,15 +9522,15 @@
         '<button type="button" id="se-leave">Leave</button></div>';
       document.body.appendChild(bg);
       let kept = !!saved.saved;
-      bg.querySelector('#se-save').onclick = () => { if (!kept) { kept = true; (0, /*()*/__M.recDownload)(saved); } bg.querySelector('#se-save').textContent = 'Saved'; };
+      bg.querySelector('#se-save').onclick = () => { if (!kept) { kept = true; recDownload(saved); } bg.querySelector('#se-save').textContent = 'Saved'; };
       bg.querySelector('#se-rebroadcast').onclick = () => {
         bg.remove();
         // Back on air: the ended seat's outgoing hold lifts (camera and mic
         // stay off; the recording is the picture).
         try { __C.act.backOnAir(); } catch (e) {}
-        (0, /*()*/__M.rbStart)({ blob: fetch(saved.href).then((r) => r.blob()), title: 'Last ' + noun, last: true });
+        __C.act.rebroadcast({ blob: fetch(saved.href).then((r) => r.blob()), title: 'Last ' + noun, last: true });
       };
-      bg.querySelector('#se-leave').onclick = () => { bg.remove(); (0, /*()*/__M.recRelease)(saved); (0, /*()*/__C.leaveSeededService)(); };
+      bg.querySelector('#se-leave').onclick = () => { bg.remove(); __C.act.recDone(saved); (0, /*()*/__C.leaveSeededService)(); };
     }
     yield 2977;
     // The Record sheet's library choice: Streamer gets the box (on by
@@ -9581,16 +9568,16 @@
     }
     yield 3002;
     function showRecOptions() {
-      if (__M.recStarting) return;
+      if ((__C.model.media.rec() || {}).starting) return;
       if (document.getElementById('rec-options')) return;
-      const hasApp = (0, /*()*/__C.findSharedApp)() && (0, /*()*/__M.canScreenRecord)();
+      const hasApp = (0, /*()*/__C.findSharedApp)() && !!(__C.model.media.share() || {}).can;   // this tab can be captured (the plane's share report)
       const bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'rec-options';
       // Stage when someone is on it. Otherwise the widest scope that still
       // has people: the stadium needs "everything", a row records the row,
       // and an empty stage is never the default — Start used to pick it,
       // bail, and close the sheet before anyone could read why.
       const service = __C.model.room.BROADCAST();
-      const srcNow = (0, /*()*/__M.recSources)();
+      const srcNow = __C.model.rec.sources();
       const scopeDefault = service ? 'stage' : (srcNow.stage.length ? 'stage' : (srcNow.stadium.length ? 'all' : (srcNow.row.length ? 'row' : 'stage')));
       const stageSub = srcNow.stage.length
         ? 'Just the front — the reader or speaker, verbatim. One clean feed.'
@@ -9665,13 +9652,13 @@
       const close = (0, /*()*/__M.openModal)(bg, () => { if (bg.parentNode) bg.remove(); });
       bg.querySelector('#ro-cancel').onclick = () => close();
       bg.querySelector('#ro-start').onclick = async () => {
-        if (__M.recStarting) return;
+        if ((__C.model.media.rec() || {}).starting) return;
         const scope = bg.querySelector('input[name=rec-scope]:checked').value;
         const quality = bg.querySelector('input[name=rec-q]:checked').value;
         const matchMix = bg.querySelector('#rec-matchmix').checked;
         const lib = bg.querySelector('#rec-tolib');
         const encOn = bg.querySelector('#rec-enc');
-        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
+        const err = await __C.act.recStart({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
         if (typeof err === 'string' && err) {
           const el = bg.querySelector('#rec-err');
           if (el) { el.hidden = false; el.textContent = err; }
@@ -9680,7 +9667,38 @@
         close();
       };
     }
-    yield 3005;
+    yield 3004;
+    {
+      // THE RECORD BUTTON. A tap asks the core (act.rec): a start in flight does nothing, a recording stops, and otherwise
+      // the record sheet opens. The button and the room's REC paint from the recorder's report (model.media.rec); a
+      // finished recording's next step (the service-ended sheet, the phone's replay, a download) from model.media.recdone.
+      // Subscribed here, once the button exists; before the first report there is nothing to paint. Every seat may record the
+      // Stage ON ITS OWN DEVICE (viewers too: otherwise they use another app); the card names who records (Q22, Q104).
+      recBtn.onclick = () => { if (__C.act.rec() === 'options') showRecOptions(); };
+      let shown = false, at = 0, tick = 0, seen = null;
+      const paintRecBtn = (m) => {
+        const on = !!m.shown, from = on ? (m.at || 0) : 0;
+        if (on === shown && from === at) return;
+        const was = shown;
+        shown = on; at = from;
+        clearInterval(tick); tick = 0;
+        if (!on) { recBtn.classList.remove('on'); recBtn.textContent = (0, /*()*/__C.uiText)('record', 'Record'); return; }
+        if (!was) recBtn.classList.add('on');
+        if (!from) return;   // a stop that a new start replaces: the clock stands until that start
+        const clock = () => { const sec = ((Date.now() - from) / 1000) | 0; recBtn.textContent = 'Stop ' + ((sec / 60) | 0) + ':' + ('0' + sec % 60).slice(-2); };
+        clock();
+        tick = setInterval(clock, 1000);
+      };
+      (0, /*()*/__C.onChanged)('media.rec', () => { const m = __C.model.media.rec(); if (!m) return; paintRecBtn(m); paintRoomTrust(); });
+      (0, /*()*/__C.onChanged)('media.recdone', () => {
+        const d = __C.model.media.recdone();
+        if (!d || d === seen) return;
+        seen = d;
+        if (d.show === 'ended') showServiceEnded(d.saved);
+        else if (d.show === 'replay') showRecReplay(d.saved);
+        else if (d.show === 'download') recDownload(d.saved);
+      });
+    }
     let callStateBox = '';
     // A sideways phone puts Live and Record in a column left of the dock
     // and steps the dock right if the column needs the room. Live (a
@@ -10902,6 +10920,9 @@
       const n = document.getElementById('spknote');
       if (n) n.hidden = !none;
     }
+    // THE MIC BUTTON AND THE DEVICE CHOOSER (viewKit.micControls): a tap mutes and unmutes (act.mic); a press-and-hold, a
+    // right-click or the Up arrow opens the microphone chooser; More > Speaker opens it with the speaker rows alone.
+    const micCtl = GifOS.viewKit.micControls(__C, micBtn, { place: placeDockPopover });
     yield 3103;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
     yield 3118;
@@ -11017,7 +11038,7 @@
     function wireMediaSession() {
       const ms = navigator.mediaSession; if (!ms || !ms.setActionHandler) return;
       const wire = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { /* action unsupported here */ } };
-      wire('togglemicrophone', () => (0, /*()*/__M.micTap)(false));   // the OS control: no chooser out of sight
+      wire('togglemicrophone', () => micCtl.tap());   // the OS control: no chooser out of sight
       wire('togglecamera', () => {
         if (!__C.model.me.myStatus().camOff) { camBtn.onclick(); return; }
         if (GifOS.host.hidden()) return;
@@ -11369,9 +11390,9 @@
           (0, /*()*/__M.dismissCamChooser)();
           return;
         }
-        if (typeof __M.micChooserOpen === 'function' && (0, /*()*/__M.micChooserOpen)()) {
+        if (micCtl.isOpen()) {
           e.preventDefault();
-          (0, /*()*/__M.closeMicChooser)(true);
+          micCtl.close(true);
           return;
         }
         const tray = document.getElementById('reacttray');
@@ -11688,14 +11709,33 @@
           const view = S && S.aclView ? S.aclView(licenseAcl(last)) : { limit: 5, none: true, since: null };
           return licenseShow(view, { t: say, time: clock, socketed: !!socketed, at: last && last.at, now: Date.now() });
         }
+        // THE TICKET IS THE USE: this person's own plan here, as the core says it (model.room.license): idle, in use, or
+        // none. Idle offers the one choice, "Use my plan in this meeting" (act.useMyPlan); the core decides and acts.
+        function planLines(L) {
+          if (!L || !L.plan) return { lines: [], offer: false };
+          if (L.held) return { lines: [say('licInUse', 'Your plan is in use in this meeting.')], offer: false };
+          const out = [say('licIdle', 'Your plan is not in use here. It is used only when a meeting needs it.')];
+          if (L.full && L.more) out.push(say('licGuestFull', 'This meeting is full. Your plan can let in more people.'));
+          return { lines: out, offer: true };
+        }
         function paint(socketed) {
           const body = document.getElementById('lic-body');
           if (!body) return;
           body.textContent = '';
           for (const line of lines(socketed)) { const p = document.createElement('p'); p.textContent = line; body.appendChild(p); }
+          let L = null; try { L = __C.model.room.license(); } catch (e) { L = null; }
+          const mine = planLines(L);
+          for (const line of mine.lines) { const p = document.createElement('p'); p.className = 'lic-mine'; p.textContent = line; body.appendChild(p); }
+          if (mine.offer) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.id = 'lic-use'; b.className = 'seg'; b.style.cssText = 'border:1px solid var(--border,#2a2a3f);border-radius:.4rem;margin:.4rem 0 0';
+            b.textContent = say('licUseHere', 'Use my plan in this meeting');
+            b.addEventListener('click', () => { b.disabled = true; try { __C.act.useMyPlan(); } catch (e) {} });
+            body.appendChild(b);
+          }
         }
         function heard(a) {
-          if (!a || !Number.isInteger(a.l)) return;
+          if (!a || !Number.isInteger(a.l)) { const m = document.getElementById('lic-modal'); if (m && m.style.display === 'flex') paint(socketedNow()); return; }
           last = { l: a.l, s: Number.isInteger(a.s) && a.s > 0 ? a.s : null, f: Number.isInteger(a.f) ? a.f : 0, at: Date.now() };
           const m = document.getElementById('lic-modal');
           if (m && m.style.display === 'flex') paint(true);
@@ -11745,7 +11785,7 @@
         }
         // the relay's word as the core heard it (joined.acl, the answer to a License ask): the core says changed('license')
         (0, /*()*/__C.onChanged)('license', () => heard(__C.model.room.aclSaid()));
-        return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow };
+        return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow, plan: planLines };
       })();
     }
     yield 3238;   // DEBUG=on only: a test reads the re-knock state
@@ -12096,12 +12136,7 @@
     // everyone controls their OWN mic (lateMedia asks for audio only here —
     // an app room never touches a camera). Off: every mic goes quiet and the
     // bar folds away; a guest cannot unmute. An app room has no video.
-    function roomAudioOn() {
-      if (!document.body.classList.contains('app-room')) return false;
-      if (__C.appMode === 'host') return !!(__C.model.me.myStatus().app && __C.model.me.myStatus().app.audio);
-      const w = (0, /*()*/__C.findSharedApp)();
-      return !!(w && w.audio);
-    }
+    function roomAudioOn() { return __C.model.room.talkOn(); }   // the core's reading of the host's switch
     function refreshAudioBtn() {
       const b = document.getElementById('appaudio');
       // Only once the host's ad EXISTS: the switch is a flag on that ad, and
@@ -13340,7 +13375,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 795, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"camBtn":0,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"micBtn":0,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFaders":0,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStadiumTile":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeDockPopover":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"rbCanvas":1,"reassertVisLift":1,"recBtn":0,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"roomAudioOn":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showAvatarTrack":1,"showBlurNoteUnlessDialog":1,"showCamBack":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecOptions":1,"showRecReplay":1,"showRelayBusy":1,"showServiceEnded":1,"showShareLink":1,"showWhoIfOpen":1,"stadiumEl":0,"stagefeedEl":0,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"timingRow":0,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"subsMeetId":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"resumeReload":1,"micTap":1,"stashRecoverMedia":1,"sdView":0,"stageFrameVal":0,"setStageFrame":1,"normStageFrame":1,"AVATAR_W":0,"AVATAR_H":0,"avatarSharp":0,"blurSenderFrac":1,"blurDraw":1,"startLocalView":1,"refreshOutbound":1,"reviveCamera":1,"tileHolds":1,"applyBuses":1,"openCamChooser":1,"camChooserOpen":1,"dismissCamChooser":1,"lateMedia":1,"releaseAudio":1,"compOf":0,"trackAspect":1,"wkHolds":1,"wkBindVideo":1,"rbStart":1,"mix":0,"rememberMix":1,"toggleSing":1,"paintTiming":1,"recDownload":1,"recFileName":1,"recRelease":1,"recStarting":0,"canScreenRecord":0,"recSources":1,"openModal":1,"startRec":1,"camFacing":0,"camDeviceId":0,"regrabCamera":1,"camPickThen":0,"camChooserAnchor":0,"closeCamChooser":1,"pickCamera":1,"micChooserOpen":1,"closeMicChooser":1,"STAGE_FACE_PX":0,"stageViewNow":0,"serviceHeard":0,"setServiceHeard":1,"facePaint":1}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 797, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"camBtn":0,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFaders":0,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStadiumTile":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeDockPopover":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"reassertVisLift":1,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showAvatarTrack":1,"showBlurNoteUnlessDialog":1,"showCamBack":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecReplay":1,"showRelayBusy":1,"showShareLink":1,"showWhoIfOpen":1,"stadiumEl":0,"stagefeedEl":0,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"timingRow":0,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"resumeReload":1,"stashRecoverMedia":1,"sdView":0,"stageFrameVal":0,"setStageFrame":1,"normStageFrame":1,"AVATAR_W":0,"AVATAR_H":0,"avatarSharp":0,"blurSenderFrac":1,"blurDraw":1,"startLocalView":1,"refreshOutbound":1,"reviveCamera":1,"tileHolds":1,"applyBuses":1,"openCamChooser":1,"camChooserOpen":1,"dismissCamChooser":1,"releaseAudio":1,"compOf":0,"trackAspect":1,"wkHolds":1,"wkBindVideo":1,"mix":0,"rememberMix":1,"toggleSing":1,"paintTiming":1,"openModal":1,"camFacing":0,"camDeviceId":0,"regrabCamera":1,"camPickThen":0,"camChooserAnchor":0,"closeCamChooser":1,"pickCamera":1,"STAGE_FACE_PX":0,"stageViewNow":0,"serviceHeard":0,"setServiceHeard":1,"facePaint":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

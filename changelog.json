@@ -2,6 +2,25 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.117",
+      "date": "2026-12-08",
+      "headline": "Big rooms stay lighter, bots heard on every line, and Bodycam recordings you can prove",
+      "features": [
+        "Bodycam keeps a signed evidence record of every recording, with content credentials, and keeps a recording that was cut off when the app stopped.",
+        "GifOS Monitor shows each room in a lighter view, so one screen can watch many rooms, and a camera alarm can ring several people.",
+        "Care camera: the resident can pause the camera for set lengths, such as \"Going out: 4 h\"."
+      ],
+      "fixes": [
+        "In big rooms each person's status is sent once and kept, so meetings use far less data and stay steady with hundreds of seats.",
+        "Voices from bots and quiet microphones on the Stage stay heard on every line.",
+        "Captions keep the words said just before a mute, and a bot's voice is captioned like a person's.",
+        "Someone who rejoins a big room hears the room again at once.",
+        "Offices behind strict firewalls get into a meeting sooner when a first way in is refused.",
+        "A camera alarm in an empty room says \"Nobody seen for N hours\".",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
       "version": "0.9.28.116",
       "date": "2026-12-08",
       "headline": "Replay the last 10 seconds, one tap on TV, and offices that hear each other",

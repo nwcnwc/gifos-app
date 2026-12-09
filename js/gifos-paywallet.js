@@ -293,8 +293,11 @@
     for (let k = 0; k < order.length; k++) {
       const t = transfers[order[k]];
       if (typeof o.onStep === 'function') { try { o.onStep(k + 1, order.length); } catch (e) {} }
-      const nonce = new Uint8Array(32);
-      (root.crypto || require('crypto').webcrypto).getRandomValues(nonce);
+      // opts.nonces[i]: a 32-byte nonce the caller fixed for transfer i (the maker's leg of a third-party permission:
+      // SHA-256 of its line, js/gifos-app-perm.js); every other leg a fresh random one.
+      const fixed = o.nonces && o.nonces[order[k]];
+      const nonce = fixed instanceof Uint8Array && fixed.length === 32 ? fixed : new Uint8Array(32);
+      if (nonce !== fixed) (root.crypto || require('crypto').webcrypto).getRandomValues(nonce);
       const authorization = buildAuthorization(t, from, nonce, Date.now());
       const td = typedData(authorization, t.asset);
       const signature = await p.request({

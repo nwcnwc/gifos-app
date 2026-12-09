@@ -1412,10 +1412,8 @@
     // seat steps onto the Stage if it is not there; the seat says Prerecorded (myStatus.rb). It ends with the core's
     // rbStop ('ended' when the host's file ran out), which stops both tracks.
     function rbStart(o) {
-      // Same answers as the browser plane's rbStart (an app's gifos.meet.rebroadcast reads r.ok / r.err).
-      if (!C.BROADCAST) return { err: 'not-broadcast', text: 'Only a broadcast can rebroadcast.' };
-      if (!C.bcHostStored()) return { err: 'not-host', text: 'Only the host can rebroadcast.' };
-      if (C.rbNow) return { err: 'busy', text: 'A rebroadcast is already playing.' };
+      // Same answers as the browser plane's rbStart (an app's gifos.meet.rebroadcast reads r.ok / r.err); the core's rules
+      // (the host of a broadcast, one at a time) came first (rbBegin).
       if (!o || !live(o.v)) return { err: 'unplayable', text: 'That video could not be rebroadcast.' };
       const num = (f) => { try { const n = +f(); return isFinite(n) ? n : NaN; } catch (e) { return NaN; } };
       const vid = {
@@ -1423,7 +1421,8 @@
         get duration() { return typeof o.duration === 'function' ? num(o.duration) : NaN; },
         paused: false, pause() {}, play() { return Promise.resolve(); }, removeAttribute() {}, load() {},
       };
-      const r = C.rbNow = { vid, title: o.title || '', last: false, saved: null, v: o.v, a: live(o.a) ? o.a : null, actx: null, url: '', starting: false };
+      const r = { vid, title: o.title || '', last: false, saved: null, v: o.v, a: live(o.a) ? o.a : null, actx: null, url: '', starting: false };
+      C.planMeasured('rb', r);   // the core keeps it as rbNow, as from the browser plane
       r.wasEnded = !!(C.bcSeeding && C.myStatus.bcend);
       if (C.outgoingHeld) C.releaseLeaveAsk();
       C.myStatus.bcend = 0;
@@ -1623,14 +1622,14 @@
     // no WebKit forwarding; no Stage strip is painted.
     def('camChooserOpen', () => false);
     // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
-    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    // media elements to dump, no camera chooser to close and no recorder to stop (recStop, recRelease); its test hooks are the two the core used to define for it.
     const nodeTestHooks = (v) => {
       if (!v) return;
       v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
       v.camChooserOpenForTest = () => M.camChooserOpen();
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null, recStop: () => {}, recRelease: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);

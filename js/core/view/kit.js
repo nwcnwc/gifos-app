@@ -12,12 +12,15 @@
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
+ *   soundOff(M)             why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
+ *                           surface shows a way back for each (a sound-off state is never left for a refresh to fix).
  *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
  *                           leaveStage: the Stage view's full screen on every surface).
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
  *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
  *   cellNames, cellNamesOnCanvas  the name of each named cell of a received picture (the Stadium), drawn by the viewer.
  *   facePaint, camChooser   a surface's picture at the one face rule's level; the plane's camera choice, wired once.
+ *   micControls             the Mic button and the microphone / speaker chooser: the person's taps and picks go to the core.
  *   stageInset, stageFloat  the Stage picture as a floating inset over a share or an app, and its float (picture in
  *                           picture, through the blur lens when this viewer sees it blurred): the viewer's own drawing.
  *   clear                   the viewer's own unblur (clearButtons) and Report (clearReport, from the info panel / More menu) in a hosted room with no
@@ -857,7 +860,7 @@
   }
 
   // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
-  // The plain .txt as the media plane writes it; with this device's screenshots (model.media.shots(), taken by the media
+  // The plain .txt as the core writes it (model.chat.transcriptFile()); with this device's screenshots (model.media.shots(), taken by the media
   // plane's sampler js/core/media/shots.js) it is the .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
   // With encrypted saving on, either one is saved as a sealed .gifosseal file.
   // f is the core's transcript file (model.chat.transcriptFile()); who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
@@ -885,6 +888,136 @@
 
   // A tap on a screenshot in a transcript (img[data-shot]) shows it full size over the page; a tap or Escape closes it.
   // words(shot) is the surface's caption. Wired once per page.
+  // ---- THE MIC BUTTON AND THE DEVICE CHOOSER (#micchooser), one for every surface (LAYERDONE family 5) ----
+  // A tap on the Mic toggles mute, like every mute button (act.mic: the core says whether this seat may take its
+  // microphone, the media plane captures). The device chooser is behind a press-and-hold (or a right-click / the Up arrow
+  // key), so a tap never lands on a list the person did not ask for; More > Speaker (#spkbtn) opens the same element with
+  // the speaker rows alone. The rows are the media plane's, measured when the chooser opens (act.micChooser ->
+  // model.media.mic()); a pick is the person's own (act.micPick, act.speakerPick). btn: the surface's Mic button (null: a
+  // surface with none; click() is its tap). opts.place(el, anchor): the surface's popover placement.
+  // -> { click, tap, isOpen, close }
+  function micControls(C, btn, opts) {
+    opts = opts || {};
+    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var holdT = 0, held = false;
+    function box() { return document.getElementById('micchooser'); }
+    function isOpen() { var el = box(); return !!(el && !el.hidden); }
+    function close(refocus) {
+      var el = box();
+      var from = (el && el.dataset.from === 'spk') ? document.getElementById('spkbtn') : btn;
+      if (el) { el.hidden = true; delete el.dataset.from; }
+      try { btn.setAttribute('aria-expanded', 'false'); } catch (e) {}
+      try { var sb = document.getElementById('spkbtn'); if (sb) sb.setAttribute('aria-expanded', 'false'); } catch (e) {}
+      if (refocus && from) { try { from.focus(); } catch (e) {} }
+    }
+    // the plane's rows now (shut: the chooser is opening, so the camera chooser shuts first)
+    function rows(shut) { try { C.act.micChooser(!!shut); return C.model.media.mic() || null; } catch (e) { return null; } }
+    // One row of a device pop-up, and a section name over rows.
+    function row(text, checked, onPick) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(!!checked));
+      b.textContent = text;
+      b.onclick = onPick;
+      return b;
+    }
+    function head(el, text) {
+      var h = document.createElement('div');
+      h.className = 'devhead';
+      h.setAttribute('role', 'presentation');
+      h.textContent = text;
+      el.appendChild(h);
+    }
+    function spkRows(el, f) {
+      f.spks.forEach(function (m, i) {
+        var b = row(m.label || T('spkNumbered', 'Speaker {n}').replace('{n}', String(i + 1)), m.id === f.spkOn, function () { close(true); C.act.speakerPick(m.id); });
+        b.dataset.spkId = m.id; if (m.route) b.dataset.route = m.route;
+        el.appendChild(b);
+      });
+    }
+    function shown(el, anchor) {
+      el.hidden = false;
+      anchor.setAttribute('aria-expanded', 'true');
+      if (opts.place) opts.place(el, anchor);
+      var first = el.querySelector('[aria-checked="true"]') || el.querySelector('button');
+      if (first) { try { first.focus(); } catch (e) {} }
+    }
+    function openSpk() {
+      var el = box(), sb = document.getElementById('spkbtn');
+      var f = rows(false);
+      if (!el || !sb || !f || !f.spks.length) return;
+      f = rows(true);
+      el.textContent = '';
+      el.dataset.from = 'spk';
+      el.setAttribute('aria-label', T('spkChooseAria', 'Choose a speaker'));
+      spkRows(el, f);
+      try { if (window.__raiseEar) window.__raiseEar.chooserRow(el, row); } catch (e) {}   // the "Raise to ear" switch (js/raise-ear.js)
+      shown(el, sb);
+    }
+    function openMic() {
+      var el = box();
+      if (!el || !btn) return;   // every page with a Mic button carries #micchooser
+      var f = rows(true);
+      if (!f) return;
+      el.textContent = '';
+      el.setAttribute('aria-label', f.spks.length ? T('micSpkChooseAria', 'Choose a microphone or speaker') : T('micChooseAria', 'Choose a microphone'));
+      if (f.spks.length) head(el, T('micHead', 'Microphone'));
+      f.mics.forEach(function (m, i) {
+        var b = row(m.label || T('micNumbered', 'Microphone {n}').replace('{n}', String(i + 1)), m.id === f.last, function () { close(true); C.act.micPick(m.id); });
+        b.dataset.micId = m.id;
+        el.appendChild(b);
+      });
+      if (f.spks.length) { head(el, T('spkHead', 'Speaker')); spkRows(el, f); }
+      shown(el, btn);
+    }
+    function chooseNow(byHold) {
+      if (byHold) held = true;   // the click that ends this press is not a tap (cleared by the next press)
+      if (isOpen()) return;
+      var f = rows(false);
+      if (!f || f.n < 2) return;
+      openMic();
+    }
+    // the float's mic button, the OS mic toggle: a chooser left open in the page shuts, and the tap goes on
+    function tap() { if (isOpen()) close(false); return C.act.mic(); }
+    function click() {
+      if (held) { held = false; return; }   // the press that opened the chooser ends here: it is not a tap
+      if (isOpen()) { close(true); return; }
+      tap();
+    }
+    var holdClear = function () { if (holdT) { clearTimeout(holdT); holdT = 0; } };
+    if (btn) {
+      btn.addEventListener('pointerdown', function (e) { if (e.button > 0) return; held = false; holdClear(); holdT = setTimeout(function () { holdT = 0; chooseNow(true); }, GifOS.timings.MIC_HOLD_MS); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, holdClear); });
+      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); holdClear(); chooseNow(false); });
+      btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowUp' && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); chooseNow(false); } });
+      btn.onclick = click;
+    }
+    var sb0 = document.getElementById('spkbtn');
+    if (sb0) sb0.onclick = function () { if (isOpen()) close(true); else openSpk(); };
+    var el0 = box();
+    if (el0) el0.addEventListener('keydown', function (e) {
+      var buttons = Array.prototype.slice.call(el0.querySelectorAll('button'));
+      if (!buttons.length) return;
+      var i = buttons.indexOf(document.activeElement);
+      var next = -1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (i + 1) % buttons.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (i - 1 + buttons.length) % buttons.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = buttons.length - 1;
+      if (next < 0) return;
+      e.preventDefault();
+      try { buttons[next].focus(); } catch (err) {}
+    });
+    if (el0) document.addEventListener('pointerdown', function (e) {
+      if (!isOpen()) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('#micchooser, #mic, #spkbtn')) return;
+      close(false);
+    }, true);
+    return { click: click, tap: tap, isOpen: isOpen, close: close };
+  }
+
   var shotsTapWired = false;
   function shotsTap(C, words) {
     if (shotsTapWired) return;
@@ -951,5 +1084,17 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, clock: clock, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  // SOUND OFF, AND WHY (the plane's own state, read for drawing): 'muted' (this person's Mute, the broadcast viewer's
+  // serviceHeard), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
+  // holds back: an element the browser refused to start, or a stopped context under the ear; one tap fixes it), or ''.
+  function soundOff(M) {
+    try {
+      if (!M) return '';
+      if (!M.serviceHeard) return 'muted';
+      if (M.mix && !(Number(M.mix.stage) > 0)) return 'volume';
+      if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
+    } catch (e) {}
+    return '';
+  }
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

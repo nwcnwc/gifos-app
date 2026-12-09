@@ -105,11 +105,11 @@ const MEDIA_ACTS = new Set([
   'ccMixStop', 'ccMixSync', 'clockSample', 'detachTrack', 'dropContainer', 'dropEndedRemoteTracks', 'dutyMuteTick',
   'facePaint', 'headLinkUp', 'keepAwake', 'keepMeetingAudio', 'kfEv', 'kickJob', 'maybeShowFlip', 'noteAudioDevices',
   'noteReship', 'paintTiming', 'parkSender', 'playTileVideo', 'playoutHold', 'producerKey', 'quietAtDoor',
-  'reactSing', 'recDraw', 'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'releaseAudio', 'repaintRedun',
-  'resumeReload', 'retireMixTracks', 'rowEdge', 'schedClaim', 'schedReconcile', 'startScreenShare', 'startWhisper',
-  'stgCarry', 'stgFoNote', 'stopBlurPipe', 'stopScreenShare', 'stopSpeech', 'stopWhisper', 'swapPicNote',
-  'syncAvatarFeed', 'syncSpeech', 'toggleSing', 'unbindClaim', 'warnRecorderNewApp', 'withScrPipe', 'wkQuietBind',
-  'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
+  'reactSing', 'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'releaseAudio', 'repaintRedun', 'resumeReload',
+  'retireMixTracks', 'rowEdge', 'schedClaim', 'schedReconcile', 'startScreenShare', 'startWhisper', 'stgCarry',
+  'stgFoNote', 'stopBlurPipe', 'stopScreenShare', 'stopSpeech', 'stopWhisper', 'swapPicNote', 'syncAvatarFeed',
+  'syncSpeech', 'toggleSing', 'unbindClaim', 'warnRecorderNewApp', 'withScrPipe', 'wkQuietBind', 'wspEnqueue',
+  'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
 ]);
 // MEDIA-ACTS:END
 
