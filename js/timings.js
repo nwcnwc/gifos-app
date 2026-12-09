@@ -20,6 +20,7 @@
     AGENT_VOICE_TAIL_MS: 500,   // ms
     AGENT_WORDS_CUT_MS: 15000,   // ms
     AGE_GATE_MS: 120000,   // ms
+    ALARM_ACK_RING_MS: 30000,   // ms
     APP_PEOPLE_READ_MS: 2000,   // ms
     APP_ROOM_AWAY_MS: 15000,   // ms
     APP_ROOM_BEAT_MS: 1000,   // ms
@@ -34,6 +35,7 @@
     APP_STEAL_DONE_MS: 4000,   // ms
     APP_WAIT_SAY_MS: 12000,   // ms
     APP_WAIT_SHOW_MS: 2000,   // ms
+    AUDIO_DTX_MS: 400,   // ms
     AUDIO_QUANTUM_MS: 20,   // ms
     AWAKE_MS: 3000,   // ms
     BANNER_HOLD: 5000,   // ms
@@ -53,10 +55,16 @@
     BLUR_VIEW_MAX_FRAC: 0.0225,   // ratio
     BLUR_VIEW_MIN_FRAC: 0.009,   // ratio
     BODYCAM_AUDIO_SEG_MS: 300000,   // ms
+    BODYCAM_BTN_AFTER_STOP_MS: 3000,   // ms
+    BODYCAM_BTN_GAP_MS: 400,   // ms
+    BODYCAM_BTN_LATE_MS: 30000,   // ms
+    BODYCAM_BTN_MARK_MS: 2000,   // ms
+    BODYCAM_BUF_MS: 300000,   // ms
     BODYCAM_CHUNK_MS: 1000,   // ms
     BODYCAM_EVENT_KEEP_MS: 2592000000,   // ms
     BODYCAM_LOC_AGE_MS: 30000,   // ms
     BODYCAM_LOC_WAIT_MS: 10000,   // ms
+    BODYCAM_PEER_REC_GAP_MS: 30000,   // ms
     BODYCAM_PURGE_MS: 600000,   // ms
     BODYCAM_SEG_MS: 60000,   // ms
     BODYCAM_TICK_MS: 2000,   // ms
@@ -91,7 +99,6 @@
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
-    CARE_PAUSE_MS: 1800000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
@@ -247,6 +254,7 @@
     MOD_AHEAD_MS: 60000,   // ms
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
+    MON_JOIN_GAP_MS: 500,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms
@@ -341,6 +349,7 @@
     RECONNECT_JITTER_MIN: 0.7,   // ratio
     RECONNECT_SLOW_CAP_MS: 15000,   // ms
     RECOVER_MEDIA_TTL: 120000,   // ms
+    REC_BLUR_SIGMA_PX: 2,   // count
     REC_SAVE_MAX_MS: 20000,   // ms
     REFRESH_BEFORE_S: 604800,   // s
     REF_STALE: 20,   // tick
