@@ -70,7 +70,7 @@
   "subscription.pmMeetings": "Meetings holding this plan",
   "subscription.pmMeetingsNone": "This plan is not in a meeting right now",
   "subscription.pmMoveHow": "Start or join the meeting on this device; you will be asked which meeting gives up its place.",
-  "subscription.pmFileGet": "Download subscription file",
+  "subscription.pmFileGet": "Download plan receipt",
   "subscription.pmFileUse": "Use a subscription file",
   "subscription.pmMove": "Copy my plan to another device",
   "subscription.pmMoveGo": "Copy my plan to another device",
@@ -111,7 +111,7 @@
   "subscription.pmElsewhere": "a meeting this browser has not been in",
   "subscription.pmWorking": "Working…",
   "subscription.pmFailed": "That did not work. Start again.",
-  "subscription.pmSaved": "Saved. Keep it private: anyone with the file can use your plan.",
+  "subscription.pmSaved": "Saved. This receipt shows your plan. It does not hold the plan’s key, so nobody can use it to join a meeting.",
   "subscription.pmSignedOut": "Your plan is stopped on your other devices. This device still has it.",
   "subscription.pmReceipt": "Receipt",
   "subscription.receipt.openPlans": "GifOS plans",
@@ -264,5 +264,12 @@
   "subscription.heldAddon": "Yours",
   "subscription.addonUntil": "Yours until {until}",
   "subscription.heldAddonLine": "{name} add-on: yours until {until}.",
-  "subscription.heldAddonLineNever": "{name} add-on: yours."
+  "subscription.heldAddonLineNever": "{name} add-on: yours.",
+  "subscription.pmGive": "Give this plan",
+  "subscription.pmGiveTitle": "Give this plan?",
+  "subscription.pmGiveWarn": "This makes a file that holds your plan’s key. Anyone with this file can use this plan. Send it only to the person you are giving it to.",
+  "subscription.pmGiveYes": "Make the file",
+  "subscription.pmGiven": "Saved. Anyone with this file can use this plan. Send it only to the person you are giving it to.",
+  "subscription.pmKeyNote": "That file holds this plan’s key. Anyone with a copy of it can use your plan.",
+  "subscription.pmKeyStop": "Stop my plan on other copies"
 }

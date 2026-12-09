@@ -2229,7 +2229,7 @@
     // core runs the Remote Control surface: known before the core starts (the page's Remote Control end, GifOS.rcEnd, is
     // set by its scripts before the core runs; no other page has one), and again act.rcSurface at its view's setup; never
     // cleared. Its media rule holds from the first step.
-    let rcListener = null, rcProvenSeat = '', rcSurfaceOn = (() => { try { return !!(__G.rcEnd && typeof __G.rcEnd.attach === 'function'); } catch (e) { return false; } })();
+    let rcListener = null, rcProvenSeat = '', rcSurfaceOn = (() => { try { return !!(__G.rcEnd && typeof __G.rcEnd.attach === 'function'); } catch (e) { return false; } })(), rcChalDc = new Map();   // rcChalDc: pid -> the channel this surface's last challenge to that seat went out on (rcSend, rcProven)
     let roomJoinedAt = 0; // when joinRoom ran (the stage plate says joining until the room is heard)
     // The recorder rebuilds its source list on a roster or stage change, not per frame (recSourcesChanged: the screen's set changed).
     let recSrcGen = 0, recSourcesChanged = () => { recSrcGen++; },   // recSrcGen: the core's count of roster and stage changes; the plane rebuilds its recorder's source list when it moves
@@ -4327,7 +4327,7 @@
       }
       const isMe = id === 'me';
       // REMOTE CONTROL: the session hop between one person's own proven devices (js/remotectl/aware.js sessionClear: the one
-      // rule, off until decided). Only my own outgoing picture in a two-seat session room; never anyone else's.
+      // rule). Only my own outgoing picture in a two-seat session room; never anyone else's.
       if (isMe && rcHop()) return 0;
       let st = (isMe ? myStatus : statusOf.get(id)) || {};
       if (asIfCamOn && st.camOff) st = Object.assign({}, st, { camOff: false });
@@ -26255,7 +26255,9 @@
     // A frame to ONE seat, on its authenticated channel only.
     function rcSend(pid, m) {
       if (!rcLinked(pid) || !m || typeof m !== 'object') return false;
-      dcSend(peers.get(pid), { k: 'rc', m: m });
+      const p = peers.get(pid);
+      if (m.t === 'chal') rcChalDc.set(pid, p.dc);   // a proof answers on the channel its challenge went out on (rcProven)
+      dcSend(p, { k: 'rc', m: m });
       return true;
     }
     // The proven seat changes (a proof, a new channel, the end): the media rule is applied to every pc at once. surface:
@@ -26265,8 +26267,10 @@
     function rcProven(pid, surface) {
       if (surface === true) rcSurfaceOn = true;
       let ok = true;
-      if (typeof pid === 'string' && pid) { const q = peers.get(pid); ok = !!(q && q.dc && q.dc.__authBy === pid && q.rcLastDc === q.dc); }
+      // and, on the end that sent a challenge (the home), on the channel that challenge went out on
+      if (typeof pid === 'string' && pid) { const q = peers.get(pid); ok = !!(q && q.dc && q.dc.__authBy === pid && q.rcLastDc === q.dc && (!rcChalDc.has(pid) || rcChalDc.get(pid) === q.dc)); }
       if (!ok) return false;   // a refused proof leaves the proven seat as it was
+      if (typeof pid === 'string' && pid) rcChalDc.delete(pid);   // that challenge is spent: a later proof needs a new one
       rcProvenSeat = typeof pid === 'string' ? pid : '';
       for (const p of peers.values()) { try { turnApplyVideo(p); } catch (e) {} }
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
@@ -29323,7 +29327,7 @@
           status: () => myStatus, beat: () => broadcastStatus(),
           camOn: () => !myStatus.camOff && !!(localStream && localStream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)),
           look: () => (typeof __M.camLook === 'function' ? (0, /*()*/__M.camLook)() : null),
-          thumb: (lv) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv) : null),
+          thumb: (lv, pid) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv, pid) : null),
           pose: () => (typeof __M.camPose === 'function' ? (0, /*()*/__M.camPose)() : null),
           phone: () => !!IS_MOBILE,
           // THE ALARM. Ring: the Doorbell, pressed for every handle this camera holds for its tier (js/meet-bell.js).

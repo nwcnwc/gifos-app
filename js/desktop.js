@@ -2346,6 +2346,11 @@
   async function exportBytes(fileId, opts) {
     const file = await store.getFile(fileId);
     if (!file) return null;
+    // The identity file leaves only through its own export layer (GifOS.identity.fileBytes: the sealed file as it is now,
+    // refused over Remote Control), never as raw stored bytes, a folder bundle included.
+    if (fileId === (GifOS.identity && GifOS.identity.FILE_ID) || isIdentityFile(file)) {
+      try { return GifOS.identity ? { bytes: await GifOS.identity.fileBytes(), file } : null; } catch (e) { return null; }
+    }
     let bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
     const locked = !!(opts && opts.locked);
     const key = opts && opts.key;
