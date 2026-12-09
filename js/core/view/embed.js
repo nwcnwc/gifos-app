@@ -35,6 +35,7 @@
     var stagefeedEl = $('stagefeed');
     var H = K.host(L, { elements: { stagefeedEl: stagefeedEl } });
     var C = H.C, M = H.M, names = H.names, fn = H.fn;
+    var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
     // ---- words -------------------------------------------------------------------------------------------------
     // The embed catalog (i18n/<locale>/embed.json). English stays beside each call and in the markup: English never
@@ -378,14 +379,14 @@
       $('emb-dev-card').hidden = true;
       if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') names.micBtn.onclick(); else names.camBtn.onclick();
+      if (kind === 'mic') micCtl.click(); else names.camBtn.onclick();
       paint();
     }
     function micTap() {
       if (!joined()) return;
       var muted = !!C.myStatus.muted;
       if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
-      names.micBtn.onclick();   // the media plane's own tap: the first one opens the microphone, later ones mute and unmute
+      micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;

@@ -428,7 +428,7 @@
           else if (placed) { if (idle > K.L16_LIFE) why = 'life'; }
           else if (L.dIn && L.state === LK_OPEN && !L.dAsked && L.dProg === L.dBorn) { if (age > DOOR_FIRST_FRAME) why = 'unnamed'; }   // the sim delivers the dial's queued frame with the open; here it follows the dc's open over the verify chain
           else if (L.dIn && !L.dAsked && L.state === LK_OPEN && idle > K.L16_ANS_IDLE) why = 'idle';
-          else if (idle > K.L16_IDLE) why = 'idle'; else if (L.state === LK_OPEN && T() - L.dOpenAt > K.L16_LIFE) why = 'life';   // a door's life runs from its open; a dial ends on its own clock
+          else if (idle > K.L16_IDLE && !(L.state === LK_DIALING && dialChecked(x, L))) why = 'idle'; else if (L.state === LK_OPEN && T() - L.dOpenAt > K.L16_LIFE) why = 'life';   // a door's life runs from its open; a dial ends on its own clock
           if (why) {
             const c0 = why[0];
             trace('DOOR-LIMIT', me, null, 'peer=%d why=%s age=%lld idle=%lld', x, why, age, idle);
@@ -506,10 +506,23 @@
     const dialOver = (L) => T() - L.dialAt >= K.LINK_DIAL_FAIL || (L.ansAt >= 0 && T() - L.ansAt >= K.LINK_DIAL_ICE);
     // L8.54.12 (C++: mesh_net.inc:DOORV): peer -> the tick my answered dial to it gave up for want of a path. It stands
     // RELAY_TTL, or until a connection between us opens.
+    // Each verdict keeps my network's tag: on another network it is spent (C++: mesh_net.inc:netSetGrp).
     const DOORV = new Map();
-    const doorVerdict = (x) => { const t = DOORV.get(x); return t !== undefined && T() - t <= K.RELAY_TTL; };
+    const myNet = () => (o.netTag ? String(o.netTag() || '') : '');
+    const doorVerdict = (x) => { const v = DOORV.get(x); return v !== undefined && T() - v.t <= K.RELAY_TTL && v.tag === myNet(); };
+    // C++: mesh_link.inc:dialChecked   [L8.54.12, the fact: my answered pc's own ICE word says a check got through (a pair succeeded:
+    // ICE connected or completed): the path is there and the open is slow. 'new' = no check sent yet (no remote candidate): no verdict]
+    const iceOf = (x) => (io.ice ? io.ice(x) : null);
+    const dialChecked = (x, L) => { if (L.ansAt < 0) return false; const i = iceOf(x); return i === 'connected' || i === 'completed'; };
     function dialTimeouts() {
-      for (const [x, L] of LINKS) if (L.state === LK_DIALING && dialOver(L) && !turnLink(x)) { if (L.ansAt >= 0 && T() - L.ansAt >= K.LINK_DIAL_ICE) DOORV.set(x, T());   /* L8.54.12 (C++: mesh_net.inc:doorVFail): answered, and no path */ dialFailed(x); io.close(x); }   // a TURN link's dial has its own budget (the link manager closes it as dialfail)
+      for (const [x, L] of LINKS) {
+        if (L.state !== LK_DIALING || turnLink(x)) continue;   // a TURN link's dial has its own budget (the link manager closes it as dialfail)
+        const checked = dialChecked(x, L);
+        if (!(checked ? T() - L.dialAt >= K.LINK_DIAL_FAIL : dialOver(L))) continue;   // L8.54.12 (the fact): a checked dial is slow, not walled: it runs on to LINK_DIAL_FAIL
+        if (!checked && L.ansAt >= 0 && T() - L.ansAt >= K.LINK_DIAL_ICE && iceOf(x) !== 'new') DOORV.set(x, { t: T(), tag: myNet() });   /* L8.54.12 (C++: mesh_net.inc:doorVFail): answered, checks sent and none answered */
+        else if (L.ansAt < 0 && L.dialBy === me) DOORV.delete(x);   // L8.54.14 (C++: mesh_net.inc:doorVGone): nobody answered my offer: my verdict on that page is spent
+        dialFailed(x); io.close(x);
+      }
     }
 
     // ---- the page face -----------------------------------------------------------------------------------------

@@ -7,7 +7,7 @@
  * /subscription. It reads the logic only through its purchase handle, registers itself there with attachView (so the logic
  * can ask a question or announce a change without knowing a page), and adds the card entry points other code calls
  * (askMove, showOverflowNote, paintNow, paintSettings, openSettings, openSubscribe, applySubSelection, showFull,
- * hideFull, fullWaiting, showHostPrompt, hostTurned) to the purchase handle it takes from the Rights layer (GifOS.takePurchases:
+ * hideFull, fullWaiting, fullUseOffer, showHostPrompt, hostTurned) to the purchase handle it takes from the Rights layer (GifOS.takePurchases:
  * the one screen of the meeting page allowed to read what a person bought).
  * Loaded by every page that has a screen, right after js/meet-subs.js.
  */
@@ -380,6 +380,14 @@
     const up = el('a', { id: 'sub-full-up', class: 'sub-full-up', href: '/subscription', target: '_blank', rel: 'noopener' }, fill(tx('subFullUpgrade', 'Upgrade to Unlimited for {price}/month'), { price: (SUB.TIERS.unlimited && SUB.TIERS.unlimited.price) || '$5' }));
     const upw = el('p', { class: 'sub-full-upwrap' }); upw.appendChild(up); card.appendChild(upw);
     card.appendChild(el('p', { id: 'sub-full-wait', class: 'sub-full-wait', role: 'status', 'aria-live': 'polite' }, tx('subFullWait', 'We keep trying for you. You’ll get in automatically as soon as a place opens.')));
+    // THE PERSON CHOOSES: this browser's plan is in use in another meeting, so the door's need could not take it by itself.
+    // The page shows this button only when the core says so (fullUseOffer); the tap is the core's action (o.onUse).
+    if (typeof o.onUse === 'function') {
+      const use = el('button', { type: 'button', id: 'sub-full-use', class: BTN, style: BTN_STYLE }, tx('useGetIn', 'Use my plan to get in'));
+      use.hidden = true;
+      use.onclick = () => { use.disabled = true; sayIt(tx('subFullJoining', 'You are in. Joining the meeting\u2026')); try { o.onUse(); } catch (e) {} };
+      card.appendChild(use);
+    }
     // Above the Rejoin / Close row: the page may have wrapped those buttons, so insert before the box's own child that holds Rejoin.
     let ref = box.querySelector('#left-rejoin');
     while (ref && ref.parentNode !== box) ref = ref.parentNode;
@@ -399,6 +407,15 @@
     if (!w) return false;
     w.textContent = tx('subFullWait', 'We keep trying for you. You’ll get in automatically as soon as a place opens.');
     w.className = 'sub-full-wait';
+    return true;
+  }
+  // The core's word on the full screen's "Use my plan to get in": shown when this browser's plan could meet the door's need
+  // but is in use elsewhere (the person chooses), hidden otherwise.
+  function fullUseOffer(on) {
+    if (NOPAGE || typeof document === 'undefined') return false;
+    const b = document.getElementById('sub-full-use');
+    if (!b) return false;
+    b.hidden = !on; b.disabled = false;
     return true;
   }
   // The full screen goes (the page knocks again): the offer and its watch with it.
@@ -441,18 +458,19 @@
       const btn = (id, text, v) => { const b = el('button', { type: 'button', id, class: BTN, style: BTN_STYLE }, text); b.onclick = () => done(v); box.appendChild(b); return b; };
       const free = SUB.FREE_LIMIT;
       if (opts.entries.length === 1 && opts.places <= 1) {
+        // THE ONLY QUESTION (THE TICKET IS THE USE): the plan is live in one other meeting (it carries video there) and a
+        // need here cannot be met without it. Everyone there stays; only its video through firewalls stops.
         const e = opts.entries[0];
-        line('sub-move-title', fill(e.people === 1 ? tx('subMoveOne1', 'Your plan is powering \u201c{name}\u201d (1 person). Use it in this meeting?') : e.people ? tx('subMoveOne', 'Your plan is powering \u201c{name}\u201d ({n} people). Use it in this meeting?') : tx('subMoveOneNoCount', 'Your plan is powering \u201c{name}\u201d. Use it in this meeting?'), { name: nameOf(e), n: e.people }), true);
-        line('sub-move-note', fill(tx('subMoveNote', 'That meeting will then let in only {free} new people, and its video will no longer get through firewalls.'), { free }));
-        line('sub-move-teach', tx('subMoveTeach', 'Your plan powers one meeting at a time.'));
-        btn('sub-move-go', tx('subMoveGo', 'Use it in this meeting'), { right: e.right, meeting: e.meeting });
+        line('sub-move-title', fill(tx('useAskTitle', 'Your plan is getting video through firewalls in \u201c{name}\u201d. Use it here instead?'), { name: nameOf(e) }), true);
+        line('sub-move-note', tx('useAskNote', 'Everyone in that meeting stays. Its video will stop getting through firewalls.'));
+        btn('sub-move-go', tx('useAskGo', 'Use it here'), { right: e.right, meeting: e.meeting });
         btn('sub-move-keep', tx('subMoveKeep', 'Keep it there'), { keep: true });
       } else {
         line('sub-move-title', tx('subMoveMany', 'Every meeting your plans cover is in use. Take one for this meeting?'), true);
         opts.entries.forEach((e, i) => btn('sub-move-from-' + i, e.people === 1 ? fill(tx('subMoveFrom1', 'Take it from \u201c{name}\u201d (1 person)'), { name: nameOf(e) }) : e.people ? fill(tx('subMoveFrom', 'Take it from \u201c{name}\u201d ({n} people)'), { name: nameOf(e), n: e.people }) : fill(tx('subMoveFromNoCount', 'Take it from \u201c{name}\u201d'), { name: nameOf(e) }), { right: e.right, meeting: e.meeting }));
         btn('sub-move-keep', tx('subMoveKeepFree', 'Keep this meeting free'), { keep: true });
       }
-      line('sub-move-free', fill(tx('subMoveFreeNote', 'A meeting your plan does not power runs on the free plan: up to {free} people, voice only through firewalls.'), { free }));
+      if (!(opts.entries.length === 1 && opts.places <= 1)) line('sub-move-free', fill(tx('subMoveFreeNote', 'A meeting your plan does not power runs on the free plan: up to {free} people, voice only through firewalls.'), { free }));
       // More meetings at once: the smallest plan with more places than these rights have, or every plan.
       const up = SUB.TIER_IDS.map((t) => SUB.TIERS[t]).filter((t) => t.meetings > Math.max(1, opts.places) && t.cents.monthly && SUB.tiersSoldIn(appNow()).indexOf(t.id) >= 0)[0];
       const p = line('sub-move-up', up ? fill(tx('subMoveUp', 'More meetings at once: {plan} powers {n} at once, from {price} a month.'), { plan: planShort(up.id), n: up.meetings, price: up.price }) + ' ' : '');
@@ -463,25 +481,6 @@
     });
   }
 
-  // This page's plan is powering a different meeting (moved, or kept elsewhere by the person's choice). Dismissable.
-  // Not for 'inactive': a lapsed plan is in no meeting, and the Settings line says so.
-  function showAway() {
-    try {
-      if (NOPAGE || typeof document === 'undefined' || !document.body || !document.getElementById || !document.createElement) return false;
-      if (document.getElementById('sub-away')) return true;
-      const box = el('div', { id: 'sub-away', role: 'status', 'aria-live': 'polite', style: CARD_STYLE });
-      box.appendChild(el('span', { id: 'sub-away-msg', style: 'flex:1 1 12rem' }, tx('subAway', 'Your plan is in use in another meeting.')));
-      const here = el('button', { type: 'button', id: 'sub-away-here', class: BTN, style: BTN_STYLE }, tx('subAwayHere', 'Use it in this meeting'));
-      here.onclick = () => { box.remove(); M.takePlanHere(); };
-      box.appendChild(here);
-      box.appendChild(el('a', { id: 'sub-away-manage', href: '/subscription', target: '_blank', rel: 'noopener' }, tx('subAwayManage', 'Manage')));
-      const x = el('button', { type: 'button', id: 'sub-away-x', class: BTN, style: BTN_STYLE, 'aria-label': tx('subUpClose', 'Close') }, '\u00d7');
-      x.onclick = () => { box.remove(); };
-      box.appendChild(x);
-      document.body.appendChild(box);
-      return true;
-    } catch (e) { return false; }
-  }
   // (a) The host's browser holds NO plan: say only what this browser knows (Nathan 2026-11-24: never "your plan is on
   // another device"; the page cannot know that), and offer the two ways a plan bought elsewhere gets here.
   function hostElsewhere(bar) {
@@ -583,7 +582,6 @@
     canChoose: () => !NOPAGE && root.__gifosMb !== '1' && typeof document !== 'undefined' && !!document.body,
     askMove,
     overflowNote: showOverflowNote,
-    away: showAway,
     changed: () => { paintNow().catch(() => {}); },
     // the skin the page wears: Broadcast sets this class on the body (js/core/view/view.js)
     broadcast: () => { try { return !NOPAGE && !!(document.body && document.body.classList.contains('broadcast')); } catch (e) { return false; } },
@@ -593,7 +591,7 @@
       document.body.appendChild(a); a.click(); a.remove();
     },
   });
-  Object.assign(M, { askMove, showOverflowNote, applySubSelection, paintNow, paintSettings, openSettings, openSubscribe, showFull, hideFull, fullWaiting, showHostPrompt, hostTurned });
+  Object.assign(M, { askMove, showOverflowNote, applySubSelection, paintNow, paintSettings, openSettings, openSubscribe, showFull, hideFull, fullWaiting, fullUseOffer, showHostPrompt, hostTurned });
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   }

@@ -571,6 +571,22 @@
     for (const s of subs || []) for (let n = linksOf(s); n > 0 && k < ids.length; n--) out.set(ids[k++], s);
     return out;
   }
+  // poolUse(facts, subs, me) → { links, pool, short, mine, myShort, budget }: how the meeting's video pool stands, read the
+  // way planVideo reads it (the same facts, subscribers present and order), for THE TICKET IS THE USE: short, the up links
+  // that carry no video for want of a vouch; myShort, those of them that are mine (an end is me); mine, the vouched links
+  // whose vouch is my own ticket (my plan is consumed while mine > 0); budget, whether a subroom ask presents my ticket.
+  function poolUse(facts, subs, me) {
+    let pool = 0;
+    for (const s of subs || []) pool += linksOf(s);
+    const ups = [];
+    for (const f of facts || []) if (f && f.up && !f.gone && !f.dr) ups.push({ id: f.id, stage: !!f.g, cell: f.c, serial: f.s, a: f.a, b: f.b });
+    const rank = vouchRank(ups, pool), want = new Set(rank), payers = vouchPayers(rank, subs);
+    let mine = 0, myShort = 0;
+    for (const id of rank) { const p = payers.get(id); if (p && p.key === me) mine++; }
+    for (const u of ups) if (!want.has(u.id) && (u.a === me || u.b === me)) myShort++;
+    const bt = budgetTicket(subs), myS = (subs || []).find((s) => s && s.key === me);
+    return { links: ups.length, pool, short: Math.max(0, ups.length - rank.length), mine, myShort, budget: !!(bt && myS && bt === myS.ticket) };
+  }
   // budgetTicket(subs) → the meeting ticket a subroom ask presents: the subscriber whose ticket vouches for the most links
   // (the meeting's pipe budget follows it), the lowest key on a tie; null with no subscriber.
   function budgetTicket(subs) {
@@ -2140,7 +2156,7 @@
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
-    vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, subsPresent, createLinks,
+    vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, poolUse, subsPresent, createLinks,
   };
   GifOS.meetTurn = api;
   if (isNode) module.exports = api;
