@@ -1168,15 +1168,11 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
           <b data-t="setVideo">Video quality <small data-t="setScopeDevice">This device only</small></b>
           <div class="set-ctl">
             <span class="segwrap" id="vqrow" role="group" aria-label="Video quality" data-al="setVideo">
-          <button class="seg" data-vq="" data-t="setAuto">Auto</button>
-          <button class="seg" data-vq="1080p">1080p</button>
-          <button class="seg" data-vq="720p">720p</button>
-          <button class="seg" data-vq="480p">480p</button>
-          <button class="seg" data-vq="360p">360p</button>
-          <button class="seg" data-vq="240p">240p</button>
-          <button class="seg" data-vq="144p">144p</button>
+          <button class="seg" data-vq="auto" data-t="setAuto">Auto</button>
+          <button class="seg" data-vq="high" data-t="setVqHigh">High</button>
+          <button class="seg" data-vq="saver" data-t="setVqSaver">Data saver</button>
         </span>
-            <p class="set-help" data-t="setVideoHelp">What <b>your own camera</b> records and sends. <b>Auto</b> adapts to the room's size and your battery; a fixed choice pins it.</p>
+            <p class="set-help" data-t="setVideoHelp">What <b>your own camera</b> captures and sends. <b>Auto</b> sends 360p, and 720p while you are on the Stage (less on connections that cross a firewall). <b>High</b> sends the best each connection allows. <b>Data saver</b> sends little everywhere.</p>
           </div>
         </div>
         <div class="set-sec set-row" data-scope="device" id="set-stage-video">
