@@ -419,8 +419,9 @@
     // the look is the same at every picture size and on every engine (Nathan,
     // 2026-11-15: blur depends on picture size). blurSenderFrac and
     // blurViewFrac hold the room's numbers (GifOS.timings).
-    function blurDraw(ctx, src, dx, dy, dw, dh, frac) {
-      if (ctxFilterOK) { ctx.filter = 'blur(' + blurPx(frac, dw) + 'px)'; ctx.drawImage(src, dx, dy, dw, dh); ctx.filter = 'none'; return; }
+    // sr (optional): the part of src drawn, { sx, sy, sw, sh } (one cell of a received pack); the whole of src without it.
+    function blurDraw(ctx, src, dx, dy, dw, dh, frac, sr) {
+      if (ctxFilterOK) { ctx.filter = 'blur(' + blurPx(frac, dw) + 'px)'; if (sr) ctx.drawImage(src, sr.sx, sr.sy, sr.sw, sr.sh, dx, dy, dw, dh); else ctx.drawImage(src, dx, dy, dw, dh); ctx.filter = 'none'; return; }
       // iOS/WebKit has no ctx.filter. A single big downscale→upscale looks BLOCKY
       // (like a bad connection). Build a mip pyramid instead: halve the image
       // repeatedly (each bilinear step averages neighbours ≈ one Gaussian pass)
@@ -436,7 +437,7 @@
       const rW = Math.max(tW, Math.round(rPx)), rH = Math.max(tH, Math.round(rPx * asp));
       let a = blurA, actx = blurActx, b = blurB, bctx = blurBctx;
       let w = Math.max(tW, dw >> 1), h = Math.max(tH, dh >> 1);
-      a.width = w; a.height = h; actx.imageSmoothingEnabled = true; actx.drawImage(src, 0, 0, w, h);
+      a.width = w; a.height = h; actx.imageSmoothingEnabled = true; if (sr) actx.drawImage(src, sr.sx, sr.sy, sr.sw, sr.sh, 0, 0, w, h); else actx.drawImage(src, 0, 0, w, h);
       while (w > tW || h > tH) {                     // halve down to the tiny bottom
         const nw = Math.max(tW, Math.round(w / 2)), nh = Math.max(tH, Math.round(h / 2));
         b.width = nw; b.height = nh; bctx.imageSmoothingEnabled = true; bctx.drawImage(a, 0, 0, w, h, 0, 0, nw, nh);
@@ -9115,11 +9116,30 @@
         src.label = p.name || '…';
         src.video = p.video;
         src.stream = p.video ? p.video.srcObject : null;
-      }
+      } else src.label = __C.model.roster.rosterNames()[pid] || '…';
+      src.rect = null;
       if (src.bus === 'stage') {
         const f = __C.mosIn.get('stg:' + pid);
         if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
+        return;
       }
+      // THE PICTURE THIS SEAT RECEIVES OF THEM (as the wall's stills, peerStill): their own video while its frames arrive,
+      // else their cell of a received pack (a seat that composes its row, or a wall that parks its cameras, gets them
+      // only there). Neither arriving: the letter. The cell is drawn at their own level (recDrawTile, src.blur).
+      if (src.video && videoIsPlaying(src.video) && recFresh(src.video)) return;
+      const c = packCell(pid);
+      if (c && recFresh(c.el)) { src.video = c.el; src.rect = c.rect; }
+      else src.video = null;
+    }
+    // A picture counts while its frames arrive: its decoded frame count moved within STG_PIC_LIVE_MS (a frozen or parked
+    // video is no picture). An engine without the count: playing is enough.
+    function recFresh(el) {
+      const n = stillFrames(el);
+      if (n < 0) return true;
+      const seen = recFresh.at || (recFresh.at = new WeakMap());   // element -> { n: its frame count, at: when it last moved }
+      const now = Date.now(), m = seen.get(el);
+      if (!m || n !== m.n) { seen.set(el, { n, at: m ? now : now - STG_PIC_LIVE_MS }); return !!m; }
+      return now - m.at < STG_PIC_LIVE_MS;
     }
     // Below Section 1 a stg:X feed arrives audio-only (stgDownShip): the face
     // rides in the received stage strip. Its audio still feeds the mix; the
@@ -9153,6 +9173,22 @@
         } else if (mates.has(pid)) { src.bus = 'row'; g.row.push(src); }
         else { src.bus = 'stadium'; g.stadium.push(src); }
       }
+      // People this seat sees only in a received pack (no link of their own here), each a tile of their own: the
+      // pictures the wall's stills come from (a Monitor draws no Stadium). A page that shows the Stadium records it as
+      // its fold (compOf) instead, the same folded picture it shows.
+      let folds = false; for (const [k, c] of compOf) if (c && c.stream && recFoldBus(k, c) === 'stadium') folds = true;
+      const seen = new Set(__C.peers.keys());
+      if (!folds) for (const [k, x] of __C.mosIn) {
+        const meta = x && x.meta;
+        if (!x || !x.stream || /^stg:/.test(k) || !meta || !Array.isArray(meta.ids)) continue;
+        for (const id of meta.ids) {
+          const pid = id == null ? '' : String(id);
+          if (!pid || pid === __C.myId || seen.has(pid) || stg.has(pid)) continue;
+          seen.add(pid);
+          const src = { key: pid, video: null, label: '…', stream: null, bus: mates.has(pid) ? 'row' : 'stadium' };
+          (src.bus === 'row' ? g.row : g.stadium).push(src);
+        }
+      }
       for (const [key, c] of compOf) {
         if (!c.stream) continue;
         const bus = recFoldBus(key, c);
@@ -9163,6 +9199,7 @@
       }
       recSrcCache = { g: g, all: g.stage.concat(g.row, g.stadium) };
       recSrcStale = false; recSrcSeen = __C.recSrcGen;
+      for (let i = 0; i < recSrcCache.all.length; i++) if (!recSrcCache.all[i].me && !recSrcCache.all[i].fold) recTouchSource(recSrcCache.all[i]);   // each picture chosen from its first frame
       return g;
     }
     // Called from the mesh tick, not from the 15 fps draw. A changed roster,
@@ -9188,6 +9225,7 @@
         const votes = dg && dg.votes;
         if (votes) for (let i = 0; i < votes.length; i++) parts.push('v' + (votes[i].tgt || '') + ':' + (votes[i].up || 0) + ':' + (votes[i].dn || 0));
         for (const [k, fold] of compOf) parts.push('f' + k + ':' + ((fold && fold.streamId) || '') + ':' + ((fold && fold.cnt) || 0));
+        for (const [k, x] of __C.mosIn) if (x && x.stream && !/^stg:/.test(k)) parts.push('p' + k + ':' + x.stream.id + ':' + ((x.meta && Array.isArray(x.meta.ids)) ? x.meta.ids.join(',') : ''));   // the packs' people (recSources)
         const sig = parts.join('|');
         if (sig !== recStructSig) { recStructSig = sig; recSrcStale = true; }
       } catch (e) { recSrcStale = true; }
@@ -9239,10 +9277,11 @@
     // mute honored) rather than tab audio, so nothing is doubled or missed.
     // Draw one source tile with blur baked in (or an initial-letter placeholder).
     function recDrawTile(ctx, src, x, y, w, h) {
-      const v = src.video;
+      const v = src.video, r = src.rect;   // r: their cell of a received pack (recTouchSource), else the whole video
       if (!src.camOff && v && v.videoWidth) {
-        const s = Math.min(w / v.videoWidth, h / v.videoHeight);
-        const dw = v.videoWidth * s, dh = v.videoHeight * s;
+        const vw = r ? r.sw : v.videoWidth, vh = r ? r.sh : v.videoHeight;
+        const s = Math.min(w / vw, h / vh);
+        const dw = vw * s, dh = vh * s;
         const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
         const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; folds are consent-baked
         // On iOS ctx.filter is a no-op, so a blurred guest would record clear
@@ -9261,9 +9300,10 @@
           const sc = recDrawTile.scratch || (recDrawTile.scratch = document.createElement('canvas')), sx = sc.getContext('2d');
           if (sc.width !== sw || sc.height !== sh) { sc.width = sw; sc.height = sh; } else sx.clearRect(0, 0, sw, sh);   // a resize clears it
           sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'medium';   // a filtered downscale: nothing aliases in before the blur
-          blurDraw(sx, v, 0, 0, sw, sh, frac);
+          blurDraw(sx, v, 0, 0, sw, sh, frac, r);
           ctx.imageSmoothingEnabled = true; ctx.drawImage(sc, 0, 0, sw, sh, dx, dy, dw, dh);
-        } else ctx.drawImage(v, dx, dy, dw, dh);
+        } else if (r) ctx.drawImage(v, r.sx, r.sy, r.sw, r.sh, dx, dy, dw, dh);
+        else ctx.drawImage(v, dx, dy, dw, dh);
       } else {
         ctx.fillStyle = '#14141f'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
         ctx.fillStyle = '#3a3a55'; ctx.font = 'bold ' + (Math.min(w, h) * .4 | 0) + 'px system-ui';
@@ -10303,12 +10343,10 @@
       m.el = el; m.frames = n; stillSrc.set(k, m);
       return ok ? m : null;
     }
-    function peerStill(pid, lv) {
-      pid = String(pid);
-      if (stillSrc.size > 256) stillSrc.clear();   // a bound: people who left keep no canvases (the next look starts over)
-      const p = __C.peers.get(pid), v = p && p.video;
-      if (videoIsPlaying(v)) { const m = stillFresh(pid, v); if (m) return stillDraw(m.s, v, { sx: 0, sy: 0, sw: v.videoWidth, sh: v.videoHeight }, lv); }
-      // Any received pack that names this person's cell: the room's Stadium pack, or a row's own pack (a small room's rows).
+    // A received pack (not a stage feed: stg:) that names pid's cell: the room's Stadium pack, or a row's own pack (a small
+    // room's rows), played here by its own element (the same received track, muted, never shown: the page may draw no
+    // Stadium). -> { el, rect, stream } once that element has a frame, else null. The still sampler and the recorder share it.
+    function packCell(pid) {
       let e = null, j = -1;
       for (const [k, x] of __C.mosIn) {
         const meta = x && x.meta;
@@ -10317,7 +10355,6 @@
         if (at >= 0) { e = x; j = at; break; }
       }
       if (!e) return null;
-      // The pack's own element here: the same received track, muted, never shown (the page may draw no Stadium).
       const ek = 'pk:' + e.stream.id;
       let pk = stillSrc.get(ek);
       if (!pk || pk.stream !== e.stream) {
@@ -10329,8 +10366,17 @@
       const el = pk.el;
       if (!(el.videoWidth > 0) || el.readyState < 2) return null;
       const meta = e.meta, cols = Math.max(1, (meta.cols | 0) || meta.n);
-      const m = stillFresh('pk:' + pid, el);
-      return m ? stillDraw(m.s, el, MM.faceSrcRect(j, meta.n, cols, el.videoWidth, el.videoHeight), lv) : null;
+      return { el, stream: e.stream, rect: MM.faceSrcRect(j, meta.n, cols, el.videoWidth, el.videoHeight) };
+    }
+    function peerStill(pid, lv) {
+      pid = String(pid);
+      if (stillSrc.size > 256) stillSrc.clear();   // a bound: people who left keep no canvases (the next look starts over)
+      const p = __C.peers.get(pid), v = p && p.video;
+      if (videoIsPlaying(v)) { const m = stillFresh(pid, v); if (m) return stillDraw(m.s, v, { sx: 0, sy: 0, sw: v.videoWidth, sh: v.videoHeight }, lv); }
+      const c = packCell(pid);
+      if (!c) return null;
+      const m = stillFresh('pk:' + pid, c.el);
+      return m ? stillDraw(m.s, c.el, c.rect, lv) : null;
     }
     // THE ORDER DOOR (LAYERDONE, decision D1): the core's commands to this plane that have no named call, by verb. The
     // verbs are one frozen table (orders), pinned in gifos thin-page.json routes.orders: a new verb is a reviewed change,
@@ -10571,7 +10617,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 711, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintFaders":0,"timingRow":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 713, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintFaders":0,"timingRow":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
