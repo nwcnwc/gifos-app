@@ -108,8 +108,7 @@ const MEDIA_ACTS = new Set([
   'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'releaseAudio', 'repaintRedun', 'retireMixTracks', 'rowEdge',
   'schedClaim', 'schedReconcile', 'startScreenShare', 'startWhisper', 'stgCarry', 'stgFoNote', 'stopBlurPipe',
   'stopScreenShare', 'stopSpeech', 'stopWhisper', 'swapPicNote', 'syncAvatarFeed', 'syncSpeech', 'unbindClaim',
-  'warnRecorderNewApp', 'withScrPipe', 'wkQuietBind', 'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync',
-  'xvSync',
+  'withScrPipe', 'wkQuietBind', 'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
 ]);
 // MEDIA-ACTS:END
 

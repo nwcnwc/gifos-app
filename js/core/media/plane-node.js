@@ -1628,7 +1628,7 @@
       v.camChooserOpenForTest = () => false;
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRestart: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
