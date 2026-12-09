@@ -11,7 +11,7 @@
  *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
- *   - so is the camera button (camBtn: the plane's camera choice; the core steps the person onto the Stage at the pick);
+ *   - so is the camera button (camBtn: the kit's camera choice, act.cam; the core steps the person onto the Stage at the pick);
  *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
  *   - the app pane is the app runtime's (GifOS.runtime on #appmount) with its bar: name, Invite, Save, Help, Steal,
@@ -176,11 +176,12 @@
       flt.aim();
     }
     fn('paintStage', paintStage);
-    // the plane's camera choice: each pick is the person's own. With the camera off, the core first steps the person onto
+    // the camera choice (viewKit.camControls): each pick is the person's own. With the camera off, the core first steps the person onto
     // the Stage (act.stageCam) or says why not, and the camera stays off.
     // the Mic button and its device chooser: a tap is act.mic (the core's gates, the plane's capture), a press-and-hold the chooser
     K.micControls(C, micBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
-    K.camChooser(M, $('camchooser'), {
+    var camCtl = K.camControls(C, camBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
+    K.camChooser(camCtl, $('camchooser'), {
       keep: '#camchooser, #acam', after: paintStage,
       pick: function () { return !me().camOff || C.act.stageCam(); },
     });
@@ -728,7 +729,7 @@
     });
     fn('newCanvas', function () { return document.createElement('canvas'); });
     fn('chatPanelOpen', function () { return false; });
-    // the media plane's popovers (its microphone chooser) open above the control they belong to
+    // the view kit's popovers (the microphone and camera choosers) open above the control they belong to
     fn('placeDockPopover', function (el, anchor) {
       if (!el || !anchor || !el.getClientRects().length) return null;
       var a = anchor.getBoundingClientRect(), pad = 8, w = el.offsetWidth, h = el.offsetHeight;
