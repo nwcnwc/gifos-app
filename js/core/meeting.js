@@ -518,7 +518,7 @@
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName() })),
-      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack })),
+      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack })),
       room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
@@ -5628,13 +5628,31 @@
       // A CAMERA ROW: that camera in place of the current one, on with the blur already chosen. True when it switched.
       camDeviceAct = (id) => {
         if (typeof forcedCamOff === 'function' && forcedCamOff('me')) { sayState('videoOffByHost'); return; }
+        camWant.deviceId = String(id || '');
         return (0, /*()*/__M.order)('camDevice', id);
+      },
+      // THE PERSON'S CAMERA REQUEST (model.me.camWanted()): the facing and the camera row they asked for. The media plane
+      // holds what the hardware actually gave (model.media.cam(): facing, deviceId); a pick or a flip that would not open
+      // leaves the two apart. Every join starts on the front camera with no row picked, as the plane does.
+      camWant = { facing: 'user', deviceId: '' },
+      camWanted = () => ({ facing: camWant.facing, deviceId: camWant.deviceId }),
+      // A CAMERA CAME OR WENT (the plane's 'cam' report with change): a request the plane could not give is asked again.
+      // Only for a camera that is on now: a device change never turns a camera on (camera safety).
+      camWantRetry = (m) => {
+        if (myStatus.camOff || !localStream || !localStream.getVideoTracks().some((t) => t.readyState === 'live')) return;
+        if (BROADCAST && !bcMayPublishAv()) return;
+        if (typeof forcedCamOff === 'function' && forcedCamOff('me')) return;
+        if (camWant.deviceId) { if (m.deviceId !== camWant.deviceId && (m.cams || []).some((c) => c.id === camWant.deviceId)) (0, /*()*/__M.order)('camDevice', camWant.deviceId); }
+        else if (m.phone && m.facing && m.facing !== camWant.facing) (0, /*()*/__M.order)('flip', camWant.facing);
       },
       // FLIP front/back (mobile convention): only with a camera open, and never for a broadcast seat that may not show one.
       flipCameraAct = () => {
         if (BROADCAST && !bcMayPublishAv()) return;
         if (!localStream) return;
-        return (0, /*()*/__M.order)('flip');
+        const now = (planMeasures.cam && planMeasures.cam.facing) || camWant.facing;   // the other side from the one showing
+        camWant.facing = now === 'user' ? 'environment' : 'user';
+        camWant.deviceId = '';
+        return (0, /*()*/__M.order)('flip', camWant.facing);
       },
       // A FROZEN TAB'S RESUME (the view saw the clock jump with people in the room): the media plane's reload into the meeting.
       resumeReloadAct = () => (0, /*()*/__M.resumeReload)(),
@@ -8815,7 +8833,8 @@
     // 'rung': the camera rung adapt() last applied.
     // 'rec': the recorder's state (the plane's recSay; the core reads it through recNow). 'recdone': a finished recording.
     // 'rb': the rebroadcast's film (rbNow), 'rbt': its clock { t, dur, paused }.
-    // 'cam': the camera chooser's rows ({ phone, cams, cur }); 'camBack': the camera comeback mark (true, 'fail' or false);
+    // 'cam': the camera chooser's rows and the camera the plane holds ({ phone, cams, cur, facing, deviceId }; change: a
+    // device came or went, so the person's request is tried again); 'camBack': the camera comeback mark (true, 'fail' or false);
     // 'sing': the plane reacted to a song starting or ending (the view repaints the Song pill); 'voice': { ended: 'bot' }.
     // 'caps': what the browser can do for captions (ccCap); 'ccGone': the Whisper app is gone, so its choice goes too.
     // 'cc': the caption state the view paints ({ wsp, run, note, err, installing, app }), at each change and each watchdog
@@ -8839,6 +8858,7 @@
         powNow = MP.level({ mobile: IS_MOBILE, battery: battNow, losing: !!m.losing, parked: idleNow });
         powDials = MP.dials(powNow.level);
       } else if (kind === 'rung') lastQ = m;
+      else if (kind === 'cam' && m && m.change) camWantRetry(m);
       else if (kind === 'ccGone') lsSet(CC_ENGINE_KEY, '');
       else if (kind === 'starved') ccPrefSet({ engine: 'browser', say: 'Whisper was slowing this device and the call down — browser captions are on. Settings → Captions to try it again.' });   // the plane's watchdog: Whisper starves the call, so the core leaves it
       else if (kind === 'final' && m) { if (m.drop) trDrops++; if (m.mine) myVoiceSinceFinal = false; }   // a browser engine's final line: dropped (muted, no speaker, an echo) or mine   // the Whisper app is gone: the choice goes with it (the plane hands captions to the browser)

@@ -1436,7 +1436,14 @@
     // THE CAMERA PICKER's state: this device's cameras (one row each) and the
     // person's pick ('' = the facing choice above decides). A pick asks for
     // that camera exactly; the flip button goes back to facing.
-    let camInputs = [], camDeviceId = '';
+    let camInputs = [], camDeviceId = '',
+      // noteCams: this device's cameras from a device list (camInputs, camPhone); a picked camera that is gone is
+      // forgotten here (the core keeps the person's request and asks again when it comes back).
+      noteCams = (list) => {
+        camInputs = devRowsOf(list, 'videoinput');
+        camPhone = camsHaveFacing(list);
+        if (camDeviceId && (camPhone || !camInputs.some((m) => m.id === camDeviceId))) camDeviceId = '';
+      };
     // A PHONE'S CAMERAS ARE FRONT AND BACK, NOT A LIST (0.9.26.21). A phone
     // lists every lens as its own camera (both Motos: 'camera 1, facing front',
     // 'camera 3, facing front', 'camera 2, facing back', 'camera 0, facing
@@ -1582,12 +1589,14 @@
           if (!(nv && blurPipe && blurPipe.track && blurPipe.track.readyState === 'live' && blurPipe.swapSource && blurPipe.swapSource(nv))) stopBlurPipe();
           refreshOutbound(); // rebuild the (blurred or raw) sender AND the WYSIWYG self-view
           if (death) (0, /*()*/__C.planMeasured)('camBack', false);
+          camReport();
         }).catch(() => {
           if (flipFailed()) return;
           camGrabbing = false;
           if (death) (0, /*()*/__C.planMeasured)('camBack', 'fail');
           // A picked camera that would not open: back to the one that worked.
           if (picked) { camDeviceId = camPickPrev; (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCamPickFailed', 'That camera could not be opened. Your camera did not change.')); }
+          camReport();
         });
     }
 
@@ -1828,9 +1837,7 @@
         const routes = loud && ear ? [Object.assign({}, loud, { route: 'speaker', label: (0, /*()*/__C.uiText)('spkRouteLoud', 'Speaker') }),
           Object.assign({}, ear, { route: 'earpiece', label: (0, /*()*/__C.uiText)('spkRouteEar', 'Earpiece (hold to ear)') })] : [];
         if (micDeviceId && !micInputs.some((m) => m.id === micDeviceId) && !routes.some((m) => m.id === micDeviceId)) micDeviceId = '';
-        camInputs = devRowsOf(list, 'videoinput');
-        camPhone = camsHaveFacing(list);
-        if (camDeviceId && (camPhone || !camInputs.some((m) => m.id === camDeviceId))) camDeviceId = '';
+        noteCams(list);
         spkOutputs = devRowsOf(list, 'audiooutput');
         if (spkOutputs.length < 2 && routes.length) spkOutputs = routes;
         const sd = (list || []).find((d) => d && d.kind === 'audiooutput' && d.deviceId === 'default');
@@ -2152,6 +2159,10 @@
           // succeeds, so a failed grab is tried on the next change.
           if (audioDevKey !== null && key !== audioDevKey) setMicMode(__C.micMode, true);
           else audioDevKey = key;
+          // A camera came or went: the core tries the person's camera request again (planMeasured 'cam' with change).
+          const camKey = camInputs.map((m) => m.id).join();
+          noteCams(list);
+          if (camInputs.map((m) => m.id).join() !== camKey) camReport(true);
           kick();
         }, () => { setMicMode(__C.micMode, true); kick(); });
       }, 400); // devices settle in a burst — act once
@@ -9889,8 +9900,8 @@
       const camKey = camInputs.map((m) => m.id).join();
       if (typeof noteAudioDevices === 'function') noteAudioDevices().then(() => { if (camInputs.map((m) => m.id).join() !== camKey) camReport(); });
     }
-    function camReport() {
-      (0, /*()*/__C.planMeasured)('cam', { phone: camPhone, cams: camInputs.map((m) => ({ id: m.id, label: m.label })), cur: camIdOf(__C.localStream && __C.localStream.getVideoTracks()[0]) });
+    function camReport(change) {
+      (0, /*()*/__C.planMeasured)('cam', { phone: camPhone, cams: camInputs.map((m) => ({ id: m.id, label: m.label })), cur: camIdOf(__C.localStream && __C.localStream.getVideoTracks()[0]), facing: camFacing, deviceId: camDeviceId, change: !!change });
     }
     // THE CAMERA PICKER: with more than one camera, the camera pop-up lists
     // them under the blur choices. A pick opens that camera in place of the
@@ -9925,8 +9936,8 @@
     }
     // FLIP front/back (the core's order 'flip', act.flipCamera). regrabCamera does the whole swap: same MediaStream
     // identity, senders re-fed, blur pipe rebuilt; a picked camera gives way to the facing choice.
-    function flipCam() {
-      camFacing = camFacing === 'user' ? 'environment' : 'user';
+    function flipCam(facing) {
+      camFacing = facing === 'environment' ? 'environment' : 'user';   // the core's request (act.flipCamera)
       camDeviceId = '';
       regrabCamera('flip');
     }
@@ -10177,7 +10188,7 @@
       try { if (mixAc) { const c = mixAc; mixAc = null; c.close(); } } catch (e) {}
     }
     function orders() {
-      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), sink: (el, f) => sinkBind(el, f), recStop: () => recStop(), recRelease: (saved) => recRelease(saved), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say), whisperRetry: () => wspRetry(), mic: () => micTap(), late: (kind) => lateMedia(kind), micRows: () => micRows(), micPick: (id) => pickMic(id), speaker: (id) => pickSpeaker(id), cam: (on) => (on ? turnCameraOn() : turnCameraOff()), camRows: () => camRows(), camDevice: (id) => pickCamDevice(id), flip: () => flipCam(), stopCapture: () => stopCaptureTail(), audioClose: () => closeMixAc() };
+      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), sink: (el, f) => sinkBind(el, f), recStop: () => recStop(), recRelease: (saved) => recRelease(saved), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say), whisperRetry: () => wspRetry(), mic: () => micTap(), late: (kind) => lateMedia(kind), micRows: () => micRows(), micPick: (id) => pickMic(id), speaker: (id) => pickSpeaker(id), cam: (on) => (on ? turnCameraOn() : turnCameraOff()), camRows: () => camRows(), camDevice: (id) => pickCamDevice(id), flip: (facing) => flipCam(facing), stopCapture: () => stopCaptureTail(), audioClose: () => closeMixAc() };
     }
     // A SHARE SINK (act.sink(el, { role: 'share', id }) through the core's order): the element shows that screen's picture,
     // bound again only when the track changes, and wears the room's blur for its sharer as a tile does (receiver-side blur:
