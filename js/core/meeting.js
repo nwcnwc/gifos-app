@@ -9971,8 +9971,9 @@
             (0, /*()*/__M.playTileVideo)(p.video, p.stream);
           });
         }
-        // SOUND FIRST: the call's first inbound voice opens the gate for the page's big background downloads (lib bgq)
-        if (ev.track && ev.track.kind === 'audio' && __G.bgq) __G.bgq.track(ev.track);
+        // SOUND FIRST: the call's first inbound voice opens the gate for the page's big background downloads (lib bgq), and its pc
+        // is the call's own path the gate watches (round trip, concealment)
+        if (ev.track && ev.track.kind === 'audio' && __G.bgq) __G.bgq.track(ev.track, pc);
         if (!stream) return;
         (0, /*()*/__M.dropEndedRemoteTracks)(stream, ev.track);   // a copy that comes back lands in the stream it left: its old, ended track goes first
         p.incoming = p.incoming || [];
