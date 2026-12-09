@@ -27934,6 +27934,16 @@
         try { renderFromOcc(); } catch (e) {}
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
+      // DEBUG-L14: name a seat this seat's uplink ask tries first, as a decliner's referral does (L14.3). Rooms use it to pin
+      // which seat serves a stranded branch (the seat above its row, a Section-1 head or mate), so a shape that the door's
+      // greeter order picks only now and then is exercised every run. Answers the uplink held now.
+      l14Refer: (pid) => {
+        if (!DEBUG_ON) return { err: 'DEBUG=on not in URL' };
+        const r0 = meshNode && meshNode.raw, seat = typeof r0 === 'function' ? r0() : r0; if (!seat || !seat.l14Refer) return { err: 'no seat yet' };
+        const nv = pid ? meshNode.nidOf(String(pid)) : -1; if (nv < 0 || nv === seat.id) return { err: 'unknown peer' };
+        if (seat.l14Up < 0 && seat.l14Refer.indexOf(nv) < 0) seat.l14Refer.push(nv);
+        return { ok: true, up: seat.l14Up >= 0 ? String(meshNode.pidOf(seat.l14Up)).slice(0, 12) : null };
+      },
       embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
       hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey(), botSeat: hostBotKeep.orderSeat(), wakeAt: hostBotKeep.at(), hbc: myStatus.hbc || '' }),
       debugDump: () => {
