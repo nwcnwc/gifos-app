@@ -185,8 +185,21 @@
     function bindClaim(rk, claim) { if (claim) claim.el = null; }
     function unbindClaim(rk, claim) { if (claim) claim.el = null; }
     function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in).
-    function picRead(x) { return { w: 0, h: 0, frames: 0 }; }
+    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in), so w
+    // and h stay 0. A CLAIM'S FRAMES are the video packets its stream's live picture track has received: on this plane the
+    // picture that arrives is its packets, as the watchdog reads it. Without them a claim's frames never moved, so a slot
+    // whose copies carry a picture never failed back to its preferred copy while the one it played still lived: a mate
+    // stayed on its heir's copy after the heir's hold ended (a stopped mix) and a new head on a carried row product until
+    // the carrier stopped; each was a gap in the room's sound in place of a make-before-break swap.
+    function picRead(x) {
+      let frames = 0;
+      if (x && x.el !== undefined && x.stream && typeof x.stream.getVideoTracks === 'function') {
+        let t = null;
+        for (const v of x.stream.getVideoTracks() || []) if (v && v.readyState !== 'ended') t = v;
+        if (t) frames = rtpCount(t);
+      }
+      return { w: 0, h: 0, frames };
+    }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
     function rowEdge(why, keep) {
@@ -1186,12 +1199,15 @@
     }
     function stdOf(rk) { try { return C.mosStandby && typeof C.mosStandby.get === 'function' ? C.mosStandby.get(rk) : null; } catch (e) { return null; } }
     // The standby's packet count, so a dark swap can see that the other pipe moved. Same re-baseline as the browser.
+    function soundSlot(rk) { return rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || String(rk).indexOf('sdrow:') === 0; }
     function sampleStandby(rk, fb) {
       if (!(fb.dark || fb.wakeAt)) {
         if (fb.d0 !== -1 || fb.stdFdec !== -1) { fb.d0 = -1; fb.stdFdec = -1; fb.stdB = -1; }
         return;
       }
-      const s = pipeCount(stdOf(rk), rk.indexOf('stg:') === 0);
+      // The room's sound (a row view, its sound from above, a row product) and a stage copy are judged on their voice: a
+      // swap of a sound slot waits for the standby's sound packets, never only for its picture (make-before-break for the ear).
+      const s = pipeCount(stdOf(rk), rk.indexOf('stg:') === 0 || soundSlot(rk));
       if (s === -1 || !(s.d >= 0)) return;
       if (fb.d0 === -1 || s.d < fb.d0) { fb.d0 = s.d; fb.b0 = s.b; fb.stdAdvAt = 0; }
       if (fb.stdFdec >= 0 && s.d > fb.stdFdec) fb.stdAdvAt = Date.now();
