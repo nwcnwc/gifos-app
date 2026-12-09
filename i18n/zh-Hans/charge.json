@@ -97,5 +97,6 @@
   "charge.receiptView.period.monthly12": "12 次按月付款",
   "charge.receiptView.leftDays": "{d} 天 {h} 小时",
   "charge.receiptView.leftHours": "{h} 小时 {m} 分钟",
-  "charge.receiptView.leftMinutes": "{m} 分钟"
+  "charge.receiptView.leftMinutes": "{m} 分钟",
+  "charge.receiptView.paperNote": "此收据显示购买了什么。它不包含方案的密钥，因此不能用来加入会议。方案仍保留在拥有它的设备上。"
 }

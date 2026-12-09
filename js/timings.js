@@ -336,6 +336,7 @@
     RC_ARM_MS: 700,   // ms
     RC_ASK_MS: 60000,   // ms
     RC_FLUSH_MS: 20,   // ms
+    RC_IDLE_MS: 600000,   // ms
     RC_LINK_TICK_MS: 500,   // ms
     RC_PAIR_MS: 300000,   // ms
     RC_PRESS_MS: 500,   // ms

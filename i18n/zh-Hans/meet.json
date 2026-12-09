@@ -1454,5 +1454,11 @@
  "meet.licInUse": "你的套餐正在这个会议中使用。",
  "meet.licIdle": "你的套餐没有在这里使用。只有会议需要时才会使用。",
  "meet.licGuestFull": "这个会议已满。你的套餐可以让更多人进入。",
- "meet.licUseHere": "在这个会议中使用我的套餐"
+ "meet.licUseHere": "在这个会议中使用我的套餐",
+ "meet.giveFileWarn": "任何拿到此文件的人都能使用此方案。只发送给您要赠送的人。",
+ "meet.paperNoKey": "此文件显示了一个方案，但不包含其密钥，因此无法在这里使用。请从拥有该方案的设备复制方案。",
+ "meet.fileUnchecked": "暂时无法检查该文件（无法连接 GifOS）。未做任何更改，请重试。",
+ "meet.fileTampered": "该文件在 GifOS 签名后被改动过，因此未被使用。未做任何更改。",
+ "meet.subPaperGet": "下载方案收据",
+ "meet.subPaperSaved": "已保存。此收据显示您的方案。它不包含方案的密钥，因此任何人都无法用它加入会议。"
 }

@@ -1454,5 +1454,11 @@
   "meet.licInUse": "Tu plan se está usando en esta reunión.",
   "meet.licIdle": "Tu plan no se está usando aquí. Solo se usa cuando una reunión lo necesita.",
   "meet.licGuestFull": "Esta reunión está llena. Tu plan puede dejar entrar a más personas.",
-  "meet.licUseHere": "Usar mi plan en esta reunión"
+  "meet.licUseHere": "Usar mi plan en esta reunión",
+  "meet.giveFileWarn": "Cualquiera con este archivo puede usar este plan. Envíalo solo a la persona a la que se lo das.",
+  "meet.paperNoKey": "Este archivo muestra un plan pero no contiene su clave, así que no se puede usar aquí. Copia tu plan desde un dispositivo que lo tenga.",
+  "meet.fileUnchecked": "Ese archivo no se puede comprobar ahora (sin conexión con GifOS). No se cambió nada; inténtalo de nuevo.",
+  "meet.fileTampered": "Ese archivo se cambió después de que GifOS lo firmara, así que no se usó. No se cambió nada.",
+  "meet.subPaperGet": "Descargar el recibo del plan",
+  "meet.subPaperSaved": "Guardado. Este recibo muestra tu plan. No contiene la clave del plan, así que nadie puede usarlo para unirse a una reunión."
 }

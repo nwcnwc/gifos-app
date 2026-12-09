@@ -24,6 +24,9 @@
  * Record is written to this device's care audit log (record-remote) where care is on, and is offered only where this
  * device's care role may record and the room allows recording.
  *
+ * A locked room (the door asks its frame for the room password) is asked on the wall: a card per room, the password goes into
+ * that room's own seat, which keeps it on this device as any meeting does. The wall asks once per room.
+ *
  * The rooms: the hosted rooms this device holds (My Room's list) and the rooms added here by link. One link adds a
  * whole set (monitor#add=<link>|<link>…), so an organisation installs its wall in one step.
  *
@@ -139,7 +142,7 @@
         const was = last.get(k);
         cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
       }
-      f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere;
+      f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere; f.locked = !!s.locked;
     }
     // a camera that was here and is gone stays on the wall, offline
     for (const [k, p] of last) if (!cur.has(k)) cur.set(k, Object.assign({}, p, { here: false, thumbAt: p.thumbAt }));
@@ -164,16 +167,17 @@
     try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(title, { body, tag: 'mon-' + t.k }); } catch (e) {}
   }
   function unnotify(t) { const N = native(); if (N) N.request('monitor.clear', { tag: 'mon-' + t.k }).catch(() => {}); }
-  // A tile is named by its room (a place), never by a person: the camera's seat name only tells two cameras of one room apart.
+  // A tile is named as the camera names itself: a camera's seat name is the label it was set up with ("Bedroom"), what the
+  // meeting's own tile shows. A care camera's room name is random (made on the device), so it is never the name on the wall;
+  // it is the fallback only for a camera with no name.
   function labelOf(t) {
-    let n = 0; for (const x of last.values()) if (x.f === t.f) n++;
-    const room = t.f.r.label || t.f.r.room;
-    return n > 1 && t.name ? room + ' · ' + t.name : room;
+    const name = String(t.name || '').trim();
+    return name || t.f.r.label || t.f.r.room;
   }
   function raise(alerts, cur) {
     for (const a of alerts) {
       const t = cur.get(a.key); if (!t) continue;
-      log.push({ at: a.at, key: a.key, name: t.name, room: t.f.r.room, kind: a.kind, level: a.level, text: a.text });
+      log.push({ at: a.at, key: a.key, name: t.name, label: labelOf(t), room: t.f.r.room, kind: a.kind, level: a.level, text: a.text });
       if (log.length > 500) log.shift();
       if (a.level !== 'info') beep(a.level);
       if (a.level !== 'info') notify(a, t);
@@ -270,9 +274,49 @@
       if (t.here) drawThumb(el.querySelector('canvas'), t);
     }
     const n = cur.size, off = Array.from(cur.values()).filter((t) => !t.here).length;
-    doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') : (frames.size ? 'Waiting for cameras…' : 'No rooms yet: add one below.');
+    const ask = Array.from(frames.values()).filter((f) => f.locked).length;
+    const askWords = ask ? (ask === 1 ? '1 room needs its password' : ask + ' rooms need their password') : '';
+    doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (frames.size ? 'Waiting for cameras…' : 'No rooms yet: add one below.');
+    paintAsks();
     const ul = doc.getElementById('alerts');
-    ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.name) + ' <span class="quiet">' + esc(a.room) + ' · ' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
+    ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.label || a.name) + ' <span class="quiet">' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
+  }
+  // THE ROOM PASSWORD, ASKED HERE. A room's frame is hidden, so the door's "This room is locked" in it is asked on the wall:
+  // one card per locked room, until its password opens it. The password goes into that room's own seat as typed at the
+  // door, and that seat keeps it on this device exactly as a meeting does (the same store, expiry and forgetting rules), so
+  // the wall asks once. It is never shown, logged or kept by the wall itself.
+  const asks = new Map();   // room key -> card element
+  function askEl(f) {
+    let el = asks.get(f.k);
+    if (el) return el;
+    el = doc.createElement('article');
+    el.className = 'pwask'; el.dataset.room = f.k;
+    el.innerHTML = '<b>Room password needed</b><p class="quiet"></p>' +
+      '<form><input type="password" autocomplete="off" spellcheck="false" aria-label="Room password" data-mon="pw"><button type="submit" class="go" data-mon="pw-open">Open</button></form>' +
+      '<p class="err" role="alert" data-mon="pw-wrong" hidden>That password did not open the room. Check it on the camera and try again.</p>';
+    el.querySelector('.quiet').textContent = 'A camera you added (room ' + (f.r.label || f.r.room) + ') is locked. Type its room password once: this device keeps it, as a meeting does.';
+    el.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = el.querySelector('input'), pw = inp.value;
+      inp.value = '';
+      const api = f.api(); if (!api || typeof api.unlock !== 'function' || !pw.trim()) return;
+      const r = api.unlock(pw);
+      if (r && r.ok) { f.pwTry = 'sent'; f.pwOpened = false; el.querySelector('.err').hidden = true; }
+    });
+    doc.getElementById('pwasks').appendChild(el);
+    asks.set(f.k, el);
+    return el;
+  }
+  function paintAsks() {
+    for (const f of frames.values()) {
+      // a wrong password: the seat knocked with it (not locked for a moment) and the door asked again
+      if (f.pwTry === 'sent' && !f.locked) f.pwOpened = true;
+      if (f.pwTry === 'sent' && f.locked && f.pwOpened) f.pwTry = 'wrong';
+      if (!f.locked && !asks.has(f.k)) continue;
+      const el = askEl(f);
+      el.hidden = !f.locked;
+      el.querySelector('.err').hidden = f.pwTry !== 'wrong';
+    }
   }
   function act(what, key) {
     const t = last.get(key); if (!t) return;
@@ -314,7 +358,7 @@
     api.listen(true);
     t.f.el.classList.add('full'); doc.body.classList.add('full-on');
     doc.getElementById('full-bar').hidden = false;
-    doc.getElementById('full-name').textContent = (t.name || 'Camera') + ' · ' + t.f.r.room;
+    doc.getElementById('full-name').textContent = labelOf(t);
   }
   function closeFull() {
     if (!open) return;
@@ -323,7 +367,7 @@
     t.f.el.classList.remove('full'); doc.body.classList.remove('full-on');
     doc.getElementById('full-bar').hidden = true;
   }
-  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined })) };
+  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })) };
 
   function tick() {
     for (const r of rooms()) frameFor(r);

@@ -97,5 +97,6 @@
   "charge.receiptView.period.monthly12": "12 pagos mensuales",
   "charge.receiptView.leftDays": "{d} días {h} horas",
   "charge.receiptView.leftHours": "{h} horas {m} minutos",
-  "charge.receiptView.leftMinutes": "{m} minutos"
+  "charge.receiptView.leftMinutes": "{m} minutos",
+  "charge.receiptView.paperNote": "Este recibo muestra lo que se compró. No contiene la clave del plan, así que no sirve para unirse a una reunión. El plan sigue en el dispositivo que lo tiene."
 }
