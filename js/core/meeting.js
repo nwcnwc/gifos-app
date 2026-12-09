@@ -1524,11 +1524,15 @@
         __G.store.setName('Guest ' + (1000 + Math.floor(Math.random() * 9000)));
         return Promise.resolve(__G.store.identity());
       }
-      let seed = me0.name;
+      // A care staff device appears by the name its signed pass carries ("Ana"): the card shows that name, fixed (the
+      // pass may arrive a moment after the card: the view fills it in then).
+      const careName = (() => { try { return (__G.care && __G.care.myName && __G.care.myName()) || ''; } catch (e) { return ''; } })();
+      let seed = careName || me0.name;
       if (!seed) {
         seed = 'Guest ' + (1000 + Math.floor(Math.random() * 9000));
         __G.store.setName(seed);
       }
+      if (careName && me0.name !== careName) __G.store.setName(careName);
       (0, /*()*/__V.showAppearCard)(seed);
       // The knock does not wait on the card: the seeded or stored name goes
       // now, and Save or Clear re-announce the one chosen.
@@ -29386,6 +29390,9 @@
           },
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
           people: () => roomPeople().map((r) => Object.assign({ st: r.me ? myStatus : (statusOf.get(r.id) || null), here: !r.far }, r)),
+          // The door asks this seat for the room password (a watching frame shows no prompt of its own: the wall asks), and
+          // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
+          locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
           blurOf: (pid) => blurLevelFor(pid),
           log: (s) => { if (clog) clog(s); },
         };
