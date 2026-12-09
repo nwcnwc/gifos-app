@@ -436,7 +436,6 @@
       "stopAuxTx": { get: function () { return stopAuxTx; }, enumerable: true, configurable: true },
       "stopRoomApp": { get: function () { return stopRoomApp; }, enumerable: true, configurable: true },
       "subWant": { get: function () { return subWant; }, enumerable: true, configurable: true },
-      "subsMeetId": { get: function () { return subsMeetId; }, enumerable: true, configurable: true },
       "subsOn": { get: function () { return subsOn; }, enumerable: true, configurable: true },
       "swapPicHoldAt": { get: function () { return swapPicHoldAt; }, enumerable: true, configurable: true },
       "swapPicLast": { get: function () { return swapPicLast; }, enumerable: true, configurable: true },
@@ -521,7 +520,7 @@
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY })),
       me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn() })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
@@ -618,6 +617,7 @@
       shareIn: (stream) => rcShare(stream),
       chooseFork: (key) => chooseFork(key),
       readRoomLicense: () => readRoomLicense(),
+      useMyPlan: () => useMyPlan(),   // License: "Use my plan in this meeting" (THE TICKET IS THE USE: the person's choice)
       // THE MIC CONTROLS (viewKit.micControls): a Mic tap, a mic or speaker pick, the device chooser's rows, a call joined
       mic: () => micAct(),
       micPick: (id) => micPickAct(id),
@@ -1472,7 +1472,14 @@
     let capClosed = false, NO_MEDIA = false;
     let subsRefused = null;   // {limit, at, n, t, tick} while this page stands at a full door (subsFull): n its refused knocks so far, t the timer of its next knock (or of the knock under way), tick the mesh tick in ms; read by updateStatus, so declared up here
     let subsRightTk = null;   // {ticketJson, sig}: this browser's own meeting right for this meeting, as the meeting service reads it (subsRightRefresh); read by the joining connection's own parameters, so declared up here
-    let subsRightSaid = '';   // the right last shown to the service, so a renewal is shown once
+    let subsRightSaid = '',   // the right last shown to the service, so a renewal is shown once
+    // THE TICKET IS THE USE (LIC.use): licAble the rights this browser holds (GifOS.rights.all, read on enter and on every
+    // change), licTried the needs already asked (need key -> {at, why}: each need asks once), licStanding a credential used
+    // whenever its device is in a meeting (a care pass), licSay the notes already said, licEntry a knock that carries a
+    // ticket a full door needed (its note when seated), licJoinedN the relay sockets so far (a relay that forgot the
+    // room's ACL is a new need). Declared up here: the TURN step and the relay frames read them.
+      licAble = null, licReadP = null, licStanding = false, licEntry = false, licJoinedN = 0, licTried = new Map(), licSaid = new Set(),
+      useMyPlan = () => LIC.choose(), licenseModel = () => LIC.model();   // the view's two routes in (act.useMyPlan, model.room.license)
     const subsRightParam = () => (av && subsRightTk ? '&tk=' + encodeURIComponent(JSON.stringify(subsRightTk)) : '');   // hosted meetings only: an open meeting never has a people limit
     // The tracks the last releaseAllCapture() stopped, kept so the page can
     // still show that each one ended after localStream is dropped. A device
@@ -6884,7 +6891,7 @@
       return pc;
     }
     let directPath = 'pending'; // 'pending' | 'ok' | 'strict' | 'blocked' | 'unknown' — this network's verdict
-    let directPathRun = 0;
+    let directPathRun = 0, reprobeAt = 0, reprobeGap = 0, reprobeT = null;   // reprobe*: L8.54.14 (6), startDirectPathProbe
     // L4.1.1: a firewall that blocks UDP drops it silently, so 'blocked' at the probe's limit (REACH_PROBE_MS) IS the verdict every
     // law reads (the seat's kind, the blocked seeker's entry, the TURN client end); an answer that comes later corrects it (remeasure).
     let directMeasured = true;   // kept for the status line and the test API only: false while 'blocked' means no STUN word yet (was: the seat's NAT kind (L4.1) is measured, and a slow answer measures nothing)
@@ -6894,6 +6901,19 @@
     // instead of asking the network, so a page under test on a machine with
     // no outside reach is not read as a blocked office.
     function startDirectPathProbe() {
+      // L8.54.14 (6): a measured 'blocked' (gathering ended, or the late answer said so, with no reflexive candidate) is asked again on
+      // the re-dial clock, REDIAL_GAP doubling to REDIAL_MAX ticks, for RELAY_TTL from the first: a STUN answer lost to a short cut
+      // must not make the page a blocked office for its whole life (only the browser's online event re-ran the probe). Cost: STUN
+      // to the public servers only, about ten gathers per blocked page, then none. Any other verdict ends the round.
+      function reprobeBlocked() {
+        const G = typeof __G !== 'undefined' ? __G : null, K = G && G.meshConsts && G.meshConsts.consts, tk = meshNode ? meshNode.tickMs() : 0;
+        if (reprobeT) { clearTimeout(reprobeT); reprobeT = null; }
+        if (directPath !== 'blocked' || !K || !tk) { reprobeAt = 0; reprobeGap = 0; return; }
+        const now = Date.now(); if (!reprobeAt) reprobeAt = now;
+        if (now - reprobeAt > K.RELAY_TTL * tk) return;
+        reprobeGap = reprobeGap ? Math.min(reprobeGap * 2, K.REDIAL_MAX) : K.REDIAL_GAP;
+        reprobeT = setTimeout(() => { reprobeT = null; if (directPath === 'blocked' && meshNode) startDirectPathProbe(); }, reprobeGap * tk);
+      }
       const gen = ++directPathRun; directMeasured = true;
       const forced = (typeof DEBUG_ON !== 'undefined' && DEBUG_ON && window.__gifosDirectPath) ? String(window.__gifosDirectPath) : '';
       if (forced === 'ok' || forced === 'blocked' || forced === 'strict') { directPath = forced; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return Promise.resolve(forced); }
@@ -6901,13 +6921,13 @@
       return probeDirectPath(() => pcGathersWatch(new RTCPeerConnection({ iceServers: ICE_SERVERS })), REACH_PROBE_MS, (v) => {
         if (gen !== directPathRun) return;
         directMeasured = v !== null; if (v === null) return;
-        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure();
+        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked();
       }).then((v) => {
         if (gen !== directPathRun) return v; // a newer probe owns the verdict
-        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return v;
+        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked(); return v;   // a 'blocked' at the limit is re-checked even while this probe still gathers: the next one owns the verdict
       });
     }
-    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
+    try { window.addEventListener('online', () => { turnDirect.clear(); reprobeAt = 0; reprobeGap = 0; if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
     // reachCounts(peerList, isAway) → { live, dead } over the pairs the
     // meeting named for me: live = a working connection (direct, or carried
     // by a friend); dead = the tile chip's own verdict (no path for 15 s, not
@@ -9518,6 +9538,9 @@
     const turnSubFreshMs = () => (__G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 : 0);
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
+      // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
+      // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
+      const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
       __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
@@ -9564,6 +9587,7 @@
       pipeWatch();
       const every = __G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 / 2 : 0;   // half the ticket's renewal period
       if (every && Date.now() - turnSubAt > every) { turnSubAt = Date.now(); turnSubOut(); }
+      try { LIC.turnTick(); } catch (e) {}   // (b) a link of mine refused video: a need
     }
     // TURN.9 and TURN.13 read each link pc: its path state every tick (a dead server is a silent cut of the selected
     // pair: onPath moves the link onto its standby allocation), and its measured send capacity every lookMs while it
@@ -13693,6 +13717,8 @@
       if (capBusy || av || capOn() || EMBED) return;
       capBusy = true;
       try {
+        // (d) TAKING CHARGE IS A NEED: the plan that captures an open room is used here now (held while the capture lasts).
+        if (!(LIC.inNow() || {}).can || !LIC.inNow().can('captureOpenRoom')) await LIC.use('capture', { once: false, again: true });
         const o = await __G.rights.proofFor('captureOpenRoom', { room: subsMeetId(), peer: myId });
         if (!o) { setStatus(uiText('capNeedPlan', 'You can\'t take charge of this meeting')); return; }
         pwLog('capture-sent');
@@ -14292,7 +14318,7 @@
       if (unitsGate()) return;
       const relay = relayUrl();
       if (!relay) { setStatus(uiText('stNoConnectionServiceIsSet', 'No connection service is set up, so nobody can be invited in.')); return; }
-      try { subsJoin(); } catch (e) {}   // a subscription joins this meeting (no-op while subscriptions are off, or already joined)
+      try { LIC.enter(); } catch (e) {}   // THE TICKET IS THE USE: the meeting is registered with the Rights layer; nothing is presented and no service is called
       if (meshNode) { try { meshNode.stop(); } catch (e) {} meshNode = null; } joinEverSat = false;
       meshBootGen++;
       if (directPath === 'pending') startDirectPathProbe(); // this network's verdict, once per page (re-run when the network comes back)
@@ -14402,7 +14428,8 @@
           tier: () => { const E = __G.meshConsts.enums, hc = navigator.hardwareConcurrency | 0; return IS_MOBILE || (hc > 0 && hc <= 2) ? E.TIER_MOBILE : E.TIER_DESKTOP; },   // a 2-core desktop carries like a phone
           nat: () => { const E = __G.meshConsts.enums; return directPath === 'blocked' ? E.NAT_BLOCKED : directPath === 'strict' ? E.NAT_STRICT : E.NAT_OPEN; },
           probed: () => directPath === 'ok' || directPath === 'strict' || directPath === 'blocked',   // L8.54.4: my own network's verdict is in
-          noCand: () => pcGathers === false,   // L8.54.10: my probe connection finished gathering with no candidate: I meet nobody
+          noCand: () => pcGathers === false,
+          netTag: () => netTagNow,   // L8.54.14: a dial verdict is my network's; another network spends it   // L8.54.10: my probe connection finished gathering with no candidate: I meet nobody
           lgHealth: () => lgHealth(), lgCamOn: () => myStatus.camOff === false, lgWoke: () => lgWoken.size, lgStarve: () => lgStarvedNow(), lgDutyMute: () => owedMuteNow(), lgNoMake: () => dutyNoMakeNow(), lgLeave: () => lgLeave(),
         },
         // The seat's pcs (js/mesh/page/env.js calls these; it decides, the page carries out).
@@ -14417,7 +14444,7 @@
             if (why === 'lost' && !p.connected && !(p.dc && p.dc.readyState === 'open')) return;
             pcCloseNow(pid, p);
           },
-          state: (pid) => { const p = peers.get(pid); return p ? { pc: p.pc ? p.pc.connectionState : 'none', dc: p.dc ? p.dc.readyState : 'none', heardAt: p.lastRx || 0 } : null; },
+          state: (pid) => { const p = peers.get(pid); return p ? { pc: p.pc ? p.pc.connectionState : 'none', ice: p.pc ? p.pc.iceConnectionState : 'none', dc: p.dc ? p.dc.readyState : 'none', heardAt: p.lastRx || 0 } : null; },   // ice: L8.54.12 reads its verdict from it
         },
         relayBusy: (pid, body) => { relaySendSealed(pid, 'busy', Object.assign({ k: 'busy' }, body)); },
         trace: DEBUG_ON ? meshTraceSink : null,
@@ -14667,6 +14694,8 @@
         // (js/care-monitor.js); recording reads this word, the relay's from the host-proven socket, never a peer's.
         try { __G.monitorRoomNoRecord = !!(__G.sub && __G.sub.aclHas(roomAcl, 'standingCamera') && !__G.sub.aclHas(roomAcl, 'monitorRecord')); } catch (e) {}
         aclSaid = m.t === 'joined' ? m.acl : m; changed('license');   // the License window shows the relay's word (model.room.aclSaid)
+        if (m.t === 'joined') licJoinedN++;   // a new socket: an ACL the relay forgot is a new need for the room I host
+        try { LIC.hostTick(false); } catch (e) {}
         clearNoPwTick();
       }
       if (m.t === 'tvcnt' && __G.tvAir) { try { __G.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
@@ -14677,7 +14706,7 @@
       if (m.t === 'joined' && !av) capProveSig = '';   // every socket is proved afresh: a relay restart (a deploy) forgot the capture and its Stage flags
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
-      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.hostTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -24177,6 +24206,9 @@
     }
     async function subsPublishRoomPlan() {
       if (!subsOn() || !av || !amAdmin) return;
+      // (c) MY SWITCH NEEDS MY PLAN: the room's explicit check turned off by my hand is signed into the room's order with my
+      // plan's ticket, so turning it off is a need (held while the switch stays off: LIC.consumed).
+      if (xvOffMine && !(LIC.inNow() || {}).held) { if (!(await LIC.use('xblk', { once: false, again: true }))) return; }
       let o = null; try { o = await __G.rights.proofFor('room', { room: subsMeetId(), xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
       if (!o) return;
       const r = modTable['*'] = modTable['*'] || {};
@@ -24185,28 +24217,159 @@
     }
     if (DEBUG_ON) window.__subsPublishNow = () => subsPublishRoomPlan();   // DEBUG=on only: a test republishes the room's plan now
     if (DEBUG_ON) window.__turnSubsForTest = () => Array.from(turnSubs.entries()).map(([pid, s]) => ({ pid: String(pid), links: s.links, exp: s.exp, ticket: s.ticket }));   // DEBUG=on only: the vouches this page holds
-    // ONE MEETING AT A TIME: joining asks the payment service for this
-    // meeting's ticket (payment is checked then, once). Every renewal puts the
-    // admin's fresh ticket into the room; losing it (the subscription moved to
-    // a newer meeting) takes the room's plan back out.
-    function subsJoin() {
-      if (!subsOn() || NO_RIGHT) return;
-      __G.rights.enter(subsMeetId(), {
-        // The room's name as this person sees it and how many are in it: kept in this browser's memory of the meetings its
-        // plan powers, so a later "move your plan here?" can name this one (the payment service never learns names).
-        name: () => LINK.room.replace(/\s+/g, ' ').trim() || null,
-        people: () => { try { return headCount() || null; } catch (e) { return null; } },
-        onTicket: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} },   // a captor re-presents each renewed ticket   // a fresh ticket is a fresh TURN vouch: say it at the next step
-        onPass: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} },   // a pass bought, started, renewed or ended: the room's plan, the TURN vouch and a pass captor's ticket now
-        onLost: (why, said) => {
-          xvPermitRefresh();   // the explicit-content switches follow the rights this device holds now
-          if (said) setStatus(said);   // the Rights layer's own words for the right that moved
-          const r = modTable['*'];
-          if (amAdmin && !!av && r && r.sublic && r.sublic.on !== false) { r.sublic = { on: false, at: Date.now(), by: myName(), byId: myId }; hostFlood(); }
-        },
-      });
-    }
-    setInterval(() => { try { if (subsOn() && !!av) subsRoomTier(); } catch (e) {} try { capCheck(); (0, /*()*/__V.capPaint)(); } catch (e) {} }, 2000);   // the room's plan, and an open room's capture (capCheck)
+    const LIC = {
+      // THE TICKET IS THE USE (Nathan 2026-12-08). A plan or pass is in use in a meeting exactly while that meeting holds a
+      // current ticket from it. Entering a meeting presents no right and calls no service (LIC.enter registers the meeting
+      // with the Rights layer, nothing more). A ticket is asked for only at a NEED, decided here in the core:
+      //   (a) this page's own knock refused at a full door (LIC.needEntry);
+      //   (b) a TURN link of mine refused video, or any in the meeting I host (LIC.turnTick);
+      //   (c) the meeting I host: its members reached the relay's limit (so no guest is refused first), the relay told me it
+      //       turned someone away, its Stage lacks the clear right my plan grants, or my own switch needs my plan (LIC.hostTick);
+      //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry);
+      // or at the person's CHOICE (act.useMyPlan: License, "Use my plan in this meeting"; the full screen's "Use my plan to
+      // get in"). A guest's plan is never used for the room by itself. A need the plan cannot meet here because every place
+      // is live elsewhere asks once, and never a viewer or a page with no screen. A ticket is renewed only while something
+      // here consumes it (LIC.consumed); a room's size and an entry are consumed at once (once: the place is not held).
+      enter() {
+        if (!subsOn() || NO_RIGHT) return;
+        if (DEBUG_ON) window.__licenseForTest = () => LIC.test();   // DEBUG=on only: the license-use state
+        __G.rights.enter(subsMeetId(), {
+          // The room's name as this person sees it and how many are in it: kept in this browser's memory of the meetings its
+          // plan powers, so a later question can name this one (the payment service never learns names).
+          name: () => LINK.room.replace(/\s+/g, ' ').trim() || null,
+          people: () => { try { return headCount() || null; } catch (e) { return null; } },
+          onTicket: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} changed('license'); },   // a captor re-presents each renewed ticket   // a fresh ticket is a fresh TURN vouch: say it at the next step
+          onPass: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { (0, /*()*/__V.capPaint)(); } catch (e) {} changed('license'); },   // a pass bought, started, renewed or ended: the room's plan, the TURN vouch and a pass captor's ticket now
+          // Nothing consumed the ticket and it ran out: the plan is idle here again. The room keeps what it received; the
+          // needs it met may ask again when they come back.
+          onLapse: () => { subsRightTk = null; subsRightSaid = ''; for (const [k, t] of Array.from(licTried)) if (t.why === 'held') licTried.delete(k); xvPermitRefresh(); changed('license'); },
+          onLost: (why, said) => {
+            xvPermitRefresh();   // the explicit-content switches follow the rights this device holds now
+            subsRightTk = null; subsRightSaid = '';
+            if (said) setStatus(said, 8000);   // "Your plan is now in use in another meeting. Everyone here stays."
+            const r = modTable['*'];
+            if (amAdmin && !!av && r && r.sublic && r.sublic.on !== false) { r.sublic = { on: false, at: Date.now(), by: myName(), byId: myId }; hostFlood(); }
+            changed('license');
+          },
+          consumed: () => LIC.consumed(),
+        });
+        LIC.read();
+        if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => LIC.read()); }
+        if (__G.rights.standing) __G.rights.standing().then((on) => { licStanding = !!on; if (on) LIC.use('standing', { once: false, ask: false }); }, () => {});
+      },
+      // LIC.read(): what this browser holds now (its rights' line items), read from the Rights layer; no service is asked.
+      read() {
+        if (licReadP || !subsOn() || !__G.rights.all) return licReadP;
+        licReadP = __G.rights.all().then((r) => { licAble = r || null; }, () => {}).then(() => { licReadP = null; changed('license'); try { LIC.hostTick(false); } catch (e) {} });
+        return licReadP;
+      },
+      can: (w) => { const v = licAble && licAble.signed ? licAble[w] : undefined; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && !!licAble && licAble.signed && v === null); },
+      // A viewer (TV, Stage and embed viewers) or a page with no screen (a headless core, Meeting Bot, a listening session)
+      // is never asked a question about its plan.
+      viewer: () => { try { return bcRole() === 'viewer'; } catch (e) { return false; } },
+      mayAsk: () => !LIC.viewer() && !NO_RIGHT && __G.host.page !== false && params.get('mb') !== '1',
+      inNow: () => { try { return __G.rights.in ? __G.rights.in(subsMeetId()) : null; } catch (e) { return null; } },
+      // The meeting's video pool as the TURN plan reads it (js/meet-turn.js poolUse): which links lack a vouch, which are mine.
+      pool() {
+        if (!turnLinks || !__G.meetTurn || !__G.meetTurn.poolUse || !myId) return null;
+        try { return __G.meetTurn.poolUse(Array.from(turnFacts.values()), __G.meetTurn.subsPresent(turnSubs, Date.now(), meshKnows, turnSubFreshMs(), myId), myId); } catch (e) { return null; }
+      },
+      // Something here uses the ticket now, so it is renewed: a vouched video link whose vouch is mine (or the meeting's
+      // subroom budget read from my ticket), my capture of an open room, my switch that keeps the hosted room's explicit
+      // check off, the clear-without-password right of the room I host, a care pass.
+      consumed() {
+        const u = LIC.pool();
+        if (u && (u.mine > 0 || (u.budget && !!meshNode && meshNode.sub > 0))) return true;
+        if (capOn() && amAdmin) return true;
+        if (amAdmin && av && xvOffMine) return true;
+        if (amAdmin && av && !roomPw && LIC.can('clearWithoutPassword')) return true;
+        return licStanding;
+      },
+      // LIC.use(need, o) -> Promise<ticket|null>: the one action (GifOS.rights.use) for one need, asked once. o: {once, ask,
+      // force, again}. A need that could not reach the service tries again after SUBS_RETRY_MS (and says so once).
+      use(need, o) {
+        if (!subsOn() || NO_RIGHT || !__G.rights.use) return Promise.resolve(null);
+        o = o || {};
+        const t = licTried.get(need);
+        if (t && !o.again && (t.why !== 'unreachable' || Date.now() - t.at < __G.timings.SUBS_RETRY_MS)) return Promise.resolve(null);
+        licTried.set(need, { at: Date.now(), why: 'asking' });
+        return __G.rights.use(subsMeetId(), { once: !!o.once, ask: o.ask === undefined ? LIC.mayAsk() : !!o.ask, force: !!o.force }).then((r) => {
+          const why = (r && r.why) || 'none';
+          licTried.set(need, { at: Date.now(), why });
+          if (DEBUG_ON) { try { clog('license use ' + need + ': ' + why); } catch (e) {} }
+          if (why === 'unreachable') LIC.say('useUnreachable', 'Could not reach GifOS to use your plan. We keep trying.');
+          changed('license');
+          return r && r.ticket ? r.ticket : null;
+        }, () => { licTried.set(need, { at: Date.now(), why: 'unreachable' }); return null; });
+      },
+      say(key, en, vars) {
+        if (licSaid.has(key)) return;
+        licSaid.add(key);
+        let t = uiText(key, en);
+        for (const k of Object.keys(vars || {})) t = t.split('{' + k + '}').join(String(vars[k]));
+        setStatus(t, 8000);
+      },
+      // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
+      turnTick() {
+        if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
+        const m = LIC.inNow(); if (m && m.held && !m.once) return;
+        const u = LIC.pool(); if (!u) return;
+        if (!(u.myShort > 0 || (amAdmin && av && u.short > 0))) return;
+        LIC.use('video', { once: false }).then((tk) => { if (tk) { turnSubAt = 0; LIC.say('useVideo', 'Your plan now gets video through firewalls in this meeting, still end-to-end encrypted.'); } });
+      },
+      // (c) The meeting I host. Its size applies as soon as the members reach the relay's limit (the relay's own word,
+      // joined.acl / {t:'acl'}), before anyone is refused; the relay's turned-away word is the backstop. Its Stage gets the
+      // clear right my plan grants when the room has no password and the relay's ACL lacks it (a relay restart forgot it).
+      hostTick(turned) {
+        if (!subsOn() || NO_RIGHT || !(amAdmin && av) || !licAble || !licAble.signed) return;
+        const l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
+        const more = licAble.roomLimit === null || (Number.isInteger(licAble.roomLimit) && licAble.roomLimit > l);
+        let n = 0; try { n = headCount(); } catch (e) {}
+        if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
+        if (aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
+      },
+      // (a) My own knock was refused at a full door. A right here that the door lets in (admitAtFullDoor, or a people line
+      // above the room's) is used for this entry (once) and the page knocks again with it. force: the person tapped
+      // "Use my plan to get in" (their plan is live elsewhere: it gives way there).
+      needEntry(force) {
+        const r = subsRefused;
+        if (!r || r.using || !subsOn() || NO_RIGHT || !__G.rights.use) return;
+        if (r.used && r.used !== 'unreachable' && !force) return;
+        r.using = true;
+        Promise.resolve(licReadP || LIC.read()).then(() => {
+          const can = LIC.can('admitAtFullDoor') || (!!licAble && licAble.signed && (licAble.roomLimit === null || (Number.isInteger(r.limit) && licAble.roomLimit > r.limit)));
+          if (!can) return null;
+          return __G.rights.use(subsMeetId(), { once: true, ask: LIC.mayAsk() && !force, force: !!force });
+        }).then(async (res) => {
+          r.using = false;
+          if (subsRefused !== r || !res) return;
+          r.used = res.why || 'none';
+          if (DEBUG_ON) { try { clog('license use entry: ' + r.used); } catch (e) {} }
+          if (res.ticket) { licEntry = true; await subsRightRefresh(); subsKnockAgain(); return; }
+          if (r.used === 'unreachable') LIC.say('useUnreachable', 'Could not reach GifOS to use your plan. We keep trying.');
+          try { __G.rights.door.useOffer(r.used === 'full' || r.used === 'kept' || r.used === 'capped'); } catch (e) {}   // the person chooses: "Use my plan to get in"
+        }, () => { r.using = false; r.used = 'unreachable'; });
+      },
+      // THE PERSON'S CHOICE (act.useMyPlan): License, "Use my plan in this meeting". The same single action as a need, held
+      // (renewed only while consumed). A page with a screen asks when every place is live elsewhere.
+      choose() {
+        if (subsRefused) { LIC.needEntry(true); return Promise.resolve(null); }
+        return LIC.use('choice', { once: false, ask: LIC.mayAsk(), force: !LIC.mayAsk(), again: true }).then((tk) => { if (tk && amAdmin && av) subsRightRefresh(); return !!tk; });
+      },
+      // What the License window shows of this browser's plan here: {plan: holds a signed plan, held, idle, once, full: this
+      // hosted room is at the relay's limit, more: the plan lets in more than it}.
+      model() {
+        const m = LIC.inNow(), l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
+        let n = 0; try { n = headCount(); } catch (e) {}
+        return Object.freeze({ plan: !!(licAble && licAble.signed), held: !!(m && m.held), idle: !m || m.idle, once: !!(m && m.once), full: !!(l && n >= l), more: !!(licAble && licAble.signed && (licAble.roomLimit === null || licAble.roomLimit > l)), capture: LIC.can('captureOpenRoom') });
+      },
+      test: () => ({ able: licAble, in: LIC.inNow(), tried: Array.from(licTried, ([k, v]) => [k, v.why]), consumed: LIC.consumed(), pool: LIC.pool(), model: LIC.model() }),   // DEBUG=on only: the license-use state
+    };
+    setInterval(() => {
+      try { if (subsOn() && !!av) subsRoomTier(); } catch (e) {} try { capCheck(); (0, /*()*/__V.capPaint)(); } catch (e) {}
+      try { LIC.hostTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
+      try { if (licEntry && !subsRefused) { const ms = meshSeat(); if (ms && ms.state === 3) { licEntry = false; LIC.say('useEntry', 'This meeting was full. Your plan got you in.'); } } } catch (e) {}
+    }, 2000);   // the room's plan, an open room's capture (capCheck), the hosted room's size need, the entry note once seated
     // THE MEETING RIGHT THIS PAGE PRESENTS. The meeting service sizes a hosted
     // meeting from the permissions it has been shown, so this page shows it its
     // own right for this meeting: on the joining connection itself (so a
@@ -24216,9 +24379,9 @@
     // Read this browser's right for the meeting (asynchronous: a renewal may be
     // in flight) and show it. Called when a ticket or a pass arrives or renews.
     function subsRightRefresh() {
-      if (!subsOn() || !av) { subsRightTk = null; subsRightSaid = ''; return; }
-      let go; try { go = __G.rights.proofFor('relay', { room: subsMeetId() }); } catch (e) { return; }
-      go.then((tk) => {
+      if (!subsOn() || !av) { subsRightTk = null; subsRightSaid = ''; return Promise.resolve(); }
+      let go; try { go = __G.rights.proofFor('relay', { room: subsMeetId() }); } catch (e) { return Promise.resolve(); }
+      return go.then((tk) => {
         if (!tk || !tk.ticketJson || !tk.sig) return;
         subsRightTk = { ticketJson: tk.ticketJson, sig: tk.sig };
         const key = String(tk.sig);
@@ -24258,8 +24421,9 @@
       if (first) subsRefused = { limit, at: Date.now(), n: 0, t: 0, tick: meshNode ? meshNode.tickMs() : 0 };
       if (DEBUG_ON) { try { clog('subs turned away at a full door limit=' + limit + (first ? '' : ' again, knock ' + subsRefused.n)); } catch (e) {} }
       subsStandAside();
-      if (first) { leftScreenUp = leftScreenFull = true; try { if (!__G.rights.door.full({ limit, onRight: subsKnockAgain })) { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } __G.rights.can('admitAtFullDoor').then((ok) => { if (ok && subsRefused === r) { clearInterval(r.w); subsKnockAgain(); } }, () => {}); }; r.w = setInterval(tick, __G.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. The embed has no screen of its own: its view reads leftDialogUp and paints its message, and this watch (showFull's own right check) knocks again the moment a pass is held (the knock itself presents the right, startMesh)
+      if (first) { leftScreenUp = leftScreenFull = true; try { if (!__G.rights.door.full({ limit, onRight: () => LIC.needEntry(false), onUse: () => LIC.needEntry(true) })) { const r = subsRefused, tick = () => { if (subsRefused !== r) { clearInterval(r.w); return; } __G.rights.can('admitAtFullDoor').then((ok) => { if (ok && subsRefused === r && !r.used) LIC.needEntry(false); }, () => {}); }; r.w = setInterval(tick, __G.timings.SUBS_POLL_MS); tick(); } } catch (e) {} }   // the full screen is the "left" screen, marked full. A right here the door lets in is a NEED: LIC.needEntry uses it and knocks again with it; the embed (no screen of its own) watches the same way
       subsReknockArm();
+      if (!first) LIC.needEntry(false);   // refused again: a need that could not reach the service tries again
       try { updateStatus(); } catch (e) {}
     }
     function subsReknockClear() { const r = subsRefused; if (r) { clearTimeout(r.t); r.t = 0; } }
@@ -26303,7 +26467,7 @@
         };
         const agendaNow = () => { const g = CT && CT.ag; return g ? { n: g.items.length, items: g.items.map((it) => ({ title: String(it.t || it.text || ''), minutes: +(it.min || 0) || 0 })), cur: g.cur == null ? null : g.cur } : null; };
         // "Make me host" is offered to a $5+ subscriber in an open room nobody holds (view capPaint).
-        const canTake = () => !av && !capOn() && subsOn() && !!(M && M.in(subsMeetId()) && M.in(subsMeetId()).can('captureOpenRoom')) && !capBusy;
+        const canTake = () => !av && !capOn() && subsOn() && LIC.can('captureOpenRoom') && !capBusy;   // the plan here can take charge (taking it is the need: capTry)
         try {
           switch (op) {
             case 'agenda.get': return yes({ supported: true, agenda: agendaNow() });
@@ -29318,7 +29482,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2047, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rcSealed":0,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcGen":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsMeetId":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqPlan":1,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2047, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rcSealed":0,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcGen":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqPlan":1,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
