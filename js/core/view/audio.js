@@ -10,7 +10,7 @@
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
  *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
- *   - the mic button is a real element the media plane wires itself (micBtn: micTap), so mute is the plane's own;
+ *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
  *   - so is the camera button (camBtn: the plane's camera choice; the core steps the person onto the Stage at the pick);
  *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
@@ -113,7 +113,7 @@
     // every repaint the core asks of a people list or a control is this view's one people repaint
     H.paintsAll(['paintRoster', 'paintPeopleIfOpen', 'showWhoIfOpen', 'paintRaisedHands', 'paintAwayMark', 'paintTileChrome', 'renderHandq'], function () { paintWho(); });
 
-    // the mic: the plane wires micBtn's tap (micTap); the view paints what the core says
+    // the mic: viewKit.micControls wires micBtn (a tap is act.mic, a press-and-hold the chooser); the view paints what the core says
     fn('paintControls', function () {
       var muted = !!me().muted, locked = false;
       try { locked = !!C.amGloballyMuted(); } catch (e) {}
@@ -178,6 +178,8 @@
     fn('paintStage', paintStage);
     // the plane's camera choice: each pick is the person's own. With the camera off, the core first steps the person onto
     // the Stage (act.stageCam) or says why not, and the camera stays off.
+    // the Mic button and its device chooser: a tap is act.mic (the core's gates, the plane's capture), a press-and-hold the chooser
+    K.micControls(C, micBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
     K.camChooser(M, $('camchooser'), {
       keep: '#camchooser, #acam', after: paintStage,
       pick: function () { return !me().camOff || C.act.stageCam(); },
@@ -306,7 +308,7 @@
     $('callbanner-join').onclick = function () {
       C.act.surface({ callOn: true }); body.classList.add('call-on');
       $('callbanner').hidden = true;
-      M.lateMedia('mic');
+      C.act.late('mic');
     };
     fn('showAppMissing', function (title, text) {
       var el = $('appmissing');
@@ -394,12 +396,7 @@
       C.act.appLead();
     };
     // TALK: the app host's switch on its app ad (the core's), read by everyone here
-    function roomAudioOn() {
-      if (!body.classList.contains('app-room')) return false;
-      if (C.appMode === 'host') return !!(me().app && me().app.audio);
-      var w = C.findSharedApp();
-      return !!(w && w.audio);
-    }
+    function roomAudioOn() { return C.model.room.talkOn(); }   // the core's reading of the host's switch
     fn('roomAudioOn', roomAudioOn);
     function refreshAudioBtn() {
       var b = $('appaudio');

@@ -533,7 +533,7 @@
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY })),
       me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
@@ -543,7 +543,7 @@
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // the media plane's reports (planMeasured), as it sent them: subscribe with onChanged('media.<kind>')
-      media: Object.freeze(watched('media', { devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots') })),
+      media: Object.freeze(watched('media', { devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), mic: () => measured('mic') })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -615,6 +615,12 @@
       shareIn: (stream) => rcShare(stream),
       chooseFork: (key) => chooseFork(key),
       readRoomLicense: () => readRoomLicense(),
+      // THE MIC CONTROLS (viewKit.micControls): a Mic tap, a mic or speaker pick, the device chooser's rows, a call joined
+      mic: () => micAct(),
+      micPick: (id) => micPickAct(id),
+      speakerPick: (id) => speakerPickAct(id),
+      micChooser: (shut) => micChooserAct(shut),
+      late: (kind) => lateAct(kind),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -5505,6 +5511,41 @@
       // (null before the first). Declared here, before the plane's first report at load (the power facts).
       planMeasures = {},
       measured = (kind) => planMeasures[kind] || null,
+      // TALK in an app room: the app host's switch, `audio` on the host's app ad (myStatus.app; guests read it from the ad
+      // that won findSharedApp(), the host's word). On: everyone here controls their OWN mic. Off: every mic stays quiet
+      // and a guest cannot unmute. Not an app room: no Talk. The views read it as model.room.talkOn().
+      roomTalkOn = () => {
+        if (!appRoomOn) return false;
+        if (appMode === 'host') return !!(myStatus.app && myStatus.app.audio);
+        const w = findSharedApp();
+        return !!(w && w.audio);
+      },
+      // THE MIC CONTROLS (LAYERDONE family 5). The view's taps and picks come here (act.mic, act.micPick, act.speakerPick,
+      // act.micChooser, act.late; viewKit.micControls); the core says whether this seat may take its microphone now, and
+      // the media plane captures through its order door ('mic', 'micPick', 'speaker', 'micRows', 'late').
+      // ONE MIC TAP (the dock's Mic, the float's mic button, the OS mic toggle). Only a microphone is ever asked for.
+      micAct = () => {
+        if (capClosed) return;   // no meeting here now (left, or turned away): no device ask, no device words
+        if (typeof avWhy === 'function') avWhy('tap');
+        if (bcWatchingViewer()) return;
+        if (typeof outgoingHeld !== 'undefined' && outgoingHeld) return;
+        if (BC_SEAT && !bcMayPublishAv()) { enforceBroadcastSeat(); return; }
+        if (appRoomOn && !roomTalkOn()) { setStatus(uiText('stTalkIsOffOnlyThe', 'Talk is off \u2014 only the app host can turn it on.')); return; }
+        return (0, /*()*/__M.order)('mic');
+      },
+      // A pick in the chooser turns the mic on with that microphone; a room mute holds against it on a mic already open
+      // (a mic not open yet is opened as the quiet join and the room's word leave it).
+      micPickAct = (id) => {
+        const track = localStream && localStream.getAudioTracks()[0];
+        if (track && amGloballyMuted()) { sayState(modOf('me').mute && modOf('me').mute.wait ? 'micWaitRoom' : 'mutedByHost', { by: (modOf('me').mute || {}).by }); return; }
+        return (0, /*()*/__M.order)('micPick', id);
+      },
+      // A speaker pick moves every element that plays the meeting; the mic stays as it was.
+      speakerPickAct = (id) => (0, /*()*/__M.order)('speaker', id),
+      // The chooser's rows, measured now (model.media.mic()); shut: it is opening, so the camera chooser shuts first.
+      micChooserAct = (shut) => (0, /*()*/__M.order)('micRows', !!shut),
+      // A late ask (joining an app room's call): the media plane's late ask keeps its own gates (it answers its own retries too).
+      lateAct = (kind) => (0, /*()*/__M.order)('late', kind),
       // SCREEN SHOTS IN THE TRANSCRIPT, the rules (the media plane's sampler takes the pictures, js/core/media/shots.js, and
       // reports them: model.media.shots()). Nothing is sent: each device that keeps a transcript takes its own.
       //   keep  a transcript is kept (Transcript: Off keeps no lines, takes nothing and forgets every picture);
