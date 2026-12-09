@@ -899,6 +899,9 @@
         setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
         paintStage(); paintAppbarH();
         if (watchOn) setInterval(watchPaint, GifOS.timings.CAM_LOOK_MS);   // the Monitor's open camera, at the watch seat's own pace
+        // The recorder says what it does through the core (media.rec); the watching seat's REC mark follows at once, so the
+        // mark is on screen before the recorder checks for it (it refuses to record without it).
+        if (watchOn) C.onChanged('media.rec', function () { try { names.paintRoomTrust(); } catch (e) {} });
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };

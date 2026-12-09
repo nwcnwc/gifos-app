@@ -12,6 +12,8 @@
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
+ *   soundOff(M)             why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
+ *                           surface shows a way back for each (a sound-off state is never left for a refresh to fix).
  *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
  *                           leaveStage: the Stage view's full screen on every surface).
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
@@ -1204,5 +1206,17 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  GifOS.viewKit = { version: 1, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  // SOUND OFF, AND WHY (the plane's own state, read for drawing): 'muted' (this person's Mute, the broadcast viewer's
+  // serviceHeard), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
+  // holds back: an element the browser refused to start, or a stopped context under the ear; one tap fixes it), or ''.
+  function soundOff(M) {
+    try {
+      if (!M) return '';
+      if (!M.serviceHeard) return 'muted';
+      if (M.mix && !(Number(M.mix.stage) > 0)) return 'volume';
+      if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
+    } catch (e) {}
+    return '';
+  }
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

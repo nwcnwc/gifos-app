@@ -133,8 +133,15 @@
     // password or a missing right say no, and then the tap only unmutes with the reason still shown). The viewer's own
     // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
     // hear() comes first and synchronously: WebKit wants the gesture for the sound.
+    // Sound this viewer chose to hear but does not (the view kit's reading): the volume at 0, or held by the device.
+    function soundOffWhy() { return K.soundOff(M); }
+    function volZero() { return soundOffWhy() === 'volume'; }
+    function soundSilenced() { var w = soundOffWhy(); return w === 'volume' || w === 'held'; }
     function oneTap() {
+      // The tap is the gesture a phone needs: the media plane's own tap listener resumes a held context and replays a
+      // refused element inside it; the volume comes back to where it was before it went to 0 (or full).
       if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
+      if (volZero()) { var back = lastVol > 0 ? lastVol : 1; applyVol(back, true); var sl = $('emb-m-volume') && $('emb-m-volume').querySelector('input'); if (sl) sl.value = String(back); }
       var cst = { mode: '', tapped: false, offer: false };
       try { cst = C.clearNoPwState() || cst; } catch (e) {}
       if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
@@ -240,7 +247,11 @@
       var cw = st === 'off' ? '' : tr('watching', '{n} watching', { n: watchCount() });
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
       var heard = !!M.serviceHeard;
-      $('emb-play').hidden = heard || st === 'off';
+      // SOUND OFF HAS A WAY BACK: the one "Tap to unmute" overlay shows for every reason this viewer cannot hear a live Stage,
+      // not only the Mute choice: the volume at 0, or sound the device holds back (an element the browser refused, or an
+      // audio interruption that stopped the meeting's context). It stays until the sound is back; its tap fixes each.
+      var silent = !heard || soundSilenced();
+      $('emb-play').hidden = !silent || st === 'off';
       // The one overlay names both when its tap will do both; otherwise it says only what it does.
       var ps = $('emb-play').querySelector('span');
       var pw = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
@@ -677,10 +688,13 @@
     function applyVol(v, save) {   // the embed's own knob. Never write localStorage 'gifos_mix' (the meeting page's fader memory).
       v = Math.max(0, Math.min(1, Number(v)));
       if (!isFinite(v)) return;
+      if (v > 0) lastVol = v;
       try { M.mix.stage = v; } catch (e) {}
       try { M.applyBuses(); } catch (e) {}
       if (save) lsSet('gifos.embed.vol', String(v));
+      try { paint(); } catch (e) {}   // the volume at 0 is a sound-off state: the overlay shows at once
     }
+    var lastVol;   // (no initializer: applyVol may run before this line) the last level above 0, where the overlay's tap brings a volume at 0 back to
     function paintMuteRow() {
       var b = $('emb-m-mute');
       if (!b) return;
