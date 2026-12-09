@@ -21068,8 +21068,9 @@
       // uncut seat), so my send carries sound from its first beat and not only once my head's mix for that branch has come round
       // (that seat's product up to me, on to my head, its mix back: a seat that sends no product yet, a mate under a head that
       // never answered, waited for good with a live, silent stream). My mix for it is the room as I hear it: my head's room mix
-      // ('sdm') and my row's voices. Mix-minus holds: once that seat's own product has come up to me my head folds it into the
-      // room mix, so from then on I send my row's voices only, until my head's mix for it flows and carryIn forwards that.
+      // ('sdm') and my row's voices. Make-before-break: it stands until my head's mix for that seat flows and carryIn forwards
+      // that, also once the seat's own product has come up to me. For that short hand-over my head's room mix may already hold
+      // the seat's own branch (it hears itself back until the mix-minus lands); a cut room sound there is the worse fault.
       if (!head && beyondRow) {
         const ready = (0, /*()*/__M.mixReady)();
         const pipes = pipePeers();
@@ -21079,8 +21080,8 @@
           const pipe = pipes.indexOf(h) >= 0;
           const parts = [];
           if (!pipe) {
-            const dm = mosIn.get('sdm'), up = mosIn.get('subu:' + h);
-            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(up && up.stream) && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
+            const dm = mosIn.get('sdm');
+            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
           }
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
