@@ -796,6 +796,7 @@
   "meet.stCarryUp": "En la reunión a través del dispositivo de otra persona, porque este navegador no puede hacer llamadas por sí mismo.",
   "meet.stCarryLookingNoPath": "Entrando a través del dispositivo de otra persona, porque tu red bloquea las llamadas de este navegador…",
   "meet.stCarryUpNoPath": "En la reunión a través del dispositivo de otra persona, porque tu red bloquea las llamadas de este navegador.",
+  "meet.stLoadRest": "Cargando el resto de la página…",
   "meet.stLoadIncomplete": "Esta página no terminó de cargar, así que no puede unirse de forma segura. Recarga la página para intentarlo de nuevo.",
   "meet.setGroupDebug": "Depuración",
   "meet.setDbgOn": "Registro de depuración",
