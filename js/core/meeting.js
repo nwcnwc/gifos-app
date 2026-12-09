@@ -568,13 +568,14 @@
       sink: (el, facts) => sinkAdd(el, facts),
       share: (on, why) => shareAct(on, why),
       shareAgain: () => shareAgain(),
-      careCamera: (what) => careCamPress(what),
+      careCamera: (what, min) => careCamPress(what, min),   // min: the pause pick ('pause')
       alarmAnswer: (v) => alarmAnswer(v),
       unsink: (el) => sinkDrop(el),
       shots: (on) => shotsPick(on),
       cc: (p) => ccPrefSet(p),
       ccInstall: (quiet) => ccInstall(quiet),
       ccLook: () => ccLook(),
+      layoutDone: () => layoutCounted(),
       faceReact: (emoji) => sendFaceReact(emoji),
       appCopyPainted: (done) => appCopyPainted(done),
       away: (hidden) => setAway(hidden),
@@ -1842,7 +1843,7 @@
         };
       })(),
       // the care camera seat's standing line (model.care.line) and its person's buttons (act.careCamera)
-      careLine = () => careCam.line(), careCamPress = (what) => careCam.act(what),
+      careLine = () => careCam.line(), careCamPress = (what, min) => careCam.act(what, min),
       // GIFOS.TV ON AIR (js/meet-tvair.js): a room this device listed stays live on gifos.tv while its host is in it, on
       // every host (a page, or a host with no screen: a camera or TV channel). The Core hands what the notes are signed
       // and asked with; the policy file decides when (on air, keep-alive, off air) and talks to nothing for an unlisted room.
@@ -2017,7 +2018,8 @@
     // is the only answer: refreshAllTiles opens the memo and closes it in a
     // finally, and outside a pass every call derives afresh as before.
     let passMemo = null;
-    const reactStats = { passes: 0, scheduled: 0, tiles: 0, layouts: 0, chipWrites: 0, lastCons: null }; // repaint counters (reactStatsForTest)
+    const reactStats = { passes: 0, scheduled: 0, tiles: 0, layouts: 0, chipWrites: 0, lastCons: null }, // repaint counters (reactStatsForTest)
+      layoutCounted = () => { reactStats.layouts++; };   // the view says it laid out (act.layoutDone): the core keeps its own counter
     const REACT_COALESCE_MS = __G.timings.REACT_COALESCE_MS; // gossip repaints coalesce into one pass per window (scheduleRoomReact)
     let reactPending = false;
     const memoPass = (k, f) => { if (!passMemo) return f(); if (!(k in passMemo)) passMemo[k] = f(); return passMemo[k]; };
