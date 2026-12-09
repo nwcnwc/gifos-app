@@ -3347,6 +3347,18 @@ i18nStart(function(){});</script>`;
 so this icon opens the built-in Rooms page instead of running here.</p>
 <p>Open this GIF on your Home Screen at <code>${siteEnv().host}</code> to see your rooms.</p></div>`;
 
+  // Monitor and Bodycam: built-in pages for the same reason (live cameras; Bodycam mode is a setting of this device's own
+  // storage). Opened anywhere but the Home Screen, the GIF says so.
+  const sysFallback = (title, color, why, open) => `<!doctype html><meta charset="utf-8"><style>
+  body{font:15px system-ui;background:#0a0a0f;color:#e0e0f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}
+  .card{max-width:420px;padding:2rem;border:1px solid #2a2a3f;border-radius:1rem;background:#14141f}
+  h2{color:${color};margin-top:0} p{color:#9a9ab5;line-height:1.5} code{color:${color}}
+</style><div class="card"><h2>${title}</h2>
+<p>${why}</p>
+<p>Open this GIF on your Home Screen at <code>${siteEnv().host}</code> ${open}.</p></div>`;
+  const MONITOR_FALLBACK_HTML = sysFallback('Monitor', '#3ca0c8', 'This one is built into GifOS. Ordinary apps are never allowed near cameras, so this icon opens the built-in Monitor page instead of running here.', 'to watch your cameras');
+  const BODYCAM_FALLBACK_HTML = sysFallback('Bodycam', '#e0503c', 'This one is built into GifOS. Bodycam records on this device, where ordinary apps are never allowed, so this icon opens the built-in Bodycam page instead of running here.', 'to set up Bodycam');
+
   // Same idea for Broadcast: the Meet page wearing its broadcast skin — one
   // host live on the Stage, unlimited viewers, chat as the back-channel.
   const BROADCAST_FALLBACK_HTML = `<!doctype html><meta charset="utf-8"><style>
@@ -7312,6 +7324,26 @@ Tap this icon to open the built-in **Rooms** page: your personal room, the priva
 
 Your rooms and contacts stay on this device. Nothing is kept on a server.
 `,
+      monitor: `# Monitor
+
+Tap this icon to open the built-in **Monitor**: one screen for many cameras.
+
+- Each camera is an ordinary GifOS meeting. The Monitor joins the rooms this device may watch: the hosted rooms on this device, and rooms you add with a link.
+- Every camera shows a small still, whether it is online, whether it is recording, and when it last saw movement.
+- Alerts (a possible fall, no movement for a long time, a camera gone offline) sound and show a notice. Open a camera for its full video; Talk turns your microphone on in that room.
+
+Your list of rooms stays on this device.`,
+      bodycam: `# Bodycam
+
+Tap this icon to open **Bodycam**. It turns Bodycam mode on or off for this device, then opens a meeting as a bodycam.
+
+- **Worn**: this device records its own camera and microphone.
+- **Vehicle recorder**: this device records the whole meeting it is in.
+- While Bodycam mode is on, the camera is recorded all the time into a short buffer. When anyone in the meeting starts recording, this device keeps the **5 minutes before** and records until it is stopped. Everyone in the meeting sees when a device records.
+- **Shift audio** keeps the microphone for the number of days you pick (0 = off). **Location** is off unless you turn it on; then a recording notes where it started.
+- Rooms that do not allow recording are never recorded.
+
+Everything is kept on this device only. Nothing is uploaded.`,
       broadcast: `# Broadcast
 
 Tap this icon to open the built-in **Broadcast** page — you on stage, as many viewers as you like, and chat as the back channel.
@@ -7727,11 +7759,16 @@ The Store itself does not keep a shopping cart in this icon.
       files: withHelp('appstore', { 'manifest.json': manifest('appstore', 'App Store', [123, 92, 255], { system: 'store', widgets: [{ id: 'apps', name: 'Apps', sizes: ['medium', 'wide', 'small'] }] }),
                'index.html': themeHtml(STORE_FALLBACK_HTML, 'full') }),
     }];
-    // The Monitor launcher (monitor.html, a system page): only on a site whose profile names it.
-    if (home && home.indexOf('monitor') >= 0) loose.push({
+    // Monitor (monitor.html) and Bodycam (bodycam.html): system launchers on every Home Screen, beside Rooms, Meeting and
+    // Broadcast (desktop.js places them under Rooms). A site's profile that names its Home Screen apps still decides.
+    loose.push({
       name: 'Monitor.gif', appId: 'monitor', accent: [60, 160, 200],
-      files: { 'manifest.json': manifest('monitor', 'Monitor', [60, 160, 200], { system: 'monitor' }),
-               'index.html': themeHtml(ROOMS_FALLBACK_HTML.replace(/Rooms/g, 'Monitor'), 'full') },
+      files: withHelp('monitor', { 'manifest.json': manifest('monitor', 'Monitor', [60, 160, 200], { system: 'monitor' }),
+               'index.html': themeHtml(MONITOR_FALLBACK_HTML, 'full') }),
+    }, {
+      name: 'Bodycam.gif', appId: 'bodycam', accent: [224, 80, 60],
+      files: withHelp('bodycam', { 'manifest.json': manifest('bodycam', 'Bodycam', [224, 80, 60], { system: 'bodycam' }),
+               'index.html': themeHtml(BODYCAM_FALLBACK_HTML, 'full') }),
     });
     // Clock and Calendar: system apps whose widgets fill the looks of the Home Screen (js/home-view.js). They ride with
     // Calendar is assembled from js/calendar (the page inlines the library). A failed read skips Calendar and still seeds the rest.
