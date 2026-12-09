@@ -4182,8 +4182,9 @@
     // every other reason holds it.
     // ask: the caller is the held-video DIALOG, which waits while a host's proof is still being checked (a 'noadmin' now would be
     // told wrong a moment later). Tiles and levels never pass it, so no face is clear before the host is proven.
-    function blurHold(id, where, noXv, share, ask) {
-      if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
+    // shareView: the picture is the seat's SCREEN SHARE itself (faceLevel pic 'share'), so the check that holds it is the share's own (xvHeld).
+    function blurHold(id, where, noXv, share, ask, shareView) {
+      if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where, shareView); if (xh) return xh; }
       const m = modOf(id).blur;
       const order = (m && m.on) ? ((hasAdminRoom() && modTable['*'] && modTable['*'].blur === m) ? 'guests' : 'forall') : '';
       if (!roomPw) {
@@ -4303,7 +4304,7 @@
       if (!ids) { const m = mosIn.get('sdm') || mosIn.get('sd'); ids = m && m.meta && Array.isArray(m.meta.ids) ? m.meta.ids : null; }
       return (ids || []).map((x) => (x == null || x === '' ? null : String(x)));   // null: a cell nobody is named for
     }
-    function blurLevelFor(id, asIfCamOn, cameraOnly, where) {
+    function blurLevelFor(id, asIfCamOn, cameraOnly, where, shareView) {
       // STAGEBLUR: id 'stage' is the Stage's composite strip, ONE decision every surface (/meet, /cast, the embed) applies.
       // The strip is a received picture of every stager (a camera-off seat's avatar rides it as video), so it wears the
       // strictest level the room's rule gives anyone else on the Stage (the call the Stage views and face boxes make), at
@@ -4364,7 +4365,7 @@
       // No blur counts only when picked after the right came on.)
       // The room's part is blurHold (password, moderator block, admin here,
       // everyone ready); an admin room clears per tile, so its own consent too.
-      const hold = blurHold(id, where, false, share);
+      const hold = blurHold(id, where, false, share, false, shareView);
       // A trip is Max blur for everyone it reaches, my own outgoing picture included (it leaves fully blurred: no cut).
       if (hold === 'unsafe' || hold === 'checking' || hold === 'cantcheck') return 2;
       const clear = !hold && consents(st);
@@ -4652,9 +4653,11 @@
     function fsBlurClass(v, bl, share) { (0, /*()*/__M.facePaint)(v, { pic: 'given', bl: bl | 0, text: !!(bl && share && !modBlurOn(share)) }); }
     // ONEFACE: the one rule from who and what a face shows to its blur, { bl: 0|1|2, text }. A face asks here through the
     // media plane's facePaint (the one writer of a face's blur), so no surface carries its own copy of the rule.
-    // s = { id, where: 'row' | 'stage' | 'lobby', pic: 'cam' | 'face' | 'avatar' | 'strip' | 'made' | 'given', dark }. No subject, or a throw: Max.
+    // s = { id, where: 'row' | 'stage' | 'lobby', pic: 'cam' | 'share' | 'face' | 'avatar' | 'strip' | 'made' | 'given', dark }. No subject, or a throw: Max.
     //   row cam: the tile's own rule (blurLevelFor(id)); mine shows my pre-blurred pixels, so no CSS blur on top.
     //   row avatar: the camera rule as if the camera were on; a stager's avatar is Stage picture (the tap reaches it).
+    //   share: a screen share itself (the content pane, its sink, a screenshot's gate): the Stage rule, held by the SHARE's own check
+    //   (xvHeld shareView), never by the sharer's camera's.
     //   stage cam (a person's Stage view) / face (a co-presenter's box on a shared screen): the Stage rule, at least Min
     //   under a moderator's blur; a face held dark by a host shows nothing. A Stage view of a share keeps its text clear.
     //   lobby: my preview at my own pick (what I would send) while my camera would join on.
@@ -4672,12 +4675,12 @@
         if (s.pic === 'avatar') return { bl: blurLevelFor(id, true, false, !isMe && personOnStage(id) ? 'stage' : undefined) | 0, text: false };
         // my lobby preview shows what I would send: my own pick, while my camera would join on
         if (s.where === 'lobby') return { bl: joinAv && joinAv.cam ? blurLevel(myStatus.blur) | 0 : 0, text: false };
-        if (s.where === 'stage' && (s.pic === 'cam' || s.pic === 'face')) {
+        if (s.where === 'stage' && (s.pic === 'cam' || s.pic === 'face' || s.pic === 'share')) {
           if (isMe || id === myId) return { bl: 0, text: false };
           if (s.pic === 'face' && (forcedCamOff(id) || (typeof shareBlocked === 'function' && shareBlocked(id)))) return { bl: 0, text: false };
-          let bl = blurLevelFor(id, false, false, 'stage') | 0;
+          let bl = blurLevelFor(id, false, false, 'stage', s.pic === 'share') | 0;
           if (modBlurOn(id)) bl = Math.max(1, bl);
-          return { bl, text: !!(bl && s.pic === 'cam' && sharingScreen(id) && !modBlurOn(id) && !forcedCamOff(id) && !(typeof shareBlocked === 'function' && shareBlocked(id))) };
+          return { bl, text: !!(bl && s.pic !== 'face' && sharingScreen(id) && !modBlurOn(id) && !forcedCamOff(id) && !(typeof shareBlocked === 'function' && shareBlocked(id))) };
         }
         if (s.where === 'row' && s.pic === 'cam') {
           if (isMe) return { bl: 0, text: false };
@@ -5675,7 +5678,7 @@
         const out = [];
         for (const sid of screenSharers()) {
           const mine = sid === myId;
-          if (!mine && ((faceLevel({ id: sid, where: 'stage', pic: 'cam' }) || {}).bl | 0) !== 0) continue;
+          if (!mine && ((faceLevel({ id: sid, where: 'stage', pic: 'share' }) || {}).bl | 0) !== 0) continue;   // the share's own level, never its sharer's camera's
           out.push({ sid, mine, name: mine ? '' : displayName(sid) });
         }
         return out;
@@ -28991,7 +28994,11 @@
     //           picture I am shown that the incoming half would check is held at Max ('cantcheck'): tiles, Stage views, the
     //           Stage strip, a Stadium big enough per person to check (not xvSdBig). Not required: nothing is forced.
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
-    function xvHeld(id, where) {
+    function xvHeld(id, where, shareView) {
+      // THE SHARE'S OWN CHECK (shareView): a screen shared from the Row reaches me through the Stage feed, the picture my loop looks at as
+      // 'stage' (looked at while such a share could show clear); the sharer's camera is its tile (checked as id), another picture, so a
+      // hold on the camera never holds the share. The room's level (xvLv) stays the sharer's own.
+      const ck = shareView && id !== 'me' && id !== myId && where === 'stage' && shareOnlyStage(id) ? 'stage' : id;
       const me = id === 'me' || id === myId;
       // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
       // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
@@ -28999,15 +29006,15 @@
       // for good on a look that only ever sees the camera card.
       const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
-      const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
+      const trip = me ? xvTrip.has(own) : (xvTrip.has(ck) || (where === 'stage' && xvTrip.has('stage')));
       // XVBARS: a trip is 'unsafe' only when the very name it is held under is a real trip, not a first look still pending (soft).
       // A Stage view of a seat is held by the 'stage' picture's trip, and my own by 'me' / 'me:stg', so the soft mark is read
       // there: a pending first look on the Stage once read 'unsafe' on the seat's Stage view (the level is Max either way).
       const hard = (k) => xvTrip.has(k) && !xvSoft.has(k);
-      if (me ? hard(own) : (hard(id) || (where === 'stage' && hard('stage')))) return 'unsafe';
+      if (me ? hard(own) : (hard(ck) || (where === 'stage' && hard('stage')))) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
     function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }
