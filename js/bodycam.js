@@ -75,7 +75,9 @@
     var name = String($('bc-name').value || '').trim().slice(0, L.NAME_MAX);
     if (name) lsSet(NAME_KEY, name);
     lsSet(LINK_KEY, String($('bc-link').value).trim());
-    if (s.kind !== 'van') ssSet('gifos_join_av', JSON.stringify({ v: 1, cam: true, mic: false, blur: 0, at: Date.now() }));
+    // Camera on, microphone off. Start makes no blur choice: the meeting keeps its own default, and a clear picture is
+    // the person's own pick in the meeting, never implied by Start.
+    if (s.kind !== 'van') ssSet('gifos_join_av', JSON.stringify({ v: 1, cam: true, mic: false, at: Date.now() }));
     // The name was asked for here, and the person tapped Start: that is the meeting's "how you'll appear" choice, made.
     if (name) { ssSet('gifos_appear_ok', '1'); ssSet('gifos_appeared', '1'); }
     var to = L.pageFor(root.location.pathname, 'meet') + '#' + L.hash(f);
