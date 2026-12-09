@@ -45,8 +45,6 @@
  * handed to GifOS.careAudit when it is loaded (js/care-audit.js): append-only, hash-chained, signed, on this device.
  *
  * Logic only: no page element. js/core/view/care.js paints the lock and the staff line and feeds touches and hiding.
- *
- * Layer: Core (loaded with the subscription logic, js/core/files.json "apps").
  */
 (function (root) {
   'use strict';
