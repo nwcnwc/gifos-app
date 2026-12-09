@@ -1123,7 +1123,7 @@
       if (document.hidden) return false;
       try {
         let comp = false;
-        const strip = __C.model.media.sinks('strip')[0], stad = __C.model.media.sinks('stadium')[0];   // the areas the view declared (act.sink)
+        const strip = __C.model.media.sinks('strip', 'area')[0], stad = __C.model.media.sinks('stadium', 'area')[0];   // the areas the view declared (act.sink)
         if (strip) {
           for (const v of strip.querySelectorAll('video')) if (videoIsPlaying(v)) { comp = true; break; }
         }
@@ -2653,7 +2653,7 @@
       // Nothing to show: a tile already on screen lingers MOS_GRACE, so a
       // transient empty beat never flaps it; none is ever created empty.
       if (!sdEmptyAt) sdEmptyAt = Date.now();
-      const stad = __C.model.media.sinks('stadium')[0], shown = !!(stad && stad.querySelector('[data-row="sd"]'));
+      const stad = __C.model.media.sinks('stadium', 'area')[0], shown = !!(stad && stad.querySelector('[data-row="sd"]'));
       if (!shown || Date.now() - sdEmptyAt > MOS_GRACE) {
         (0, /*()*/__V.paintStadiumTile)(null);
         if (sdView) { sdView.stop(); sdView = null; }
@@ -5001,7 +5001,7 @@
         if (el && el.srcObject) out.push({ id: 'pk:' + pid, el });
       }
       if (inOn) {
-        const strip = __C.model.media.sinks('strip')[0], sv = strip && strip.querySelector('[data-row="sgs"] video');
+        const strip = __C.model.media.sinks('strip', 'area')[0], sv = strip && strip.querySelector('[data-row="sgs"] video');
         // The Stage feed also carries every screen shared from the Row, whose own hold this check is (the core's xvHeld for pic 'share'):
         // it is looked at while any such share could show clear here, even when another face on the strip keeps the strip blurred.
         let rowShare = false;
@@ -5078,7 +5078,7 @@
     function xvElHeld(el) { return xvCheck ? xvCheck.elHeld(el) : null; }
     function paintStageStrip(stream) {
       if (qaStageSt) stream = qaStageSt;
-      const area = __C.model.media.sinks('strip')[0];   // the Stage strip's area the view declared (act.sink role 'strip')
+      const area = __C.model.media.sinks('strip', 'area')[0];   // the Stage strip's area the view declared (act.sink role 'strip')
       if (!area) return;
       let el = area.querySelector('[data-row="sgs"]');
       // The Row drops whoever the Stage strip shows (and takes them back when
@@ -5405,7 +5405,7 @@
       // cell is the strip's own track, scaled and shifted inside the box. Video
       // only: their audio is already in the stage ear.
       const paintStageFaces = (faces) => {
-        const strip = __C.model.media.sinks('strip')[0], host = strip && strip.querySelector('[data-row="sgs"]');
+        const strip = __C.model.media.sinks('strip', 'area')[0], host = strip && strip.querySelector('[data-row="sgs"]');
         if (!host) return;
         // The per-person pack is showing these faces itself. An overlay here
         // would draw them a second time on the share.
@@ -6787,7 +6787,7 @@
       // feed tiles (the nested mosaics): stage strip is Stage; stadium tiles
       // are The stadium.
       const stageVol = heardStage();
-      const strip = __C.model.media.sinks('strip')[0], stad = __C.model.media.sinks('stadium')[0];
+      const strip = __C.model.media.sinks('strip', 'area')[0], stad = __C.model.media.sinks('stadium', 'area')[0];
       if (strip) for (const el of strip.querySelectorAll('.rowtile video')) { if (el.classList.contains('stageface')) continue; busVolume(el, stageVol); }
       if (stad) for (const el of stad.querySelectorAll('.rowtile')) {
         const v = el.querySelector('video'); if (!v) continue;
@@ -7375,7 +7375,7 @@
     // speaker inside a mix is later work (Nathan 2026-10-22 22:58).
     function wspFoldTracks() {
       const out = [], seen = new Set();
-      const stad = __C.model.media.sinks('stadium')[0];
+      const stad = __C.model.media.sinks('stadium', 'area')[0];
       if (!stad) return out;
       for (const v of stad.querySelectorAll('.rowtile video')) {
         const st = (v._aud && v._aud.srcObject) || v.srcObject;
@@ -10528,7 +10528,7 @@
           // shared display's own shape. So the aspect alone says which one the
           // viewer is looking at, and the width says at what cost.
           stagePaint: (() => {
-            const strip = __C.model.media.sinks('strip')[0], v = strip && strip.querySelector('[data-row="sgs"] video');
+            const strip = __C.model.media.sinks('strip', 'area')[0], v = strip && strip.querySelector('[data-row="sgs"] video');
             return v ? { w: v.videoWidth, h: v.videoHeight } : null;
           })(),
           // Every outbound video sender's lane, as adapt() last left it.
@@ -10623,8 +10623,8 @@
         prod: prodPack && prodPack.stats(), sd: sdView && sdView.stats(), room: roomPack && roomPack.stats(),
         rowFaces: dbgRowFaces.slice(), // which pid the packer drew at each of my row's seats (test observability, 2026-07-29 stale-seat dup)
         // w/h: the hidden source <video>'s own size; pack: the local composite's canvas; src: what the face cut used (chaos-1019: the two disagreed, 330 against 440)
-        tile: (() => { const stad = __C.model.media.sinks('stadium')[0], v = stad && stad.querySelector('[data-row="sd"] video'); const cl = window.__comfyLast; return v ? { live: v.videoWidth > 0, w: v.videoWidth, h: v.videoHeight, pack: (sdView && sdView.canvas) ? [sdView.canvas.width, sdView.canvas.height] : null, src: cl && cl.src ? cl.src : null } : null; })(),
-        strip: (() => { const strip = __C.model.media.sinks('strip')[0], v = strip && strip.querySelector('[data-row="sgs"] video'); return v ? { live: v.videoWidth > 0 } : null; })(), stagers: (0, /*()*/__C.stageIds)().length }; },
+        tile: (() => { const stad = __C.model.media.sinks('stadium', 'area')[0], v = stad && stad.querySelector('[data-row="sd"] video'); const cl = window.__comfyLast; return v ? { live: v.videoWidth > 0, w: v.videoWidth, h: v.videoHeight, pack: (sdView && sdView.canvas) ? [sdView.canvas.width, sdView.canvas.height] : null, src: cl && cl.src ? cl.src : null } : null; })(),
+        strip: (() => { const strip = __C.model.media.sinks('strip', 'area')[0], v = strip && strip.querySelector('[data-row="sgs"] video'); return v ? { live: v.videoWidth > 0 } : null; })(), stagers: (0, /*()*/__C.stageIds)().length }; },
       // read-only blur-pipe forensics (e2e-pipe-freeze): how often the canvas
       // that IS the outbound camera was painted, by which driver, at what cost
       blurPipeForTest: () => (blurPipe ? { painted: blurPipe.painted || 0, rvfcN: blurPipe.rvfcN || 0, metroN: blurPipe.metroN || 0,
@@ -10641,7 +10641,7 @@
         const vidInfo = (v) => v ? { sid: v.srcObject ? String(v.srcObject.id) : null,
           w: v.videoWidth, h: v.videoHeight, paused: v.paused, ready: v.readyState,
           frames: v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : -1 } : null;
-        const row = (role, k) => { const area = __C.model.media.sinks(role)[0]; return area ? area.querySelector('[data-row="' + k + '"] video') : null; };
+        const row = (role, k) => { const area = __C.model.media.sinks(role, 'area')[0]; return area ? area.querySelector('[data-row="' + k + '"] video') : null; };
         const c = (0, /*()*/__C.meshCoord)();
         return {
           t: Date.now(), coord: c ? (c.pc + '/' + c.r + '.' + c.i) : null, head: !!(c && c.i === 0), s1: !!(c && c.pc === 0),

@@ -521,15 +521,15 @@
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st) })),
-      roster: Object.freeze(watched('roster', { peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts })),
+      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts })),
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
-      // model.media.sinks(role): the elements the view declared media plays into under that role (act.sink), oldest first
+      // model.media.sinks(role, id): the elements the view declared media plays into under that role (and id, when given; act.sink), oldest first
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
-      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), sinks: (role) => sinksOf(role), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
+      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -5563,7 +5563,7 @@
       // id -> when the voice was last heard loud.
       voiceHeardAt = new Map(),
       sinks = new Map(), // role + ':' + id -> { el, facts }: the elements the view declared media plays into (act.sink / act.unsink)
-      sinksOf = (role) => Array.from(sinks.values()).filter((s) => s.facts.role === role).map((s) => s.el),   // model.media.sinks
+      sinksOf = (role, id) => Array.from(sinks.values()).filter((s) => s.facts.role === role && (id === undefined || s.facts.id === id)).map((s) => s.el),   // model.media.sinks
       // THE NOTIFY MECHANISM (LAYERDONE): the core says a topic changed; whoever paints it (the view) subscribed with
       // onChanged. Synchronous, in subscription order, so paint order is what a direct call gave; a throwing painter
       // never stops the next one. A painter that subscribes paints the present state at once. Topics so far:
@@ -29455,10 +29455,13 @@
     // drops it. The Stage views ('stageView'), the shared screens ('share': the media plane binds the share's picture
     // and its blur on each declaration and answers { from, live }; a drop unbinds it), and the areas the media plane's
     // composites play in ('strip': the Stage strip, 'stadium': the Stadium; id 'area'), which it reads as model.media.sinks.
+    // A sink that shows a face carries its subject (face: { id, where, pic }, kind as facePaint takes it): the media plane
+    // paints it at the one face rule's level on each declaration, and the answer is that level (faceLevel; ONEFACE).
     function sinkAdd(el, facts) {
       if (!el || !facts || !facts.role) return null;
       for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
       sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) });
+      if (facts.face !== undefined && facts.role !== 'float') { (0, /*()*/__M.facePaint)(el, facts.face, facts.kind); return faceLevel(facts.face).bl | 0; }   // a face sink: the plane paints it at the face rule's level
       if (facts.role !== 'share' && facts.role !== 'float') return null;   // the plane plays a share and paints a float
       const r = (0, /*()*/__M.order)('sink', el, facts);
       if (r && r.bound) ctNote('screen-src', { sid: String(facts.id).slice(0, 8), from: r.from });
