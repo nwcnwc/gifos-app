@@ -88,7 +88,7 @@
  "meet.setStageVid": "舞台视频",
  "meet.setCcEngine": "字幕引擎",
  "meet.setVideo": "视频画质",
- "meet.setVideoHelp": "<b>你自己的摄像头</b>采集并发送的画质。<b>自动</b>发送 360p，在舞台上时发送 720p（穿过防火墙的连接上更低）。<b>高</b>按每条连接允许的最佳画质发送。<b>省流量</b>处处只发送少量数据。",
+ "meet.setVideoHelp": "<b>你自己的摄像头</b>采集并发送的画质。<b>自动</b>在一对一通话中发送 720p，两三人时 480p，更大的会议中 360p，在舞台上时发送 720p（穿过防火墙的连接上更低）。<b>高</b>按每条连接允许的最佳画质发送。<b>省流量</b>处处只发送少量数据。",
  "meet.setAuto": "自动",
  "meet.setVqHigh": "高",
  "meet.setVqSaver": "省流量",

@@ -483,6 +483,9 @@
     VIEW_FPS: 30,   // count
     VOUCH_MS: 180000,   // ms
     VP8_PLI_GAP_MS: 500,   // ms
+    VQ_FEW_LINKS: 3,   // count
+    VQ_FEW_LINKS_H: 480,   // count
+    VQ_ONE_LINK_H: 720,   // count
     VQ_REC_H: 720,   // count
     VQ_ROW_H: 360,   // count
     VQ_SAVER_H: 240,   // count

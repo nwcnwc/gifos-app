@@ -711,7 +711,9 @@
     // The person's setting (this device only, gifos_vq): 'auto' (the default), 'high', 'saver'. It shapes only this
     // seat's own capture and uplink: never what any other seat sends or forwards, never what this seat receives.
     //   auto   capture at the row rung, and at VQ_STAGE_H only on the Stage (unblurred) or VQ_REC_H while recording; row =
-    //          the link-count rung cut by the power level, never above VQ_ROW_H; Stage VQ_STAGE_H cut by the power level
+    //          the link-count rung cut by the power level, never above what the receiver shows it at: one link (a 1:1, the
+    //          picture fills the other screen) VQ_ONE_LINK_H, up to VQ_FEW_LINKS links VQ_FEW_LINKS_H, more VQ_ROW_H;
+    //          Stage VQ_STAGE_H cut by the power level
     //   high   capture LADDER[0] always; row = the link-count rung (the best each link allows), Stage LADDER[0]; the power
     //          level does not cut it (the person's deliberate spend)
     //   saver  capture, row and Stage at most VQ_SAVER_H, cut further by the power level (frame rate follows the rung on
@@ -753,7 +755,8 @@
       if (mode === 'high') { row = rung(n); stage = LADDER[0]; capture = LADDER[0]; }
       else if (mode === 'saver') { row = rungDown(rungAt(T.VQ_SAVER_H), shift); stage = row; capture = row; }
       else {
-        row = rungMin(rungDown(rung(n), shift), rungAt(T.VQ_ROW_H));
+        const links = n - 1, showH = links <= 1 ? T.VQ_ONE_LINK_H : links <= T.VQ_FEW_LINKS ? T.VQ_FEW_LINKS_H : T.VQ_ROW_H;
+        row = rungMin(rungDown(rung(n), shift), rungAt(showH));
         stage = rungDown(rungAt(T.VQ_STAGE_H), shift);
         capture = stg && !blurred ? rungMax(row, stage) : row;
       }

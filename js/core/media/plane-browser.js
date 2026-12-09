@@ -1568,7 +1568,7 @@
     // canvas pipe center-crops to the device orientation (see paint()/
     // sentVideoTrack) — no camera reconfiguration, no device quirks, ever.
     function camVideoConstraints() {
-      // THE CAMERA OPENS AT THE CAPTURE RUNG (vqPlan): 360p in a meeting by default, 720p for the Stage, a
+      // THE CAMERA OPENS AT THE CAPTURE RUNG (vqPlan): 720p in a 1:1, 480p at two or three links, 360p beyond, 720p for the Stage, a
       // local recording or High. adapt() moves it later with applyConstraints on this one track, and reopens it larger
       // when that cannot reach (camReopen).
       // the clones of each camera track this page makes, kept by the track they came from (camReopen closes them with it)
