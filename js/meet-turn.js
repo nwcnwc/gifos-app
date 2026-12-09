@@ -665,6 +665,7 @@
       log('turn-link new ' + short(far) + ' ' + l + (opener ? ' opener' : ' target'));
       return L;
     }
+    let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walker's 'x' b 3 never leaves, as when its relay socket moves door
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
       // SUB.8.1: a direct standby that found no path within its direct verdict (my own verdict, or the far end's: b 2) was no
@@ -678,7 +679,7 @@
       try { if (L.paid) L.paid.stop(); } catch (e) {}
       if (L.web) { try { io.webClose(L.far); } catch (e) {} }
       links.delete(L.far);
-      if (!quiet) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : why === 'walked' ? { k: 'tv', q: 'x', l: L.l, b: 3 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      if (!quiet && !(why === 'walked' && dropWalkX)) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : why === 'walked' ? { k: 'tv', q: 'x', l: L.l, b: 3 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }   // (dropWalkX: DEBUG lever, the word lost on the way)
       if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
@@ -1976,6 +1977,7 @@
       go() { return walkGo(); },
       walk(n, p) { return walkMay(n, p); },
       walked() { return io.now() - walkedAt <= WALKED_MS; },
+      dropWalkXForTest(on) { dropWalkX = !!on; return dropWalkX; },   // DEBUG only (meeting.js gates it)
       // TURN.5.3: the probe of a cut (0 no answer yet or none, 1 a path, 2 answered and no path)
       cut(pid) { return cutProbe(pid, io.now()); },
       // SUB.2.5: the seat is about to found on silence, or the relay said the meeting lives behind other doors: is its ask

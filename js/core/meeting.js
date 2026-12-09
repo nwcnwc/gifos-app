@@ -27019,6 +27019,7 @@
       chatForTest: () => Array.from(chat.values()).map((m) => String(m.text || "")),
       stageAudioForTest: async () => { let b = 0; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || !v.stream) continue; const tr = v.stream.getAudioTracks(); const p = peers.get(v.via); if (!p || !p.pc) continue; for (const t of tr) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") b += x.packetsReceived || 0; }); } } return b; },
       turnState: () => turnDebug(), turnPathsForTest: () => turnPaths(),   // TURN links (js/meet-turn.js): state, and each pair's path and bytes
+      turnDropWalkXForTest: (on) => { if (!DEBUG_ON || !turnLinks || !turnLinks.dropWalkXForTest) return null; return turnLinks.dropWalkXForTest(on); },   // SUB.10.4: the walker's 'x' is lost on the way
       turnDirectNoteForTest: (pid) => { if (!DEBUG_ON || !pid) return null; turnDirect.set(String(pid), Date.now()); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} return true; },   // DEBUG=on only: a direct note this page never proved (a stale one), and its own network's word, so its pairs are tried first
       // DEBUG=on only (LEAVEGAP lever, L4.3.7): plants the STATE, not the path: a stamp of my row's head cell 40 ticks old made by
       // another seat than its holder (pipekill pk-n1 reached it by a take landing before the old holder's goodbye, then a row move;
