@@ -20124,8 +20124,13 @@
     function upVia() {
       const c = meshCoord(), sv = meshSeat(); if (!c || !sv || c.pc === 0) return null;
       const up = net.topo.up(c.i !== 0 && iActAsHead() ? { pc: c.pc, r: c.r, i: 0 } : c), upPid = up ? occPid(up) : null;
-      const l = sv.l14Up, q = l ? peers.get(l) : null;
-      return l && l !== upPid && sv.l14Cut && q && q.connected ? l : upPid;
+      const l = sv.l14Up, q = l ? peers.get(l) : null, lUp = !!(l && l !== upPid && q && q.connected);
+      // The room I play names the way: the seat whose copy of the room ('sdn') I hold, when it is one of the two. My product
+      // follows it in the same sweep, so the seat that mixes for me is always the seat that holds my sound.
+      const dn = mosIn.get('sdn'), src = dn && !dn.deadAt ? dn.via : null;
+      if (src && src === upPid) return upPid;
+      if (src && lUp && src === l) return l;
+      return lUp && sv.l14Cut ? l : upPid;
     }
     function sdnAnchorPid() { const c = meshCoord(); const src = c ? net.topo.up(c) : null; return src ? occPid(src) : null; }
     function anchorAnswers() { const sv = meshSeat(); return !!(sv && sv.anchorAnswers); }
@@ -21328,8 +21333,12 @@
       const nowU = Date.now();
       const c = meshCoord();
       const ckU = c ? c.pc + '/' + c.r + '.' + c.i : '-';
+      // ONE WAY UP: my product ('sub') has one receiver. When the way changes, the old send ends in the sweep the new one is
+      // listed (no grace): for as long as both stood, each receiver mixed me into the room the other sent back to me.
+      let subWanted = false; for (const wk of wanted) if (String(wk).indexOf('sub>') === 0) { subWanted = true; break; }
       for (const [jk, job] of [...mosJobs]) {
         if (wanted.has(jk)) { job.unwantedAt = 0; job.wantCk = ckU; continue; }
+        if (subWanted && job.key === 'sub') { unshipJob(jk, true); continue; }
         if (!peers.has(job.to) || stgEnded(job.key) || doorBarred(job.to)) { unshipJob(jk, true); if (stgEnded(job.key)) (0, /*()*/__M.dropContainer)(jk); continue; } // a copy of an ended stage has no flicker to wait out: the beat already waited
         if (job.wantCk && job.wantCk !== ckU && job.key.indexOf('stg:') !== 0 && job.key !== 'sgs') { unshipJob(jk, true); continue; }
         if (!job.unwantedAt) job.unwantedAt = nowU;
