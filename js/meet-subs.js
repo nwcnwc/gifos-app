@@ -1507,7 +1507,7 @@
         m.subId = paidLic ? paidLic.subId : c.subId;
         if (m.subId) {
           m.tag = await SUB.meetingTag(room);
-          const j = await post('/gifos/sub/join', await signed('join:' + m.tag, { meeting: m.tag, ifFree: true, once }, m.subId));
+          const j = await post('/gifos/sub/join', await withDevice(await signed('join:' + m.tag, { meeting: m.tag, ifFree: true, once }, m.subId), 'join:' + m.tag, m.subId));
           if (meet !== m) return { ticket: null, why: 'none' };
           if (j.active) {
             take(j, once);
@@ -1542,7 +1542,7 @@
         const pt = await passJoin(room, { once, drop: pick.meeting });
         return pt ? { ticket: pt, why: 'held' } : { ticket: null, why: pmeet && pmeet.moved === 'capped' ? 'capped' : 'full' };
       }
-      const j2 = await post('/gifos/sub/join', await signed('join:' + m.tag, { meeting: m.tag, drop: pick.meeting, once }, m.subId));
+      const j2 = await post('/gifos/sub/join', await withDevice(await signed('join:' + m.tag, { meeting: m.tag, drop: pick.meeting, once }, m.subId), 'join:' + m.tag, m.subId));
       if (meet !== m) return { ticket: null, why: 'none' };
       if (j2.active) { take(j2, once); return { ticket: m.ticket, why: 'held' }; }
       m.moved = j2.capped ? 'capped' : 'full';
@@ -1580,6 +1580,36 @@
   let pmeet = null;
   function passStop() { if (pmeet && pmeet.timer) { clearTimeout(pmeet.timer); pmeet.timer = null; } }
   function passSchedule(m, ms) { if (m.timer) clearTimeout(m.timer); m.timer = setTimeout(() => passRenewNow(m), ms); }
+  // THE DEVICE'S OWN KEY (CARETICKET2, 2026-12-09): one sealed (non-extractable) Ed25519 key per browser, kept in
+  // IndexedDB as a CryptoKey, so its private half can never be read or carried away in a plan or pass file. A join
+  // carries its public half (dev) and a signature over SUB.devMessage(the join's action, record id, time) (devSig). The
+  // pay Worker keeps dev on the place, and a later join that takes over only this browser's own places is the device
+  // moving room to room: it costs the eviction budget nothing (another device taking a place still spends it). Used by
+  // joins only, made at the first join; with no IndexedDB or no WebCrypto Ed25519 a join simply carries no dev.
+  let devKeyP = null;
+  function deviceKey() {
+    if (!devKeyP) devKeyP = (async () => {
+      const IDB = root.indexedDB;
+      if (!IDB || !GifOS.ed || !GifOS.ed.generateSealed || !SUB.devMessage) return null;
+      const db = await new Promise((res, rej) => { const r = IDB.open('gifos-device', 1); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const tx = (mode, f) => new Promise((res, rej) => { const t = db.transaction('keys', mode); const q = f(t.objectStore('keys')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+      let k = await tx('readonly', (st) => st.get('pay-join'));
+      if (!(k && k.priv && k.pubRaw)) {
+        const g = await GifOS.ed.generateSealed();
+        // add, never put: two tabs making one at once keep the first stored, and both read it back
+        await tx('readwrite', (st) => st.add({ priv: g.priv, pubRaw: g.pubRaw }, 'pay-join')).catch(() => null);
+        k = await tx('readonly', (st) => st.get('pay-join'));
+      }
+      return k && k.priv && k.pubRaw ? { priv: k.priv, pub: b64(new Uint8Array(k.pubRaw)) } : null;
+    })().catch(() => null);
+    return devKeyP;
+  }
+  // withDevice(body, action, id): a join's body with this browser's dev and devSig added (unchanged when there is none).
+  async function withDevice(body, action, id) {
+    const d = await deviceKey();
+    if (!d) return body;
+    try { return Object.assign(body, { dev: d.pub, devSig: b64(await GifOS.ed.sign(d.priv, new TextEncoder().encode(SUB.devMessage(action, id, body.at)))) }); } catch (e) { return body; }
+  }
   async function passSigned(action, extra) {
     const k = await walletKey(await wallet());
     const at = nowS();
@@ -1644,7 +1674,8 @@
       const w = await wallet();
       m.key = (await walletKey(w)).pub;
       m.tag = await SUB.meetingTag(room);
-      const j = await post('/gifos/pass/join', await passSigned('pass-join:' + m.tag, Object.assign({ meeting: m.tag, passes: w.passes, once: !!o.once }, o.drop ? { drop: o.drop } : { ifFree: true })));
+      const pj = await passSigned('pass-join:' + m.tag, Object.assign({ meeting: m.tag, passes: w.passes, once: !!o.once }, o.drop ? { drop: o.drop } : { ifFree: true }));
+      const j = await post('/gifos/pass/join', await withDevice(pj, 'pass-join:' + m.tag, pj.buyerKey));
       if (pmeet !== m) return null;
       if (j.capped) { m.moved = 'capped'; return null; }
       if (j.full) { m.moved = 'full'; m.full = { keep: j.keep || 1, overflow: j.overflow === 'keep' ? 'keep' : 'ask', meetings: j.meetings || [] }; return null; }
@@ -2002,7 +2033,7 @@
         id: c.subId, seed: c.seed, seeds: [own].concat(old), ctx: 'plan\x00' + c.subId, grants: recGrants(r), live: !!liveLicense(r, n),
         doc: () => (r.licenseJson && r.sig ? { licenseJson: r.licenseJson, sig: r.sig } : r.lastLicenseJson && r.lastSig ? { licenseJson: r.lastLicenseJson, sig: r.lastSig } : null),
         current: (rm) => (meet && meet.room === rm && meet.subId === c.subId ? currentTicket(rm) : Promise.resolve(null)),
-        join: async (tag) => post('/gifos/sub/join', Object.assign(await signedBy(c, 'join:' + tag), { meeting: tag })),
+        join: async (tag) => post('/gifos/sub/join', await withDevice(Object.assign(await signedBy(c, 'join:' + tag), { meeting: tag }), 'join:' + tag, c.subId)),
         renew: async (tag, gen) => post('/gifos/sub/renew', Object.assign(await signedBy(c, 'renew:' + tag + ':' + gen), { meeting: tag, gen })),
       };
     });
@@ -2022,7 +2053,7 @@
           id: o.id, seed: w.seed, seeds: [w.seed], ctx: 'pass\x00' + o.id, grants: o.grants, live: SUB.passLive(o, n),
           doc: () => { const p = w.passes.find((x) => { const y = passOf(x); return !!y && y.id === o.id; }); return p ? { passJson: p.passJson, sig: p.sig } : null; },
           current: (rm) => (pmeet && pmeet.room === rm && pmeet.key === pub && pmeet.ticket ? currentPassTicket(rm) : Promise.resolve(null)),
-          join: async (tag) => post('/gifos/pass/join', await ask('pass-join:' + tag, { meeting: tag, passes: w.passes })),
+          join: async (tag) => { const b = await ask('pass-join:' + tag, { meeting: tag, passes: w.passes }); return post('/gifos/pass/join', await withDevice(b, 'pass-join:' + tag, b.buyerKey)); },
           renew: async (tag, gen) => post('/gifos/pass/renew', await ask('pass-renew:' + tag + ':' + gen, { meeting: tag, gen })),
         });
       }
