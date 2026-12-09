@@ -8890,7 +8890,8 @@
         planMeasures[kind] = Object.assign({}, m, { stream: null });
         if (kind === 'mic') micMode = m.mode || micMode;
         else if (m.change) camWantRetry(m);
-      } else if (kind === 'recover') mediaJoined = true;   // a reload note said this page had joined (applyRecoverMedia): the door still has its say (quietAtDoor)
+      } else if (kind === 'controls') (0, /*()*/__V.paintControls)();   // the mic or camera state moved in the plane: the controls repaint (as the core's own changes do)
+      else if (kind === 'recover') mediaJoined = true;   // a reload note said this page had joined (applyRecoverMedia): the door still has its say (quietAtDoor)
       else if (kind === 'sing') singMix(!!m);
       else if (kind === 'ccGone') lsSet(CC_ENGINE_KEY, '');
       else if (kind === 'starved') ccPrefSet({ engine: 'browser', say: 'Whisper was slowing this device and the call down — browser captions are on. Settings → Captions to try it again.' });   // the plane's watchdog: Whisper starves the call, so the core leaves it
