@@ -453,6 +453,8 @@
     // L9.21: a home cell a mover left is its row head's to pull a leaf into, once the returner's window has passed.
     // C++: mesh_heal.inc:Seat::l921Vac
     l921Vac(k) { return l1VacNote(this, k) && !this.l3109Wait(k); },
+    // C++: mesh.cpp:Seat::rcHandHeld   [L3.10.10: a cell I handed back to its returner is held from my own pull until its claim can have landed]
+    rcHandHeld(k) { const h = this.rcHandAt.get(k); if (h === undefined) return false; if (this.TICK - h > K.RC_WAIT + 2 * K.RC_LAND) { this.rcHandAt.delete(k); return false; } return true; },
 
     // L9.12: a home hole pulls a deep leaf.
     // C++: mesh_heal.inc:Seat::homePull
@@ -482,6 +484,7 @@
         if (echo && !this.ownedLinkCell(k)) echo = false;
         if (echo && this.l920Deaf(k)) echo = false;
         if ((this.occGet(k) >= 0 && !echo && !front) || this.softSitting(k) || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (this.hasDownChild(c) && !l1HeirFailed(this, c))) return;
+        if (this.rcHandHeld(k)) { this.trace('L3.10.10-HANDED', id, c, 'wait=%lld', K.RC_WAIT + 2 * K.RC_LAND); return; }   // L3.10.10: I handed this cell back to its returner: it takes it RC_WAIT after my answer lands and its claim lands a delivery later; a seat I pull in meanwhile is a second holder I made myself
         const p = this.l9PullCell.get(k); if (p !== undefined && this.TICK - p < ((roomTerm(this, 1) || l921) ? K.L9_PULL + K.CONFIRM_TTL : K.L9_PULL)) return;
         let n = 0, x = -1;
         if (front) { const lr = l922LastRow(this); if (lr <= c.r) return; x = (lr === this.coord.r) ? id : this.occGet(ckey(cell(0, lr, 0))); if (x < 0) return; }   // L9.22: the head of Section 1's last row picks its trailing seat
