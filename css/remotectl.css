@@ -45,3 +45,4 @@ body.rc-phone { overflow: hidden; height: 100vh; }
 .rc-startcard { position: absolute; left: 16px; right: 16px; top: 20%; z-index: 20; }
 .rc-startcard h1 { font-size: 1.2rem; margin: 0 0 8px; }
 .rc-typing .rc-picture, .rc-typing .rc-touch { bottom: 100px; }
+.rc-btn:disabled, .rc-pbtn:disabled { opacity: .5; cursor: default; }

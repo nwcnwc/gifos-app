@@ -35,6 +35,7 @@
     var stagefeedEl = $('stagefeed');
     var H = K.host(L, { elements: { stagefeedEl: stagefeedEl } });
     var C = H.C, M = H.M, names = H.names, fn = H.fn;
+    var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
     // ---- words -------------------------------------------------------------------------------------------------
     // The embed catalog (i18n/<locale>/embed.json). English stays beside each call and in the markup: English never
@@ -122,7 +123,6 @@
     // its sharer's Stage picture. No answer (no media plane): blurred.
     function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
     function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
-    var shotProbe = document.createElement('i');   // a detached element: the level a share shot would be taken at
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
@@ -368,14 +368,14 @@
       $('emb-dev-card').hidden = true;
       if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') names.micBtn.onclick(); else names.camBtn.onclick();
+      if (kind === 'mic') micCtl.click(); else names.camBtn.onclick();
       paint();
     }
     function micTap() {
       if (!joined()) return;
       var muted = !!C.myStatus.muted;
       if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
-      names.micBtn.onclick();   // the media plane's own tap: the first one opens the microphone, later ones mute and unmute
+      micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;
@@ -535,16 +535,13 @@
     function pick(key) { try { C.ctSelect(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
     function paintPane(it) {
       var vid = $('emb-share-video'), box = $('emb-share-box');
-      if (!it) { if (vid.srcObject) { try { vid.srcObject = null; } catch (e) {} } vid.hidden = true; box.hidden = true; return; }
+      if (!it) { try { C.act.unsink(vid); } catch (e) {} vid.hidden = true; box.hidden = true; return; }
       if (it.kind === 'screen') {
-        var src = null; try { src = M.ctScreenTrack(it.sid); } catch (e) {}
-        var track = src && src.track;
-        var have = vid.srcObject && vid.srcObject.getVideoTracks()[0];
-        if (track && have !== track) { vid.srcObject = new MediaStream([track]); try { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
-        vid.hidden = !track; box.hidden = !!track;
-        // The share wears this viewer's blur for its sharer, as on /meet (ctPaintScreen): a sender that ships clear pixels
-        // where the room blurs them stays blurred here.
-        facePaint(vid, shareFace(it.sid));
+        // The video is a 'share' sink, as on /meet (ctPaintScreen): the media plane binds the share's picture and wears this
+        // viewer's blur for its sharer on it, so a sender that ships clear pixels where the room blurs them stays blurred here.
+        var src = null; try { src = C.act.sink(vid, { role: 'share', id: it.sid }); } catch (e) {}
+        var track = !!(src && src.live);
+        vid.hidden = !track; box.hidden = track;
         vid.dataset.sid = it.sid || '';
         if (!track) box.textContent = tr('pictureOnWay', '{label}: the picture is on its way.', { label: shareLabel(it) });
         return;
@@ -846,45 +843,22 @@
     // ---- TRANSCRIPT: the lines the room's speakers caption for themselves, read here. This page runs no speech engine
     // (EMBEDMIC): the core keeps the caption lines it is sent, like chat (trBlocks), and this panel draws them, with the same
     // Download the meeting has (viewKit.trDownload: the plain .txt, or the .zip when screenshots exist). Auto screenshots: this
-    // device's own pictures of the screens it is shown (shareshots.js, the meeting's rules); UNTICKED until the person ticks
-    // it (a page left open for hours must not fill the browser's memory unseen), remembered in this browser.
-    var TR_SHOTS_KEY = 'gifos.embed.trshots';
+    // device's own pictures of the screens it is shown (the media plane takes them by the core's rules: model.media.shots());
+    // UNTICKED until the person ticks it (a page left open for hours must not fill the browser's memory unseen), remembered
+    // in this browser (the core keeps the pick: model.chat.shots().pick, act.shots(on)).
     function trKept() { try { return !!C.trKeeps(); } catch (e) { return false; } }
     function trShows() { return controls.has('transcript') && why === 'ok' && roomHosted() && trKept(); }
-    function shotsOn() { return lsGet(TR_SHOTS_KEY) === 'on'; }   // default off
+    function shotsOn() { try { return !!C.model.chat.shots().pick; } catch (e) { return false; } }   // default off
     function shotWho(s) { return tr('trShotWho', '{name}\'s screen', { name: s.name || '?' }); }   // this page shows other people's screens only
     function shotWords(s) {
       var time = ''; try { time = C.model.chat.when(s.at); } catch (e) { time = new Date(s.at).toLocaleTimeString(); }
       return tr('trShotOf', '{name}\'s screen, {time}', { name: s.name || '?', time: time });
     }
-    var shotsArmed = false;
-    function armShots() {   // the library's sampler starts only once the box has been ticked (nothing runs for a page that never asks)
-      if (shotsArmed || !shotsOn() || !GifOS.shareShots) return;
-      shotsArmed = true;
-      try {
-        GifOS.shareShots.attach({
-          keep: function () { return trKept(); },
-          on: function () { return trKept() && shotsOn() && roomHosted(); },
-          shares: function () {
-            var out = [];
-            (C.screenSharers() || []).forEach(function (sid) {
-              if (facePaint(shotProbe, shareFace(sid), 'pic') > 0) return;   // a share seen blurred is never taken (the face rule's level)
-              var src = M.ctScreenTrack(sid);
-              if (!src || !src.track || src.from === 'strip') return;
-              out.push({ sid: sid, mine: false, name: C.displayName(sid), track: src.track });
-            });
-            return out;
-          },
-          changed: function () { renderTrPanel(); },
-          always: function () { return false; }
-        });
-      } catch (e) { shotsArmed = false; }
-    }
     var trSig = '';
     function trItems() {
       var lines = [], shots = [];
       try { lines = C.trBlocks(); } catch (e) {}
-      try { shots = GifOS.shareShots ? GifOS.shareShots.list() : []; } catch (e) {}
+      try { shots = C.model.media.shots() || []; } catch (e) {}
       if (!shots.length) return lines;
       return lines.concat(shots.map(function (s) { return { at: s.at, shot: s }; })).sort(function (a, b) { return a.at - b.at; });
     }
@@ -893,7 +867,7 @@
       var items = trItems(), mine = '';
       try { mine = C.trLang(); } catch (e) {}
       var last = items[items.length - 1];
-      var sig = items.length + ':' + (last ? (last.shot ? last.shot.id : last.end + ':' + last.text.length) : '') + ':' + lsGet(TR_SHOTS_KEY);
+      var sig = items.length + ':' + (last ? (last.shot ? last.shot.id : last.end + ':' + last.text.length) : '') + ':' + shotsOn();
       if (sig === trSig) return;
       trSig = sig;
       var log = $('emb-tr-log');
@@ -906,7 +880,6 @@
         var li = document.createElement('li');
         if (l.shot) {
           var w = shotWords(l.shot);
-          try { GifOS.shareShots.label(l.shot.id, w); } catch (e) {}
           li.className = 'emb-tr-shot';
           var cap = document.createElement('b'); cap.textContent = w;
           var img = document.createElement('img'); img.setAttribute('data-shot', l.shot.id); img.src = l.shot.url; img.width = l.shot.w; img.height = l.shot.h; img.alt = w; img.loading = 'lazy';
@@ -1282,10 +1255,11 @@
     $('emb-name-x').onclick = function () { showNameCard(false); };
     $('emb-tr').onclick = function () { setPanel(panel === 'tr' ? null : 'tr'); };
     $('emb-tr-close').onclick = function () { setPanel(null, true); };
-    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, M.transcriptFile(), shotWho); } catch (e) {} };
+    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, C.model.chat.transcriptFile(), shotWho); } catch (e) {} };
     $('emb-tr-shots').checked = shotsOn();
-    $('emb-tr-shots').onchange = function () { lsSet(TR_SHOTS_KEY, this.checked ? 'on' : 'off'); armShots(); trSig = ''; renderTrPanel(); };
-    armShots();
+    $('emb-tr-shots').onchange = function () { C.act.shots(this.checked); trSig = ''; renderTrPanel(); };
+    K.shotsTap(C, shotWords);   // a tap on a screenshot opens it full size
+    C.onChanged('media.shots', renderTrPanel);   // a screenshot came or went
     $('emb-react').onclick = function () { setPanel(panel === 'react' ? null : 'react'); };
     $('emb-join').onclick = function () { if (expandOffered() && roomHosted()) showJoinCard(true); };
     $('emb-join-later').onclick = function () { showJoinCard(false); };
