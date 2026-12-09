@@ -19649,7 +19649,7 @@
     // the row+column fabric, two link-disjoint paths. Structural relay slots
     // (sub/x1/x2) keep the plain single sticky claim.
     const isRedun = (rk) => rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || rk === 'sgs' || rk.indexOf('stg:') === 0 || rk.indexOf('sdrow:') === 0;
-    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
+    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
     // The strip's CELL ORDER (STAGE-FACES): who sits in cell 0..n-1, as the
     // compositing seat packed it. At most C peer ids, each a short string;
     // anything else is dropped, and a receiver without it falls back to the
@@ -20642,7 +20642,10 @@
         for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0) continue;
           const bh = mk.slice(5), pm = pipes.indexOf(bh) >= 0 ? { pipe: 1, pv: pipeVideo(bh) ? 1 : 0 } : {};
-          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf)), mk, uf.stream, false);
+          // mm: I hold my head's mix for this branch (its mix-minus), so the branch no longer gets my head's room mix from me
+          // (mixIn): my head may fold the branch into the room from here on.
+          const mmRel = mosIn.get('sdxu:' + bh), mm = pipes.indexOf(bh) < 0 && mmRel && mmRel.stream ? { mm: 1 } : {};
+          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf), mm), mk, uf.stream, false);
         }
         // plane 5606: sdn of a held sdxu to that l14 head, only past the row
         if (beyondRow) for (const h of l14Heads) {
@@ -20989,7 +20992,12 @@
         for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0) continue;
           const h = mk.slice(5);
-          if (uf && uf.stream && l14Keep(h, uf)) l14A.push(['u' + h, { in: 'subu:' + h }]);
+          // MIX-MINUS, make-before-break: a branch a mate serves hears the room through that mate, first in the mate's own mix
+          // (my room mix and its row), then in my mix for that branch (sdxu, which never holds the branch). Its sound enters
+          // my room mix only once the mate says it hands that mix on (mm, on the product it relays): before that, my room
+          // mix is what the branch hears, and the branch would hear itself back.
+          const held = roomV && !!uf && uf.via !== h && rowMatePid(uf.via) && l14Heads.indexOf(h) < 0 && !(uf.meta && uf.meta.pipe === 1) && !(uf.meta && uf.meta.mm === 1);
+          if (uf && uf.stream && l14Keep(h, uf) && !held) l14A.push(['u' + h, { in: 'subu:' + h }]);
         }
         const mixOf = (row, skip) => {
           const m = outA.slice();
@@ -21068,9 +21076,10 @@
       // uncut seat), so my send carries sound from its first beat and not only once my head's mix for that branch has come round
       // (that seat's product up to me, on to my head, its mix back: a seat that sends no product yet, a mate under a head that
       // never answered, waited for good with a live, silent stream). My mix for it is the room as I hear it: my head's room mix
-      // ('sdm') and my row's voices. Make-before-break: it stands until my head's mix for that seat flows and carryIn forwards
-      // that, also once the seat's own product has come up to me. For that short hand-over my head's room mix may already hold
-      // the seat's own branch (it hears itself back until the mix-minus lands); a cut room sound there is the worse fault.
+      // ('sdm') and my row's voices. Make-before-break with mix-minus: it stands until my head's mix for that seat flows and
+      // carryIn forwards that. My head folds that seat's branch into its room mix only after I tell it I hold its mix for the
+      // branch (mm on the product I relay, carryIn), and from that same beat its room mix is no part of what I send: the
+      // served branch never gets its own sound back, and its room sound is never cut at the hand-over.
       if (!head && beyondRow) {
         const ready = (0, /*()*/__M.mixReady)();
         const pipes = pipePeers();
@@ -21080,8 +21089,8 @@
           const pipe = pipes.indexOf(h) >= 0;
           const parts = [];
           if (!pipe) {
-            const dm = mosIn.get('sdm');
-            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
+            const dm = mosIn.get('sdm'), mine = mosIn.get('sdxu:' + h);
+            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(mine && mine.stream) && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
           }
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
