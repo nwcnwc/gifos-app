@@ -8993,6 +8993,7 @@
       let t;
       if (blocked) t = '⚠ ' + blocked;
       else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + (0, /*()*/__C.uiText)('setCcLocalReady', 'Ready. The speech model is on this phone.');
+      else if (__C.model.chat.ccLocal().state === 'loading' && __C.model.chat.ccLocal().phase === 'queued') t = __C.model.chat.ccLocal().why === 'link' ? (0, /*()*/__C.uiText)('setCcLocalWaitLink', 'Waiting for a faster connection: the {mb} MB speech model downloads once the call has room for it.').replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total))) : (0, /*()*/__C.uiText)('setCcLocalWaitSound', 'Waiting for the call’s sound to settle, then the speech model downloads.');
       else if (__C.model.chat.ccLocal().state === 'loading') t = __C.model.chat.ccLocal().cached ? (0, /*()*/__C.uiText)('setCcLocalStarting', 'Starting the speech model…') : (0, /*()*/__C.uiText)('setCcLocalLoading', 'Downloading the speech model: {pct}% of {mb} MB, once.').replace('{pct}', String(__C.model.chat.ccLocal().total ? Math.floor(100 * __C.model.chat.ccLocal().loaded / __C.model.chat.ccLocal().total) : 0)).replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total)));
       else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
       if (el.textContent !== t) el.textContent = t;

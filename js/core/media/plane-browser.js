@@ -8186,7 +8186,9 @@
     // never starts it. Counted from being in, never from the page's start: on a slow or far network (a VPN exit on another
     // continent) the way in is still fetching what it needs at that time (credentials, the keys that check a video vouch),
     // and 13 MB on the same connection held the picture back by tens of seconds.
-    setTimeout((() => { let wspInSince = 0; const seedTick = () => {
+    // The same join state arms the page's one gate for big background downloads (GifOS.bgq: sound first): nothing big starts
+    // before the call's first sound has settled, or before the page has sat in its meeting alone for a while.
+    setTimeout((() => { let wspInSince = 0; if (GifOS.bgq) GifOS.bgq.arm(() => { let s = ''; try { s = (__C.model.me.joinState() || {}).state || ''; } catch (e) {} return s === 'in' || s === 'watching'; }); const seedTick = () => {
       let st = ''; try { st = (__C.model.me.joinState() || {}).state || ''; } catch (e) {}
       if (st !== 'in' && st !== 'watching') { wspInSince = 0; setTimeout(seedTick, GifOS.timings.WSP_SEED_MS); return; }
       if (!wspInSince || Date.now() - wspInSince < GifOS.timings.WSP_SEED_MS) { if (!wspInSince) wspInSince = Date.now(); setTimeout(seedTick, wspInSince + GifOS.timings.WSP_SEED_MS - Date.now()); return; }
@@ -8196,7 +8198,8 @@
         if (seeded === 'done' || (triedAt && Date.now() - triedAt < GifOS.timings.WSP_SEED_RETRY_MS)) return;
         if (whisperSeedBlocked()) return;
         if (!navigator.onLine || (0, /*()*/__C.whisperReady)() || !window.GifOS || !GifOS.providers || !__C.model.me.myId() || document.body.classList.contains('app-room')) return;
-        installWhisper(false).catch(() => {});
+        // the Whisper app (13 MB) waits its turn at the gate: after the call's first sound, and only when it fits this link
+        (GifOS.bgq ? GifOS.bgq.start({ what: 'whisper-seed', bytes: 13e6 }) : Promise.resolve()).then(() => installWhisper(false)).catch(() => {});
       };
       if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 8000 });
       else run();
