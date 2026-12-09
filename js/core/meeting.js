@@ -519,7 +519,7 @@
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName() })),
-      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing })),
+      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState() })),
       room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
@@ -1527,11 +1527,15 @@
         __G.store.setName('Guest ' + (1000 + Math.floor(Math.random() * 9000)));
         return Promise.resolve(__G.store.identity());
       }
-      let seed = me0.name;
+      // A care staff device appears by the name its signed pass carries ("Ana"): the card shows that name, fixed (the
+      // pass may arrive a moment after the card: the view fills it in then).
+      const careName = (() => { try { return (__G.care && __G.care.myName && __G.care.myName()) || ''; } catch (e) { return ''; } })();
+      let seed = careName || me0.name;
       if (!seed) {
         seed = 'Guest ' + (1000 + Math.floor(Math.random() * 9000));
         __G.store.setName(seed);
       }
+      if (careName && me0.name !== careName) __G.store.setName(careName);
       (0, /*()*/__V.showAppearCard)(seed);
       // The knock does not wait on the card: the seeded or stored name goes
       // now, and Save or Clear re-announce the one chosen.
@@ -8248,7 +8252,7 @@
       if (pipeFirstDone(dc) || !msg) return;
       if (msg.k === 'mx' && msg.key === 'sdn') dc.__pipeAnn = true;
       else { const f = msg.k === 'mesh' && msg.m ? (msg.m.f || msg.m) : null; if (f && f.t === 'PIPE') dc.__pipeFold = true; else return; }
-      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
+      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; if (DEBUG_ON) { try { clog('pipe-open restate'); } catch (e) {} } }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
     }
     function gossipDrain(dc) {
       if (!dc.__gq) return;
@@ -9537,7 +9541,7 @@
     // A four-hour pass vouches the same way with its pass meeting ticket (one meeting at a time, like a subscription).
     function turnSubIn(from, o) {
       if (!o || typeof o !== 'object' || !__G.rights.verify) return;
-      __G.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
+      __G.rights.verify(o, subsMeetId()).then((t) => { if (DEBUG_ON && from !== myId) { try { clog('tsub in ' + String(from).slice(0, 8) + (t ? ' links=' + t.grants.turnVideoLinks : ' refused')); } catch (e) {} } if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
     }
     // a subscriber restates its vouch every half renewal period (turnStep); two of those unheard and it is gone
     const turnSubFreshMs = () => (__G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 : 0);
@@ -9546,7 +9550,7 @@
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
       // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
-      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
+      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
     function turnHeld(pid, facts) {
@@ -29444,6 +29448,9 @@
           },
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
           people: () => roomPeople().map((r) => Object.assign({ st: r.me ? myStatus : (statusOf.get(r.id) || null), here: !r.far }, r)),
+          // The door asks this seat for the room password (a watching frame shows no prompt of its own: the wall asks), and
+          // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
+          locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
           blurOf: (pid) => blurLevelFor(pid),
           log: (s) => { if (clog) clog(s); },
         };

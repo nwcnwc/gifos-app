@@ -367,6 +367,7 @@
   //   park()                      re-send my parks (deltas only)
   //   listen(on), mic(on)         my own sound: hear the room or not (local only); my microphone
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
+  //   locked(), unlock(pw)        the door asks this seat for the room password; knock again with the one typed on the wall
   //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
   //   audit(kind, fields)         the record of what happened (ids and kinds only, never a picture)
   //   rights()                    the Rights face: value('stillMin'), value('alarmAck'), can('alarmRingDark')
@@ -584,7 +585,7 @@
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
           thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
       }
-      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
+      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, locked: !!(host.locked && host.locked()), listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
         alarm: am && am.word() ? Object.assign({ say: label(am.word()) }, am.word()) : null, people };   // say: the alarm's words (label)
     }
     function open(pid, on) {
@@ -614,11 +615,19 @@
       if (!!on === !!host.recording()) return ok({ recording: !!on });
       return Promise.resolve(host.record(!!on)).then((err) => (typeof err === 'string' && err ? fail(err) : ok({ recording: !!on })), (e) => fail(e && e.message || e));
     }
+    // The room's password, typed on the wall (never logged, never shown): the seat knocks again with it; a wrong one locks again.
+    function unlock(pw) {
+      pw = String(pw == null ? '' : pw).trim();
+      if (!pw) return fail('Type the room password.');
+      if (!(host.locked && host.locked())) return ok({ locked: false });
+      try { host.unlock(pw); } catch (e) { return fail(e && e.message || e); }
+      return ok({ locked: !!host.locked() });
+    }
     function listen(on) { listening = !!on; try { host.listen(listening); } catch (e) { return fail(e && e.message || e); } return ok({ listening }); }
     function mic(on) { try { return Promise.resolve(host.mic(!!on)).then(() => ok({ mic: !!on })); } catch (e) { return fail(e && e.message || e); } }
     // DEBUG only (the page passes force only with debug on): play an event as if this camera saw it, to test the watchers.
     function force(k) { if (!host.camera || !EVENTS[k]) return fail('Not a camera seat, or no such event.'); say({ k }); return ok({ n: evN, alarm: am ? am.word() : null }); }
-    const api = { v: VERSION, state, open, ack, answer, record, listen, mic, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
+    const api = { v: VERSION, state, open, ack, answer, record, listen, mic, unlock, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
     if (host.debug) api.force = force;
 
     return { start, tick, onFrame, onParkAsk, peerStatus, dropPeer, parks, thumbEvery, api, opened, thumbs };
