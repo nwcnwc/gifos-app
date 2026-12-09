@@ -8774,13 +8774,14 @@
       }
       // MAKE-BEFORE-BREAK at the stand-down: the hold lasts while a seat still plays a copy I make as the stand-in (a
       // mate's row view, a branch's ingredient, my row's product a carrier hands to another row's head). Those seats move
-      // to the head's own copy once it flows for them; until then my copy is their sound, and ending it is a gap.
-      if (!out && rowAct.holdUntil > now && standInPlayed()) rowAct.holdUntil = Math.max(rowAct.holdUntil, now + __G.timings.MOS_SETTLE);
+      // to the head's own copy once it flows for them; until then my
+      // copy is their sound, and ending it is a gap. (The job table is made in a later step: read only once it exists.)
+      if (!out && rowAct.holdUntil > now) {
+        let played = false;
+        try { for (const j of mosJobs.values()) if (j && j.active && (j.key === 'sdm' || j.key === 'sdx' || (j.key === 'x2' && j.meta && String(j.meta.src) === String(myId)))) { played = true; break; } } catch (e) {}
+        if (played) rowAct.holdUntil = Math.max(rowAct.holdUntil, now + __G.timings.MOS_SETTLE);
+      }
       rowAct.wasOut = out; return a;
-    }
-    function standInPlayed() {
-      try { for (const j of mosJobs.values()) if (j && j.active && (j.key === 'sdm' || j.key === 'sdx' || (j.key === 'x2' && j.meta && String(j.meta.src) === String(myId)))) return true; } catch (e) {}   // the job table is made in a later step
-      return false;
     }
     function rowHeadPid(c) { return rowActing(c); }   // the acting head, edges noticed
     // I stand in for my row's head: the core names me its acting head, or the fail-back hold keeps the heir's copy (me) on.
