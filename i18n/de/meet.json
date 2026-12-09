@@ -1454,5 +1454,11 @@
   "meet.licInUse": "Ihr Tarif wird in dieser Besprechung genutzt.",
   "meet.licIdle": "Ihr Tarif wird hier nicht genutzt. Er wird nur genutzt, wenn eine Besprechung ihn braucht.",
   "meet.licGuestFull": "Diese Besprechung ist voll. Ihr Tarif kann mehr Personen hereinlassen.",
-  "meet.licUseHere": "Meinen Tarif in dieser Besprechung nutzen"
+  "meet.licUseHere": "Meinen Tarif in dieser Besprechung nutzen",
+  "meet.giveFileWarn": "Wer diese Datei hat, kann diesen Tarif nutzen. Senden Sie sie nur an die Person, der Sie ihn geben.",
+  "meet.paperNoKey": "Diese Datei zeigt einen Tarif, enthält aber nicht seinen Schlüssel und kann hier nicht verwendet werden. Kopieren Sie Ihren Tarif von einem Gerät, das ihn hat.",
+  "meet.fileUnchecked": "Diese Datei kann gerade nicht geprüft werden (keine Verbindung zu GifOS). Nichts wurde geändert; versuchen Sie es erneut.",
+  "meet.fileTampered": "Diese Datei wurde geändert, nachdem GifOS sie signiert hat, und wurde daher nicht verwendet. Nichts wurde geändert.",
+  "meet.subPaperGet": "Tarifbeleg herunterladen",
+  "meet.subPaperSaved": "Gespeichert. Dieser Beleg zeigt Ihren Tarif. Er enthält nicht den Schlüssel des Tarifs, daher kann niemand damit einer Besprechung beitreten."
 }

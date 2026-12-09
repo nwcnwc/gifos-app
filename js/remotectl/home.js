@@ -47,6 +47,7 @@
   var epoch = 1, recv = null, peerId = '', pairingDev = null, pairedPid = '', mode = 'home', pairRec = null;
   var viewport = { w: 390, h: 844 };
   var phoneMic = null, phoneCam = null;   // the phone's current tracks as received
+  var lastStart = null;   // debug read: how the last session start went
   var said = { mic: false, cam: '' };     // what the phone says it sends (its own taps); a track counts only then
   var micBus = null;                      // the frame's stable microphone (WebAudio): the phone's mic when present, silence otherwise
   var logEntry = null;
@@ -248,7 +249,7 @@
   }
   // THE GUARDS a session-frame page gets: new windows, links that aim elsewhere (target=_blank, _top, _parent) and forms
   // that post elsewhere never leave the frame. A GifOS page Remote Control shows opens in the frame; an outside link is
-  // offered on the phone; anything else is refused. The frame's sandbox (no popups, no top navigation) holds the same
+  // offered on the phone; anything else is refused. The frame's sandbox (no popups, no top navigation, no downloads) holds the same
   // line in the browser itself.
   function installGuards(w) {
     if (w.__rcGuards) return;
@@ -409,7 +410,7 @@
     if (!m || typeof m.t !== 'string' || !pid) return;
     // the core: the proven seat's channel closed or was replaced. The session and the frame stay; nothing flows to that
     // seat until it proves itself again (resume or passkey) on its new channel.
-    if (m.t === 'lost') { if (pid === peerId && sess.proven) { sess.proven = false; said = { mic: false, cam: '' }; gateMedia(); readTracks(); } return; }
+    if (m.t === 'lost') { counts.lost = (counts.lost || 0) + 1; if (pid === peerId && sess.proven) { sess.proven = false; said = { mic: false, cam: '' }; gateMedia(); readTracks(); } return; }
     if (mode === 'pairing') { pairFrame(pid, m); return; }
     if (m.t === 'hello' && typeof m.dev === 'string') {
       var n = GifOS.rcPair.challenge();
@@ -421,12 +422,13 @@
     if (m.t === 'proof' && typeof m.dev === 'string' && typeof m.rsig === 'string') {
       // the same session on a new channel: its session key, while that session lives
       var cr = chal.get(pid); chal.delete(pid);
-      if (!cr || !sess.live || !sess.skey || sess.dev !== m.dev || (sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS)) { sess.skey = sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS ? null : sess.skey; sendTo(pid, { t: 'no', why: 'resume' }); return; }
+      if (sess.live && Date.now() - sess.lastIn > T().RC_IDLE_MS) sess.locked = true;   // an idle session resumes only through the phone's unlock (a drop never resets the idle clock)
+      if (!cr || !sess.live || !sess.skey || sess.locked || sess.dev !== m.dev || (sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS)) { sess.skey = sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS ? null : sess.skey; sendTo(pid, { t: 'no', why: 'resume' }); return; }
       sx.n = cr;
       GifOS.rcPair.resumeVerify(sess.skey, sx, m.dev, m.rsig, pid, R.myId()).then(function (ok) {
         var g = ok ? GifOS.rcPair.grants().filter(function (x) { return x.id === m.dev; })[0] : null;
         if (!g || !sess.live || sess.dev !== m.dev) { sendTo(pid, { t: 'no', why: 'proof' }); return; }
-        startSession(g, pid, m, sess.skey);
+        startSession(g, pid, m, sess.skey, false);
       });
       return;
     }
@@ -437,7 +439,7 @@
       GifOS.rcPair.verify(sx, { dev: m.dev, ad: m.ad, cd: m.cd, sig: m.sig, skey: m.skey }, pid, R.myId()).then(function (g) {
         if (!g) { sendTo(pid, { t: 'no', why: 'proof' }); return; }
         if (sess.live && sess.dev !== g.id && R.linked(peerId)) { sendTo(pid, { t: 'no', why: 'busy' }); return; }   // one session at a time
-        startSession(g, pid, m, { x: m.skey.x, y: m.skey.y });
+        startSession(g, pid, m, { x: m.skey.x, y: m.skey.y }, true);
       });
       return;
     }
@@ -445,20 +447,28 @@
     if (m.t === 'size') { if (sizeOk(m)) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; sizeFrame(); bump(); } return; }
     if (m.t === 'bye') { endSession('the phone ended it'); return; }
     if (m.t === 'media') { said = { mic: !!m.mic, cam: m.cam === 'user' || m.cam === 'environment' ? m.cam : '' }; readTracks(); return; }
+    // THE IDLE LOCK: a session nobody has touched for RC_IDLE_MS takes no more input until the phone's own fingerprint, face
+    // or PIN proves the person again (a phone left lying with the session on is a phone anyone can pick up). Picture,
+    // sound and the meeting go on meanwhile.
+    if (sess.locked || Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; counts.locked = (counts.locked || 0) + 1; send({ t: 'locked' }); return; }
     var v = recv.accept(m);
     // an aimed touch that arrives before the phone can have seen the screen that replaced the one it aimed at: stale
     if (v.verdict === 'apply' && /^(tap|press|scroll)$|^drag$/.test(v.m.t) && (v.m.t !== 'drag' || v.m.ph === 'start') && Date.now() - bumpAt < T().RC_SETTLE_MS) v = { verdict: 'stale', m: v.m };
     counts[v.verdict] = (counts[v.verdict] || 0) + 1;
-    if (v.verdict === 'apply') { try { apply(v.m); } catch (e) { counts.err = String(e && e.message || e).slice(0, 120); } send({ t: 'ack', seq: v.m.seq }); }
+    if (v.verdict === 'apply') { sess.lastIn = Date.now(); try { apply(v.m); } catch (e) { counts.err = String(e && e.message || e).slice(0, 120); } send({ t: 'ack', seq: v.m.seq }); }
     else if (v.verdict === 'stale') send({ t: 'stale', seq: v.m.seq, epoch: epoch });
   }
   // a phone's screen size in CSS pixels: any phone or tablet, nothing absurd
   function sizeOk(m) { return !!m && typeof m.w === 'number' && typeof m.h === 'number' && isFinite(m.w) && isFinite(m.h) && m.w > 100 && m.w < 4000 && m.h > 100 && m.h < 4000; }
-  function startSession(g, pid, m, skey) {
+  // byPasskey: the phone's own unlock proved the person now (only that restarts the idle clock; a session-key resume does not)
+  function startSession(g, pid, m, skey, byPasskey) {
     if (R.proven(pid) === false) { sendTo(pid, { t: 'no', why: 'again' }); return; }   // its channel changed since the proof: prove again
     var resumed = sess.live && sess.dev === g.id;
+    var relock = resumed && sess.locked && pid === peerId && sess.proven;   // the idle lock lifted on the same channel: the phone's mic and camera stay as they are
     if (sess.live && !resumed) logEnd();   // another paired phone takes over: the first one's log entry closes
-    said = { mic: false, cam: '' };        // a track counts as the phone's mic or camera only after that phone says so again
+    lastStart = { resumed: resumed, relock: relock, byPasskey: !!byPasskey, at: Date.now() };
+    if (!relock) said = { mic: false, cam: '' };   // a track counts as the phone's mic or camera only after that phone says so again
+    if (byPasskey) { sess.locked = false; sess.lastIn = Date.now(); }
     sess.live = true; sess.proven = true; sess.link = 'up'; sess.downAt = 0; sess.dev = g.id; sess.name = g.name; sess.skey = skey; peerId = pid;
     chal.clear();
     recv = new GifOS.rcWire.Receiver({ epochNow: function () { return epoch; } });
@@ -689,6 +699,6 @@
     refused: function (what) { send({ t: 'refused', what: what }); logNote('page', 'refused: ' + what); },
     boot: boot, attach: attach, adopt: adopt,
     // test reads (this page's own state only)
-    debug: function () { return { counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn, mode: mode, pairing: !!pairRec, frameAdopted: !!frameWin, devAsks: devAsks }; },
+    debug: function () { var tr = R && peerId ? R.tracks(peerId) : { audio: [], video: [] }; return { lastStart: lastStart, locked: !!sess.locked, said: { mic: said.mic, cam: said.cam }, rx: { audio: tr.audio.length, video: tr.video.length }, counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn, mode: mode, pairing: !!pairRec, frameAdopted: !!frameWin, devAsks: devAsks }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

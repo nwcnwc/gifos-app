@@ -70,7 +70,7 @@
   "subscription.pmMeetings": "Reuniones que usan este plan",
   "subscription.pmMeetingsNone": "Este plan no está en ninguna reunión ahora",
   "subscription.pmMoveHow": "Inicia o únete a la reunión en este dispositivo; se te preguntará qué reunión cede su lugar.",
-  "subscription.pmFileGet": "Descargar el archivo de suscripción",
+  "subscription.pmFileGet": "Descargar el recibo del plan",
   "subscription.pmFileUse": "Usar un archivo de suscripción",
   "subscription.pmMove": "Copiar mi plan a otro dispositivo",
   "subscription.pmMoveGo": "Copiar mi plan a otro dispositivo",
@@ -111,7 +111,7 @@
   "subscription.pmElsewhere": "una reunión en la que este navegador no ha estado",
   "subscription.pmWorking": "Trabajando…",
   "subscription.pmFailed": "Eso no funcionó. Empieza de nuevo.",
-  "subscription.pmSaved": "Guardado. Mantenlo en privado: cualquiera con el archivo puede usar tu plan.",
+  "subscription.pmSaved": "Guardado. Este recibo muestra tu plan. No contiene la clave del plan, así que nadie puede usarlo para unirse a una reunión.",
   "subscription.pmSignedOut": "Tu plan está detenido en los otros dispositivos. Este dispositivo sigue teniéndolo.",
   "subscription.pmReceipt": "Recibo",
   "subscription.receipt.openPlans": "Planes de GifOS",
@@ -264,5 +264,12 @@
   "subscription.heldAddon": "Tuyo",
   "subscription.addonUntil": "Tuyo hasta el {until}",
   "subscription.heldAddonLine": "Complemento {name}: tuyo hasta el {until}.",
-  "subscription.heldAddonLineNever": "Complemento {name}: tuyo."
+  "subscription.heldAddonLineNever": "Complemento {name}: tuyo.",
+  "subscription.pmGive": "Regalar este plan",
+  "subscription.pmGiveTitle": "¿Regalar este plan?",
+  "subscription.pmGiveWarn": "Esto crea un archivo con la clave de tu plan. Cualquiera con este archivo puede usar este plan. Envíalo solo a la persona a la que se lo das.",
+  "subscription.pmGiveYes": "Crear el archivo",
+  "subscription.pmGiven": "Guardado. Cualquiera con este archivo puede usar este plan. Envíalo solo a la persona a la que se lo das.",
+  "subscription.pmKeyNote": "Ese archivo contiene la clave de este plan. Cualquiera con una copia puede usar tu plan.",
+  "subscription.pmKeyStop": "Detener mi plan en las otras copias"
 }

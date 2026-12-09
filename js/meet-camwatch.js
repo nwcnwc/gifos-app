@@ -358,6 +358,8 @@
   //   status(), beat()            my status object; send my beat now
   //   camOn(), look(), thumb(lv)  my camera is on; a look at it ({ score, lum, acc } | null); a still blurred to lv
   //                               ({ w, h, t, d } | null)
+  //   thumb(lv, pid)              WATCH: a still of that person sampled here from a picture this seat already receives
+  //                               (their video playing here, or their square of the Stadium), blurred to lv; null: none fresh
   //   pose()                      a pose look at my camera: a promise of { kp, ms } (kp null: nobody found) or null (the
   //                               model cannot run here); phone(): this device is a phone (its share of a processor)
   //   myBlur()                    the blur level my sent camera video wears (0 clear, 1 min, 2 max); -1: it sends no camera
@@ -377,7 +379,8 @@
   function make(host) {
     const T = host.T || {};
     const opened = new Set();         // WATCH: the cameras this seat has opened (full video)
-    const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }
+    const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }: stills the cameras sent (over a parked link)
+    const sampled = new Map();        // WATCH: pid -> { at, w, h, t, d }: stills taken here from a picture this seat receives
     const stats = { asks: 0, sent: 0, got: 0, why: '', poses: 0, poseMs: 0, rings: 0 };   // what this seat did (debug export, tests)
     let det = null, timer = null, thumbBusy = false, evN = 0, motionBeatAt = 0, listening = true, lastEvents = [];
     let lane = null, poseBusy = false, poseRes, poseNone = false, shown = '';
@@ -547,7 +550,21 @@
 
     // A peer's park ask carried a thumbnail period (or not): kept on the peer record the sender reads.
     function onParkAsk(p, m) { if (p) { if (m && m.park && m.th) stats.asks++; p.thumbAsk = m && m.park ? thumbAsk(m.th, T) : 0; if (!p.thumbAsk) p.thumbAt = 0; } }
-    function dropPeer(pid) { thumbs.delete(pid); opened.delete(pid); }
+    function dropPeer(pid) { thumbs.delete(pid); sampled.delete(pid); opened.delete(pid); }
+    // WATCH: the newest still of a person. A camera sends its own only over a parked link; any other camera whose picture
+    // reaches this seat (playing here, or in the Stadium) is sampled here, once per still period, so the wall has every camera
+    // of the room whichever links this seat holds.
+    function stillOf(pid) {
+      const sent = thumbs.get(pid) || null, now = Date.now(), every = T.CAM_THUMB_MS;
+      let own = sampled.get(pid) || null;
+      const due = (x) => !x || !(now - x.at < every);   // none yet, or a still period old
+      if (host.watch && host.thumb && due(sent) && due(own)) {
+        let t = null; try { t = host.thumb(host.blurOf(pid), pid); } catch (e) { t = null; }
+        if (t && typeof t.d === 'string') { own = { at: now, w: t.w, h: t.h, t: t.t || 'jpeg', d: t.d }; sampled.set(pid, own); }
+      }
+      if (sent && own) return sent.at >= own.at ? sent : own;
+      return own || sent;
+    }
 
     // WATCH: the parks this seat asks for, and the thumbnail period its park frames carry.
     function parks(pid, ctx) { return wantsPark(pid, Object.assign({ watch: host.watch, opened }, ctx || {})); }
@@ -562,7 +579,7 @@
         if (r.me) continue;
         const st = r.st || {};
         const c = cleanCw(st.cw);
-        const th = thumbs.get(r.id) || null;
+        const th = stillOf(r.id);
         people.push({ id: r.id, name: r.name, bot: !!r.bot, here: !!r.here, camera: !st.camOff, muted: st.muted !== false, rec: !!st.rec,
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
           thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
