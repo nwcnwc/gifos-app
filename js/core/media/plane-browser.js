@@ -18,15 +18,9 @@
       "STG_PIC_LIVE_MS": { get: function () { return STG_PIC_LIVE_MS; }, enumerable: true, configurable: true },
       "STG_ZERO_MS": { get: function () { return STG_ZERO_MS; }, enumerable: true, configurable: true },
       "WEBKIT_TILE": { get: function () { return WEBKIT_TILE; }, enumerable: true, configurable: true },
-      "WHISPER_APP_ID": { get: function () { return WHISPER_APP_ID; }, enumerable: true, configurable: true },
-      "WSP_STARVE_MS": { get: function () { return WSP_STARVE_MS; }, enumerable: true, configurable: true },
-      "WSP_STARVE_N": { get: function () { return WSP_STARVE_N; }, enumerable: true, configurable: true },
-      "WSP_STARVE_WIN": { get: function () { return WSP_STARVE_WIN; }, enumerable: true, configurable: true },
-      "WSP_TICK_MS": { get: function () { return WSP_TICK_MS; }, enumerable: true, configurable: true },
       "adapt": { get: function () { return adapt; }, enumerable: true, configurable: true },
       "adoptClaim": { get: function () { return adoptClaim; }, enumerable: true, configurable: true },
       "applyBuses": { get: function () { return applyBuses; }, enumerable: true, configurable: true },
-      "applyCcAll": { get: function () { return applyCcAll; }, enumerable: true, configurable: true },
       "applyGrid": { get: function () { return applyGrid; }, enumerable: true, configurable: true },
       "applyRecoverMedia": { get: function () { return applyRecoverMedia; }, enumerable: true, configurable: true },
       "armAudioKeepAlive": { get: function () { return armAudioKeepAlive; }, enumerable: true, configurable: true },
@@ -43,7 +37,6 @@
       "blurSenderFrac": { get: function () { return blurSenderFrac; }, enumerable: true, configurable: true },
       "blurViewFrac": { get: function () { return blurViewFrac; }, enumerable: true, configurable: true },
       "botVoiceTrack": { get: function () { return botVoiceTrack; }, set: function (v) { botVoiceTrack = v; }, enumerable: true, configurable: true },
-      "browserCaptionsMissing": { get: function () { return browserCaptionsMissing; }, enumerable: true, configurable: true },
       "camChooserAnchor": { get: function () { return camChooserAnchor; }, set: function (v) { camChooserAnchor = v; }, enumerable: true, configurable: true },
       "camChooserOpen": { get: function () { return camChooserOpen; }, enumerable: true, configurable: true },
       "camDeviceId": { get: function () { return camDeviceId; }, set: function (v) { camDeviceId = v; }, enumerable: true, configurable: true },
@@ -56,7 +49,6 @@
       "camTrackForTest": { get: function () { return camTrackForTest; }, enumerable: true, configurable: true },
       "camVideoConstraints": { get: function () { return camVideoConstraints; }, enumerable: true, configurable: true },
       "canScreenRecord": { get: function () { return canScreenRecord; }, enumerable: true, configurable: true },
-      "capsRunningNow": { get: function () { return capsRunningNow; }, enumerable: true, configurable: true },
       "carriedHot": { get: function () { return carriedHot; }, enumerable: true, configurable: true },
       "carryEarAc": { get: function () { return carryEarAc; }, enumerable: true, configurable: true },
       "carryVoiceTrack": { get: function () { return carryVoiceTrack; }, set: function (v) { carryVoiceTrack = v; }, enumerable: true, configurable: true },
@@ -210,12 +202,10 @@
       "toggleSing": { get: function () { return toggleSing; }, enumerable: true, configurable: true },
       "trackAspect": { get: function () { return trackAspect; }, enumerable: true, configurable: true },
       "trackQ": { get: function () { return trackQ; }, enumerable: true, configurable: true },
-      "transcriptFile": { get: function () { return transcriptFile; }, enumerable: true, configurable: true },
       "tuneCfg": { get: function () { return tuneCfg; }, enumerable: true, configurable: true },
       "unbindClaim": { get: function () { return unbindClaim; }, enumerable: true, configurable: true },
       "wakeLock": { get: function () { return wakeLock; }, set: function (v) { wakeLock = v; }, enumerable: true, configurable: true },
       "warnRecorderNewApp": { get: function () { return warnRecorderNewApp; }, enumerable: true, configurable: true },
-      "whisperInstalling": { get: function () { return whisperInstalling; }, set: function (v) { whisperInstalling = v; }, enumerable: true, configurable: true },
       "whisperRescan": { get: function () { return whisperRescan; }, set: function (v) { whisperRescan = v; }, enumerable: true, configurable: true },
       "withScrPipe": { get: function () { return withScrPipe; }, enumerable: true, configurable: true },
       "wkBindVideo": { get: function () { return wkBindVideo; }, enumerable: true, configurable: true },
@@ -227,18 +217,13 @@
       "wsp": { get: function () { return wsp; }, set: function (v) { wsp = v; }, enumerable: true, configurable: true },
       "wspCaps": { get: function () { return wspCaps; }, enumerable: true, configurable: true },
       "wspEnqueue": { get: function () { return wspEnqueue; }, enumerable: true, configurable: true },
-      "wspInst": { get: function () { return wspInst; }, enumerable: true, configurable: true },
       "wspModel": { get: function () { return wspModel; }, enumerable: true, configurable: true },
       "wspPaused": { get: function () { return wspPaused; }, set: function (v) { wspPaused = v; }, enumerable: true, configurable: true },
       "wspQ": { get: function () { return wspQ; }, enumerable: true, configurable: true },
       "wspRebind": { get: function () { return wspRebind; }, enumerable: true, configurable: true },
       "wspResume": { get: function () { return wspResume; }, enumerable: true, configurable: true },
-      "wspRetry": { get: function () { return wspRetry; }, enumerable: true, configurable: true },
-      "wspStarved": { get: function () { return wspStarved; }, set: function (v) { wspStarved = v; }, enumerable: true, configurable: true },
-      "wspState": { get: function () { return wspState; }, enumerable: true, configurable: true },
       "wspStop": { get: function () { return wspStop; }, enumerable: true, configurable: true },
       "wspSync": { get: function () { return wspSync; }, enumerable: true, configurable: true },
-      "wspTickAt": { get: function () { return wspTickAt; }, set: function (v) { wspTickAt = v; }, enumerable: true, configurable: true },
       "xvElHeld": { get: function () { return xvElHeld; }, enumerable: true, configurable: true },
       "xvState": { get: function () { return xvState; }, enumerable: true, configurable: true },
       "xvSync": { get: function () { return xvSync; }, enumerable: true, configurable: true }
@@ -7408,6 +7393,7 @@
       wspQ.stalls = 0;
       wspQ.behind = false;
       if (__C.myStatus.ccst === 'behind' || __C.myStatus.ccst === 'paused') delete __C.myStatus.ccst;
+      ccSay();
     }
     // The worklet posts 4096-sample chunks off the main thread. A ScriptProcessor
     // is the fallback when this context has no AudioWorklet yet, or the module failed.
@@ -7536,7 +7522,7 @@
       node.connect(__C.ac.destination); // the node only ticks while connected onward; both paths output silence
       wspCaps.set(id, w);
       if (id === 'me') wsp = w;
-      (0, /*()*/__V.paintWspChip)(); // the way back is on screen the moment Whisper runs, not a tick later
+      ccSay(); // the way back is on screen the moment Whisper runs, not a tick later
     }
     function wspWorkletPending(ctx) {
       if (!ctx || ctx._wspWorkletBad || !ctx.audioWorklet || typeof ctx.audioWorklet.addModule !== 'function') return null;
@@ -7670,7 +7656,7 @@
       if (w.utt) { const done = w.utt, at = w.uttStart; w.utt = null; if ((Date.now() - at) / 1000 >= WSP_MIN_S) wspCut(w, done, at); }
       if (w.held && w.held.length && id !== 'me' && id !== 'fold') { const was = wspGone.get(id); if (was && was.held) w.held = was.held.concat(w.held); wspGone.set(id, w); }
       wspCaps.delete(id); if (id === 'me') wsp = null;
-      (0, /*()*/__V.paintWspChip)();
+      ccSay();
       if (w.node) {
         w.node.onaudioprocess = null;
         if (w.node.port) w.node.port.onmessage = null;
@@ -7806,7 +7792,7 @@
       }
       try { stopWhisper(); } catch (e) {}
       try { syncSpeech(); } catch (e) {}
-      try { (0, /*()*/__V.paintCcState)(); } catch (e) {}
+      ccSay();
     }
     // msg / pausedMsg: what the status line says when the browser engine takes
     // over, or when there is none (defaults: Whisper stalled, Captions paused).
@@ -7848,7 +7834,7 @@
       speechGaveUp = false;
       try { stopWhisper(); } catch (e) {}
       wspRelease();
-      try { (0, /*()*/__V.paintCcState)(); } catch (e) {}
+      ccSay();
       try { syncSpeech(); } catch (e) {}
       if (say) (0, /*()*/__C.setStatus)(say, 10000);
     }
@@ -8157,7 +8143,7 @@
       if (ccMix.dest) { ccMixSync(); if (!ccMix.ins.size) syncSpeech(); return; }
       if ((0, /*()*/__C.trWrites)() && !(__C.model.cc.engine() === 'whisper' && (0, /*()*/__C.whisperReady)()) && !(speech && speech.input) && ccEarMayRun() && ccMixVoices().size) syncSpeech();
     }
-    setInterval(() => { (0, /*()*/__C.trEnSync)(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid) || wspGone.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((__C.model.cc.engine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || __C.model.cc.engine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); (0, /*()*/__V.paintTxMark)(); if (__C.capTrust) { __C.capTrust.tick(); (0, /*()*/__V.capCardRefresh)(); } }, 2000);
+    setInterval(() => { (0, /*()*/__C.trEnSync)(); wspHeldTick(); (0, /*()*/__C.capCover)().tick((pid) => wspCaps.has(pid) || wspGone.has(pid)); if (wspCaps.size || __C.trEnOn || (0, /*()*/__C.capEarsOnly)() || ((0, /*()*/__C.trWrites)() && ((__C.model.cc.engine() === 'whisper' && (0, /*()*/__C.whisperReady)()) || __C.model.cc.engine() === 'local'))) wspSync(); earTick(); (0, /*()*/__C.trForget)(); if (__C.capTrust) __C.capTrust.tick(); (0, /*()*/__C.planMeasured)('beat', true); }, 2000);   // beat: the view repaints the captions mark and an open source card
     // ONE TAP TO INSTALL. The provider is a signed 13 MB GIF on this very site:
     // GifOS.providers.install downloads, checks the catalog hash and the
     // gifos.app signature, files it into the Providers folder and we assign it
@@ -8189,7 +8175,7 @@
         st.err = /failed to fetch|networkerror|load failed|network/i.test(msg) ? (0, /*()*/__C.uiText)('wspErrNetwork', 'network error, check the connection') : msg.slice(0, 160);
         if (say) (0, /*()*/__C.setStatus)('Could not install Whisper captions: ' + msg.slice(0, 160), 10000);
         throw e;
-      }).then((p) => { whisperInstalling = null; (0, /*()*/__V.paintCcState)(); syncSpeech(); return p; }, (e) => { whisperInstalling = null; (0, /*()*/__V.paintCcState)(); throw e; });
+      }).then((p) => { whisperInstalling = null; ccSay(); syncSpeech(); return p; }, (e) => { whisperInstalling = null; ccSay(); throw e; });
       return whisperInstalling;
     }
     // The quiet seed: 20 s into a meeting, on an unmetered computer, once. Idle, so it
@@ -8217,7 +8203,7 @@
           if (!hit) return;
           GifOS.providers.assign('stt', hit);
           clearInterval(whisperRescan); whisperRescan = null;
-          (0, /*()*/__V.paintCcState)(); syncSpeech();
+          ccSay(); syncSpeech();
           (0, /*()*/__C.setStatus)('✅ ' + hit.name + ' found in your Providers folder — Whisper captions are ready.', 8000);
         }).catch(() => {});
       }, 4000);
@@ -8268,16 +8254,31 @@
     function wspRetry() {
       if (!(0, /*()*/__C.whisperReady)()) { wspInst.err = ''; installWhisper(true).catch(() => {}); }
       else { wspResume(); syncSpeech(); }
-      (0, /*()*/__V.paintCcState)();
+      ccSay();
     }
     yield 2880;
     // THE MEETING COMES FIRST. A 250 ms tick that lands more than a second late
     // means the page missed its heartbeats and media work; on a phone the
     // provider runs on this very thread. Two such stalls within 30 s while
-    // Whisper is working, and it stands down for browser captions. The same
-    // tick keeps the chip in step with the engine.
+    // Whisper is working, and it stands down for browser captions (the core's
+    // decision on 'starved'). The same tick reports the caption state (ccSay), so
+    // the view's chip and status stay in step with the engine.
     const WSP_TICK_MS = GifOS.timings.WSP_TICK_MS, WSP_STARVE_MS = GifOS.timings.WSP_STARVE_MS, WSP_STARVE_N = GifOS.timings.WSP_STARVE_N, WSP_STARVE_WIN = GifOS.timings.WSP_STARVE_WIN;
     let wspTickAt = 0, wspStarved = [];
+    setInterval(() => {
+      ccSay();
+      const now = Date.now();
+      const late = wspTickAt ? now - wspTickAt - WSP_TICK_MS : 0;
+      // A hidden tab's timers are throttled on purpose; that is not a stall.
+      if (document.visibilityState !== 'visible' || !(wspCaps.size || wspQ.busy) || __C.model.cc.engine() === 'local') { wspTickAt = document.visibilityState === 'visible' ? now : 0; wspStarved.length = 0; return; }
+      wspTickAt = now;
+      if (late < WSP_STARVE_MS) return;
+      wspStarved = wspStarved.filter((t) => now - t < WSP_STARVE_WIN);
+      wspStarved.push(now);
+      if (wspStarved.length < WSP_STARVE_N) return;
+      wspStarved.length = 0;
+      (0, /*()*/__C.planMeasured)('starved', true);   // the core leaves Whisper for browser captions
+    }, WSP_TICK_MS);
     yield 2894;
     // ---- THE ROOM EAR: one browser engine hears every voice ------------------
     // A browser runs ONE speech session at a time (a second start aborts the
@@ -8563,7 +8564,7 @@
           // muted is the tail of words I said: it is kept (2026-11-17, Nathan:
           // a real line is never thrown away).
           if (__C.myStatus.muted && (!rec.input || speech !== rec)) {
-            for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { __C.trDrops++; if (typeof __C.capTraceGate === 'function') (0, /*()*/__C.capTraceGate)(rec.eng, rec.langTag, __C.myVoiceFrom || 0, speech !== rec ? 'late' : 'muted', rec.input ? 'mix' : 'mic'); }
+            for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { (0, /*()*/__C.planMeasured)('final', { drop: 1 }); if (typeof __C.capTraceGate === 'function') (0, /*()*/__C.capTraceGate)(rec.eng, rec.langTag, __C.myVoiceFrom || 0, speech !== rec ? 'late' : 'muted', rec.input ? 'mix' : 'mic'); }
             return;
           }
           speechFails = 0;
@@ -8581,7 +8582,7 @@
               if (!e.results[i].isFinal) continue;
               ccMix.wrote += String(e.results[i][0].transcript || '').trim().length;
               const who = ccMixSpeaker();
-              if (!who) { __C.trDrops++; continue; }
+              if (!who) { (0, /*()*/__C.planMeasured)('final', { drop: 1 }); continue; }
               if (who === 'me') (0, /*()*/__C.addTranscriptLine)(e.results[i][0].transcript, __C.myVoiceFrom || 0, null, null, 'mic', rec.langTag, rec.langTag === (0, /*()*/__C.trLangKnown)(), Date.now(), '', { eng: rec.eng, inp: 'mix' }, ccHardNote(e.results[i][0]));
               else (0, /*()*/__C.addTranscriptLine)(e.results[i][0].transcript, 0, who, null, 'ear', rec.langTag, false, 0, '', { eng: rec.eng, inp: 'mix' }, ccEarLangNote(who, rec.langTag) || ccHardNote(e.results[i][0]));
             }
@@ -8607,7 +8608,7 @@
             // here, never sent, and it does not use up my voice: the final
             // that follows may be my own sentence.
             const echo = typeof __C.trEchoHeld === 'function' ? (0, /*()*/__C.trEchoHeld)(e.results[i][0].transcript, __C.myVoiceFrom || 0, !heard) : 0;
-            if (echo === 2) { __C.trDrops++; if (typeof __C.capTraceGate === 'function') (0, /*()*/__C.capTraceGate)(rec.eng, rec.langTag, __C.myVoiceFrom || 0, 'echo'); continue; }
+            if (echo === 2) { (0, /*()*/__C.planMeasured)('final', { drop: 1 }); if (typeof __C.capTraceGate === 'function') (0, /*()*/__C.capTraceGate)(rec.eng, rec.langTag, __C.myVoiceFrom || 0, 'echo'); continue; }
             mine = true;
             // No voice on my call track for this line: kept, marked [not sure
             // who spoke] (2026-11-17, Nathan: a marked line beats a lost one).
@@ -8617,7 +8618,7 @@
             // detected when it is the one this page knows (picked, or learned from the room's Whisper pages)
             (0, /*()*/__C.addTranscriptLine)(e.results[i][0].transcript, __C.myVoiceFrom || 0, null, null, 'mic', rec.langTag, rec.langTag === (0, /*()*/__C.trLangKnown)(), Date.now(), '', { eng: rec.eng, inp: 'mic' }, nt);
           }
-          if (mine) __C.myVoiceSinceFinal = false;
+          if (mine) (0, /*()*/__C.planMeasured)('final', { mine: true });
         };
         speech.onend = () => {
           if (!(speech === rec && speechKeep(rec))) return;
@@ -8683,7 +8684,7 @@
     // per voice; the browser engine's room ear where start() takes a track).
     // Neither: no engine runs, and this page only receives.
     function syncSpeech() {
-      (0, /*()*/__V.paintWspChip)(); // the way back shows the moment Whisper is chosen; the 250 ms tick keeps it in step
+      ccSay(); // the way back shows the moment Whisper is chosen; the 250 ms tick keeps it in step
       const mine = (0, /*()*/__C.capSend)() && !__C.myStatus.muted;
       const hearRoom = (0, /*()*/__C.trWrites)();
       if (__C.model.cc.engine() === 'local') { __C.ccLocalQ.sync(mine); return; }
@@ -8700,7 +8701,7 @@
         // track): the browser engine carries on, when this browser has one.
       }
       wspStop('me'); wspSync();
-      if (!mine && !hearRoom) { if (speechRunning()) stopSpeech(); (0, /*()*/__C.capPublish)(); (0, /*()*/__V.paintTxMark)(); return; }
+      if (!mine && !hearRoom) { if (speechRunning()) stopSpeech(); (0, /*()*/__C.capPublish)(); (0, /*()*/__C.planMeasured)('beat', true); return; }
       if (typeof browserCaptionsMissing === 'function' && browserCaptionsMissing()) {
         if (speechRunning()) stopSpeech();
         noteNoBrowserSpeech();
@@ -8727,79 +8728,13 @@
       (0, /*()*/__C.capPublish)();
     }
     yield 2930;
-    function paintCcButtons() { (0, /*()*/__V.paintCcView)(); }
-    document.getElementById('ccbtn').onclick = () => {
-      __C.ccShow = !__C.ccShow;
-      ccByOrder = false;
-      if (!__C.ccShow && typeof ccAllInfo === 'function' && ccAllInfo()) ccOptOutAt = Date.now();
-      try { localStorage.setItem('gifos_cc_view', __C.ccShow ? '1' : '0'); } catch (e) {}
-      (0, /*()*/__V.paintCcView)();
-      if (!__C.ccShow) return;
-      // Turning captions on is the way back from a Whisper give-up: the pause
-      // holds until Whisper is re-picked or CC is turned on.
-      if (wspPaused) {
-        wspResume();
-        try { syncSpeech(); } catch (e) {}
-        try { (0, /*()*/__V.paintCcState)(); } catch (e) {}
-      }
-      const lines = (0, /*()*/__C.trBlocks)();
-      const last = lines.length ? lines[lines.length - 1] : null;
-      if (last) (0, /*()*/__V.showCaption)(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
-    };
-    yield 2941;
-    // CAPTIONS FOR EVERYONE. Each person had to find CC alone, and one never
-    // did. An admin's room-wide 'cc' order (pseudo-target '*', the same signed
-    // table as the chat switch) turns captions on for every unmuted device at
-    // once. It is a request, not a hammer: tapping CC off afterwards opts that
-    // device out until the admin issues a NEW order; turning the order off
-    // stops only the devices the order started.
-    var ccOptOutAt = 0, ccByOrder = false;
-    function ccAllInfo() { const m = __C.modTable['*'] && __C.modTable['*'].cc; return (m && m.on) ? m : null; }
-    function applyCcAll() {
-      const m = ccAllInfo();
-      const btn = document.getElementById('ccall');
-      if (btn) btn.textContent = (0, /*()*/__C.uiText)(m ? 'setCcAllOn' : 'setCcAllOff', 'Captions for everyone: ' + (m ? 'on' : 'off'));
-      if (!m) {
-        if (ccByOrder && __C.ccShow) { ccByOrder = false; __C.ccShow = false; paintCcButtons(); (0, /*()*/__V.hideCaptions)(); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsForEveryoneWereTurned', 'Captions for everyone were turned off.')); }
-        return;
-      }
-      if (__C.ccShow || ccOptOutAt >= (m.at || 0)) return;
-      __C.ccShow = true; ccByOrder = true;
-      paintCcButtons();
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('ccOnBy', '{by} turned captions on for your screen. Tap Captions to hide them.').replace('{by}', m.by || (0, /*()*/__C.uiText)('ccOnByHost', 'A host')), 8000);
-    }
-    (function wireCcAll() {
-      const btn = document.getElementById('ccall'); if (!btn) return;
-      // The order is the admin's signed room-wide 'cc' switch (the same table as
-      // the chat switch): every screen shows captions until someone taps CC off.
-      btn.onclick = () => { (0, /*()*/__C.setMod)('*', 'cc', !ccAllInfo()); applyCcAll(); };
-    })();
-    yield 2950;   // subscribes and paints now
-    // Every meeting download (transcript, recording) is filed as
-    // <YYYY_MM_DD>_<Room>_gifos_<Kind>.<ext>: the LOCAL date the meeting (or
-    // recording) started, then the room's name. Only the name is passed in —
-    // the admin verifier and the password never reach a file name. The name is
-    // cut to [A-Za-z0-9._-] so it saves on every filesystem; with nothing left
-    // the file is <YYYY_MM_DD>_gifos_<Kind>.<ext>.
-    function meetDownloadName(kind, roomName, date, ext) {
-      let d = new Date(date || Date.now());
-      if (isNaN(d.getTime())) d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const day = d.getFullYear() + '_' + pad(d.getMonth() + 1) + '_' + pad(d.getDate());
-      let name = String(roomName || '');
-      try { name = decodeURIComponent(name); } catch (e) {}
-      name = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^A-Za-z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^[._-]+|[._-]+$/g, '')
-        .slice(0, 80).replace(/[._-]+$/, '');
-      const dot = String(ext || 'txt').replace(/^\.+/, '').replace(/[^A-Za-z0-9]/g, '').toLowerCase() || 'txt';
-      return day + (name ? '_' + name : '') + '_gifos_' + kind + '.' + dot;
-    }
-    // The transcript as a text file: {blob, name, lines} (lines 0 = empty).
-    function transcriptFile() {
-      const blocks = (0, /*()*/__C.trBlocks)();
-      const mine = (0, /*()*/__C.trLang)();
-      const lines = blocks.map((l) => '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + (0, /*()*/__C.trNote)(l) + l.text);
-      return { blob: new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }), name: meetDownloadName('Transcript', __C.room, blocks.length ? blocks[0].at : 0, 'txt'), lines: lines.length };
+    // THE CAPTION STATE as the view paints it (planMeasured 'cc', model.media.cc()): Whisper's state (wspState), which
+    // captions this device writes now (capsRunningNow), the install's note and last failure, the Whisper app's id. Said
+    // at each change and on each watchdog tick. The page boots in steps: until the engines it reads exist, it waits.
+    function ccSay() {
+      let m;
+      try { m = { wsp: wspState(), run: capsRunningNow(), note: wspInst.note, err: wspInst.err, installing: !!whisperInstalling, app: WHISPER_APP_ID }; } catch (e) { if (e instanceof ReferenceError) return; throw e; }
+      (0, /*()*/__C.planMeasured)('cc', m);
     }
     yield 2953;
 
@@ -8943,7 +8878,7 @@
       };
     }
     function recFileName() {
-      return meetDownloadName('Recording', __C.room, Date.now(), String(recType).indexOf('mp4') >= 0 ? 'mp4' : 'webm');
+      return __C.model.room.fileName('Recording', __C.room, Date.now(), String(recType).indexOf('mp4') >= 0 ? 'mp4' : 'webm');
     }
     function recOnPhone() {
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
@@ -8977,7 +8912,7 @@
     }
     function recToLibrary(saved) {
       const name = saved.name || recFileName();
-      const tr = transcriptFile();
+      const tr = __C.model.chat.transcriptFile();
       const L = window.GifOS && GifOS.library;
       if (!L) return recDeliver(saved);
       const onDevice = (blob, why) => {
@@ -10436,13 +10371,14 @@
     // and a verb outside the table throws here and is red in the guard. plane-node.js keeps the same door.
     // whisperRescan: a bounded look in the Providers folder for the Whisper app (Settings with Whisper chosen and missing);
     // whisperLeave(say): the person chose Browser captions (the core stored it): stop Whisper and unload its provider.
+    // whisperRetry: the status line's Retry (the install again, or Whisper again after it stood down).
     function order(verb, ...args) {
       const f = orders()[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
     }
     function orders() {
-      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), closeCamChooser: () => closeCamChooser(), sink: (el, f) => sinkBind(el, f), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say) };
+      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), closeCamChooser: () => closeCamChooser(), sink: (el, f) => sinkBind(el, f), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say), whisperRetry: () => wspRetry() };
     }
     // A SHARE SINK (act.sink(el, { role: 'share', id }) through the core's order): the element shows that screen's picture,
     // bound again only when the track changes, and wears the room's blur for its sharer as a tile does (receiver-side blur:
@@ -10669,7 +10605,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 726, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperInstalling":0,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 720, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
