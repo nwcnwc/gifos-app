@@ -1781,8 +1781,11 @@
     // SUB.3 (c): a pipe I opened that never came up (its dial failed, or its far end went before it did) is a refusal:
     // I ask for a re-pipe after the refused wait (TURN.10). A founder sits at its own door by then, so no other asker
     // of mine would ever ask again.
+    // SUB.3.2: the dial was out while I was away myself (my relay socket was gone, or my page did not run: io.woke(), a
+    // frozen tab, a device asleep): its failure says nothing of the far end and nobody refused me: I ask at once.
     function neverUp(L, why, quiet) {
-      const across = netBackAt > 0 && L.askAt < netBackAt;   // the dial was out while my own connection was away: its failure says nothing of the far end
+      const back = Math.max(netBackAt, io.woke ? io.woke() || 0 : 0);
+      const across = back > 0 && L.askAt < back;
       if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { sub.repipe = true; }
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
         T.waitRefused(sub.w, sub.sees, why, io.now());   // a dial nobody answered is a refusal (TURN.10)
