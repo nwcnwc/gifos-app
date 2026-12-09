@@ -27,8 +27,6 @@
       "blurNote": { get: function () { return blurNote; }, enumerable: true, configurable: true },
       "bootMeetSession": { get: function () { return bootMeetSession; }, enumerable: true, configurable: true },
       "bridgeAgentToPage": { get: function () { return bridgeAgentToPage; }, enumerable: true, configurable: true },
-      "camBtn": { get: function () { return camBtn; }, enumerable: true, configurable: true },
-      "capCardRefresh": { get: function () { return capCardRefresh; }, enumerable: true, configurable: true },
       "capLangAsk": { get: function () { return capLangAsk; }, enumerable: true, configurable: true },
       "capPaint": { get: function () { return capPaint; }, enumerable: true, configurable: true },
       "capSourceOpen": { get: function () { return capSourceOpen; }, enumerable: true, configurable: true },
@@ -47,7 +45,6 @@
       "ctPaintAgendaBtn": { get: function () { return ctPaintAgendaBtn; }, enumerable: true, configurable: true },
       "ctPresent": { get: function () { return ctPresent; }, enumerable: true, configurable: true },
       "dbgMeterShow": { get: function () { return dbgMeterShow; }, enumerable: true, configurable: true },
-      "dropStaleShareWin": { get: function () { return dropStaleShareWin; }, enumerable: true, configurable: true },
       "emitLiveTranscript": { get: function () { return emitLiveTranscript; }, enumerable: true, configurable: true },
       "enterPip": { get: function () { return enterPip; }, enumerable: true, configurable: true },
       "explainHeldVideo": { get: function () { return explainHeldVideo; }, enumerable: true, configurable: true },
@@ -57,10 +54,8 @@
       "fsFollowTalk": { get: function () { return fsFollowTalk; }, enumerable: true, configurable: true },
       "fsRefreshIfOpen": { get: function () { return fsRefreshIfOpen; }, enumerable: true, configurable: true },
       "hideAppMissing": { get: function () { return hideAppMissing; }, enumerable: true, configurable: true },
-      "hideCaptions": { get: function () { return hideCaptions; }, enumerable: true, configurable: true },
       "hideDialogs": { get: function () { return hideDialogs; }, enumerable: true, configurable: true },
       "hideJoinPwModal": { get: function () { return hideJoinPwModal; }, enumerable: true, configurable: true },
-      "hideResharePrompt": { get: function () { return hideResharePrompt; }, enumerable: true, configurable: true },
       "hostBotCard": { get: function () { return hostBotCard; }, enumerable: true, configurable: true },
       "inviteLinkForModal": { get: function () { return inviteLinkForModal; }, enumerable: true, configurable: true },
       "islandNoteTick": { get: function () { return islandNoteTick; }, enumerable: true, configurable: true },
@@ -69,7 +64,6 @@
       "loadScriptOnce": { get: function () { return loadScriptOnce; }, enumerable: true, configurable: true },
       "makeTile": { get: function () { return makeTile; }, enumerable: true, configurable: true },
       "massBannerTick": { get: function () { return massBannerTick; }, enumerable: true, configurable: true },
-      "micBtn": { get: function () { return micBtn; }, enumerable: true, configurable: true },
       "newCanvas": { get: function () { return newCanvas; }, enumerable: true, configurable: true },
       "openBlurWhy": { get: function () { return openBlurWhy; }, enumerable: true, configurable: true },
       "openFsView": { get: function () { return openFsView; }, enumerable: true, configurable: true },
@@ -96,8 +90,6 @@
       "paintCallOn": { get: function () { return paintCallOn; }, enumerable: true, configurable: true },
       "paintCallState": { get: function () { return paintCallState; }, enumerable: true, configurable: true },
       "paintCcLocal": { get: function () { return paintCcLocal; }, enumerable: true, configurable: true },
-      "paintCcState": { get: function () { return paintCcState; }, enumerable: true, configurable: true },
-      "paintCcView": { get: function () { return paintCcView; }, enumerable: true, configurable: true },
       "paintChatBadge": { get: function () { return paintChatBadge; }, enumerable: true, configurable: true },
       "paintChatCount": { get: function () { return paintChatCount; }, enumerable: true, configurable: true },
       "paintChatGate": { get: function () { return paintChatGate; }, enumerable: true, configurable: true },
@@ -147,7 +139,6 @@
       "paintVq": { get: function () { return paintVq; }, enumerable: true, configurable: true },
       "paintWaitDoor": { get: function () { return paintWaitDoor; }, enumerable: true, configurable: true },
       "paintWaitingSelf": { get: function () { return paintWaitingSelf; }, enumerable: true, configurable: true },
-      "paintWspChip": { get: function () { return paintWspChip; }, enumerable: true, configurable: true },
       "phoneLayout": { get: function () { return phoneLayout; }, enumerable: true, configurable: true },
       "pipNote": { get: function () { return pipNote; }, enumerable: true, configurable: true },
       "pipReaim": { get: function () { return pipReaim; }, enumerable: true, configurable: true },
@@ -156,13 +147,10 @@
       "placeClearLine": { get: function () { return placeClearLine; }, enumerable: true, configurable: true },
       "placeDeskName": { get: function () { return placeDeskName; }, enumerable: true, configurable: true },
       "placeDockForWidth": { get: function () { return placeDockForWidth; }, enumerable: true, configurable: true },
-      "placeDockPopover": { get: function () { return placeDockPopover; }, enumerable: true, configurable: true },
       "placeFit": { get: function () { return placeFit; }, enumerable: true, configurable: true },
       "placeHandq": { get: function () { return placeHandq; }, enumerable: true, configurable: true },
       "placeQaBand": { get: function () { return placeQaBand; }, enumerable: true, configurable: true },
-      "rbCanvas": { get: function () { return rbCanvas; }, enumerable: true, configurable: true },
       "reassertVisLift": { get: function () { return reassertVisLift; }, enumerable: true, configurable: true },
-      "recBtn": { get: function () { return recBtn; }, enumerable: true, configurable: true },
       "refreshAudioBtn": { get: function () { return refreshAudioBtn; }, enumerable: true, configurable: true },
       "refreshAvatarSurfaces": { get: function () { return refreshAvatarSurfaces; }, enumerable: true, configurable: true },
       "releaseHeld": { get: function () { return releaseHeld; }, enumerable: true, configurable: true },
@@ -173,7 +161,6 @@
       "renderQa": { get: function () { return renderQa; }, enumerable: true, configurable: true },
       "renderTranscript": { get: function () { return renderTranscript; }, enumerable: true, configurable: true },
       "replaceAddress": { get: function () { return replaceAddress; }, enumerable: true, configurable: true },
-      "roomAudioOn": { get: function () { return roomAudioOn; }, enumerable: true, configurable: true },
       "setAppFavicon": { get: function () { return setAppFavicon; }, enumerable: true, configurable: true },
       "setAppGif": { get: function () { return setAppGif; }, enumerable: true, configurable: true },
       "setBotView": { get: function () { return setBotView; }, enumerable: true, configurable: true },
@@ -184,7 +171,6 @@
       "showAppearCard": { get: function () { return showAppearCard; }, enumerable: true, configurable: true },
       "showAvatarTrack": { get: function () { return showAvatarTrack; }, enumerable: true, configurable: true },
       "showBlurNoteUnlessDialog": { get: function () { return showBlurNoteUnlessDialog; }, enumerable: true, configurable: true },
-      "showCamBack": { get: function () { return showCamBack; }, enumerable: true, configurable: true },
       "showCaption": { get: function () { return showCaption; }, enumerable: true, configurable: true },
       "showClosedDialog": { get: function () { return showClosedDialog; }, enumerable: true, configurable: true },
       "showForkPick": { get: function () { return showForkPick; }, enumerable: true, configurable: true },
@@ -194,11 +180,8 @@
       "showLoadRefusal": { get: function () { return showLoadRefusal; }, enumerable: true, configurable: true },
       "showLobby": { get: function () { return showLobby; }, enumerable: true, configurable: true },
       "showPwModal": { get: function () { return showPwModal; }, enumerable: true, configurable: true },
-      "showRecOptions": { get: function () { return showRecOptions; }, enumerable: true, configurable: true },
       "showRecReplay": { get: function () { return showRecReplay; }, enumerable: true, configurable: true },
       "showRelayBusy": { get: function () { return showRelayBusy; }, enumerable: true, configurable: true },
-      "showResharePrompt": { get: function () { return showResharePrompt; }, enumerable: true, configurable: true },
-      "showServiceEnded": { get: function () { return showServiceEnded; }, enumerable: true, configurable: true },
       "showShareLink": { get: function () { return showShareLink; }, enumerable: true, configurable: true },
       "showWhoIfOpen": { get: function () { return showWhoIfOpen; }, enumerable: true, configurable: true },
       "stadiumEl": { get: function () { return stadiumEl; }, enumerable: true, configurable: true },
@@ -206,7 +189,6 @@
       "stopLobbyPreview": { get: function () { return stopLobbyPreview; }, enumerable: true, configurable: true },
       "tickAdminClose": { get: function () { return tickAdminClose; }, enumerable: true, configurable: true },
       "tileNote": { get: function () { return tileNote; }, enumerable: true, configurable: true },
-      "timingRow": { get: function () { return timingRow; }, enumerable: true, configurable: true },
       "turnPaint": { get: function () { return turnPaint; }, enumerable: true, configurable: true },
       "twButton": { get: function () { return twButton; }, enumerable: true, configurable: true },
       "updateAppButtons": { get: function () { return updateAppButtons; }, enumerable: true, configurable: true },
@@ -928,6 +910,19 @@
       };
       paint();
       input.addEventListener('input', paint);
+      // A care staff device: the name is the one its organization's signed pass carries, shown and kept fixed here (the
+      // pass may be read a moment after the card opens: it is filled in then).
+      const passName = () => { try { return (GifOS.care && GifOS.care.myName && GifOS.care.myName()) || ''; } catch (e) { return ''; } };
+      const fixName = () => {
+        const n = passName(); if (!n) return false;
+        input.value = n; input.readOnly = true; input.setAttribute('aria-readonly', 'true');
+        if (!bg.querySelector('#appear-fixed')) { const p = document.createElement('p'); p.id = 'appear-fixed'; p.className = 'appear-warn'; p.textContent = 'Your name comes from your organization\'s pass.'; input.after(p); }
+        const clr = bg.querySelector('#nmcancel'); if (clr) clr.hidden = true;
+        paint();
+        return true;
+      };
+      let unfix = null;
+      if (!fixName() && GifOS.care && typeof GifOS.care.onChange === 'function') unfix = GifOS.care.onChange(() => { if (!bg.isConnected || fixName()) { if (unfix) unfix(); unfix = null; } });
       bg.querySelector('#appear-file').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         (0, /*()*/__C.applyAvatarFile)(file).then(() => paint());
@@ -935,7 +930,8 @@
       input.focus();
       {
         const save = () => {
-          GifOS.store.setName(input.value.trim());
+          if (unfix) { unfix(); unfix = null; }
+          GifOS.store.setName(passName() || input.value.trim());
           try { sessionStorage.setItem('gifos_appear_ok', '1'); sessionStorage.setItem('gifos_appeared', '1'); } catch (e) {}
           bg.remove();
           try { (0, /*()*/__C.refreshAllTiles)(); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__C.pushLeaf)(); } catch (e) {}
@@ -943,6 +939,8 @@
         bg.querySelector('#nmok').onclick = save;
         // Clear blanks the name and the picture, then closes (qa-meet-desktop).
         bg.querySelector('#nmcancel').onclick = () => {
+          if (passName()) return;   // a pass's name is not cleared here
+          if (unfix) { unfix(); unfix = null; }
           input.value = '';
           try { GifOS.store.setName(''); GifOS.store.setAvatar(null); } catch (e) {}
           paint();
@@ -1657,7 +1655,7 @@
       const mic = d.createElement('button'); mic.type = 'button'; mic.id = 'pf-mic';
       const leave = d.createElement('button'); leave.type = 'button'; leave.className = 'leave'; leave.id = 'pf-leave';
       leave.textContent = (0, /*()*/__C.uiText)('leave', 'Leave');
-      mic.onclick = () => { const b = document.getElementById('mic'); if (b && !b.disabled) (0, /*()*/__M.micTap)(false); docPipPaint(); };   // no chooser: it would open in the meeting page, out of sight
+      mic.onclick = () => { const b = document.getElementById('mic'); if (b && !b.disabled) micCtl.tap(); docPipPaint(); };   // no chooser: it would open in the meeting page, out of sight
       // A broadcast asks before leaving: that question is in the meeting
       // page, so the float closes to show it.
       leave.onclick = () => { const b = document.getElementById('leavebtn'); if (b) b.click(); exitPip(); };
@@ -2171,7 +2169,7 @@
       try {
         const VMc = window.GifOS && GifOS.meetViewMode && GifOS.meetViewMode.content;
         // A screen there is someone's share: it wears that share's blur, as the content pane does (ctPaintScreen).
-        if (VMc && !__C.model.room.BROADCAST()) for (const it of VMc.items()) if (it.stream || it.v) out.push({ key: it.key, label: it.label || '', v: it.v || null, stream: it.stream || null, fit: 'contain', content: true, face: it.sid && !it.mine ? { id: it.sid, where: 'stage', pic: 'cam' } : { pic: 'none' } });
+        if (VMc && !__C.model.room.BROADCAST()) for (const it of VMc.items()) if (it.stream || it.v) out.push({ key: it.key, label: it.label || '', v: it.v || null, stream: it.stream || null, fit: 'contain', content: true, face: it.sid && !it.mine ? { id: it.sid, where: 'stage', pic: 'share' } : { pic: 'none' } });
       } catch (e) {}
       let stageFit = null;
       for (const v of stagefeedEl.querySelectorAll('.rowtile video')) {
@@ -2891,7 +2889,7 @@
     }
     yield 572;
     function layout() {
-      __C.model.roster.reactStats().layouts++;
+      __C.act.layoutDone();
       if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
@@ -3729,19 +3727,10 @@
     yield 638;
     function ctPaintScreen(p, it) {
       const v = p.querySelector('video');
-      const src = (0, /*()*/__M.ctScreenTrack)(it.sid);
-      const tr = src ? src.track : null;
-      if (v && v._vt !== tr) {
-        v._vt = tr;
-        try { v.srcObject = tr ? new MediaStream([tr]) : null; } catch (e) { v.srcObject = null; }
-        if (tr) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
-        (0, /*()*/__C.ctNote)('screen-src', { sid: String(it.sid).slice(0, 8), from: src ? src.from : 'none' });
-      }
-      // RECEIVER-SIDE BLUR ON THE CONTENT PANE: the share wears the room's blur for its sharer here as on a tile, so a
-      // sender that ships clear pixels where the room blurs them stays blurred; its text stays clear unless a moderator
-      // blurred the sharer. One face rule (ONEFACE S5): the sharer's Stage picture, as full screen shows the same item.
-      // Mine is my own capture.
-      if (v) (0, /*()*/__M.facePaint)(v, it.mine ? { pic: 'none' } : { id: it.sid, where: 'stage', pic: 'cam' });
+      // The pane's video is a 'share' sink: the media plane binds the share's picture (my own capture, else the sharer's
+      // stage feed, else the stage strip) and wears the room's blur for its sharer on it (receiver-side blur, ONEFACE S5).
+      // It answers where the picture comes from.
+      const src = v ? __C.act.sink(v, { role: 'share', id: it.sid }) : null;
       p.dataset.src = src ? src.from : 'none';
       try { const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid); pauseNote(p, held, held ? (0, /*()*/__C.shareFirewallWords)(it.name) : ''); } catch (e) {}
       const cap = p.querySelector('.ct-cap');
@@ -3753,7 +3742,7 @@
         let stop = cap.querySelector('.ct-stop');
         if (it.mine && !stop) {
           stop = document.createElement('button'); stop.type = 'button'; stop.className = 'ct-stop';
-          stop.addEventListener('click', () => { try { (0, /*()*/__M.stopScreenShare)((0, /*()*/__C.ctText)('ctStopShare', 'Stop sharing')); } catch (e) {} });
+          stop.addEventListener('click', () => { try { __C.act.share(false, (0, /*()*/__C.ctText)('ctStopShare', 'Stop sharing')); } catch (e) {} });
           cap.appendChild(stop);
         } else if (!it.mine && stop) stop.remove();
         if (stop) stop.textContent = (0, /*()*/__C.ctText)('ctStopShare', 'Stop sharing');
@@ -3856,14 +3845,14 @@
       if (!__C.CT.items.length) {
         el.hidden = true;
         body.classList.remove('ct-on', 'ct-app-off', 'ct-present', 'ct-tabs');
-        for (const p of ctv.panes.values()) { const v = p.querySelector('video'); if (v) { v.srcObject = null; v._vt = null; } p.remove(); }
+        for (const p of ctv.panes.values()) { const v = p.querySelector('video'); if (v) __C.act.unsink(v); p.remove(); }
         ctv.panes.clear();
         return;
       }
       body.classList.add('ct-on');
       // Panes for the items now; drop the ones whose item ended.
       const keys = new Set(__C.CT.items.map((i) => i.key));
-      for (const [k, p] of ctv.panes) if (!keys.has(k)) { const v = p.querySelector('video'); if (v) { v.srcObject = null; v._vt = null; } p.remove(); ctv.panes.delete(k); }
+      for (const [k, p] of ctv.panes) if (!keys.has(k)) { const v = p.querySelector('video'); if (v) __C.act.unsink(v); p.remove(); ctv.panes.delete(k); }
       for (const it of __C.CT.items) ctPane(it);
       // The box: the tile the layout placed, the whole screen in
       // presentation view, or the big view of Focus.
@@ -4727,9 +4716,9 @@
         const mic = document.getElementById('mic'), cam = document.getElementById('cam');
         if (mic) row.appendChild(twButton(__C.model.me.myStatus().muted ? 'Unmute' : 'Mute', !__C.model.me.myStatus().muted, () => { mic.click(); closeTileWin(); }));
         if (cam) row.appendChild(twButton(__C.model.me.myStatus().camOff ? 'Cam on' : 'Cam off', !__C.model.me.myStatus().camOff, () => { cam.click(); closeTileWin(); }));
-        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { (0, /*()*/__M.stopScreenShare)(); } catch (e) {} closeTileWin(); }, 'danger'));
+        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
       } else if (isStage) {
-        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { (0, /*()*/__M.stopScreenShare)(); } catch (e) {} closeTileWin(); }, 'danger'));
+        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
         else if ((0, /*()*/__C.meOnStage)()) {
           const sb = document.getElementById('stagebtn');
           if (sb) row.appendChild(twButton('Step off the stage', false, () => { sb.click(); closeTileWin(); }));
@@ -5798,7 +5787,7 @@
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
-      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && (() => { const m = GifOS.rights.in((0, /*()*/__C.subsMeetId)()); return !!m && m.can('captureOpenRoom'); })();
+      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
       if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? (0, /*()*/__C.uiText)('capYou', 'You have taken charge of this meeting') : (0, /*()*/__C.uiText)('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
@@ -5843,9 +5832,7 @@
       (0, /*()*/__C.setStatus)('\u23f3 ' + __C.model.net.net().BUSY_TEXT, GifOS.timings.RELAY_BUSY_SHOW_MS);
       try { const el = document.getElementById('status'); if (el && el.dataset) el.dataset.kind = 'busy'; } catch (e) {}
     }
-    // The steady socket kicks itself on visibility/online; only the camera
-    // still needs a manual revive when the tab comes back.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) (0, /*()*/__M.reviveCamera)(); });
+    yield 1561;
 
     // The sweeper heals what it can and buries what's really gone:
     //  - absent + link down past grace → tile removed
@@ -6877,7 +6864,7 @@
       const lobCam = document.getElementById('lob-cam');
       if (lobCam) lobCam.onclick = () => {
         if (__C.model.me.joinAv().cam) { setLobbyCam(false); return; }
-        (0, /*()*/__M.openCamChooser)(lobCam, (level) => {
+        camCtl.open(lobCam, (level) => {
           try { (0, /*()*/__C.setPersonalBlur)(level); } catch (e) {}
           setLobbyCam(true);
         });
@@ -6995,8 +6982,8 @@
         // camera button, and that pick is the consent. A typed room password
         // locks the door. A blank one leaves the link open.
         if (__C.model.consts.BC_INTENT() && !atSecs && goLiveBlurPick == null) {
-          if (typeof __M.camChooserOpen === 'function' && (0, /*()*/__M.camChooserOpen)()) { (0, /*()*/__M.dismissCamChooser)(); return; }
-          (0, /*()*/__M.openCamChooser)(go, (level) => {
+          if (camCtl.isOpen()) { camCtl.dismiss(); return; }
+          camCtl.open(go, (level) => {
             goLiveBlurPick = (0, /*()*/__C.blurLevel)(level);
             try { (0, /*()*/__C.setPersonalBlur)(level); } catch (e) {}
             try { __C.act.joinAv({ cam: true }); paintLobbyAv(); } catch (e) {}
@@ -7387,7 +7374,7 @@
     document.getElementById('callbanner-join').onclick = () => {
       __C.act.surface({ callOn: true }); paintCallOn();
       document.getElementById('callbanner').style.display = 'none';
-      (0, /*()*/__M.lateMedia)('mic'); // asks for mic+cam permission; joins quiet-camera, live mic
+      __C.act.late('mic'); // asks for mic+cam permission; joins quiet-camera, live mic
     };
     yield 1827;
     function bootMeetSession() {
@@ -7395,9 +7382,6 @@
       // preview, and a hash with no room would too. Neither may run here.
       document.body.classList.add('meet-session');
       window.__gifosMeetBoot = true;
-      // The session's answers this surface holds: its screenshots of shared screens (js/core/view/shareshots.js; the core
-      // packs them for the shots op), or null on a surface without the library.
-      return { shots: () => { const S = GifOS.shareShots; return S ? (typeof S.list === 'function' ? S.list() : []) : null; } };
     }
     yield 1850; // byId -> receiver clock when their next line is due (slowBlocks)
     // What happened to my lines and to the lines slow mode kept out, in the
@@ -8367,7 +8351,7 @@
     const shareBtn = document.getElementById('sharebtn');
     function paintShare() {
       if (!shareBtn) return;
-      const on = !!__C.model.me.myStatus().scr;
+      const on = !!__C.model.me.myStatus().scr, can = !!(__C.model.media.share() || {}).can;   // can: this browser captures a screen (the plane's report)
       shareBtn.classList.toggle('on', on);
       // The word is the screen's (dockLabelSet); sharing shows in colour, aria-label and title.
       const sharingLabel = on ? 'Stop sharing' : 'Share screen';
@@ -8389,14 +8373,14 @@
       const shareDocked = !!(shareBtn.parentElement && shareBtn.parentElement.classList && shareBtn.parentElement.classList.contains('bar'));
       const shareRoleOff = !!(__C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() !== 'host');
       let shareWhy = '';
-      if (!(0, /*()*/__M.canScreenShare)()) shareWhy = (0, /*()*/__C.uiText)('shareNoGdm', 'This browser cannot share a screen.');
+      if (!can) shareWhy = (0, /*()*/__C.uiText)('shareNoGdm', 'This browser cannot share a screen.');
       else if (document.body.classList.contains('app-room')) shareWhy = 'Screen share is off while an app has the room.';
       else if (shareRoleOff) shareWhy = 'Only the host shares to the stage.';
       else if (!on && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId())) shareWhy = (0, /*()*/__C.uiText)('shareNotAllowed', 'The host has not allowed you to share yet.');
       // Several people may share at once (Nathan 2026-11-11): each screen is a
       // tab of the content area. Only a full stage stops one more.
       else if (!on && !__C.model.me.myStatus().stg && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) shareWhy = (0, /*()*/__C.uiText)('shareStageFull', 'The stage is full. Someone has to step down first.');
-      shareBtn.style.display = (!shareDocked && (!(0, /*()*/__M.canScreenShare)() || shareRoleOff)) ? 'none' : '';
+      shareBtn.style.display = (!shareDocked && (!can || shareRoleOff)) ? 'none' : '';
       if (typeof __C.idleDock === 'function') (0, /*()*/__C.idleDock)(shareBtn, shareDocked ? shareWhy : '');
       // A screen on the Stage wants height. This does not rebuild the layout —
       // it lets the strip grow the way the broadcast skin already does.
@@ -8405,40 +8389,56 @@
       document.body.classList.toggle('share-granted', (0, /*()*/__C.mayShareScreen)(__C.model.me.myId()));
     }
     yield 2521;
-    function showResharePrompt() {
-      __M.shareRecoverMode = false;
-      const back = document.getElementById('reshare-back');
-      if (back && back.classList) back.classList.add('show');
-      (0, /*()*/__C.sayState)('shareStopped');
+    // THE SHARE AS THE PLANE REPORTED IT (model.media.share, on changed('media.share')): the Share again prompt each time
+    // the plane offers it (a share that did not come back after a reload) and gone when it is not asked any more; when a
+    // share stops, a tile window still offering Stop sharing is refreshed (dropStaleShareWin).
+    function paintShareState() {
+      const f = __C.model.media.share() || {}, back = document.getElementById('reshare-back');
+      if ((f.asked | 0) > (paintShareState.seen | 0)) {
+        paintShareState.seen = f.asked | 0;
+        if (back && back.classList) back.classList.add('show');
+        (0, /*()*/__C.sayState)('shareStopped');
+      } else if (!f.ask && back && back.classList) back.classList.remove('show');
+      if (!!f.on !== !!paintShareState.on) { paintShareState.on = !!f.on; if (f.on) foldBarForShare(); else dropStaleShareWin(); }
     }
-    function hideResharePrompt() {
-      const back = document.getElementById('reshare-back');
-      if (back && back.classList) back.classList.remove('show');
+    // The More sheet is how the share started. Leaving it up paints a grid over the slide the room is looking at. Fold it
+    // without rewriting the saved preference: Stop sharing is on the slide, and the thumbnail chip is the other way out.
+    function foldBarForShare() {
+      const barEl = document.querySelector('.bar');
+      const toggle = document.getElementById('bartoggle');
+      if (barEl && toggle && !barEl.classList.contains('collapsed')) {
+        barEl.classList.add('collapsed');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
+        toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+        const word = toggle.querySelector('.dockword');
+        if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+      }
     }
     yield 2530;
     if (shareBtn) shareBtn.onclick = () => {
       if (__C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() !== 'host') return;
-      if (__C.model.me.myStatus().scr) { (0, /*()*/__M.stopScreenShare)(); return; }
-      if (!(0, /*()*/__M.canScreenShare)()) {
+      if (__C.model.me.myStatus().scr) { __C.act.share(false); return; }
+      if (!(__C.model.media.share() || {}).can) {
         const app = document.getElementById('appbtn');
         if (app) app.click();
         return;
       }
       // One click on the dock opens the browser's own picker. The explanatory
       // sheet is not on this path. Run app stays in More.
-      (0, /*()*/__M.startScreenShare)();
+      __C.act.share(true);
     };
     // The self-tile's chip is the always-visible stop (see updateTile). One
     // delegated listener, because the chips are re-rendered from a string on
     // every repaint and per-element handlers would be re-bound forever.
     document.addEventListener('click', (e) => {
       const t = e.target && e.target.closest && e.target.closest('.stopshare');
-      if (t) { e.preventDefault(); (0, /*()*/__M.stopScreenShare)(); }
+      if (t) { e.preventDefault(); __C.act.share(false); }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const t = document.activeElement;
-      if (t && t.classList && t.classList.contains('stopshare')) { e.preventDefault(); (0, /*()*/__M.stopScreenShare)(); }
+      if (t && t.classList && t.classList.contains('stopshare')) { e.preventDefault(); __C.act.share(false); }
     });
     // ---- REBROADCAST (Q77) ----------------------------------------------
     // No mid-service catch-up, and nobody pulls a file off a phone (Q76).
@@ -8457,22 +8457,6 @@
     // re-ships down every relayer (see selfShipMemo). Pause holds the same
     // tracks; the picture just stops changing.
     const rbBtn = document.getElementById('rbbtn');
-    yield 2541;
-    // Without a capture: a canvas drawn from the element frame by frame.
-    function rbCanvas(r) {
-      const vid = r.vid;
-      const cv = document.createElement('canvas');
-      cv.width = vid.videoWidth || 640; cv.height = vid.videoHeight || 360;
-      const g = cv.getContext('2d');
-      if (!g || !cv.captureStream) return null;
-      const step = () => {
-        if (__C.model.room.rbNow() !== r) return;
-        try { g.drawImage(vid, 0, 0, cv.width, cv.height); } catch (e) {}
-        if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(step); else requestAnimationFrame(step);
-      };
-      step();
-      return cv.captureStream(30).getVideoTracks()[0] || null;
-    }
     yield 2546;
     function paintRbNow() {
       const r = __C.model.room.rbNow();
@@ -8528,13 +8512,13 @@
       bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
       bg.querySelector('#rb-cancel').onclick = close;
       const last = bg.querySelector('#rb-last');
-      if (last) last.onclick = () => { close(); (0, /*()*/__M.rbStart)({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true }); };
+      if (last) last.onclick = () => { close(); __C.act.rebroadcast({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true }); };
       const file = bg.querySelector('#rb-file');
       file.onchange = () => {
         const f = file.files && file.files[0];
         if (!f) return;
         close();
-        (0, /*()*/__M.rbStart)({ blob: f, title: (0, /*()*/__C.rbTitle)(f.name) });
+        __C.act.rebroadcast({ blob: f, title: (0, /*()*/__C.rbTitle)(f.name) });
       };
     }
     if (rbBtn) rbBtn.onclick = () => {
@@ -8591,14 +8575,9 @@
       const modal = document.getElementById('share-modal');
       if (!modal) return;
       document.getElementById('share-cancel').onclick = () => { closeShareSheet(); };
-      document.getElementById('share-go').onclick = () => { closeShareSheet(); (0, /*()*/__M.startScreenShare)(); };
+      document.getElementById('share-go').onclick = () => { closeShareSheet(); __C.act.share(true); };
       const again = document.getElementById('reshare-go');
-      if (again) again.onclick = () => {
-        __M.shareRecoverMode = false;
-        if (__M.recoverShareTimer) { clearTimeout(__M.recoverShareTimer); __M.recoverShareTimer = 0; }
-        hideResharePrompt();
-        (0, /*()*/__M.startScreenShare)();
-      };
+      if (again) again.onclick = () => { __C.act.shareAgain(); };   // the plane ends its recover wait; its report hides the prompt
       document.getElementById('share-runapp').onclick = () => {
         closeShareSheet();
         const want = (typeof __C.findSharedApp === 'function') ? (0, /*()*/__C.findSharedApp)() : null;
@@ -8734,7 +8713,7 @@
       if (ccNote) ccNote.textContent = __C.model.room.BROADCAST()
         ? 'In a broadcast only this host\u2019s device writes captions. Viewers and stage guests do not.'
         : (0, /*()*/__C.uiText)('ccallNoteDev', 'Hosts only — every device starts writing down the voices it hears. Anyone can tap CC to opt out.');
-      if (typeof __M.applyCcAll === 'function') (0, /*()*/__M.applyCcAll)();
+      paintCcView();   // the host's order button says what is true
       paintXvIn(); (0, /*()*/__C.xvPermitRefresh)().then(() => paintXvIn(), () => {});
       setModal.style.display = 'flex';
     };
@@ -8807,13 +8786,27 @@
     // song. While someone else leads, the pill just glows — one leader keeps
     // the timing anchor unambiguous.
     const timingRow = document.getElementById('timingrow');
+    const SONG_PILL_TITLE = 'Lead the room in song — steps you onto the stage with a music-grade mic and lines everyone\'s sound up to you; tap again to end (earbuds recommended for singers)';
+    function paintTiming() {
+      const sing = __C.model.stage.singOn();
+      const mine = !!(__C.model.me.myStatus().sing && __C.model.stage.ids().includes(__C.model.me.myId()));
+      for (const btn of timingRow.querySelectorAll('button')) {
+        btn.classList.toggle('on', sing ? btn.dataset.timing === 'song' : btn.dataset.timing === __C.model.me.timing());
+        if (btn.dataset.timing !== 'song') continue;
+        const blocked = sing && !mine;
+        btn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+        btn.title = blocked
+          ? (0, /*()*/__C.uiText)('setSongWait', '{name} is leading; wait for the song to end.').replace('{name}', __C.model.stage.singLeader())
+          : (0, /*()*/__C.uiText)('setSongTip', SONG_PILL_TITLE);
+      }
+    }
     yield 2676;
     timingRow.addEventListener('click', (e) => {
       const t = e.target && e.target.dataset ? e.target.dataset.timing : null;
-      if (t === 'song') { (0, /*()*/__M.toggleSing)(); (0, /*()*/__M.paintTiming)(); return; }
+      if (t === 'song') { (0, /*()*/__M.toggleSing)(); paintTiming(); return; }
       if (t !== 'chat' && t !== 'unison') return;
       __C.act.chooseTiming(t);
-      (0, /*()*/__M.paintTiming)();
+      paintTiming();
     });
     yield 2725;
     // A line arrives here from the wire ('tr' frame, or a 'hi' replay = backfill)
@@ -8826,10 +8819,6 @@
       if (__C.model.me.myStatus().bot && (!line.byId || line.byId === __C.model.me.myId())) return;
       if (typeof window !== 'undefined' && typeof window.__gifosMeetEmit === 'function') window.__gifosMeetEmit({ type: 'transcript', line: { by: line.by, byId: line.byId, text: line.text, at: line.at, w: line.w, src: line.src, lang: line.lang || '' } });
     } // this screen's own choice (qa-meet-mobile)
-    function hideCaptions() {
-      const nodes = document.querySelectorAll('.tile .cap.show');
-      for (let i = 0; i < nodes.length; i++) nodes[i].classList.remove('show');
-    }
     function showCaption(byId, text, label) {
       if (replayCapNote(byId, text, label)) return;   // a replay is playing: this live line waits for its end
       if (!__C.model.chat.ccShow()) return;
@@ -8867,21 +8856,11 @@
         : '<small data-t="trEmpty" style="color:#667">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
       (0, /*()*/__C.paintLog)(log, html);
     }
-    // SCREEN SHOTS IN THE TRANSCRIPT (js/core/view/shareshots.js): this device's own screenshots of the screens it is shown,
-    // placed among the lines at the time each change began. They are this device's alone: never sent, never in another
-    // person's transcript (each device that keeps a transcript takes its own). What may be taken is decided here:
-    //   on    the "Auto screenshots" box on the transcript window is ticked (shotsDefault until the person picks; then
-    //         remembered in this browser). The transcript is kept unless the person picked Transcript: Off in Settings,
-    //         which keeps no lines and so no screenshots either.
-    //   which every screen shared to this room that this page shows CLEAR: a share this viewer sees blurred (the room's
-    //         blur rules, a host's blur order) is never taken; my own screen is mine. The Stage strip (a composite of
-    //         faces) is never a source: only the share's own picture.
-    // Transcript: Off forgets every screenshot with its lines (setTrMode clears trs; keep() goes false).
-    function shotsKey() { return 'gifos_tr_shots'; }
-    // Ticked by default only in a meeting; a broadcast (/cast, a broadcast room) starts unticked. A remembered pick wins (shotsOn).
-    // The embed runs no view part and takes no screenshots at all.
-    function shotsDefault() { let bc = true; try { bc = !!__C.model.room.BROADCAST() || !!(GifOS.viewSurface && GifOS.viewSurface.name === 'cast'); } catch (e) {} return !bc; }
-    function shotsOn() { const v = (0, /*()*/__C.lsGet)(shotsKey()); return v === 'on' ? true : v === 'off' ? false : shotsDefault(); }
+    // SCREEN SHOTS IN THE TRANSCRIPT: this device's own screenshots of the screens it is shown (the media plane takes them,
+    // js/core/media/shots.js, by the core's rules: shotsNow, shotShares), placed among the lines at the time each change
+    // began. They are this device's alone: never sent, never in another person's transcript. This view paints them
+    // (model.media.shots(), repainted on changed('media.shots')) and the "Auto screenshots" box (model.chat.shots().pick,
+    // act.shots(on)).
     function shotWords(s) {
       const time = __C.model.chat.when(s.at);
       return s.mine ? (0, /*()*/__C.uiText)('trShotMine', '\u{1F4F7} Your screen, {time}').replace('{time}', time)
@@ -8892,34 +8871,15 @@
     }
     function shotRow(s) {
       const w = shotWords(s);
-      try { GifOS.shareShots.label(s.id, w); } catch (e) {}
       return '<div class="trline trshot"><b>' + (0, /*()*/__C.esc)(w) + '</b><img data-shot="' + (0, /*()*/__C.esc)(s.id) + '" src="' + (0, /*()*/__C.esc)(s.url) + '" width="' + s.w + '" height="' + s.h + '" alt="' + (0, /*()*/__C.esc)(w) + '" loading="lazy"></div>';
     }
     function shotsInline(lines) {
       let shots = [];
-      try { shots = GifOS.shareShots.list(); } catch (e) {}   // a surface without the library: lines only
+      try { shots = __C.model.media.shots() || []; } catch (e) {}   // a surface without the sampler: lines only
       if (!shots.length) return lines;
       return lines.concat(shots.map((s) => ({ at: s.at, shot: s }))).sort((a, b) => a.at - b.at);
     }
-    function shareShotsSource() {
-      return {
-        keep: () => !!(0, /*()*/__C.trKeeps)(),
-        on: () => !!(0, /*()*/__C.trKeeps)() && shotsOn(),
-        shares: () => {
-          const out = [];
-          for (const sid of __C.screenSharers()) {
-            const mine = sid === __C.myId;
-            if (!mine && (0, /*()*/__M.facePaint)(shareShotsSource.el || (shareShotsSource.el = document.createElement('i')), { id: sid, where: 'stage', pic: 'cam' }, 'pic') !== 0) continue;   // seen blurred (the face rule's level; no answer counts as blurred)
-            const src = (0, /*()*/__M.ctScreenTrack)(sid);
-            if (!src || !src.track || src.from === 'strip') continue;
-            out.push({ sid, mine, name: mine ? '' : (0, /*()*/__C.displayName)(sid), track: src.track });
-          }
-          return out;
-        },
-        changed: () => { if (transcriptShown()) renderTranscript(); },
-        always: () => !!window.__gifosRecBot   // a recording bot seat (its session's speakers op) keeps sampling in a background tab
-      };
-    }
+    function shotsRepaint() { if (transcriptShown()) renderTranscript(); }
     yield 2748;
     // THE WARNING CARD and THE SOURCE CHOOSER: one small card over the call, one tap per source.
     // ex: { theirs, ours, by } from capTrust.evidence(v): shown side by side so the person can judge who is right.
@@ -8996,14 +8956,12 @@
     // the room is told.
     function ccLangSet(v) {
       v = String(v || '');
-      try { if (v) localStorage.setItem(__C.model.consts.CC_LANG_KEY(), v); else localStorage.removeItem(__C.model.consts.CC_LANG_KEY()); } catch (e) {}
       const sel = document.getElementById('cclang');
       if (sel && sel.value !== v) {
         if (v && !__C.model.consts.CC_LANGS().some(([x]) => x === v)) sel.insertAdjacentHTML('beforeend', '<option value="' + (0, /*()*/__C.esc)(v) + '">' + (0, /*()*/__C.esc)(v) + '</option>');
         sel.value = v;
       }
-      if ((0, /*()*/__M.speechRunning)()) { (0, /*()*/__M.stopSpeech)(); (0, /*()*/__M.syncSpeech)(); }
-      if ((0, /*()*/__M.ccEngine)() === 'local') (0, /*()*/__M.syncSpeech)(); // the next clip opens this language's model
+      __C.act.cc({ lang: v });   // stored, and the engine restarts in it
       (0, /*()*/__C.capPublish)();
       (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', (0, /*()*/__C.ccLangLabel)()));
       try { capLangAsk(); } catch (e) {}
@@ -9052,39 +9010,36 @@
     function paintCcState() {
       // The Meet app's own on-device engine first (GifosNative), then the browser's on-phone model (CC_ON_PHONE).
       const lrow = document.getElementById('cclocal-row'), erow = document.getElementById('ccengine-row');
-      const ccLocalShown = __C.model.consts.CC_ON_PHONE() && !(0, /*()*/__M.phoneCaptions)();
+      const ccLocalShown = __C.model.consts.CC_ON_PHONE() && !__C.model.cc.cap('phone');
       if (lrow) lrow.style.display = ccLocalShown ? '' : 'none';
       if (erow) erow.style.display = ccLocalShown ? 'none' : '';
-      if ((0, /*()*/__M.phoneCaptions)()) { const r = document.querySelector('input[name="ccengine"][value="browser"]'); if (r) r.checked = true; paintPhoneCaptions(); return; }
+      if (__C.model.cc.cap('phone')) { const r = document.querySelector('input[name="ccengine"][value="browser"]'); if (r) r.checked = true; paintPhoneCaptions(); return; }
       if (__C.model.consts.CC_ON_PHONE()) { __C.model.chat.ccLocalQ().paint(); return; }
       const radios = Array.from(document.querySelectorAll('input[name="ccengine"]')); if (!radios.length) return;
       const box = document.getElementById('ccwhisper'), state = document.getElementById('ccwhisper-state');
-      const on = (0, /*()*/__M.ccEngine)() === 'whisper';
+      const on = __C.model.cc.engine() === 'whisper';
       for (const r of radios) r.checked = (r.value === 'whisper') === on;
       box.style.display = on ? '' : 'none';
       // A weak device: the Whisper row is not selectable; a plain warning and
       // an explicit "use it anyway" stand in for it.
-      const allowed = (0, /*()*/__M.whisperAllowed)();
+      const allowed = __C.model.cc.allowed();
       for (const r of radios) if (r.value === 'whisper') r.disabled = !allowed;
       paintTrEnBox();
-      { const ce = document.getElementById('ccears'), cr = document.getElementById('ccears-row'); if (ce) { const ok = (0, /*()*/__M.whisperSupported)(); ce.disabled = !ok; ce.checked = ok && (0, /*()*/__C.lsGet)(__M.CC_EARS_KEY) === '1'; if (cr) cr.style.opacity = ok ? '' : '.5'; } }
+      { const ce = document.getElementById('ccears'), cr = document.getElementById('ccears-row'); if (ce) { const ok = __C.model.cc.supported(); ce.disabled = !ok; ce.checked = ok && __C.model.cc.pref('ears') === '1'; if (cr) cr.style.opacity = ok ? '' : '.5'; } }
       wspPaintSafe();
       const weak = document.getElementById('ccwhisper-weak');
       if (weak) {
         if (allowed) { weak.style.display = 'none'; weak.innerHTML = ''; }
         else {
           weak.style.display = '';
-          const where = __M.WSP_WEAK === 'phone' ? (0, /*()*/__C.uiText)('setCcWeakPhone', 'a phone') : __M.WSP_WEAK === 'cores' ? (0, /*()*/__C.uiText)('setCcWeakCores', 'a device with this few processor cores') : (0, /*()*/__C.uiText)('setCcWeakMem', 'a device with this little memory');
+          const where = __C.model.cc.cap('weak') === 'phone' ? (0, /*()*/__C.uiText)('setCcWeakPhone', 'a phone') : __C.model.cc.cap('weak') === 'cores' ? (0, /*()*/__C.uiText)('setCcWeakCores', 'a device with this few processor cores') : (0, /*()*/__C.uiText)('setCcWeakMem', 'a device with this little memory');
           weak.innerHTML = '<span style="color:#ffd23c">⚠ ' + (0, /*()*/__C.uiText)('setCcWeak', 'Not offered on {where}.').replace('{where}', where)
             + '</span> ' + (0, /*()*/__C.uiText)('setCcWeakWhy', 'Whisper runs on the processor: it slows the call for you and everyone you talk to, and it drains the battery. Browser captions stay instant.')
             + ' <button id="ccwhisper-anyway" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + (0, /*()*/__C.uiText)('setCcAnyway', 'Use Whisper anyway') + '</button>';
           document.getElementById('ccwhisper-anyway').onclick = () => {
-            (0, /*()*/__C.lsSet)(__M.CC_WHISPER_ANYWAY_KEY, '1');
-            (0, /*()*/__C.lsSet)(__M.CC_ENGINE_KEY, 'whisper');
-            (0, /*()*/__M.wspResume)();
             (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stWhisperIsOnByYour', 'Whisper is on by your choice. If the call gets slow, pick Browser captions in Settings → Captions; Whisper also steps back by itself.'), 12000);
+            __C.act.cc({ anyway: true, engine: 'whisper' });
             paintCcState();
-            (0, /*()*/__M.syncSpeech)();
           };
         }
       }
@@ -9096,22 +9051,23 @@
         return;
       }
       // A failed install offers Retry on the status line above; one button, not two.
-      const failed = !__M.whisperInstalling && !!__M.wspInst.err;
+      const cc = __C.model.media.cc() || {};   // the media plane's caption state (planMeasured 'cc')
+      const failed = !cc.installing && !!cc.err;
       state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
-        + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (__M.whisperInstalling ? ' disabled' : '') + '>' + (0, /*()*/__C.uiText)('setCcInstall', 'Install it now') + '</button> ')
-        + '<span id="ccwhisper-prog">' + (__M.whisperInstalling ? (0, /*()*/__C.esc)(__M.wspInst.note) : '') + '</span> <a href="/store#app=' + __M.WHISPER_APP_ID + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + (0, /*()*/__C.uiText)('setCcStore', 'or from the App Store') + '</a>';
+        + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (cc.installing ? ' disabled' : '') + '>' + (0, /*()*/__C.uiText)('setCcInstall', 'Install it now') + '</button> ')
+        + '<span id="ccwhisper-prog">' + (cc.installing ? (0, /*()*/__C.esc)(cc.note || '') : '') + '</span> <a href="/store#app=' + (cc.app || 'offline-stt-whisper') + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + (0, /*()*/__C.uiText)('setCcStore', 'or from the App Store') + '</a>';
       const ib = document.getElementById('ccwhisper-install');
-      if (ib) ib.onclick = () => { (0, /*()*/__M.installWhisper)(true).catch(() => {}); paintCcState(); };
-      (0, /*()*/__M.armWhisperRescan)();
+      if (ib) ib.onclick = () => { __C.act.ccInstall().catch(() => {}); paintCcState(); };
+      __C.act.ccLook();
     }
     // Translate everything to English: greyed, with the reason, where this
     // browser cannot run Whisper; otherwise it shows the saved choice.
     function paintTrEnBox() {
       const tr = document.getElementById('cctranslate'), no = document.getElementById('cctranslate-no'), row = document.getElementById('cctranslate-row');
       if (!tr) return;
-      const ok = (0, /*()*/__M.whisperSupported)();
+      const ok = __C.model.cc.supported();
       tr.disabled = !ok;
-      tr.checked = ok && (0, /*()*/__C.lsGet)(__M.CC_TRANSLATE_KEY) === '1';
+      tr.checked = ok && __C.model.cc.pref('translate') === '1';
       if (row) row.style.opacity = ok ? '' : '.5';
       if (no) no.style.display = ok ? 'none' : '';
       // Whisper can run here but is not installed: the box stays live (ticking
@@ -9130,14 +9086,15 @@
     }
     yield 2870;
     const wspWorking = (k) => k === 'ready' || k === 'downloading';
-    let wspStSig = '';
+    let wspStSig = '', ccStSig = '';   // ccStSig: what the Settings panel last painted (paintCcState follows the caption state on change)
     function paintWspStatus() {
-      const chosen = (0, /*()*/__M.whisperChosen)();
-      const s = chosen ? (0, /*()*/__M.wspState)() : { k: '' };
-      const run = chosen && !wspWorking(s.k) ? (0, /*()*/__M.capsRunningNow)() : '';
+      const chosen = __C.model.cc.chosen();
+      const cc = __C.model.media.cc() || {};   // the media plane's caption state (planMeasured 'cc')
+      const s = chosen ? (cc.wsp || { k: '' }) : { k: '' };
+      const run = chosen && !wspWorking(s.k) ? (cc.run || '') : '';
       const label = chosen ? wspStateText(s) : '';
       const retry = s.k === 'failed';
-      const sig = [s.k, label, run, chosen && s.k === 'installing' ? __M.wspInst.note : ''].join('|');
+      const sig = [s.k, label, run, chosen && s.k === 'installing' ? cc.note || '' : ''].join('|');
       if (sig === wspStSig) return;
       wspStSig = sig;
       const el = document.getElementById('ccwhisper-st');
@@ -9147,9 +9104,9 @@
         const now = run === 'browser' ? (0, /*()*/__C.uiText)('wspRunBrowser', 'Browser captions are running now.') : run === 'none' ? (0, /*()*/__C.uiText)('wspRunNone', 'No captions are running from this device.') : '';
         el.innerHTML = chosen ? '<b>' + (0, /*()*/__C.esc)(label) + '</b>'
           + (retry ? ' <button id="ccwhisper-retry" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('wspRetry', 'Retry')) + '</button>' : '')
-          + (s.k === 'installing' && __M.wspInst.note ? ' <small>' + (0, /*()*/__C.esc)(__M.wspInst.note) + '</small>' : '')
+          + (s.k === 'installing' && cc.note ? ' <small>' + (0, /*()*/__C.esc)(cc.note) + '</small>' : '')
           + (now ? ' ' + (0, /*()*/__C.esc)(now) : '') : '';
-        const rb = document.getElementById('ccwhisper-retry'); if (rb) rb.onclick = __M.wspRetry;
+        const rb = document.getElementById('ccwhisper-retry'); if (rb) rb.onclick = () => __C.act.ccRetry();
       }
       // The meeting's own place: the captions mark in the header. It shows only
       // while this page sends or receives captions (paintTxMark), so this adds
@@ -9184,8 +9141,13 @@
       if (__C.model.consts.CC_ON_PHONE()) { if (chip.style.display !== 'none') chip.style.display = 'none'; return; }
       if (!wspPaintSafe()) return;
       let show = false;
-      if (__C.model.me.myId() && (0, /*()*/__M.whisperChosen)() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
-        const k = (0, /*()*/__M.wspState)().k;
+      // The way back is for a device that would run Whisper and does not. Where the browser's captions are what this device
+      // runs already (a weak non-Android phone that stored Whisper: the guard keeps the engine on the browser; or the
+      // browser's captions are writing now), "Use browser captions" offers what is so, and the chip only covered the
+      // person's way (coordinator 2026-12-09, SHAREFIX2). Settings -> Captions says it in words (paintWspStatus).
+      const browserHas = __C.model.cc.engine() !== 'whisper' || ((__C.model.media.cc() || {}).run === 'browser');
+      if (!browserHas && __C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
+        const k = ((__C.model.media.cc() || {}).wsp || {}).k;
         if (k === 'missing' || k === 'failed' || k === 'unsupported') {
           if (wspChip.k !== k) { wspChip.k = k; wspChip.at = Date.now(); }
           show = Date.now() - wspChip.at < WSP_CHIP_MS;
@@ -9194,82 +9156,47 @@
       const want = show ? '' : 'none';
       if (chip.style.display !== want) chip.style.display = want;
     }
-    yield 2882;
-    setInterval(() => {
-      paintWspChip();
-      const now = Date.now();
-      const late = __M.wspTickAt ? now - __M.wspTickAt - __M.WSP_TICK_MS : 0;
-      // A hidden tab's timers are throttled on purpose; that is not a stall.
-      if (document.visibilityState !== 'visible' || !(__M.wspCaps.size || __M.wspQ.busy) || (0, /*()*/__M.ccEngine)() === 'local') { __M.wspTickAt = document.visibilityState === 'visible' ? now : 0; __M.wspStarved.length = 0; return; }
-      __M.wspTickAt = now;
-      if (late < __M.WSP_STARVE_MS) return;
-      __M.wspStarved = __M.wspStarved.filter((t) => now - t < __M.WSP_STARVE_WIN);
-      __M.wspStarved.push(now);
-      if (__M.wspStarved.length < __M.WSP_STARVE_N) return;
-      __M.wspStarved.length = 0;
-      (0, /*()*/__M.wspToBrowser)('Whisper was slowing this device and the call down — browser captions are on. Settings → Captions to try it again.');
-    }, __M.WSP_TICK_MS);
+    yield 2883;
     (function wireCcEngine() {
       const radios = Array.from(document.querySelectorAll('input[name="ccengine"]')); if (!radios.length) return;
       const tr = document.getElementById('cctranslate'), words = document.getElementById('ccwords');
-      words.value = (0, /*()*/__C.lsGet)(__M.CC_WORDS_KEY);
+      words.value = __C.model.cc.pref('words');
       // Only Whisper translates: ticking the box picks Whisper as the engine
       // (one tap, the same as picking it above). Unticking leaves the engine.
       tr.onchange = () => {
-        if (tr.checked && !(0, /*()*/__M.whisperSupported)()) { paintTrEnBox(); return; }
-        (0, /*()*/__C.lsSet)(__M.CC_TRANSLATE_KEY, tr.checked ? '1' : '');
+        if (tr.checked && !__C.model.cc.supported()) { paintTrEnBox(); return; }
         const wr = radios.find((r) => r.value === 'whisper');
-        if (tr.checked && (0, /*()*/__M.ccEngine)() !== 'whisper' && wr) { wr.checked = true; wr.onchange(); }
-        try { (0, /*()*/__M.trEnSync)(); (0, /*()*/__M.wspSync)(); } catch (e) {}
+        const pick = tr.checked && __C.model.cc.engine() !== 'whisper' && wr;
+        if (pick) { wr.checked = true; if (__C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000); }
+        __C.act.cc(pick ? { translate: tr.checked, engine: 'whisper' } : { translate: tr.checked });   // ticking it picks Whisper, one tap
         paintCcState();
       };
       // Whisper checks other people's captions only when this box is ticked (a person who picked Browser captions never gets it by itself).
       const ears = document.getElementById('ccears');
       if (ears) ears.onchange = () => {
-        (0, /*()*/__C.lsSet)(__M.CC_EARS_KEY, ears.checked ? '1' : '');
-        try { (0, /*()*/__M.wspSync)(); } catch (e) {}
+        __C.act.cc({ ears: ears.checked });
         paintCcState();
       };
-      words.onchange = () => (0, /*()*/__C.lsSet)(__M.CC_WORDS_KEY, words.value.replace(/\s+/g, ' ').trim().slice(0, 400));
+      words.onchange = () => __C.act.cc({ words: words.value });
       wireTranscriptControls();
       for (const r of radios) r.onchange = () => {
         if (!r.checked) return;
-        if (r.value === 'whisper' && !(0, /*()*/__M.whisperAllowed)()) { paintCcState(); return; } // only the explicit override turns it on here
-        (0, /*()*/__C.lsSet)(__M.CC_ENGINE_KEY, r.value === 'whisper' ? 'whisper' : '');
-        if (r.value !== 'whisper') {
-          __M.speechGaveUp = false;
-          // Picking Browser is the way back while a model is loading or answering:
-          // stop the capture and unload the provider, same as the meeting chip.
-          (0, /*()*/__M.stopWhisper)();
-          (0, /*()*/__M.wspRelease)();
-        }
-        if (r.value === 'whisper') (0, /*()*/__M.wspResume)(); // a deliberate re-pick retries a stalled Whisper and forgets why it last stopped
+        if (r.value === 'whisper' && !__C.model.cc.allowed()) { paintCcState(); return; } // only the explicit override turns it on here
         if (r.value === 'whisper' && __C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000);
+        // Picking Browser is the way back while a model is loading or answering: the capture stops and the provider unloads,
+        // same as the meeting chip. A deliberate re-pick of Whisper retries a stalled one and forgets why it last stopped.
+        __C.act.cc({ engine: r.value === 'whisper' ? 'whisper' : 'browser' });
         paintCcState();
-        (0, /*()*/__M.syncSpeech)();
       };
       paintCcState();
       document.getElementById('setbtn').addEventListener('click', () => { paintCcState(); paintTranscriptControls(); });
-      document.getElementById('ccwsp-use').onclick = () => { (0, /*()*/__M.wspToBrowser)((0, /*()*/__C.uiText)('stBrowserCaptionsOnWhisperOff', 'Browser captions are on. Whisper is off on this device.')); paintWspChip(); };
+      document.getElementById('ccwsp-use').onclick = () => { __C.act.cc({ engine: 'browser', say: (0, /*()*/__C.uiText)('stBrowserCaptionsOnWhisperOff', 'Browser captions are on. Whisper is off on this device.') }); paintWspChip(); };
       document.getElementById('ccwsp-x').onclick = () => {
         wspChip.gone = true;
         try { sessionStorage.setItem('gifos_wsp_chip_gone', wspChipRoom()); } catch (e) {}
         paintWspChip();
       };
-      // The quiet seed: 20 s into a meeting, on an unmetered computer, once. Idle, so it
-      // does not compete with the call. A phone or a cellular link never starts it.
-      setTimeout(() => {
-        const run = () => {
-          const seeded = (0, /*()*/__C.lsGet)(__M.WHISPER_SEED_KEY);
-          const triedAt = /^tried:(\d+)$/.test(seeded) ? Number(seeded.slice(6)) : 0;
-          if (seeded === 'done' || (triedAt && Date.now() - triedAt < 86400000)) return;
-          if ((0, /*()*/__M.whisperSeedBlocked)()) return;
-          if (!navigator.onLine || (0, /*()*/__C.whisperReady)() || !window.GifOS || !GifOS.providers || !__C.model.me.myId() || document.body.classList.contains('app-room')) return;
-          (0, /*()*/__M.installWhisper)(false).catch(() => {});
-        };
-        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 8000 });
-        else run();
-      }, 20000);
+      // The quiet seed of the Whisper app runs in the media plane (it is an install).
     })();
     yield 2891;
     function paintTxMark() {
@@ -9286,12 +9213,12 @@
     }
     function paintTranscriptControls() {
       const send = document.getElementById('ccsend'); if (send) send.checked = (0, /*()*/__C.capSend)();
-      const shots = document.getElementById('trshots'); if (shots) { try { shots.checked = shotsOn(); shots.disabled = !(0, /*()*/__C.trKeeps)(); } catch (e) {} }
+      const shots = document.getElementById('trshots'); if (shots) { try { shots.checked = !!__C.model.chat.shots().pick; shots.disabled = !(0, /*()*/__C.trKeeps)(); } catch (e) {} }
       const mode = (0, /*()*/__C.trMode)();
       for (const r of document.querySelectorAll('input[name="trmode"]')) r.checked = (r.value || '') === (mode || 'off') || (r.value === 'off' && !mode);
       const can = document.getElementById('ccsend-can');
       if (can) {
-        const ok = __C.model.consts.CC_ON_PHONE() ? !__C.model.chat.ccLocalQ().blocked() : (!(typeof __M.browserCaptionsMissing === 'function' && (0, /*()*/__M.browserCaptionsMissing)()) || ((0, /*()*/__M.ccEngine)() === 'whisper' && (0, /*()*/__C.whisperReady)()));
+        const ok = __C.model.consts.CC_ON_PHONE() ? !__C.model.chat.ccLocalQ().blocked() : (!__C.model.cc.cap('noSpeech') || (__C.model.cc.engine() === 'whisper' && (0, /*()*/__C.whisperReady)()));
         can.style.display = ok ? 'none' : '';
       }
     }
@@ -9305,17 +9232,19 @@
       };
       const shots = document.getElementById('trshots');
       if (shots) shots.onchange = () => {
-        (0, /*()*/__C.lsSet)(shotsKey(), shots.checked ? 'on' : 'off');
+        __C.act.shots(shots.checked);
         (0, /*()*/__C.setStatus)(shots.checked ? (0, /*()*/__C.uiText)('stTrShotsOn', 'Your transcript keeps a screenshot of each new screen that is shared.') : (0, /*()*/__C.uiText)('stTrShotsOff', 'No screenshots of shared screens are taken.'), 6000);
       };
       paintTranscriptControls();
-      try { GifOS.shareShots.attach(shareShotsSource()); } catch (e) {}   // a surface without the library takes none
+      try { GifOS.viewKit.shotsTap(__C, shotWords); } catch (e) {}   // a tap on a screenshot opens it full size (a surface without the view kit: none)
     }
     yield 2929;
     // CC only shows or hides captions on this screen. The More button and the
     // dock button are one switch.
     function paintCcView() {
       const on = !!__C.model.chat.ccShow();
+      const all = document.getElementById('ccall'), m = __C.model.cc.all();   // the host's room-wide order (act.ccAll)
+      if (all) all.textContent = (0, /*()*/__C.uiText)(m ? 'setCcAllOn' : 'setCcAllOff', 'Captions for everyone: ' + (m ? 'on' : 'off'));
       const ccBtn = document.getElementById('ccbtn');
       const ccDock = document.getElementById('ccdock');
       if (ccBtn) {
@@ -9333,7 +9262,16 @@
         for (let i = 0; i < caps.length; i++) caps[i].classList.remove('show');
       }
     }
-    yield 2932;
+    yield 2931;
+    document.getElementById('ccbtn').onclick = () => {
+      // The core keeps CC (act.ccShow: the opt-out from a host's order, the saved choice; turning captions on is the way
+      // back from a Whisper give-up) and announces it: changed('cc') repaints the buttons (paintCcView).
+      __C.act.ccShow(!__C.model.chat.ccShow());
+      if (!__C.model.chat.ccShow()) return;
+      const lines = (0, /*()*/__C.trBlocks)();
+      const last = lines.length ? lines[lines.length - 1] : null;
+      if (last) showCaption(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
+    };
     const ccDockBtn = document.getElementById('ccdock');
     // ---- REPLAY (the media plane's replay ear; this is only its drawing) ------------------------------------------------
     // The view makes its control: a dock button after CC, its stand-in in More's dock row and the countdown line (the page's
@@ -9437,7 +9375,13 @@
       } else if (playing) count();
     }
     if (ccDockBtn) ccDockBtn.onclick = () => document.getElementById('ccbtn').click();
-    yield 2945;
+    yield 2944;
+    (function wireCcAll() {
+      const btn = document.getElementById('ccall'); if (!btn) return;
+      // The order is the admin's signed room-wide 'cc' switch (the same table as
+      // the chat switch): every screen shows captions until someone taps CC off.
+      btn.onclick = () => __C.act.ccAll();
+    })();
     function setPanelView(showTr) {
       const w = document.getElementById('trwrap'), c = document.getElementById('chatlog');
       w.classList.toggle('show', showTr);
@@ -9468,7 +9412,13 @@
     // core says it changed, in this order. The care camera seat's line and the camera watch's alarm ('care', 'alarm') are
     // painted by js/core/view/care.js and alarm.js through the view kit, which run.html's view subscribes the same way.
     {
-      for (const [topic, fn] of [['transcript', refreshTrBtn], ['media.devices', showFlipButton], ['media.devices', paintSpkBtn]]) (0, /*()*/__C.onChanged)(topic, fn);
+      for (const [topic, fn] of [['transcript', refreshTrBtn], ['media.devices', showFlipButton], ['media.devices', paintSpkBtn], ['media.camBack', () => showCamBack(__C.model.media.camBack())], ['media.sing', paintTiming], ['media.share', paintShareState], ['media.shots', shotsRepaint],
+        // captions: the CC buttons and the host's order (changed('cc')), the plane's caption state (the chip and status on
+        // every report, the Settings panel when what it shows changed), its 2 s beat (the captions mark, an open source card)
+        ['cc', paintCcView], ['media.cc', paintWspChip], ['media.cc', () => {
+          const c = __C.model.media.cc() || {}, sig = [(c.wsp || {}).k, c.installing, c.err, __C.model.cc.engine(), __C.model.cc.allowed(), (0, /*()*/__C.whisperReady)()].join('|');
+          if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
+        }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh]]) (0, /*()*/__C.onChanged)(topic, fn);
       GifOS.viewKit.careLines(__C);
     }
     yield 2952;
@@ -9476,10 +9426,19 @@
     document.getElementById('trdl').onclick = () => {
       const careNo = GifOS.care ? GifOS.care.allow('export', 'transcript') : null;   // CARE: only roles that save
       if (careNo) return (0, /*()*/__C.setStatus)(careNo);
-      return GifOS.viewKit.trDownload(__C, (0, /*()*/__M.transcriptFile)(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
+      return GifOS.viewKit.trDownload(__C, __C.model.chat.transcriptFile(), shotWho).catch((e) => (0, /*()*/__C.setStatus)(e && e.message ? e.message : 'The transcript was not saved.'));
     };
     yield 2957;
     const recBtn = document.getElementById('recbtn');
+    yield 2969;
+    function recDownload(saved) {
+      const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
+      if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
+      const a = document.createElement('a');
+      a.href = saved.href;
+      a.download = saved.name || __C.model.rec.fileName();
+      a.click();
+    }
     yield 2971;
     function showRecReplay(saved) {
       try { if (GifOS.care) GifOS.care.note('view', { what: 'recording' }); } catch (e) {}   // CARE: a recording looked at, for the audit log
@@ -9509,7 +9468,7 @@
       const saveBtn = bg.querySelector('#rec-replay-save');
       vid.src = saved.href;
       let kept = already;
-      const keep = () => { if (kept) return; kept = true; (0, /*()*/__M.recDownload)(saved); };
+      const keep = () => { if (kept) return; kept = true; recDownload(saved); };
       // The file is ready before the tap: a share sheet only opens inside
       // the tap, and Safari's tap does not outlast a fetch.
       const shareBtn = bg.querySelector('#rec-replay-share');
@@ -9518,7 +9477,7 @@
       if (navigator.share && navigator.canShare) {
         fetch(saved.href).then((r) => r.blob()).then((blob) => {
           if (!bg.isConnected || !blob.size) return;
-          const name = saved.name || (0, /*()*/__M.recFileName)();
+          const name = saved.name || __C.model.rec.fileName();
           const f = new File([blob], name, { type: String(blob.type || 'video/webm').split(';')[0] });
           let ok = false;
           try { ok = navigator.canShare({ files: [f] }); } catch (e) {}
@@ -9563,7 +9522,7 @@
           vid.removeAttribute('src');
           try { vid.load(); } catch (e) {}
           bg.remove();
-          (0, /*()*/__M.rbStart)({ blob: blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true, saved: saved });
+          __C.act.rebroadcast({ blob: blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true, saved: saved });
         };
       }
       bg.querySelector('#rec-replay-close').onclick = () => {
@@ -9572,7 +9531,7 @@
         vid.removeAttribute('src');
         try { vid.load(); } catch (e) {}
         bg.remove();
-        (0, /*()*/__M.recRelease)(saved);
+        __C.act.recDone(saved);
         if (saved && saved.seed) (0, /*()*/__C.leaveSeededService)();
       };
       const play = vid.play();
@@ -9592,15 +9551,15 @@
         '<button type="button" id="se-leave">Leave</button></div>';
       document.body.appendChild(bg);
       let kept = !!saved.saved;
-      bg.querySelector('#se-save').onclick = () => { if (!kept) { kept = true; (0, /*()*/__M.recDownload)(saved); } bg.querySelector('#se-save').textContent = 'Saved'; };
+      bg.querySelector('#se-save').onclick = () => { if (!kept) { kept = true; recDownload(saved); } bg.querySelector('#se-save').textContent = 'Saved'; };
       bg.querySelector('#se-rebroadcast').onclick = () => {
         bg.remove();
         // Back on air: the ended seat's outgoing hold lifts (camera and mic
         // stay off; the recording is the picture).
         try { __C.act.backOnAir(); } catch (e) {}
-        (0, /*()*/__M.rbStart)({ blob: fetch(saved.href).then((r) => r.blob()), title: 'Last ' + noun, last: true });
+        __C.act.rebroadcast({ blob: fetch(saved.href).then((r) => r.blob()), title: 'Last ' + noun, last: true });
       };
-      bg.querySelector('#se-leave').onclick = () => { bg.remove(); (0, /*()*/__M.recRelease)(saved); (0, /*()*/__C.leaveSeededService)(); };
+      bg.querySelector('#se-leave').onclick = () => { bg.remove(); __C.act.recDone(saved); (0, /*()*/__C.leaveSeededService)(); };
     }
     yield 2977;
     // The Record sheet's library choice: Streamer gets the box (on by
@@ -9638,16 +9597,16 @@
     }
     yield 3002;
     function showRecOptions() {
-      if (__M.recStarting) return;
+      if ((__C.model.media.rec() || {}).starting) return;
       if (document.getElementById('rec-options')) return;
-      const hasApp = (0, /*()*/__C.findSharedApp)() && (0, /*()*/__M.canScreenRecord)();
+      const hasApp = (0, /*()*/__C.findSharedApp)() && !!(__C.model.media.share() || {}).can;   // this tab can be captured (the plane's share report)
       const bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'rec-options';
       // Stage when someone is on it. Otherwise the widest scope that still
       // has people: the stadium needs "everything", a row records the row,
       // and an empty stage is never the default — Start used to pick it,
       // bail, and close the sheet before anyone could read why.
       const service = __C.model.room.BROADCAST();
-      const srcNow = (0, /*()*/__M.recSources)();
+      const srcNow = __C.model.rec.sources();
       const scopeDefault = service ? 'stage' : (srcNow.stage.length ? 'stage' : (srcNow.stadium.length ? 'all' : (srcNow.row.length ? 'row' : 'stage')));
       const stageSub = srcNow.stage.length
         ? 'Just the front — the reader or speaker, verbatim. One clean feed.'
@@ -9722,13 +9681,13 @@
       const close = (0, /*()*/__M.openModal)(bg, () => { if (bg.parentNode) bg.remove(); });
       bg.querySelector('#ro-cancel').onclick = () => close();
       bg.querySelector('#ro-start').onclick = async () => {
-        if (__M.recStarting) return;
+        if ((__C.model.media.rec() || {}).starting) return;
         const scope = bg.querySelector('input[name=rec-scope]:checked').value;
         const quality = bg.querySelector('input[name=rec-q]:checked').value;
         const matchMix = bg.querySelector('#rec-matchmix').checked;
         const lib = bg.querySelector('#rec-tolib');
         const encOn = bg.querySelector('#rec-enc');
-        const err = await (0, /*()*/__M.startRec)({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
+        const err = await __C.act.recStart({ scope, quality, matchMix, toLibrary: !!(lib && lib.checked), encrypt: encOn && !encRow.hidden ? encOn.checked : undefined });
         if (typeof err === 'string' && err) {
           const el = bg.querySelector('#rec-err');
           if (el) { el.hidden = false; el.textContent = err; }
@@ -9737,7 +9696,38 @@
         close();
       };
     }
-    yield 3005;
+    yield 3004;
+    {
+      // THE RECORD BUTTON. A tap asks the core (act.rec): a start in flight does nothing, a recording stops, and otherwise
+      // the record sheet opens. The button and the room's REC paint from the recorder's report (model.media.rec); a
+      // finished recording's next step (the service-ended sheet, the phone's replay, a download) from model.media.recdone.
+      // Subscribed here, once the button exists; before the first report there is nothing to paint. Every seat may record the
+      // Stage ON ITS OWN DEVICE (viewers too: otherwise they use another app); the card names who records (Q22, Q104).
+      recBtn.onclick = () => { if (__C.act.rec() === 'options') showRecOptions(); };
+      let shown = false, at = 0, tick = 0, seen = null;
+      const paintRecBtn = (m) => {
+        const on = !!m.shown, from = on ? (m.at || 0) : 0;
+        if (on === shown && from === at) return;
+        const was = shown;
+        shown = on; at = from;
+        clearInterval(tick); tick = 0;
+        if (!on) { recBtn.classList.remove('on'); recBtn.textContent = (0, /*()*/__C.uiText)('record', 'Record'); return; }
+        if (!was) recBtn.classList.add('on');
+        if (!from) return;   // a stop that a new start replaces: the clock stands until that start
+        const clock = () => { const sec = ((Date.now() - from) / 1000) | 0; recBtn.textContent = 'Stop ' + ((sec / 60) | 0) + ':' + ('0' + sec % 60).slice(-2); };
+        clock();
+        tick = setInterval(clock, 1000);
+      };
+      (0, /*()*/__C.onChanged)('media.rec', () => { const m = __C.model.media.rec(); if (!m) return; paintRecBtn(m); paintRoomTrust(); });
+      (0, /*()*/__C.onChanged)('media.recdone', () => {
+        const d = __C.model.media.recdone();
+        if (!d || d === seen) return;
+        seen = d;
+        if (d.show === 'ended') showServiceEnded(d.saved);
+        else if (d.show === 'replay') showRecReplay(d.saved);
+        else if (d.show === 'download') recDownload(d.saved);
+      });
+    }
     let callStateBox = '';
     // A sideways phone puts Live and Record in a column left of the dock
     // and steps the dock right if the column needs the room. Live (a
@@ -10257,9 +10247,9 @@
         place: placeDock,
         refit() { fitKey = ''; placeDock(); },
       };
-      const nudge = (dx, dy) => { try { (0, /*()*/__M.dismissCamChooser)(); } catch (e) {} dockx += dx; docky += dy; placeDock(); };
-      const resetDock = () => { try { (0, /*()*/__M.dismissCamChooser)(); } catch (e) {} dockx = 0; docky = 0; placeDock(); };
-      window.addEventListener('resize', () => { try { (0, /*()*/__M.dismissCamChooser)(); } catch (e) {} placeDock(); });
+      const nudge = (dx, dy) => { try { camCtl.dismiss(); } catch (e) {} dockx += dx; docky += dy; placeDock(); };
+      const resetDock = () => { try { camCtl.dismiss(); } catch (e) {} dockx = 0; docky = 0; placeDock(); };
+      window.addEventListener('resize', () => { try { camCtl.dismiss(); } catch (e) {} placeDock(); });
       // Nothing the call does refits the bar (Nathan 2026-11-09): no observer
       // on its buttons, no refit beside the chat panel. A new window size
       // does (resize above), and so does the first paint of the dock's font.
@@ -10280,7 +10270,7 @@
         grip.addEventListener('dblclick', (e) => { e.preventDefault(); resetDock(); });
         grip.addEventListener('pointerdown', (e) => {
           if (e.button != null && e.button !== 0) return;
-          try { (0, /*()*/__M.dismissCamChooser)(); } catch (err) {}
+          try { camCtl.dismiss(); } catch (err) {}
           try { grip.setPointerCapture(e.pointerId); } catch (err) {}
           drag = { x: e.clientX, y: e.clientY, dockx: dockx, docky: docky, moved: false };
         });
@@ -10836,7 +10826,7 @@
       if (!__C.model.me.myStatus().camOff && lvl === 2) camBtn.classList.add('cam-max');
       if (!__C.model.me.myStatus().camOff && lvl === 1) camBtn.classList.add('cam-min');
       // The dock word stays the screen's (Video/Camera); the blur choice is the colour, aria-label and title.
-      const choosing = typeof __M.camChooserOpen === 'function' && (0, /*()*/__M.camChooserOpen)();
+      const chooser = document.getElementById('camchooser'), choosing = !!(chooser && !chooser.hidden);
       camBtn.setAttribute('aria-pressed', __C.model.me.myStatus().camOff ? 'false' : 'true');
       camBtn.setAttribute('aria-expanded', choosing ? 'true' : 'false');
       camBtn.setAttribute('aria-label', __C.model.me.myStatus().camOff
@@ -10959,6 +10949,12 @@
       const n = document.getElementById('spknote');
       if (n) n.hidden = !none;
     }
+    // THE MIC BUTTON AND THE DEVICE CHOOSER (viewKit.micControls): a tap mutes and unmutes (act.mic); a press-and-hold, a
+    // right-click or the Up arrow opens the microphone chooser; More > Speaker opens it with the speaker rows alone.
+    const micCtl = GifOS.viewKit.micControls(__C, micBtn, { place: placeDockPopover }),
+      // THE CAMERA BUTTON AND ITS CHOOSER (viewKit.camControls): a tap while the camera is off opens the chooser (Max blur,
+      // Min blur, No blur, and the cameras), a tap while it is on turns it off (act.cam); a pick is act.camPick / act.camDevice.
+      camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover });
     yield 3103;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
     yield 3118;
@@ -11062,19 +11058,13 @@
       document.getElementById('help-modal').style.display = 'none';
       try { toggleShortcutSheet(true); } catch (e) { openKeys(); }
     };
-    // Flip front/back camera (mobile convention). regrabCamera does the whole
-    // swap: same MediaStream identity, senders re-fed, blur pipe rebuilt.
-    document.getElementById('flipcam').onclick = () => {
-      if (__C.model.room.BROADCAST() && !(0, /*()*/__C.bcMayPublishAv)()) return;
-      if (!__C.model.me.localStream()) return;
-      __M.camFacing = __M.camFacing === 'user' ? 'environment' : 'user';
-      __M.camDeviceId = '';
-      (0, /*()*/__M.regrabCamera)('flip');
-    };
+    // Flip front/back camera (mobile convention): act.flipCamera (the core's gates; the media plane's re-grab does the
+    // whole swap: same MediaStream identity, senders re-fed, blur pipe rebuilt).
+    document.getElementById('flipcam').onclick = () => { __C.act.flipCamera(); };
     function wireMediaSession() {
       const ms = navigator.mediaSession; if (!ms || !ms.setActionHandler) return;
       const wire = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { /* action unsupported here */ } };
-      wire('togglemicrophone', () => (0, /*()*/__M.micTap)(false));   // the OS control: no chooser out of sight
+      wire('togglemicrophone', () => micCtl.tap());   // the OS control: no chooser out of sight
       wire('togglecamera', () => {
         if (!__C.model.me.myStatus().camOff) { camBtn.onclick(); return; }
         if (GifOS.host.hidden()) return;
@@ -11188,11 +11178,11 @@
     for (const pick of camPicks) {
       pick.onclick = () => {
         const lvl = +pick.dataset.camBlur;
-        const then = __M.camPickThen;
-        const back = __M.camChooserAnchor || camBtn;
-        (0, /*()*/__M.closeCamChooser)();
+        const then = camCtl.then();
+        const back = camCtl.anchor() || camBtn;
+        camCtl.close();
         if (then) { then(lvl); try { if (back && back.focus) back.focus(); } catch (e) {} return; }
-        (0, /*()*/__M.pickCamera)(lvl);
+        camCtl.pick(lvl);
       };
     }
     if (camChooserEl) camChooserEl.addEventListener('keydown', (e) => {
@@ -11209,10 +11199,10 @@
       try { buttons[next].focus(); } catch (err) {}
     });
     document.addEventListener('pointerdown', (e) => {
-      if (!(0, /*()*/__M.camChooserOpen)()) return;
+      if (!camCtl.isOpen()) return;
       const t = e.target;
       if (t && t.closest && t.closest('#camchooser, #cam, #lob-cam, #lob-go')) return;
-      (0, /*()*/__M.dismissCamChooser)();
+      camCtl.dismiss();
     }, true);
     // "Blur guests" (admin) — ONE room-wide order, modTable['*'].blur, on the
     // same signed table as the per-tile block (see modOf). It binds every
@@ -11421,14 +11411,14 @@
           if (b) { e.preventDefault(); b.click(); queueMicrotask(syncModalFocus); }
           return;
         }
-        if (typeof __M.camChooserOpen === 'function' && (0, /*()*/__M.camChooserOpen)()) {
+        if (camCtl.isOpen()) {
           e.preventDefault();
-          (0, /*()*/__M.dismissCamChooser)();
+          camCtl.dismiss();
           return;
         }
-        if (typeof __M.micChooserOpen === 'function' && (0, /*()*/__M.micChooserOpen)()) {
+        if (micCtl.isOpen()) {
           e.preventDefault();
-          (0, /*()*/__M.closeMicChooser)(true);
+          micCtl.close(true);
           return;
         }
         const tray = document.getElementById('reacttray');
@@ -11745,14 +11735,33 @@
           const view = S && S.aclView ? S.aclView(licenseAcl(last)) : { limit: 5, none: true, since: null };
           return licenseShow(view, { t: say, time: clock, socketed: !!socketed, at: last && last.at, now: Date.now() });
         }
+        // THE TICKET IS THE USE: this person's own plan here, as the core says it (model.room.license): idle, in use, or
+        // none. Idle offers the one choice, "Use my plan in this meeting" (act.useMyPlan); the core decides and acts.
+        function planLines(L) {
+          if (!L || !L.plan) return { lines: [], offer: false };
+          if (L.held) return { lines: [say('licInUse', 'Your plan is in use in this meeting.')], offer: false };
+          const out = [say('licIdle', 'Your plan is not in use here. It is used only when a meeting needs it.')];
+          if (L.full && L.more) out.push(say('licGuestFull', 'This meeting is full. Your plan can let in more people.'));
+          return { lines: out, offer: true };
+        }
         function paint(socketed) {
           const body = document.getElementById('lic-body');
           if (!body) return;
           body.textContent = '';
           for (const line of lines(socketed)) { const p = document.createElement('p'); p.textContent = line; body.appendChild(p); }
+          let L = null; try { L = __C.model.room.license(); } catch (e) { L = null; }
+          const mine = planLines(L);
+          for (const line of mine.lines) { const p = document.createElement('p'); p.className = 'lic-mine'; p.textContent = line; body.appendChild(p); }
+          if (mine.offer) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.id = 'lic-use'; b.className = 'seg'; b.style.cssText = 'border:1px solid var(--border,#2a2a3f);border-radius:.4rem;margin:.4rem 0 0';
+            b.textContent = say('licUseHere', 'Use my plan in this meeting');
+            b.addEventListener('click', () => { b.disabled = true; try { __C.act.useMyPlan(); } catch (e) {} });
+            body.appendChild(b);
+          }
         }
         function heard(a) {
-          if (!a || !Number.isInteger(a.l)) return;
+          if (!a || !Number.isInteger(a.l)) { const m = document.getElementById('lic-modal'); if (m && m.style.display === 'flex') paint(socketedNow()); return; }
           last = { l: a.l, s: Number.isInteger(a.s) && a.s > 0 ? a.s : null, f: Number.isInteger(a.f) ? a.f : 0, at: Date.now() };
           const m = document.getElementById('lic-modal');
           if (m && m.style.display === 'flex') paint(true);
@@ -11802,7 +11811,7 @@
         }
         // the relay's word as the core heard it (joined.acl, the answer to a License ask): the core says changed('license')
         (0, /*()*/__C.onChanged)('license', () => heard(__C.model.room.aclSaid()));
-        return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow };
+        return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow, plan: planLines };
       })();
     }
     yield 3238;   // DEBUG=on only: a test reads the re-knock state
@@ -12153,12 +12162,7 @@
     // everyone controls their OWN mic (lateMedia asks for audio only here —
     // an app room never touches a camera). Off: every mic goes quiet and the
     // bar folds away; a guest cannot unmute. An app room has no video.
-    function roomAudioOn() {
-      if (!document.body.classList.contains('app-room')) return false;
-      if (__C.appMode === 'host') return !!(__C.model.me.myStatus().app && __C.model.me.myStatus().app.audio);
-      const w = (0, /*()*/__C.findSharedApp)();
-      return !!(w && w.audio);
-    }
+    function roomAudioOn() { return __C.model.room.talkOn(); }   // the core's reading of the host's switch
     function refreshAudioBtn() {
       const b = document.getElementById('appaudio');
       // Only once the host's ad EXISTS: the switch is a flag on that ad, and
@@ -12722,6 +12726,7 @@
         const el = document.getElementById('still');
         return { ok: true, away: !!__C.model.me.myStatus().away, still: !!(el && el.classList.contains('on')) };
       },
+      camChooserOpenForTest: () => camCtl.isOpen(),
       timingForTest: (t) => { const b = timingRow.querySelector('[data-timing="' + t + '"]'); if (b) b.click(); },
       appName: () => document.getElementById('appname').textContent,
       stageFacesForTest: () => {
@@ -13397,7 +13402,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 798, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"camBtn":0,"capCardRefresh":1,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"dropStaleShareWin":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideCaptions":1,"hideDialogs":1,"hideJoinPwModal":1,"hideResharePrompt":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"micBtn":0,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintCcState":1,"paintCcView":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFaders":0,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStadiumTile":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"paintWspChip":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeDockPopover":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"rbCanvas":1,"reassertVisLift":1,"recBtn":0,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"roomAudioOn":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showAvatarTrack":1,"showBlurNoteUnlessDialog":1,"showCamBack":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecOptions":1,"showRecReplay":1,"showRelayBusy":1,"showResharePrompt":1,"showServiceEnded":1,"showShareLink":1,"showWhoIfOpen":1,"stadiumEl":0,"stagefeedEl":0,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"timingRow":0,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"subsMeetId":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"lsSet":0,"lsGet":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"myId":0,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"resumeReload":1,"micTap":1,"stashRecoverMedia":1,"sdView":0,"stopScreenShare":1,"stageFrameVal":0,"setStageFrame":1,"normStageFrame":1,"AVATAR_W":0,"AVATAR_H":0,"avatarSharp":0,"blurSenderFrac":1,"blurDraw":1,"startLocalView":1,"refreshOutbound":1,"reviveCamera":1,"tileHolds":1,"applyBuses":1,"openCamChooser":1,"camChooserOpen":1,"dismissCamChooser":1,"lateMedia":1,"releaseAudio":1,"compOf":0,"trackAspect":1,"wkHolds":1,"wkBindVideo":1,"canScreenShare":0,"shareRecoverMode":0,"startScreenShare":1,"rbStart":1,"recoverShareTimer":0,"applyCcAll":1,"mix":0,"rememberMix":1,"toggleSing":1,"paintTiming":1,"speechRunning":1,"stopSpeech":1,"syncSpeech":1,"ccEngine":1,"phoneCaptions":1,"whisperAllowed":0,"WSP_WEAK":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_ENGINE_KEY":0,"wspResume":1,"whisperInstalling":0,"wspInst":0,"WHISPER_APP_ID":0,"installWhisper":1,"armWhisperRescan":1,"whisperSupported":1,"CC_TRANSLATE_KEY":0,"whisperChosen":0,"wspState":1,"capsRunningNow":1,"wspRetry":1,"wspTickAt":0,"WSP_TICK_MS":0,"wspCaps":0,"wspQ":0,"wspStarved":0,"WSP_STARVE_MS":0,"WSP_STARVE_WIN":0,"WSP_STARVE_N":0,"wspToBrowser":1,"CC_WORDS_KEY":0,"trEnSync":1,"wspSync":1,"speechGaveUp":0,"stopWhisper":1,"wspRelease":1,"WHISPER_SEED_KEY":0,"whisperSeedBlocked":1,"browserCaptionsMissing":1,"transcriptFile":1,"recDownload":1,"recFileName":1,"recRelease":1,"recStarting":0,"canScreenRecord":0,"recSources":1,"openModal":1,"startRec":1,"camFacing":0,"camDeviceId":0,"regrabCamera":1,"camPickThen":0,"camChooserAnchor":0,"closeCamChooser":1,"pickCamera":1,"micChooserOpen":1,"closeMicChooser":1,"STAGE_FACE_PX":0,"ctScreenTrack":1,"stageViewNow":0,"CC_EARS_KEY":0,"serviceHeard":0,"setServiceHeard":1,"facePaint":1}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 798, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFaders":0,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStadiumTile":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"reassertVisLift":1,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showAvatarTrack":1,"showBlurNoteUnlessDialog":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecReplay":1,"showRelayBusy":1,"showShareLink":1,"showWhoIfOpen":1,"stadiumEl":0,"stagefeedEl":0,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"resumeReload":1,"stashRecoverMedia":1,"sdView":0,"stageFrameVal":0,"setStageFrame":1,"normStageFrame":1,"AVATAR_W":0,"AVATAR_H":0,"avatarSharp":0,"blurSenderFrac":1,"blurDraw":1,"startLocalView":1,"refreshOutbound":1,"tileHolds":1,"applyBuses":1,"releaseAudio":1,"compOf":0,"trackAspect":1,"wkHolds":1,"wkBindVideo":1,"mix":0,"rememberMix":1,"toggleSing":1,"openModal":1,"STAGE_FACE_PX":0,"stageViewNow":0,"serviceHeard":0,"setServiceHeard":1,"facePaint":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

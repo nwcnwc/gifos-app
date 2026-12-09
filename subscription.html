@@ -228,7 +228,8 @@
     <div id="pm-move" hidden>
       <div class="row acts">
         <button type="button" class="go" id="pm-move-go" data-t="subscription.pmMoveGo">Copy my plan to another device</button>
-        <button type="button" id="pm-file-get" hidden data-t="subscription.pmFileGet">Download subscription file</button>
+        <button type="button" id="pm-file-get" hidden data-t="subscription.pmFileGet">Download plan receipt</button>
+        <button type="button" id="pm-give" hidden data-t="subscription.pmGive">Give this plan</button>
         <button type="button" id="yp-change" hidden data-t="subscription.secChange">Change plan or auto-renew</button>
       </div>
       <p class="quiet" id="pm-move-help" data-t="subscription.pmMoveHelp">Your plan works on all your devices, in one meeting at a time.</p>
@@ -260,6 +261,10 @@
           <label class="row"><span data-t="subscription.pmFileUse">Use a subscription file</span>
             <input id="pm-file-use" type="file" accept="image/gif,.gif">
           </label>
+        </div>
+        <div id="pm-key-note" hidden>
+          <p data-t="subscription.pmKeyNote">That file holds this plan’s key. Anyone with a copy of it can use your plan.</p>
+          <div class="row"><button type="button" id="pm-key-stop" hidden data-t="subscription.pmKeyStop">Stop my plan on other copies</button></div>
         </div>
       </div>
     </details>
@@ -356,6 +361,16 @@
     <div class="dlg-actions">
       <button type="button" class="keep" id="pm-signout-keep" data-t="subscription.notNow">Not now</button>
       <button type="button" class="end" id="pm-signout-yes" data-t="subscription.pmSignoutYes">Stop on other devices</button>
+    </div>
+  </div>
+</div>
+<div class="dlg-backdrop" id="pm-give-ask" role="dialog" aria-modal="true" aria-labelledby="pm-give-title" aria-describedby="pm-give-body" hidden>
+  <div class="dlg-box">
+    <h2 id="pm-give-title" data-t="subscription.pmGiveTitle">Give this plan?</h2>
+    <p id="pm-give-body" data-t="subscription.pmGiveWarn">This makes a file that holds your plan’s key. Anyone with this file can use this plan. Send it only to the person you are giving it to.</p>
+    <div class="dlg-actions">
+      <button type="button" class="keep" id="pm-give-keep" data-t="subscription.notNow">Not now</button>
+      <button type="button" class="end" id="pm-give-yes" data-t="subscription.pmGiveYes">Make the file</button>
     </div>
   </div>
 </div>
