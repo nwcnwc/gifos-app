@@ -13740,6 +13740,7 @@
       if (meshNode && relayHl) { subsRightSaid = ''; subsRightRefresh(); }   // HOSTLATE: signed in while my relay socket is open: show my right again, now with my host proof
       setTimeout(() => { subsPublishRoomPlan(); }, 1500);   // the admin's plan rides the room's signed orders; without a paid plan, the free plan's (no-op while subscriptions are off)
       admins = adminsNow(); // canStage reads this view; do not wait for the sweep
+      (0, /*()*/__M.refreshOutbound)();   // the admin facts the plan clears by changed: THE one place they are set outside a capture (capRole -> reactRoomState does it there), so no caller has to ask
       hostFlood();   // signs, then floods the proof: a channel dialled before the signature learns it now
       try { tryBroadcastStage(); } catch (e) {}
       return true;
@@ -24681,6 +24682,7 @@
     };
     setInterval(() => {
       try { if (subsOn() && !!av) subsRoomTier(); } catch (e) {} try { capCheck(); (0, /*()*/__V.capPaint)(); } catch (e) {}
+      try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}   // the plan is re-read each tick (the view's capPaint did it through applyAdminUi)
       try { LIC.hostTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
       try { if (licEntry && !subsRefused) { const ms = meshSeat(); if (ms && ms.state === 3) { licEntry = false; LIC.say('useEntry', 'This meeting was full. Your plan got you in.'); } } } catch (e) {}
     }, 2000);   // the room's plan, an open room's capture (capCheck), the hosted room's size need, the entry note once seated
