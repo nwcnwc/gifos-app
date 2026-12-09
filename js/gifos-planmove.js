@@ -170,7 +170,7 @@
   var RESTORE_SEED = 'gifos-restore-seed';
   // No plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function restoreStartUrl(subId) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Not available over Remote Control. Do this at your computer.');
     var k = await freshSeed();
     try { root.sessionStorage.setItem(RESTORE_SEED, k.seedB64); } catch (e) { throw new Error('This browser cannot keep the restore key for a moment (private mode?).'); }
     var hash = b64u(await sha256(fromB64(k.buyerKey)));
