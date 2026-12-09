@@ -78,6 +78,7 @@
       if (m.from >= 0 && m.from !== id && (seatM.l13Frame(m) || m.t === 'MEETACK')) this.callBook.noteIn(m.from, TICK);   // L23
       if (!this.l26Check(m)) { if (m.byes.length > K.L26_LIST) lv.HM_BIG_TAKEN--; lv.L26_REFUSED++; return; }   // L26
       if ((m.t === 'HELLO' || m.t === 'CLAIM') && m.id >= 0 && m.id !== id && m.sig && m.ck && !m.l10E && !m.dgOnly) this.digMoverWord(m.id, m.ck);   // D7.x (a seat's own signed word counts relayed too, as in the sim)
+      if (m.t === 'HELLO' && m.mv && m.id !== id && m.mpOld && this.hasCoord && this.state === 3 && this.linkIs(m, m.id) && m.mpOld === ckey(topo.down(this.coord)) && this.occGet(m.mpOld) === m.id) { this.rmNewHeadAt = this.TICK; this.trace('L11.6-OUT', id, this.coord, 'head=%d to=%s', m.id, req('./shared.js', 'meshShared').coordStr(topo.unckey(m.ck))); }   // L11.6: my child row's head tells me it is moving out
       if (m.t === 'HELLO' && m.mv && m.id !== id) return;   // D7.x: a mover's notice is that and nothing else
       this.framesInT[mtNum(m.t) & 63]++;   // measurement only (`digtop`)
       this.framesIn++;   // GAUGE only

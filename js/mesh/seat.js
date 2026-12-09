@@ -510,13 +510,18 @@
     },
     // C++: mesh.cpp:Seat::shufCols
     shufCols() { const v = []; for (let q = 0; q < C; q++) v.push(q); for (let k = C - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); const t = v[k]; v[k] = v[j]; v[j] = t; } return v; },
+    // C++: mesh.cpp:Seat::l116Filling
+    // L11.6 (mesh.cpp, firstFreeInRoster): a seat is sitting down into a mate cell of my child row; I asked this head for a leaf within a claim window.
+    l116Filling() { const rc = this.rosterCells(); for (let q = 1; q < C; q++) if (this.softSitting(ckey(rc[q]))) return true; return false; },
+    // C++: mesh.cpp:Seat::l116Asked
+    l116Asked(h) { const a = this.l9Asg.get(h); return a !== undefined && this.TICK - a <= K.CONFIRM_TTL; },
     // C++: mesh.cpp:Seat::firstFreeInRoster
     // the free roster cell, or null
     firstFreeInRoster() {
       if (pcDepth(this.coord.pc) >= 12) return null;
       const rc = this.rosterCells();
       const ledger = this.rowLedgerAt >= 0;
-      const rmHeadLive = this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && !this.translost.has(ckey(rc[0])); const rmMaybe = this.rmRowMaybeLive();
+      const rmHeadLive = this.occGet(ckey(rc[0])) >= 0 && this.firstHandLive(ckey(rc[0])) && this.TICK - this.live.get(ckey(rc[0])) < K.L9_LONE /* L11.6.1 */ && !this.translost.has(ckey(rc[0])) && !this.liveElsewhere(this.occGet(ckey(rc[0])), ckey(rc[0])) && !this.l116Asked(this.occGet(ckey(rc[0])));   /* L11.6: never under a head I hear first-hand at another cell, nor under one I asked for a leaf a claim window ago */ const rmMaybe = this.rmRowMaybeLive();
       for (let c = 0; c < C; c++) {
         const k = ckey(rc[c]); if (c > 0 && !ledger) continue; if (this.cellReserved(k)) continue; if (this.courtHeld(k)) break;
         if (c > 0 && this.l20Held(k)) continue;

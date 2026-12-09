@@ -523,7 +523,7 @@
           if (this.moving) return;
           if (hole.pc === this.coord.pc && hole.r === this.coord.r) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
-            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { const m = flMsg(hole, nbrs, 0, 12); this.emit(ch, m); return; }
+            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !this.l116Filling()) { { this.l9Asg.set(ch, this.TICK | 0); if (this.l9Asg.size > 32) eraseFirst(this.l9Asg); }   /* L11.6 */ const m = flMsg(hole, nbrs, 0, 12); this.emit(ch, m); return; }
             const rc = this.rosterCells();
             for (let j = C - 1; j >= 1; j--) {
               const k = ckey(rc[j]); const x = this.occGet(k);
@@ -544,7 +544,7 @@
           }
           if (this.hasChildren()) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
-            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { this.emit(ch, flMsg(hole, nbrs, 0, 12)); return; }
+            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !this.l116Filling()) { { this.l9Asg.set(ch, this.TICK | 0); if (this.l9Asg.size > 32) eraseFirst(this.l9Asg); }   /* L11.6 */ this.emit(ch, flMsg(hole, nbrs, 0, 12)); return; }
             const rc = this.rosterCells();
             for (let j = C - 1; j >= 1; j--) {
               const k = ckey(rc[j]); const x = this.occGet(k);
@@ -562,7 +562,7 @@
           if (this.coord.pc === 0) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
             const a = this.l9Asg.get(ch); const spent = a !== undefined && this.TICK - a <= K.CONFIRM_TTL && ins(this.l9AsgN, ch, () => 0) >= C;
-            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !spent) {
+            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !spent && !this.l116Filling()) {   /* L11.6 */
               if (a === undefined || this.TICK - a > K.CONFIRM_TTL) this.l9AsgN.set(ch, 0);
               this.l9Asg.set(ch, this.TICK | 0); this.l9AsgN.set(ch, ins(this.l9AsgN, ch, () => 0) + 1);
               this.emit(ch, flMsg(hole, nbrs, 0, 12)); return;
@@ -637,7 +637,7 @@
         }
         if (this.l13('L13.2') && this.hasChildren()) {
           const rc = this.rosterCells();
-          for (let j = C - 1; j >= 0; j--) { const k = ckey(rc[j]); const x = this.occGet(k); if (x >= 0 && x !== id && !this.translost.has(k) && !this.liveElsewhere(x, k) && (ttl > 0 || this.firstHandLive(k))) { if (j !== 0) this.f.fabricDialJoin(id, x); this.emit(x, flMsg(hole, nbrs, 0)); return; } }
+          for (let j = C - 1; j >= 0; j--) { const k = ckey(rc[j]); const x = this.occGet(k); if (x >= 0 && x !== id && !this.translost.has(k) && !this.liveElsewhere(x, k) && (ttl > 0 || this.firstHandLive(k))) { if (j !== 0) this.f.fabricDialJoin(id, x); else { if (this.l116Filling()) return; { this.l9Asg.set(x, this.TICK | 0); if (this.l9Asg.size > 32) eraseFirst(this.l9Asg); } }   /* L11.6 */ this.emit(x, flMsg(hole, nbrs, 0)); return; } }
           return;
         }
         if (this.l13('L13.7') && this.l13Fresh(ckey(this.coord)) && !(hole.pc === this.coord.pc && hole.r === this.coord.r && hole.i === 0)) {
