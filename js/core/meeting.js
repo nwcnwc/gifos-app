@@ -28354,11 +28354,11 @@
     //           Stage strip, a Stadium big enough per person to check (not xvSdBig). Not required: nothing is forced.
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
     function xvHeld(id, where, shareView) {
-      const me = id === 'me' || id === myId;
       // THE SHARE'S OWN CHECK (shareView): a screen shared from the Row reaches me through the sharer's Stage feed, which my loop looks at
       // as 'scr:<seat>' (the media plane's sources); the sharer's camera is its tile (checked as id), another picture, so a hold on the
       // camera never holds the share, and the share waits for its own first look. The room's level (xvLv) stays the sharer's own.
-      const ck = !me && shareView && where === 'stage' && shareOnlyStage(id) ? 'scr:' + id : id;
+      const ck = shareView && id !== 'me' && id !== myId && where === 'stage' && shareOnlyStage(id) ? 'scr:' + id : id;
+      const me = id === 'me' || id === myId;
       // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
       // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
       // one never clears the other: an unchecked screen never goes out clear behind a checked camera, and a screen never waits
