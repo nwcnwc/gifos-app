@@ -48,8 +48,8 @@ const acorn = require('acorn');
 
 const args = process.argv.slice(2);
 const SITE = path.resolve(args.find((a) => !a.startsWith('--')) || '.');
-const PAGES = [['run.html', 'run'], ['meet.html', 'meet'], ['cast.html', 'meet']];
-const SURFACE = /^js\/core\/view\/(meet|cast)\.js$/;   // a page's own surface: kept as its own tag, never bundled
+const PAGES = [['run.html', 'run'], ['meet.html', 'meet'], ['cast.html', 'meet'], ['remotectl.html', 'remotectl']];
+const SURFACE = /^js\/core\/view\/(meet|cast|remotectl)\.js$/;   // a page's own surface: kept as its own tag, never bundled
 const TAG = /<script src="(js\/[A-Za-z0-9_\-/.]+\.js)" defer><\/script>/g;
 // Each page lists the lobby's scripts first and marks where they end: everything the page reads from the moment it
 // starts until the lobby (or the app) is on screen, the scripts those read while they load, and the small ones that
@@ -120,7 +120,9 @@ function bundlePage(PAGE, NAME) {
   if (all.filter((f) => !own(f)).some((f) => all.indexOf(f) !== all.length - 1)) throw new Error(PAGE + ': its surface script must be its last deferred script');
   const key = files.join(',') + '|' + LOBBY.join(',');
   if (built[NAME] && built[NAME].key !== key) throw new Error(PAGE + ' shares the ' + NAME + ' bundles with another page but loads other scripts');
-  if (!built[NAME]) built[NAME] = { key, lobby: build(NAME + '.lobby.js', LOBBY), bundle: build(NAME + '.bundle.js', files) };
+  // A page whose lobby is all of its scripts (remotectl.html: every visit carries its room) has one bundle and loads it at once.
+  const one = LOBBY.length === files.length;
+  if (!built[NAME]) built[NAME] = { key, lobby: one ? null : build(NAME + '.lobby.js', LOBBY), bundle: build(NAME + '.bundle.js', files) };
   const lobbyUrl = built[NAME].lobby, bundleUrl = built[NAME].bundle;
 
   // The page's inline scripts, minified in place, each with a source map back to the lines of the readable page (the
@@ -145,13 +147,14 @@ function bundlePage(PAGE, NAME) {
   // page for script tags mistakes it for one.) A visit that names a room loads the whole bundle at once: an address
   // with a hash, or a meeting session (js/meet-host.js: srcdoc, no address, its link stamped as __gifosMbLink before
   // this runs). Only a bare visit starts on the lobby: a room's meeting boots before a later bundle would arrive.
+  // A page with one bundle writes just that tag for every visit.
   const loader = '<script>/* gifos bundles: ' + JSON.stringify(files) + ' */(function(){try{' +
     'function w(s){document.write(\'<scr\'+\'ipt src="\'+s+\'" defer></scr\'+\'ipt>\');}' +
-    'var B=' + JSON.stringify(bundleUrl) + ';if(location.hash.length>1||typeof self.__gifosMbLink==="string"){w(B);return;}w(' + JSON.stringify(lobbyUrl) + ');' +
+    'var B=' + JSON.stringify(bundleUrl) + ';' + (one ? 'w(B);}catch(e){}})();</script>' : 'if(location.hash.length>1||typeof self.__gifosMbLink==="string"){w(B);return;}w(' + JSON.stringify(lobbyUrl) + ');' +
     'var g=self.__gifosLoadGate,done;var p=new Promise(function(r){done=r;});if(g)g.pending=p;' +
     'document.addEventListener("DOMContentLoaded",function(){var s=document.createElement("script");s.src=B;s.async=false;' +
     's.onload=s.onerror=function(){if(g&&g.pending===p)g.pending=null;done();};document.head.appendChild(s);});' +
-    '}catch(e){}})();</script>';
+    '}catch(e){}})();</script>');
   let first = true;
   fs.writeFileSync(pagePath, page.replace(TAG, (tag, f) => { if (!own(f)) return tag; if (first) { first = false; return loader; } return ''; }));
 
@@ -160,9 +163,11 @@ function bundlePage(PAGE, NAME) {
     const sw = fs.readFileSync(swPath, 'utf8');
     const at = "'/" + PAGE + "',";
     if (!sw.includes(at)) throw new Error('sw.js: the offline shell does not list /' + PAGE);
-    const add = " '/js/" + NAME + ".lobby.js', '/js/" + NAME + ".bundle.js',";
+    const add = (one ? '' : " '/js/" + NAME + ".lobby.js',") + " '/js/" + NAME + ".bundle.js',";
     if (!sw.includes(add)) fs.writeFileSync(swPath, sw.replace(at, at + add));
   }
-  console.log(`${PAGE}: ${files.length} scripts -> js/${NAME}.bundle.js (${LOBBY.length} of them also in js/${NAME}.lobby.js); ${n} inline scripts ${before} -> ${after} bytes`);
+  console.log(`${PAGE}: ${files.length} scripts -> js/${NAME}.bundle.js (${one ? 'one bundle' : LOBBY.length + ' of them also in js/' + NAME + '.lobby.js'}); ${n} inline scripts ${before} -> ${after} bytes`);
 }
-for (const [p, n] of PAGES) bundlePage(p, n);
+// A copy that carries only some of the pages (the native apps' meeting web, gifos native/scripts/stage-web.sh: no
+// remotectl.html) bundles the ones it has.
+for (const [p, n] of PAGES) { if (fs.existsSync(path.join(SITE, p))) bundlePage(p, n); else console.log(p + ': not in this copy (skipped)'); }

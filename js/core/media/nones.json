@@ -7,9 +7,6 @@
   "STG_ZERO_MS": null,
   "WEBKIT_TILE": false,
   "blurPipe": null,
-  "botVoiceTrack": null,
-  "camIdleT": null,
-  "carryVoiceTrack": null,
   "ccDefGroup": "",
   "ccMix": {},
   "clk": {
@@ -27,8 +24,6 @@
   "l14Packs": {
    "$": "Map"
   },
-  "mix": {},
-  "mixAc": null,
   "mosFb": {
    "$": "Map"
   },
@@ -51,8 +46,6 @@
   "stageEar": null,
   "stripPack": null,
   "trackQ": null,
-  "wakeLock": null,
-  "whisperRescan": null,
   "wkFwdCopies": {
    "$": "Map"
   },
