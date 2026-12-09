@@ -8199,7 +8199,7 @@
       if (pipeFirstDone(dc) || !msg) return;
       if (msg.k === 'mx' && msg.key === 'sdn') dc.__pipeAnn = true;
       else { const f = msg.k === 'mesh' && msg.m ? (msg.m.f || msg.m) : null; if (f && f.t === 'PIPE') dc.__pipeFold = true; else return; }
-      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
+      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; if (DEBUG_ON) { try { clog('pipe-open restate'); } catch (e) {} } }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
     }
     function gossipDrain(dc) {
       if (!dc.__gq) return;
@@ -9488,7 +9488,7 @@
     // A four-hour pass vouches the same way with its pass meeting ticket (one meeting at a time, like a subscription).
     function turnSubIn(from, o) {
       if (!o || typeof o !== 'object' || !__G.rights.verify) return;
-      __G.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
+      __G.rights.verify(o, subsMeetId()).then((t) => { if (DEBUG_ON && from !== myId) { try { clog('tsub in ' + String(from).slice(0, 8) + (t ? ' links=' + t.grants.turnVideoLinks : ' refused')); } catch (e) {} } if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
     }
     // a subscriber restates its vouch every half renewal period (turnStep); two of those unheard and it is gone
     const turnSubFreshMs = () => (__G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 : 0);
@@ -9497,7 +9497,7 @@
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
       // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
-      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
+      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
     function turnHeld(pid, facts) {
