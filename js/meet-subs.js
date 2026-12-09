@@ -1659,6 +1659,7 @@
   // join: the care proof's own need (a care pass is used whenever its device is in a meeting).
   async function currentPassTicket(room, join) {
     if (!room) return null;   // no meeting yet (the core names it from its relay session id): never open a place under a guessed string
+    if (join && meet && meet.room === room && meet.pending && meet.joining) await meet.joining.catch(() => null);   // the meeting's use under way (the standing need) settles first: it may move this pass's place here
     if (!pmeet || pmeet.room !== room) { if (!join || !(await livePass().catch(() => null))) return null; passJoin(room, {}); }
     const m = pmeet;
     await m.joining;
