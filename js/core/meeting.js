@@ -24501,7 +24501,10 @@
         });
         LIC.read();
         if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => LIC.read()); }
-        if (__G.rights.standing) __G.rights.standing().then((on) => { licStanding = !!on; if (on) LIC.use('standing', { once: false, ask: false }); }, () => {});
+        // (d) A standing credential (a care pass) is its device's: the meeting this device is in now is the one that uses it.
+        // Its place is often still live from the page just left (that ticket lasts TICKET_S), so the use takes it over
+        // (force: the oldest place gives way, as a choice would) and never asks; an organization's 'keep' still never moves.
+        if (__G.rights.standing) __G.rights.standing().then((on) => { licStanding = !!on; if (on) LIC.use('standing', { once: false, ask: false, force: true }); }, () => {});
       },
       // LIC.read(): what this browser holds now (its rights' line items), read from the Rights layer; no service is asked.
       read() {
