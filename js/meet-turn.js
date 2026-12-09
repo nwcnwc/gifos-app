@@ -330,7 +330,7 @@
     if (f.q === 'h') return f.b === 0 || f.b === 1 || (f.b === 2 && typeof f.m === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(f.m) && (f.n === undefined || (typeof f.n === 'string' && f.n.length <= 40)));   // b 2: a page that waits speaks for the page at its own door (m: that page, n: its name)
     if (f.q === 'w') return f.m === undefined || (typeof f.m === 'string' && WEB_HOST_RE.test(f.m));
     if (f.q === 'v') return typeof f.e === 'string' && E36_RE.test(f.e) && typeof f.n === 'string' && NONCE_RE.test(f.n) && typeof f.m === 'string' && MAC_RE.test(f.m);
-    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2;   // b 2: a direct standby that found no path (SUB.8.1, refute)
+    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3;   // b 2: a direct standby that found no path (SUB.8.1, refute); b 3: my end walked (SUB.10.4)
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
     if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e)));
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
@@ -678,13 +678,16 @@
       try { if (L.paid) L.paid.stop(); } catch (e) {}
       if (L.web) { try { io.webClose(L.far); } catch (e) {} }
       links.delete(L.far);
-      if (!quiet) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      if (!quiet) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : why === 'walked' ? { k: 'tv', q: 'x', l: L.l, b: 3 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
       if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
-      try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {}   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
+      // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
+      // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
+      // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
+      if (why !== 'walked') { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}
       if (mineP && refuted) refute(mineP, io.me(), L.far);
@@ -883,7 +886,7 @@
       if (f.q === 'x') {
         if (L && L.l === f.l) {
           if (f.b === 1 && L.opener) { sub.why = 'full'; log('turn-link refused ' + short(from) + ' ' + L.l + ': the meeting is full'); }
-          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : 'far-closed', true);
+          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : f.b === 3 ? 'walked' : 'far-closed', true);   // b 3: the far end walked into my door: the pc stays
         }
         return;
       }
