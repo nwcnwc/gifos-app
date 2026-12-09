@@ -30,6 +30,9 @@
  * The rooms: the hosted rooms this device holds (My Room's list) and the rooms added here by link. One link adds a
  * whole set (monitor#add=<link>|<link>…), so an organisation installs its wall in one step.
  *
+ * The wall locks after idle time (setting "Lock after", default CARE_WALL_LOCK_MIN; Never allowed) with the same lock and unlock as
+ * a staff device (js/gifos-care.js, js/core/view/care.js). Alerts keep showing above the lock, by room label only, with the ring.
+ *
  * GifOS.monitorRules: the pure rules (unit-tested): alertsFor(prev, cur, now, T) and the tile key.
  */
 (function (root) {
@@ -278,6 +281,7 @@
     const askWords = ask ? (ask === 1 ? '1 room needs its password' : ask + ' rooms need their password') : '';
     doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (frames.size ? 'Waiting for cameras…' : 'No rooms yet: add one below.');
     paintAsks();
+    paintLockAlert(cur);
     const ul = doc.getElementById('alerts');
     ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.label || a.name) + ' <span class="quiet">' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
   }
@@ -348,6 +352,47 @@
     const tag = G.sub && G.sub.meetingTag ? G.sub.meetingTag(t.f.r.room).catch(() => null) : Promise.resolve(null);
     tag.then((room) => { try { G.careAudit.alarm(kind, Object.assign({ room: room || null }, f)); } catch (e) {} });
   }
+  // ---- THE WALL'S LOCK (js/gifos-care.js wall mode; the same lock screen and unlock as a staff device) -------------------
+  // While locked, a fall, an inactivity alarm or a camera offline still shows ABOVE the lock (z-index over view/care.js's
+  // lock), as one line per room: "Room <label> needs help: unlock to view", with the ring sound until the lock is opened.
+  // No picture, no person's name: only the room's label. Unlocking opens the first of those rooms straight to its tile.
+  const Care = () => GifOS.care && GifOS.care.active && GifOS.care.active() ? GifOS.care : null;
+  let lockBox = null, lockRing = null, lockKey = '';
+  function paintLockAlert(cur) {
+    const C = Care(), hot = C && C.locked() ? Array.from(cur.values()).filter((t) => rank(t) === 0).sort((a, b) => (a.k < b.k ? -1 : 1)) : [];
+    if (!hot.length) { if (lockBox) { lockBox.remove(); lockBox = null; } if (lockRing) { clearInterval(lockRing); lockRing = null; } lockKey = ''; return; }
+    if (!lockBox) {
+      lockBox = doc.createElement('div'); lockBox.id = 'mon-lockalert'; lockBox.setAttribute('role', 'alert'); lockBox.setAttribute('aria-live', 'assertive');
+      lockBox.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;display:grid;gap:6px;padding:10px 12px;background:#a62626;color:#fff;font:600 17px system-ui,sans-serif;text-align:center';
+      doc.documentElement.appendChild(lockBox);   // outside the body, which the lock makes inert
+    }
+    lockBox.textContent = '';
+    for (const t of hot) {
+      const d = doc.createElement('div'); d.dataset.key = t.k; d.dataset.mon = 'lock-alert';
+      d.textContent = 'Room ' + labelOf(t) + ' needs help: unlock to view';
+      lockBox.appendChild(d);
+    }
+    lockKey = lockKey && cur.has(lockKey) && rank(cur.get(lockKey)) === 0 ? lockKey : hot[0].k;   // the room unlocking opens
+    if (!lockRing) { beep('alarm'); lockRing = setInterval(() => beep('alarm'), 4 * (T().CAM_LOOK_MS || 500)); }
+  }
+  // unlocking opens the alerting room's tile at once
+  function openAfterUnlock() { const k = lockKey; lockKey = ''; if (k && last.has(k)) showFull(last.get(k)); }
+  // The wall's own setting: Lock after 5 / 15 / 30 / 60 minutes / Never (kept on this device; GifOS.care.wallMin).
+  function wireLock() {
+    const C = GifOS.care; if (!C || !C.wall) return;
+    C.wall(true);
+    C.onChange((what) => { if (what === 'unlock') openAfterUnlock(); if (what === 'lock' || what === 'unlock') paintLockAlert(last); });
+    const sel = doc.getElementById('wall-lock-min'), now = doc.getElementById('wall-lock-now');
+    if (sel) {
+      sel.innerHTML = C.WALL_PICKS.map((n) => '<option value="' + n + '">' + (n ? n + ' minutes' : 'Never') + '</option>').join('');
+      sel.value = String(C.wallMin());
+      sel.addEventListener('change', () => {
+        C.setWallMin(sel.value);
+        if (Number(sel.value) && !C.hasUnlock()) C.lock('setup');   // a lock needs an unlock: choose it now, while you are here
+      });
+    }
+    if (now) now.onclick = () => { C.lock('tap'); };
+  }
   function say(s) { const n = doc.getElementById('note'); n.textContent = s || ''; n.hidden = !s; }
   // FULL VIEW: the room's own meeting page, large; its camera unparked. Close parks it again and quiets the room.
   function showFull(t) {
@@ -371,6 +416,8 @@
 
   function tick() {
     for (const r of rooms()) frameFor(r);
+    // a lock needs an unlock: with the lock on (any minutes) and none set up, the wall asks for the set-up (the lock screen covers the rooms; only alerts show above it)
+    try { const C = GifOS.care; if (C && C.wall && C.wallMin() > 0 && !C.hasUnlock() && !C.locked()) C.lock('setup'); } catch (e) {}
     // a room starts quiet: the Monitor listens only to the camera it has open
     for (const f of frames.values()) { const a = f.api(); if (a && !f.quiet) { a.listen(false); f.quiet = true; } }
     const cur = readAll();
@@ -399,6 +446,7 @@
     nb.onclick = () => { try { root.Notification.requestPermission().then(() => { nb.hidden = true; }); } catch (e) {} };
   }
   if (!root.localStorage.getItem('gifos_name')) { try { root.localStorage.setItem('gifos_name', 'Monitor'); } catch (e) {} }
+  wireLock();
   tick();
   setInterval(tick, (T().CAM_LOOK_MS) || 500);
 })(typeof window !== 'undefined' ? window : globalThis);
