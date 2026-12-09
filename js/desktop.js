@@ -40,7 +40,12 @@
     broadcast: 'desktop.sys.camMic',
     appstore: 'desktop.sys.appstore',
     rooms: 'desktop.sys.rooms',
+    monitor: 'desktop.sys.camMic',
+    bodycam: 'desktop.sys.bodycam',
   };
+  // Monitor and Bodycam sit in the column of Rooms, under it (the row each takes): Rooms | Meeting, Monitor | Broadcast,
+  // Bodycam | the first folder. A Home Screen made before them gets them there too, or in the nearest free cell.
+  const SYS_UNDER_ROOMS = { monitor: 1, bodycam: 2 };
 
   let latestVersion = VERSION;      // version.json.latest (may be four-part) — the LIVE release everyone gets; `current` is only the three-part legacy pointer
   let edgeBuild = BUILD;            // version.json.edgeBuild — the LATEST edge build available
@@ -357,6 +362,7 @@
       if (a.appId === 'appstore') { pendingStoreApp = a; continue; } // placed below Stolen Apps by ensureSystemItems
       if (a.appId === 'meet' || a.appId === 'video' || a.appId === 'broadcast') await putDefaultApp(a, null, { x: rightX, y: rowY(rightRow++) });
       else if (a.appId === 'rooms') await putDefaultApp(a, null, { x: rightX - GRID.pitch, y: rowY(0) });   // left of Meeting
+      else if (SYS_UNDER_ROOMS[a.appId]) await putDefaultApp(a, null, { x: rightX - GRID.pitch, y: rowY(SYS_UNDER_ROOMS[a.appId]) });   // under Rooms
       else await putDefaultApp(a, null, { x: GRID.origin, y: rowY(leftRow++) });
     }
     const putFolder = async (folder, parent, x, y) => {
@@ -570,6 +576,7 @@
     const nextRootSpot = (appId) => {
       if (appId === 'meet' || appId === 'video' || appId === 'broadcast') return { x: rightX, y: rowY(rightRow++) };
       if (appId === 'rooms') return { x: rightX - GRID.pitch, y: rowY(0) };   // placeRoomsLeftOfMeeting settles it beside Meeting
+      if (SYS_UNDER_ROOMS[appId]) return { x: rightX - GRID.pitch, y: rowY(SYS_UNDER_ROOMS[appId]) };   // under Rooms, or the nearest free cell
       if (appId === 'appstore') { // default spot: right below the Stolen Apps chest (when it exists yet)
         const chest = items.find((i) => i.id === 'sys_stolen');
         if (chest) return { x: chest.x, y: chest.y + GRID.rowPitch };
