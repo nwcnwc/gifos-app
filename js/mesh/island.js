@@ -186,7 +186,8 @@
     subWatch() {
       const R = this.dRoot(); if (R.at < 0 || (!R.doors.length && !this.doorAt.size)) return;
       for (const e of R.doors) { if (this.doorAt.size >= 64 && !this.doorAt.has(e.id)) continue; this.doorAt.set(e.id, this.TICK | 0); if (e.f & 1) this.doorWalk.add(e.id); else this.doorWalk.delete(e.id); }
-      if (this.state !== 3 || !this.hasCoord || ckey(this.coord) !== 0) return;
+      if (this.state !== 3 || !this.hasCoord) return;
+      if (ckey(this.coord) !== 0) { if (this.sr <= 0 || this.coord.pc !== 0) return; for (const [ek, ev] of this.occ) if (Math.floor(ek / 65536) === 0 && ev >= 0 && ev !== this.id) return; }   // SUB.13 (SUB.3 b): a Section-1 seat of r > 0 whose own view holds no other Section-1 seat stands for the home cell: nobody else will ever hold it and ask (the mate that held it walked through the pipe while this seat was frozen past the lease)
       const lost = []; for (const [d, at] of this.doorAt) if (this.TICK - at > K.L10_NEW_WAIT) lost.push(d); if (!lost.length) return;
       let ask = false; for (const d of lost) { this.doorAt.delete(d); if (this.doorWalk.delete(d)) { this.trace('SUB.10-DOOR-WALKED', this.id, this.coord, 'door=%d', d); continue; }   /* SUB.10.4: its last word was that it walks: its people are joiners of another door, nothing is cut off and no server is asked */ this.trace('SUB.3-LOST', this.id, this.coord, 'door=%d', d); ask = true; }
       if (ask) this.f.fabricSubRepipe(this.id);
