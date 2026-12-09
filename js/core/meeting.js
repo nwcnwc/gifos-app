@@ -2169,7 +2169,7 @@
       for (const [id, h] of stageHeldAt) {
         if (out.some((x) => x[0] === id)) continue;
         const said = statusOf.get(id);
-        const fresh = said && nowH - stSeen(said) <= 15000;
+        const fresh = said && freshSt(id);   // LAW ST.6: a kept status speaks while its author is live or late and in scope; no status clock
         let held = false; try { held = !!mosIn.get('stg:' + id) && !(__M.mosFb.get('stg:' + id) || {}).dark && !stgStale('stg:' + id); } catch (e) {} // a dead primary counts until the grace ends; a dark one (silent ring or dead path) does not
         // A beat in date says the stager is there, whatever the fold says: a reload moves its seat, and the
         // fold takes half a minute to list it again (room v8ring, 36 s off stage with its beat never late).
@@ -11498,10 +11498,13 @@
     // devFirstAt: when this page first heard each id's tag (its own map: the Who log is capped and filled later).
     const saidGone = new Set(), devReplaced = new Map(), devFirstAt = new Map(), devReplace = (old, nw, dv) => {   // devReplaced: old pid -> { by: new pid, dv }
       const st = statusOf.get(old), p = peers.get(old), now = Date.now();
-      const oldLast = Math.max(stSeen(st), p ? peerHeardAt(p) : 0), newFirst = devFirstAt.get(nw) || now;
+      const oldLast = p ? peerHeardAt(p) : 0, newFirst = devFirstAt.get(nw) || now;
       // both sessions speak (two tabs, or a forger beside a live device): nobody is replaced. Quiet for a whole beat at least,
-      // so a live device between two beats is never taken for the old session of a newcomer naming its tag.
-      if (oldLast >= newFirst || now - oldLast <= SCALE.HB) return false;
+      // so a live device between two beats is never taken for the old session of a newcomer naming its tag. LAW ST.6: a kept
+      // status is state, not a pulse, so the old id speaks by its member row (live, with a status that still speaks), not by
+      // the age of its last status.
+      const oldRow = memberRows.get(old), oldSpeaks = !!(st && oldRow && oldRow.state === 'live' && freshSt(old));
+      if (oldSpeaks || oldLast >= newFirst || now - oldLast <= SCALE.HB) return false;
       confirmGone(old, 'replaced');
       if (!meshGone.has(old)) return false;
       delete devOf[old];
@@ -25157,7 +25160,7 @@
         const st = statusOf.get(pid);
         if (!st || typeof st.rk !== 'string' || !/^[0-9a-f]{16}$/.test(st.rk)) continue;
         const p = peers.get(pid);
-        people.push({ k: st.rk, pid, name: (p && p.name) || rosterNames[pid] || '', admin: admins.includes(pid), here: Date.now() - stSeen(st) < __G.timings.APP_ROOM_AWAY_MS ? 'here' : 'away', me: false });
+        people.push({ k: st.rk, pid, name: (p && p.name) || rosterNames[pid] || '', admin: admins.includes(pid), here: memberState(pid) === 'live' ? 'here' : 'away', me: false });   // LAW M / ST.6: a quiet member is here while live (no status clock)
       }
       // meeting: the meeting key of the room's link (startMesh), the same across a reload or a rejoin of this meeting;
       // the runtime ties an app session's seats to it (js/app-room.js), so another meeting starts with open seats.
@@ -27565,7 +27568,7 @@
             // conn=false + relay set is a WORKING call over the fallback path —
             // liveLinks alone reads it as an outage (the 01:48 forensics gap).
             relay: (p && p.relayed) ? String(p.relayed).slice(0, 12) : null }; };
-        const ghosts = rosterIds.filter((pid) => { const st = statusOf.get(pid); return !st || now - stSeen(st) > 15000; });
+        const ghosts = rosterIds.filter((pid) => memberState(pid) === 'gone');   // LAW M / ST.6: a roster name nobody stands behind (no status clock)
         const at = new Map(); const dups = []; for (const [pid, k] of coordOfPeer) { if (at.has(k)) dups.push({ coord: k, a: at.get(k).slice(0, 8), b: String(pid).slice(0, 8) }); else at.set(k, String(pid)); }
         let mos = null; try { mos = window.__gifosVideo.mosaic(); } catch (e) { mos = { err: String(e).slice(0, 60) }; }
         return {
