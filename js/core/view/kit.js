@@ -19,8 +19,9 @@
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
  *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
  *   cellNames, cellNamesOnCanvas  the name of each named cell of a received picture (the Stadium), drawn by the viewer.
- *   facePaint, camChooser   a surface's picture at the one face rule's level; the plane's camera choice, wired once.
+ *   facePaint, camChooser   a surface's picture at the one face rule's level; the camera chooser's picks, wired once.
  *   micControls             the Mic button and the microphone / speaker chooser: the person's taps and picks go to the core.
+ *   camControls             the Camera button and its chooser (blur choices, cameras): the person's taps and picks go to the core.
  *   stageInset, stageFloat  the Stage picture as a floating inset over a share or an app, and its float (picture in
  *                           picture, through the blur lens when this viewer sees it blurred): the viewer's own drawing.
  *   clear                   the viewer's own unblur (clearButtons) and Report (clearReport, from the info panel / More menu) in a hosted room with no
@@ -679,25 +680,25 @@
   // faceLevel), the same call /meet makes for the same picture. No answer (no media plane): blurred.
   function facePaint(M, el, subj, kind) { var lv; try { lv = M.facePaint(el, subj, kind); } catch (e) { lv = null; } return typeof lv === 'number' ? lv : 2; }
 
-  // ---- THE CAMERA CHOICE a surface shows (the media plane's #camchooser: Max blur, Min blur, No blur) ----
+  // ---- THE CAMERA CHOICE a surface shows (the kit's #camchooser, camControls: Max blur, Min blur, No blur) ----
   // Each pick is the person's own. opts.pick(lvl) answers whether the camera may come on (the core's answer, e.g. the
   // app surface's step onto the Stage); a lobby or Go live opener's then() takes the pick instead. A tap anywhere but the
   // chooser or its button (opts.keep, a selector) closes it, as on /meet. opts.after() repaints the surface.
-  function camChooser(M, el, opts) {
+  function camChooser(ctl, el, opts) {
     if (!el) return;
     opts = opts || {};
     Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) {
       b.onclick = function () {
-        var lvl = +b.dataset.camBlur, then = M.camPickThen;
-        M.closeCamChooser();
+        var lvl = +b.dataset.camBlur, then = ctl.then();
+        ctl.close();
         if (typeof then === 'function') then(lvl);
-        else if (!opts.pick || opts.pick(lvl) !== false) M.pickCamera(lvl);
+        else if (!opts.pick || opts.pick(lvl) !== false) ctl.pick(lvl);
         if (opts.after) { try { opts.after(); } catch (e) {} }
       };
     });
     document.addEventListener('pointerdown', function (e) {
       var t = e.target;
-      try { if (!M.camChooserOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; M.dismissCamChooser(); } catch (x) {}
+      try { if (!ctl.isOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; ctl.dismiss(); } catch (x) {}
     }, true);
   }
 
@@ -911,7 +912,10 @@
       if (refocus && from) { try { from.focus(); } catch (e) {} }
     }
     // the plane's rows now (shut: the chooser is opening, so the camera chooser shuts first)
-    function rows(shut) { try { C.act.micChooser(!!shut); return C.model.media.mic() || null; } catch (e) { return null; } }
+    function rows(shut) {
+      if (shut && camCtl && camCtl.isOpen()) camCtl.close();
+      try { C.act.micChooser(); return C.model.media.mic() || null; } catch (e) { return null; }
+    }
     // One row of a device pop-up, and a section name over rows.
     function row(text, checked, onPick) {
       var b = document.createElement('button');
@@ -1018,6 +1022,132 @@
     return { click: click, tap: tap, isOpen: isOpen, close: close };
   }
 
+  // ---- THE CAMERA BUTTON AND ITS CHOOSER (#camchooser), one for every surface (LAYERDONE family 5) ----
+  // The chooser is the only way on. A tap while the camera is off leaves it off and asks Max blur / Min blur / No blur; a
+  // tap while it is on turns it off at once; dismissing the chooser turns nothing on (act.cam: the core's gates, its
+  // answer 'open' or 'dismiss'). A lobby or Go live opener supplies then(lvl) and takes the pick itself. With more than one
+  // camera (not a phone: its cameras are front and back, Flip switches) the rows list them under the blur choices; they
+  // are the media plane's, measured when the chooser opens (act.camChooser -> model.media.cam()), and a row is the person's
+  // own pick (act.camDevice). A blur pick turns the camera on at that level (act.camPick). The core shutting the camera
+  // (changed('cam')) shuts a chooser left open. btn: the surface's Camera button (null: a surface with none; tap() is its
+  // tap). opts.place(el, anchor): the surface's popover placement.
+  // -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
+  var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
+  function camControls(C, btn, opts) {
+    opts = opts || {};
+    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var then = null, anchorEl = null;
+    function box() { return document.getElementById('camchooser'); }
+    function isOpen() { var el = box(); return !!(el && !el.hidden); }
+    function close() {
+      then = null;
+      try { var el = box(); if (el) el.hidden = true; } catch (e) {}
+      if (btn) { try { btn.setAttribute('aria-expanded', 'false'); } catch (e) {} }
+    }
+    function dismiss() {
+      // Only when it is open: the bar nudge, reset, resize and drag call this, and refocusing #cam
+      // with no chooser open stole the keyboard from the bar grip.
+      if (!isOpen()) return;
+      var back = (anchorEl && anchorEl.isConnected) ? anchorEl : btn;
+      close();
+      if (back && back.focus) { try { back.focus(); } catch (e) {} }
+    }
+    // the plane's rows now (the background picker's pipe is set up at the first open)
+    function rows() { try { C.act.camChooser(); return C.model.media.cam() || null; } catch (e) { return null; } }
+    function row(text, checked, onPick) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(!!checked));
+      b.textContent = text;
+      b.onclick = onPick;
+      return b;
+    }
+    function head(el, text) {
+      var h = document.createElement('div');
+      h.className = 'devhead';
+      h.setAttribute('role', 'presentation');
+      h.textContent = text;
+      el.appendChild(h);
+    }
+    // THE CAMERA PICKER: f = model.media.cam(): { phone, cams: [{ id, label }], cur } (cur: the camera open now)
+    function fillCamDevices(f) {
+      var box = document.getElementById('camdevs');
+      if (!box) return;
+      box.textContent = '';
+      var camPhone = !f || f.phone, cams = (f && f.cams) || [];
+      box.hidden = !(!camPhone && cams.length > 1 && anchorEl === btn);
+      if (box.hidden) return;
+      box.setAttribute('aria-label', T('camDevAria', 'Camera'));
+      head(box, T('camHead', 'Camera'));
+      cams.forEach(function (m, i) {
+        var b = row(m.label || T('camNumbered', 'Camera {n}').replace('{n}', String(i + 1)), m.id === f.cur, function () { pickDevice(m.id); });
+        b.dataset.camId = m.id;
+        box.appendChild(b);
+      });
+    }
+    // A camera row opens that camera in place of the current one (the plane's re-grab: same stream, every sender re-fed,
+    // blur pipe kept) and turns the camera on with the blur already chosen; the button keeps the focus after a switch.
+    function pickDevice(id) {
+      close();
+      if (C.act.camDevice(id) && btn && btn.focus) { try { btn.focus(); } catch (e) {} }
+    }
+    function open(anchor, thenPick) {
+      var el = box();
+      if (!el) return;
+      follow();
+      var tray = document.getElementById('reacttray');
+      if (tray && !tray.hidden) {
+        tray.hidden = true;
+        var rb = document.getElementById('reactbtn');
+        if (rb) { rb.setAttribute('aria-expanded', 'false'); rb.setAttribute('aria-pressed', 'false'); rb.classList.remove('on'); }
+      }
+      var bar = document.querySelector('.bar');
+      var more = document.getElementById('bartoggle');
+      if (bar && more && !bar.classList.contains('collapsed') && anchor === btn) more.click();
+      then = typeof thenPick === 'function' ? thenPick : null;
+      anchorEl = anchor || btn;
+      el.dataset.anchor = (anchorEl && anchorEl.id) || 'cam';
+      el.setAttribute('aria-label', T('camChooseAria', 'Choose how you appear'));
+      var wish = C.blurLevel(C.model.me.myStatus().blur);
+      Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) { b.setAttribute('aria-checked', String(+b.dataset.camBlur === wish)); });
+      fillCamDevices(rows());
+      if (GifOS.meetBgfx) GifOS.meetBgfx.fillPicker(el, T);
+      el.hidden = false;
+      if (anchor === btn && btn) btn.setAttribute('aria-expanded', 'true');
+      if (opts.place) opts.place(el, anchorEl);
+      var first = el.querySelector('#campick-max') || el.querySelector('button');
+      if (first) { try { first.focus(); } catch (e) {} }
+    }
+    // ONE CAMERA TAP (the dock's Camera, the OS camera toggle, the V key)
+    function tap() {
+      var w = C.act.cam(isOpen());
+      if (w === 'dismiss') dismiss();
+      else if (w === 'open') open(btn);
+      return w;
+    }
+    // A blur pick (the chooser closed first): the camera comes on at that level; the button keeps the focus.
+    function pick(lvl) {
+      C.act.camPick(lvl);
+      if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
+    }
+    if (btn) btn.onclick = tap;
+    // The pop-up follows the core while it is open: a camera change shuts it ('cam'), and the plane's new camera list
+    // refills it ('media.cam': the cameras are named only once one was allowed). Subscribed at the first open, never at
+    // build: a view part builds its controls at the first step, before the core's top level has run (audio.js, embed.js),
+    // and the core's notify mechanism is not there yet.
+    var followed = false;
+    function follow() {
+      if (followed) return;
+      followed = true;
+      C.onChanged('cam', function () { if (isOpen()) close(); });
+      C.onChanged('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
+    }
+    camCtl = { tap: tap, open: open, close: close, dismiss: dismiss, isOpen: isOpen, pick: pick,
+      then: function () { return then; }, anchor: function () { return anchorEl; } };
+    return camCtl;
+  }
+
   var shotsTapWired = false;
   function shotsTap(C, words) {
     if (shotsTapWired) return;
@@ -1096,5 +1226,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

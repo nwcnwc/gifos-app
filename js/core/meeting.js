@@ -164,7 +164,6 @@
       "dcSend": { get: function () { return dcSend; }, enumerable: true, configurable: true },
       "demand": { get: function () { return demand; }, enumerable: true, configurable: true },
       "digLists": { get: function () { return digLists; }, enumerable: true, configurable: true },
-      "digStageEntry": { get: function () { return digStageEntry; }, enumerable: true, configurable: true },
       "digestMode": { get: function () { return digestMode; }, enumerable: true, configurable: true },
       "displayName": { get: function () { return displayName; }, enumerable: true, configurable: true },
       "dlogOut": { get: function () { return dlogOut; }, enumerable: true, configurable: true },
@@ -188,7 +187,6 @@
       "fitFor": { get: function () { return fitFor; }, enumerable: true, configurable: true },
       "focusId": { get: function () { return focusId; }, set: function (v) { focusId = v; }, enumerable: true, configurable: true },
       "focusOf": { get: function () { return focusOf; }, enumerable: true, configurable: true },
-      "foldName": { get: function () { return foldName; }, enumerable: true, configurable: true },
       "forcedCamOff": { get: function () { return forcedCamOff; }, enumerable: true, configurable: true },
       "frozeThisBeat": { get: function () { return frozeThisBeat; }, enumerable: true, configurable: true },
       "fsCropBox": { get: function () { return fsCropBox; }, enumerable: true, configurable: true },
@@ -405,7 +403,6 @@
       "shipJob": { get: function () { return shipJob; }, enumerable: true, configurable: true },
       "shortCode": { get: function () { return shortCode; }, enumerable: true, configurable: true },
       "shortcutTyping": { get: function () { return shortcutTyping; }, enumerable: true, configurable: true },
-      "singOf": { get: function () { return singOf; }, enumerable: true, configurable: true },
       "slowModeOn": { get: function () { return slowModeOn; }, enumerable: true, configurable: true },
       "slugRoom": { get: function () { return slugRoom; }, enumerable: true, configurable: true },
       "speakingOf": { get: function () { return speakingOf; }, enumerable: true, configurable: true },
@@ -521,8 +518,8 @@
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
-      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY })),
-      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
+      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName() })),
+      me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState() })),
       room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
@@ -536,7 +533,7 @@
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
-      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic') })),
+      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack') })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -625,8 +622,14 @@
       mic: () => micAct(),
       micPick: (id) => micPickAct(id),
       speakerPick: (id) => speakerPickAct(id),
-      micChooser: (shut) => micChooserAct(shut),
+      micChooser: () => micChooserAct(),
       late: (kind) => lateAct(kind),
+      // THE CAMERA CONTROLS (viewKit.camControls): a Camera tap, the chooser's rows, a blur pick, a camera row, More > Flip
+      cam: (open) => camAct(open),
+      camChooser: () => camChooserAct(),
+      camPick: (level) => camPickAct(level),
+      camDevice: (id) => camDeviceAct(id),
+      flipCamera: () => flipCameraAct(),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -1524,11 +1527,15 @@
         __G.store.setName('Guest ' + (1000 + Math.floor(Math.random() * 9000)));
         return Promise.resolve(__G.store.identity());
       }
-      let seed = me0.name;
+      // A care staff device appears by the name its signed pass carries ("Ana"): the card shows that name, fixed (the
+      // pass may arrive a moment after the card: the view fills it in then).
+      const careName = (() => { try { return (__G.care && __G.care.myName && __G.care.myName()) || ''; } catch (e) { return ''; } })();
+      let seed = careName || me0.name;
       if (!seed) {
         seed = 'Guest ' + (1000 + Math.floor(Math.random() * 9000));
         __G.store.setName(seed);
       }
+      if (careName && me0.name !== careName) __G.store.setName(careName);
       (0, /*()*/__V.showAppearCard)(seed);
       // The knock does not wait on the card: the seeded or stored name goes
       // now, and Save or Clear re-announce the one chosen.
@@ -4177,8 +4184,9 @@
     // every other reason holds it.
     // ask: the caller is the held-video DIALOG, which waits while a host's proof is still being checked (a 'noadmin' now would be
     // told wrong a moment later). Tiles and levels never pass it, so no face is clear before the host is proven.
-    function blurHold(id, where, noXv, share, ask) {
-      if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where); if (xh) return xh; }
+    // shareView: the picture is the seat's SCREEN SHARE itself (faceLevel pic 'share'), so the check that holds it is the share's own (xvHeld).
+    function blurHold(id, where, noXv, share, ask, shareView) {
+      if (!noXv && !xvNoLook && (xvTrip.size || xvCant || xvNeedNow)) { const xh = xvHeld(id, where, shareView); if (xh) return xh; }
       const m = modOf(id).blur;
       const order = (m && m.on) ? ((hasAdminRoom() && modTable['*'] && modTable['*'].blur === m) ? 'guests' : 'forall') : '';
       if (!roomPw) {
@@ -4298,7 +4306,7 @@
       if (!ids) { const m = mosIn.get('sdm') || mosIn.get('sd'); ids = m && m.meta && Array.isArray(m.meta.ids) ? m.meta.ids : null; }
       return (ids || []).map((x) => (x == null || x === '' ? null : String(x)));   // null: a cell nobody is named for
     }
-    function blurLevelFor(id, asIfCamOn, cameraOnly, where) {
+    function blurLevelFor(id, asIfCamOn, cameraOnly, where, shareView) {
       // STAGEBLUR: id 'stage' is the Stage's composite strip, ONE decision every surface (/meet, /cast, the embed) applies.
       // The strip is a received picture of every stager (a camera-off seat's avatar rides it as video), so it wears the
       // strictest level the room's rule gives anyone else on the Stage (the call the Stage views and face boxes make), at
@@ -4359,7 +4367,7 @@
       // No blur counts only when picked after the right came on.)
       // The room's part is blurHold (password, moderator block, admin here,
       // everyone ready); an admin room clears per tile, so its own consent too.
-      const hold = blurHold(id, where, false, share);
+      const hold = blurHold(id, where, false, share, false, shareView);
       // A trip is Max blur for everyone it reaches, my own outgoing picture included (it leaves fully blurred: no cut).
       if (hold === 'unsafe' || hold === 'checking' || hold === 'cantcheck') return 2;
       const clear = !hold && consents(st);
@@ -4645,9 +4653,11 @@
     function fsBlurClass(v, bl, share) { (0, /*()*/__M.facePaint)(v, { pic: 'given', bl: bl | 0, text: !!(bl && share && !modBlurOn(share)) }); }
     // ONEFACE: the one rule from who and what a face shows to its blur, { bl: 0|1|2, text }. A face asks here through the
     // media plane's facePaint (the one writer of a face's blur), so no surface carries its own copy of the rule.
-    // s = { id, where: 'row' | 'stage' | 'lobby', pic: 'cam' | 'face' | 'avatar' | 'strip' | 'made' | 'given', dark }. No subject, or a throw: Max.
+    // s = { id, where: 'row' | 'stage' | 'lobby', pic: 'cam' | 'share' | 'face' | 'avatar' | 'strip' | 'made' | 'given', dark }. No subject, or a throw: Max.
     //   row cam: the tile's own rule (blurLevelFor(id)); mine shows my pre-blurred pixels, so no CSS blur on top.
     //   row avatar: the camera rule as if the camera were on; a stager's avatar is Stage picture (the tap reaches it).
+    //   share: a screen share itself (the content pane, its sink, a screenshot's gate): the Stage rule, held by the SHARE's own check
+    //   (xvHeld shareView), never by the sharer's camera's.
     //   stage cam (a person's Stage view) / face (a co-presenter's box on a shared screen): the Stage rule, at least Min
     //   under a moderator's blur; a face held dark by a host shows nothing. A Stage view of a share keeps its text clear.
     //   lobby: my preview at my own pick (what I would send) while my camera would join on.
@@ -4665,12 +4675,12 @@
         if (s.pic === 'avatar') return { bl: blurLevelFor(id, true, false, !isMe && personOnStage(id) ? 'stage' : undefined) | 0, text: false };
         // my lobby preview shows what I would send: my own pick, while my camera would join on
         if (s.where === 'lobby') return { bl: joinAv && joinAv.cam ? blurLevel(myStatus.blur) | 0 : 0, text: false };
-        if (s.where === 'stage' && (s.pic === 'cam' || s.pic === 'face')) {
+        if (s.where === 'stage' && (s.pic === 'cam' || s.pic === 'face' || s.pic === 'share')) {
           if (isMe || id === myId) return { bl: 0, text: false };
           if (s.pic === 'face' && (forcedCamOff(id) || (typeof shareBlocked === 'function' && shareBlocked(id)))) return { bl: 0, text: false };
-          let bl = blurLevelFor(id, false, false, 'stage') | 0;
+          let bl = blurLevelFor(id, false, false, 'stage', s.pic === 'share') | 0;
           if (modBlurOn(id)) bl = Math.max(1, bl);
-          return { bl, text: !!(bl && s.pic === 'cam' && sharingScreen(id) && !modBlurOn(id) && !forcedCamOff(id) && !(typeof shareBlocked === 'function' && shareBlocked(id))) };
+          return { bl, text: !!(bl && s.pic !== 'face' && sharingScreen(id) && !modBlurOn(id) && !forcedCamOff(id) && !(typeof shareBlocked === 'function' && shareBlocked(id))) };
         }
         if (s.where === 'row' && s.pic === 'cam') {
           if (isMe) return { bl: 0, text: false };
@@ -5584,10 +5594,51 @@
       },
       // A speaker pick moves every element that plays the meeting; the mic stays as it was.
       speakerPickAct = (id) => (0, /*()*/__M.order)('speaker', id),
-      // The chooser's rows, measured now (model.media.mic()); shut: it is opening, so the camera chooser shuts first.
-      micChooserAct = (shut) => (0, /*()*/__M.order)('micRows', !!shut),
+      // The chooser's rows, measured now (model.media.mic()).
+      micChooserAct = () => (0, /*()*/__M.order)('micRows'),
       // A late ask (joining an app room's call): the media plane's late ask keeps its own gates (it answers its own retries too).
       lateAct = (kind) => (0, /*()*/__M.order)('late', kind),
+      // THE CAMERA CONTROLS (LAYERDONE family 5). The view's Camera button and its chooser (viewKit.camControls) come here
+      // (act.cam, act.camChooser, act.camPick, act.camDevice, act.flipCamera); the core says whether this seat may use its
+      // camera now, and the media plane opens and shuts it through its order door ('cam' on or off, 'camRows',
+      // 'camDevice', 'flip'). changed('cam'): the core set the camera itself, so a chooser left open shuts.
+      // ONE CAMERA TAP. The chooser is the only way on: a tap while the camera is off leaves it off and asks Max blur / Min
+      // blur / No blur (answer 'open': the view opens its chooser; 'dismiss': the chooser is open and this tap shuts it,
+      // turning nothing on). A tap while it is on turns it off at once.
+      camAct = (open) => {
+        if (capClosed) return;   // no meeting here now (left, or turned away): no device ask, no device words
+        if (typeof avWhy === 'function') avWhy('tap');
+        if (bcWatchingViewer()) return;
+        if (typeof outgoingHeld !== 'undefined' && outgoingHeld) return;
+        if (BC_SEAT && !bcMayPublishAv()) { enforceBroadcastSeat(); return; }
+        if (!myStatus.camOff) { changed('cam'); (0, /*()*/__M.order)('cam', false); return; }
+        if (open) return 'dismiss';
+        if (typeof forcedCamOff === 'function' && forcedCamOff('me')) {
+          sayState('videoOffByHost');
+          return;
+        }
+        return 'open';
+      },
+      // The chooser's rows, measured now (model.media.cam()): the cameras, the one open now, a phone's facing pair.
+      camChooserAct = () => (0, /*()*/__M.order)('camRows'),
+      // A BLUR PICK in the chooser (each pick is the person's own consent): the level first, then the camera comes on at it.
+      camPickAct = (level) => {
+        if (typeof avWhy === 'function') avWhy('tap');
+        const lvl = blurLevel(level);
+        setPersonalBlur(lvl, true); // still off: the refresh before the track enables is the avatar
+        if (myStatus.camOff) (0, /*()*/__M.order)('cam', true);
+      },
+      // A CAMERA ROW: that camera in place of the current one, on with the blur already chosen. True when it switched.
+      camDeviceAct = (id) => {
+        if (typeof forcedCamOff === 'function' && forcedCamOff('me')) { sayState('videoOffByHost'); return; }
+        return (0, /*()*/__M.order)('camDevice', id);
+      },
+      // FLIP front/back (mobile convention): only with a camera open, and never for a broadcast seat that may not show one.
+      flipCameraAct = () => {
+        if (BROADCAST && !bcMayPublishAv()) return;
+        if (!localStream) return;
+        return (0, /*()*/__M.order)('flip');
+      },
       // SCREEN SHOTS IN THE TRANSCRIPT, the rules (the media plane's sampler takes the pictures, js/core/media/shots.js, and
       // reports them: model.media.shots()). Nothing is sent: each device that keeps a transcript takes its own.
       //   keep  a transcript is kept (Transcript: Off keeps no lines, takes nothing and forgets every picture);
@@ -5607,7 +5658,7 @@
         const out = [];
         for (const sid of screenSharers()) {
           const mine = sid === myId;
-          if (!mine && ((faceLevel({ id: sid, where: 'stage', pic: 'cam' }) || {}).bl | 0) !== 0) continue;
+          if (!mine && ((faceLevel({ id: sid, where: 'stage', pic: 'share' }) || {}).bl | 0) !== 0) continue;   // the share's own level, never its sharer's camera's
           out.push({ sid, mine, name: mine ? '' : displayName(sid) });
         }
         return out;
@@ -8201,7 +8252,7 @@
       if (pipeFirstDone(dc) || !msg) return;
       if (msg.k === 'mx' && msg.key === 'sdn') dc.__pipeAnn = true;
       else { const f = msg.k === 'mesh' && msg.m ? (msg.m.f || msg.m) : null; if (f && f.t === 'PIPE') dc.__pipeFold = true; else return; }
-      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
+      if (pipeFirstDone(dc)) { gossipDrain(dc); turnSubAt = 0; if (DEBUG_ON) { try { clog('pipe-open restate'); } catch (e) {} } }   // TVBLANK: the pipe's gossip just opened: restate my vouch now (the far end's video waits on it), not on the 60 s cycle
     }
     function gossipDrain(dc) {
       if (!dc.__gq) return;
@@ -8487,7 +8538,11 @@
     // VIDEO GIVES WAY, the extra camera first: my camera rides a pipe only while the link's estimate has room for a second
     // picture (meet-turn camRoom); otherwise it is parked and the composite (which still shows me) carries the link's video
     // alone: two encoders at the browser's floor under a paid server's cap cost the voice (capstep: A1 deaf to B1).
-    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && turnLinks.camRoom(pid) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
+    // A SCREEN ON MY CAMERA ROUTE (mainVideoChoice().screen with src 'own-cam': the Remote Control picture) is not the extra
+    // picture: it is the one the far end needs, and the composite shows it only as a cell too small to read (RCWEAK 12-09: on
+    // a weak phone link the session's screen was parked and the phone got a 112x112 composite falling to 28x28). It rides a
+    // vouched pipe whenever the link carries video; TURN.13's screen steps bound it with the composite on the same pc (adapt).
+    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && (turnLinks.camRoom(pid) || ((() => { try { const c = mainVideoChoice(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })() && turnLinks.video(pid))) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
     // ---- THE MEDIA PLAN (media port v1) --------------------------------------------------------------------------
     // What my media links carry is decided here, in the core, as plain data, and the media plane carries it out
     // (refreshOutbound reconciles it). No track, stream or element is in a plan, so a host with its own media machinery
@@ -8626,10 +8681,15 @@
       const rowShare = shareOnlyStage('me');
       const scr = screenStream && screenStream.getVideoTracks()[0];
       // text: under share-blur the share's text stays clear (js/core/media/textclear.js), unless a host's order blurs me.
-      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false };
+      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false, screen: true };
       const cam = localStream && localStream.getVideoTracks()[0];
       const camOn = !!(cam && cam.readyState === 'live' && cam.enabled && !myStatus.camOff) && (!STAGE_CAM_ONLY || onStageNow());   // the app surface: a camera only on the Stage
-      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare };
+      // screen: A PICTURE OF A SCREEN ON THE CAMERA ROUTE, a capture handed in as this seat's camera (the Remote Control
+      // picture, js/remotectl/home.js, says so at its source: contentHint 'text'). A screen, not a face (RCWEAK 12-09): the
+      // plane gives it the screen's lane (adapt: its own size, its pixels kept, the screen budget) and a TURN link that
+      // carries it the screen's steps (js/meet-turn.js SCREEN_STEPS: fewer frames, never paused while it fits).
+      const screen = camOn && (cam.contentHint === 'text' || cam.contentHint === 'detail');
+      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare, screen: screen };
     }
     // WHAT MY STAGE FEED SHOWS: { src: 'main' } (the main picture: on the Stage the two are one), or, for a share from the
     // Row (the screen holds a Stage seat while the camera stays on the Row), the screen: 'own-screen' with the share's
@@ -9490,7 +9550,7 @@
     // A four-hour pass vouches the same way with its pass meeting ticket (one meeting at a time, like a subscription).
     function turnSubIn(from, o) {
       if (!o || typeof o !== 'object' || !__G.rights.verify) return;
-      __G.rights.verify(o, subsMeetId()).then((t) => { if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
+      __G.rights.verify(o, subsMeetId()).then((t) => { if (DEBUG_ON && from !== myId) { try { clog('tsub in ' + String(from).slice(0, 8) + (t ? ' links=' + t.grants.turnVideoLinks : ' refused')); } catch (e) {} } if (t) turnSubs.set(from, { links: t.grants.turnVideoLinks, exp: t.exp, ticket: o.ticket, at: Date.now() }); }, () => {});
     }
     // a subscriber restates its vouch every half renewal period (turnStep); two of those unheard and it is gone
     const turnSubFreshMs = () => (__G.sub && __G.sub.RENEW_EVERY_S ? __G.sub.RENEW_EVERY_S * 1000 : 0);
@@ -9499,7 +9559,7 @@
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
       // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
-      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
+      __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
     // Does this person's video reach me only over a free TURN link that carries no video? (a standby holds nobody's video, SUB.7)
     function turnHeld(pid, facts) {
@@ -9616,7 +9676,10 @@
           const stale = flow && vRrSeen && !vFresh;
           const data = dAvg;
           const vcWas = turnLinks.voiceCap(pid);
-          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh });
+          // screen: the link carries a picture of a screen (TURN.13 SCREEN_STEPS): my main picture is one (mainVideoChoice), my share
+          // rides my Stage senders (a share from the Row), or this pc forwards a staged share
+          let screen = false; try { screen = !!mainVideoChoice().screen || !!(myStatus.scr && screenStream) || (stageIds().some(sharingScreen) && p.pc.getSenders().some((sd) => stageSenders.has(sd))); } catch (e) {}
+          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh, screen });
           if (turnLinks.voiceCap(pid) !== vcWas || turnLinks.voiceCap(pid) > 0) turnVoice(p);   // (while starved, every look: a sender added since takes the step too)
           if (JSON.stringify(turnLinks.videoStep(pid)) + turnLinks.busy(pid) + turnLinks.camRoom(pid) !== before) { try { (0, /*()*/__M.refreshOutbound)(); } catch (e) { try { (0, /*()*/__M.adapt)(); } catch (e2) {} } turnApplyVideo(p); (0, /*()*/__V.turnPaint)(); }   // refreshOutbound: a pipe peer's camera follows the step (camPeer), then adapt
         }, () => {});
@@ -22622,8 +22685,15 @@
       const e = digStageEntry(id); return !!(e && (e.f & 1)); // a stager beyond my section: its folded flag (G9)
     };
     const roomSingOn = () => stageIds().some(singOf);
+    const singLeaderName = () => {
+      const pid = stageIds().find(singOf);
+      if (!pid || pid === myId) return myName();
+      if (model.members.state(pid) === 'live') return (peers.get(pid) || {}).name || rosterNames[pid] || 'Someone';
+      const e = digStageEntry(pid);
+      if (e && e.nm) return foldName(e.nm, (peers.get(pid) || {}).name || rosterNames[pid]);
+      return (peers.get(pid) || {}).name || rosterNames[pid] || 'Someone';
+    };
     yield 2677;
-    (0, /*()*/__M.paintTiming)();
 
     // ---- live transcript: one line kind, one merge rule (2026-11-06) ----------
     // Every page sends its OWN voice as caption lines while "Send my captions"
@@ -23871,7 +23941,7 @@
       reactRoomState();
       (0, /*()*/__V.blurNote)('');
       if (v !== 0) return;
-      // A camera that is still off is the first step (pickCamera's camera-on
+      // A camera that is still off is the first step (camPickAct's camera-on
       // line follows with the reason); a password or a moderator's block is
       // said at once, since turning the camera on does not lift it.
       const hold = blurHold('me', undefined, undefined, false, true);
@@ -24321,6 +24391,11 @@
       // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
       turnTick() {
         if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
+        // REMOTE CONTROL: nothing leaves this surface before a seat is proven (rcSurface's media rule), so no link of it needs a
+        // vouch yet: a pairing room never spends the plan's meeting place. Measured 12-09 (RCWEAK): the pairing room took the
+        // place ('held'), the session room right after it was refused ('full', never asked again: no question on this
+        // surface), its link stayed on the free pool and the phone got no picture at all.
+        if (rcSurfaceOn && !rcProvenSeat) return;
         const m = LIC.inNow(); if (m && m.held && !m.once) return;
         const u = LIC.pool(); if (!u) return;
         if (!(u.myShort > 0 || (amAdmin && av && u.short > 0))) return;
@@ -26032,7 +26107,7 @@
           if (!meetJoined) return Promise.reject(new Error('This meeting cannot show a camera.'));
           const on = !!(msg && msg.on);
           if (!on) {
-            try { (0, /*()*/__M.order)('closeCamChooser'); } catch (e) {}
+            changed('cam');
             const vt = localStream && localStream.getVideoTracks()[0];
             if (vt) vt.enabled = false;
             myStatus.camOff = true;
@@ -26046,7 +26121,7 @@
             return Promise.reject(new Error('This meeting cannot show a camera.'));
           }
           const lvl = blurLevel(+raw);
-          try { (0, /*()*/__M.order)('closeCamChooser'); } catch (e) {}
+          changed('cam');
           try { setPersonalBlur(lvl); } catch (e) {}
           const show = () => { if (lvl === 0) { try { setPersonalBlur(lvl); } catch (e) {} } };
           const held = localStream && localStream.getVideoTracks()[0];
@@ -28848,7 +28923,11 @@
     //           picture I am shown that the incoming half would check is held at Max ('cantcheck'): tiles, Stage views, the
     //           Stage strip, a Stadium big enough per person to check (not xvSdBig). Not required: nothing is forced.
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
-    function xvHeld(id, where) {
+    function xvHeld(id, where, shareView) {
+      // THE SHARE'S OWN CHECK (shareView): a screen shared from the Row reaches me through the Stage feed, the picture my loop looks at as
+      // 'stage' (looked at while such a share could show clear); the sharer's camera is its tile (checked as id), another picture, so a
+      // hold on the camera never holds the share. The room's level (xvLv) stays the sharer's own.
+      const ck = shareView && id !== 'me' && id !== myId && where === 'stage' && shareOnlyStage(id) ? 'stage' : id;
       const me = id === 'me' || id === myId;
       // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
       // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
@@ -28856,15 +28935,15 @@
       // for good on a look that only ever sees the camera card.
       const own = where === 'stg' ? 'me:stg' : 'me';
       if (!me && !xvInReq()) return '';   // no incoming check here (off, or nothing received leaves this seat): a trip found for my outgoing duty blurs the pack I send, not my view
-      const trip = me ? xvTrip.has(own) : (xvTrip.has(id) || (where === 'stage' && xvTrip.has('stage')));
+      const trip = me ? xvTrip.has(own) : (xvTrip.has(ck) || (where === 'stage' && xvTrip.has('stage')));
       // XVBARS: a trip is 'unsafe' only when the very name it is held under is a real trip, not a first look still pending (soft).
       // A Stage view of a seat is held by the 'stage' picture's trip, and my own by 'me' / 'me:stg', so the soft mark is read
       // there: a pending first look on the Stage once read 'unsafe' on the seat's Stage view (the level is Max either way).
       const hard = (k) => xvTrip.has(k) && !xvSoft.has(k);
-      if (me ? hard(own) : (hard(id) || (where === 'stage' && hard('stage')))) return 'unsafe';
+      if (me ? hard(own) : (hard(ck) || (where === 'stage' && hard('stage')))) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? own : String(id)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
     function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }
@@ -29386,6 +29465,9 @@
           },
           mic: (on) => agentMic(on), micOn: () => myStatus.muted === false,
           people: () => roomPeople().map((r) => Object.assign({ st: r.me ? myStatus : (statusOf.get(r.id) || null), here: !r.far }, r)),
+          // The door asks this seat for the room password (a watching frame shows no prompt of its own: the wall asks), and
+          // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
+          locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
           blurOf: (pid) => blurLevelFor(pid),
           log: (s) => { if (clog) clog(s); },
         };
@@ -29493,7 +29575,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2049, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digStageEntry":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"foldName":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rcSealed":0,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcGen":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"singOf":0,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"paintTiming":1,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2049, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"PIP_CARD_FPS":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_W":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"TIMING_KEY":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"appStagePlan":1,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"armCopiedLabel":1,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"bannedOut":0,"barKind":1,"barPlan":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"bcWhenWords":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevel":0,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"ccMB":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctLabel":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"ctText":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"dockLabelSet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"esc":0,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"focusOf":1,"forcedCamOff":0,"frozeThisBeat":1,"fsCropBox":1,"fsFarCells":1,"fsFarTalkers":1,"fsFeedLive":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"homeHref":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"hostWords":1,"iActAsHead":1,"iAmWaiting":1,"idleDock":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinState":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linkRowHtml":1,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaJoined":0,"mediaOk":0,"mentionToken":1,"meshCoord":0,"meshNode":0,"meshSeat":0,"messageMentionsMe":1,"meterFor":1,"meters":0,"micLockWords":1,"micMode":0,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"modalDismissBtn":1,"modalFocusables":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"nameInitial":1,"net":0,"newMeetAudioContext":1,"newNeg":0,"occPid":0,"onChanged":0,"onStageNow":1,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerAway":0,"peerWaits":1,"peers":0,"personOnStage":1,"pipCardReady":1,"pipFallback":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbDrop":1,"rbFmt":1,"rbLength":1,"rbNoun":0,"rbNow":0,"rbStop":1,"rbTitle":1,"rbToggle":1,"rcSealed":0,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recDefaultQuality":1,"recRoomWord":1,"recSrcGen":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatDark":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareFirewallWords":1,"shareOnlyStage":1,"shareSheetFocusId":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trLangOf":0,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"uiLang":1,"uiText":1,"uid":0,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewWord":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"endSongOnStepDown":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"whisperRescan":0,"camIdleT":0,"wakeLock":0,"stopBlurPipe":1,"withScrPipe":1,"mixAc":0,"keepAwake":1,"warnRecorderNewApp":1,"botVoiceTrack":0,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"carryVoiceTrack":0,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"mix":0,"toggleSing":1,"applyGrid":1,"startScreenShare":1,"qaStageSt":0,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"paintVq":1,"paintAirKind":1,"placeDockForWidth":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintBroadcastRole":1,"paintBroadcastChrome":1,"paintStatusNotice":1,"paintLiveBadge":1,"paintStatusSheet":1,"applyChrome":1,"showAppearCard":1,"paintAssistant":1,"paintControls":1,"setBotView":1,"paintRoomTrust":1,"showHeldScreen":1,"waitPaint":1,"closeMoreForWait":1,"paintWaitDoor":1,"pipReaim":1,"pipNote":1,"pipSource":1,"awayFull":1,"enterPip":1,"pipReturn":1,"paintChatGate":1,"paintStage":1,"layout":1,"updateMuteAllBtn":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateShareAllBtn":1,"paintStageMod":1,"paintStageBlurWhy":1,"explainHeldVideo":1,"paintShare":1,"fsRefreshIfOpen":1,"tickAdminClose":1,"updateReload":1,"clearAdminClose":1,"showClosedDialog":1,"fsFitPaint":1,"paintRaisedHands":1,"phoneLayout":1,"setTileLetter":1,"paintAwayMark":1,"paintTileChrome":1,"paintBlurWhy":1,"paintAvatarImg":1,"paintBroadcastIdent":1,"paintFit":1,"closeFsView":1,"openFsView":1,"ctInit":1,"ctAppInfo":1,"ctPaintAgendaBtn":1,"ctPresent":1,"ctAgendaOpen":1,"wakeMeet":1,"twButton":1,"closeTileWin":1,"capSourceOpen":1,"placeFit":1,"paintStatusAlert":1,"paintPeopleIfOpen":1,"atPwPrompt":1,"paintStatusLine":1,"paintBcQuiet":1,"paintChipBottom":1,"paintInviteSlot":1,"paintAloneCard":1,"paintRoster":1,"releaseHeld":1,"paintWaitingSelf":1,"refreshAvatarSurfaces":1,"turnPaint":1,"wireFsResize":1,"paintTileOnGrid":1,"makeTile":1,"reassertVisLift":1,"renderHandq":1,"paintProgressSteps":1,"paintJoinVeil":1,"renderFiles":1,"showPwModal":1,"paintBroadcastJoinNote":1,"capPaint":1,"showLoadRefusal":1,"showForkPick":1,"showRelayBusy":1,"applyAdminUi":1,"paintStatusWhy":1,"frozenTileSkip":1,"massBannerTick":1,"islandNoteTick":1,"paintStageVoteTargets":1,"paintBroadcastSeats":1,"showWhoIfOpen":1,"placeHandq":1,"applyRoomHelp":1,"paintStagePlate":1,"replaceAddress":1,"paintShareUrl":1,"paintStreamLink":1,"showShareLink":1,"renderLobbyList":1,"placeDeskName":1,"placeClearLine":1,"paintRoomTitle":1,"tileNote":1,"paintSoloApp":1,"setAppFavicon":1,"showAppMissing":1,"hideAppMissing":1,"paintTabTitle":1,"showAppPane":1,"setAppGif":1,"appRuntimeBoot":1,"paintAppRoomBody":1,"refreshAudioBtn":1,"paintHelpTip":1,"openShareLiveModal":1,"showInviteModal":1,"applyHeaderChoice":1,"appCopyPaint":1,"paintAppGifFromLane":1,"applyRoomAudio":1,"paintCallOn":1,"paintCallBanner":1,"bootMeetSession":1,"showLobby":1,"chatTrace":1,"paintChatBadge":1,"renderTranscript":1,"renderChat":1,"countClosedChat":1,"paintChatCount":1,"showCaption":1,"paintTxMark":1,"hideJoinPwModal":1,"paintChatNew":1,"paintQaBand":1,"renderQa":1,"placeQaBand":1,"sgaAppOwner":1,"paintHand":1,"paintRb":1,"showRecReplay":1,"paintRbNow":1,"paintMyAvatarPreview":1,"capLangAsk":1,"emitLiveTranscript":1,"paintCcLocal":1,"paintTranscriptControls":1,"paintCallState":1,"paintAudienceReacts":1,"armMeetDialogs":1,"wireMediaSession":1,"blurNote":1,"openBlurWhy":1,"showBlurNoteUnlessDialog":1,"inviteLinkForModal":1,"hideDialogs":1,"stopLobbyPreview":1,"showLeftDialog":1,"foldBarForApp":1,"clearAppView":1,"appRuntimeClient":1,"updateAppButtons":1,"paintAppWho":1,"appStageAskClose":1,"appStageAsk":1,"loadScriptOnce":1,"paintBotEyes":1,"newCanvas":1,"paintBotView":1,"bridgeAgentToPage":1,"dbgMeterShow":1,"viewTestHooks":1,"hostBotCard":1,"backGuardDrop":1,"fsFollowTalk":1,"whoRepaint":1,"lgNote":1,"xvShowsVideo":1,"paintFaceReact":1,"ctAgendaTickPaint":1,"ctFaces":1},"lib":{"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

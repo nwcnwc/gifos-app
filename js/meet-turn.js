@@ -381,28 +381,40 @@
     { scale: 1, fps: 30, need: 8 }, { scale: 2, fps: 30, need: 4 }, { scale: 4, fps: 30, need: 2 },
     { scale: 4, fps: 15, need: 1.5 }, { scale: 4, fps: 8, need: 1 },
   ];   // need: the video bits a step needs, in units of TURN_VIDEO_MIN_BYTES a tick
-  // throttlePlan(capBps, tickMs) → { step, maxBitrate, scale, fps } or { step: -1 } (paused): the step a link with that
-  // send capacity takes. tickMs: the law's tick (500).
-  function throttlePlan(capBps, tickMs) {
-    const K = meshConsts().consts, perS = 1000 / (tickMs || 500);
+  // A SCREEN IS NOT A FACE (RCWEAK 2026-12-09). A picture of a screen (a share, the Remote Control picture, a forward of a
+  // staged share) keeps its pixels and gives frames: text scaled down is unreadable, and a page that changes a few times a
+  // second loses nothing at 2 fps. It also reads at a fraction of a face's floor, so its steps go on below the face's last,
+  // down to one frame a second at an eighth of TURN_VIDEO_MIN_BYTES (about 25 kbit), and it pauses only where even that does
+  // not fit beside the voices and data. Measured 12-09 (Remote Control, a phone on a weak mobile link: 300 kbit each way,
+  // 200 ms, 2% loss, through a vouched TURN link): the face ladder paused the home's screen at once (its estimate, about
+  // 120 kbit with a 64 kbit voice, never carried the 200 kbit floor) and the phone got no picture at all.
+  const SCREEN_STEPS = [
+    { scale: 1, fps: 15, need: 8 }, { scale: 1, fps: 15, need: 4 }, { scale: 1, fps: 10, need: 2 }, { scale: 1, fps: 5, need: 1 },
+    { scale: 1, fps: 3, need: 0.5 }, { scale: 1, fps: 2, need: 0.25 }, { scale: 1, fps: 1, need: 0.125 },
+  ];
+  const stepsFor = (screen) => (screen ? SCREEN_STEPS : THROTTLE_STEPS);
+  // throttlePlan(capBps, tickMs, screen) → { step, maxBitrate, scale, fps } or { step: -1 } (paused): the step a link with
+  // that send capacity takes. tickMs: the law's tick (500). screen: the link's video is a picture of a screen (SCREEN_STEPS).
+  function throttlePlan(capBps, tickMs, screen) {
+    const K = meshConsts().consts, perS = 1000 / (tickMs || 500), S = stepsFor(screen);
     const base = K.TURN_BASE_BYTES * perS * 8, full = K.TURN_VIDEO_BYTES * perS * 8, min = K.TURN_VIDEO_MIN_BYTES * perS * 8;
     let v = Math.min(full, (+capBps || 0) - base);
-    if (!(v >= min)) return { step: -1 };
-    for (let i = 0; i < THROTTLE_STEPS.length; i++) {
-      const st = THROTTLE_STEPS[i];
-      if (v >= st.need * min || i === THROTTLE_STEPS.length - 1) return { step: i, maxBitrate: Math.round(v), scale: st.scale, fps: st.fps };
+    if (!(v >= S[S.length - 1].need * min)) return { step: -1 };
+    for (let i = 0; i < S.length; i++) {
+      const st = S[i];
+      if (v >= st.need * min || i === S.length - 1) return { step: i, maxBitrate: Math.round(v), scale: st.scale, fps: st.fps };
     }
     return { step: -1 };
   }
 
-  // stepOf(i, capBps, tickMs) → the step i's settings: its picture and frame rate, and a bitrate cap of the video budget
-  // the capacity leaves (never below the step's own need, never above TURN_VIDEO_BYTES).
-  function stepOf(i, capBps, tickMs) {
-    const K = meshConsts().consts, perS = 1000 / (tickMs || 500);
+  // stepOf(i, capBps, tickMs, screen) → the step i's settings: its picture and frame rate, and a bitrate cap of the video
+  // budget the capacity leaves (never below the step's own need, never above TURN_VIDEO_BYTES).
+  function stepOf(i, capBps, tickMs, screen) {
+    const K = meshConsts().consts, perS = 1000 / (tickMs || 500), S = stepsFor(screen);
     const base = K.TURN_BASE_BYTES * perS * 8, full = K.TURN_VIDEO_BYTES * perS * 8, min = K.TURN_VIDEO_MIN_BYTES * perS * 8;
-    const st = THROTTLE_STEPS[Math.max(0, Math.min(THROTTLE_STEPS.length - 1, i))];
+    const st = S[Math.max(0, Math.min(S.length - 1, i))];
     const v = Math.min(full, Math.max(st.need * min, (+capBps || 0) - base));
-    return { step: i, maxBitrate: Math.round(i === 0 ? full : Math.min(v, THROTTLE_STEPS[Math.max(0, i - 1)].need * min)), scale: st.scale, fps: st.fps };
+    return { step: i, maxBitrate: Math.round(i === 0 ? full : Math.min(v, S[Math.max(0, i - 1)].need * min)), scale: st.scale, fps: st.fps };
   }
   // throttleNext(st, look, now, tickMs): one look of a vouched link end. st = { step, busy, okSince, bad, rttBase,
   // pausedAt } (kept by the caller); look = { bps, loss, rtt, limited, cap } (loss: the far end's fraction lost, 0..1;
@@ -437,7 +449,7 @@
   // loss a calm link has) carries the voices at full rate, the data, and video step i's own need
   function roomFor(i, look, tickMs) {
     const K = meshConsts().consts, min = K.TURN_VIDEO_MIN_BYTES * (1000 / (tickMs || 500)) * 8;
-    return (+look.bps || 0) * (1 - THROTTLE_LOSS) - voiceWire(look) >= THROTTLE_STEPS[i].need * min;
+    return (+look.bps || 0) * (1 - THROTTLE_LOSS) - voiceWire(look) >= stepsFor(look.screen)[i].need * min;
   }
   const PROBE_BACKOFF_MAX = 3;   // a failed probe doubles the next wait, up to 2^3 x TURN_THROTTLE_UP_MS
   const VOICE_BAD = 2;   // lossy reports among the last 3 fresh ones before the voices step down (a path event's own are left out)
@@ -462,13 +474,23 @@
   // estimate sits at what is sent; measured 11-14: a climb gated on the estimate alone took 23 s to start). A step tried
   // on probation goes back at the FIRST congested look, and the next try waits twice as long (measured 11-14: a pause
   // left into an 80 kbit cap, a climb to step 0 with no video sent and no reports read as calm: both ends deaf).
+  // screen: the link's video is a picture of a screen (SCREEN_STEPS). When that changes, the step moves to the other
+  // ladder's step of the same need or less; a link paused under the face ladder tries the screen's lowest step at once (on
+  // probation, as any try): a screen that fits where the face did not is a new try, not the face's wait.
   function throttleNext(st, look, now, tickMs) {
-    const last = THROTTLE_STEPS.length - 1, video = look.video !== false;
+    const S = stepsFor(look.screen), last = S.length - 1, video = look.video !== false;
+    if (!!st.screen !== !!look.screen) {
+      const O = stepsFor(st.screen), need = O[Math.max(0, Math.min(O.length - 1, st.step | 0))].need;
+      let i = 0; while (i < last && S[i].need > need) i++;
+      st.step = i; st.probation = null; st.bad = 0;
+      if (st.busy && look.screen) { st.busy = false; st.step = last; st.okSince = now; st.probation = { from: -1, at: now, clean: 0 }; }
+      st.screen = !!look.screen;
+    }
     const rtt = +look.rtt > 0 ? +look.rtt : 0;
     if (rtt && (!st.rttBase || rtt < st.rttBase)) st.rttBase = rtt;
     if (!st.voice) st.voice = 'full';
     const K = meshConsts().consts, base = K.TURN_BASE_BYTES * (1000 / (tickMs || 500)) * 8, nonVideo = Math.max(base, voiceWire(look));
-    const plan = throttlePlan((+look.bps || 0) - nonVideo + base, tickMs);   // the step the estimate carries beside the voices and data
+    const plan = throttlePlan((+look.bps || 0) - nonVideo + base, tickMs, look.screen);   // the step the estimate carries beside the voices and data
     const capHeld = +look.cap > 0 && (+look.bps || 0) - nonVideo >= +look.cap;   // the estimate leaves video its whole cap
     const held = video && !!look.limited && !capHeld;   // the path, not the step's own cap, holds my video back
     const short = held && (plan.step < 0 || plan.step > st.step);   // the path gives less than this step needs
@@ -476,7 +498,7 @@
     // sender's keep-alive frames) gets no prompt report, and read as lost reports it held a calm link down (t3/t4 11-14:
     // 'stale' every look while the estimate climbed 0.9 -> 5.9 Mbit)
     const minBps = K.TURN_VIDEO_MIN_BYTES * (1000 / (tickMs || 500)) * 8;
-    const lossy = (+look.loss || 0) >= THROTTLE_LOSS || (!!look.stale && (+look.vRate || 0) >= THROTTLE_STEPS[last].need * minBps / 2);
+    const lossy = (+look.loss || 0) >= THROTTLE_LOSS || (!!look.stale && (+look.vRate || 0) >= S[last].need * minBps / 2);
     const congested = lossy || short;
     const wait = (n) => THROTTLE_UP_MS * Math.pow(2, Math.min(PROBE_BACKOFF_MAX, n || 0));
     if (video) videoLook();
@@ -956,13 +978,13 @@
       const x = m || {};
       if (!L.ts) L.ts = { step: 0, busy: false };
       const was = L.ts.busy ? -1 : L.ts.step, vWas = L.ts.voice || 'full';
-      throttleNext(L.ts, { bps, loss, rtt, limited: !!limited, cap: L.thr && L.thr.step >= 0 ? L.thr.maxBitrate : 0, stale: !!x.stale, voiceFull: +x.voiceFull || 0, voiceN: x.voiceN | 0, data: +x.data || 0, video: !!L.video, flow: !!x.flow, clean: !!x.clean, vRate: +x.vRate || 0, settling: now - Math.max(L.upAt || 0, L.pathAt || 0) < THROTTLE_UP_MS, fresh: x.fresh == null ? undefined : !!x.fresh }, now, tick);
+      throttleNext(L.ts, { bps, loss, rtt, limited: !!limited, cap: L.thr && L.thr.step >= 0 ? L.thr.maxBitrate : 0, stale: !!x.stale, voiceFull: +x.voiceFull || 0, voiceN: x.voiceN | 0, data: +x.data || 0, video: !!L.video, screen: !!x.screen, flow: !!x.flow, clean: !!x.clean, vRate: +x.vRate || 0, settling: now - Math.max(L.upAt || 0, L.pathAt || 0) < THROTTLE_UP_MS, fresh: x.fresh == null ? undefined : !!x.fresh }, now, tick);
       if ((+loss || 0) >= THROTTLE_LOSS || x.stale) log('turn-lossy ' + short(L.far) + ' loss=' + Math.round((+loss || 0) * 100) + '%' + (x.lossKind ? '(' + x.lossKind + ')' : '') + (x.stale ? ' stale ' + Math.round((+x.vRate || 0) / 1000) + 'k' : '') + ' flow=' + (x.flow ? 1 : 0) + ' cap=' + Math.round((bps || 0) / 1000) + 'k voices=' + (x.voiceN | 0) + ' data=' + Math.round((+x.data || 0) / 1000) + 'k');   // what made a look congested (TURN.13)
       if (L.ts.voice !== 'low') L.voiceLow = 0; else if (vWas !== 'low' || !L.voiceLow) L.voiceLow = voiceLow(x.voiceN, tick);   // latched: the step is set once per step down
       if (L.ts.voice !== vWas) { log('turn-voice ' + short(L.far) + ' ' + (L.voiceLow ? 'low ' + Math.round(L.voiceLow / 1000) + 'k' : 'full') + ' cap=' + Math.round((bps || 0) / 1000) + 'k'); io.changed(L.far); }
       if (!L.video) return;
       const st = L.ts.busy ? -1 : L.ts.step;
-      if (st !== was || !L.thr) setThrottle(L, st < 0 ? { step: -1 } : stepOf(st, bps, tick));
+      if (st !== was || !L.thr || L.thrScreen !== !!x.screen) { L.thrScreen = !!x.screen; setThrottle(L, st < 0 ? { step: -1 } : stepOf(st, bps, tick, x.screen)); }
     }
     // The pc must ride a server of its CURRENT settings: after a pool move (free -> paid, or back) the move is one ICE
     // restart, and a restart lost to glare left the media on the old pool's allocation (measured 2026-11-12: a vouched
@@ -1074,14 +1096,14 @@
     }
     function setThrottle(L, next) {
       const busy = !!(next && next.step < 0);
-      const changed = !L.thr || !next || L.thr.step !== next.step;
+      const changed = !L.thr || !next || L.thr.step !== next.step || L.thr.fps !== next.fps || L.thr.scale !== next.scale;
       L.thr = next;
       if (busy !== L.busy) {
         L.busy = busy; if (busy) L.pausedAt = io.now();
         log('turn-busy ' + short(L.far) + ' ' + (busy ? 'on' : 'off') + ' cap=' + Math.round((L.cap || 0) / 1000) + 'k');
         tvSend(L.far, { k: 'tv', q: 'b', l: L.l, b: busy ? 1 : 0 });
       }
-      if (changed) { log('turn-step ' + short(L.far) + ' ' + (next ? next.step : 'none') + ' cap=' + Math.round((L.cap || 0) / 1000) + 'k'); io.changed(L.far); }
+      if (changed) { log('turn-step ' + short(L.far) + ' ' + (next ? next.step + (next.step >= 0 ? ' 1/' + next.scale + ' ' + next.fps + 'fps ' + Math.round(next.maxBitrate / 1000) + 'k' : '') : 'none') + (L.thrScreen ? ' screen' : '') + ' cap=' + Math.round((L.cap || 0) / 1000) + 'k'); io.changed(L.far); }
     }
     // TURN.9: the warm standby. The answer names two servers at two providers, and the link pc is built on both
     // (turnPcConfig), so the browser holds an allocation at each and keeps a checked candidate pair through the second
@@ -2154,7 +2176,7 @@
   const api = {
     dtxSdp, rzPack, rzOpen, linkBudget,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
-    THROTTLE_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
+    THROTTLE_STEPS, SCREEN_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
     vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, poolUse, subsPresent, createLinks,
   };

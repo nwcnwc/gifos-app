@@ -120,9 +120,9 @@
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
     // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
     // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
-    // its sharer's Stage picture. No answer (no media plane): blurred.
+    // its own level (pic 'share'). No answer (no media plane): blurred.
     function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
+    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'share' } : {}; }
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
@@ -338,7 +338,7 @@
     function leaveNow() {
       setPanel(null);
       $('emb-dev-card').hidden = true;
-      try { M.closeCamChooser(); } catch (e) {}
+      try { camCtl.close(); } catch (e) {}
       try { C.embedLeave(); } catch (e) {}
       tell('viewer');
       paint();
@@ -379,7 +379,7 @@
       $('emb-dev-card').hidden = true;
       if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') micCtl.click(); else names.camBtn.onclick();
+      if (kind === 'mic') micCtl.click(); else camCtl.tap();
       paint();
     }
     function micTap() {
@@ -392,7 +392,7 @@
       if (!joined()) return;
       var off = !!C.myStatus.camOff;
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
-      names.camBtn.onclick();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
+      camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
     // A popup stays inside the visible frame: the shared placement rule (js/core/view/view.js placeDockPopover): above the
     // control when it fits, else below, else the larger side with its height capped (it scrolls inside); sideways centred
@@ -416,8 +416,9 @@
       el.dataset.side = side;
       return side;
     }
-    // the media plane opens its camera choice beside the view's camera button; this player puts it by its own
-    fn('placeDockPopover', function (el, anchor) { return placeNear(el, $('emb-cam')); });
+    // the meeting's camera choice (viewKit.camControls; this player has no Camera button of the meeting's: its own
+    // controls call tap), placed by this player's own camera button
+    var camCtl = K.camControls(C, null, { place: function (el) { return placeNear(el, $('emb-cam')); } });
     addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
 
     // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
@@ -1286,7 +1287,7 @@
     $('emb-people-close').onclick = function () { setPanel(null, true); };
     $('emb-dev-later').onclick = function () { $('emb-dev-card').hidden = true; paint(); };
     $('emb-dev-card').onsubmit = function (e) { e.preventDefault(); devConfirmed(); };
-    K.camChooser(M, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
+    K.camChooser(camCtl, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
     document.addEventListener('pointerdown', function (e) {
       if (!panel) return;
       var t = e.target, p = PANELS[panel];
