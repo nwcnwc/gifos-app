@@ -1476,10 +1476,8 @@
     // CAPTIONS: a Node seat is a bot, and a bot's voice is written from the words it says (the Core's writeBotSpoken,
     // fed by say() and by audio.out's words), never by its own speech-to-text, so this plane runs no caption engine: no
     // phone model, no Whisper, no speech recognizer. It does not write down voices nobody captions (no ears here), and
-    // its agent gets no line for such a voice. The room's lines reach it like chat.
-    def('ccEngine', () => 'none');
-    def('phoneCaptions', () => false);
-    def('whisperSupported', () => false);
+    // its agent gets no line for such a voice. The room's lines reach it like chat. It reports no 'caps', so the Core's
+    // ccEngine() answers 'none' here.
     def('speechRunning', () => false);
     def('wspModel', () => '');
     M.wspQ = { items: [], sent: 0, dropped: 0 };   // no Whisper queue: nothing waits, nothing was sent or dropped
@@ -1732,7 +1730,7 @@
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'ccEngine', 'phoneCaptions', 'whisperSupported', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camChooserOpen', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camChooserOpen', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };
