@@ -26,6 +26,9 @@
       if (!reg) return;
       var apply = function () { if (reg.waiting) reg.waiting.postMessage({ type: 'gifos-apply-update' }); };
       apply();                                      // a worker already waiting from a prior visit
+      // what this page already loaded goes into the worker's keeping from the browser's cache (sw.js keepLoaded: no download), so
+      // the next visit opens from the device even though the install itself fetched nothing on a meeting page
+      try { sw.ready.then(function (r) { var w = r && r.active; if (!w) return; var u = [location.href]; try { performance.getEntriesByType('resource').forEach(function (x) { u.push(x.name); }); } catch (e) {} w.postMessage({ type: 'gifos-keep-loaded', urls: u }); }).catch(function () {}); } catch (e) {}
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing;
         if (!nw) return;
