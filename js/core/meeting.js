@@ -8548,7 +8548,11 @@
     // VIDEO GIVES WAY, the extra camera first: my camera rides a pipe only while the link's estimate has room for a second
     // picture (meet-turn camRoom); otherwise it is parked and the composite (which still shows me) carries the link's video
     // alone: two encoders at the browser's floor under a paid server's cap cost the voice (capstep: A1 deaf to B1).
-    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && turnLinks.camRoom(pid) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
+    // A SCREEN ON MY CAMERA ROUTE (mainVideoChoice().screen with src 'own-cam': the Remote Control picture) is not the extra
+    // picture: it is the one the far end needs, and the composite shows it only as a cell too small to read (RCWEAK 12-09: on
+    // a weak phone link the session's screen was parked and the phone got a 112x112 composite falling to 28x28). It rides a
+    // vouched pipe whenever the link carries video; TURN.13's screen steps bound it with the composite on the same pc (adapt).
+    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && (turnLinks.camRoom(pid) || ((() => { try { const c = mainVideoChoice(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })() && turnLinks.video(pid))) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
     // ---- THE MEDIA PLAN (media port v1) --------------------------------------------------------------------------
     // What my media links carry is decided here, in the core, as plain data, and the media plane carries it out
     // (refreshOutbound reconciles it). No track, stream or element is in a plan, so a host with its own media machinery
@@ -8687,10 +8691,15 @@
       const rowShare = shareOnlyStage('me');
       const scr = screenStream && screenStream.getVideoTracks()[0];
       // text: under share-blur the share's text stays clear (js/core/media/textclear.js), unless a host's order blurs me.
-      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false };
+      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false, screen: true };
       const cam = localStream && localStream.getVideoTracks()[0];
       const camOn = !!(cam && cam.readyState === 'live' && cam.enabled && !myStatus.camOff) && (!STAGE_CAM_ONLY || onStageNow());   // the app surface: a camera only on the Stage
-      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare };
+      // screen: A PICTURE OF A SCREEN ON THE CAMERA ROUTE, a capture handed in as this seat's camera (the Remote Control
+      // picture, js/remotectl/home.js, says so at its source: contentHint 'text'). A screen, not a face (RCWEAK 12-09): the
+      // plane gives it the screen's lane (adapt: its own size, its pixels kept, the screen budget) and a TURN link that
+      // carries it the screen's steps (js/meet-turn.js SCREEN_STEPS: fewer frames, never paused while it fits).
+      const screen = camOn && (cam.contentHint === 'text' || cam.contentHint === 'detail');
+      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare, screen: screen };
     }
     // WHAT MY STAGE FEED SHOWS: { src: 'main' } (the main picture: on the Stage the two are one), or, for a share from the
     // Row (the screen holds a Stage seat while the camera stays on the Row), the screen: 'own-screen' with the share's
@@ -9469,7 +9478,11 @@
         },
         keep: (pid) => { const s = meshSeat(); if (!s || !s.keepAdd || !s.keepPeers) return; const ks = s.keepPeers(); if (ks.has(pid) || ks.size < K.KEEP_MAX) s.keepAdd(pid, K.TURN_DIAL); },
         drop: (pid, why) => {
-          const p = peers.get(pid); if (!p) return; if (!linkTo(pid)) pcBye(pid, 'turn-' + why); else if (p.pc) rebuildPc(p, 'turn-' + why);
+          const p = peers.get(pid); if (!p) return;
+          // The TURN layer closes this pc on its own (a walk, a heal, a lost or replaced path): the seat did not ask for it, so its
+          // Link is told first (page-closed: an orderly close at my end). pcBye alone marks the close as the seat's own, and the
+          // seat kept a Link open on a dead channel: a walker's knock to the door it walked to rode it and was lost (SUB.10.4).
+          if (!linkTo(pid)) { try { if (meshNode && meshNode.transport) meshNode.transport(pid, 'page-closed'); } catch (e) {} pcBye(pid, 'turn-' + why); } else if (p.pc) rebuildPc(p, 'turn-' + why);
         },
         // TURN.11: the subscribers present in the MEETING (another room's subscriber counts while its statement is fresh)
         subs: () => __G.meetTurn.subsPresent(turnSubs, Date.now(), meshKnows, turnSubFreshMs(), myId),
@@ -9679,7 +9692,10 @@
           const stale = flow && vRrSeen && !vFresh;
           const data = dAvg;
           const vcWas = turnLinks.voiceCap(pid);
-          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh });
+          // screen: the link carries a picture of a screen (TURN.13 SCREEN_STEPS): my main picture is one (mainVideoChoice), my share
+          // rides my Stage senders (a share from the Row), or this pc forwards a staged share
+          let screen = false; try { screen = !!mainVideoChoice().screen || !!(myStatus.scr && screenStream) || (stageIds().some(sharingScreen) && p.pc.getSenders().some((sd) => stageSenders.has(sd))); } catch (e) {}
+          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh, screen });
           if (turnLinks.voiceCap(pid) !== vcWas || turnLinks.voiceCap(pid) > 0) turnVoice(p);   // (while starved, every look: a sender added since takes the step too)
           if (JSON.stringify(turnLinks.videoStep(pid)) + turnLinks.busy(pid) + turnLinks.camRoom(pid) !== before) { try { (0, /*()*/__M.refreshOutbound)(); } catch (e) { try { (0, /*()*/__M.adapt)(); } catch (e2) {} } turnApplyVideo(p); (0, /*()*/__V.turnPaint)(); }   // refreshOutbound: a pipe peer's camera follows the step (camPeer), then adapt
         }, () => {});
@@ -17710,6 +17726,9 @@
         // An entry ask names the knocker (FIND: nc, WHOHOME: from); the
         // channel it came in on is the way back to that knocker (fwdCrumb).
         if (m.m && (m.m.t === 'FIND' || m.m.t === 'WHOHOME')) noteCrumb(m.m.t === 'FIND' ? m.m.nc : m.m.from, p.id);
+        // SUB.10.4: a knock from the far end of my TURN link, on its own channel: it is a joiner of my door now (it walked), so the
+        // link ends here before my seat answers (an answer to a link's far end is a bridge's frame, held: the walker founded anew)
+        if (m.m && (m.m.f || m.m).t === 'WHOHOME' && dc && dc.__authBy === p.id && turnLinks && turnLinks.knocked) { try { turnLinks.knocked(p.id); } catch (e) {} }
         if (meshNode && m.m) { const direct = !!dc && dc.__authBy === p.id; if (direct && meshNode.heard) meshNode.heard(p.id); meshNode.recvCtl(m.m, p.id, direct); }   // LAW M.1: a mesh, pipe or door frame on this peer's own channel (direct); a relay or sponsor copy is not
       } else if (m.k === 'fmesh') {
         // Sponsor-forwarded mesh control (mirrors fsig): mine ⇒ hand to the
@@ -24429,6 +24448,11 @@
       // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
       turnTick() {
         if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
+        // REMOTE CONTROL: nothing leaves this surface before a seat is proven (rcSurface's media rule), so no link of it needs a
+        // vouch yet: a pairing room never spends the plan's meeting place. Measured 12-09 (RCWEAK): the pairing room took the
+        // place ('held'), the session room right after it was refused ('full', never asked again: no question on this
+        // surface), its link stayed on the free pool and the phone got no picture at all.
+        if (rcSurfaceOn && !rcProvenSeat) return;
         const m = LIC.inNow(); if (m && m.held && !m.once) return;
         const u = LIC.pool(); if (!u) return;
         if (!(u.myShort > 0 || (amAdmin && av && u.short > 0))) return;
@@ -27676,6 +27700,7 @@
       chatForTest: () => Array.from(chat.values()).map((m) => String(m.text || "")),
       stageAudioForTest: async () => { let b = 0; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || !v.stream) continue; const tr = v.stream.getAudioTracks(); const p = peers.get(v.via); if (!p || !p.pc) continue; for (const t of tr) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") b += x.packetsReceived || 0; }); } } return b; },
       turnState: () => turnDebug(), turnPathsForTest: () => turnPaths(),   // TURN links (js/meet-turn.js): state, and each pair's path and bytes
+      turnDropWalkXForTest: (on) => { if (!DEBUG_ON || !turnLinks || !turnLinks.dropWalkXForTest) return null; return turnLinks.dropWalkXForTest(on); },   // SUB.10.4: the walker's 'x' is lost on the way
       turnDirectNoteForTest: (pid) => { if (!DEBUG_ON || !pid) return null; turnDirect.set(String(pid), Date.now()); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} return true; },   // DEBUG=on only: a direct note this page never proved (a stale one), and its own network's word, so its pairs are tried first
       // DEBUG=on only (LEAVEGAP lever, L4.3.7): plants the STATE, not the path: a stamp of my row's head cell 40 ticks old made by
       // another seat than its holder (pipekill pk-n1 reached it by a take landing before the old holder's goodbye, then a row move;

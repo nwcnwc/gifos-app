@@ -1094,6 +1094,7 @@
     function open(anchor, thenPick) {
       var el = box();
       if (!el) return;
+      follow();
       var tray = document.getElementById('reacttray');
       if (tray && !tray.hidden) {
         tray.hidden = true;
@@ -1130,10 +1131,17 @@
       if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
     }
     if (btn) btn.onclick = tap;
-    C.onChanged('cam', function () { if (isOpen()) close(); });
-    // The cameras are named only once one was allowed: the plane reads the list again and says so if it changed while
-    // the pop-up is open.
-    C.onChanged('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
+    // The pop-up follows the core while it is open: a camera change shuts it ('cam'), and the plane's new camera list
+    // refills it ('media.cam': the cameras are named only once one was allowed). Subscribed at the first open, never at
+    // build: a view part builds its controls at the first step, before the core's top level has run (audio.js, embed.js),
+    // and the core's notify mechanism is not there yet.
+    var followed = false;
+    function follow() {
+      if (followed) return;
+      followed = true;
+      C.onChanged('cam', function () { if (isOpen()) close(); });
+      C.onChanged('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
+    }
     camCtl = { tap: tap, open: open, close: close, dismiss: dismiss, isOpen: isOpen, pick: pick,
       then: function () { return then; }, anchor: function () { return anchorEl; } };
     return camCtl;
