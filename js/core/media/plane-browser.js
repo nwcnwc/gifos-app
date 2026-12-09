@@ -1238,6 +1238,10 @@
         if (tune.kbps && q.kbps > +tune.kbps) q = Object.assign({}, q, { kbps: +tune.kbps });
       }
       const track = __C.localStream && __C.localStream.getVideoTracks()[0];
+      // A SCREEN ON THE CAMERA ROUTE (the Remote Control picture: the core's mainVideoChoice says screen) is no camera: its
+      // size is the captured screen's own (a camera rung asked of a capture only shrinks its text), and its senders take
+      // the screen's lane below.
+      const camScreen = (() => { try { const c = (0, /*()*/__C.mainVideoChoice)(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })();
       // SKIP-IF-UNCHANGED, and this one is not a micro-optimisation: re-applying
       // constraints can make the browser RECONFIGURE THE CAPTURE PIPELINE —
       // sensor mode, ISP scaler, buffer pool — and the sender-side maxBitrate
@@ -1274,7 +1278,7 @@
       // A rejected applyConstraints used to clear trackQ.t, so the next
       // adapt() asked again. Back off 30s. A rung change retries at once.
       // OverconstrainedError drops the frameRate cap and tries once more.
-      if (track && constraintDue(trackQ, track, ckey, Date.now())) {
+      if (track && !camScreen && constraintDue(trackQ, track, ckey, Date.now())) {
         trackQ.t = track;
         trackQ.k = ckey;
         trackQ.failK = ckey;
@@ -1328,7 +1332,7 @@
       // MY CAMERA'S rung. That is the whole bug: a 1080p desktop handed a
       // 3-person room's 450k face budget is scaled to mush by the encoder
       // before it ever leaves. Screens get the screen lane.
-      const myScreen = !!(__C.myStatus.scr && __C.screenStream && __C.screenStream.getVideoTracks()[0]);
+      const myScreen = !!(__C.myStatus.scr && __C.screenStream && __C.screenStream.getVideoTracks()[0]) || camScreen;
       const screenBudget = Math.round((0, /*()*/__C.screenCeilingKbps)() * __C.powDials.stageKbps) * 1000;
       // And the same question one hop out: is the thing this node is FORWARDING
       // on the Stage a screen? Gossip already says so on every heartbeat (`scr`),

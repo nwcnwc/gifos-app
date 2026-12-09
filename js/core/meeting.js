@@ -8626,10 +8626,15 @@
       const rowShare = shareOnlyStage('me');
       const scr = screenStream && screenStream.getVideoTracks()[0];
       // text: under share-blur the share's text stays clear (js/core/media/textclear.js), unless a host's order blurs me.
-      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false };
+      if (!rowShare && scr && scr.readyState === 'live' && mayShareScreen('me')) return { src: 'own-screen', blur: blurLevelFor('me'), text: !modBlurOn('me'), rowShare: false, screen: true };
       const cam = localStream && localStream.getVideoTracks()[0];
       const camOn = !!(cam && cam.readyState === 'live' && cam.enabled && !myStatus.camOff) && (!STAGE_CAM_ONLY || onStageNow());   // the app surface: a camera only on the Stage
-      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare };
+      // screen: A PICTURE OF A SCREEN ON THE CAMERA ROUTE, a capture handed in as this seat's camera (the Remote Control
+      // picture, js/remotectl/home.js, says so at its source: contentHint 'text'). A screen, not a face (RCWEAK 12-09): the
+      // plane gives it the screen's lane (adapt: its own size, its pixels kept, the screen budget) and a TURN link that
+      // carries it the screen's steps (js/meet-turn.js SCREEN_STEPS: fewer frames, never paused while it fits).
+      const screen = camOn && (cam.contentHint === 'text' || cam.contentHint === 'detail');
+      return { src: camOn ? 'own-cam' : 'card', blur: blurLevelFor('me', false, rowShare), rowShare: rowShare, screen: screen };
     }
     // WHAT MY STAGE FEED SHOWS: { src: 'main' } (the main picture: on the Stage the two are one), or, for a share from the
     // Row (the screen holds a Stage seat while the camera stays on the Row), the screen: 'own-screen' with the share's
@@ -9616,7 +9621,10 @@
           const stale = flow && vRrSeen && !vFresh;
           const data = dAvg;
           const vcWas = turnLinks.voiceCap(pid);
-          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh });
+          // screen: the link carries a picture of a screen (TURN.13 SCREEN_STEPS): my main picture is one (mainVideoChoice), my share
+          // rides my Stage senders (a share from the Row), or this pc forwards a staged share
+          let screen = false; try { screen = !!mainVideoChoice().screen || !!(myStatus.scr && screenStream) || (stageIds().some(sharingScreen) && p.pc.getSenders().some((sd) => stageSenders.has(sd))); } catch (e) {}
+          turnLinks.onCapacity(pid, bps, loss, rtt, limited, { stale, voiceFull, voiceN, data, flow, clean: flow && vClean, lossKind, vRate: flow ? (vBytes - lastV.b) * 8000 / dt : 0, fresh: anyFresh, screen });
           if (turnLinks.voiceCap(pid) !== vcWas || turnLinks.voiceCap(pid) > 0) turnVoice(p);   // (while starved, every look: a sender added since takes the step too)
           if (JSON.stringify(turnLinks.videoStep(pid)) + turnLinks.busy(pid) + turnLinks.camRoom(pid) !== before) { try { (0, /*()*/__M.refreshOutbound)(); } catch (e) { try { (0, /*()*/__M.adapt)(); } catch (e2) {} } turnApplyVideo(p); (0, /*()*/__V.turnPaint)(); }   // refreshOutbound: a pipe peer's camera follows the step (camPeer), then adapt
         }, () => {});
