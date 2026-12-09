@@ -570,6 +570,7 @@
       alarmAnswer: (v) => alarmAnswer(v),
       unsink: (el) => sinkDrop(el),
       shots: (on) => shotsPick(on),
+      layoutDone: () => layoutCounted(),
       faceReact: (emoji) => sendFaceReact(emoji),
       appCopyPainted: (done) => appCopyPainted(done),
       away: (hidden) => setAway(hidden),
@@ -2012,7 +2013,8 @@
     // is the only answer: refreshAllTiles opens the memo and closes it in a
     // finally, and outside a pass every call derives afresh as before.
     let passMemo = null;
-    const reactStats = { passes: 0, scheduled: 0, tiles: 0, layouts: 0, chipWrites: 0, lastCons: null }; // repaint counters (reactStatsForTest)
+    const reactStats = { passes: 0, scheduled: 0, tiles: 0, layouts: 0, chipWrites: 0, lastCons: null }, // repaint counters (reactStatsForTest)
+      layoutCounted = () => { reactStats.layouts++; };   // the view says it laid out (act.layoutDone): the core keeps its own counter
     const REACT_COALESCE_MS = __G.timings.REACT_COALESCE_MS; // gossip repaints coalesce into one pass per window (scheduleRoomReact)
     let reactPending = false;
     const memoPass = (k, f) => { if (!passMemo) return f(); if (!(k in passMemo)) passMemo[k] = f(); return passMemo[k]; };
