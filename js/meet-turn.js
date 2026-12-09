@@ -665,7 +665,7 @@
       log('turn-link new ' + short(far) + ' ' + l + (opener ? ' opener' : ' target'));
       return L;
     }
-    let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walker's 'x' b 3 never leaves, as when its relay socket moves door
+    let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walk's FIRST 'x' b 3 never leaves, as when its relay socket moves door (walkSay says it again)
     const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
@@ -1456,6 +1456,16 @@
     // and looks for nothing. A page that walked does not say GO again inside the longest wait (SUB.10.2, TURN.10).
     const WALK_AGAIN_MS = K.TURN_RETRY * K.TURN_RETRY_MAX_X * tick, WALKED_MS = K.RELAY_TTL * tick;
     let walkedAt = -Infinity;
+    // THE WALK'S WORD IS SAID AGAIN ('x' b 3): the far end must hear that my link ended before it can answer my knock as a joiner's
+    // (until then my frames to it are a bridge's). The first word rides the kept channel, but it can be lost in the moment my relay
+    // socket moves door; it goes out WALK_SAY more times, RESEND_MS apart (a word to a link the far end already closed is ignored).
+    const WALK_SAY = 3; let walkWord = null;
+    function walkSay(now) {
+      if (!walkWord) return;
+      if (walkWord.n >= WALK_SAY) { walkWord = null; return; }
+      if (now - walkWord.at < RESEND_MS * (walkWord.n + 1)) return;
+      walkWord.n++; for (const [far, l] of walkWord.to) { try { tvSend(far, { k: 'tv', q: 'x', l, b: 3 }); } catch (e) {} }
+    }
     function walkOff(L, why) { if (L.go != null) log('sub-walk off ' + L.l + ' ' + why); L.go = null; L.wk = null; }
     function walkWait(L, why) { if (L.wkWhy !== why) { L.wkWhy = why; log('sub-walk wait ' + L.l + ' ' + why); } }   // the reason my end does not say GO yet, once a change
     // SUB.10.1 (the sim's subNoStandby): no standby can stand for this pipe: my side's standby end would be my own seat (no other seat of my
@@ -1502,7 +1512,8 @@
       // seat of its door, subLost). Kept, a standby took the pipe over from the door I walked to once my pc to the pipe's
       // end closed ("my live end left") and the far side closed the pipe under the end still waiting to walk; and a pipe
       // kept by its end lived on inside the merged room, warming standbys there and failing with the next firewall.
-      for (const L of Array.from(links.values())) if (L.state !== 'closed' && io.sub() === pipeNo(L.l)) close(L, 'walked');
+      walkWord = { at: io.now(), n: 0, to: [] };
+      for (const L of Array.from(links.values())) if (L.state !== 'closed' && io.sub() === pipeNo(L.l)) { walkWord.to.push([L.far, L.l]); close(L, 'walked'); }
       return true;
     }
     // A live end whose pipe is lost, or (SUB.8, 'healed') whose standby is on a better path: its standby seat takes the
@@ -1812,6 +1823,7 @@
     }
     function step() {
       const now = io.now(), s0 = io.seat(), s1 = !!(s0 && s0.greeter);
+      walkSay(now);
       for (const L of Array.from(links.values())) {
         // SUB.10.4 / SUB.4.1 BOTH SIDES RETIRE A WALKED LINK: a link joins two doors, so one whose far end now sits in MY door (its
         // subroom walked in) is no pipe and no standby any more, whatever word reached me ('x' b 3 rides the walker's channel and can
@@ -1986,6 +1998,7 @@
       go() { return walkGo(); },
       walk(n, p) { return walkMay(n, p); },
       walked() { return io.now() - walkedAt <= WALKED_MS; },
+      knocked(pid) { const L = links.get(pid); if (L && L.state !== 'closed') close(L, 'samedoor', true); },   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
       dropWalkXForTest(on) { dropWalkX = !!on; return dropWalkX; },   // DEBUG only (meeting.js gates it)
       // TURN.5.3: the probe of a cut (0 no answer yet or none, 1 a path, 2 answered and no path)
       cut(pid) { return cutProbe(pid, io.now()); },

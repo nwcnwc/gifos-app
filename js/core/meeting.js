@@ -17443,6 +17443,9 @@
         // An entry ask names the knocker (FIND: nc, WHOHOME: from); the
         // channel it came in on is the way back to that knocker (fwdCrumb).
         if (m.m && (m.m.t === 'FIND' || m.m.t === 'WHOHOME')) noteCrumb(m.m.t === 'FIND' ? m.m.nc : m.m.from, p.id);
+        // SUB.10.4: a knock from the far end of my TURN link, on its own channel: it is a joiner of my door now (it walked), so the
+        // link ends here before my seat answers (an answer to a link's far end is a bridge's frame, held: the walker founded anew)
+        if (m.m && (m.m.f || m.m).t === 'WHOHOME' && dc && dc.__authBy === p.id && turnLinks && turnLinks.knocked) { try { turnLinks.knocked(p.id); } catch (e) {} }
         if (meshNode && m.m) { const direct = !!dc && dc.__authBy === p.id; if (direct && meshNode.heard) meshNode.heard(p.id); meshNode.recvCtl(m.m, p.id, direct); }   // LAW M.1: a mesh, pipe or door frame on this peer's own channel (direct); a relay or sponsor copy is not
       } else if (m.k === 'fmesh') {
         // Sponsor-forwarded mesh control (mirrors fsig): mine ⇒ hand to the
