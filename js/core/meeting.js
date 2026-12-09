@@ -8542,7 +8542,7 @@
     // picture: it is the one the far end needs, and the composite shows it only as a cell too small to read (RCWEAK 12-09: on
     // a weak phone link the session's screen was parked and the phone got a 112x112 composite falling to 28x28). It rides a
     // vouched pipe whenever the link carries video; TURN.13's screen steps bound it with the composite on the same pc (adapt).
-    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && (turnLinks.camRoom(pid) || (turnLinks.video(pid) && (() => { try { const c = mainVideoChoice(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })())) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
+    const camPeer = (pid) => seatGetsMedia(pid) && (isRowMate(pid) || (!!turnLinks && (turnLinks.camRoom(pid) || ((() => { try { const c = mainVideoChoice(); return c.src === 'own-cam' && !!c.screen; } catch (e) { return false; } })() && turnLinks.video(pid))) && (() => { try { return isPipePeer(pid); } catch (e) { return false; } })()));   // isPipePeer is defined further down
     // ---- THE MEDIA PLAN (media port v1) --------------------------------------------------------------------------
     // What my media links carry is decided here, in the core, as plain data, and the media plane carries it out
     // (refreshOutbound reconciles it). No track, stream or element is in a plan, so a host with its own media machinery
