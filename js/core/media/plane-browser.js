@@ -6432,7 +6432,10 @@
     const ctxStopped = (c) => !!(c && c.state !== 'running' && c.state !== 'closed');
     function earCtxStopped() {
       if (playHeld) return false;   // a watching seat that is not listening stops its context on purpose: no "sound held" then
-      const ears = (typeof wkEar !== 'undefined' && wkEar) || (stageEar && stageEar.fold);
+      // Only an ear that sounds THROUGH the context is held by a stopped one: the one WebKit ear, or a stage ear that plays the
+      // fold's WebAudio output. A stage ear that plays the fold's parts in elements (createFoldPlayer, `direct`; every engine
+      // once the one ear is retired) needs no running context, so a stopped one holds nothing back there.
+      const ears = (typeof wkEar !== 'undefined' && wkEar) || (stageEar && stageEar.fold && !(stageEar.el && stageEar.el.direct));
       return !!(ears && ctxStopped(__C.ac));
     }
     function watchCtx(c) {
@@ -6521,7 +6524,10 @@
         let pr = null; try { pr = a.play(); } catch (e) {}
         if (pr && pr.then) pr.then(() => { if (typeof audioUnblocked === 'function') audioUnblocked(a); }).catch((e) => audioBlocked(a, e));
       }
-      if (stageEar && stageEar.el && stageEar.el.srcObject && stageEar.el.paused && !blockedAudio.has(stageEar.el)) {
+      // A stage ear that plays the fold's parts (createFoldPlayer) is "playing" by its own flag while the platform may have paused
+      // the part elements under it (an audio interruption, another app taking the sound): any paused part counts as paused.
+      const partPaused = (e) => !!(e && e.direct && typeof e.kids === 'function' && e.kids().some((k) => k.p));
+      if (stageEar && stageEar.el && stageEar.el.srcObject && (stageEar.el.paused || partPaused(stageEar.el)) && !blockedAudio.has(stageEar.el)) {
         let pr = null; try { pr = stageEar.el.play(); } catch (e) {}
         if (pr && pr.then) pr.then(() => { if (typeof audioUnblocked === 'function') audioUnblocked(stageEar.el); }).catch((e) => audioBlocked(stageEar.el, e));
       }
