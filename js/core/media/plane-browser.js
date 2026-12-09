@@ -10226,66 +10226,13 @@
     // The test hooks that read this plane (window.__gifosVideo; the view adds its own first, viewTestHooks): same names.
     function mediaTestHooks(v) {
       const viewIds = v.stadIdsForTest;   // the view's half of the Stadium ids; the hold is this plane's
+      const faces = v.stageFacesForTest;   // the view's half (the faces it reads off the strip); what the strip shows and the cell size are this plane's
+      if (faces) v.stageFacesForTest = () => faces({ view: stageViewNow, cellPx: STAGE_FACE_PX });
       const coreShare = v.remoteShareForTest;   // the core's half (the sharers' status); the strip's fixture stream is this plane's
       if (coreShare) v.remoteShareForTest = (ids, stream) => { const was = qaStageSt; qaStageSt = ids.length ? stream || null : null; const ok = coreShare(ids, stream); if (!ok) qaStageSt = was; return ok; };
       if (viewIds) v.stadIdsForTest = () => Object.assign(viewIds(), { hold: (typeof avHold !== 'undefined' && avHold) ? avHold.ms : 0 });
       Object.assign(v, {
       gdForTest: (v) => { gdOverride = +v || 0; applyGrid(); (0, /*()*/__C.broadcastStatus)(); },
-      // The Stage strip's faces as this plane painted them (paintStageStrip): what the strip shows, each face's box and luma.
-      stageFacesForTest: () => {
-        const area = __C.model.media.sinks('strip')[0], host = area && area.querySelector('[data-row="sgs"]');   // the strip area the view declared
-        const out = { view: stageViewNow, stagers: (0, /*()*/__C.stageIds)().slice(), screenSid: null, faces: [] };
-        for (const id of out.stagers) if ((0, /*()*/__C.sharingScreen)(id)) { out.screenSid = out.screenSid ? 'many' : id; }
-        // Same 24x24 mean the overlay uses. A pack tile is the raw track, so it is not cropped.
-        const lumaOf = (v, cell) => {
-          try {
-            if (!v.videoWidth) return null;
-            const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
-            const x = cv.getContext('2d');
-            const k = v.videoWidth / (parseFloat(v.style.width) || STAGE_FACE_PX);
-            const sx = cell ? -(parseFloat(v.style.left) || 0) * k : 0, sy = cell ? -(parseFloat(v.style.top) || 0) * k : 0;
-            const sw = cell ? STAGE_FACE_PX * k : v.videoWidth, sh = cell ? STAGE_FACE_PX * k : v.videoHeight;
-            x.drawImage(v, sx, sy, sw, sh, 0, 0, 24, 24);
-            const d = x.getImageData(0, 0, 24, 24).data; let sum = 0;
-            for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
-            return +(sum / (d.length / 4) / 765).toFixed(4);
-          } catch (e) { return null; }
-        };
-        const pushFace = (id, v, cell, named, name, pack) => {
-          const face = { id, cell: !!cell, live: v.videoWidth > 0, w: v.videoWidth, h: v.videoHeight,
-            named: !!named, name: name || '',
-            bl: v.classList.contains('blur2') ? 2 : v.classList.contains('blur1') ? 1 : 0, luma: lumaOf(v, !!cell) };
-          if (pack) face.pack = true;
-          out.faces.push(face);
-        };
-        const box = host && host.querySelector('.stagefaces');
-        if (box) {
-          for (const w of box.children) {
-            const v = w.querySelector('video');
-            if (!v) continue;
-            // named=true: the box shows the name on dark, no picture (camera
-            // off, admin video-off, or a crop the current frame does not fit).
-            const nm = w.querySelector('.stagefacename');
-            pushFace(w.dataset.face, v, v.dataset.cell, nm && nm.style.display !== 'none', nm ? nm.textContent : '', false);
-          }
-        }
-        // The per-person pack draws each co-presenter as its own tile and
-        // removes the overlay, so the face is not painted twice. It is still
-        // on screen: read that tile.
-        if (host && host.dataset.pack === '1') {
-          const seen = new Set(out.faces.map((f) => f.id));
-          const feed = document.getElementById('feed');
-          if (feed) for (const el of feed.querySelectorAll('[data-stageview]')) {
-            const id = el.dataset.stageview;
-            if (!id || seen.has(id)) continue;
-            const v = el.querySelector('video');
-            if (!v) continue;
-            seen.add(id);
-            pushFace(id, v, false, false, '', true);
-          }
-        }
-        return out;
-      },
       // The Stage (Channel St) — inspect + drive it from the meeting CLI.
       stageInfo: () => ({
         stagers: (0, /*()*/__C.stageIds)().map((id) => ({ id: String(id).slice(0, 12), name: id === __C.model.me.myId() ? (0, /*()*/__C.myName)() : (__C.model.roster.rosterNames()[id] || null), me: id === __C.model.me.myId() })),
