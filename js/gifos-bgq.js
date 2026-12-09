@@ -34,19 +34,28 @@
   const st = { armed: false, inMeeting: null, soundAt: 0, inSince: 0, open: false, openWhy: '', measured: 0, waits: [] };
   let tick = null;
 
-  // THE RATE: the best goodput seen on this page's own transfers. A transfer smaller than RATE_MIN_BYTES says more about
-  // its round trip than about the link, and one answered from a cache (transferSize 0) says nothing.
-  const RATE_MIN_BYTES = 65536;
+  // THE RATE: this page's goodput over the network: every byte it has loaded over the wire (Resource Timing transferSize; one
+  // answered from a cache has 0) over the time any of them was arriving (the union of their responseStart..responseEnd). A
+  // single file's own time says nothing on a multiplexed connection (a stylesheet can arrive in one burst after waiting
+  // behind the bundle), and fewer than RATE_MIN_BYTES say more about the round trip than about the link.
+  const RATE_MIN_BYTES = 262144;
   function measure() {
-    let best = 0;
     try {
       const list = root.performance && root.performance.getEntriesByType ? root.performance.getEntriesByType('resource') : [];
+      const iv = []; let bytes = 0;
       for (const e of list) {
-        const b = e.transferSize || 0, ms = (e.responseEnd || 0) - (e.responseStart || 0);
-        if (b >= RATE_MIN_BYTES && ms > 0) best = Math.max(best, b / (ms / 1000));
+        const b = e.transferSize || 0;
+        if (b > 0 && e.responseEnd > e.responseStart && e.responseStart > 0) { bytes += b; iv.push([e.responseStart, e.responseEnd]); }
+      }
+      if (bytes >= RATE_MIN_BYTES && iv.length) {
+        iv.sort((x, y) => x[0] - y[0]);
+        let ms = 0, a0 = iv[0][0], a1 = iv[0][1];
+        for (const [x, y] of iv) { if (x > a1) { ms += a1 - a0; a0 = x; a1 = y; } else if (y > a1) a1 = y; }
+        ms += a1 - a0;
+        const bps = ms > 0 ? bytes / (ms / 1000) : 0;
+        if (bps && Math.round(bps) !== Math.round(st.measured)) { st.measured = bps; keep(bps); }
       }
     } catch (e) {}
-    if (best > st.measured) { st.measured = best; keep(best); }
     return st.measured;
   }
   // A measure is kept on the device for BGQ_RATE_KEEP_MS, so a return visit that loads everything from its own cache
