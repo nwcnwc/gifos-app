@@ -1199,7 +1199,6 @@
     }
     function stdOf(rk) { try { return C.mosStandby && typeof C.mosStandby.get === 'function' ? C.mosStandby.get(rk) : null; } catch (e) { return null; } }
     // The standby's packet count, so a dark swap can see that the other pipe moved. Same re-baseline as the browser.
-    function soundSlot(rk) { return rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || String(rk).indexOf('sdrow:') === 0; }
     function sampleStandby(rk, fb) {
       if (!(fb.dark || fb.wakeAt)) {
         if (fb.d0 !== -1 || fb.stdFdec !== -1) { fb.d0 = -1; fb.stdFdec = -1; fb.stdB = -1; }
@@ -1207,7 +1206,7 @@
       }
       // The room's sound (a row view, its sound from above, a row product) and a stage copy are judged on their voice: a
       // swap of a sound slot waits for the standby's sound packets, never only for its picture (make-before-break for the ear).
-      const s = pipeCount(stdOf(rk), rk.indexOf('stg:') === 0 || soundSlot(rk));
+      const s = pipeCount(stdOf(rk), rk.indexOf('stg:') === 0 || (typeof C.voiceSlot === 'function' && C.voiceSlot(rk)));
       if (s === -1 || !(s.d >= 0)) return;
       if (fb.d0 === -1 || s.d < fb.d0) { fb.d0 = s.d; fb.b0 = s.b; fb.stdAdvAt = 0; }
       if (fb.stdFdec >= 0 && s.d > fb.stdFdec) fb.stdAdvAt = Date.now();
@@ -1223,7 +1222,7 @@
       if (!fb) return;
       if (typeof M.mosHeld === 'function' && M.mosHeld(pri)) return;
       if (pri.stream && typeof pri.stream.getTracks === 'function' && !pri.stream.getTracks().length) { sampleStandby(rk, fb); return; }
-      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || rk.indexOf('sdxu:') === 0;   // SUB.4.1.3: a head's pipe mix is a voice pipe
+      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || (typeof C.voiceSlot === 'function' && C.voiceSlot(rk));   // SUB.4.1.3 + every room-sound slot (the Core's voiceSlot): a mix is a voice pipe
       const bytes = pipeCount(pri, voicePipe);
       if (stage && pri.stream && typeof pri.stream.getVideoTracks === 'function' && pri.stream.getVideoTracks().length) {
         const pv = pipeCount(pri, false);
