@@ -134,15 +134,15 @@
   // C++: mesh.cpp:deathWhy
   function deathWhy(why) { return DEATH_WHY.includes(why); }
   // C++: mesh.cpp:MW_TLCLOSED
-  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18, MW_REFUSE = 19, MW_VIEW = 20;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
+  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18, MW_REFUSE = 19, MW_VIEW = 20, MW_UNREACH = 21;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
   // C++: mesh.cpp:MWHY
-  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named', 'refused', 'view']));
+  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named', 'refused', 'view', 'unreach']));
   // C++: mesh.cpp:MS_LIVE
   const MS_LIVE = 1, MS_LATE = 2, MS_GONE = 3;
   // C++: mesh.cpp:MSN
   const MSN = Object.freeze(['-', 'live', 'late', 'gone']);
   // C++: mesh.cpp:mwVoidable
-  function mwVoidable(c) { return (c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10) || c === MW_VIEW; }   // the silence words (DEATH_WHY order)
+  function mwVoidable(c) { return (c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10) || c === MW_VIEW || c === MW_UNREACH; }   // the silence words (DEATH_WHY order); M.8 unreach is one too
   // C++: mesh_ring.inc:islandStand
   function islandStand(s, law) { return FREE.islandStandM(!!s && (law === E.IS_L164 ? s.l1612Keep() : s.mergeCalc()), law, s ? s.w.lv : WORLD.lv); }
   // C++: mesh_roomterm.inc:roomTerm
@@ -974,7 +974,7 @@
 
   Seat.free = (fns) => { for (const k of Object.keys(fns)) { if (k in FREE) throw new Error('mesh seat: free function ' + k + ' defined twice'); FREE[k] = fns[k]; } };
 
-  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MW_REFUSE, MW_VIEW, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
+  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MW_REFUSE, MW_VIEW, MW_UNREACH, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
   GifOS.meshSeat = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
