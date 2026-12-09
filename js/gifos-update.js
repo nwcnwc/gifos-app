@@ -317,7 +317,11 @@
         const sw = root.navigator && root.navigator.serviceWorker;
         const m = /^\/versions\/(\d+\.\d+\.\d+(?:\.\d+)?)\//.exec(root.location.pathname || '');
         const mine = String(root.GIFOS_VERSION || (m && m[1]) || '');
-        if (sw && mine && mine !== 'edge') {
+        // Only a page that is not a meeting asks: a meeting page's own release is what it just loaded (the worker
+        // keeps those files, sw.js keepLoaded), and any download it started would share the line with the call it is in; on a
+        // weak phone link a release is megabytes, minutes of it under the person's voice. The Home asks.
+        const meeting = /\/(meet|cast|run|remotectl|embed)(\.html)?$/.test(String(root.location.pathname || ''));
+        if (sw && mine && mine !== 'edge' && !meeting) {
           const post = () => { const a = sw.controller; if (a) a.postMessage({ type: 'gifos-prefetch-release', version: live.latest }); return !!a; };
           if (!post() && sw.ready) sw.ready.then((reg) => { if (reg && reg.active) reg.active.postMessage({ type: 'gifos-prefetch-release', version: live.latest }); }).catch(() => {});
         }
