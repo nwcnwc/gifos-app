@@ -45,6 +45,14 @@
     BC_RECONNECT_MS: 60000,   // ms
     BELL_ALONE_MS: 6000,   // ms
     BELL_RENEW_BEFORE_MS: 2628000000,   // ms
+    BGQ_ALONE_MS: 30000,   // ms
+    BGQ_CONCEAL_PCT: 2,   // pct
+    BGQ_HEALTH_MS: 1000,   // ms
+    BGQ_ITEM_MAX_MS: 600000,   // ms
+    BGQ_QUIET_MS: 20000,   // ms
+    BGQ_RATE_KEEP_MS: 3600000,   // ms
+    BGQ_RTT_RISE_PCT: 100,   // pct
+    BGQ_SHARE_PCT: 50,   // pct
     BG_BEAT_MS: 50,   // ms
     BLUR_MAX_FRAC: 0.045,   // ratio
     BLUR_MIN_FRAC: 0.018,   // ratio
@@ -99,7 +107,9 @@
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_NAV_KEEP_MS: 5000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
+    CARE_WALL_LOCK_MIN: 15,   // min
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
     CATCH_MAX_MS: 500,   // ms

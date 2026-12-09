@@ -159,10 +159,16 @@
   }
 
   // askIce(fetchFn, url) → ask(body): the page's network call. JSON sent as
-  // plain text is a simple cross-origin request (no preflight); no cookie.
+  // plain text is a simple cross-origin request (no preflight); no cookie. A DEBUG page adds t:1 (debugPage).
+  // debugPage() → is this page in DEBUG mode (a test run)? Its asks then say t:1, the service's test marker: a
+  // label for reading the counts, never a decision (the service answers a test exactly as any other ask).
+  function debugPage() {
+    try { const D = root.GifOS && root.GifOS.debugLog; if (D && D.pageWants) return !!D.pageWants().on; } catch (e) {}
+    try { return !!root.location && (/(?:^|[#&?])debug=(?:on|1|true)/i.test(root.location.hash + root.location.search) || root.sessionStorage.getItem('gifos_debug') === '1'); } catch (e) { return false; }
+  }
   function askIce(fetchFn, url) {
     return (body) => fetchFn(url || workerBase() + '/v1/ice', {
-      method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(debugPage() && body && typeof body === 'object' ? Object.assign({}, body, { t: 1 }) : body),
       credentials: 'omit', cache: 'no-store', mode: 'cors',
     }).then((r) => r.json()).catch(() => null);
   }
@@ -175,7 +181,10 @@
   //       extra() → the fields of each ask ({vouch, peerVouch}, the paid pool's ticket), or null when
   //                 there is nothing to ask with yet (no fresh vouch from both ends): no ask, a retry;
   //                 may be a promise,
-  //       onChange(kind) }
+  //       onChange(kind),
+  //       mem: { get() → entry | null, set(entry), clear() }: TURN.10.2 the wait of the SUBJECT asked for (createLinks keeps one
+  //            per pool and link name, so a client made again for that link inherits it); finalMs: the wait after a final
+  //            refusal (no-pipe, no-room: "the service holds no such thing"), the ladder's longest }
   // onChange kinds: 'ok' (first grant, or a grant after losing one), 'renewed'
   // (a fresh grant replaced a live one: move the link onto it), 'expired' (it
   // ran out with no renewal). state(): idle | pending | ok | down | lost.
@@ -191,13 +200,14 @@
     let everHad = false, failures = 0, answered = false, refusal = null;
     const pool = o.pool || 'free';
     let tNext = null, tExpire = null;
+    const mem = o.mem || null, finalMs = o.finalMs || RETRY_MAX_MS;
     function clearNext() { if (tNext != null) { clearTimer(tNext); tNext = null; } }
     function schedule(ms) { clearNext(); tNext = setTimer(() => { tNext = null; ask(); }, Math.max(0, ms)); }
     function ask() {
       if (stopped || inFlight) return;
       inFlight = true;
       const renew = !!grant;
-      let settled = false, tOut = null;
+      let settled = false, tOut = null, asked = false;
       const done = (body) => {
         if (settled) return;
         settled = true; inFlight = false;
@@ -208,10 +218,16 @@
         if (!g) {
           refusal = body && typeof body === 'object' && body.unavailable ? String(body.unavailable).slice(0, 40) : (body && body.pending ? 'pending' : null);
           failures++;
-          schedule(retryDelayMs(failures, random()));
+          // TURN.10.2: a final refusal is not asked again before the ladder's longest wait (a named change forgets it: poke);
+          // any other doubles as before. A wait that followed a real ask is the subject's: a client made again inherits it.
+          const fin = refusal === 'no-pipe' || refusal === 'no-room';
+          const w = fin ? finalMs + Math.round(finalMs * random() / 8) : retryDelayMs(failures, random());
+          if (mem && asked) { try { mem.set({ failures, refusal, due: now() + w, final: fin }); } catch (e) {} }
+          schedule(w);
           return;
         }
         failures = 0; refusal = null;
+        if (mem) { try { mem.clear(); } catch (e) {} }
         const t = now();
         const had = !!grant;
         grant = { iceServers: g.iceServers, issuedAt: t, renewAt: t + renewInMs(g, phase()), expiresAt: t + g.ttl * 1000, pool: g.pool || pool, web: g.web || [] };
@@ -232,6 +248,7 @@
       try {
         const go = (more) => {
           if (more == null || stopped || settled) return null;
+          asked = true;
           return o.ask(Object.assign({ room: String(o.room), pool }, renew ? { renew: true } : {}, more));
         };
         const more = o.extra ? o.extra() : {};
@@ -240,7 +257,15 @@
       p.then((b) => done(b), () => done(null));
     }
     return {
-      start() { if (started || stopped) return; started = true; ask(); },
+      start() {
+        if (started || stopped) return; started = true;
+        // TURN.10.2: the subject's wait outlives the client that was refused: one made again for the same link asks when it ends
+        const m = mem ? mem.get() : null;
+        if (m && m.due > now()) { failures = m.failures || 0; refusal = m.refusal || null; answered = true; schedule(m.due - now()); return; }
+        ask();
+      },
+      // poke(): something a final refusal named changed (a fresh grant for the pipe): a client that holds no grant asks now
+      poke() { if (!started || stopped || inFlight || (grant && now() < grant.expiresAt)) return; failures = 0; refusal = null; schedule(0); },
       stop() { stopped = true; clearNext(); if (tExpire != null) { clearTimer(tExpire); tExpire = null; } grant = null; },
       servers() { return grant && now() < grant.expiresAt ? grant.iceServers : null; },
       web() { return grant && now() < grant.expiresAt ? grant.web : []; },
@@ -300,6 +325,9 @@
   //   {k:'tv', q:'s', l:'s<r>', d, e}      a live end to a seat of its own subroom: open the standby toward device d,
   //                                         in subroom e (base 36)
   //   {k:'tv', q:'s', l:'s<r>'}            a live end to a seat of its own subroom: you are this pipe's standby end
+  //                                         (both namings carry n: the live end's grant tag, base 36; a new tag is a
+  //                                         named change for the standby's credential)
+  //   {k:'tv', q:'s', l:'l<r>', n}         a live end to the far one: my door was re-granted under tag n (a named change)
   //   {k:'tv', q:'s', l:'s<r>', d}         that seat's answer: my device tag (the live end names it to the far side)
   //   {k:'tv', q:'r', l:'s<r>'} / q 'x'    a standby end to its live end: the standby is up (b 1: on a direct path) / gone
   //   {k:'tv', q:'t', l:'s<r>'}            take the pipe over (the live pipe is gone); b 1: healed (SUB.8: the standby is
@@ -332,7 +360,7 @@
     if (f.q === 'v') return typeof f.e === 'string' && E36_RE.test(f.e) && typeof f.n === 'string' && NONCE_RE.test(f.n) && typeof f.m === 'string' && MAC_RE.test(f.m);
     if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3;   // b 2: a direct standby that found no path (SUB.8.1, refute); b 3: my end walked (SUB.10.4)
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
-    if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e)));
+    if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e))) && (f.n === undefined || (typeof f.n === 'string' && /^[0-9a-z]{1,8}$/.test(f.n)));   // n: the grant tag (an older page lets n through on 's' and ignores it)
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
     if (f.q === 'o') return (f.b === 4 && f.m === undefined) || (typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3));   // b 4: the probe's pair found no path, stand on TURN.9's seat again (refute)
     if (f.q === 'c') return f.b === undefined || f.b === 1;   // TURN.5.3: a cut probe's question, and its answer (b 1)
@@ -750,8 +778,53 @@
     // subroom; a re-pipe I opened (my own subroom's, or one cut off from mine) and a standby I opened name my door as it is.
     const mySubFor = (L) => (L.opener ? (L.own != null ? L.own : Number(L.l.slice(1))) : (io.sub ? io.sub() : 0));
     function askMine(L) { if (!L.farDev || L.direct) return; if (io.sub && io.sub() !== mySubFor(L)) return; L.vAskAt = io.now(); io.askVouch(L.farDev, L.l); }
+    // TURN.10.2 THE LADDER RULE for credentials: the wait belongs to the SUBJECT (my end's credential for l<r> / s<r>, per pool),
+    // never to the link or client that asked. A link made again (a standby warmed anew toward another seat, a pipe re-dialled,
+    // a client restarted) inherits it, so a no-pipe is not asked again before the ladder's longest wait while nothing it named
+    // changed (live 2026-11-29: a standby re-warmed every dial budget, each time with a fresh client: 186 asks in 16 min).
+    const credMem = new Map();   // pool + ':' + link name → { failures, refusal, due, final }
+    const FINAL_MS = K.TURN_RETRY_MAX_X * RETRY_MS;
+    const credKey = (L, pool) => pool + ':' + L.l;   // read at each answer: a standby that took over asks as its pipe l<r> from then on
+    // THE GRANT TAG rides on the naming of my standby seat (tv q 's', field n); a standby seat forgets a final
+    // refusal of s<r> only when the tag is new (asking again on EVERY naming was a restart loop: 0ed954cd).
+    const grantTag = new Map();   // r -> my tag of pipe r's latest grant (live end)
+    const sbTagSeen = new Map();  // 's<r>' -> the last tag my live end named me under (standby seat); 'l<r>' -> my far end's
+    const tagged = (r, f) => (grantTag.has(r) ? Object.assign(f, { n: grantTag.get(r) }) : f);
+    // credChanged(r, why): something a final refusal of pipe r named changed (a fresh grant for r: the service holds its record
+    // again). Both pools' l<r> and s<r> are forgotten, and a live client still waiting on them asks now.
+    function credChanged(r, why, tellFar) {
+      let n = 0;
+      for (const k of Array.from(credMem.keys())) { const l = k.slice(k.indexOf(':') + 1); if (l === 'l' + r || l === 's' + r) { credMem.delete(k); n++; } }
+      for (const L of links.values()) if (L.state !== 'closed' && pipeNo(L.l) === r) { try { if (L.cred) L.cred.poke(); if (L.paid) L.paid.poke(); } catch (e) {} }
+      if (n) log('turn-cred named change ' + r + ' ' + why);
+      // The standby seat's credential is asked on ANOTHER page: it hears of the change only by its naming. A fresh grant tag,
+      // and the live end names its standby seat again now (a standby not up yet: its warm ladder starts over).
+      grantTag.set(r, Math.floor(io.now()).toString(36).slice(-8));   // the change's own time: one tag a grant, no random
+      const P = livePipe(r);
+      if (P && !P.sbUp) { P.sbFail = 0; P.sbNext = 0; P.sbAt = 0; }
+      // a standby up now is named again too (its seat answers 'r'): it learns the tag before any later refusal of its own, so
+      // a re-warm after that refusal carries a tag it has seen and asks nothing
+      else if (P && P.sbSeat && P.sbSeat !== io.me() && (!P.opener || P.farSb)) tvSend(P.sbSeat, tagged(r, P.opener ? { k: 'tv', q: 's', l: 's' + r, d: P.farSb, e: P.farR.toString(36) } : { k: 'tv', q: 's', l: 's' + r }));
+      // a re-grant is seen at my door only: the far live end (its own standby end asks too) hears the tag on the pipe
+      if (tellFar && P) tvSend(P.far, { k: 'tv', q: 's', l: P.l, n: grantTag.get(r) });
+    }
+    function farTagHeard(L, tag) {   // my pipe's far end was re-granted: a named change here too (never said back)
+      if (sbTagSeen.get(L.l) === tag) return;
+      sbTagSeen.set(L.l, tag); credChanged(pipeNo(L.l), 'my far end was re-granted');
+    }
+    function sbTagHeard(sl, tag) {
+      if (sbTagSeen.get(sl) === tag) return;
+      sbTagSeen.set(sl, tag);
+      let n = 0;
+      for (const k of Array.from(credMem.keys())) { const e = credMem.get(k); if (k.slice(k.indexOf(':') + 1) === sl && e && e.final) { credMem.delete(k); n++; } }
+      if (!n) return;
+      for (const M of links.values()) if (M.sb && M.l === sl && M.state !== 'closed') { try { if (M.cred) M.cred.poke(); if (M.paid) M.paid.poke(); } catch (e) {} }
+      log('turn-cred named change ' + sl + ' a new grant tag from my live end');
+    }
     function credFor(L, pool) {
       return createCredentials({ ask: io.ask, room: io.sid(), pool, now: io.now, setTimer: io.setTimer, clearTimer: io.clearTimer, phase: () => linkPhase(L.id),
+        finalMs: FINAL_MS,
+        mem: { get: () => credMem.get(credKey(L, pool)) || null, set: (m) => { credMem.set(credKey(L, pool), m); if (m.final) log('turn-cred ' + L.l + ' ' + pool + ' ' + m.refusal + ': final, asked again in ' + Math.round((m.due - io.now()) / 1000) + ' s or on a named change'); }, clear: () => credMem.delete(credKey(L, pool)) },
         extra: () => {
           if (!fresh(L)) {   // the ask waits (the client retries) for both ends' fresh vouches, each made now
             if ((!L.mine || !usableAt(L.mine.e)) && io.now() - L.vAskAt > RESEND_MS) askMine(L);
@@ -902,6 +975,10 @@
       if (!tvOk(f) || from === io.me()) return;
       if (f.q === 'c') { cutHeard(from, f); return; }   // TURN.5.3
       let L = links.get(from);
+      // ONE LINK A PAIR: the first answer of a pipe I opened to a person I hold another pipe with: my new pipe is the one
+      // (I opened it on a fresh grant); the old link ends (its pc stays). Read on the old link, the answer was an ask for
+      // another pipe, and each side's frames replaced the other's link for good.
+      if (L && !L.sb && L.l !== f.l && f.l[0] === 'l' && L.l[0] === 'l') { for (const x of links.values()) if (x.opener && !x.farPid && x.l === f.l && x.state !== 'closed') { close(L, 'superseded', true); L = null; break; } }
       if (!L && onSide(from, f)) return;
       if (!L) {   // the first answer of a pipe I opened: from now on it is addressed by the far end's peer id
         for (const x of links.values()) if (x.opener && !x.farPid && x.l === f.l) { L = x; break; }
@@ -922,6 +999,7 @@
         else if (f.b === 3 && L.opener && (L.farS1 || []).indexOf(f.m) >= 0) netFirst(L, f.m);   // a far seat's own network changed (its end passed the word on)
         return;
       }
+      if (f.q === 's' && L && !L.sb && L.l === f.l && f.d === undefined && typeof f.n === 'string') { farTagHeard(L, f.n); return; }   // the far end's re-grant (the grant tag)
       if (f.q === 's') { if (L && !L.sb && L.opener && L.l === f.l && f.d) { L.sbUp = false; L.sbAt = 0; if (L.farSb !== f.d) L.farSb = f.d; } return; }   // (sbAt 0: ask my side's seat at once; a standby already up answers 'r' at once, bindStandby)
       if (f.q === 'x') {
         if (L && L.l === f.l) {
@@ -933,7 +1011,10 @@
       if (f.q === 'a') {
         // ONE LINK A PAIR: a pipe ask for another pipe than the one I hold with this person means it holds mine no more (it walked,
         // re-founded, asks again): my old link is stale and gives the slot up (its pc stays); dropped, the ask went unanswered for good.
-        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l') { close(L, 'superseded', true); L = null; }
+        // A pipe I opened myself stands against a crossing ask from where it reaches the asker (the subroom it names is the one
+        // my pipe was granted toward): each of the two asks would replace the other's link, and again, for good. It gives way
+        // when the asker sits elsewhere now (it walked or re-founded: e names another subroom).
+        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l' && (!L.opener || (f.e !== undefined && parseInt(f.e, 36) !== L.farR))) { close(L, 'superseded', true); L = null; }
         if (!L) {
           const s = io.seat();
           if (!s || !s.greeter) return;                       // only a seated greeter can be vouched for: say nothing
@@ -946,7 +1027,7 @@
             if (!sbExpect.has(f.l)) return;
             L = newLink(from, f.l, false); L.heardAt = io.now(); L.liveEnd = sbExpect.get(f.l);
           }
-          if (!L) { L = newLink(from, f.l, false); L.heardAt = io.now(); }
+          if (!L) { L = newLink(from, f.l, false); L.heardAt = io.now(); if (f.l[0] === 'l') credChanged(pipeNo(f.l), 'a new pipe asked of me'); }   // an opener opens l<r> only on a fresh grant (subFound)
         }
         if (L.l !== f.l) return;
         const first = !L.farDev;
@@ -1221,7 +1302,7 @@
     // ---- THE DOOR RE-GRANT (the relay restarted and forgot my door r > 0: my seat heard tag 3) -------------------------
     // One ask for a fresh grant for my own door; the page hands it to the seat (meshNode.subGo(r, sg)), which re-mints the
     // door. A re-grant still out (another seat of my room asked): ask again after TURN_DIAL; refused: after TURN_RETRY.
-    const rg = { want: false, st: 'idle', retryAt: 0, out: null, gen: 0, net: false, gone: 0 };
+    const rg = { want: false, st: 'idle', retryAt: 0, out: null, gen: 0, net: false, gone: 0, w: T.waitNew() };   // w: TURN.10's wait of the refusal I hold (TURN.10.2: the fresh grant keeps the one ladder)
     function regrantStep(now) {
       if (!rg.want || rg.st !== 'idle' || now < rg.retryAt || !io.askSub) return;
       rg.st = 'busy'; const g = ++rg.gen, ng = netGen; let noList = false;
@@ -1233,15 +1314,21 @@
         if (g !== rg.gen) return;
         rg.st = 'idle'; rg.net = !a && ng === netGen;   // no door list, or no answer: the wait that follows is for my own connection (relayBack ends it; a socket that came back while this ask was out already has)
         if (a) netBack();   // the relay gave its door list and the service answered: my connection is back (TURN.10.1)
-        if (a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string') { rg.want = false; rg.out = { r: a.r, sg: a.sg }; log('turn-sub door ' + a.r + ' re-granted'); doorBack(); }
+        if (a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string') { rg.want = false; rg.out = { r: a.r, sg: a.sg }; log('turn-sub door ' + a.r + ' re-granted'); doorBack(); credChanged(a.r, 're-granted', true); }
         else if (a && a.live) { rg.want = false; log('turn-sub door has greeters again'); doorBack(); }
         // SUB.10.8: the service holds no subroom of my door's number (its record lapsed: no pipe credential was renewed in
         // time) and the relay holds no door for it: nothing can mint that door again, and no re-pipe is granted to a page
         // that is no greeter of it. The subroom is gone; its seats are joiners of door 0 (the seat reads gone()).
         else if (a && a.unavailable === 'no-room' && io.sub && io.sub() > 0) { rg.want = false; rg.gone = io.sub(); sub.repipe = false; log('turn-sub door ' + rg.gone + ' is gone: the service holds no such subroom'); }
         else if (a && a.pending === 'opening') rg.retryAt = io.now() + RESEND_MS;
-        else rg.retryAt = !a && ng !== netGen ? 0 : io.now() + (!a && noList ? RESEND_MS : RETRY_MS);   // my own relay gave no door list (the service was never asked): read it again soon
-      }, () => { if (g === rg.gen) { rg.st = 'idle'; const back = ng !== netGen; rg.net = !back; rg.retryAt = back ? 0 : io.now() + RETRY_MS; } });
+        else if (!a && (ng !== netGen || noList)) rg.retryAt = ng !== netGen ? 0 : io.now() + RESEND_MS;   // my own relay gave no door list (the service was never asked): read it again soon
+        else {   // TURN.10.2: refused (or no answer), the fresh grant waits TURN_RETRY, doubling to TURN_RETRY_MAX_X while the answer is of one kind; a final one (no-room) waits the longest at once (it was TURN_RETRY for good: 120 asks an hour)
+          const why = a && a.unavailable ? String(a.unavailable).slice(0, 40) : 'no-answer';
+          T.waitRefused(rg.w, 0, why, io.now());
+          rg.retryAt = io.now() + (why === 'no-room' ? FINAL_MS : T.waitSpan(rg.w, 0, RETRY_MS));
+        }
+        if (!rg.want) rg.w = T.waitNew();
+      }, () => { if (g === rg.gen) { rg.st = 'idle'; const back = ng !== netGen; rg.net = !back; if (!back) T.waitRefused(rg.w, 0, 'no-answer', io.now()); rg.retryAt = back ? 0 : io.now() + T.waitSpan(rg.w, 0, RETRY_MS); } });
     }
 
     // ---- THE WARM STANDBY ---------------------------------------------------------------------------------------------
@@ -1258,24 +1345,35 @@
       // end I hold closes first (restand). Warmed again beside it, the pipe held two standbys for good, one of them on the
       // pipe's own seat (two offices of 3: the opener's first colleague sat while the opener's own standby was dialling).
       if (L.sbSelf && !L.sbWant && io.standbySeat && io.standbySeat()) restand(L, true);
-      if (L.sbUp) return;
+      if (L.sbUp) { L.sbFail = 0; L.sbNext = 0; return; }
       if (L.sbAt && now - L.sbAt < DIAL_BUDGET_MS) return;
       if (L.sbWant && L.sbWant !== io.me() && sideGone(L.sbWant)) { L.sbWant = null; L.sbFar = null; }
       const r = pipeNo(L.l), sl = 's' + r, S = L.sbWant ? (L.sbWant === io.me() ? null : { pid: L.sbWant, dev: '' }) : (io.standbySeat ? io.standbySeat() : null);   // SUB.8.1: the seat a probe found, else TURN.9's
+      // TURN.10.2: a warm that stood no standby (its dial budget passed, or its seat said 'x' before it came up) is warmed
+      // again toward the same two seats after a doubling wait; another seat on either side is a named change: at once
+      const key = (S ? S.pid : 'self') + '|' + (L.opener ? L.farSb || '' : '');
+      if (L.sbKey !== key) { L.sbKey = key; L.sbFail = 0; L.sbNext = 0; } else if (L.sbAt) sbFailed(L, now);
+      L.sbAt = 0;
+      if (now < (L.sbNext || 0)) return;
       log('turn-standby warm ' + L.l + (L.opener ? ' opener far-seat=' + (L.farSb || '-') : ' target') + ' my-seat=' + (S ? short(S.pid) + '/' + S.dev : 'self'));
       L.sbSelf = !S;
       sbLeave(L, S ? S.pid : io.me());   // one standby a pipe: a seat I named before and name no more (it never answered within a dial budget) is told
       if (!L.opener) {
         L.sbAt = now; L.sbSeat = S ? S.pid : io.me();
         // my side's standby seat names its own device (its answer, onSide); with none I keep that end myself
-        if (S) tvSend(S.pid, { k: 'tv', q: 's', l: sl }); else { sbExpect.set(sl, io.me()); tvSend(L.far, { k: 'tv', q: 's', l: L.l, d: io.dev() }); }
+        if (S) tvSend(S.pid, tagged(r, { k: 'tv', q: 's', l: sl })); else { sbExpect.set(sl, io.me()); tvSend(L.far, { k: 'tv', q: 's', l: L.l, d: io.dev() }); }
         return;
       }
       if (!L.farSb) return;   // the far end has not named its side's standby seat yet
       L.sbAt = now; L.sbSeat = S ? S.pid : io.me();
-      if (S) { tvSend(S.pid, { k: 'tv', q: 's', l: sl, d: L.farSb, e: L.farR.toString(36) }); return; }
+      if (S) { tvSend(S.pid, tagged(r, { k: 'tv', q: 's', l: sl, d: L.farSb, e: L.farR.toString(36) })); return; }
       if (L.farSb === L.farDev) return;   // both subrooms are one seat: no other pair exists
       openStandby(sl, L.farSb, L.farR, io.me());
+    }
+    function sbFailed(L, now) {
+      L.sbFail = (L.sbFail || 0) + 1;
+      L.sbNext = now + (L.sbFail <= 1 ? 0 : Math.min(FINAL_MS, DIAL_BUDGET_MS * Math.pow(2, L.sbFail - 2)));
+      if (L.sbFail > 1) log('turn-standby ' + L.l + ' warm failed x' + L.sbFail + ': again in ' + Math.round((L.sbNext - now) / 1000) + ' s');
     }
     function openStandby(sl, farDev, farR, liveEnd) {
       for (const M of links.values()) if (M.sb && M.l === sl && M.state !== 'closed') close(M, 'replaced', true);
@@ -1287,6 +1385,7 @@
     function onSide(from, f) {
       if (f.l[0] !== 's' || ['s', 'r', 'x', 't', 'o'].indexOf(f.q) < 0) return false;
       const r = pipeNo(f.l);
+      if (f.q === 's' && typeof f.n === 'string' && !(f.d && f.e === undefined)) sbTagHeard(f.l, f.n);   // my live end's naming (not a standby seat's device answer): the grant tag
       if (f.q === 'o' && f.b === 3) { if (f.m === from) netWord(from); return true; }   // SUB.8.1: a seat of my subroom says its own network changed (a seat speaks for itself only)
       if (f.q === 'o') { if (f.b === undefined) probeAsk(from, f.l, f.m); else probeHeard(from, f.l, f.m, f.b); return true; }   // SUB.8.1
       if (f.q === 'x' && !(livePipe(r) && livePipe(r).sbSeat === from)) {   // my live end stands its standby elsewhere: my standby end closes
@@ -1308,7 +1407,7 @@
       if (f.q === 's') { sbExpect.set(f.l, from); bindStandby(f.l, from); tvSend(from, { k: 'tv', q: 's', l: f.l, d: io.dev() }); return true; }   // I end this pipe's standby on my side: my device, for the far side
       // the rest come only from a seat of my subroom in its role (else: a frame of a standby link not yet keyed by its peer id)
       const P = livePipe(r);
-      if ((f.q === 'r' || f.q === 'x') && P && P.sbSeat === from) { P.sbUp = f.q === 'r'; P.sbDirect = f.q === 'r' && f.b === 1; if (f.q === 'x') P.sbAt = 0; if ((f.q === 'x' && f.b === 2) || (f.q === 'r' && !P.sbDirect && P.sbWant)) refute(P, from, P.sbFar); return true; }   // (a probe's standby off its direct path, or one that found none: refute)
+      if ((f.q === 'r' || f.q === 'x') && P && P.sbSeat === from) { const was = P.sbUp; P.sbUp = f.q === 'r'; P.sbDirect = f.q === 'r' && f.b === 1; if (f.q === 'x') { P.sbAt = 0; if (was) { P.sbFail = 0; P.sbNext = 0; } else sbFailed(P, io.now()); } if ((f.q === 'x' && f.b === 2) || (f.q === 'r' && !P.sbDirect && P.sbWant)) refute(P, from, P.sbFar); return true; }   // (a probe's standby off its direct path, or one that found none: refute)
       // my standby seat holds the pipe now. Healed (b 1, SUB.8): my pipe on TURN is its standby from now on; else my part ends.
       // Only a standby that came up can have taken it (takeoverOk): a 't' from my standby seat while its standby is not up is a
       // stale word (a page frozen while it ended the pipe, back without its seat, handing over a link it no longer holds).
@@ -1797,6 +1896,7 @@
       sub.out = cut ? busyOut : { found: a.r, sg: a.sg, far: sub.found.far, link: a.link };
       log('turn-sub ' + (relink ? 're-pipe ' : 'new ') + a.r + (cut ? ' (cut off, from my subroom ' + own + ')' : '') + ' far ' + a.far.d + '@' + a.far.r + ' ' + a.link);
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
+      credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
       sendAsk(L); askMine(L);
     }

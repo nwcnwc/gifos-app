@@ -12,7 +12,7 @@
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
  *   - so is the camera button (camBtn: the kit's camera choice, act.cam; the core steps the person onto the Stage at the pick);
- *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
+ *   - the Stage picture is the media plane's own (paintStageStrip, in the stagefeed area this view declares: act.sink role 'strip'), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
  *   - the app pane is the app runtime's (GifOS.runtime on #appmount) with its bar: name, Invite, Save, Help, Steal,
  *     abilities, Talk, Stop/Hide/Lead and full screen.
@@ -30,7 +30,7 @@
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
     var micBtn = $('mic'), camBtn = $('acam'), stagefeedEl = $('stagefeed'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
-    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn, stagefeedEl: stagefeedEl } });
+    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn } });
     var C = H.C, M = H.M, fn = H.fn;
     var body = document.body;
     var T = function (k, d) { try { return C.uiText(k, d); } catch (e) { return d; } };
@@ -145,9 +145,10 @@
       cls: { folded: 'run-stage-folded', dragging: 'run-stage-dragging', big: 'run-stage-big' },
       words: { chip: T('stageChip', 'Stage'), unfold: T('stageShow', 'Show the Stage'), fold: T('stageFold', 'Minimize the Stage') },
     });
-    var flt = K.stageFloat(M, {
+    var flt = K.stageFloat(C, {
       id: 'stage-lens', source: stageVideo,
       level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
+      face: function (v) { return v === stageVideo() ? { pic: 'strip' } : null; },
       live: function () { return stageOn() && !!stageVideo(); },
     });
     function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }   // a repaint writes only changes
@@ -892,6 +893,7 @@
     return {
       names: names,
       setup: function () {
+        C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
         paintBar(); paintWho();
         K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
         try { names.paintControls(); } catch (e) {}
