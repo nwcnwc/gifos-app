@@ -68,7 +68,13 @@
   function keep(bps) {
     try { root.localStorage.setItem(KEY, JSON.stringify({ bps: Math.round(bps), at: now() })); } catch (e) {}
   }
+  // During a call the call's own path estimate (its congestion control's available bitrate) caps the rate: a line can turn
+  // weak after the page loaded (a laptop moving onto a phone's hotspot), and the page's load then says nothing about it.
   function rate() {
+    const r = rate0();
+    return callUp() && health.out ? (r ? Math.min(r, health.out) : health.out) : r;
+  }
+  function rate0() {
     const m = measure();
     if (m) return m;
     const k = kept();
@@ -96,7 +102,7 @@
   // (the link's queue drains) until the call is clear again. A download is what fills a weak link's queue; a call that
   // was strained before it started is never blamed on it, but nothing starts on top of it either.
   const pcs = new Set();
-  const health = { rtt: 0, base: 0, conceal: 0, strained: false, at: 0, prev: new Map(), busy: false, timer: null, users: 0 };
+  const health = { out: 0, rtt: 0, base: 0, conceal: 0, strained: false, at: 0, prev: new Map(), busy: false, timer: null, users: 0 };
   const callUp = () => { for (const pc of pcs) { if (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') return true; } return false; };
   function look() {
     if (health.busy) return Promise.resolve(health);
@@ -107,11 +113,12 @@
       try { all.push(pc.getStats().then((r) => ({ pc, r }), () => null)); } catch (e) {}
     }
     return Promise.all(all).then((list) => {
-      let rtt = 0, concealed = 0, total = 0;
+      let rtt = 0, concealed = 0, total = 0, out = 0;
       for (const x of list) {
         if (!x) continue;
         x.r.forEach((v) => {
           if (v.type === 'candidate-pair' && (v.nominated || v.selected || v.state === 'succeeded') && v.currentRoundTripTime > 0) rtt = Math.max(rtt, v.currentRoundTripTime * 1000);
+          if (v.type === 'candidate-pair' && (v.nominated || v.selected || v.state === 'succeeded') && v.availableOutgoingBitrate > 0) out = out ? Math.min(out, v.availableOutgoingBitrate) : v.availableOutgoingBitrate;
           if (v.type === 'inbound-rtp' && (v.kind === 'audio' || v.mediaType === 'audio')) {
             const k = x.pc, p = health.prev.get(v.id + '|' + (k.__bgqId || (k.__bgqId = Math.random())));
             const c = v.concealedSamples || 0, n = v.totalSamplesReceived || 0;
@@ -120,6 +127,7 @@
           }
         });
       }
+      health.out = out / 8;   // the call's own estimate of its path, bytes per second
       health.rtt = rtt; if (rtt && (!health.base || rtt < health.base)) health.base = rtt;
       health.conceal = total ? (100 * concealed) / total : 0;
       health.strained = (!!health.base && rtt > health.base * (1 + T().BGQ_RTT_RISE_PCT / 100)) || health.conceal > T().BGQ_CONCEAL_PCT;
@@ -173,8 +181,9 @@
     const keep = [];
     for (const w of st.waits) {
       if (!open) { say(w, 'sound'); keep.push(w); continue; }
+      if (callUp() && !health.at) { keep.push(w); look().then(flush); continue; }   // first read the call's own path
       if (!fits(w.job.bytes)) { say(w, 'link'); keep.push(w); continue; }
-      if (callUp() && (health.strained || !health.at)) { say(w, 'call'); keep.push(w); if (!health.at) look().then(flush); continue; }
+      if (callUp() && health.strained) { say(w, 'call'); keep.push(w); continue; }
       w.go();
     }
     st.waits = keep;
