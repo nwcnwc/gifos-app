@@ -28228,7 +28228,7 @@
       vq: () => vqMode,
       setVqForTest: (mode) => setVq(mode || ''),
       // the video quality plan as rung labels (facts: a test's own, else this page's), and what the camera track gives now
-      vqPlanForTest: (facts) => { const v = vqPlan(facts); return { mode: v.mode, capture: v.capture.label, row: v.row.label, stage: v.stage && v.stage.label, turn: v.turn.label, recording: v.recording }; },
+      vqPlanForTest: (facts) => { const v = vqPlan(facts); const t = localStream && localStream.getVideoTracks()[0]; let c = null; try { c = t && t.getSettings ? t.getSettings() : null; } catch (e) {} return { mode: v.mode, capture: v.capture.label, row: v.row.label, stage: v.stage && v.stage.label, turn: v.turn.label, recording: v.recording, cam: c && c.width ? { w: c.width, h: c.height } : null }; },
       rungNow: () => lastQ && lastQ.label,
       forceAdapt: () => { (0, /*()*/__M.adapt)(); return __M.trackQ.k; },
       micMuted: () => myStatus.muted,
