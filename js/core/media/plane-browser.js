@@ -8428,9 +8428,7 @@
       if (!rate) ccMix.out = ccMix.dest.stream.getAudioTracks()[0] || null;
       else {
         try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          const sink = AC.prototype && typeof AC.prototype.setSinkId === 'function';
-          try { ccMix.ac16 = new AC(sink ? { sampleRate: rate, sinkId: { type: 'none' } } : { sampleRate: rate }); } catch (e) { ccMix.ac16 = new AC({ sampleRate: rate }); }
+          ccMix.ac16 = (0, /*()*/__C.newMeetAudioContext)(false, rate);
           const dst = ccMix.ac16.createMediaStreamDestination();
           ccMix.ac16.createMediaStreamSource(ccMix.dest.stream).connect(dst);
           ccMix.ac16.resume().catch(() => {});
