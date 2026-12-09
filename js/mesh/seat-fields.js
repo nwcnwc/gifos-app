@@ -851,6 +851,7 @@
     ["l14UpAt", "i32"],   // int = -1000  (line 2011)
     ["l14UpFirst", "i32"],   // int = -1  (line 2011)
     ["l14BackAt", "i32"],   // int = -1  (line 2011)
+    ["l14Hold", "i32"],   // int = -1  (line 2011)
     ["l14Failed", "{i32:i32}"],   // OMap<int,int>  (line 2011)
     ["l14Refused", "<i32>"],   // OSet<int>  (line 2011)
     ["l53New", "bool"],   // bool = false  (line 2013)
@@ -953,6 +954,7 @@
     ["ctier", "u8"],   // uint8_t = 0  (line 2049)
     ["nat", "u8"],   // uint8_t = 0  (line 2049)
     ["cnat", "u8"],   // uint8_t = 0  (line 2049)
+    ["natTurn", "bool"],   // bool = false  (line 2049)
     ["tierInit", "bool"],   // bool = false  (line 2049)
     ["l4NatSeen", "bool"],   // bool = false  (line 2049)
     ["tierSeen", "{i32:u16}"],   // OMap<int,uint16_t>  (line 2049)
@@ -1480,6 +1482,7 @@
     l14UpAt: -1000,
     l14UpFirst: -1,
     l14BackAt: -1,
+    l14Hold: -1,
     l53New: false,
     l53At: -1,
     l53HedgeAt: -1,
@@ -1552,6 +1555,7 @@
     ctier: 0,
     nat: 0,
     cnat: 0,
+    natTurn: false,
     tierInit: false,
     l4NatSeen: false,
     fcTier: 0,
