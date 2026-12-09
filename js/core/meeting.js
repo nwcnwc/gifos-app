@@ -21150,8 +21150,14 @@
         out.push({ key: key, to: to == null ? null : to, upKey: null, meta: meta || {}, active: !chainBornParked(key, null), video: video || null, audio: audio });
       }
       const headPipeMixFlows = (h) => { const rel = mosIn.get('sdxu:' + h), a = rel && !rel.deadAt && rel.stream && rel.stream.getAudioTracks ? rel.stream.getAudioTracks()[0] : null; return !!(a && a.readyState !== 'ended') && !(0, /*()*/__M.slotDark)('sdxu:' + h); };   // as carryIn's
+      // A branch's product carries that seat's sound when that seat sent it to me or its picture names it (a row's product
+      // names the row it is made of). The seat, not the key it came under: a seat standing in for the head of the child row
+      // of my cell sends me its product plainly, as my own down-child, from another column of that row (ECHO2).
+      const carries = (key, pid) => { const f = key ? mosIn.get(key) : null; return !!(f && (f.via === pid || (f.meta && Array.isArray(f.meta.ids) && f.meta.ids.indexOf(pid) >= 0))); };
       // the column of my row whose child row that seat heads or stands in for (the down cell's seat, or the child the beat names), else -1
       const kidCol = (pid) => { if (!pid) return -1; for (let j = 0; j < Cn; j++) { const cell = { pc: c.pc, r: c.r, i: j }; const kv = s0.childOf ? s0.childOf.get(T.ckey(cell)) : null; if (occPid(T.down(cell)) === pid || (kv != null && kv === pid)) return j; } return -1; };
+      // the columns of my row whose child's product holds that seat (as 'sub:<col>' at a head; my own down-child's, 'subraw', at a mate)
+      const carriedCols = (pid) => { const out = []; if (pid) for (let j = 0; j < Cn; j++) if (carries(head ? 'sub:' + j : (j === c.i ? 'subraw' : null), pid)) out.push(j); return out; };
       const stagers = stageIds(), amStager = stagers.indexOf(myId) >= 0;
       // SUB.4.1: a free pipe's one mix carries the Stage, whichever Section-1 seat ends it: my own stage and every live stage
       // feed I hold, but never a feed that came over that pipe (split horizon). At my own end I know that side from the far
@@ -21230,8 +21236,15 @@
           return m;
         };
         // MIX-MINUS BY THE SEAT, NOT BY THE PATH: what goes to a branch leaves out that branch's product whichever way it
-        // came up to me: over the uplink I serve it ('u' + its head) and as the child of a cell of my row ('s' + that column).
-        const minus = (pid) => { const no = ['u' + pid], j = kidCol(pid); if (j >= 0) no.push('s' + j); return no; };
+        // came up to me: over the uplink I serve it ('u' + its head), as the child of a cell of my row ('s' + that column),
+        // and any branch product that seat sent me or that names it.
+        const minus = (pid, col) => {
+          const no = ['u' + pid], k = col != null ? col : kidCol(pid);
+          if (k >= 0) no.push('s' + k);
+          for (const j of carriedCols(pid)) if (j !== k) no.push('s' + j);
+          for (const [mk] of mosIn) if (mk.indexOf('subu:') === 0 && no.indexOf('u' + mk.slice(5)) < 0 && carries(mk, pid)) no.push('u' + mk.slice(5));
+          return no;
+        };
         const earParts = mixOf(false, null);
         push('ear', null, {}, null, { mix: 'ear', parts: earParts });
         if (roomV) for (let j = 1; j < Cn; j++) {
@@ -21242,7 +21255,7 @@
         for (let i = 0; i < Cn; i++) {
           const childPid = occPid(T.down({ pc: c.pc, r: c.r, i: i })) || (i !== c.i ? heirOf({ pc: c.pc, r: c.r, i: i }) : null);
           if (!childPid || !roomV) continue;
-          const parts = mixOf(true, ['s' + i, 'u' + childPid]), audio = { mix: 'c' + i, parts: parts };
+          const parts = mixOf(true, minus(childPid, i)), audio = { mix: 'c' + i, parts: parts };
           if (i === c.i) push('sdn', childPid, roomMeta, roomPic, audio);
           else {
             const colPid = occPid({ pc: c.pc, r: c.r, i: i });
@@ -21268,7 +21281,7 @@
         for (let i = 0; i < pipes.length; i++) {
           const h = pipes[i];
           if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
-          const parts = mixOf(true, 'u' + h);
+          const parts = mixOf(true, minus(h));
           if (!pipeVideo(h)) stageParts(parts, h);
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
@@ -21285,7 +21298,7 @@
         for (let i = 0; i < matePipes.length; i++) {
           const h = matePipes[i], uf = mosIn.get('subu:' + h);
           if (!uf || !uf.via) continue;
-          const parts = mixOf(true, 'u' + h);
+          const parts = mixOf(true, minus(h));
           const kidV = ((uf.meta || {}).pv === 1);
           if (!kidV) stageParts(parts, h);
           const pk = kidV ? (0, /*()*/__M.packFor)('pipe', h) : null;
@@ -21317,7 +21330,7 @@
           if (!pipe) {
             const dm = mosIn.get('sdm'), mine = mosIn.get('sdxu:' + h);
             // and never while that seat is the child of a cell of my row: its product is in my head's room mix by that way
-            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(mine && mine.stream) && kidCol(h) < 0 && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
+            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(mine && mine.stream) && kidCol(h) < 0 && !carriedCols(h).length && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
           }
           for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
