@@ -5134,7 +5134,8 @@
       try { if (typeof paintStagePlate === 'function') paintStagePlate(); } catch (e) {}
     }
     // The "you left" screen on the page (leaveMeeting).
-    function showLeftDialog() { const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
+    // Leaving ends the meeting's every dialog: only the end card stays up (a "Your video is still blurred" note sat on top of it).
+    function showLeftDialog() { for (const d of document.querySelectorAll('.name-modal')) if (d.id !== 'left-modal') d.style.display = 'none'; const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
     yield 890;
     // At the password prompt the prompt is the whole story: a network line under it would send the person looking for the wrong fault.
     function atPwPrompt() { try { const m = document.getElementById('pw-modal'); return !!(__C.pwBlocked && m && m.style.display !== 'none' && m.dataset.mode === 'join'); } catch (e) { return false; } }
@@ -11089,6 +11090,7 @@
       const m = document.getElementById('blurwhy-modal');
       const lob = document.getElementById('lobby');
       if (lob && lob.classList.contains('show')) return false;
+      if (__C.capClosed) return false;   // the meeting closed its capture (left, or turned away): no blur note over its end card
       if (!m || !BLUR_WHY_ASK[why]) return false;
       if ((0, /*()*/__C.heldNoteSeen)()) return false;
       const setPw = why === 'nopw' && canSetRoomPw();
