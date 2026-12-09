@@ -9283,8 +9283,23 @@
         const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; folds are consent-baked
         // On iOS ctx.filter is a no-op, so a blurred guest would record clear
         // without blurDraw, which handles both paths.
-        if (bl) blurDraw(ctx, v, dx, dy, dw, dh, blurViewFrac(bl) * Math.max(dw, dh) / Math.max(1, dw)); // a guest's blur, as a receiver's tile shows it
-        else ctx.drawImage(v, dx, dy, dw, dh);
+        // THE RECORDER BLURS SMALL. A full-size filter blur of every guest on the 1080p composite, 15 times a second,
+        // took the whole main thread of a 4-core Monitor recording a wall of bodycams (page stalls of seconds). A
+        // Gaussian of sigma s px keeps nothing finer than s, so the guest is blurred, with the same fraction, into a
+        // scratch canvas scaled until that sigma is REC_BLUR_SIGMA_PX scratch pixels, and the scratch is stretched onto
+        // the tile: the same picture from a few percent of the pixels. The scratch is never captured, and blurDraw
+        // blurs in the draw itself (the filter, or the pyramid on WebKit), so the composite only ever receives blurred
+        // pixels: no clear frame can reach the recording.
+        if (bl) {
+          const frac = blurViewFrac(bl) * Math.max(dw, dh) / Math.max(1, dw); // a guest's blur, as a receiver's tile shows it
+          const k = Math.min(1, GifOS.timings.REC_BLUR_SIGMA_PX / Math.max(1e-6, blurPx(frac, dw)));
+          const sw = Math.max(2, Math.round(dw * k)), sh = Math.max(2, Math.round(dh * k));
+          const sc = recDrawTile.scratch || (recDrawTile.scratch = document.createElement('canvas')), sx = sc.getContext('2d');
+          if (sc.width !== sw || sc.height !== sh) { sc.width = sw; sc.height = sh; } else sx.clearRect(0, 0, sw, sh);   // a resize clears it
+          sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'medium';   // a filtered downscale: nothing aliases in before the blur
+          blurDraw(sx, v, 0, 0, sw, sh, frac);
+          ctx.imageSmoothingEnabled = true; ctx.drawImage(sc, 0, 0, sw, sh, dx, dy, dw, dh);
+        } else ctx.drawImage(v, dx, dy, dw, dh);
       } else {
         ctx.fillStyle = '#14141f'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
         ctx.fillStyle = '#3a3a55'; ctx.font = 'bold ' + (Math.min(w, h) * .4 | 0) + 'px system-ui';
