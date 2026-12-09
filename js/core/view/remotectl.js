@@ -22,7 +22,7 @@
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
   function part(L) {
-    var H = K.host(L, { elements: { stagefeedEl: document.getElementById('stagefeed') } });
+    var H = K.host(L);
     var C = H.C;
     // The meeting's own tiles have no place on this page: a detached tile keeps the media plane's bindings working.
     H.fn('makeTile', function (id, name, isMe) {
@@ -47,7 +47,10 @@
     };
     return {
       names: H.finish(),
-      setup: function () { if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
+      setup: function () {
+        C.act.sink(document.getElementById('stagefeed'), { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+        if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes);
+      },
     };
   }
 
