@@ -349,6 +349,7 @@
     RECONNECT_JITTER_MIN: 0.7,   // ratio
     RECONNECT_SLOW_CAP_MS: 15000,   // ms
     RECOVER_MEDIA_TTL: 120000,   // ms
+    REC_BLUR_SIGMA_PX: 2,   // count
     REC_SAVE_MAX_MS: 20000,   // ms
     REFRESH_BEFORE_S: 604800,   // s
     REF_STALE: 20,   // tick

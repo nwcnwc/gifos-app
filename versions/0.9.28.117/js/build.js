@@ -1,2 +1,2 @@
 /* frozen at release cut by archive-version.sh */
-window.GIFOS_BUILD = 8286;
+window.GIFOS_BUILD = 8290;
