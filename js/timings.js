@@ -99,6 +99,7 @@
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_NAV_KEEP_MS: 5000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
