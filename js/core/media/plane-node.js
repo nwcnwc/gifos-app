@@ -1617,19 +1617,19 @@
     });
     // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.
     def('tuneCfg', () => { try { const t = root.GIFOS_TUNE || JSON.parse(root.localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; } });
-    // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): no camera chooser is open; my camera is the track the
-    // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
-    // no WebKit forwarding; no Stage strip is painted.
-    def('camChooserOpen', () => false);
+    // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): my camera is the track the host handed me (a test
+    // hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked; no WebKit forwarding;
+    // no Stage strip is painted.
     // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
-    // media elements to dump, no camera chooser to close and no recorder to stop (recStop, recRelease); its test hooks are the two the core used to define for it.
+    // media elements to dump and no recorder to stop (recStop, recRelease); its test hooks are the two the core used to define for it
+    // (no camera chooser is ever open: the chooser is a view's).
     const nodeTestHooks = (v) => {
       if (!v) return;
       v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
-      v.camChooserOpenForTest = () => M.camChooserOpen();
+      v.camChooserOpenForTest = () => false;
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null, recStop: () => {}, recRelease: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRelease: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
@@ -1729,7 +1729,7 @@
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camChooserOpen', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };
