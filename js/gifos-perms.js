@@ -89,7 +89,7 @@
     contacts: 'Lets the app open a GifOS picker where YOU choose people from your contacts, and send them small messages through GifOS. It gets only the people you pick, by a name only this app can use: never your whole list, a phone number, or a way into your rooms. Each time, the keeper of your contacts is asked first (Settings → Your data).',
     calendar: 'Lets the app ask your calendar app, through GifOS, when you are busy, what is on your calendar, or to add an event. Your calendar app keeps a list of which apps may have what; you are asked before anything leaves it, and you can change the answer in Settings → Your data.',
     identity: 'You let this app see your name and picture when it asked. Outside meetings no app sees them otherwise, and each app gets its own id for you, so apps cannot tell they run on the same computer. Inside a meeting, the app sees the name the room already shows.',
-    remoteAware: 'Lets the app know when you use this computer from your phone with Remote Control, and when your phone\u2019s link is reconnecting: yes or no, nothing more. Uncheck and GifOS does not tell the app.',
+    remoteAware: 'Lets the app know when you use this computer from your phone with Remote Control, and when your phone\u2019s link is reconnecting: yes or no, nothing more. Uncheck and GifOS does not tell the app. Note: a web browser marks every tap Remote Control makes as not typed by hand, and no web page can hide that, so an app that looks for it can still tell.',
     remote: 'Lets the app treat one secret meeting as its control meeting. Only chat in that meeting can carry commands, and only after you have approved this. Uncheck to stop those commands.'
   };
   function optionalPins(manifest) {

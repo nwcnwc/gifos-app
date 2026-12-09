@@ -1500,6 +1500,18 @@
         // units string), currency ('USD'|'USDC'), rail, sku|null,
         // txs: [{ rail, id, role, verifyUrl }] }.
         purchases: function(){ return rpc({type:'purchases'}); },
+        // PERMISSIONS this app sells (docs/app-permissions.md; the Rights wall): THIS app's own namespace only. A permission is
+        // held only with evidence from the app's maker (a Base USDC payment bound to it, or the maker's signature), never by a
+        // GifOS receipt. holderKey(): this person's key for this app alone; hold({line, evidence}); can(word); all() ->
+        // [{word, by}]; proofFor(word, challenge) -> {line, by, evidence, holderSig}, which the maker's server checks with
+        // js/gifos-app-perm.js verifyProof, trusting no GifOS server.
+        rights: {
+          holderKey: function(){ return rpc({type:'rights', op:'holderKey'}); },
+          hold: function(x){ return rpc({type:'rights', op:'hold', x:x}); },
+          can: function(word){ return rpc({type:'rights', op:'can', word:word}); },
+          all: function(){ return rpc({type:'rights', op:'all'}); },
+          proofFor: function(word, challenge){ return rpc({type:'rights', op:'proofFor', word:word, challenge:challenge}); },
+        },
         // Meetings (capabilities.meet). The app never touches WebRTC: the host
         // page runs each meeting and this object is only messages. passwordOrLink
         // is a room password, or a pasted invite when it contains : / or #.
@@ -4552,6 +4564,20 @@
       bg.addEventListener('click', (e) => { if (e.target === bg) finish(false); });
     });
   }
+  // The rights bridge (gifos.rights): one of five asks, each about THIS app's own namespace (GifOS.payBroker.appRights
+  // scopes by the app's verified signer + appId). Words and challenges are plain strings; a hold carries {line, evidence}.
+  const RIGHTS_OPS = ['holderKey', 'hold', 'can', 'all', 'proofFor'];
+  async function appRightsAsk(manifest, appBytes, d) {
+    const op = String(d.op || '');
+    if (RIGHTS_OPS.indexOf(op) < 0) throw new Error('rights: unknown ask');
+    if (!GifOS.payBroker || typeof GifOS.payBroker.appRights !== 'function') throw new Error('Permissions are not available on this computer.');
+    const r = await GifOS.payBroker.appRights(manifest, appBytes);
+    if (op === 'holderKey') return r.holderKey();
+    if (op === 'all') return r.all();
+    if (op === 'hold') return r.hold(d.x && typeof d.x === 'object' ? { line: d.x.line, evidence: d.x.evidence } : null);
+    if (op === 'can') return r.can(String(d.word || ''));
+    return r.proofFor(String(d.word || ''), String(d.challenge || ''));
+  }
   function handoffGuard(manifest, dir, kind) {
     const spec = HANDOFF_KINDS[kind];
     if (!spec) throw new Error(HANDOFF_KIND_ERR(kind));
@@ -5183,6 +5209,11 @@
       else if (d.type === 'purchases') {
         (GifOS.payBroker ? GifOS.payBroker.purchases(manifest, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
+      }
+      else if (d.type === 'rights') {
+        // this app's OWN permission namespace: the broker scopes every answer by the app's verified signer + appId
+        // (manifest + originalBytes of THIS frame); the app names a word, never another app or a purchase
+        appRightsAsk(manifest, originalBytes, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'sys') {
         // The seeded Calendar's own asks (rooms, reminders, opening a meeting), by its capabilities rooms and alarms.

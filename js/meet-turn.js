@@ -571,6 +571,22 @@
     for (const s of subs || []) for (let n = linksOf(s); n > 0 && k < ids.length; n--) out.set(ids[k++], s);
     return out;
   }
+  // poolUse(facts, subs, me) → { links, pool, short, mine, myShort, budget }: how the meeting's video pool stands, read the
+  // way planVideo reads it (the same facts, subscribers present and order), for THE TICKET IS THE USE: short, the up links
+  // that carry no video for want of a vouch; myShort, those of them that are mine (an end is me); mine, the vouched links
+  // whose vouch is my own ticket (my plan is consumed while mine > 0); budget, whether a subroom ask presents my ticket.
+  function poolUse(facts, subs, me) {
+    let pool = 0;
+    for (const s of subs || []) pool += linksOf(s);
+    const ups = [];
+    for (const f of facts || []) if (f && f.up && !f.gone && !f.dr) ups.push({ id: f.id, stage: !!f.g, cell: f.c, serial: f.s, a: f.a, b: f.b });
+    const rank = vouchRank(ups, pool), want = new Set(rank), payers = vouchPayers(rank, subs);
+    let mine = 0, myShort = 0;
+    for (const id of rank) { const p = payers.get(id); if (p && p.key === me) mine++; }
+    for (const u of ups) if (!want.has(u.id) && (u.a === me || u.b === me)) myShort++;
+    const bt = budgetTicket(subs), myS = (subs || []).find((s) => s && s.key === me);
+    return { links: ups.length, pool, short: Math.max(0, ups.length - rank.length), mine, myShort, budget: !!(bt && myS && bt === myS.ticket) };
+  }
   // budgetTicket(subs) → the meeting ticket a subroom ask presents: the subscriber whose ticket vouches for the most links
   // (the meeting's pipe budget follows it), the lowest key on a tie; null with no subscriber.
   function budgetTicket(subs) {
@@ -633,7 +649,7 @@
     //   { found: r, sg, far, link }        a new subroom (or a re-pipe, r unchanged): found it with sg; the pipe is opened here
     //   { wait: 1 }                        a door list, an answer or a door probe is on its way, or a subroom is opening
     //   { refused: why, retryAt }          budget, rate, no far end, the meeting full, no service: no pipe, ask again at retryAt
-    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, w: T.waitNew(), sees: 0, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, probedSig: null, probeAt: 0 };
+    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, w: T.waitNew(), sees: 0, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, probedSig: null, probeAt: 0, looking: false, lookAt: 0, heldOut: null };   // looking/lookAt/heldOut: SUB.2.5.1 (look below)
     // THE WARM STANDBY (TURN.9 for pipes). Every live pipe l<r> keeps a standby s<r>: a second relayed connection between
     // OTHER seats of the same two subrooms, connected and idle (keep-alives only: no media, no mesh traffic). When a live
     // end leaves (its goodbye) or its connection dies (the pc's own verdict), the standby pair takes the pipe over at once
@@ -1611,8 +1627,8 @@
       // the outage (no close, no reopen, no relayBack), so nothing else would say it answers again: the list is read again
       // after a handshake's resend. Every other refusal is the service's (or names it) and waits TURN_RETRY, doubling.
       const w = why === 'no-doors' ? RESEND_MS : T.waitSpan(sub.w, sub.sees, RETRY_MS);
-      const at = now + w + (sub.asker === 'joiner' ? waitJit(now, w) : 0);
-      sub.ans = true;
+      const at = now + w - (sub.asker === 'joiner' && why !== 'no-doors' ? waitJit(now, RETRY_MS) : 0);   // SUB.2.5 (3) / SUB.2.5.1: a newcomer's wait is shorter by up to a quarter of TURN_RETRY (never longer than TURN.10's)
+      sub.ans = true; sub.lookAt = now + RETRY_MS;   // SUB.2.5.1: a held newcomer's first look at the door list is one TURN_RETRY on
       subIdle(now, { refused: why, retryAt: at }, at);
     }
     // SUB.2.5: the share is fixed per seat and refusal (a hash of both, never a random draw: the same page refused at the same
@@ -1649,7 +1665,7 @@
     // TURN.10.1, THE PAGE'S OWN CONNECTION (no law models it: the Laws' relay never leaves a page): a refusal that named only
     // my own relay socket or my own door ends when that is back, and the ask goes again now. The service refused nothing.
     function ownBack(what) { sub.sees++; sub.w = T.waitNew(); if (sub.st === 'idle' && sub.retryAt > io.now()) sub.retryAt = io.now(); log('turn-sub ' + what + ' is back: ask again now'); }
-    function subIdle(now, out, retryAt) { sub.st = 'idle'; sub.token = null; sub.retryAt = retryAt || 0; sub.out = out; sub.gen++; }
+    function subIdle(now, out, retryAt) { if (sub.looking) { sub.looking = false; if (!out) out = sub.heldOut; }   /* SUB.2.5.1: a look that found nothing leaves my refusal as it stood */ sub.st = 'idle'; sub.token = null; sub.retryAt = retryAt || 0; sub.out = out; sub.gen++; }
     function subDoors(withToken) {
       const g = ++sub.gen, ng = netGen; sub.st = 'doors'; sub.out = busyOut;
       // an ask with the list in hand has the relay say which ends on record still hold a socket (SUB.3: a pipe with a dead end is
@@ -1764,7 +1780,7 @@
     }
     function subStep(now) {
       head.want = headWants(now);
-      const asker = (io.asker ? io.asker() : null) || (sub.repipe ? 'repipe' : null) || (head.want ? 'head' : null) || ((sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0 ? 'probe' : null);   // JOIN.2: the probe is the last reason (any ask of the Worker's goes first)   // SUB.3: a re-pipe is asked from either side, door 0 too
+      let asker = (io.asker ? io.asker() : null) || (sub.repipe ? 'repipe' : null) || (head.want ? 'head' : null) || ((sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0 ? 'probe' : null);   // JOIN.2: the probe is the last reason (any ask of the Worker's goes first)   // SUB.3: a re-pipe is asked from either side, door 0 too
       if (sub.st === 'found') {
         const live = Array.from(links.values()).some((L) => L.opener && sub.found && L.l === sub.found.link);
         if (live) return;
@@ -1772,6 +1788,7 @@
         if (sub.why === 'full') { sub.why = ''; subRefuse(now, 'full'); return; }
         subIdle(now, null, sub.retryAt);
       }
+      if (sub.looking && sub.st !== 'idle') { sub.asker = 'probe'; asker = 'probe'; }   // SUB.2.5.1: a held newcomer's look is JOIN.2's probe to its end: it asks nothing of the Worker
       if (!asker) { if (sub.st !== 'idle') subIdle(now, null, sub.retryAt); else if (sub.out && sub.out.join != null) sub.out = null; return; }
       sub.asker = asker;
       // A re-pipe is granted to a greeter of its door only. While my own door is empty at the relay and its fresh grant is
@@ -1991,6 +2008,19 @@
       doorEmpty() { if (io.sub && io.sub() > 0) rg.want = true; },
       // JOIN.2: the seat's first ask at door 0 stalled: dial the heads of the other doors the relay lists. true: a probe starts or is out
       probe() { if (!(io.sub && io.sub() === 0) || !io.tdoors || !io.probeDoor) return false; if (sub.st === 'probe' && sub.asker === 'probe') return true; if (sub.st !== 'idle' || (sub.out && sub.out.refused) || io.now() - sub.probeAt < PROBE_GAP_MS) return false; sub.wantProbe = true; return true; },
+      // SUB.2.5.1 A HELD NEWCOMER KEEPS LOOKING: my seat is held at door 0 (a newcomer the service refused; it calls this every
+      // mesh tick of its held wait). true: held (the page keeps the joiner's ask alive, so it goes when its wait is over, not
+      // at the seat's next round). Every TURN_RETRY (a jitter of up to a quarter on top) it reads the relay's door list: one
+      // relay frame, no Worker call; heads that differ from my last probe's are dialled (JOIN.2's probe), the same heads are not.
+      look() {
+        const o = sub.out, now = io.now();
+        if (sub.looking) return true;
+        if (!(o && o.refused) || !(io.sub && io.sub() === 0)) return false;
+        if (sub.st === 'idle' && now < sub.retryAt && now >= sub.lookAt && io.tdoors && io.probeDoor) {
+          sub.lookAt = now + RETRY_MS + waitJit(now, RETRY_MS); sub.heldOut = o; sub.looking = true; sub.asker = 'probe'; subDoors(false);
+        }
+        return true;
+      },
       regrant() { const o = rg.out; rg.out = null; return o; },
       // SUB.10.8: my door's subroom is gone (see regrantStep): its number while my seat still sits at that door, else -1
       // Once the seat has left that door, what this page still held of the room's joining connections ends with it (a seat that
@@ -2011,7 +2041,7 @@
       // refused (the wait still running)? A newcomer's seat is then held: it founds nothing and knocks again. was: my seat
       // has sat in this meeting: its founding attempt founds as 0.9.25, and the first one after a refusal does so whatever
       // the wait (the refusal is the answer, once). Not refused: the ask is open or goes out now
-      held(was) { if (sub.ans) { sub.ans = false; if (was) return true; } const o = sub.out; return !!(o && o.refused && io.now() < o.retryAt); },
+      held(was) { if (sub.ans) { sub.ans = false; if (was) return true; } if (sub.looking) return true;   /* SUB.2.5.1: my look is out: still held */ const o = sub.out; return !!(o && o.refused && io.now() < o.retryAt); },
       // The pipes this page holds an end of, for the media plane: the far end's peer id and subroom, the pipe, who opened it.
       pipeEnds() { const out = []; for (const L of links.values()) if (L.farPid) out.push({ peer: L.far, sub: L.farR, pipe: L.l, opener: !!L.opener, video: !!L.video, up: L.state === 'up', standby: !!L.sb, direct: !!L.direct }); return out; },
       standby(pid) { const L = links.get(pid); return !!L && L.sb; },   // a warm standby: keep-alives only, nothing rides it
@@ -2164,7 +2194,7 @@
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
-    vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, subsPresent, createLinks,
+    vouchToken, vouchParts, tvOk, TV_KEYS, bridgeHolds, bridgeForm, linkId, clientEnd, pausedBy, stripPaused, vouchRank, vouchPlan, vouchPayers, budgetTicket, poolUse, subsPresent, createLinks,
   };
   GifOS.meetTurn = api;
   if (isNode) module.exports = api;
