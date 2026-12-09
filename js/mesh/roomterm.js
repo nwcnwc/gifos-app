@@ -121,7 +121,7 @@
     entCheck() {
       if (this.entIsl || this.l8471() || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       let n = 0, first = -1;
-      for (const g of this.lastGreeters) { const it = this.entAsk.get(g); if (it === undefined || this.TICK - it < K.ISLAND_WAIT || this.entAnsAt >= it) continue; n++; if (first < 0 || it < first) first = it; }
+      for (const g of this.lastGreeters) { const it = this.entAsk.get(g); if (it === undefined || this.TICK - it < K.ISLAND_WAIT || (this.entAnsAt >= it && this.TICK - this.entAnsAt < K.ENT_ANS_HOLD)) continue;   /* L8.47.7: an answer holds the entry two silent rounds, not for good */ n++; if (first < 0 || it < first) first = it; }
       if (n < 2) {
         if (n !== 1 || this.lastGreeters.length !== 1) return false;
         const it = this.entAsk.get(this.lastGreeters[0]); if (it === undefined || this.greetersAt < it + K.ISLAND_WAIT) return false;

@@ -205,6 +205,7 @@
     // C++: mesh.cpp:wireTx  (CLOCKS: the frame leaves now; its holder-clock fields are on my clock)
     function wireTx(m) {
       const s = seat(); if (!s || m.fhTo >= 0) return;
+      m.dsat = !!(s.hasCoord && s.state === 3);   // every frame says whether I am seated: a seeker tells an answer from the room apart from another seeker's word
       m.tx = w.TICK - s.clkHeld;
       if (m.born >= 0) m.born = (w.TICK - m.born) - s.clkHeld;   // L16.7.1: a claim's birth travels as an age on my clock
       if (m.sigAt >= 0 && m.id === me) m.sigL = m.sigAt;
