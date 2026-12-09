@@ -29450,13 +29450,13 @@
       if (!el || !facts || !facts.role) return null;
       for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
       sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) });
-      if (facts.role !== 'share') return null;
+      if (facts.role !== 'share' && facts.role !== 'float') return null;   // the plane plays a share and paints a float
       const r = (0, /*()*/__M.order)('sink', el, facts);
       if (r && r.bound) ctNote('screen-src', { sid: String(facts.id).slice(0, 8), from: r.from });
       return r;
     }
     function sinkDrop(el) {
-      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.facts.role === 'share') (0, /*()*/__M.order)('sink', el, null); }
+      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.facts.role === 'share' || s.facts.role === 'float') (0, /*()*/__M.order)('sink', el, null); }
     }
     // The screen's facts the core decides on, reported by the view (G3c; Fable: a host fact reported up, never view state
     // the core reads behind its back): what panel, pane or full-screen view is open, what the person picked to look at.

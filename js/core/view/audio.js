@@ -145,9 +145,10 @@
       cls: { folded: 'run-stage-folded', dragging: 'run-stage-dragging', big: 'run-stage-big' },
       words: { chip: T('stageChip', 'Stage'), unfold: T('stageShow', 'Show the Stage'), fold: T('stageFold', 'Minimize the Stage') },
     });
-    var flt = K.stageFloat(M, {
+    var flt = K.stageFloat(C, {
       id: 'stage-lens', source: stageVideo,
       level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
+      face: function (v) { return v === stageVideo() ? { pic: 'strip' } : null; },
       live: function () { return stageOn() && !!stageVideo(); },
     });
     function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }   // a repaint writes only changes

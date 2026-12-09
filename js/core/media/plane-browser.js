@@ -10208,6 +10208,8 @@
     // view dropped the element (unbound). Answers where the picture comes from, and whether it was bound again just now.
     function sinkBind(el, f) {
       if (!el) return null;
+      const floats = sinkBind.floats || (sinkBind.floats = new Map());   // element -> float painter
+      if ((f && f.role === 'float') || (!f && floats.has(el))) return floatBind(el, f);
       if (!f) { el._vt = null; wkBindVideo(el, null); return null; }
       const src = ctScreenTrack(f.id);
       const tr = src ? src.track : null, bound = el._vt !== tr;
@@ -10220,6 +10222,242 @@
       }
       facePaint(el, f.id === __C.myId ? { pic: 'none' } : { id: f.id, where: 'stage', pic: 'share' });
       return { from: src ? src.from : 'none', live: !!tr, bound };
+          // THE FLOAT PAINTER (sink role 'float'). A floating window (picture in picture) plays a <video> the view owns; what it
+      // shows is painted here, into a canvas whose captured track is that element's picture. The view declares what to show
+      // (act.sink(el, f)) and the plane paints it; it never asks the view. f:
+      //   src, track   the picture: an element, or a track the view plays in a hidden element of its own (src)
+      //   face         the face rule's subject: the picture wears the level this viewer sees it at, read again every frame, and
+      //                is drawn through blurDraw at the tile's own strength (blurViewFrac), 15% over size so the soft rim falls
+      //                outside the float
+      //   cut          { pid, j, n, cols }: a far talker, cut from the Stadium picture where the composite placed that cell
+      //   names        { pid: name }: who each cell is, drawn after the picture so a name is never under the blur (the cut is
+      //                one named cell; the whole Stadium, key 'stadium', names each cell its composite names)
+      //   card         { initial, name, sub }: a seat with no picture (its letter and name, redrawn once a second)
+      //   app          an ImageBitmap of the shared app's own drawing, drawn whole while the view holds it
+      //   people       { room, words, me, others, total, rows, w, h }: the meeting card (no camera anywhere), drawn on change
+      //   none         nothing may float now: black, never a stale picture
+      //   auto, run    keep painting for a grace after the tab hides (a hide's own float may still open) / while a document
+      //                window plays the element
+      // The paint clock runs while the element floats, while run is set, or in that hidden grace; frames come from the
+      // track where the browser can read one (MediaStreamTrackProcessor: a hidden page may pause the tile), else from the
+      // element. A browser with no canvas capture answers { ok: false } and the view floats a clear picture itself.
+      function floatBind(el, f) {
+        let Z = floats.get(el);
+        if (!f) {
+          if (Z) { floatRun(Z, false); floats.delete(el); try { Z.track.stop(); } catch (e) {} }
+          return null;
+        }
+        if (!Z) {
+          try {
+            const canvas = document.createElement('canvas');
+            if (typeof canvas.captureStream !== 'function') return { ok: false };
+            canvas.width = f.people ? f.people.w : 320; canvas.height = f.people ? f.people.h : 180;
+            const ctx = canvas.getContext('2d');
+            const stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
+            if (!ctx || !track) return { ok: false };
+            Z = { el, canvas, ctx, stream, track, f: null, src: null, rd: null, clone: null, frame: null, srcTrack: null, stop: null, hidAt: 0, sig: '', appDrawn: null };
+            floats.set(el, Z);
+            wkBindVideo(el, stream);   // the plane's one binder
+            // Floating starts the paint clock at once (a Float tap in a tab still in view would else wait for the next declare).
+            const up = () => { if (floats.get(el) === Z) floatRun(Z, floatWanted(Z)); };
+            el.addEventListener('enterpictureinpicture', up);
+            el.addEventListener('leavepictureinpicture', up);
+            el.addEventListener('webkitpresentationmodechanged', up);
+            const pr = el.play(); if (pr && pr.catch) pr.catch(() => {});
+          } catch (e) { return { ok: false }; }
+        }
+        const was = Z.f;
+        Z.f = f;
+        if (!was || was.src !== f.src || was.track !== f.track || was.key !== f.key || !!f.none) { Z.src = f.none ? null : (f.src || null); floatPump(Z, false); }
+        if (f.none) { floatRun(Z, floatWanted(Z)); floatBlack(Z); return { ok: true, level: 2 }; }
+        floatRun(Z, floatWanted(Z));
+        floatPaint(Z, !!f.force);
+        if (el.readyState < 1) floatFrame(Z);   // a float can open only once the element holds a frame
+        return { ok: true, level: floatLevel(Z) };
+      }
+      function floatUp(Z) { return document.pictureInPictureElement === Z.el || Z.el.webkitPresentationMode === 'picture-in-picture'; }
+      function floatWanted(Z) {
+        if (!document.hidden) Z.hidAt = 0; else if (!Z.hidAt) Z.hidAt = Date.now();
+        const T = GifOS.timings, grace = 2 * (T.PIP_AUTO_FALLBACK_MS + T.PIP_CARD_READY_MS);
+        if (Z.f && Z.f.people) return false;   // the meeting card is drawn when the view declares a new one, never on a clock
+        return floatUp(Z) || !!(Z.f && Z.f.run) || !!(Z.f && Z.f.auto && document.hidden && Date.now() - Z.hidAt < grace);
+      }
+      function floatLevel(Z) {
+        const f = Z.f;
+        if (!f || f.people || f.card || f.app) return 0;
+        if (!f.face) return 2;   // a picture with no face named is drawn blurred
+        const lv = facePaint(floatLevel.el || (floatLevel.el = document.createElement('i')), f.face, 'pic');
+        return typeof lv === 'number' ? lv : 2;   // no answer: blurred
+      }
+      function floatRun(Z, on) {
+        if (on && !Z.stop) {
+          const tick = () => {
+            if (!floatWanted(Z)) { floatRun(Z, false); return; }
+            if (Z.src) {
+              let cur = null; try { cur = Z.f.track || (Z.src.srcObject && Z.src.srcObject.getVideoTracks()[0]); } catch (e) { cur = null; }
+              if (!Z.rd || cur !== Z.srcTrack) floatPump(Z, true);   // a tile that changed its track is read anew
+            }
+            try { floatPaint(Z, false); } catch (e) {}
+          };
+          const ms = Math.round(1000 / GifOS.timings.PIP_LENS_FPS);
+          const h = GifOS.meshMedia.workerClock(ms, tick);   // a hidden tab keeps painting
+          Z.stop = () => { try { h.stop(); } catch (e) {} };
+          floatPump(Z, true);
+        } else if (!on && Z.stop) { const s = Z.stop; Z.stop = null; s(); floatPump(Z, false); }
+      }
+      function floatPump(Z, on) {
+        if (Z.rd) { const r = Z.rd; Z.rd = null; try { r.cancel(); } catch (e) {} }
+        if (Z.clone) { try { Z.clone.stop(); } catch (e) {} Z.clone = null; }
+        if (Z.frame) { try { Z.frame.close(); } catch (e) {} Z.frame = null; }
+        if (!on || typeof window.MediaStreamTrackProcessor !== 'function') return;
+        let tr = null; try { tr = (Z.f && Z.f.track) || (Z.src && Z.src.srcObject && Z.src.srcObject.getVideoTracks()[0]); } catch (e) { tr = null; }
+        Z.srcTrack = tr;
+        if (!tr || tr.readyState !== 'live') return;
+        let rd = null;
+        try { Z.clone = tr.clone(); rd = new window.MediaStreamTrackProcessor({ track: Z.clone }).readable.getReader(); } catch (e) { if (Z.clone) { try { Z.clone.stop(); } catch (e2) {} Z.clone = null; } return; }
+        Z.rd = rd;
+        (async () => {
+          for (;;) {
+            let r; try { r = await rd.read(); } catch (e) { r = { done: true }; }
+            if (r.done || Z.rd !== rd) {
+              if (r.value) { try { r.value.close(); } catch (e) {} }
+              if (Z.rd === rd) floatPump(Z, false);   // the track ended: the next tick reads the tile's current one
+              return;
+            }
+            if (Z.frame) { try { Z.frame.close(); } catch (e) {} }
+            Z.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
+          }
+        })();
+      }
+      function floatFrame(Z) { if (typeof Z.track.requestFrame === 'function') { try { Z.track.requestFrame(); } catch (e) {} } }
+      function floatBlack(Z) {
+        try { Z.ctx.filter = 'none'; Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height); } catch (e) {}
+        Z.sig = ''; Z.appDrawn = null; floatFrame(Z);
+      }
+      function floatSize(Z, w, h) { if (Z.canvas.width !== w || Z.canvas.height !== h) { Z.canvas.width = w; Z.canvas.height = h; } }
+      function floatPaint(Z, force) {
+        const f = Z.f;
+        if (!f || f.none) return;
+        if (f.people) return floatPeople(Z, force);
+        if (f.card) return floatCard(Z, f.card);
+        if (f.app) return floatApp(Z, f.app);
+        const fr = Z.frame, src = fr || Z.src;
+        if (!src) return;
+        const sw = fr ? fr.displayWidth : src.videoWidth, sh = fr ? fr.displayHeight : src.videoHeight;
+        if (!(sw > 0 && sh > 0)) return;
+        const cut = f.cut ? GifOS.meshMedia.faceSrcRect(f.cut.j, f.cut.n, f.cut.cols, sw, sh) : null;
+        const cw = cut ? cut.sw : sw, ch = cut ? cut.sh : sh;
+        if (!(cw > 0 && ch > 0)) return;
+        const k = Math.min(1, 480 / Math.max(cw, ch));   // a float is small: 480 px on the long side is plenty
+        const w = Math.max(2, Math.round(cw * k)), h = Math.max(2, Math.round(ch * k));
+        floatSize(Z, w, h);
+        // The tile's own numbers (blurViewFrac: the Max is the sender's Max in a room with a clear right), so the float blurs
+        // exactly as hard as the tile it comes from.
+        const frac = blurViewFrac(floatLevel(Z));
+        const dw = frac > 0 ? w * 1.15 : w, dh = frac > 0 ? h * 1.15 : h;
+        if (cut) {
+          // A far talker cut from the Stadium wears that person's level: the whole picture is drawn so the cut lands on the
+          // float, blurred at the face's own size.
+          const fx = dw / cut.sw, fy = dh / cut.sh, ow = sw * fx, oh = sh * fy, ox = (w - dw) / 2 - cut.sx * fx, oy = (h - dh) / 2 - cut.sy * fy;
+          if (frac > 0) blurDraw(Z.ctx, src, ox, oy, ow, oh, frac * Math.max(w, h) / ow);
+          else Z.ctx.drawImage(src, cut.sx, cut.sy, cut.sw, cut.sh, 0, 0, w, h);
+          floatNames(Z.ctx, f.names, [{ pid: f.cut.pid, x: 0, y: 0, w: w, h: h }]);
+          Z.sig = ''; floatFrame(Z); return;
+        }
+        if (frac > 0) blurDraw(Z.ctx, src, (w - dw) / 2, (h - dh) / 2, dw, dh, frac * Math.max(w, h) / dw);
+        else Z.ctx.drawImage(src, 0, 0, w, h);
+        try {
+          const cv = sdView.canvas, ids = f.key === 'stadium' && sdView.cellIds ? sdView.cellIds() : null;
+          if (ids && cv && cv.width > 2 && cv.height > 2) {
+            const G = Math.max(1, sdView.cols() | 0), c = cv.width / G, kx = dw / cv.width, ky = dh / cv.height, cells = [];
+            for (let j = 0; j < ids.length; j++) {
+              const x = (j % G) * c, y = Math.floor(j / G) * c;
+              if (ids[j] && y + c <= cv.height + 0.5) cells.push({ pid: String(ids[j]), x: (w - dw) / 2 + x * kx, y: (h - dh) / 2 + y * ky, w: c * kx, h: c * ky });
+            }
+            floatNames(Z.ctx, f.names, cells);
+          }
+        } catch (e) {}
+        Z.sig = '';
+        floatFrame(Z);
+      }
+      // Each named cell's name on the float: a dark band at the cell's foot and the name, measured and ellipsised to the
+      // cell (the tiles' cell names, the same font rule: 0.11 of the cell, 10-16 px; cells under 48 px carry none).
+      function floatNames(ctx, names, cells) {
+        for (const c of cells) {
+          const nm = c && c.pid && names ? names[c.pid] : '';
+          if (!nm || !(c.w >= 48)) continue;
+          const fs = Math.max(10, Math.min(16, Math.round(c.w * 0.11))), pad = Math.max(3, Math.round(fs * 0.4)), bh = Math.round(fs * 1.25 + pad);
+          ctx.save();
+          ctx.filter = 'none';
+          ctx.fillStyle = 'rgba(10,10,15,0.62)'; ctx.fillRect(c.x, c.y + c.h - bh, c.w, bh);
+          ctx.fillStyle = '#eef'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+          let s = String(nm); const lim = c.w - pad * 2;
+          if (ctx.measureText(s).width > lim) { while (s.length > 1 && ctx.measureText(s + '…').width > lim) s = s.slice(0, -1); s += '…'; }
+          ctx.fillText(s, c.x + pad, c.y + c.h - bh / 2);
+          ctx.restore();
+        }
+      }
+      // A seat with no picture (camera off) floats its name card: the letter its tile shows, and the name. Redrawn on a
+      // change, and once a second so a float that opens later still gets a frame.
+      function floatCard(Z, card) {
+        const sig = card.initial + '|' + card.name + '|' + (card.sub || '') + '|' + Math.floor(Date.now() / 1000);
+        if (Z.sig === sig) return;
+        Z.sig = sig; Z.appDrawn = null;
+        const w = 480, h = 270, x = Z.ctx;
+        floatSize(Z, w, h);
+        x.filter = 'none';
+        x.fillStyle = '#14141f'; x.fillRect(0, 0, w, h);
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = '#3a3a55'; x.font = '800 120px system-ui, sans-serif';
+        x.fillText(card.initial || '?', w / 2, h / 2 - 18);
+        x.fillStyle = '#e8e8f0'; x.font = '600 26px system-ui, sans-serif';
+        x.fillText(String(card.name || '').slice(0, 28), w / 2, h - 46);
+        if (card.sub) { x.fillStyle = '#9a9ab0'; x.font = '500 18px system-ui, sans-serif'; x.fillText(String(card.sub).slice(0, 36), w / 2, h - 18); }
+        floatFrame(Z);
+      }
+      // The shared app's frame (the app's own drawing, asked for by the view), drawn whole.
+      function floatApp(Z, b) {
+        if (Z.appDrawn === b) return;
+        const w = Math.max(2, b.width), h = Math.max(2, b.height);
+        floatSize(Z, w, h);
+        Z.ctx.filter = 'none';
+        try { Z.ctx.drawImage(b, 0, 0, w, h); } catch (e) { return; }
+        Z.appDrawn = b; Z.sig = '';
+        floatFrame(Z);
+      }
+      // The meeting card (no camera on anywhere): the room, each person's letter and name, the talker and each mic. Text
+      // and shapes only, never a picture; drawn when the view declares a new card.
+      function floatPeople(Z, force) {
+        const m = Z.f.people;
+        if (!force && Z.peopleDrawn === m) return;
+        Z.peopleDrawn = m; Z.appDrawn = null; Z.sig = '';
+        const x = Z.ctx, W = m.w, H = m.h;
+        floatSize(Z, W, H);
+        x.filter = 'none';
+        const fit = (s, max) => { s = String(s); if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+        x.fillStyle = '#0d0f14'; x.fillRect(0, 0, W, H);
+        x.textBaseline = 'middle'; x.textAlign = 'left';
+        x.font = '600 22px system-ui, sans-serif'; x.fillStyle = '#9aa3b2';
+        x.fillText(fit(m.room, W - 40), 20, 28);
+        const people = [m.me].concat(m.others);
+        for (let i = 0; i < people.length; i++) {
+          const p = people[i], y = 74 + i * 44;
+          x.beginPath(); x.arc(40, y, 17, 0, Math.PI * 2);
+          x.fillStyle = p.talk ? '#2fbf71' : '#2b303b'; x.fill();
+          x.font = '800 18px system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff';
+          x.fillText(p.initial || '', 40, y + 1);
+          x.font = '600 16px system-ui, sans-serif'; x.textAlign = 'right';
+          x.fillStyle = p.muted ? '#ff8a80' : '#7ee2a8';
+          x.fillText(p.muted ? m.words.off : m.words.on, W - 20, y);
+          x.font = '500 22px system-ui, sans-serif'; x.textAlign = 'left'; x.fillStyle = p.talk ? '#fff' : '#d6dae2';
+          x.fillText(fit(p.you ? p.name + ' (' + m.words.you + ')' : p.name, W - 190), 68, y);
+        }
+        if (m.total > people.length) {
+          x.font = '500 18px system-ui, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9aa3b2';
+          x.fillText('+' + (m.total - people.length) + ' ' + m.words.more, 68, 74 + m.rows * 44 - 6);
+        }
+        floatFrame(Z);
+      }
     }
     // THE SCREEN SHOT SAMPLER's source (js/core/media/shots.js): the core's rules (model.chat.shots, shotShares), each
     // share's picture (ctScreenTrack: never the Stage strip, a composite of faces), and the pictures reported up
