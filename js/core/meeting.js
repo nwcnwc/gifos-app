@@ -28354,10 +28354,10 @@
     //           Stage strip, a Stadium big enough per person to check (not xvSdBig). Not required: nothing is forced.
     // -> '' | 'unsafe' (a trip) | 'cantcheck' (required here, this device cannot check) | 'checking' (a first look pending)
     function xvHeld(id, where, shareView) {
-      // THE SHARE'S OWN CHECK (shareView): a screen shared from the Row reaches me through the sharer's Stage feed, which my loop looks at
-      // as 'scr:<seat>' (the media plane's sources); the sharer's camera is its tile (checked as id), another picture, so a hold on the
-      // camera never holds the share, and the share waits for its own first look. The room's level (xvLv) stays the sharer's own.
-      const ck = shareView && id !== 'me' && id !== myId && where === 'stage' && shareOnlyStage(id) ? 'scr:' + id : id;
+      // THE SHARE'S OWN CHECK (shareView): a screen shared from the Row reaches me through the Stage feed, the picture my loop looks at as
+      // 'stage' (looked at while such a share could show clear); the sharer's camera is its tile (checked as id), another picture, so a
+      // hold on the camera never holds the share. The room's level (xvLv) stays the sharer's own.
+      const ck = shareView && id !== 'me' && id !== myId && where === 'stage' && shareOnlyStage(id) ? 'stage' : id;
       const me = id === 'me' || id === myId;
       // MY OUTGOING PICTURES, each looked at by its own name: 'me' is my main picture (camera, share or rebroadcast) and 'me:stg'
       // the screen I share from the Row, which leaves through the Stage feed while my camera stays the main picture. A look at
@@ -28373,7 +28373,7 @@
       if (me ? hard(own) : (hard(ck) || (where === 'stage' && hard('stage')))) return 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
-      if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && ck === id && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
+      if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
       return trip ? 'checking' : '';
     }
     function xvRemoteTripped() { if (!xvInReq()) return false; if (xvCant) return true; for (const id of xvTrip) if (id !== 'me' && id !== 'me:stg' && String(id).indexOf('pk:') !== 0) return true; return false; }

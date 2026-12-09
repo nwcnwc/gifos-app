@@ -5047,18 +5047,6 @@
         const k = String(pid);
         if ((inOn && (held(pid) || lv(pid) < 2)) || rolled.get(k) === v) out.push({ id: pid, el: v });
       }
-      // A screen shared from the Row reaches me through its sharer's Stage feed while the tile shows the camera: the share is its own
-      // source, 'scr:<seat>' (the core's xvHeld reads it for the share itself, pic 'share'; a hold on the camera never holds the share).
-      if (inOn) for (const pid of __C.peers.keys()) {
-        if (!(0, /*()*/__C.shareOnlyStage)(pid)) continue;
-        const sh = ctScreenTrack(pid);
-        if (!sh || !sh.track || sh.from !== 'stg') continue;
-        const id = 'scr:' + pid;
-        let lvs = 2; try { lvs = (0, /*()*/__C.xvLv)(pid, 'stage') | 0; } catch (e) { lvs = 2; }
-        if (!(held(id) || lvs < 2)) continue;
-        let el = null; try { const f = __C.mosIn && __C.mosIn.get('stg:' + pid); el = f && f.el && f.el.srcObject ? f.el : null; } catch (e) { el = null; }
-        out.push(el ? { id, el } : { id, track: sh.track });
-      }
       // A rolled picture that is not the seat's own tile (a Stage feed): its own source, 'pk:<seat>'.
       for (const [pid, el] of rolled) {
         const p = __C.peers.get(pid) || __C.peers.get(Number(pid));
@@ -5067,7 +5055,11 @@
       }
       if (inOn) {
         const sv = __V.stagefeedEl && __V.stagefeedEl.querySelector('[data-row="sgs"] video');
-        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2)) out.push({ id: 'stage', el: sv });
+        // The Stage feed also carries every screen shared from the Row, whose own hold this check is (the core's xvHeld for pic 'share'):
+        // it is looked at while any such share could show clear here, even when another face on the strip keeps the strip blurred.
+        let rowShare = false;
+        try { for (const pid of __C.peers.keys()) if ((0, /*()*/__C.shareOnlyStage)(pid) && ((0, /*()*/__C.xvLv)(pid, 'stage') | 0) < 2) { rowShare = true; break; } } catch (e) { rowShare = false; }
+        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2 || rowShare)) out.push({ id: 'stage', el: sv });
         // The Stadium as I am shown it: checked only while small (xvMosaicOk); a big one is skipped like any crowd.
         // The Stadium's picture as it is SHOWN: the gallery's box (#stadwhole) when there is one, else the strip's own tile
         // (a parked source strip is a few pixels wide and is never what the person sees).
