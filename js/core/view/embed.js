@@ -613,11 +613,11 @@
     function levelOf(v) {
       if (!v) return 2;
       var probe = levelOf.el || (levelOf.el = document.createElement('i'));   // a detached element: the float draws on the lens
-      if (v === $('emb-share-video')) return facePaint(probe, shareFace(v.dataset.sid), 'pic');   // a share wears its sharer's blur (paintPane)
-      return facePaint(probe, { pic: 'strip' }, 'pic');
+      return facePaint(probe, faceOf(v), 'pic');
     }
-    var flt = K.stageFloat(M, {
-      id: 'emb-lens', source: visibleVideo, level: levelOf,
+    function faceOf(v) { return v === $('emb-share-video') ? shareFace(v.dataset.sid) : { pic: 'strip' }; }   // a share wears its sharer's blur (paintPane)
+    var flt = K.stageFloat(C, {
+      id: 'emb-lens', source: visibleVideo, level: levelOf, face: faceOf,
       live: function () { return roomHosted() && !audioOnly; },
       onChange: function () { paintFloat(); },
     });

@@ -31,6 +31,12 @@
  * page's: locked exactly while the outer page shows its lock (an unlocked wall's frames are unlocked, a locked wall covers
  * them all), never a lock screen of its own; its touches count as the outer page's.
  *
+ * THE MONITOR WALL LOCKS TOO (GifOS.care.wall(true), called by js/monitor.js): the wall is a screen showing rooms, so it
+ * locks after WALL idle time with the same lock screen and the same unlock (passkey or PIN) as a staff device, whatever its
+ * pass or care site. The idle time is the wall's own setting (5 / 15 / 30 / 60 minutes or never; CARE_WALL_LOCK_MIN
+ * unless set) kept on the device. The wall never starts locked (a reload keeps a lock it had), and "never" never locks.
+ * The wall's alerts (js/monitor.js) paint above the lock; its room frames follow the wall's lock like any frame.
+ *
  * A LOST DEVICE. The organization revokes that device's pass id (the revoked-pass list the payment service, the
  * meeting service and the TURN service read). The payment service then signs no meeting ticket for it and says so
  * (revoked), and the meeting service refuses a revoked care right at the door (close 4021). Hearing either, this device
@@ -76,6 +82,7 @@
   let readOnce = false;       // staffNow was read at least once
   let lastTouch = now();
   let recordingNow = false;
+  let wallNow = false;        // this page is the Monitor wall (GifOS.care.wall): it locks on its own idle setting
   const peers = new Map();    // pid -> {role, staffId, staffName} checked on that seat's own link
   const listeners = new Set();
   const tell = (what) => { for (const f of listeners) { try { f(what); } catch (e) {} } };
@@ -108,9 +115,21 @@
   // start lock, no clocks) and its touches are the outer page's. A frame on another site's page (an embed) is its own screen.
   function follower() { try { return root.parent !== root && !!root.parent.GifOS; } catch (e) { return false; } }
   // lockable(): this page decides a lock (a staff device's own page, not a follower frame).
-  function lockable() { return staffDevice() && !follower(); }
+  function lockable() { return (staffDevice() || wallNow) && !follower(); }
+  // ---- the Monitor wall's own idle setting (minutes; 0 = never) --------------------------------------------------------
+  const WALL_KEY = 'gifos-wall-lock-min';   // '5' | '15' | '30' | '60' | '0' (never): this wall's choice
+  const WALL_PICKS = [5, 15, 30, 60, 0];
+  function wallMin() {
+    let w = null; try { w = store().getItem(WALL_KEY); } catch (e) { w = null; }
+    const n = w == null || w === '' ? NaN : Number(w);
+    return WALL_PICKS.includes(n) ? n : (GifOS.timings && GifOS.timings.CARE_WALL_LOCK_MIN) || 15;
+  }
+  function setWallMin(n) { n = Number(n); if (!WALL_PICKS.includes(n)) return false; try { store().setItem(WALL_KEY, String(n)); } catch (e) { return false; } return true; }
+  function wall(onNow) { wallNow = onNow !== false; if (wallNow) refresh().catch(() => {}); return wallNow; }
+  // active(): a lock may show on this page (care on, or the wall).
+  function active() { return on() || wallNow; }
   function keepMs() { return GifOS.timings.CARE_NAV_KEEP_MS; }
-  function idleMs() { return on() ? ((staffNow && staffNow.idleLockMin) || (SUB() ? SUB().CARE_IDLE_MIN : 5)) * 60000 : 0; }
+  function idleMs() { if (wallNow) return wallMin() * 60000; return on() ? ((staffNow && staffNow.idleLockMin) || (SUB() ? SUB().CARE_IDLE_MIN : 5)) * 60000 : 0; }
 
   // ---- the audit log (js/care-audit.js), when loaded -----------------------------------------------------------------
   const early = [];   // acts handed before this page first read its care pass (a join as the page starts): written once it is read
@@ -141,7 +160,7 @@
     }
     // A staff device starts locked: the staff member unlocks it (their own unlock on this device), unless this page is the
     // next page of an unlocked one (carried()).
-    if (lockable() && !wasLockable && !locked() && !carried()) lock('start');
+    if (lockable() && !wasLockable && !wallNow && !locked() && !carried()) lock('start');   // the wall never starts locked
     if (first && early.length) { const list = early.splice(0); for (const [k, f, at] of list) note(k, Object.assign({}, f, { heldMs: Math.max(0, now() - at) })); }
     return staff();
   }
@@ -153,7 +172,7 @@
   function locked() {
     if (follower()) { try { const P = root.parent.GifOS.care; return !!(P && P.locked()); } catch (e) { return false; } }   // the outer page's lock
     let w = false; try { w = store().getItem(LOCKED_KEY) === '1'; } catch (e) { w = false; }
-    return w && (!readOnce || staffDevice() || isStopped());
+    return w && (!readOnce || staffDevice() || wallNow || isStopped());
   }
   function isStopped() { return !!readJson(STOPPED_KEY); }
   // carried(): an unlocked page of this device hid for its own navigation within CARE_NAV_KEEP_MS of this page's start
@@ -168,8 +187,8 @@
   function hasUnlock() { const u = readJson(UNLOCK_KEY); return !!(u && (u.kind === 'pin' || u.kind === 'passkey')); }
   function unlockKind() { const u = readJson(UNLOCK_KEY); return u ? u.kind : null; }
   function lock(why) {
-    if (!on()) return false;
-    if (!staffDevice() && why !== 'revoked') return false;   // the lock is for staff devices; a stopped device locks whatever it was
+    if (!on() && !wallNow) return false;
+    if (!staffDevice() && !wallNow && why !== 'revoked') return false;   // the lock is for staff devices; a stopped device locks whatever it was
     const was = locked();
     hiddenSince = 0; writeJson(KEEP_KEY, null);
     try { store().setItem(LOCKED_KEY, '1'); } catch (e) {}
@@ -188,6 +207,7 @@
   function tick(t, hidden) {
     if (!lockable() || locked()) { hiddenSince = 0; return null; }
     const at = t == null ? now() : t;
+    if (wallNow) hidden = false;   // a wall runs on with its screen away (the app's foreground service): only idle time locks it
     if (hidden && !recordingNow) {
       if (!hiddenSince) { hiddenSince = at; writeJson(KEEP_KEY, { at }); }
       if (at - hiddenSince >= keepMs()) { lock('hidden'); return 'hidden'; }
@@ -293,7 +313,7 @@
   function peerLabel(pid) { const s = peers.get(pid); return s && s.staffName ? s.staffName + ' ✓' : null; }
 
   GifOS.care = {
-    PIN_MIN, on, envCare, role, may, refusal, allow, staff, myName, idleMs, refresh,
+    PIN_MIN, on, active, wall, wallMin, setWallMin, WALL_PICKS, envCare, role, may, refusal, allow, staff, myName, idleMs, refresh,
     lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock,
     stopped: stop, wipe,
     note, noteRoom, proofFor, checkPeer, peerStaff, peerLabel, peers: peerList,

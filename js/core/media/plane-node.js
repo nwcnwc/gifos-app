@@ -1440,8 +1440,7 @@
     // `enabled`, so a disabled camera would still send, and one left in place would be live again on the next knock. It
     // returns only by a new choice (the agent's video.out.open). The agent's voice stops; a microphone is disabled as on a
     // page (the seat's silent sender stays: a muted seat keeps its audio slot).
-    function quietAtDoor() {
-      C.mediaJoined = false;
+    function quietAtDoor() {   // the core counts the seat not joined before it calls this
       try { root.sessionStorage.removeItem(C.RECOVER_MEDIA_KEY); } catch (e) {}
       C.planMeasured('voice', { ended: 'bot' });   // the agent's voice stops (the core holds the track)
       const ls = C.localStream;

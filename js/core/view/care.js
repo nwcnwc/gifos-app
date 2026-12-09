@@ -88,7 +88,7 @@
   function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }
   function say(box, words) { const e = box.querySelector('.care-err'); if (e) e.textContent = words || ''; }
   function paintLock() {
-    if (!C.on() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
+    if (!C.active() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
     css(); exitFloat(); setInert(true);
     const box = lockBox();
     box.textContent = '';
@@ -180,7 +180,7 @@
     setInterval(() => { C.refresh().then(() => { paintChip(); paintLock(); }).catch(() => {}); }, GifOS.timings.CARE_REFRESH_MS);
     root.addEventListener('storage', (e) => { if (e && /^gifos-care-/.test(String(e.key || ''))) { paintLock(); paintChip(); } });   // another tab locked or unlocked
   }
-  C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.on()) wire(); });
-  const start = () => C.refresh().then(() => { if (C.on()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
+  C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.active()) wire(); });
+  const start = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(typeof window !== 'undefined' ? window : globalThis);
