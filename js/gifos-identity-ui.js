@@ -109,7 +109,7 @@
 
   // ---- save: download the sealed GIF -------------------------------------------------------------------------------
   function download(bytes, name) {
-    if (!!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('identity'))) return;   // no identity file leaves this computer over Remote Control
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) return;   // no identity file leaves this computer over Remote Control
     const url = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/gif' }));
     const a = doc.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
     doc.body.appendChild(a); a.click();

@@ -333,11 +333,13 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ARM_MS: 700,   // ms
     RC_ASK_MS: 60000,   // ms
     RC_FLUSH_MS: 20,   // ms
     RC_LINK_TICK_MS: 500,   // ms
     RC_PAIR_MS: 300000,   // ms
     RC_PRESS_MS: 500,   // ms
+    RC_RESUME_MS: 120000,   // ms
     RC_SETTLE_MS: 500,   // ms
     RC_STALE_MS: 2500,   // ms
     RC_UNLOCK_MS: 60000,   // ms
@@ -349,6 +351,7 @@
     RECONNECT_JITTER_MIN: 0.7,   // ratio
     RECONNECT_SLOW_CAP_MS: 15000,   // ms
     RECOVER_MEDIA_TTL: 120000,   // ms
+    REC_BLUR_SIGMA_PX: 2,   // count
     REC_SAVE_MAX_MS: 20000,   // ms
     REFRESH_BEFORE_S: 604800,   // s
     REF_STALE: 20,   // tick
