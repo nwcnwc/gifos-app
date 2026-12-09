@@ -31,9 +31,9 @@
 
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
-    // the elements the media plane reads: the stage feed this page shows; the rest are the kit's detached stand-ins
+    // the stage feed this page shows: the area the media plane's Stage strip plays in (declared to the core in setup)
     var stagefeedEl = $('stagefeed');
-    var H = K.host(L, { elements: { stagefeedEl: stagefeedEl } });
+    var H = K.host(L);
     var C = H.C, M = H.M, names = H.names, fn = H.fn;
     var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
@@ -1140,6 +1140,7 @@
     return { names: names, setup: setup };
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
+    C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
     $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
