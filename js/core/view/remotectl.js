@@ -24,9 +24,9 @@
   if (!K || !GifOS.core || !(GifOS.coreParts || {}).core) return;
 
   function part(L) {
-    // The meeting's Stage strip has no place here either: it paints into a detached element, never the page's #stagefeed
-    // (the phone shows the home picture there).
-    var H = K.host(L, { elements: { stagefeedEl: document.createElement('div') } });
+    // The meeting's Stage strip has no place here either: it paints into a detached element (declared in setup as the strip's
+    // area), never the page's #stagefeed (the phone shows the home picture there).
+    var H = K.host(L);
     var C = H.C;
     // The meeting's own tiles have no place on this page: a detached tile keeps the media plane's bindings working.
     H.fn('makeTile', function (id, name, isMe) {
@@ -52,7 +52,7 @@
     return {
       names: H.finish(),
       // this core runs the Remote Control surface: its media rule (only the proven seat gets anything) holds from now on
-      setup: function () { C.act.rcSurface(); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
+      setup: function () { C.act.rcSurface(); C.act.sink(document.createElement('div'), { role: 'strip', id: 'area' }); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
     };
   }
 
