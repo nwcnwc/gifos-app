@@ -1512,7 +1512,8 @@
     // the same dead track; a second getUserMedia would mint a new stage id.
     // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
     // says what the finished grab does to the mute, micPickPrev the pick a failed one falls back to.
-    let camGrabbing = false, micGrabbing = false, micWant = null, micUnmuteAfter = false, micPickPrev = '';
+    // micAllowWait: a refused Mic tap waits for the browser's permission to turn to allowed (lateMedia).
+    let camGrabbing = false, micGrabbing = false, micWant = null, micUnmuteAfter = false, micPickPrev = '', micAllowWait = false;
     function reviveCamera() {
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (!__C.localStream || camGrabbing) return;
@@ -1610,7 +1611,7 @@
       const probe = document.createElement('canvas');
       probe.width = 32; probe.height = 18;
       const pctx = probe.getContext('2d', { willReadFrequently: true });
-      let darkTicks = 0, revives = 0, lastPainted = 0, endedTries = 0, tick = 0, viewKickAt = -99;
+      let darkTicks = 0, revives = 0, lastPainted = 0, endedTries = 0, tick = 0, viewKickAt = -99, micEndedTries = 0, micTick = 0;
       // 0 = picture, 1 = dark, 2 = pure black, 3 = no frames. A dark room
       // still has sensor noise above 2; a camera that lost its frames paints
       // exact zeros.
@@ -1632,7 +1633,13 @@
       // Sample every second (a 32x18 read). An ended track is still tried on
       // the old 3s beat so three failed grabs take ~9s, not 3.
       setInterval(() => {
-        if (!__C.localStream || __C.myStatus.camOff || document.hidden) return;
+        if (!__C.localStream || document.hidden) return;
+        // The microphone can end the same way with no device change (the system or another app took it): opened again in
+        // its mode, the mute as it was (setMicMode), on the same three-try beat. Camera on or off.
+        const at = __C.localStream.getAudioTracks()[0];
+        if (!at || at.readyState !== 'ended' || isQuietMic(at)) micEndedTries = micTick = 0;
+        else if (!micGrabbing && micEndedTries < 3 && micTick++ % 3 === 0) { micEndedTries++; setMicMode(__C.micMode, true); }
+        if (__C.myStatus.camOff) return;
         const vt = __C.localStream.getVideoTracks()[0];
         tick++;
         // A phone can end the camera while this page stays in front: a call,
@@ -2111,15 +2118,19 @@
         // forgotten too (micPickPrev), or every later re-grab (a headset
         // plugged in, a song) asked for the mic that would not open, failed,
         // and left the old route in place.
+        // A re-grab of the mic picked before, with no working mic held (it was pulled out, it ended, or a phone let it
+        // go): the pick is forgotten and the browser's own choice is asked, once, with the mute as it was. Else the person
+        // stays silent on a device that is gone (micDeviceId only moves after a grab that worked).
+        const held = __C.localStream && __C.localStream.getAudioTracks()[0];
         if (unmute === true) micDeviceId = micPickPrev;
-        else if (tapped && micDeviceId) { micDeviceId = ''; retry = true; }   // the mic picked before is gone (unplugged while muted): the browser's own choice, once
+        else if (micDeviceId && !(held && held.readyState === 'live' && !isQuietMic(held))) { micDeviceId = ''; retry = true; }
         if (retry) return;
         if (tapped && isQuietMic(__C.localStream && __C.localStream.getAudioTracks()[0])) { __C.myStatus.muted = true; (0, /*()*/__V.paintControls)(); }   // the unmute did not open a mic: muted, as the person sees
         if (unmute) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.'));
       })
         .finally(() => {
           micGrabbing = false;
-          if (retry) { micUnmuteAfter = 'tap'; setMicMode(mode, true); return; }
+          if (retry) { micUnmuteAfter = unmute; setMicMode(mode, true); return; }
           if (tapped) micOpening = false;
           const w = micWant; micWant = null;
           if (w) setMicMode(w.mode, w.force); // the request kept during the grab
@@ -9751,6 +9762,20 @@
           lateAsk = false;
           if (typeof __C.avEvent === 'function') (0, /*()*/__C.avEvent)(gumRefused(err) ? 'denied' : 'failed', { kind: kind, name: String((err && err.name) || 'error') });
           if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
+          // A REFUSED MIC TAP STAYS ASKED. The person who then allows the microphone in the browser's site settings is heard
+          // at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), and not after leaving.
+          const pm = navigator.permissions;
+          if (gumRefused(err) && want.has('mic') && !micAllowWait && pm && typeof pm.query === 'function') {
+            micAllowWait = true;
+            pm.query({ name: 'microphone' }).then((st) => {
+              const on = () => {
+                if (st.state !== 'granted' || !micAllowWait) return;
+                micAllowWait = false;
+                if (!__C.capClosed && !(__C.localStream && __C.localStream.getAudioTracks()[0])) lateMedia('mic', pick);
+              };
+              st.addEventListener('change', on);
+            }).catch(() => { micAllowWait = false; });
+          }
           const name = (err && err.name) || 'error';
           const what = ask.audio ? (ask.video ? 'camera or microphone' : 'microphone') : 'camera'; // name only what was asked for
           (0, /*()*/__C.setStatus)(gumRefused(err)
