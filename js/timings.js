@@ -349,6 +349,7 @@
     RECONNECT_JITTER_MIN: 0.7,   // ratio
     RECONNECT_SLOW_CAP_MS: 15000,   // ms
     RECOVER_MEDIA_TTL: 120000,   // ms
+    REC_BLUR_SIGMA_PX: 2,   // count
     REC_SAVE_MAX_MS: 20000,   // ms
     REFRESH_BEFORE_S: 604800,   // s
     REF_STALE: 20,   // tick
@@ -491,6 +492,8 @@
     WSP_MIN_S: 0.4,   // s
     WSP_PRE_MS: 400,   // ms
     WSP_RESCAN_MAX: 15,   // count
+    WSP_SEED_MS: 20000,   // ms
+    WSP_SEED_RETRY_MS: 86400000,   // ms
     WSP_STARVE_MS: 1000,   // ms
     WSP_STARVE_N: 2,   // count
     WSP_STARVE_WIN: 30000,   // ms
