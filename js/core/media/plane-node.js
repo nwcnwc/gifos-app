@@ -8,7 +8,7 @@
  * plain data (planReported), exactly as the browser plane does. docs/media-plane.md "The media plan".
  *
  * WHAT IT CARRIES (plan v1): the main senders per link (cam/mic slots, parks, the viewer park, hold), my voice (the
- * agent's voice track, botVoiceTrack, made by meet-agent through the port's AudioContext; else a microphone track
+ * agent's voice track (the core's botVoiceTrack, model.me.botVoice()), made by meet-agent through the port's AudioContext; else a microphone track
  * the host gave me), and my camera when the host gave me one and no blur applies. Received tracks reach the core
  * through the pc's ontrack as on a page (claims, meters through the port's AudioContext, the agent's audio.in).
  * MY FACE: the camera track the host gave. With the camera off no video leaves (a card: every viewer draws my avatar
@@ -44,9 +44,9 @@
 
     // THE VOICE MY MAIN AUDIO SENDERS CARRY: the agent's voice while it speaks, else my microphone (if the host gave one).
     function mainAudioTrack() {
-      const b = M.botVoiceTrack;
+      const b = C.model.me.botVoice();
       if (live(b)) return b;
-      const c = M.carryVoiceTrack;
+      const c = C.model.me.carryVoice();
       if (live(c)) return c;
       const ls = C.localStream;
       return (ls && ls.getAudioTracks()[0]) || null;
@@ -1443,7 +1443,7 @@
     function quietAtDoor() {
       C.mediaJoined = false;
       try { root.sessionStorage.removeItem(C.RECOVER_MEDIA_KEY); } catch (e) {}
-      M.botVoiceTrack = null;
+      C.planMeasured('voice', { ended: 'bot' });   // the agent's voice stops (the core holds the track)
       const ls = C.localStream;
       if (ls) {
         for (const t of ls.getVideoTracks()) { try { ls.removeTrack(t); } catch (e) {} }
@@ -1629,7 +1629,7 @@
       v.camChooserOpenForTest = () => false;
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRelease: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
