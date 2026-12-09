@@ -21327,12 +21327,19 @@
           if (headPipeMixFlows(h)) continue;
           const pipe = pipes.indexOf(h) >= 0;
           const parts = [];
+          let rowIn = false;
           if (!pipe) {
             const dm = mosIn.get('sdm'), mine = mosIn.get('sdxu:' + h);
-            // and never while that seat is the child of a cell of my row: its product is in my head's room mix by that way
-            if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(mine && mine.stream) && kidCol(h) < 0 && !carriedCols(h).length && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]);
+            // and never while that seat is the child of a cell of my row: its product is in my head's room mix by that way.
+            // Then its room is my head's mix-minus for that column (sdx for my own column, the sdxc I carry for another): the
+            // room and my row, without that branch (ECHO2: a seat served by the mate above its row heard only that row).
+            const cols = carriedCols(h), k = kidCol(h); if (k >= 0 && cols.indexOf(k) < 0) cols.push(k);
+            const okIn = (key) => { const f = mosIn.get(key); return !!(f && f.stream && !f.deadAt && !(0, /*()*/__M.slotDark)(key)); };
+            if (mine && mine.stream) { /* my head's mix for it is held: no room mix of my own (the hand-over) */ }
+            else if (!cols.length) { if (dm && dm.stream && !dm.deadAt && dm.via !== h && !(0, /*()*/__M.slotDark)('sdm')) parts.push(['dm', { in: 'sdm' }]); }
+            else if (cols.length === 1) { const xk = cols[0] === c.i ? 'sdx' : 'sdxc:' + cols[0]; if (okIn(xk)) { parts.push(['dx', { in: xk }]); rowIn = true; } }
           }
-          for (let j = 0; j < Cn; j++) {
+          if (!rowIn) for (let j = 0; j < Cn; j++) {
             const fp = j === c.i ? myId : occPid({ pc: c.pc, r: c.r, i: j });
             if (!fp || fp === h || stagers.indexOf(fp) >= 0) continue;   // never that seat's own voice (a served seat that has since moved into my row)
             const ref = fp === myId ? { own: 'mic' } : { seat: fp };
