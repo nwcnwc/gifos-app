@@ -8199,7 +8199,8 @@
         if (whisperSeedBlocked()) return;
         if (!navigator.onLine || (0, /*()*/__C.whisperReady)() || !window.GifOS || !GifOS.providers || !__C.model.me.myId() || document.body.classList.contains('app-room')) return;
         // the Whisper app (13 MB) waits its turn at the gate: after the call's first sound, and only when it fits this link
-        (GifOS.bgq ? GifOS.bgq.start({ what: 'whisper-seed', bytes: 13e6 }) : Promise.resolve()).then(() => installWhisper(false)).catch(() => {});
+        const go = () => { installWhisper(false).catch(() => {}); };
+        if (GifOS.bgq) GifOS.bgq.start({ what: 'whisper-seed', bytes: 13e6 }).then(go); else go();
       };
       if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 8000 });
       else run();
