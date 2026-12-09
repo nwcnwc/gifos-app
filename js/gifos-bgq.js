@@ -19,9 +19,10 @@
  * else this device's last measure (kept BGQ_RATE_KEEP_MS), else the browser's own estimate (navigator.connection).
  *
  *   GifOS.bgq.arm(inMeeting)      the meeting: inMeeting() is true while this page is in its meeting
- *   GifOS.bgq.track(track)        the meeting: an inbound audio track (its first packets are the call's first sound)
+ *   GifOS.bgq.track(track, pc)    the meeting: an inbound audio track (its first packets are the call's first sound) and its
+ *                                 peer connection (the call's own path: round trip and concealment, see THE CALL'S OWN PATH)
  *   GifOS.bgq.start(job)          job {what, bytes, onWait(why)}: Promise of {pace(reader) -> reader} when the job may
- *                                 start; onWait('sound' | 'link') is called while it waits, once per reason
+ *                                 start; onWait('sound' | 'link' | 'call') is called while it waits, once per reason
  *   GifOS.bgq.rate()              the measured rate of this page's link in bytes per second (0: not measured)
  *   GifOS.bgq.state()             what the gate knows (tests)
  */
@@ -83,8 +84,54 @@
   // (a page that loaded everything from its own cache has nothing to measure, and a guess never holds a download).
   function fits(bytes) {
     const r = rate();
-    if (!r || !bytes) return true;
+    if (!bytes) return true;
+    if (!r) return !callUp();   // while a call is up, a download never starts on a guess
     return (bytes / (r * share())) * 1000 <= T().BGQ_ITEM_MAX_MS;
+  }
+
+  // THE CALL'S OWN PATH. Every peer connection that carries an inbound voice is watched (getStats every BGQ_HEALTH_MS while
+  // a job waits or runs): its round trip (the selected candidate pair) and the inbound voice's concealment. The call is
+  // STRAINED while its round trip is more than BGQ_RTT_RISE_PCT over the lowest seen, or more than BGQ_CONCEAL_PCT of the
+  // voice was concealed since the last look: a big download then does not start, and one running pauses its reading
+  // (the link's queue drains) until the call is clear again. A download is what fills a weak link's queue; a call that
+  // was strained before it started is never blamed on it, but nothing starts on top of it either.
+  const pcs = new Set();
+  const health = { rtt: 0, base: 0, conceal: 0, strained: false, at: 0, prev: new Map(), busy: false, timer: null, users: 0 };
+  const callUp = () => { for (const pc of pcs) { if (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') return true; } return false; };
+  function look() {
+    if (health.busy) return Promise.resolve(health);
+    health.busy = true;
+    const all = [];
+    for (const pc of Array.from(pcs)) {
+      if (pc.connectionState === 'closed') { pcs.delete(pc); continue; }
+      try { all.push(pc.getStats().then((r) => ({ pc, r }), () => null)); } catch (e) {}
+    }
+    return Promise.all(all).then((list) => {
+      let rtt = 0, concealed = 0, total = 0;
+      for (const x of list) {
+        if (!x) continue;
+        x.r.forEach((v) => {
+          if (v.type === 'candidate-pair' && (v.nominated || v.selected || v.state === 'succeeded') && v.currentRoundTripTime > 0) rtt = Math.max(rtt, v.currentRoundTripTime * 1000);
+          if (v.type === 'inbound-rtp' && (v.kind === 'audio' || v.mediaType === 'audio')) {
+            const k = x.pc, p = health.prev.get(v.id + '|' + (k.__bgqId || (k.__bgqId = Math.random())));
+            const c = v.concealedSamples || 0, n = v.totalSamplesReceived || 0;
+            if (p && n > p.n) { concealed += Math.max(0, c - p.c); total += n - p.n; }
+            health.prev.set(v.id + '|' + k.__bgqId, { c, n });
+          }
+        });
+      }
+      health.rtt = rtt; if (rtt && (!health.base || rtt < health.base)) health.base = rtt;
+      health.conceal = total ? (100 * concealed) / total : 0;
+      health.strained = (!!health.base && rtt > health.base * (1 + T().BGQ_RTT_RISE_PCT / 100)) || health.conceal > T().BGQ_CONCEAL_PCT;
+      health.at = now(); health.busy = false;
+      return health;
+    }, () => { health.busy = false; return health; });
+  }
+  // the watch runs only while someone needs it (a waiting job, a paced reader)
+  function watch(on) {
+    health.users = Math.max(0, health.users + (on ? 1 : -1));
+    if (health.users && !health.timer) health.timer = setInterval(() => { look().then(() => { if (st.waits.length) flush(); }); }, T().BGQ_HEALTH_MS);
+    if (!health.users && health.timer) { clearInterval(health.timer); health.timer = null; }
   }
 
   // THE CALL'S FIRST SOUND
@@ -93,7 +140,8 @@
     st.soundAt = now();
     poll();
   }
-  function track(t) {
+  function track(t, pc) {
+    if (t && t.kind === 'audio' && pc && typeof pc.getStats === 'function') pcs.add(pc);
     if (!t || t.kind !== 'audio' || st.soundAt) return;
     if (t.muted === false && t.readyState === 'live') { heard(); return; }
     try { t.addEventListener('unmute', heard, { once: true }); } catch (e) {}
@@ -126,6 +174,7 @@
     for (const w of st.waits) {
       if (!open) { say(w, 'sound'); keep.push(w); continue; }
       if (!fits(w.job.bytes)) { say(w, 'link'); keep.push(w); continue; }
+      if (callUp() && (health.strained || !health.at)) { say(w, 'call'); keep.push(w); if (!health.at) look().then(flush); continue; }
       w.go();
     }
     st.waits = keep;
@@ -142,21 +191,26 @@
   // reader is handed back as it is.
   function pacer() {
     return function pace(reader) {
-      const r0 = rate();
-      if (!r0 || !reader || typeof reader.read !== 'function') return reader;
+      if (!reader || typeof reader.read !== 'function') return reader;
+      if (!rate() && !callUp()) return reader;
       const t0 = now();
-      let n = 0;
+      let n = 0, held = 0, live = true;
+      watch(true);
+      const end = () => { if (live) { live = false; watch(false); } };
       return {
         read() {
           return reader.read().then((x) => {
-            if (x.done || !x.value) return x;
+            if (x.done || !x.value) { end(); return x; }
             n += x.value.length;
-            const elapsed = now() - t0;
-            const due = (n / (rate() * share())) * 1000 - elapsed;
-            return due > 0 ? new Promise((res) => setTimeout(() => res(x), due)) : x;
+            const elapsed = now() - t0 - held;
+            const r = rate(), due = r ? (n / (r * share())) * 1000 - elapsed : 0;
+            const pace = due > 0 ? new Promise((res) => setTimeout(res, due)) : Promise.resolve();
+            // while the call is strained the reading stops (its queue drains), and starts again when it is clear
+            const clear = () => (callUp() && health.strained ? new Promise((res) => { const h0 = now(); setTimeout(() => { held += now() - h0; res(look().then(clear)); }, T().BGQ_HEALTH_MS); }) : Promise.resolve());
+            return pace.then(clear).then(() => x);
           });
         },
-        cancel(why) { return reader.cancel(why); },
+        cancel(why) { end(); return reader.cancel(why); },
         releaseLock() { return reader.releaseLock(); },
       };
     };
@@ -164,13 +218,14 @@
   function start(job) {
     job = job || {};
     return new Promise((resolve) => {
-      const w = { job, said: {}, go: () => resolve({ pace: pacer() }) };
+      const w = { job, said: {}, go: () => { watch(false); resolve({ pace: pacer() }); } };
+      watch(true);
       st.waits.push(w);
       flush();
     });
   }
   function state() {
-    return { armed: st.armed, open: st.open, openWhy: st.openWhy, soundAt: st.soundAt, inSince: st.inSince, rate: Math.round(rate()), measured: Math.round(st.measured), waiting: st.waits.map((w) => ({ what: w.job.what, bytes: w.job.bytes, fits: fits(w.job.bytes) })) };
+    return { call: callUp(), rtt: Math.round(health.rtt), rttBase: Math.round(health.base), conceal: +health.conceal.toFixed(2), strained: health.strained, armed: st.armed, open: st.open, openWhy: st.openWhy, soundAt: st.soundAt, inSince: st.inSince, rate: Math.round(rate()), measured: Math.round(st.measured), waiting: st.waits.map((w) => ({ what: w.job.what, bytes: w.job.bytes, fits: fits(w.job.bytes) })) };
   }
   GifOS.bgq = { arm, track, start, rate, state, heard };
 })(typeof self !== 'undefined' ? self : this);
