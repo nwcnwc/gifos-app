@@ -330,7 +330,7 @@
     if (f.q === 'h') return f.b === 0 || f.b === 1 || (f.b === 2 && typeof f.m === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(f.m) && (f.n === undefined || (typeof f.n === 'string' && f.n.length <= 40)));   // b 2: a page that waits speaks for the page at its own door (m: that page, n: its name)
     if (f.q === 'w') return f.m === undefined || (typeof f.m === 'string' && WEB_HOST_RE.test(f.m));
     if (f.q === 'v') return typeof f.e === 'string' && E36_RE.test(f.e) && typeof f.n === 'string' && NONCE_RE.test(f.n) && typeof f.m === 'string' && MAC_RE.test(f.m);
-    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2;   // b 2: a direct standby that found no path (SUB.8.1, refute)
+    if (f.q === 'x') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3;   // b 2: a direct standby that found no path (SUB.8.1, refute); b 3: my end walked (SUB.10.4)
     if (f.q === 'r' || f.q === 'i' || f.q === 't' || f.q === 'd') return true;
     if (f.q === 's') return (f.d === undefined || (typeof f.d === 'string' && DEV_RE.test(f.d))) && (f.e === undefined || (typeof f.e === 'string' && /^[0-9a-z]{1,2}$/.test(f.e)));
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
@@ -703,6 +703,8 @@
       log('turn-link new ' + short(far) + ' ' + l + (opener ? ' opener' : ' target'));
       return L;
     }
+    let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walk's FIRST 'x' b 3 never leaves, as when its relay socket moves door (walkSay says it again)
+    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
       // SUB.8.1: a direct standby that found no path within its direct verdict (my own verdict, or the far end's: b 2) was no
@@ -716,13 +718,16 @@
       try { if (L.paid) L.paid.stop(); } catch (e) {}
       if (L.web) { try { io.webClose(L.far); } catch (e) {} }
       links.delete(L.far);
-      if (!quiet) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      if (!quiet && !(why === 'walked' && dropWalkX)) { try { tvSend(L.far, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : why === 'walked' ? { k: 'tv', q: 'x', l: L.l, b: 3 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }   // (dropWalkX: DEBUG lever, the word lost on the way)
       if (L.sb && L.liveEnd && L.liveEnd !== io.me()) { try { tvSend(L.liveEnd, refuted ? { k: 'tv', q: 'x', l: L.l, b: 2 } : { k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
-      try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {}   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
+      // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
+      // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
+      // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
+      if (!KEEP_PC.has(why)) { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}
       if (mineP && refuted) refute(mineP, io.me(), L.far);
@@ -921,11 +926,14 @@
       if (f.q === 'x') {
         if (L && L.l === f.l) {
           if (f.b === 1 && L.opener) { sub.why = 'full'; log('turn-link refused ' + short(from) + ' ' + L.l + ': the meeting is full'); }
-          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : 'far-closed', true);
+          close(L, f.b === 1 ? 'full' : f.b === 2 ? 'far-dialfail' : f.b === 3 ? 'walked' : 'far-closed', true);   // b 3: the far end walked into my door: the pc stays
         }
         return;
       }
       if (f.q === 'a') {
+        // ONE LINK A PAIR: a pipe ask for another pipe than the one I hold with this person means it holds mine no more (it walked,
+        // re-founded, asks again): my old link is stale and gives the slot up (its pc stays); dropped, the ask went unanswered for good.
+        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l') { close(L, 'superseded', true); L = null; }
         if (!L) {
           const s = io.seat();
           if (!s || !s.greeter) return;                       // only a seated greeter can be vouched for: say nothing
@@ -1474,7 +1482,8 @@
       log('cut-probe verdict ' + short(pid) + ' ' + c.v); return c.v;
     }
     // ---- SUB.10 THE MERGE (docs/turn-0926.md 3a; the sim's subProbeTick step 3, fabricSubGo, fabricSubWalk) -----------------
-    // With two direct paths (the pipe and its standby both off TURN) the seats keep looking. My subroom (the younger door, the
+    // With every path the link can hold direct (the pipe and its standby both off TURN; a link that can stand no standby, a 1-on-1, the
+    // pipe alone) the seats keep looking. My subroom (the younger door, the
     // pipe's own number) is not needed once every one of its Section-1 seats is known to reach a Section-1 seat of the far door
     // directly: an end of the pipe or of its standby, or a dial my round asked for (SUB.8.1's dial, one at a time). Only a
     // subroom no other pipe ends in walks (a leaf: my room fold lists no door my pipe does not bring). Then my end says GO
@@ -1485,12 +1494,28 @@
     // and looks for nothing. A page that walked does not say GO again inside the longest wait (SUB.10.2, TURN.10).
     const WALK_AGAIN_MS = K.TURN_RETRY * K.TURN_RETRY_MAX_X * tick, WALKED_MS = K.RELAY_TTL * tick;
     let walkedAt = -Infinity;
+    // THE WALK'S WORD IS SAID AGAIN ('x' b 3): the far end must hear that my link ended before it can answer my knock as a joiner's
+    // (until then my frames to it are a bridge's). The first word rides the kept channel, but it can be lost in the moment my relay
+    // socket moves door; it goes out WALK_SAY more times, RESEND_MS apart (a word to a link the far end already closed is ignored).
+    const WALK_SAY = 3; let walkWord = null;
+    const inViewSince = new Map();   // pid -> when it (last) came into my seat's view of my door (samedoor, below)
+    function walkSay(now) {
+      if (!walkWord) return;
+      if (walkWord.n >= WALK_SAY) { walkWord = null; return; }
+      if (now - walkWord.at < RESEND_MS * (walkWord.n + 1)) return;
+      walkWord.n++; for (const [far, l] of walkWord.to) { try { tvSend(far, { k: 'tv', q: 'x', l, b: 3 }); } catch (e) {} }
+    }
     function walkOff(L, why) { if (L.go != null) log('sub-walk off ' + L.l + ' ' + why); L.go = null; L.wk = null; }
     function walkWait(L, why) { if (L.wkWhy !== why) { L.wkWhy = why; log('sub-walk wait ' + L.l + ' ' + why); } }   // the reason my end does not say GO yet, once a change
+    // SUB.10.1 (the sim's subNoStandby): no standby can stand for this pipe: my side's standby end would be my own seat (no other seat of my
+    // subroom can end one: io.standbySeat() names none, no probe named one) and the far side names one Section-1 seat, its end. A 1-on-1 torn
+    // by a network change is two such subrooms: the pipe is every path the link can hold, so its own direct path starts the looking.
+    function noStandby(L) { return !(L.sbWant && L.sbWant !== io.me()) && !(io.standbySeat && io.standbySeat()) && (L.farS1 || []).length === 1; }
     function walkRound(L, now) {
       if (!io.sub || io.sub() !== pipeNo(L.l) || pipeNo(L.l) <= 0) { if (L.go != null || L.wk) walkOff(L, 'not my door'); return; }   // the walking side is the younger door, the pipe's own number
       if (L.go != null) { if (!L.direct) walkOff(L, 'pipe off its direct path'); return; }   // said: the word stands while the pipe is up on its direct path (the standby's seat walks before my end does)
-      if (!(L.direct && L.sbUp && L.sbDirect)) { if (L.wk) walkOff(L, 'not two direct paths'); walkWait(L, 'paths pipe=' + (L.direct ? 'direct' : 'turn') + ' standby=' + (L.sbUp ? (L.sbDirect ? 'direct' : 'turn') : 'down')); return; }
+      const none = !L.sbUp && noStandby(L);
+      if (!(L.direct && (L.sbUp ? L.sbDirect : none))) { if (L.wk) walkOff(L, 'not every path direct'); walkWait(L, 'paths pipe=' + (L.direct ? 'direct' : 'turn') + ' standby=' + (L.sbUp ? (L.sbDirect ? 'direct' : 'turn') : none ? 'none' : 'down')); return; }
       { const lf = io.subLeaf ? io.subLeaf(L.far) : 'no fold'; if (lf !== true) { if (L.wk) walkOff(L, 'no leaf'); walkWait(L, 'no leaf ' + lf); return; } }
       if (now - walkedAt < WALK_AGAIN_MS) { walkWait(L, 'walked lately'); return; }   // SUB.10.2: a walk that failed does not start again inside the longest wait
       const Z = L.farS1 || []; if (!Z.length) { walkWait(L, 'no far seats named'); return; }
@@ -1526,7 +1551,8 @@
       // seat of its door, subLost). Kept, a standby took the pipe over from the door I walked to once my pc to the pipe's
       // end closed ("my live end left") and the far side closed the pipe under the end still waiting to walk; and a pipe
       // kept by its end lived on inside the merged room, warming standbys there and failing with the next firewall.
-      for (const L of Array.from(links.values())) if (L.state !== 'closed' && io.sub() === pipeNo(L.l)) close(L, 'walked');
+      walkWord = { at: io.now(), n: 0, to: [] };
+      for (const L of Array.from(links.values())) if (L.state !== 'closed' && io.sub() === pipeNo(L.l)) { walkWord.to.push([L.far, L.l]); close(L, 'walked'); }
       return true;
     }
     // A live end whose pipe is lost, or (SUB.8, 'healed') whose standby is on a better path: its standby seat takes the
@@ -1837,7 +1863,17 @@
     }
     function step() {
       const now = io.now(), s0 = io.seat(), s1 = !!(s0 && s0.greeter);
+      walkSay(now);
+      { const v = new Set(s0 ? s0.view : []); for (const k of Array.from(inViewSince.keys())) if (!v.has(k)) inViewSince.delete(k); for (const k of v) if (!inViewSince.has(k)) inViewSince.set(k, now); }   // since when each seat of my door is in my view
       for (const L of Array.from(links.values())) {
+        // SUB.10.4 / SUB.4.1 BOTH SIDES RETIRE A WALKED LINK: a link joins two doors, so one whose far end now sits in MY door (its
+        // subroom walked in) is no pipe and no standby any more, whatever word reached me ('x' b 3 rides the walker's channel and can
+        // be lost while its relay socket moves door). It ends at my side too, its pc left to the mesh. Kept, it held the pair's one
+        // link slot: the next pipe that person asked for after a later tear was never answered (dialfail every 33 s, deaf for good).
+        // ...but only a far end that came INTO my door after this link was born: a cut leaves the far end in my view for a while (its cell
+        // drains on the mesh's own clock), and the pipe it asks from its new subroom meanwhile is the only sound we have (closed at
+        // once, a torn 1-on-1 heard nothing for the whole cut).
+        if (s0 && L.far && (inViewSince.get(L.far) || 0) > L.bornAt) { close(L, 'samedoor', true); continue; }
         // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
         // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
@@ -2019,6 +2055,8 @@
       go() { return walkGo(); },
       walk(n, p) { return walkMay(n, p); },
       walked() { return io.now() - walkedAt <= WALKED_MS; },
+      knocked(pid) { const L = links.get(pid); if (L && L.state !== 'closed') close(L, 'samedoor', true); },   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
+      dropWalkXForTest(on) { dropWalkX = !!on; return dropWalkX; },   // DEBUG only (meeting.js gates it)
       // TURN.5.3: the probe of a cut (0 no answer yet or none, 1 a path, 2 answered and no path)
       cut(pid) { return cutProbe(pid, io.now()); },
       // SUB.2.5: the seat is about to found on silence, or the relay said the meeting lives behind other doors: is its ask

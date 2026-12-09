@@ -12,7 +12,7 @@
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
- *   soundOff(M)             why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
+ *   soundOff(C, M)          why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
  *                           surface shows a way back for each (a sound-off state is never left for a refresh to fix).
  *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
  *                           leaveStage: the Stage view's full screen on every surface).
@@ -56,7 +56,6 @@
       if (own.call(els, 'blur' + x)) return;
       var c = document.createElement('canvas'); vr('blur' + x, c); vr('blur' + x + 'ctx', c.getContext('2d'));
     });
-    if (!own.call(els, 'paintFaders')) vr('paintFaders', function () {});
     Object.keys(needs).forEach(function (n) {   // any other element a core asks for: a detached stand-in, never a throw at load
       if (needs[n] || own.call(els, n)) return;
       var d = Object.getOwnPropertyDescriptor(names, n);
@@ -1214,14 +1213,15 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  // SOUND OFF, AND WHY (the plane's own state, read for drawing): 'muted' (this person's Mute, the broadcast viewer's
-  // serviceHeard), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
+  // SOUND OFF, AND WHY (read for drawing): 'muted' (this person's Mute, the broadcast viewer's Stage sound: the core's
+  // model.media.heard()), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
   // holds back: an element the browser refused to start, or a stopped context under the ear; one tap fixes it), or ''.
-  function soundOff(M) {
+  function soundOff(C, M) {
     try {
+      if (!C || !C.model) return '';
+      if (!C.model.media.heard()) return 'muted';
+      if (!(Number(C.model.media.mix().stage) > 0)) return 'volume';
       if (!M) return '';
-      if (!M.serviceHeard) return 'muted';
-      if (M.mix && !(Number(M.mix.stage) > 0)) return 'volume';
       if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
     } catch (e) {}
     return '';
