@@ -35,6 +35,7 @@
     var stagefeedEl = $('stagefeed');
     var H = K.host(L);
     var C = H.C, M = H.M, names = H.names, fn = H.fn;
+    var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
     // ---- words -------------------------------------------------------------------------------------------------
     // The embed catalog (i18n/<locale>/embed.json). English stays beside each call and in the markup: English never
@@ -119,12 +120,12 @@
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
     // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
     // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
-    // its sharer's Stage picture. No answer (no media plane): blurred.
+    // its own level (pic 'share'). No answer (no media plane): blurred.
     function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
+    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'share' } : {}; }
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
-      M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
+      C.act.heard(!!on);   // the core holds the person's stage sound; the plane mixes by it
       paint();
     }
     // ONE TAP (Nathan 2026-12-07): the viewer's first tap on the player is the sound's gesture AND this viewer's own clear
@@ -132,8 +133,15 @@
     // password or a missing right say no, and then the tap only unmutes with the reason still shown). The viewer's own
     // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
     // hear() comes first and synchronously: WebKit wants the gesture for the sound.
+    // Sound this viewer chose to hear but does not (the view kit's reading): the volume at 0, or held by the device.
+    function soundOffWhy() { return K.soundOff(C, M); }
+    function volZero() { return soundOffWhy() === 'volume'; }
+    function soundSilenced() { var w = soundOffWhy(); return w === 'volume' || w === 'held'; }
     function oneTap() {
+      // The tap is the gesture a phone needs: the media plane's own tap listener resumes a held context and replays a
+      // refused element inside it; the volume comes back to where it was before it went to 0 (or full).
       if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
+      if (volZero()) { var back = lastVol > 0 ? lastVol : 1; applyVol(back, true); var sl = $('emb-m-volume') && $('emb-m-volume').querySelector('input'); if (sl) sl.value = String(back); }
       var cst = { mode: '', tapped: false, offer: false };
       try { cst = C.clearNoPwState() || cst; } catch (e) {}
       if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
@@ -207,8 +215,8 @@
       if (hosted !== wasHosted) {
         wasHosted = hosted;
         document.body.classList.toggle('emb-unhosted', !hosted);
-        if (!hosted && M.serviceHeard) M.setServiceHeard(false);
-        else { try { M.applyBuses(); } catch (e) {} }
+        if (!hosted && C.model.media.heard()) C.act.heard(false);
+        else C.act.buses();
       }
       paintShares();
       paintStrip();
@@ -238,8 +246,12 @@
       if ($('emb-live-txt').textContent !== word) $('emb-live-txt').textContent = word;
       var cw = st === 'off' ? '' : tr('watching', '{n} watching', { n: watchCount() });
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
-      var heard = !!M.serviceHeard;
-      $('emb-play').hidden = heard || st === 'off';
+      var heard = !!C.model.media.heard();
+      // SOUND OFF HAS A WAY BACK: the one "Tap to unmute" overlay shows for every reason this viewer cannot hear a live Stage,
+      // not only the Mute choice: the volume at 0, or sound the device holds back (an element the browser refused, or an
+      // audio interruption that stopped the meeting's context). It stays until the sound is back; its tap fixes each.
+      var silent = !heard || soundSilenced();
+      $('emb-play').hidden = !silent || st === 'off';
       // The one overlay names both when its tap will do both; otherwise it says only what it does.
       var ps = $('emb-play').querySelector('span');
       var pw = clearOffered() ? tr('tapUnmuteUnblur', 'Tap to unmute and unblur') : tr('tapUnmute', 'Tap to unmute');
@@ -317,7 +329,7 @@
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
       $('emb-join-card').hidden = true;
-      if (!M.serviceHeard) hear(true);   // the Join tap is the person's own: the meeting's sound plays
+      if (!C.model.media.heard()) hear(true);   // the Join tap is the person's own: the meeting's sound plays
       var ok = false;
       try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
       if (ok) tell('meeting');
@@ -326,7 +338,7 @@
     function leaveNow() {
       setPanel(null);
       $('emb-dev-card').hidden = true;
-      try { M.closeCamChooser(); } catch (e) {}
+      try { camCtl.close(); } catch (e) {}
       try { C.embedLeave(); } catch (e) {}
       tell('viewer');
       paint();
@@ -367,20 +379,20 @@
       $('emb-dev-card').hidden = true;
       if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') names.micBtn.onclick(); else names.camBtn.onclick();
+      if (kind === 'mic') micCtl.click(); else camCtl.tap();
       paint();
     }
     function micTap() {
       if (!joined()) return;
       var muted = !!C.myStatus.muted;
       if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
-      names.micBtn.onclick();   // the media plane's own tap: the first one opens the microphone, later ones mute and unmute
+      micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;
       var off = !!C.myStatus.camOff;
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
-      names.camBtn.onclick();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
+      camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
     // A popup stays inside the visible frame: the shared placement rule (js/core/view/view.js placeDockPopover): above the
     // control when it fits, else below, else the larger side with its height capped (it scrolls inside); sideways centred
@@ -404,8 +416,9 @@
       el.dataset.side = side;
       return side;
     }
-    // the media plane opens its camera choice beside the view's camera button; this player puts it by its own
-    fn('placeDockPopover', function (el, anchor) { return placeNear(el, $('emb-cam')); });
+    // the meeting's camera choice (viewKit.camControls; this player has no Camera button of the meeting's: its own
+    // controls call tap), placed by this player's own camera button
+    var camCtl = K.camControls(C, null, { place: function (el) { return placeNear(el, $('emb-cam')); } });
     addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
 
     // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
@@ -675,15 +688,17 @@
     function applyVol(v, save) {   // the embed's own knob. Never write localStorage 'gifos_mix' (the meeting page's fader memory).
       v = Math.max(0, Math.min(1, Number(v)));
       if (!isFinite(v)) return;
-      try { M.mix.stage = v; } catch (e) {}
-      try { M.applyBuses(); } catch (e) {}
+      if (v > 0) lastVol = v;
+      try { C.act.setMix('stage', v, false); } catch (e) {}
       if (save) lsSet('gifos.embed.vol', String(v));
+      try { paint(); } catch (e) {}   // the volume at 0 is a sound-off state: the overlay shows at once
     }
+    var lastVol;   // (no initializer: applyVol may run before this line) the last level above 0, where the overlay's tap brings a volume at 0 back to
     function paintMuteRow() {
       var b = $('emb-m-mute');
       if (!b) return;
       b.hidden = !(controls.has('mute') && why === 'ok');
-      var heard = !!M.serviceHeard;
+      var heard = !!C.model.media.heard();
       b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
@@ -1155,7 +1170,7 @@
     })();
     $('emb-unblur').onclick = oneTap;   // sound already on: the same handler only records the clear choice
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
-    $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
@@ -1178,13 +1193,13 @@
       var slider = $('emb-m-volume').querySelector('input');
       var saved = readVol();
       var start = saved;
-      if (start == null) { try { start = Number(M.mix.stage); } catch (e) { start = 1; } }
+      if (start == null) { try { start = Number(C.model.media.mix().stage); } catch (e) { start = 1; } }
       if (!isFinite(start)) start = 1;
       slider.value = String(Math.max(0, Math.min(1, start)));
       if (saved != null) applyVol(saved, false);
       slider.oninput = function () { applyVol(this.value, true); };
     }
-    $('emb-m-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-m-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
     $('emb-m-captions').onclick = function () {
       if (!controls.has('captions')) return;
       ccOn = !ccOn;
@@ -1255,7 +1270,7 @@
     $('emb-name-x').onclick = function () { showNameCard(false); };
     $('emb-tr').onclick = function () { setPanel(panel === 'tr' ? null : 'tr'); };
     $('emb-tr-close').onclick = function () { setPanel(null, true); };
-    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, M.transcriptFile(), shotWho); } catch (e) {} };
+    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, C.model.chat.transcriptFile(), shotWho); } catch (e) {} };
     $('emb-tr-shots').checked = shotsOn();
     $('emb-tr-shots').onchange = function () { C.act.shots(this.checked); trSig = ''; renderTrPanel(); };
     K.shotsTap(C, shotWords);   // a tap on a screenshot opens it full size
@@ -1272,7 +1287,7 @@
     $('emb-people-close').onclick = function () { setPanel(null, true); };
     $('emb-dev-later').onclick = function () { $('emb-dev-card').hidden = true; paint(); };
     $('emb-dev-card').onsubmit = function (e) { e.preventDefault(); devConfirmed(); };
-    K.camChooser(M, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
+    K.camChooser(camCtl, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
     document.addEventListener('pointerdown', function (e) {
       if (!panel) return;
       var t = e.target, p = PANELS[panel];

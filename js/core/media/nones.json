@@ -7,9 +7,6 @@
   "STG_ZERO_MS": null,
   "WEBKIT_TILE": false,
   "blurPipe": null,
-  "botVoiceTrack": null,
-  "camIdleT": null,
-  "carryVoiceTrack": null,
   "ccDefGroup": "",
   "ccMix": {},
   "clk": {
@@ -27,8 +24,6 @@
   "l14Packs": {
    "$": "Map"
   },
-  "mix": {},
-  "mixAc": null,
   "mosFb": {
    "$": "Map"
   },
@@ -41,12 +36,6 @@
   },
   "prodPack": null,
   "qaStageSt": null,
-  "recDraw": null,
-  "recMatchMix": false,
-  "recMode": null,
-  "recQuality": "",
-  "recRec": null,
-  "recStarting": false,
   "roomPack": null,
   "sdView": null,
   "shipContainers": {
@@ -57,8 +46,6 @@
   "stageEar": null,
   "stripPack": null,
   "trackQ": null,
-  "wakeLock": null,
-  "whisperRescan": null,
   "wkFwdCopies": {
    "$": "Map"
   },

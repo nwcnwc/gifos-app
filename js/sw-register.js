@@ -26,6 +26,16 @@
       if (!reg) return;
       var apply = function () { if (reg.waiting) reg.waiting.postMessage({ type: 'gifos-apply-update' }); };
       apply();                                      // a worker already waiting from a prior visit
+      // what this page already loaded goes into the worker's keeping from the browser's cache (sw.js keepLoaded), so the next visit
+      // opens from the device even though the install itself fetched nothing on a meeting page. A browser whose worker cannot read
+      // the page's HTTP cache downloads those files again, so on a meeting page this waits its turn at the sound-first gate
+      // (GifOS.bgq: after the call's first sound has settled, and only when it fits the measured link)
+      var keep = function () { sw.ready.then(function (r) { var w = r && r.active; if (!w) return; var u = [location.href]; try { performance.getEntriesByType('resource').forEach(function (x) { u.push(x.name); }); } catch (e) {} w.postMessage({ type: 'gifos-keep-loaded', urls: u }); }).catch(function () {}); };
+      try {
+        var Q = window.GifOS && window.GifOS.bgq, bytes = 0;
+        try { performance.getEntriesByType('resource').forEach(function (x) { bytes += x.encodedBodySize || 0; }); } catch (e) {}
+        if (Q) Q.start({ what: 'sw-keep', bytes: bytes }).then(keep); else keep();
+      } catch (e) {}
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing;
         if (!nw) return;

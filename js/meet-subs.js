@@ -17,12 +17,14 @@
  *     is shown (Free is no plan at all): up to 5 people. When the door turns
  *     someone away for that, the host sees a one-tap "Subscribe for up to 20".
  *   - MEETINGS AT ONCE (the plan's `meetings` line item, 1 unless it says
- *     more): joining a meeting (open or admin room) asks the payment service
- *     for a short ticket for that meeting. Joining one more meeting than the
- *     plan allows, here or in any browser holding the same file, drops the
- *     oldest joined; that meeting loses it within a few minutes.
- *     Payment is checked when a meeting is joined; a meeting that started
- *     paid keeps the subscription to its end.
+ *     more). THE TICKET IS THE USE: a plan is in use in a meeting exactly while
+ *     that meeting holds a current ticket from it. Entering a meeting asks for
+ *     nothing; a ticket is asked for only when something would otherwise be
+ *     refused (a full door, the hosted room at its limit, a link refused video,
+ *     a host's own feature) or when the person chooses it, and renewed only
+ *     while something consumes it. A place whose meeting is not live is taken
+ *     over silently; with every place live the person is asked once (never a
+ *     viewer or a page with no screen). What a meeting received (its size) stays.
  *   - The admin's ticket travels with the room (a signed room order), so the
  *     door knows the room's plan. In a room on the $2 plan that already
  *     holds 20 people (5 with no plan, or when the room's plan cannot be
@@ -53,7 +55,7 @@
   const SUBTLE = () => (GifOS.ed && GifOS.ed.subtle) || crypto.subtle;
   // THE VIEW PORT. This file is the subscription's LOGIC and has no screen: no document, no element, no alert. Where
   // a decision needs a person to see or answer something it asks the view the page registered (js/core/view/subs.js:
-  // attachView({ canChoose, askMove, overflowNote, away, changed, download, broadcast })). With no view attached (a
+  // attachView({ canChoose, askMove, overflowNote, changed, download, broadcast })). With no view attached (a
   // host with no screen, a tool) every call is a quiet no-op and nobody is asked.
   let view = {};
   function attachView(v) { view = Object.assign({}, v); }
@@ -115,6 +117,7 @@
   // held; never a pending checkout and never "the last one written". gifos-sub-cred and gifos-sub-state hold a copy
   // of the chosen record for pages from before the ledger; anything such a page writes there is taken in on load.
   const LEDGER_KEY = 'gifos-sub-ledger';
+  const pubKnown = new Map();   // seed -> its public key, once seedPub has worked it out (papers name the holder key, never the seed)
   const STATE_FIELDS = ['status', 'until', 'paidThrough', 'checkedAt', 'licenseJson', 'sig', 'lastLicenseJson', 'lastSig'];
   const NOT_PAID = ['APPROVAL_PENDING', 'APPROVED', 'EXPIRED', 'CANCELLED'];   // a checkout's states before (or instead of) a first payment
   function readLedger() {
@@ -246,6 +249,10 @@
     const m = fileJson(files, 'manifest.json');
     return !!m && m.appId === RECEIPT_APP_ID && m.receipt === true && m.subscription === true;
   }
+  function isSubFile(files) {   // the subscription file's manifest (SUB.credentialFromFiles reads the same)
+    const m = fileJson(files, 'manifest.json');
+    return !!m && m.appId === 'gifos-subscription';
+  }
   let provP = null;
   function fromProvidersAll() {
     if (!provP) provP = (async () => {
@@ -263,14 +270,18 @@
         const arc = await gif.decode(bytes).catch(() => null);
         if (!arc) continue;
         let c = null;
+        let w = null;
         if (where === 'sys_purchases') {
           if (!isSubReceipt(arc.files)) continue;
-          c = SUB.credentialOk(fileJson(arc.files, 'subscription.json'));
-          if (!out.wallet) out.wallet = SUB.walletOk(fileJson(arc.files, 'passes.json'));
+          c = SUB.credentialOk(fileJson(arc.files, 'subscription.json'));   // a paper has no key: null
+          w = SUB.walletOk(fileJson(arc.files, 'passes.json'));
         } else {
           c = SUB.credentialFromFiles(arc.files);
-          if (!out.wallet) out.wallet = SUB.walletFromFiles(arc.files);
+          w = SUB.walletFromFiles(arc.files);
         }
+        // A file whose signed parts do not verify is not used (fileSigned); one that cannot be checked yet still counts.
+        if ((c || w) && (await fileSigned(arc.files, c, w ? [w] : []).catch(() => 'unknown')) === 'bad') continue;
+        if (!out.wallet && w) out.wallet = w;
         // Every plan found is kept (a receipt in Purchases was paid for); the first is the old single answer.
         if (c) { out.creds.push({ cred: c, paid: where === 'sys_purchases' }); if (!out.cred) out.cred = c; }
       }
@@ -304,22 +315,72 @@
     const k = await myKey();
     return b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(text)));
   }
-  // Download: the file is built here from this browser's credential.
+  // ---- WHICH FILES CARRY THE KEY (2026-12-09) -----------------------------------------------------------------
+  // A plan's key (its seed) stays in this browser's ledger. Everyday files never carry it: a receipt in Purchases and the
+  // Download on /subscription are PAPERS (what was bought, the signed license naming the PUBLIC holder key, no seed).
+  // Only "Give this plan" (giveFile) and the app's own credentials save (fileBytes) make a BEARER file, which holds the
+  // key and says so: anyone with it can use the plan. Old files that hold a key keep importing forever (useFile).
+  const PAPER_FILE = 'GifOS plan receipt.gif';
+  const GIVE_FILE = 'GifOS plan to give.gif';
+  // A credential or wallet without its key: the public holder key stays (known once seedPub has run for that seed).
+  function paperCred(c) {
+    if (!c) return null;
+    const o = { v: 1, kind: SUB.CRED_KIND, subId: c.subId, tier: c.tier, period: c.period };
+    const pub = c.buyerKey || pubKnown.get(c.seed);
+    if (pub) o.buyerKey = pub;
+    return o;
+  }
+  function paperWallet(w) {
+    if (!w) return null;
+    const o = { v: 1, kind: SUB.WALLET_KIND, passes: w.passes.map((p) => ({ passJson: p.passJson, sig: p.sig })) };
+    const pub = w.buyerKey || pubKnown.get(w.seed);
+    if (pub) o.buyerKey = pub;
+    return o;
+  }
+  // Learn the public key of every seed a paper may name (the ledger's keys, the wallet), so papers can name it.
+  async function warmPubs() {
+    const seeds = [];
+    const l = readLedger();
+    for (const id of Object.keys(l.subs)) { const k = recKey(l.subs[id]); if (k && k.seed) seeds.push(k.seed); }
+    const w = SUB.walletOk(readJson(WALLET_KEY));
+    if (w) seeds.push(w.seed);
+    for (const s of seeds) { try { await seedPub(s); } catch (e) {} }
+  }
+  // Bearer: the file built from this browser's credential, WITH its key (the app's credentials save; giveFile).
   async function fileBytes() {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plan files cannot be saved over Remote Control. Do this at your computer.');   // the plan's keys never leave over Remote Control
     const c = await credential();
     const w = await wallet();
     if (!c && !w) throw new Error('No subscription on this browser.');
     const files = SUB.credentialFiles(c, w);
     const kept = w ? keptWallets().filter((k) => k.seed !== w.seed && k.passes.length) : [];
     if (kept.length) files['passes-kept.json'] = JSON.stringify(kept);   // every key's passes travel with the file
+    // The signed license rides along, so the device it is given to can check the file (useFile: fileSigned).
+    const r = c ? readLedger().subs[c.subId] : null;
+    if (r && typeof r.licenseJson === 'string' && typeof r.sig === 'string' && licOf(r.licenseJson) && licOf(r.licenseJson).subId === c.subId) files['license.json'] = JSON.stringify({ licenseJson: r.licenseJson, sig: r.sig });
+    const say = tx('giveFileWarn', 'Anyone with this file can use this plan. Send it only to the person you are giving it to.');
+    files['index.html'] = '<!doctype html><meta charset="utf-8"><title>GifOS plan</title><body style="font:15px/1.5 system-ui;padding:1.2rem"><h2>GifOS plan</h2><p><b>' + say.replace(/[<&]/g, '') + '</b></p>' +
+      '<p>Open ' + String(siteEnv().host || '') + '/subscription and choose Get my plan from another device, then Use a subscription file.</p>';
     return GifOS.gif.encode(files, { accent: [120, 200, 255] });
   }
-  async function downloadFile() {
-    const bytes = await fileBytes();
+  function saveBytes(bytes, name) {
     const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
-    viewCall('download', url, 'GifOS subscription.gif');   // the view hands the person the file
+    viewCall('download', url, name);   // the view hands the person the file
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  // Paper: what this browser holds (the plan in use and the passes), as a receipt GIF with no key in it.
+  async function paperBytes() {
+    const c = await credential();
+    const w = await wallet();
+    if (!c && !w) throw new Error('No subscription on this browser.');
+    await warmPubs();
+    const r = c ? readLedger().subs[c.subId] : null;
+    const files = subReceiptFiles(c, w, r ? stateOf(r) : null, c ? cleanPurchase(r && r.buy) : undefined);
+    return GifOS.gif.encode(files, { accent: [120, 200, 255] });
+  }
+  // Download (everyday): the paper. Give this plan: the bearer file, only on purpose (the view asks first).
+  async function downloadFile() { saveBytes(await paperBytes(), PAPER_FILE); }
+  async function giveFile() { saveBytes(await fileBytes(), GIVE_FILE); }
   // THE SUBSCRIPTION IN PURCHASES. A plan or pass bought here also lands in
   // the Home Screen's Purchases folder as a RECEIPT: the same credential the
   // subscription file holds (subscription.json, passes.json) plus the signed
@@ -415,10 +476,11 @@
       'manifest.json': JSON.stringify({ gifos: '1.0', appId: RECEIPT_APP_ID, name, entry: 'index.html', receipt: true, subscription: true, accent: [120, 200, 255] }),
       // Shown only by a Home Screen too old to have the receipt view.
       'index.html': '<!doctype html><meta charset="utf-8"><title>' + name + '</title><body style="font:15px/1.5 system-ui;padding:1.2rem"><main><h2>' + name + '</h2><p>' +
-        (c ? 'A GifOS Meet subscription.' : '') + (w ? ' Four-hour passes: ' + w.passes.length + '.' : '') + '</p><p>Anyone with this file can use your subscription and passes. Keep it private.</p></main>',
+        (c ? 'A GifOS Meet subscription.' : '') + (w ? ' Four-hour passes: ' + w.passes.length + '.' : '') + '</p><p>This receipt shows what was bought. It does not hold the plan\u2019s key, so it cannot be used to join a meeting.</p></main>',
     };
-    if (c) files['subscription.json'] = JSON.stringify(c);
-    if (w) files['passes.json'] = JSON.stringify(w);
+    // A paper: never the seed. The plan's key stays in this browser's ledger.
+    if (c) files['subscription.json'] = JSON.stringify(paperCred(c));
+    if (w) files['passes.json'] = JSON.stringify(paperWallet(w));
     if (c && st && st.licenseJson && st.sig && st.subId === c.subId) files['license.json'] = JSON.stringify({ licenseJson: st.licenseJson, sig: st.sig });
     if (bought === undefined) bought = c ? cleanPurchase(readPurchase().sub) : cleanPurchase(readPurchase().pass);
     if (bought) files['purchase.json'] = JSON.stringify(bought);
@@ -431,6 +493,8 @@
     }
     return files;
   }
+  // Part of every receipt's mark: a receipt written before papers (it held the seed) has another mark, so it is rewritten.
+  const PAPER_MARK = 'paper1';
   // Every receipt this browser has, as receipt files: one per plan that was paid for, newest first (a checkout never
   // finished has none), then one for the passes. Each purchase keeps its own receipt.
   function receiptSets() {
@@ -442,11 +506,11 @@
     const out = paid.map((r) => {
       const c = recCred(r), st = stateOf(r);
       const bought = cleanPurchase(r.buy);
-      return { id: r.subId, files: subReceiptFiles(c, null, st, bought), mark: [r.subId, c.buyerKey || '', liveLicense(r, nowS()) ? r.tier : '', 0, licMark(st, c), bought ? JSON.stringify(bought) : ''].join('|') };
+      return { id: r.subId, files: subReceiptFiles(c, null, st, bought), mark: [r.subId, c.buyerKey || pubKnown.get(c.seed) || '', liveLicense(r, nowS()) ? r.tier : '', 0, licMark(st, c), bought ? JSON.stringify(bought) : '', PAPER_MARK].join('|') };
     });
     if (passN) {
       const bought = cleanPurchase(readPurchase().pass);
-      out.push({ id: '', files: subReceiptFiles(null, w, null, bought), mark: ['', '', '', passN, '', bought ? JSON.stringify(bought) : ''].join('|') });
+      out.push({ id: '', files: subReceiptFiles(null, w, null, bought), mark: ['', w.buyerKey || pubKnown.get(w.seed) || '', '', passN, '', bought ? JSON.stringify(bought) : '', PAPER_MARK].join('|') });
     }
     return out;
   }
@@ -540,6 +604,7 @@
       // The single receipt of pages before the ledger stays the receipt of the plan it was made for.
       const old = readJson(SUB_RECEIPT_KEY) || {};
       if (typeof old.fileId === 'string' && old.fileId && !Object.keys(map).some((k) => map[k] && map[k].fileId === old.fileId)) map[typeof old.sub === 'string' ? old.sub : ''] = { fileId: old.fileId, mark: old.mark };
+      await warmPubs();   // papers name the public holder key
       const act = activeRec();
       for (const set of receiptSets()) {
         const held = map[set.id] || {};
@@ -566,6 +631,7 @@
   // useFile and a plan moved from another device share this path.
   // Returns the plan's state with took: {plan (its id, or null), passes (mergeWallet's answer, or null)}; it is logged.
   async function installCreds(c, w, via, more) {   // via: how it came (checkout|restore|move|file|rekey, RECEIPTS); more: kept wallets (WALLET)
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');   // THE LOWEST PLAN LAYER: no credential or pass is taken in over Remote Control
     const took = { plan: null, passes: null };
     const told = (st) => { try { console.info('[meet-subs] credentials taken: ' + JSON.stringify(took)); } catch (e) {} return Object.assign({}, st || {}, { took }); };
     const ws = [w].concat(Array.isArray(more) ? more.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean);
@@ -577,7 +643,7 @@
     if (ws.length) {
       passChanged();
       // Brought on purpose (a person's act, like a purchase): a new pass now in use takes this meeting.
-      if (took.passes && took.passes.inUse && took.passes.added && meet) passJoin(meet.room, true, true);
+      if (took.passes && took.passes.inUse && took.passes.added) rejoin(true);   // a meeting using a right takes the new pass; an idle one stays idle
     }
     if (!c) {
       if (ws.length) return told(readState());
@@ -595,17 +661,60 @@
     took.plan = ok.subId;
     return told(st);
   }
+  // THE FILE'S SIGNATURES. A plan file is a GifOS GIF with no signature of its own, but what GifOS signed inside
+  // it must still verify: the license (license.json, against /gifos-pay.key, for this file's own plan) and every pass.
+  // A file whose signed parts fail was changed after GifOS signed them: it is refused whole and nothing changes. A file
+  // with nothing signed inside (an old Download: the plan id and its key) has nothing to check here; the payment service
+  // checks its key on the first ask. Expiry is not checked: an old file still imports. -> 'ok' | 'bad' | 'unknown'
+  async function fileSigned(files, c, ws) {
+    const lic = fileJson(files, 'license.json');
+    const hasLic = !!(c && lic && typeof lic === 'object');
+    const all = [];
+    for (const w of ws) for (const p of w.passes) all.push(p);
+    if (!hasLic && !all.length) return 'ok';
+    try { await payKey(); } catch (e) { return 'unknown'; }
+    if (hasLic) {
+      if (typeof lic.licenseJson !== 'string' || typeof lic.sig !== 'string' || lic.licenseJson.length > 2048) return 'bad';
+      let ok = false;
+      try { ok = !!(await verifyPay(fromB64(lic.sig), new TextEncoder().encode(lic.licenseJson))); } catch (e) { ok = false; }
+      const o = ok ? licOf(lic.licenseJson) : null;
+      if (!o || o.kind !== SUB.LICENSE_KIND || o.subId !== c.subId) return 'bad';
+    }
+    for (const p of all) { if (!(await SUB.verifyPass(p, verifyPay).catch(() => null))) return 'bad'; }
+    return 'ok';
+  }
+  // What a GIF holds: a bearer file (the subscription file, or a receipt written before papers: both carry the key),
+  // or a paper (a plan without its key). -> {c, w, more, paper}
+  function fileCreds(files) {
+    let c = SUB.credentialFromFiles(files);
+    let w = SUB.walletFromFiles(files);
+    const receipt = isSubReceipt(files);
+    if (!c && !w && receipt) { c = SUB.credentialOk(fileJson(files, 'subscription.json')); w = SUB.walletOk(fileJson(files, 'passes.json')); }
+    const more = c || w ? fileJson(files, 'passes-kept.json') : null;
+    const shown = fileJson(files, 'subscription.json') || fileJson(files, 'passes.json');
+    const paper = !c && !w && (receipt || isSubFile(files)) && !!shown && typeof shown === 'object' && (typeof shown.subId === 'string' || Array.isArray(shown.passes));
+    return { c, w, more: Array.isArray(more) ? more : null, paper };
+  }
   // The file also carries the kept wallets (passes-kept.json, read by this page only; older pages skip it).
   async function useFile(bytes) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');
     const arc = await GifOS.gif.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
-    const c = arc && SUB.credentialFromFiles(arc.files);
-    const w = arc && SUB.walletFromFiles(arc.files);
-    const more = arc && (c || w) ? fileJson(arc.files, 'passes-kept.json') : null;
-    return installCreds(c, w, 'file', Array.isArray(more) ? more : null);
+    const got = arc ? fileCreds(arc.files) : { c: null, w: null, more: null, paper: false };
+    if (got.paper) throw new Error(tx('paperNoKey', 'This file shows a plan but does not hold its key, so it cannot be used here. Copy your plan from a device that has it.'));
+    if (got.c || got.w) {
+      const ws = [got.w].concat(got.more ? got.more.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean);
+      const sig = await fileSigned(arc.files, got.c, ws);
+      if (sig === 'unknown') throw new Error(tx('fileUnchecked', 'That file cannot be checked right now (no connection to GifOS). Nothing was changed; try again.'));
+      if (sig === 'bad') throw new Error(tx('fileTampered', 'That file was changed after GifOS signed it, so it was not used. Nothing was changed.'));
+    }
+    const st = await installCreds(got.c, got.w, 'file', got.more);
+    // A plan's key came in a file: anyone with a copy of that file can use the plan (the view may offer the re-key).
+    if (st && st.took && got.c) st.took.keyFile = true;
+    return st;
   }
   // The JSON sealed into a move package: the credential, with libSeed so My library survives the move, and the pass wallet.
   async function movePackage() {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const c = await credential();
     if (!c) throw new Error('No subscription on this browser.');
     const cred = Object.assign({}, c, { libSeed: c.libSeed || c.seed });
@@ -846,7 +955,7 @@
   }
   // No money moves and no plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function subscribeInApp(tier, period, say) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const cur = activeCred();
     const k = await storeKey(false);
@@ -868,7 +977,7 @@
       notePassPurchase(o);
       keepReceipt();
       passWatch().catch(() => {});
-      if (meet) passJoin(meet.room, true, true);
+      rejoin(true);   // a meeting using a right takes the new pass; an idle one stays idle (its next need uses it)
       return j;
     })();
   }
@@ -878,7 +987,7 @@
     return { what: 'pass', buyerKey: k.pub, held: w.passes, claim: storeClaim(k.priv) };
   }
   async function buyPassInApp(say) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const req = await passRequest();
     const r = await rail.pay(req);
@@ -893,7 +1002,7 @@
   // closed). A plan moves to this app's key; it still works in one meeting
   // at a time.
   async function restoreInApp() {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     if (!rail) return [];
     let subKey = null;
@@ -981,7 +1090,7 @@
   }
   // opts.from: the unfinished checkout this one continues (its row then says it was started again, and names this one).
   async function subscribe(tier, period, say, opts) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     if (RAIL()) return subscribeInApp(tier, period, say || (() => {}));
     const upgrade = await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
     const seed = new Uint8Array(32); crypto.getRandomValues(seed);
@@ -1076,7 +1185,7 @@
     writeJson(WALLET_KEY, Object.assign({}, cur, { passes: joinPasses(cur.passes, [entry]) }));   // no wallet of its key here: never dropped
   }
   const pubMemo = new Map();
-  const seedPub = (seed) => { if (!pubMemo.has(seed)) pubMemo.set(seed, GifOS.ed.keysFromSeed(fromB64(seed)).then((k) => b64(k.pubRaw))); return pubMemo.get(seed); };
+  const seedPub = (seed) => { if (!pubMemo.has(seed)) pubMemo.set(seed, GifOS.ed.keysFromSeed(fromB64(seed)).then((k) => { const p = b64(k.pubRaw); pubKnown.set(seed, p); return p; })); return pubMemo.get(seed); };
   const passCheck = new Map();   // sig|passJson -> the verified pass (only a signature that checked out is remembered)
   // The well-signed passes of one wallet's own key.
   async function walletPasses(w) {
@@ -1180,13 +1289,13 @@
     const k = lp ? lp.o.id + ':' + lp.o.end : '';
     if (k !== passSeen) {
       passSeen = k;
-      // A pass that started here (a file opened, a window begun) joins this
-      // meeting; one that moved to another meeting is never taken back by a
-      // watch (only a join the person makes takes it: a page start or a purchase).
-      // A ticket held under another key (the wallet in use changed) is no ticket of this pass: join again.
-      const otherKey = !!(lp && pmeet && pmeet.key && pmeet.key !== lp.o.buyerKey && pmeet.moved !== 'moved');
-      if (lp && meet && (otherKey || !(pmeet && pmeet.room === meet.room && (pmeet.ticket || pmeet.pending || pmeet.moved === 'moved')))) passJoin(meet.room, true, !(meet && meet.ticket));
+      // A pass that started or changed here is told to the meeting page (a need there uses it); a watch never joins a
+      // meeting by itself (THE TICKET IS THE USE). A ticket held under another key (the wallet in use changed) is no
+      // ticket of this pass: a meeting using it joins again with the pass in use.
+      const otherKey = !!(lp && pmeet && pmeet.key && pmeet.key !== lp.o.buyerKey && pmeet.ticket);
+      if (otherKey) passJoin(pmeet.room, { once: !!pmeet.once });
       passChanged();
+      viewCall('changed');
     }
   }
   // Ask the payment service for the pass of one PayPal order. Shown: every
@@ -1208,12 +1317,12 @@
     notePassPurchase(o);
     keepReceipt();
     passWatch().catch(() => {});
-    if (meet) passJoin(meet.room, true, true);   // a new pass (or one stacked on the window): the meeting this page is in takes it now
+    rejoin(true);   // a new pass (or one stacked on the window): a meeting using a right takes it now; an idle one at its next need
     return j;
   }
   // Buy: a PayPal order for $1, approved in PayPal's window, then claimed.
   async function buyPass(say) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     say = say || (() => {});
     if (RAIL()) return buyPassInApp(say);
     const w = await ensureWallet();
@@ -1255,25 +1364,31 @@
   }
 
   // ---- meetings at once (the plan's `meetings`; one unless it says more) ---------
-  // meet: {room, tag, subId, tier, ticket:{ticketJson,sig}, exp, gen, joining, timer, moved}
+  // THE TICKET IS THE USE (Nathan 2026-12-08). A plan or pass is in use in a meeting exactly while that meeting holds a
+  // current ticket from it. Entering a meeting asks for nothing (enter). The meeting page asks for a ticket only when
+  // something would otherwise be refused (use): its own knock at a full door, the meeting it hosts reaching its limit,
+  // a link of its own refused video, a host's own feature; or when the person chooses it (License, Use my plan in this
+  // meeting). A ticket is renewed only while something consumes it (hooks.consumed); otherwise it lapses and the plan is
+  // idle again. What a meeting already received (its size) stays with it.
+  // meet: {room, tag, subId, tier, ticket:{ticketJson,sig}, exp, gen, once, joining, pending, timer, moved}
   let meet = null;
   let hooks = {};
   function stopTimer() { if (meet && meet.timer) { clearTimeout(meet.timer); meet.timer = null; } }
   function schedule(ms) { stopTimer(); if (meet) meet.timer = setTimeout(renewNow, ms); }
   // ---- this browser's memory of the meetings its rights power -------------------------------
-  // The payment service knows only meeting tags (never a room's name), so the question "move your plan here?" names the
-  // other meetings from this memory: tag -> {name (as the person saw it), people (last count), at}. Every tab of this
-  // browser shares it; a meeting powered from another browser is not in it.
+  // The payment service knows only meeting tags (never a room's name), so the question "use it here instead?" names the
+  // other meeting from this memory: tag -> {name (as the person saw it), people (last count), at, exp (its ticket's end)}.
+  // Every tab of this browser shares it; a meeting powered from another browser is not in it.
   const MEM_KEY = 'gifos-sub-meetings';
   const MEM_MAX = 100;
-  function noteMeeting(tag) {
+  function noteMeeting(tag, exp) {
     if (!tag) return;
     let name = null, people = null;
     try { name = hooks.name ? String(hooks.name() || '').slice(0, 80) : null; } catch (e) {}
     try { const n = hooks.people ? Number(hooks.people()) : NaN; people = Number.isInteger(n) && n > 0 ? n : null; } catch (e) {}
     const mem = readJson(MEM_KEY) || {};
     const old = mem[tag] || {};
-    mem[tag] = { name: name || old.name || null, people: people || old.people || null, at: nowS() };
+    mem[tag] = { name: name || old.name || null, people: people || old.people || null, at: nowS(), exp: Number.isInteger(exp) ? exp : old.exp || null };
     const keys = Object.keys(mem);
     if (keys.length > MEM_MAX) keys.sort((a, b) => (mem[a].at || 0) - (mem[b].at || 0)).slice(0, keys.length - MEM_MAX).forEach((k) => { delete mem[k]; });
     writeJson(MEM_KEY, mem);
@@ -1305,127 +1420,204 @@
     add('sub', subFull); add('pass', passFull);
     return { places, keptPlaces, entries };
   }
-  function take(j) {
-    meet.ticket = { ticketJson: j.ticketJson, sig: j.sig }; meet.exp = j.exp; meet.gen = j.gen; meet.tier = j.tier || meet.tier;
-    noteMeeting(meet.tag);
+  const consumedNow = (m) => { try { return !!(hooks.consumed && hooks.consumed(m === pmeet ? 'pass' : 'sub')); } catch (e) { return false; } };
+  function take(j, once) {
+    meet.ticket = { ticketJson: j.ticketJson, sig: j.sig }; meet.exp = j.exp; meet.gen = j.gen; meet.tier = j.tier || meet.tier; meet.once = !!once; meet.moved = null;
+    noteMeeting(meet.tag, j.exp);
     meet.grants = SUB.ownTicketGrants(j.ticketJson);   // what this ticket grants in this meeting (its signed line items)
     schedule((j.renewEvery || SUB.RENEW_EVERY_S) * 1000);
     try { if (hooks.onTicket) hooks.onTicket(meet.ticket); } catch (e) {}
+    viewCall('changed');
+  }
+  // The ticket ran out unrenewed: nothing consumed it. The plan is idle again; the meeting keeps what it received.
+  function lapse(m) {
+    if (meet !== m || !m.ticket) return;
+    stopTimer();
+    m.ticket = null; m.once = false;
+    noteMeeting(m.tag, nowS());
+    try { if (hooks.onLapse) hooks.onLapse('sub'); } catch (e) {}
+    viewCall('changed');
   }
   function lose(why) {
     if (!meet) return;
     stopTimer();
     meet.ticket = null; meet.moved = why;
-    try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('subMoved', 'Your subscription is now in use in another meeting.') : null); } catch (e) {}
+    try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('useLost', 'Your plan is now in use in another meeting. Everyone here stays.') : null); } catch (e) {}
     viewCall('changed');
-    if (why === 'moved') viewCall('away');
   }
+  // RENEW ONLY WHILE CONSUMED: at each renewal time the page is asked whether anything here still uses the ticket (a
+  // vouched video link, a capture, a host's switch). If nothing does, the ticket is left to run out (one look at its end:
+  // something that started using it meanwhile renews it then; the place is still held until that end).
   async function renewNow() {
     const m = meet;
     if (!m || !m.ticket) return;
+    if (!consumedNow(m)) {
+      const left = (m.exp || 0) - nowS();
+      if (left > 0 && !m.lastLook) { m.lastLook = true; schedule(left * 1000); return; }
+      return lapse(m);
+    }
+    m.lastLook = false;
     try {
       const j = await post('/gifos/sub/renew', await signed('renew:' + m.tag + ':' + m.gen, { meeting: m.tag, gen: m.gen }, m.subId));
       if (meet !== m) return;
       if (j.moved) return lose('moved');
       if (j.ended || !j.active) return lose('ended');
-      take(j);
+      take(j, false);
     } catch (e) {
       // Could not reach the service: keep the ticket while it lasts, ask again.
       if (meet === m) { if (nowS() >= (m.exp || 0)) lose('unreachable'); else schedule(RETRY_MS); }
     }
   }
-  // joinMeeting(room, {onTicket, onLost}) — called as the page starts a meeting.
-  // Payment is checked here, once; renewals only keep this meeting the newest.
-  // A join that got no answer from the service (no subscription on this
-  // browser yet, or no connection) is tried again on the next call: a page
-  // that starts its meeting first and gets the subscription after (signing
-  // up, or opening the subscription file) joins with it then.
-  function joinMeeting(room, h) {
-    if (meet && meet.room === room && (meet.ticket || meet.moved || meet.pending)) return meet.joining;
-    const keep = h || hooks;
+  // enter(room, hooks): this page is in that meeting. Nothing is asked of any service: a plan is idle until a need
+  // (use). hooks: {name, people, onTicket, onPass, onLost, onLapse, consumed(kind)}.
+  function enterMeeting(room, h) {
+    if (meet && meet.room === room) { if (h) hooks = h; return Promise.resolve(meet.ticket && nowS() < meet.exp ? meet.ticket : null); }
     leaveMeeting(!!(pmeet && pmeet.room === room));
-    hooks = keep || {};
-    const m = meet = { room, tag: null, subId: null, tier: null, ticket: null, exp: 0, gen: 0, timer: null, moved: null, joining: null, pending: true };
+    hooks = h || {};
+    meet = { room, tag: null, subId: null, tier: null, ticket: null, exp: 0, gen: 0, once: false, timer: null, moved: null, joining: null, pending: false };
     careNoteRoom('join', room);
-    // COUNTS STACK: the subscription goes first; a pass held too joins this meeting only when the subscription has no
-    // place for it, or when the pass grants more here (so a pass place is never spent on a meeting the plan covers).
+    return Promise.resolve(null);
+  }
+  // use(room, opts) -> Promise<{ticket, why}>: THE ONE ACTION. Ask the payment service for this meeting's ticket, from
+  // the subscription first, else a live pass (counts stack: a pass place is never spent on a meeting the plan covers).
+  // opts.once: the use is consumed at once (a room's size, an entry): the place is not held after the join.
+  // opts.ask: the person may be asked (a screen, not a viewer): every place is live elsewhere -> the one question.
+  // opts.force: the person chose this meeting on a screen that has no question: the oldest live place gives way.
+  // Without ask or force, a live place elsewhere is never moved: why 'full', the refusal stands.
+  // why: 'held' | 'full' | 'kept' | 'capped' | 'inactive' | 'none' | 'unreachable'.
+  function useMeeting(room, opts) {
+    opts = opts || {};
+    if (!room) return Promise.resolve({ ticket: null, why: 'none' });
+    if (!meet || meet.room !== room) enterMeeting(room, hooks);
+    const m = meet;
+    if (m.pending) return m.joining;
+    const n = nowS();
+    // A ticket held serves; a use consumed at once that is now needed continuously joins again, so its place is held.
+    if (m.ticket && n < m.exp && !(m.once && !opts.once)) return Promise.resolve({ ticket: m.ticket, why: 'held' });
+    if (pmeet && pmeet.room === room && pmeet.ticket && n < pmeet.exp && !(pmeet.once && !opts.once)) return Promise.resolve({ ticket: pmeet.ticket, why: 'held' });
+    m.pending = true;
     m.joining = (async () => {
-      const c = await credential();
-      if (!c) { passJoin(room); return null; }
-      // This browser's subscription (or one just bought: the service checks payment at the join). Without one there
-      // is nothing to join with: the defaults need no ticket.
-      const paidLic = await verifiedLicense();
-      m.subId = paidLic ? paidLic.subId : c.subId;
-      if (!m.subId) return null;
-      m.tag = await SUB.meetingTag(room);
-      // COUNTS STACK (Nathan 2026-11-22): with a pass held too, ask for a place only if one is free (ifFree); when the
-      // subscription is full and the pass holds this meeting, the pass carries it; when every right is full, the
-      // subscription takes it from its oldest meeting.
-      // ASK BEFORE MOVING (Nathan 2026-11-22): while a place is free it is simply taken; when every place of every
-      // right is full, the person chooses which meeting gives up its place, or keeps this one on the free defaults.
-      // A page with no screen (and no chooser) is never asked: its newest meeting wins, as before.
-      const choose = hooks.choose || (viewCall('canChoose') === true ? view.askMove : null);
+      const c = await credential().catch(() => null);
       const lp = await livePass().catch(() => null);
-      let j = await post('/gifos/sub/join', await signed('join:' + m.tag, { meeting: m.tag, ifFree: !!lp || !!choose }, m.subId));
-      if (meet !== m) return null;
-      if (j.full) {
-        // The plan is full: a pass with a free place carries this meeting.
-        const pt = lp ? await passJoin(room, true, false) : null;
-        if (meet !== m) return null;
-        if (pt) { m.moved = 'full'; return null; }
-        let drop;
-        const opts = moveOptions(j, pmeet && pmeet.room === room ? pmeet.full : null);
-        // OVERFLOW 'keep' (an organization's plan): nothing to ask and nothing moves; this meeting runs on the free
-        // defaults, with a plain note. The payment service refuses to drop another meeting for such a right anyway.
-        if (!opts.entries.length) { m.moved = 'kept'; viewCall('overflowNote', opts.keptPlaces); return null; }
-        if (choose) {
-          const pick = await choose(opts).catch(() => null);
-          if (meet !== m) return null;
-          if (!pick || pick.keep) { m.moved = 'kept'; viewCall('away'); return null; }   // this meeting runs on the free defaults
-          if (pick.right === 'pass') { m.moved = 'full'; passJoin(room, true, true, pick.meeting); return null; }
-          drop = pick.meeting;
+      if (!c && !lp) return { ticket: null, why: 'none' };
+      const once = !!opts.once;
+      let subFull = null, passFull = null;
+      if (c) {
+        const paidLic = await verifiedLicense();
+        m.subId = paidLic ? paidLic.subId : c.subId;
+        if (m.subId) {
+          m.tag = await SUB.meetingTag(room);
+          const j = await post('/gifos/sub/join', await withDevice(await signed('join:' + m.tag, { meeting: m.tag, ifFree: true, once }, m.subId), 'join:' + m.tag, m.subId));
+          if (meet !== m) return { ticket: null, why: 'none' };
+          if (j.active) {
+            take(j, once);
+            if (lp && !beatsPass(meet.grants, lp.o)) await passJoin(room, { once });   // the pass grants more here: it joins too (if it has a place)
+            return { ticket: m.ticket, why: 'held' };
+          }
+          if (j.capped) { m.moved = 'capped'; return { ticket: null, why: 'capped' }; }
+          if (j.full) subFull = j;
+          else if (!lp) { m.moved = 'inactive'; return { ticket: null, why: 'inactive' }; }
         }
-        j = await post('/gifos/sub/join', await signed('join:' + m.tag, drop ? { meeting: m.tag, drop } : { meeting: m.tag }, m.subId));
-        if (meet !== m) return null;
       }
-      if (!j.active) { m.moved = 'inactive'; if (lp) passJoin(room, true, true); return null; }   // no paid plan here: the pass alone
-      take(j);
-      if (lp && !beatsPass(meet.grants, lp.o)) passJoin(room, true, false);   // the pass grants more here: it joins too (if it has a place)
-      return m.ticket;
-    })().catch(() => null).then((t) => { m.pending = false; return t; });
+      if (lp) {
+        const pt = await passJoin(room, { once });
+        if (meet !== m) return { ticket: null, why: 'none' };
+        if (pt) { if (subFull) m.moved = 'full'; return { ticket: pt, why: 'held' }; }
+        if (pmeet && pmeet.room === room && pmeet.moved === 'capped') return { ticket: null, why: 'capped' };
+        if (pmeet && pmeet.room === room && pmeet.full) passFull = pmeet.full;
+      }
+      if (!subFull && !passFull) { m.moved = 'inactive'; return { ticket: null, why: 'inactive' }; }
+      const o = moveOptions(subFull, passFull);
+      // OVERFLOW 'keep' (an organization's plan): nothing to ask and nothing moves; a plain note.
+      if (!o.entries.length) { m.moved = 'kept'; if (o.keptPlaces) viewCall('overflowNote', o.keptPlaces); return { ticket: null, why: 'kept' }; }
+      let pick = null;
+      const choose = opts.ask ? (hooks.choose || (viewCall('canChoose') === true ? view.askMove : null)) : null;
+      if (choose) {
+        pick = await choose(o).catch(() => null);
+        if (meet !== m) return { ticket: null, why: 'none' };
+        if (!pick || pick.keep) { m.moved = 'kept'; return { ticket: null, why: 'kept' }; }
+      } else if (opts.force) pick = o.entries.slice().sort((a, b) => (a.at || 0) - (b.at || 0))[0];
+      else { m.moved = 'full'; return { ticket: null, why: 'full' }; }   // never asked here (a viewer, a page with no screen): the refusal stands
+      if (pick.right === 'pass') {
+        const pt = await passJoin(room, { once, drop: pick.meeting });
+        return pt ? { ticket: pt, why: 'held' } : { ticket: null, why: pmeet && pmeet.moved === 'capped' ? 'capped' : 'full' };
+      }
+      const j2 = await post('/gifos/sub/join', await withDevice(await signed('join:' + m.tag, { meeting: m.tag, drop: pick.meeting, once }, m.subId), 'join:' + m.tag, m.subId));
+      if (meet !== m) return { ticket: null, why: 'none' };
+      if (j2.active) { take(j2, once); return { ticket: m.ticket, why: 'held' }; }
+      m.moved = j2.capped ? 'capped' : 'full';
+      return { ticket: null, why: m.moved };
+    })().catch(() => ({ ticket: null, why: 'unreachable' })).then((r) => { if (meet === m) { m.pending = false; viewCall('changed'); } return r; });
     return m.joining;
   }
   function leaveMeeting(keepPass) { if (meet && !keepPass) careNoteRoom('leave', meet.room); stopTimer(); meet = null; hooks = {}; botLeave(); if (!keepPass) { passStop(); pmeet = null; } }
-  // The subscription on this browser changed (signed up, or a file opened):
-  // the meeting this page is in joins with it now.
-  // upgrade: a new subscription just arrived, so the meeting joins again with it (the room then carries what it grants).
-  function rejoin(upgrade) { if (meet && (!meet.ticket || upgrade)) { const room = meet.room; stopTimer(); meet = null; joinMeeting(room); } }
+  // A plan or pass arrived on this browser (signed up, a file opened, bought). A meeting that holds a ticket now (in use)
+  // takes it with the new credential at once (the room then carries what it grants); an idle meeting stays idle: the
+  // meeting page's next need, or the person's choice, uses it.
+  function rejoin(upgrade) {
+    if (!(meet && upgrade)) return;
+    const room = meet.room, held = !!(meet.ticket || (pmeet && pmeet.room === room && pmeet.ticket));
+    if (!held) { viewCall('changed'); return; }
+    const once = !!(meet.ticket ? meet.once : pmeet && pmeet.once);
+    stopTimer(); meet.ticket = null; meet.exp = 0;
+    if (pmeet && pmeet.room === room) { passStop(); pmeet.ticket = null; pmeet.exp = 0; }
+    useMeeting(room, { once });
+  }
   async function currentTicket(room) {
     if (!room) return null;
     if (!meet || meet.room !== room) return null;
-    await meet.joining;
+    if (meet.pending) await meet.joining;
     return meet && meet.ticket && nowS() < meet.exp ? meet.ticket : null;
   }
 
   // ---- a four-hour pass: one meeting at a time --------------------------------
   // The pass's key and passes ride in the provider GIF, so a copy is the whole
   // credential: the pass is never shown to a room, a door or the TURN Worker
-  // itself. Joining a meeting shows the held passes to the payment service,
+  // itself. A need in a meeting (use) shows the held passes to the payment service,
   // which keeps the pass key's newest meeting and signs a pass meeting ticket
-  // for it, renewed every RENEW_EVERY_S; a join anywhere else moves it there
-  // and this meeting's renewal is refused (moved), exactly as a subscription.
-  // pmeet: {room, tag, ticket:{ticketJson,sig}, exp, gen, until, timer, moved, joining, pending}
+  // for it; it is renewed every RENEW_EVERY_S only while consumed, exactly as a subscription's.
+  // pmeet: {room, tag, ticket:{ticketJson,sig}, exp, gen, until, once, timer, moved, joining, pending, full}
   let pmeet = null;
   function passStop() { if (pmeet && pmeet.timer) { clearTimeout(pmeet.timer); pmeet.timer = null; } }
   function passSchedule(m, ms) { if (m.timer) clearTimeout(m.timer); m.timer = setTimeout(() => passRenewNow(m), ms); }
+  // THE DEVICE'S OWN KEY (CARETICKET2, 2026-12-09): one sealed (non-extractable) Ed25519 key per browser, kept in
+  // IndexedDB as a CryptoKey, so its private half can never be read or carried away in a plan or pass file. A join
+  // carries its public half (dev) and a signature over SUB.devMessage(the join's action, record id, time) (devSig). The
+  // pay Worker keeps dev on the place, and a later join that takes over only this browser's own places is the device
+  // moving room to room: it costs the eviction budget nothing (another device taking a place still spends it). Used by
+  // joins only, made at the first join; with no IndexedDB or no WebCrypto Ed25519 a join simply carries no dev.
+  let devKeyP = null;
+  function deviceKey() {
+    if (!devKeyP) devKeyP = (async () => {
+      const IDB = root.indexedDB;
+      if (!IDB || !GifOS.ed || !GifOS.ed.generateSealed || !SUB.devMessage) return null;
+      const db = await new Promise((res, rej) => { const r = IDB.open('gifos-device', 1); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const tx = (mode, f) => new Promise((res, rej) => { const t = db.transaction('keys', mode); const q = f(t.objectStore('keys')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+      let k = await tx('readonly', (st) => st.get('pay-join'));
+      if (!(k && k.priv && k.pubRaw)) {
+        const g = await GifOS.ed.generateSealed();
+        // add, never put: two tabs making one at once keep the first stored, and both read it back
+        await tx('readwrite', (st) => st.add({ priv: g.priv, pubRaw: g.pubRaw }, 'pay-join')).catch(() => null);
+        k = await tx('readonly', (st) => st.get('pay-join'));
+      }
+      return k && k.priv && k.pubRaw ? { priv: k.priv, pub: b64(new Uint8Array(k.pubRaw)) } : null;
+    })().catch(() => null);
+    return devKeyP;
+  }
+  // withDevice(body, action, id): a join's body with this browser's dev and devSig added (unchanged when there is none).
+  async function withDevice(body, action, id) {
+    const d = await deviceKey();
+    if (!d) return body;
+    try { return Object.assign(body, { dev: d.pub, devSig: b64(await GifOS.ed.sign(d.priv, new TextEncoder().encode(SUB.devMessage(action, id, body.at)))) }); } catch (e) { return body; }
+  }
   async function passSigned(action, extra) {
     const k = await walletKey(await wallet());
     const at = nowS();
     return Object.assign({ buyerKey: k.pub, at, sig: b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(SUB.askMessage(action, k.pub, at)))) }, extra || {});
   }
-  function passTake(m, j) {
-    m.ticket = { ticketJson: j.ticketJson, sig: j.sig }; m.exp = j.exp; m.gen = j.gen; m.until = j.until || m.until; m.moved = null;
-    noteMeeting(m.tag);
+  function passTake(m, j, once) {
+    m.ticket = { ticketJson: j.ticketJson, sig: j.sig }; m.exp = j.exp; m.gen = j.gen; m.until = j.until || m.until; m.moved = null; m.once = !!once; m.lastLook = false;
+    noteMeeting(m.tag, j.exp);
     m.grants = SUB.ownTicketGrants(j.ticketJson);   // what this pass grants in this meeting (its signed line items)
     passSchedule(m, (j.renewEvery || SUB.RENEW_EVERY_S) * 1000);
     passChanged();
@@ -1436,11 +1628,25 @@
     if (pmeet !== m) return;
     // The room's plan and the TURN vouch fall back to the subscription, or out.
     if (meet && meet.ticket) passChanged();
-    else { try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('passMoved', 'Your four-hour pass is in use in another meeting now: it works in one meeting at a time.') : null); } catch (e) {} }
+    else { try { if (hooks.onLost) hooks.onLost(why, why === 'moved' ? tx('useLost', 'Your plan is now in use in another meeting. Everyone here stays.') : null); } catch (e) {} }
+    viewCall('changed');
+  }
+  function passLapse(m) {
+    if (m.timer) { clearTimeout(m.timer); m.timer = null; }
+    if (pmeet !== m || !m.ticket) return;
+    m.ticket = null; m.once = false;
+    try { if (hooks.onLapse) hooks.onLapse('pass'); } catch (e) {}
+    passChanged();
     viewCall('changed');
   }
   async function passRenewNow(m) {
     if (pmeet !== m || !m.ticket) return;
+    if (!consumedNow(m)) {   // RENEW ONLY WHILE CONSUMED (as renewNow)
+      const left = (m.exp || 0) - nowS();
+      if (left > 0 && !m.lastLook) { m.lastLook = true; passSchedule(m, left * 1000); return; }
+      return passLapse(m);
+    }
+    m.lastLook = false;
     try {
       const j = await post('/gifos/pass/renew', await passSigned('pass-renew:' + m.tag + ':' + m.gen, { meeting: m.tag, gen: m.gen }));
       if (pmeet !== m) return;
@@ -1448,42 +1654,44 @@
       if (j.revoked) { careStopped('renew'); return passLose(m, 'revoked'); }   // CARE: the organization stopped this device's pass
       if (j.ended || !j.active) {
         // The window ran out; a pass bought since may carry on (a new join).
-        if (await livePass().catch(() => null)) { passJoin(m.room, true, true); return; }
+        if (await livePass().catch(() => null)) { passJoin(m.room, { once: m.once }); return; }
         return passLose(m, 'ended');
       }
-      passTake(m, j);
+      passTake(m, j, false);
     } catch (e) {
       if (pmeet === m) { if (nowS() >= (m.exp || 0)) passLose(m, 'unreachable'); else passSchedule(m, RETRY_MS); }
     }
   }
-  // evict: a person's act (a pass bought or begun here) takes the meeting even when every place is held; otherwise, with a
-  // subscription held too, the pass asks for a place only if one is free (ifFree: counts stack).
-  // drop: the meeting the person chose to take the pass from (when every place is full).
-  function passJoin(room, force, evict, drop) {
-    if (!force && pmeet && pmeet.room === room && (pmeet.ticket || pmeet.moved || pmeet.pending)) return pmeet.joining;
+  // passJoin(room, {once, drop}): one ask for this meeting's pass ticket. It takes a free place (or one whose meeting is
+  // not live); with every place live it answers full and changes nothing (m.full lists them), unless drop names the
+  // meeting the person chose to take it from.
+  function passJoin(room, o) {
+    o = o || {};
     passStop();
-    const m = pmeet = { room, tag: null, ticket: null, exp: 0, gen: 0, until: 0, timer: null, moved: null, joining: null, pending: true };
+    const m = pmeet = { room, tag: null, ticket: null, exp: 0, gen: 0, until: 0, once: false, timer: null, moved: null, joining: null, pending: true };
     m.joining = (async () => {
       if (!(await livePass())) return null;
       const w = await wallet();
       m.key = (await walletKey(w)).pub;
       m.tag = await SUB.meetingTag(room);
-      const ifFree = !evict && !!(await credential());
-      const j = await post('/gifos/pass/join', await passSigned('pass-join:' + m.tag, Object.assign({ meeting: m.tag, passes: w.passes, ifFree }, drop ? { drop } : {})));
+      const pj = await passSigned('pass-join:' + m.tag, Object.assign({ meeting: m.tag, passes: w.passes, once: !!o.once }, o.drop ? { drop: o.drop } : { ifFree: true }));
+      const j = await post('/gifos/pass/join', await withDevice(pj, 'pass-join:' + m.tag, pj.buyerKey));
       if (pmeet !== m) return null;
+      if (j.capped) { m.moved = 'capped'; return null; }
       if (j.full) { m.moved = 'full'; m.full = { keep: j.keep || 1, overflow: j.overflow === 'keep' ? 'keep' : 'ask', meetings: j.meetings || [] }; return null; }
       if (j.revoked) { m.moved = 'revoked'; careStopped('join'); return null; }   // CARE: no ticket for a revoked pass
       if (!j.active) { m.moved = 'inactive'; return null; }
-      passTake(m, j);
+      passTake(m, j, o.once);
       return m.ticket;
     })().catch(() => null).then((t) => { m.pending = false; return t; });
     return m.joining;
   }
-  // This meeting's pass ticket, or null. A page that knocks before its
-  // meeting started (no join yet) joins with the pass now.
-  async function currentPassTicket(room) {
+  // This meeting's pass ticket, or null. Nothing is joined here: a pass is used only by a need or a choice (use);
+  // join: the care proof's own need (a care pass is used whenever its device is in a meeting).
+  async function currentPassTicket(room, join) {
     if (!room) return null;   // no meeting yet (the core names it from its relay session id): never open a place under a guessed string
-    if (!pmeet || pmeet.room !== room) { if (!(await livePass().catch(() => null))) return null; passJoin(room, true); }
+    if (join && meet && meet.room === room && meet.pending && meet.joining) await meet.joining.catch(() => null);   // the meeting's use under way (the standing need) settles first: it may move this pass's place here
+    if (!pmeet || pmeet.room !== room) { if (!join || !(await livePass().catch(() => null))) return null; passJoin(room, {}); }
     const m = pmeet;
     await m.joining;
     return m.ticket && nowS() < m.exp ? m.ticket : null;
@@ -1693,18 +1901,6 @@
   async function doorRight() {
     try { const r = await rights(); return !!(r && (r.bypassLimit === true || r.admitAtFullDoor === true)); } catch (e) { return false; }
   }
-  // Join this meeting again. The first ask still sends ifFree, so the service lists the meetings instead of
-  // dropping the oldest itself, and the person picks which meeting gives up its place. The join that takes the
-  // place is the second one, and that one omits ifFree.
-  function takePlanHere() {
-    if (!meet || !meet.room) return;
-    const room = meet.room;
-    const keep = hooks;
-    stopTimer();
-    meet = null;
-    joinMeeting(room, keep);
-  }
-
   let booted = false;
   function boot() {
     if (booted) return;
@@ -1766,7 +1962,7 @@
   async function careProof(room, text) {
     const st = await careStaff();
     if (!st) return null;
-    const tk = await currentPassTicket(room).catch(() => null);
+    const tk = await currentPassTicket(room, true).catch(() => null);   // the care proof is its pass's own need
     if (!tk) return null;
     let o = null; try { o = JSON.parse(tk.ticketJson); } catch (e) { return null; }
     if (!o || o.key !== st.key || !SUB.careOf(o.grants)) return null;   // the ticket in use is not the care pass's (key: the grant ticket's holder key)
@@ -1837,7 +2033,7 @@
         id: c.subId, seed: c.seed, seeds: [own].concat(old), ctx: 'plan\x00' + c.subId, grants: recGrants(r), live: !!liveLicense(r, n),
         doc: () => (r.licenseJson && r.sig ? { licenseJson: r.licenseJson, sig: r.sig } : r.lastLicenseJson && r.lastSig ? { licenseJson: r.lastLicenseJson, sig: r.lastSig } : null),
         current: (rm) => (meet && meet.room === rm && meet.subId === c.subId ? currentTicket(rm) : Promise.resolve(null)),
-        join: async (tag) => post('/gifos/sub/join', Object.assign(await signedBy(c, 'join:' + tag), { meeting: tag })),
+        join: async (tag) => post('/gifos/sub/join', await withDevice(Object.assign(await signedBy(c, 'join:' + tag), { meeting: tag }), 'join:' + tag, c.subId)),
         renew: async (tag, gen) => post('/gifos/sub/renew', Object.assign(await signedBy(c, 'renew:' + tag + ':' + gen), { meeting: tag, gen })),
       };
     });
@@ -1857,7 +2053,7 @@
           id: o.id, seed: w.seed, seeds: [w.seed], ctx: 'pass\x00' + o.id, grants: o.grants, live: SUB.passLive(o, n),
           doc: () => { const p = w.passes.find((x) => { const y = passOf(x); return !!y && y.id === o.id; }); return p ? { passJson: p.passJson, sig: p.sig } : null; },
           current: (rm) => (pmeet && pmeet.room === rm && pmeet.key === pub && pmeet.ticket ? currentPassTicket(rm) : Promise.resolve(null)),
-          join: async (tag) => post('/gifos/pass/join', await ask('pass-join:' + tag, { meeting: tag, passes: w.passes })),
+          join: async (tag) => { const b = await ask('pass-join:' + tag, { meeting: tag, passes: w.passes }); return post('/gifos/pass/join', await withDevice(b, 'pass-join:' + tag, b.buyerKey)); },
           renew: async (tag, gen) => post('/gifos/pass/renew', await ask('pass-renew:' + tag + ':' + gen, { meeting: tag, gen })),
         });
       }
@@ -2041,12 +2237,12 @@
   (GifOS.atRestSources = GifOS.atRestSources || []).push(atRestKeys);
 
   const api = {
-    moveOptions, attachView, boot, takePlanHere,
+    moveOptions, attachView, boot,
     // what the view reads (words and state, no cards): tx, nowS, rail, verifiedLicense, readState, wallet, b64, fromB64
     tx, nowS, rail: RAIL, verifiedLicense, readState, wallet, b64, fromB64,
     rights, planRights, refresh, keepFresh, subscribe, cancel, buyPass, claimPass, passes, livePass, credentialsNow, subSelection, mayCreateAdminRoom, fullOffers, hostOffer, doorRight,
     roomOrder, roomTier, meetingRight, proveAtDoor, checkShown, newNonce, xblkOffHeld,
-    appNow, joinMeeting, leaveMeeting, currentTicket, canCapture, captureTicket, captureCurrent, captureOrder, captureKeys, fileBytes, downloadFile, useFile, installCreds, movePackage, heldMeetings, credential, librarySigner, restoreInApp,
+    appNow, enterMeeting, useMeeting, leaveMeeting, currentTicket, canCapture, captureTicket, captureCurrent, captureOrder, captureKeys, fileBytes, downloadFile, giveFile, paperBytes, useFile, installCreds, movePackage, heldMeetings, credential, librarySigner, restoreInApp,
     keepReceipt, subReceiptFiles,
     pendingCheckout, checkPending, dismissPending, continueCheckout, receiptSets, purchases, hidePurchase, continuePurchase,
     passMeeting: () => (pmeet ? { grants: pmeet.grants || null, room: pmeet.room, gen: pmeet.gen, exp: pmeet.exp, until: pmeet.until, moved: pmeet.moved, held: !!pmeet.ticket } : null),
@@ -2070,24 +2266,24 @@
     taken.add(name);
     return api;
   };
-  // in(room) -> null (no meeting right asked for here) or {held, moved, can(word)}: the meeting rights this page holds
-  // for that meeting, whatever credentials they come from (can reads the union of their verified line items).
+  // in(room) -> null (no meeting entered) or {held, idle, once, moved, can(word)}: the meeting rights this page holds for
+  // that meeting now, whatever credentials they come from (can reads the union of their verified line items). idle: no
+  // ticket held and none being asked for (the plan is not in use here); once: the ticket held was a use consumed at once.
   function inMeeting(room) {
     if (!meet && !pmeet) return null;
     const n = nowS(), live = (m) => !!(m && m.ticket && (room == null || m.room === room) && n < m.exp);
-    const grants = [meet, pmeet].filter(live).map((m) => SUB.grantsOk(m.grants)).filter(Boolean);
+    const lives = [meet, pmeet].filter(live);
+    const grants = lives.map((m) => SUB.grantsOk(m.grants)).filter(Boolean);
     const can = (w) => grants.some((g) => { const v = g[w]; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null); });
-    const held = !!((meet && meet.ticket) || (pmeet && pmeet.ticket));
-    return Object.freeze({ held, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
+    const held = lives.length > 0, pending = !!((meet && meet.pending) || (pmeet && pmeet.pending));
+    return Object.freeze({ held, idle: !held && !pending, once: held && lives.every((m) => m.once), moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
-  // retake(room) -> in(room): take this meeting's right back with a fresh join, for every credential here whose right
-  // for that meeting is not held (moved to another meeting or seat, or full): whatever kind it is, the same call. room
-  // null: the meeting this page is in. A bot (the guard) calls it instead of leaving and joining the room again.
+  // retake(room) -> in(room): the meeting's holder takes its right back (a bot's guard: its owner's standing choice), the
+  // same single action as a person's "Use my plan in this meeting" on a page with no question: use with force.
   async function retake(room) {
     const r = room != null ? room : (meet && meet.room) || (pmeet && pmeet.room) || null;
     if (r == null) return inMeeting(null);
-    if (meet && meet.room === r && !meet.ticket && !meet.pending) { stopTimer(); meet = null; await joinMeeting(r); }
-    if (pmeet && pmeet.room === r && !pmeet.ticket && !pmeet.pending && pmeet.moved !== 'revoked') await passJoin(r, true);
+    await useMeeting(r, { force: true });
     return inMeeting(r);
   }
   // A proof for a server or the room, carrying one permission: opaque to the caller (it forwards it as it is).
@@ -2141,7 +2337,10 @@
     },
     on: (fn) => { if (typeof fn !== 'function') return () => {}; heard.add(fn); return () => heard.delete(fn); },
     in: inMeeting, retake,
-    enter: joinMeeting, leave: leaveMeeting, start: boot,
+    // standing() -> whether a credential here is used whenever its device is in a meeting (a care pass: its role and
+    // standing camera are consumed for as long as the device is there), so the meeting page uses it on entering.
+    standing: async () => { try { if (await careStaff()) return true; } catch (e) {} try { return (await all()).standingCamera === true; } catch (e) { return false; } },
+    enter: enterMeeting, use: useMeeting, leave: leaveMeeting, start: boot,
     proofFor, verify: verifyOrder,
     hostKeys: captureKeys,
     // install(bytes) a credentials file; install({wallet}) a pass wallet handed over (the embed's pass window).
@@ -2153,7 +2352,7 @@
     door: Object.freeze({
       // full(o) -> false when no purchase view is on this page (the caller waits by itself)
       full: (o) => { if (!api.showFull) return false; api.showFull(o); return true; },
-      waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
+      waiting: (o) => { if (api.fullWaiting) api.fullWaiting(o); }, hide: () => { if (api.hideFull) api.hideFull(); }, useOffer: (on) => { if (api.fullUseOffer) api.fullUseOffer(!!on); }, turned: (w) => { if (api.hostTurned) api.hostTurned(w); },
     }),
     care: Object.freeze({
       // staff() -> {role, staffId, staffName, idleLockMin, ringTier, ref}: who this device is for its organization; ref names its care

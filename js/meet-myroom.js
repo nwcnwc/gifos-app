@@ -274,18 +274,22 @@
     return { room, v };
   }
   // adopt(room, v): one of this device's hosted rooms (it holds the host key) becomes My Room.
+  // Remote Control's own rooms (rc-<16 hex>: the session room and pairing rooms, js/remotectl/pair.js) are this
+  // computer's private link to its phone: never listed, adopted or rung.
+  const RC_ROOM = /^rc-[0-9a-f]{16}$/;
   function adopt(room, v) {
     v = String(v || '').toLowerCase();
-    if (!ROOM_RE.test(room) || !VER_RE.test(v) || !hostSecret(room, v)) return false;
+    if (!ROOM_RE.test(room) || RC_ROOM.test(room) || !VER_RE.test(v) || !hostSecret(room, v)) return false;
     writeJson(KEY.mine, { room, v, at: Date.now() });
     return true;
   }
-  // The hosted rooms this device holds the host key for (what adopt can pick from).
+  // The hosted rooms this device holds the host key for (what adopt can pick from). Remote Control's own rooms
+  // (RC_ROOM) are left out.
   function hosted() {
     const out = [], s = store(); if (!s) return out;
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i), m = /^gifos_vadm_/.test(k || '') ? RKX.exec(k.slice(11)) : null;
-      if (m) out.push({ room: m[1], v: m[2].toLowerCase() });
+      if (m && !RC_ROOM.test(m[1])) out.push({ room: m[1], v: m[2].toLowerCase() });
     }
     return out;
   }

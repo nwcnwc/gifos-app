@@ -252,6 +252,7 @@
         return pc.send(p, m, m && m.t !== 'pcbye' ? dirFor(m) : null) !== false;
       },
       close(x, why) { const p = ID.pid(x); if (p && pc.close) pc.close(p, why); },
+      ice(x) { const p = ID.pid(x); const s = p && pc.state ? pc.state(p) : null; return s && s.ice ? s.ice : null; },   // L8.54.12: my pc's own ICE word (the fact a verdict is read from)
       // the page seam that sends {k:'pcbye', why} on the dc and closes my end (A3); without it A2 sends pcbye itself
       bye: pc.bye ? (x, why) => { const p = ID.pid(x); if (p) pc.bye(p, why); } : undefined,
       refuse(x, info) { relayBusy(x, { k: 'busy', g: info && info.busy ? 16 : 23 }); },
@@ -616,7 +617,7 @@
     // ---- the pc laws (A2) over my io ----------------------------------------------------------------------------
     const PW = pcWireM();
     if (!PW || !PW.create) throw new Error('mesh env: GifOS.meshPcWire (js/mesh/page/pclaws-wire.js) is not loaded');
-    const pcw = PW.create({ me, seat, w, trace, io, wireTx, l392Contest: o.l392Contest, fh: fh ? { friendFor: fhopFriendFor, roles: fhRoles, doorDue: (x) => fhDoorDue(x), turnHolds: (x) => { if (!fh.turnHolds) return false; const p = ID.pid(x); return !!p && !!fh.turnHolds(p); } } : null });
+    const pcw = PW.create({ me, seat, w, trace, io, wireTx, netTag: () => (measure.netTag ? measure.netTag() : ''), l392Contest: o.l392Contest, fh: fh ? { friendFor: fhopFriendFor, roles: fhRoles, doorDue: (x) => fhDoorDue(x), turnHolds: (x) => { if (!fh.turnHolds) return false; const p = ID.pid(x); return !!p && !!fh.turnHolds(p); } } : null });
     // a law that throws must not take the page down: trace it, count it, answer as "no"
     const guard = (n, fn) => (...a) => {
       try { return fn(...a); } catch (e) {
@@ -646,7 +647,7 @@
       if (pcw.tick) guard('pcw.tick', pcw.tick)();
       // C++: mesh_net.inc:netTick's probe loop (L4.1.1): my network verdict landed or changed since the join read it: the seat's kind is
       // measured again, and a seeker at the door acts on it now (l411Verdict)
-      if (s && !dead && measure.nat) { const n0 = (measure.nat() | 0) & 0xff; if (n0 !== s.nat) { if (s.cnat === s.nat) s.cnat = n0; s.nat = n0; if (typeof s.l411Verdict === 'function') s.l411Verdict(); } else if (s.state === 1 && s.islandAskAt < 0 && typeof s.l8475 === 'function' && s.l8475()) s.l411Verdict();   /* L8.47.5: my kind stands as measured and my own network tag is known (the door's word reads -1 until both are): the greeters I hold are read against them from that tick, not at the next list */ }
+      if (s && !dead && measure.nat) { const n0 = (measure.nat() | 0) & 0xff; if (n0 !== s.nat) { const wasBlk = s.nat === E.NAT_BLOCKED; if (s.cnat === s.nat) s.cnat = n0; s.nat = n0; if (typeof s.l411Verdict === 'function') s.l411Verdict(); if (wasBlk && typeof s.l8514Kind === 'function') s.l8514Kind(); }   /* L8.54.14 (6): my probe's re-check reads me not blocked */ else if (s.state === 1 && s.islandAskAt < 0 && typeof s.l8475 === 'function' && s.l8475()) s.l411Verdict();   /* L8.47.5: my kind stands as measured and my own network tag is known (the door's word reads -1 until both are): the greeters I hold are read against them from that tick, not at the next list */ }
       if (s && !dead) {
         guard('pipeRead', () => pipeRead(s))();
         guard('cutArm', () => cutArm(s))();   // TURN.5.3
