@@ -10214,7 +10214,7 @@
       if (!pk || pk.stream !== e.stream) {
         const el = document.createElement('video');
         el.muted = true; el.playsInline = true; el.autoplay = true;
-        try { el.srcObject = new MediaStream(e.stream.getVideoTracks()); el.play().catch(() => {}); } catch (x) { return null; }
+        try { wkBindVideo(el, new MediaStream(e.stream.getVideoTracks())); el.play().catch(() => {}); } catch (x) { return null; }   // bound through the one binder (one-face)
         pk = { el, stream: e.stream }; stillSrc.set(ek, pk);
       }
       const el = pk.el;

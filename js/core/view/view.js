@@ -9141,7 +9141,12 @@
       if (__C.model.consts.CC_ON_PHONE()) { if (chip.style.display !== 'none') chip.style.display = 'none'; return; }
       if (!wspPaintSafe()) return;
       let show = false;
-      if (__C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
+      // The way back is for a device that would run Whisper and does not. Where the browser's captions are what this device
+      // runs already (a weak non-Android phone that stored Whisper: the guard keeps the engine on the browser; or the
+      // browser's captions are writing now), "Use browser captions" offers what is so, and the chip only covered the
+      // person's way (coordinator 2026-12-09, SHAREFIX2). Settings -> Captions says it in words (paintWspStatus).
+      const browserHas = __C.model.cc.engine() !== 'whisper' || ((__C.model.media.cc() || {}).run === 'browser');
+      if (!browserHas && __C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
         const k = ((__C.model.media.cc() || {}).wsp || {}).k;
         if (k === 'missing' || k === 'failed' || k === 'unsupported') {
           if (wspChip.k !== k) { wspChip.k = k; wspChip.at = Date.now(); }

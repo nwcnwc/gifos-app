@@ -1430,7 +1430,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     background: rgba(111,123,212,.10); border-radius: .45rem; padding: .55rem .7rem;
     font-size: .84rem; line-height: 1.4; margin: .2rem 0 .7rem; }
   .share-note.running { border-left-color: #37d67a; background: rgba(55,214,122,.10); }
-  #ccwsp-off { position: fixed; left: .6rem; bottom: .6rem; z-index: 39; max-width: calc(100vw - 1.2rem); padding: .1rem .15rem .1rem .45rem; border-radius: var(--r-pill);
+  #ccwsp-off { position: fixed; left: .6rem; bottom: calc(var(--dockh, 0px) + .6rem);   /* above the dock, never over its buttons (--dockh: the page's own measure of the dock's height) */ z-index: 39; max-width: calc(100vw - 1.2rem); padding: .1rem .15rem .1rem .45rem; border-radius: var(--r-pill);
     display: flex; align-items: center; gap: .1rem; border: 1px solid var(--c-yellow); background: rgba(20,20,32,.92); color: var(--c-white); font-size: .85rem; }
   #ccwsp-off button { font: inherit; color: inherit; background: none; border: 0; padding: .35rem .35rem; cursor: pointer; touch-action: manipulation; text-align: left; }
   #ccwsp-x { min-width: 2rem; min-height: 2rem; border-radius: var(--r-pill); opacity: .8; }
