@@ -515,7 +515,7 @@
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName() })),
-      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => normStageFrame(stageFrameVal), stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack })),
+      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => stageFrameVal, stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack })),
       room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
@@ -5999,7 +5999,7 @@
     // of the camera's width and height. null = the whole frame.
     const STAGE_FRAME_KEY = 'meet.frame.v1.stage';
     let stageFrameVal = null;
-    try { const f = JSON.parse(localStorage.getItem(STAGE_FRAME_KEY) || 'null'); if (f && typeof f === 'object') stageFrameVal = f; } catch (e) {}
+    try { const f = JSON.parse(localStorage.getItem(STAGE_FRAME_KEY) || 'null'); if (f && typeof f === 'object') stageFrameVal = normStageFrame(f); } catch (e) {}   // held as the plane sends it
     function normStageFrame(f) {
       if (!f) return null;
       const w = Math.min(1, Math.max(0.2, +f.w || 1)), h = Math.min(1, Math.max(0.2, +f.h || 1));
