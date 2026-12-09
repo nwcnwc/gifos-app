@@ -11689,7 +11689,8 @@
         // none. Idle offers the one choice, "Use my plan in this meeting" (act.useMyPlan); the core decides and acts.
         function planLines(L) {
           if (!L || !L.plan) return { lines: [], offer: false };
-          if (L.held) return { lines: [say('licInUse', 'Your plan is in use in this meeting.')], offer: false };
+          // a once use (this entry's size or Stage right) frees the plan at once: the plan is idle here and the person may still choose it
+          if (L.held && !L.once) return { lines: [say('licInUse', 'Your plan is in use in this meeting.')], offer: false };
           const out = [say('licIdle', 'Your plan is not in use here. It is used only when a meeting needs it.')];
           if (L.full && L.more) out.push(say('licGuestFull', 'This meeting is full. Your plan can let in more people.'));
           return { lines: out, offer: true };

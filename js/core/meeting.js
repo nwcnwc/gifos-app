@@ -24506,7 +24506,8 @@
       if (!subsOn() || !av || !amAdmin) return;
       // (c) MY SWITCH NEEDS MY PLAN: the room's explicit check turned off by my hand is signed into the room's order with my
       // plan's ticket, so turning it off is a need (held while the switch stays off: LIC.consumed).
-      if (xvOffMine && !(LIC.inNow() || {}).held) { if (!(await LIC.use('xblk', { once: false, again: true }))) return; }
+      const licIn = LIC.inNow();   // a once ticket (an entry's size or Stage right) holds no place: the off still needs its own use
+      if (xvOffMine && !(licIn && licIn.held && !licIn.once)) { if (!(await LIC.use('xblk', { once: false, again: true }))) return; }
       let o = null; try { o = await __G.rights.proofFor('room', { room: subsMeetId(), xoff: xvOffMine && !modStarOn('xblk', true) }); } catch (e) { o = null; }
       if (!o) return;
       const r = modTable['*'] = modTable['*'] || {};
