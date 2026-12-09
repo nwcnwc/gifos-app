@@ -276,6 +276,7 @@ for await (const line of meet.lines({ toMe: true })) {
       <p data-i18n="welcome.c1.b2">The meeting grows with the crowd. The first people sit on the Stage; as more arrive they fill rows, and each row talks among itself and hears the Stage. Rows fill a Stadium, from ten people to thousands on the same link. There are live captions, a transcript you can download, and a chat that is gone when everyone leaves. Tap <b>Float</b> and the meeting follows you in a small window.</p>
       <p data-i18n="welcome.c1.b3"><b>Your own rooms and contacts.</b> Make <b>My personal room</b>, then swap contact cards with someone: one invite link does it, and the two of you get <b>Our private room</b>, which only you two can use. If its link leaks, it works for nobody else. A call there rings the other person's devices through the <b>Doorbell</b>, even when GifOS is closed, and they see who is calling. Your rooms, contacts and keys live in one sealed file on your devices, <b>Me &amp; My Contacts</b>, never on a server.</p>
       <p data-i18n="welcome.c1.b4"><b>Made for phones.</b> Hold your phone to your ear like a call and <b>Ear mode</b> moves the sound to the earpiece. Phone cameras keep a full 30 frames a second, invite links are about a third as long, and leaving a meeting in Safari or on iPhone and coming back takes about 2 seconds.</p>
+      <p data-i18n="welcome.c1.b6"><b>Quick on a slow connection.</b> The call's sound comes first: captions and other downloads wait until the call is going, so meeting links open much faster on a slow phone connection.</p>
       <p data-i18n="welcome.c1.b5"><b>Replay.</b> Missed a line? Tap <b>Replay</b> to hear the last 10 seconds of the meeting again, then go back to live.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/meet#room=welcome" data-i18n="welcome.c1.t1">Join the welcome meeting</a></li>
@@ -425,6 +426,7 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c7.w3">One plan covers the room: no paying per seat for everyone in the meeting.</li></ul></div>
       <p data-i18n="welcome.c7.b1">Paid plans add bigger hosted meetings, connect video across up to 3, 6 or 20 firewalled networks (still end-to-end encrypted), add Clear Stage, and let their holder turn off the explicit-content check for their own room or device. They start with a one-dollar four-hour pass; hosted meetings of up to 20 people are $2 a month, and with no people limit, $5 a month. Streamer ($10 a month, in the Broadcast app) adds storage for recordings and transcripts. A year costs ten months. The best plan present sizes the whole meeting: if one person has a plan, everyone in that meeting gets the bigger room. These plans serve one meeting at a time.</p>
       <p data-i18n="welcome.c7.b2"><b>For many meetings at once</b>, each with everything Unlimited gives: Family business, 5 meetings at once ($19.90 a month); Small business, 10 ($34.90 a month); Business, 100 ($2,999 a year); Large business, 1,000 ($24,999 a year); Enterprise, 10,000 ($199,000 a year, billed monthly). More than that, <a href="mailto:support@gifos.app">talk to us</a>. Moving up to a bigger plan takes the unused time of your current plan off its first charge.</p>
+      <p data-i18n="welcome.c7.b4"><b>Used only when needed.</b> A meeting uses your plan only when it actually needs it. When you want your plan to apply in a meeting you joined, the License window offers <b>Use my plan in this meeting</b>.</p>
       <p data-i18n="welcome.c7.b3">Turn off auto-renew at any time on the <a href="/subscription">plans page</a>: the plan keeps working until the end of what you paid for.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/subscription" data-i18n="welcome.c7.t1">See every plan</a></li></ul>
@@ -439,11 +441,13 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c8.w2">Apps can't reach the network unless you allow it, and you see exactly which sites.</li>
         <li data-i18n="welcome.c8.w3">Runs wherever GifOS runs: any browser, on a computer or a phone.</li></ul></div>
       <p data-i18n="welcome.c8.b1">Open an app and it runs, sandboxed. By default an app can't reach the network at all; if it needs to, it asks, and you see exactly which sites. Apps run inside meetings too: start a game, and everyone in the meeting plays together.</p>
+      <p data-i18n="welcome.c8.b3"><b>Remote Control.</b> Use your own computer at home from your phone: you see its screen and hear its sound, and your phone's microphone and cameras serve the meetings running on it. It keeps showing the screen on a weak phone connection, with fewer frames and never a blank picture.</p>
       <p data-i18n="welcome.c8.b2"><b>Widgets.</b> Apps can live right on the Home Screen: an app's widgets come inside its own GIF, and each Home Screen look has places to put them. Add, move or swap any widget that fits; the meeting has its own. A widget from a GIF runs sandboxed, with no network.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/" data-i18n="welcome.c8.t1">Open the Home Screen</a></li>
         <li><a class="btn" href="/?run=tic-tac-toe" data-i18n="welcome.c8.t2">Play Tic-Tac-Toe</a></li>
-        <li><a class="btn" href="/?run=whiteboard" data-i18n="welcome.c8.t3">Open a Whiteboard</a></li></ul>
+        <li><a class="btn" href="/?run=whiteboard" data-i18n="welcome.c8.t3">Open a Whiteboard</a></li>
+        <li><a class="btn" href="/remotectl" data-i18n="welcome.c8.t4">Open Remote Control</a></li></ul>
     </section>
 
     <section class="ch" id="ch-steal">
@@ -534,13 +538,12 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c14.w3">Ordinary meetings underneath: the same end-to-end encryption, peer to peer, with no special back door.</li></ul></div>
       <p data-i18n="welcome.c14.b1"><b>The camera.</b> A camera device first asks the person on its own screen, "Are you OK?". If nobody answers, it rings the people who watch over the room, and keeps ringing until one of them answers. An empty room says "Nobody seen for N hours". A resident can pause the camera for a set time, such as "Going out: 4 h".</p>
       <p data-i18n="welcome.c14.b2"><b>Standing consent.</b> A resident's camera can come on by itself at every join and reload when the organization has recorded the resident's consent in the device's signed pass. A person who did not give it never has a camera switched on.</p>
-      <p data-i18n="welcome.c14.b3"><b>Monitor.</b> One screen shows a small picture of each camera with its status and alerts, in a light view so a single screen can watch many rooms. Open one for full video, talk back and recording, and a camera alarm can ring several people.</p>
-      <p data-i18n="welcome.c14.b4"><b>Bodycam.</b> A device worn on the body records on its own device when anyone in the meeting starts recording. It keeps a signed evidence record of every recording, with content credentials, and keeps a recording that was cut off when the app stopped.</p>
+      <p data-i18n="welcome.c14.b3"><b>Monitor.</b> One screen shows a small picture of each camera with its status and alerts, in a light view so a single screen can watch many rooms. Open one for full video, talk back and recording, and a camera alarm can ring several people. Monitor is an icon on every Home Screen.</p>
+      <p data-i18n="welcome.c14.b4"><b>Bodycam.</b> A device worn on the body records on its own device when anyone in the meeting starts recording. It keeps a signed evidence record of every recording, with content credentials, and keeps a recording that was cut off when the app stopped. Bodycam is an icon on every Home Screen, and it turns a device into a body camera for your meetings: off until you turn it on, and its recordings stay on that device.</p>
       <p data-i18n="welcome.c14.b5">Staff devices lock when idle, and every act is logged on the device in a log that cannot be quietly edited. Organizations are set up with one signed pass per device: write to <a href="mailto:support@gifos.app">support@gifos.app</a>.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
-        <li><a class="btn main" href="/monitor" data-i18n="welcome.c14.t1">Open Monitor</a></li></ul>
-      <ul class="coming">
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c14.s1">Monitor and Bodycam as icons on every Home Screen, with Bodycam turning a device into a body camera for your meetings: off until you turn it on, and its recordings stay on that device.</span></li></ul>
+        <li><a class="btn main" href="/monitor" data-i18n="welcome.c14.t1">Open Monitor</a></li>
+        <li><a class="btn" href="/bodycam" data-i18n="welcome.c14.t2">Open Bodycam</a></li></ul>
     </section>
 
     <!-- ROADMAP: only items the GifOS roadmap holds; never dates; nothing here is live until it moves into a chapter. -->
@@ -550,10 +553,6 @@ for await (const line of meet.lines({ toMe: true })) {
       <p class="head" data-i18n="welcome.road.head">What we are building now, coming in the next few weeks. Each one moves into the chapters above when it is live.</p>
       <ul>
         <li data-i18n="welcome.road.c1">Android and iPhone apps for meetings: Meet with the collaboration apps (Take Turns, Whiteboard, Survey and more), with captions made on the phone.</li>
-        <li data-i18n="welcome.road.n1">Monitor and Bodycam as icons on every Home Screen.</li>
-        <li data-i18n="welcome.road.n2">Remote Control: use your own computer at home from your phone, with its screen and sound, and your phone's microphone and cameras for the meetings running on it.</li>
-        <li data-i18n="welcome.road.n3">A license used only when a meeting actually needs it.</li>
-        <li data-i18n="welcome.road.n4">A faster first load: Remote Control and meeting links open much faster on a slow phone connection.</li>
         <li data-i18n="welcome.road.c6">Hosted bots: a $3-a-month add-on that stacks with any plan, for a bot that runs while your computer is off.</li>
         <li data-i18n="welcome.road.c7">The open bot kit: run a welcome-style bot at your own meeting with your own model, voice, avatar and prompt. Bots with no browser for everyone, and bots that open a private side meeting to answer one person.</li>
         <li data-i18n="welcome.road.c8">Meeting Bot starts by itself when you host, and keeps a transcript with each speaker named.</li>
