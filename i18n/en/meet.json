@@ -88,7 +88,7 @@
   "meet.setStageVid": "Stage video",
   "meet.setCcEngine": "Captions engine",
   "meet.setVideo": "Video quality",
-  "meet.setVideoHelp": "What <b>your own camera</b> captures and sends. <b>Auto</b> sends 720p in a call with one other person, 480p with two or three, 360p in bigger meetings, and 720p while you are on the Stage (less on connections that cross a firewall). <b>High</b> sends the best each connection allows. <b>Data saver</b> sends little everywhere.",
+  "meet.setVideoHelp": "What <b>your own camera</b> captures and sends. <b>Auto</b> sends 720p in a 1:1 call, 480p with two or three others, 360p in big meetings, and 720p while you are on the Stage (less on connections that cross a firewall). <b>High</b> sends the best each connection allows. <b>Data saver</b> sends little everywhere.",
   "meet.setAuto": "Auto",
   "meet.setVqHigh": "High",
   "meet.setVqSaver": "Data saver",
