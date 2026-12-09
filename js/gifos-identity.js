@@ -97,7 +97,10 @@
     { cls: 'card', key: 'gifos_myroom_cards', id: (x) => String((x && x.id) || ''), ok: (x) => /^[a-f0-9]{8,64}$/i.test(String((x && x.id) || '')), soft: [], cap: 500, when: (x) => +x.at || 0, born: (x) => +x.at || 0 },
     { cls: 'private', key: 'gifos_private', id: rkOf, ok: (x) => RK.test(rkOf(x)) && Array.isArray(x.pubs), soft: ['last'], cap: 500, when: (x) => Math.max(+x.last || 0, +x.at || 0), born: (x) => +x.at || 0 },
   ];
-  const HOSTKEY = { exec: (k) => (/^gifos_vadm_/.test(k || '') && RK.test(String(k).slice(11)) ? [k, String(k).slice(11)] : null), test(k) { return !!this.exec(k); } };
+  // A Remote Control room's host key (rc-<16 hex>: the session room, a pairing room) is this computer's alone: it never
+  // joins the identity, never syncs and is never written from one (a phone trusts that key as its home).
+  const RC_ROOM = /^rc-[0-9a-f]{16}\./;
+  const HOSTKEY = { exec: (k) => (/^gifos_vadm_/.test(k || '') && RK.test(String(k).slice(11)) && !RC_ROOM.test(String(k).slice(11)) ? [k, String(k).slice(11)] : null), test(k) { return !!this.exec(k); } };
   // the record id keeps the room's CASE (rooms are case-sensitive: a lower-cased name is another room's key); only the verifier is lower case
   const keyId = (rk) => { const x = LKX().splitKey(rk); return x.room + '.' + x.v; };
   // The plaintext host password is never stored anywhere and never travels: only the host KEY made
@@ -165,7 +168,7 @@
     const set = (k, v) => { if (s.getItem(k) !== v) s.setItem(k, v); };
     const have = new Set();
     for (const rid of Object.keys(recs)) {
-      const r = recs[rid]; if (r.d || classOf(rid) !== 'room') continue;
+      const r = recs[rid]; if (r.d || classOf(rid) !== 'room' || RC_ROOM.test(rid.slice(5))) continue;
       const k = 'gifos_vadm_' + rid.slice(5); have.add(k); set(k, String(r.v));
     }
     const gone = [];

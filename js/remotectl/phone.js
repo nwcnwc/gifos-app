@@ -151,7 +151,7 @@
       say(m.armed ? '' : home.name + ' is not recording its screen: sound, microphone and control only.');
       showPicture();
       send(mediaMsg());
-    } else if (m.t === 'no' && (state === 'resume' || (m.why === 'again' && state === 'hello'))) { sk = null; state = 'hello'; send({ t: 'hello', dev: home.dev }); }   // prove again: a session key no longer good, or a channel that changed under the proof
+    } else if (m.t === 'no' && (state === 'resume' || (m.why === 'again' && state === 'hello'))) { sk = null; state = 'hello'; stopLocal(); R.voiceIn(null); R.cameraIn(null); paintBtns(); send({ t: 'hello', dev: home.dev }); }   // the mic and camera turn on again only by a tap   // prove again: a session key no longer good, or a channel that changed under the proof
     else if (m.t === 'no') { state = 'refused'; sk = null; R.proven(''); stopLocal(); R.voiceIn(null); R.cameraIn(null); if (link) P().leavePairing(link); startCard(m.why === 'clash' ? 'Two devices used this pairing link, so nobody was allowed. Start again at the computer, and keep the code to yourself.' : m.why === 'code' ? 'That pairing link ran out. Make a new one on the computer.' : m.why === 'declined' ? 'The computer did not allow this phone.' : 'This phone is not allowed to use ' + (home ? home.name : 'that computer') + '. Pair it again at the computer.', 'OK', function () {}); }
     else if (state !== 'on') return;   // the session's own messages only once the session is on (never in a pairing room)
     else if (m.t === 'epoch') sender.setEpoch(m.epoch);

@@ -25820,7 +25820,8 @@
       if (surface === true) rcSurfaceOn = true;
       let ok = true;
       if (typeof pid === 'string' && pid) { const q = peers.get(pid); ok = !!(q && q.dc && q.dc.__authBy === pid && q.rcLastDc === q.dc); }
-      rcProvenSeat = ok && typeof pid === 'string' ? pid : '';
+      if (!ok) return false;   // a refused proof leaves the proven seat as it was
+      rcProvenSeat = typeof pid === 'string' ? pid : '';
       for (const p of peers.values()) { try { turnApplyVideo(p); } catch (e) {} }
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
       return ok;
