@@ -168,4 +168,6 @@ function bundlePage(PAGE, NAME) {
   }
   console.log(`${PAGE}: ${files.length} scripts -> js/${NAME}.bundle.js (${one ? 'one bundle' : LOBBY.length + ' of them also in js/' + NAME + '.lobby.js'}); ${n} inline scripts ${before} -> ${after} bytes`);
 }
-for (const [p, n] of PAGES) bundlePage(p, n);
+// A copy that carries only some of the pages (the native apps' meeting web, gifos native/scripts/stage-web.sh: no
+// remotectl.html) bundles the ones it has.
+for (const [p, n] of PAGES) { if (fs.existsSync(path.join(SITE, p))) bundlePage(p, n); else console.log(p + ': not in this copy (skipped)'); }
