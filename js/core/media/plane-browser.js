@@ -63,7 +63,6 @@
       "camThumb": { get: function () { return camThumb; }, enumerable: true, configurable: true },
       "camTrackForTest": { get: function () { return camTrackForTest; }, enumerable: true, configurable: true },
       "camVideoConstraints": { get: function () { return camVideoConstraints; }, enumerable: true, configurable: true },
-      "canScreenRecord": { get: function () { return canScreenRecord; }, enumerable: true, configurable: true },
       "capsRunningNow": { get: function () { return capsRunningNow; }, enumerable: true, configurable: true },
       "carriedHot": { get: function () { return carriedHot; }, enumerable: true, configurable: true },
       "carryEarAc": { get: function () { return carryEarAc; }, enumerable: true, configurable: true },
@@ -151,18 +150,9 @@
       "quietAtDoor": { get: function () { return quietAtDoor; }, enumerable: true, configurable: true },
       "rbStart": { get: function () { return rbStart; }, enumerable: true, configurable: true },
       "reactSing": { get: function () { return reactSing; }, enumerable: true, configurable: true },
-      "recDownload": { get: function () { return recDownload; }, enumerable: true, configurable: true },
-      "recDraw": { get: function () { return recDraw; }, set: function (v) { recDraw = v; }, enumerable: true, configurable: true },
-      "recFileName": { get: function () { return recFileName; }, enumerable: true, configurable: true },
-      "recMatchMix": { get: function () { return recMatchMix; }, set: function (v) { recMatchMix = v; }, enumerable: true, configurable: true },
-      "recMode": { get: function () { return recMode; }, set: function (v) { recMode = v; }, enumerable: true, configurable: true },
       "recNoteStruct": { get: function () { return recNoteStruct; }, enumerable: true, configurable: true },
-      "recQuality": { get: function () { return recQuality; }, set: function (v) { recQuality = v; }, enumerable: true, configurable: true },
-      "recRec": { get: function () { return recRec; }, set: function (v) { recRec = v; }, enumerable: true, configurable: true },
-      "recRelease": { get: function () { return recRelease; }, enumerable: true, configurable: true },
       "recScopeSources": { get: function () { return recScopeSources; }, enumerable: true, configurable: true },
       "recSources": { get: function () { return recSources; }, enumerable: true, configurable: true },
-      "recStarting": { get: function () { return recStarting; }, set: function (v) { recStarting = v; }, enumerable: true, configurable: true },
       "reconcileMosaic": { get: function () { return reconcileMosaic; }, enumerable: true, configurable: true },
       "refreshOutbound": { get: function () { return refreshOutbound; }, enumerable: true, configurable: true },
       "regrabCamera": { get: function () { return regrabCamera; }, enumerable: true, configurable: true },
@@ -222,7 +212,6 @@
       "trEnSync": { get: function () { return trEnSync; }, enumerable: true, configurable: true },
       "trackAspect": { get: function () { return trackAspect; }, enumerable: true, configurable: true },
       "trackQ": { get: function () { return trackQ; }, enumerable: true, configurable: true },
-      "transcriptFile": { get: function () { return transcriptFile; }, enumerable: true, configurable: true },
       "tuneCfg": { get: function () { return tuneCfg; }, enumerable: true, configurable: true },
       "unbindClaim": { get: function () { return unbindClaim; }, enumerable: true, configurable: true },
       "wakeLock": { get: function () { return wakeLock; }, set: function (v) { wakeLock = v; }, enumerable: true, configurable: true },
@@ -5005,7 +4994,7 @@
       pk.__xvFaces = new Map(); for (const a of pk.__xvArgs.values()) if (a.pid !== me && !pk.__xvFaces.has(a.pid)) pk.__xvFaces.set(a.pid, a.el);
     }
     // The first model's input edge (video.json chain[0].size), read once the catalog is here; until then no mosaic is checkable.
-    let xvEdge = 0;
+    let xvEdge = 0, mosFresh = false;   // mosFresh: stopMosaic ran since the core's last beyond-row sweep
     function xvModelEdge() {
       if (xvEdge) return xvEdge;
       const V = window.GifOS && GifOS.explicit && GifOS.explicit.video;
@@ -5136,7 +5125,7 @@
         const had = !!el;
         if (el) { for (const v of el.querySelectorAll('video')) { try { v.pause(); v.srcObject = null; } catch (e) {} releaseAudio(v); } el.remove(); }
         stageViewNow = null;
-        compOf.delete('sgs'); __C.recSrcDirty = true;
+        compOf.delete('sgs'); recSrcStale = true;
         if (typeof __V.paintStagePlate === 'function') (0, /*()*/__V.paintStagePlate)();
         if (had) { try { (0, /*()*/__V.layout)(); } catch (e) {} }
         return;
@@ -5194,12 +5183,12 @@
       const sgsNames = (0, /*()*/__C.stageIds)();
       if (!prevSgs || prevSgs.streamId !== stream.id || prevSgs.el !== v || String(prevSgs.names) !== String(sgsNames)) stripChanged = true;
       compOf.set('sgs', { via: 'stage', streamId: stream.id, stream, names: sgsNames, el: v });
-      __C.recSrcDirty = true;
+      recSrcStale = true;
       if (typeof __V.paintStagePlate === 'function') (0, /*()*/__V.paintStagePlate)();
       if (stripChanged) { try { (0, /*()*/__V.layout)(); } catch (e) {} }
     }
     function stopMosaic() {
-      __C.mosBeyondAt = 0;
+      mosFresh = true;   // the core's beyond-row hysteresis starts fresh at the next sweep (roomBeyondRow(true, fresh))
       for (const jk of [...__C.mosJobs.keys()]) (0, /*()*/__C.unshipJob)(jk, true);
       for (const rk of [...__C.mosIn.keys()]) (0, /*()*/__C.dropMosIn)(rk);
       for (const rk of [...__C.mosStandby.keys()]) (0, /*()*/__C.dropStandby)(rk);
@@ -5305,7 +5294,8 @@
       // one row the host shipped its band (a fold + composite) over a direct
       // link to each late arrival. Only the Stage lane below runs there; it
       // rides the relay tree (Q78).
-      const beyondRow = (0, /*()*/__C.roomBeyondRow)(true);
+      const beyondRow = (0, /*()*/__C.roomBeyondRow)(true, mosFresh);
+      mosFresh = false;
       // Tile-residue cleanup (2026-07-29): a claim dropped through any other
       // path (husk drop, mx-end) leaves the collections EMPTY while the
       // stadium/strip tile is still PAINTED with its last (black) frame — the
@@ -8817,33 +8807,6 @@
       // the chat switch): every screen shows captions until someone taps CC off.
       btn.onclick = () => { (0, /*()*/__C.setMod)('*', 'cc', !ccAllInfo()); applyCcAll(); };
     })();
-    yield 2950;   // subscribes and paints now
-    // Every meeting download (transcript, recording) is filed as
-    // <YYYY_MM_DD>_<Room>_gifos_<Kind>.<ext>: the LOCAL date the meeting (or
-    // recording) started, then the room's name. Only the name is passed in —
-    // the admin verifier and the password never reach a file name. The name is
-    // cut to [A-Za-z0-9._-] so it saves on every filesystem; with nothing left
-    // the file is <YYYY_MM_DD>_gifos_<Kind>.<ext>.
-    function meetDownloadName(kind, roomName, date, ext) {
-      let d = new Date(date || Date.now());
-      if (isNaN(d.getTime())) d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const day = d.getFullYear() + '_' + pad(d.getMonth() + 1) + '_' + pad(d.getDate());
-      let name = String(roomName || '');
-      try { name = decodeURIComponent(name); } catch (e) {}
-      name = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^A-Za-z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^[._-]+|[._-]+$/g, '')
-        .slice(0, 80).replace(/[._-]+$/, '');
-      const dot = String(ext || 'txt').replace(/^\.+/, '').replace(/[^A-Za-z0-9]/g, '').toLowerCase() || 'txt';
-      return day + (name ? '_' + name : '') + '_gifos_' + kind + '.' + dot;
-    }
-    // The transcript as a text file: {blob, name, lines} (lines 0 = empty).
-    function transcriptFile() {
-      const blocks = (0, /*()*/__C.trBlocks)();
-      const mine = (0, /*()*/__C.trLang)();
-      const lines = blocks.map((l) => '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + (0, /*()*/__C.trNote)(l) + l.text);
-      return { blob: new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }), name: meetDownloadName('Transcript', __C.room, blocks.length ? blocks[0].at : 0, 'txt'), lines: lines.length };
-    }
     yield 2953;
 
     // ---- recording: this meeting, composited ON YOUR DEVICE ---------------------
@@ -8858,10 +8821,26 @@
     // and the crowd (compOf). You can't record a million faces; the crowd
     // records as the same folded mosaic you see. Scope picks which tiers ride
     // along; "match my mix" scales each bus's audio by your own fader.
-    let recRec = null, recTimer = null, recDraw = null, recStart = 0, recSrcs = new Map(), recDest = null, recSink = null;
+    let recRec = null, recDraw = null, recStart = 0, recSrcs = new Map(), recDest = null, recSink = null;
     let recMode = null, recRestart = null, recMatchMix = true, recEncrypt, recQuality = 'std', recType = 'video/webm'; // recType = the container MediaRecorder writes; recMode = scope; recRestart = opts after a stop
     let recToLib = false;   // this recording goes to My library (Streamer) when it stops
-    let recStarting = false, recReloadAfterStop = false, recIndWatch = null;
+    let recStarting = false, recReloadAfterStop = false, recIndWatch = null,
+      // THE RECORDER, REPORTED (planMeasured 'rec'): on (a MediaRecorder running; state its own word), starting (a start in
+      // flight), shown (the Record button reads Stop: from the start until a stop no new start replaced), at (the start the
+      // button's clock counts from; 0 while a stop is saving), mode, quality, matchMix, mime. Sent at every change; the core
+      // reads it for its own rules and the view paints the button and the room's REC from it (model.media.rec).
+      recShown = false,
+      recSay = () => (0, /*()*/__C.planMeasured)('rec', { on: !!(recRec && recRec.state !== 'inactive'), state: recRec ? recRec.state : 'none', starting: recStarting, shown: recShown, at: recShown ? recStart : 0, mode: recMode, quality: recQuality, matchMix: recMatchMix, mime: recType }),
+      // order('recStop'): the core stops the recording (the Record button, an off-air host, Leave, an app's record off).
+      // The 15 fps compositor halts BEFORE stop(): stop() makes the encoder flush its backlog, and on a weak or
+      // software-rendered device a still-running composite starves that flush (onstop, and the file, stall for minutes).
+      // Unsubscribing is idempotent (metroSub returns a Set.delete), so onstop's own cleanup stays safe.
+      recStop = () => {
+        if (typeof recDraw === 'function') { try { recDraw(); } catch (e) {} }
+        if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} }
+        recRec = null;
+        recSay();
+      };
     yield 2959;
     const REC_QUALITY = { low: { w: 1280, h: 720, v: 1000000 }, std: { w: 1920, h: 1080, v: 3000000 }, high: { w: 1920, h: 1080, v: 6000000 } };
     function recStadiumLabel(c) {
@@ -8905,7 +8884,7 @@
     }
     function recordingIndicatorsOk() {
       try { (0, /*()*/__C.updateTile)('me'); } catch (e) {}
-      try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+      try { recSay(); } catch (e) {}
       const recMark = document.getElementById('barrec');
       if (!recMark || recMark.hidden || recMark.offsetParent === null) return false;
       const tile = __C.meTile && __C.meTile.tile;
@@ -8985,20 +8964,11 @@
         abort() { chunks.length = 0; return Promise.resolve(); },
       };
     }
-    function recFileName() {
-      return meetDownloadName('Recording', __C.room, Date.now(), String(recType).indexOf('mp4') >= 0 ? 'mp4' : 'webm');
-    }
+    yield 2968;
     function recOnPhone() {
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
-    function recDownload(saved) {
-      const careNo = typeof GifOS !== 'undefined' && GifOS.care ? GifOS.care.allow('export', 'recording') : null;   // CARE: only roles that save
-      if (careNo) { (0, /*()*/__C.setStatus)(careNo); return; }
-      const a = document.createElement('a');
-      a.href = saved.href;
-      a.download = saved.name || recFileName();
-      a.click();
-    }
+    yield 2970;
     function recRelease(saved) {
       setTimeout(() => {
         try { URL.revokeObjectURL(saved.href); } catch (e) {}
@@ -9019,13 +8989,13 @@
       (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stLibSaving', 'Saving to My library…') + ' ' + pct + '%');
     }
     function recToLibrary(saved) {
-      const name = saved.name || recFileName();
-      const tr = transcriptFile();
+      const name = saved.name || (0, /*()*/__C.recFileName)(recType);
+      const tr = (0, /*()*/__C.transcriptFile)();
       const L = window.GifOS && GifOS.library;
       if (!L) return recDeliver(saved);
       const onDevice = (blob, why) => {
         const href = URL.createObjectURL(blob);
-        recDownload({ href, name });
+        (0, /*()*/__C.planMeasured)('recdone', { show: 'download', saved: { href, name } });
         recRelease({ href, drop: saved.drop });
         recLibNote((why ? why + ' ' : '') + (0, /*()*/__C.uiText)('stLibDevice', 'Saved on this device instead.'));
       };
@@ -9033,7 +9003,7 @@
         let blob;
         try { blob = await fetch(saved.href).then((r) => r.blob()); } catch (e) { recDeliver(saved); return; }
         // A broadcast host's recording stays what Rebroadcast > Last service plays, as recDeliver keeps it.
-        try { if (!saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcLastService = { blob: Promise.resolve(blob), name: saved.name || '' }; } catch (e) {}
+        (0, /*()*/__C.planMeasured)('recdone', { svc: true, saved, blob });
         try { URL.revokeObjectURL(saved.href); } catch (e) {}
         recLibProgress(0);
         let file;
@@ -9065,32 +9035,25 @@
     function recDeliver(saved) {
       if (saved && saved.held) return 'held';
       if (saved && saved.kept) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingKept', 'Recording kept on this device.')); return 'kept'; }
-      // The host's kept service is what Rebroadcast > Last service plays.
-      if (saved && saved.href && !saved.sealed && __C.BROADCAST && (0, /*()*/__C.bcHostStored)()) {
-        const blob = fetch(saved.href).then((r) => r.blob());
-        blob.catch(() => {});
-        __C.bcLastService = { blob: blob, name: saved.name || '' };
-      }
-      if (saved && saved.href && !saved.sealed && __C.bcSeeding) {
+      if (!saved) return '';
+      // The finished file is reported (planMeasured 'recdone'): the core keeps a broadcast host's own (svc) as what
+      // Rebroadcast > Last service plays, and the view shows what comes next (show).
+      let how = '', show = null;
+      if (saved.href && !saved.sealed && __C.bcSeeding) {
         // A service is never replayed on demand. The host's choices are to
         // play it again live into this room (the normal fan-out; viewers see
         // Prerecorded), keep the file, or leave.
         saved.seed = true;
-        (0, /*()*/__V.showServiceEnded)(saved);
-        return 'ended';
-      }
-      // A sealed recording does not play in place: it is saved, and opens in Settings > Open an encrypted file.
-      if (saved && saved.href && !saved.sealed && recOnPhone()) {
-        (0, /*()*/__V.showRecReplay)(saved);
-        return saved.saved ? 'saved' : 'replay';
-      }
-      if (saved && saved.saved) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingSaved', 'Recording saved.')); return 'saved'; }
-      if (saved && saved.href) {
-        recDownload(saved);
-        recRelease(saved);
-        return 'download';
-      }
-      return '';
+        how = show = 'ended';
+      } else if (saved.href && !saved.sealed && recOnPhone()) {
+        // A sealed recording does not play in place: it is saved, and opens in Settings > Open an encrypted file.
+        show = 'replay';
+        how = saved.saved ? 'saved' : 'replay';
+      } else if (saved.saved) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingSaved', 'Recording saved.')); how = 'saved'; }
+      else if (saved.href) how = show = 'download';
+      (0, /*()*/__C.planMeasured)('recdone', { svc: true, show, saved });
+      if (how === 'download') recRelease(saved);
+      return how;
     }
     // why: what the host's reload is for ('update' from the core's update move; a freeze resume by default).
     function resumeReload(why) {
@@ -9119,6 +9082,7 @@
             // later freeze wait forever, so the page still reloads by itself.
             setTimeout(() => reloadNow(), REC_SAVE_MAX_MS);
             recRec.stop();
+            recSay();
             return;
           } catch (e3) { recReloadAfterStop = false; }
         }
@@ -9208,12 +9172,12 @@
       const strip = compOf.get('sgs');
       return (strip && strip.el) || f.el;
     }
-    let recSrcCache = null, recStructSig = '';   // recStructSig: the source set's shape the last rebuild saw
+    let recSrcCache = null, recStructSig = '', recSrcStale = true, recSrcSeen = -1;   // recStructSig: the source set's shape the last rebuild saw; stale/seen: the list is rebuilt when this plane marked it stale or the core's recSrcGen moved
     function recSources() {
-      // Roster and stage changes set recSrcDirty. A frame that is not one of
+      // Roster and stage changes mark the list stale (the core counts its own: recSrcGen). A frame that is not one of
       // those only refreshes blur, mute and the fold element already stored
       // on the composite — no querySelector, no stageIds walk.
-      if (!__C.recSrcDirty && recSrcCache) {
+      if (!recSrcStale && recSrcSeen === __C.recSrcGen && recSrcCache) {
         for (let i = 0; i < recSrcCache.all.length; i++) recTouchSource(recSrcCache.all[i]);
         return recSrcCache.g;
       }
@@ -9240,7 +9204,7 @@
         else g.stadium.push(src);
       }
       recSrcCache = { g: g, all: g.stage.concat(g.row, g.stadium) };
-      __C.recSrcDirty = false;
+      recSrcStale = false; recSrcSeen = __C.recSrcGen;
       return g;
     }
     // Called from the mesh tick, not from the 15 fps draw. A changed roster,
@@ -9249,7 +9213,7 @@
       // Only a running recorder reads the source cache each frame. With none,
       // the tick does not walk the roster; it marks the cache stale so the
       // next start builds it fresh.
-      if (!recRec || recRec.state === 'inactive') { __C.recSrcDirty = true; return; }
+      if (!recRec || recRec.state === 'inactive') { recSrcStale = true; return; }
       try {
         const ids = __C.model.members.ids();
         const parts = [String(ids.length), String(__C.peers.size), String(__C.myStatus.stg || 0)];
@@ -9267,8 +9231,8 @@
         if (votes) for (let i = 0; i < votes.length; i++) parts.push('v' + (votes[i].tgt || '') + ':' + (votes[i].up || 0) + ':' + (votes[i].dn || 0));
         for (const [k, fold] of compOf) parts.push('f' + k + ':' + ((fold && fold.streamId) || '') + ':' + ((fold && fold.cnt) || 0));
         const sig = parts.join('|');
-        if (sig !== recStructSig) { recStructSig = sig; __C.recSrcDirty = true; }
-      } catch (e) { __C.recSrcDirty = true; }
+        if (sig !== recStructSig) { recStructSig = sig; recSrcStale = true; }
+      } catch (e) { recSrcStale = true; }
     }
     // Scope → { stage banner sources, grid sources }.
     function recScopeSources(scope) {
@@ -9311,7 +9275,6 @@
       }
       for (const [k, node] of recSrcs) if (!live.has(k)) { try { node.node.disconnect(); } catch (e) {} recSrcs.delete(k); }
     }
-    const canScreenRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
     // mode 'tiles' = on-device grid composite (blur/mute baked in; NO shared app).
     // mode 'app'  = capture this tab via getDisplayMedia so the app AND tiles are
     // recorded as shown; audio still comes from the same mix (your mic included,
@@ -9379,6 +9342,7 @@
       // GifOS.monitorRoomNoRecord from the room's line items (js/care-monitor.js profile).
       if (GifOS.monitorRoomNoRecord === true) { const m = 'Recording is off in this monitoring room. The care agency can turn it on.'; (0, /*()*/__C.setStatus)(m); return m; }
       recStarting = true;
+      recSay();
       let armed = false;
       let videoTrack = null;
       let stopVideo = () => {};
@@ -9389,9 +9353,8 @@
       // only place an error lives.
       const fail = (msg) => { (0, /*()*/__C.setStatus)(msg); return msg; };
       const careNo = GifOS.care ? GifOS.care.allow('record', 'recording') : null;   // CARE: only roles that record (caregiver, admin)
-      if (careNo) { recStarting = false; return fail(careNo); }
+      if (careNo) { recStarting = false; recSay(); return fail(careNo); }
       try {
-        opts = opts || { scope: 'all', quality: (0, /*()*/__C.recDefaultQuality)(__C.IS_MOBILE), matchMix: true };
         if (!(0, /*()*/__C.ensureAc)()) return fail('This browser cannot record sound.');
         let scope = opts.scope || 'all';
         // A service is the stage. The row and the stadium are not on screen,
@@ -9402,7 +9365,7 @@
         if (__C.BROADCAST && scope !== 'app' && scope !== 'program') scope = 'stage';
         recMatchMix = opts.matchMix !== false;
         recEncrypt = typeof opts.encrypt === 'boolean' ? opts.encrypt : undefined;   // this recording's own seal choice (record dialog); Settings stays as it was
-        recQuality = REC_QUALITY[opts.quality] ? opts.quality : (0, /*()*/__C.recDefaultQuality)(__C.IS_MOBILE);
+        recQuality = opts.quality;   // the core's pick (low, std or high: act.recStart and the core's own starts)
         recToLib = !!opts.toLibrary;
         const q = REC_QUALITY[recQuality];
         recMode = scope;
@@ -9431,7 +9394,7 @@
         }
         // opts.sink: the caller keeps the file on this device itself (Bodycam mode's recorder seat: its own storage, sealed when
         // encrypted saving is on); the recording is never offered as a download.
-        const opened = typeof opts.sink === 'function' ? await opts.sink(recFileName(), String(recType || 'video/webm').split(';')[0]).then((f) => recStreamSink('device', f.w, async () => ({ kept: true, name: f.name }))).catch(() => ({ kind: 'cancel' })) : await recOpenSink(recFileName(), !!opts.keep || recToLib, typeof opts.encrypt === 'boolean' ? opts.encrypt : undefined);
+        const opened = typeof opts.sink === 'function' ? await opts.sink((0, /*()*/__C.recFileName)(recType), String(recType || 'video/webm').split(';')[0]).then((f) => recStreamSink('device', f.w, async () => ({ kept: true, name: f.name }))).catch(() => ({ kind: 'cancel' })) : await recOpenSink((0, /*()*/__C.recFileName)(recType), !!opts.keep || recToLib, typeof opts.encrypt === 'boolean' ? opts.encrypt : undefined);
         if (!opened || opened.kind === 'cancel' || opened.kind === 'refused') {
           if (opened && opened.abort) { try { opened.abort(); } catch (e) {} }
           recDest = null; recMode = null;
@@ -9445,12 +9408,12 @@
         try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
         if (!recordingIndicatorsOk()) {
           __C.myStatus.rec = false;
-          try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+          try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); recSay(); } catch (e) {}
           return fail('Recording stays off until the recording indicator is on screen.');
         }
         if (scope === 'app') {
           videoTrack = disp.getVideoTracks()[0];
-          if (videoTrack) videoTrack.onended = () => { if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} } };
+          if (videoTrack) videoTrack.onended = () => { if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} recSay(); } };
           // The tab is captured visually; audio still comes from the full mix
           // (everything you hear, your mic included), honoring your faders.
           const pump = () => { const s = recSources(); recSetGains([...s.stage, ...s.row, ...s.stadium]); };
@@ -9506,8 +9469,8 @@
           const drawOff = recDraw;
           recDraw = null;
           if (typeof drawOff === 'function') drawOff();
-          clearInterval(recTimer);
-          recTimer = null;
+          recStart = 0;   // the button's clock stops while the file is saved
+          recSay();
           stopVideo();
           const srcs = recSrcs;
           recSrcs = new Map();
@@ -9528,10 +9491,9 @@
           }
           const replaced = recStarting || (recRec && recRec.state !== 'inactive');
           if (!replaced) {
-            __V.recBtn.classList.remove('on');
-            __V.recBtn.textContent = (0, /*()*/__C.uiText)('record', 'Record');
+            recShown = false;
             __C.myStatus.rec = false;
-            try { (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+            try { (0, /*()*/__C.broadcastStatus)(); recSay(); } catch (e) {}
           }
           if (recReloadAfterStop) {
             recReloadAfterStop = false;
@@ -9546,19 +9508,14 @@
         armed = true;
         recStart = Date.now();
         try { if (GifOS.care) GifOS.care.recording(true); } catch (e) {}   // CARE: a recording seat keeps recording behind the lock
-        __V.recBtn.classList.add('on');
-        recTimer = setInterval(() => {
-          const sec = ((Date.now() - recStart) / 1000) | 0;
-          __V.recBtn.textContent = 'Stop ' + ((sec / 60) | 0) + ':' + ('0' + sec % 60).slice(-2);
-        }, 1000);
-        __V.recBtn.textContent = 'Stop 0:00';
+        recShown = true;
         __C.myStatus.rec = true;
         (0, /*()*/__C.broadcastStatus)();
-        try { (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+        try { recSay(); } catch (e) {}
         if (recIndWatch) clearInterval(recIndWatch);
         recIndWatch = setInterval(() => {
           if (!recRec || recRec.state === 'inactive') { clearInterval(recIndWatch); recIndWatch = null; return; }
-          if (!recordingIndicatorsOk()) { try { recRec.stop(); } catch (e) {} }
+          if (!recordingIndicatorsOk()) { try { recRec.stop(); } catch (e) {} recSay(); }
         }, 1000);
       } finally {
         if (!armed) {
@@ -9577,10 +9534,11 @@
           recDest = null; recMode = null;
           if (__C.myStatus.rec) {
             __C.myStatus.rec = false;
-            try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__V.paintRoomTrust)(); } catch (e) {}
+            try { (0, /*()*/__C.updateTile)('me'); (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
           }
         }
         recStarting = false;
+        try { recSay(); } catch (e) {}
       }
     }
     let recFloor = null;   // the silent source under the record mix (startRec)
@@ -9588,7 +9546,7 @@
     yield 3003;
     function warnRecorderNewApp() {
       if (!(recRec && recRec.state !== 'inactive')) return;
-      if (recMode === 'app' || !canScreenRecord()) return;
+      if (recMode === 'app' || !canScreenShare()) return;
       if (document.getElementById('rec-warn')) return;
       const bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'rec-warn';
       bg.innerHTML = '<div class="name-box" style="max-width:420px;text-align:left">' +
@@ -9602,24 +9560,9 @@
       bg.querySelector('#rw-keep').onclick = () => close();
       bg.querySelector('#rw-restart').onclick = () => {
         close(); recRestart = { scope: 'app', quality: recQuality, matchMix: recMatchMix, toLibrary: recToLib, encrypt: recEncrypt };
-        if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} }
+        if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} recSay(); }
       };
     }
-    __V.recBtn.onclick = () => {
-      // Every seat may record the Stage ON ITS OWN DEVICE (viewers too: otherwise they use another app); the card names who records (Q22, Q104).
-      if (recStarting) return;
-      if (recRec && recRec.state !== 'inactive') {
-        if (__C.BROADCAST && (0, /*()*/__C.bcHostStored)()) __C.bcKeepUserStop = true;
-        // Halt the 15fps compositor BEFORE stop(): stop() makes the encoder
-        // flush its backlog, and on a weak/software-rendered device the
-        // still-running composite loop starves that flush — onstop (and the
-        // download) can stall for minutes. Unsubscribing here is idempotent
-        // (metroSub returns a Set.delete), so onstop's own cleanup stays safe.
-        if (typeof recDraw === 'function') { try { recDraw(); } catch (e) {} }
-        try { recRec.stop(); } catch (e) {} recRec = null; return;
-      }
-      (0, /*()*/__V.showRecOptions)();
-    };
     yield 3059;
 
     // A tap on a dead mic/cam button is the ONE moment we can ask again: a
@@ -10483,7 +10426,7 @@
       return f(...args);
     }
     function orders() {
-      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), closeCamChooser: () => closeCamChooser(), sink: (el, f) => sinkBind(el, f) };
+      return { dump: () => audioDump(), testHooks: (v) => mediaTestHooks(v), closeCamChooser: () => closeCamChooser(), sink: (el, f) => sinkBind(el, f), recStop: () => recStop(), recRelease: (saved) => recRelease(saved) };
     }
     // A SHARE SINK (act.sink(el, { role: 'share', id }) through the core's order): the element shows that screen's picture,
     // bound again only when the track changes, and wears the room's blur for its sharer as a tile does (receiver-side blur:
@@ -10710,7 +10653,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 734, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"canScreenRecord":0,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recDownload":1,"recDraw":0,"recFileName":1,"recMatchMix":0,"recMode":0,"recNoteStruct":1,"recQuality":0,"recRec":0,"recRelease":1,"recScopeSources":1,"recSources":1,"recStarting":0,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"transcriptFile":1,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trLang":1,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"room":0,"recRoomWord":1,"bcLastService":0,"BC_INTENT":0,"recSrcDirty":0,"bcKeepUserStop":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"mosBeyondAt":0,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"recDefaultQuality":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"paintRoomTrust":1,"showServiceEnded":1,"showRecReplay":1,"recBtn":0,"showRecOptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 728, exports: {"AVATAR_H":0,"AVATAR_W":0,"CC_EARS_KEY":0,"CC_ENGINE_KEY":0,"CC_TRANSLATE_KEY":0,"CC_WHISPER_ANYWAY_KEY":0,"CC_WORDS_KEY":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"WHISPER_APP_ID":0,"WHISPER_SEED_KEY":0,"WSP_STARVE_MS":0,"WSP_STARVE_N":0,"WSP_STARVE_WIN":0,"WSP_TICK_MS":0,"WSP_WEAK":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyCcAll":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"armWhisperRescan":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"browserCaptionsMissing":1,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"capsRunningNow":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccEngine":1,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"closeMicChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"lateMedia":1,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micChooserOpen":1,"micHold":1,"micTap":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"phoneCaptions":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechGaveUp":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trEnSync":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperAllowed":0,"whisperChosen":0,"whisperInstalling":0,"whisperRescan":0,"whisperSeedBlocked":1,"whisperSupported":1,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspInst":0,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspRelease":1,"wspResume":1,"wspRetry":1,"wspStarved":0,"wspState":1,"wspStop":1,"wspSync":1,"wspTickAt":0,"wspToBrowser":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"bcHostStored":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbCap":0,"rbLength":1,"rbTracks":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"CC_ON_PHONE":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"trEnOnlyEnglish":1,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"trDrops":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"ccShow":0,"trBlocks":1,"trNote":1,"modTable":0,"setMod":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"recFileName":1,"transcriptFile":1,"recSrcGen":0},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintRb":1,"rbCanvas":1,"paintRbNow":1,"paintFaders":0,"timingRow":0,"paintWspChip":1,"paintCcState":1,"paintTxMark":1,"capCardRefresh":1,"paintCcView":1,"showCaption":1,"hideCaptions":1,"roomAudioOn":1,"micBtn":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

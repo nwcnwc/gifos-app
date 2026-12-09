@@ -1625,14 +1625,14 @@
     // no WebKit forwarding; no Stage strip is painted.
     def('camChooserOpen', () => false);
     // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
-    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    // media elements to dump, no camera chooser to close and no recorder to stop (recStop, recRelease); its test hooks are the two the core used to define for it.
     const nodeTestHooks = (v) => {
       if (!v) return;
       v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
       v.camChooserOpenForTest = () => M.camChooserOpen();
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {}, sink: () => null, recStop: () => {}, recRelease: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
