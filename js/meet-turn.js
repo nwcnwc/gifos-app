@@ -975,6 +975,10 @@
       if (!tvOk(f) || from === io.me()) return;
       if (f.q === 'c') { cutHeard(from, f); return; }   // TURN.5.3
       let L = links.get(from);
+      // ONE LINK A PAIR: the first answer of a pipe I opened to a person I hold another pipe with: my new pipe is the one
+      // (I opened it on a fresh grant); the old link ends (its pc stays). Read on the old link, the answer was an ask for
+      // another pipe, and each side's frames replaced the other's link for good.
+      if (L && !L.sb && L.l !== f.l && f.l[0] === 'l' && L.l[0] === 'l') { for (const x of links.values()) if (x.opener && !x.farPid && x.l === f.l && x.state !== 'closed') { close(L, 'superseded', true); L = null; break; } }
       if (!L && onSide(from, f)) return;
       if (!L) {   // the first answer of a pipe I opened: from now on it is addressed by the far end's peer id
         for (const x of links.values()) if (x.opener && !x.farPid && x.l === f.l) { L = x; break; }
@@ -1007,7 +1011,10 @@
       if (f.q === 'a') {
         // ONE LINK A PAIR: a pipe ask for another pipe than the one I hold with this person means it holds mine no more (it walked,
         // re-founded, asks again): my old link is stale and gives the slot up (its pc stays); dropped, the ask went unanswered for good.
-        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l') { close(L, 'superseded', true); L = null; }
+        // A pipe I opened myself stands against a crossing ask from where it reaches the asker (the subroom it names is the one
+        // my pipe was granted toward): each of the two asks would replace the other's link, and again, for good. It gives way
+        // when the asker sits elsewhere now (it walked or re-founded: e names another subroom).
+        if (L && L.l !== f.l && L.l[0] === 'l' && f.l[0] === 'l' && (!L.opener || (f.e !== undefined && parseInt(f.e, 36) !== L.farR))) { close(L, 'superseded', true); L = null; }
         if (!L) {
           const s = io.seat();
           if (!s || !s.greeter) return;                       // only a seated greeter can be vouched for: say nothing
