@@ -183,6 +183,21 @@
       </div>
     </header>
 
+    <!-- 1b. FIRST TIME HERE: how to try it and how to tell us. -->
+    <section id="first-time">
+      <p class="eyebrow" data-i18n="welcome.first.eyebrow">New here?</p>
+      <h2 data-i18n="welcome.first.title">Trying GifOS for the first time?</h2>
+      <p data-i18n="welcome.first.lede">Thank you for coming. Here is the quickest way to feel what GifOS does, in about five minutes.</p>
+      <ol class="steps">
+        <li><b data-i18n="welcome.first.s1h">Start a meeting in one tap.</b> <span data-i18n="welcome.first.s1">Open <a href="/meet">gifos.app/meet</a> and start your own. It is free, and there is no email, no password and nothing to install.</span></li>
+        <li><b data-i18n="welcome.first.s2h">Share the link, and try it on a phone too.</b> <span data-i18n="welcome.first.s2">Send the link to a friend, or open it on your own phone as well. Everyone is in with one tap, in Chrome or Safari, and the meeting gets through firewalls, still end-to-end encrypted.</span></li>
+        <li><b data-i18n="welcome.first.s3h">Try a TV channel.</b> <span data-i18n="welcome.first.s3">Open <a href="https://gifos.tv/" rel="noopener">gifos.tv</a> and watch a live channel. One tap on the picture turns on the sound and clear video.</span></li>
+        <li><b data-i18n="welcome.first.s4h">Break it.</b> <span data-i18n="welcome.first.s4">Press every button, join from two devices, leave and come back, go wrong on purpose. Trying to break it is welcome: it is how we find what to fix.</span></li>
+      </ol>
+      <h3 data-i18n="welcome.first.rh">Tell us what you find</h3>
+      <p data-i18n="welcome.first.r">Write to <a href="mailto:support@gifos.app">support@gifos.app</a>, or <a class="issue-link" href="https://github.com/nwcnwc/gifos-app/issues/new">open an issue on GitHub</a>, whichever is easier. Say what you did, what you expected and what happened, and on what device and browser. A short note is plenty, and so is "this confused me". The <b>Report</b> button in a meeting is for flagging an app or content that does not belong, so for a bug or an idea, write to us.</p>
+    </section>
+
     <!-- 2. YOUR OWN BOT: what exists today, said plainly. -->
     <section id="your-bot">
       <p class="eyebrow" data-i18n="welcome.bot.eyebrow">For your product, business or topic</p>
@@ -194,7 +209,7 @@
         <li><b data-i18n="welcome.bot.s2">Bring the bot. Three ways, today:</b>
           <ul class="ways">
             <li><b data-i18n="welcome.bot.sdk">The agent SDK</b>
-              <span data-i18n="welcome.bot.sdkt"><code>npm install @gifos-app/agent</code> (version 0.5.1; Node 20+, with Chrome or Edge on the computer, or with no browser at all in core mode, opt-in for now, Node 22+), or from Python <code>pip install gifos-agent</code> (version 0.3.0; it drives the same Node seat). Your code hears every line said or typed and answers in chat, or out loud with a voice. Bring your own model and your own facts:</span>
+              <span data-i18n="welcome.bot.sdkt"><code>npm install @gifos-app/agent</code> (version 0.8.1; Node 20+, with Chrome or Edge on the computer, or with no browser at all in core mode, opt-in for now, Node 22+), or from Python <code>pip install gifos-agent</code> (version 0.3.1; it drives the same Node seat). Your code hears every line said or typed and answers in chat, or out loud with a voice. Bring your own model and your own facts:</span>
               <div class="code"><pre id="snip-sdk">import { join } from '@gifos-app/agent';
 
 const meet = await join('https://gifos.app/meet#room=YOUR-ROOM', { name: "Ava (Acme's guide)" });
@@ -242,6 +257,7 @@ for await (const line of meet.lines({ toMe: true })) {
         <li><a href="#ch-providers"><span class="n">11</span><span data-i18n="welcome.toc.providers">Providers</span></a></li>
         <li><a href="#ch-agents"><span class="n">12</span><span data-i18n="welcome.toc.agents">AI agents</span></a></li>
         <li><a href="#ch-identity"><span class="n">13</span><span data-i18n="welcome.toc.identity">Me &amp; My Contacts</span></a></li>
+        <li><a href="#ch-care"><span class="n">14</span><span data-i18n="welcome.toc.care">Care cameras</span></a></li>
         <li><a href="#roadmap"><span class="n">&rarr;</span><span data-i18n="welcome.toc.roadmap">Coming soon</span></a></li>
       </ul>
     </section>
@@ -259,6 +275,8 @@ for await (const line of meet.lines({ toMe: true })) {
       <p data-i18n="welcome.c1.b1">A <b>majority-rules meeting</b> (an open meeting) belongs to nobody: if someone misbehaves, the room votes them off the Stage or out of the meeting. You choose how you appear: max blur, min blur or clear.</p>
       <p data-i18n="welcome.c1.b2">The meeting grows with the crowd. The first people sit on the Stage; as more arrive they fill rows, and each row talks among itself and hears the Stage. Rows fill a Stadium, from ten people to thousands on the same link. There are live captions, a transcript you can download, and a chat that is gone when everyone leaves. Tap <b>Float</b> and the meeting follows you in a small window.</p>
       <p data-i18n="welcome.c1.b3"><b>Your own rooms and contacts.</b> Make <b>My personal room</b>, then swap contact cards with someone: one invite link does it, and the two of you get <b>Our private room</b>, which only you two can use. If its link leaks, it works for nobody else. A call there rings the other person's devices through the <b>Doorbell</b>, even when GifOS is closed, and they see who is calling. Your rooms, contacts and keys live in one sealed file on your devices, <b>Me &amp; My Contacts</b>, never on a server.</p>
+      <p data-i18n="welcome.c1.b4"><b>Made for phones.</b> Hold your phone to your ear like a call and <b>Ear mode</b> moves the sound to the earpiece. Phone cameras keep a full 30 frames a second, invite links are about a third as long, and leaving a meeting in Safari or on iPhone and coming back takes about 2 seconds.</p>
+      <p data-i18n="welcome.c1.b5"><b>Replay.</b> Missed a line? Tap <b>Replay</b> to hear the last 10 seconds of the meeting again, then go back to live.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="/meet#room=welcome" data-i18n="welcome.c1.t1">Join the welcome meeting</a></li>
         <li><a class="btn" href="/meet" data-i18n="welcome.c1.t2">Start your own meeting</a></li>
@@ -266,7 +284,6 @@ for await (const line of meet.lines({ toMe: true })) {
         <li><a class="btn" href="/try/family" data-i18n="welcome.c1.t3">Call the family</a></li>
         <li><a class="btn" href="/try/game-night" data-i18n="welcome.c1.t4">Game night</a></li></ul>
       <ul class="coming">
-        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c1.s1">A ten-second Replay: hear your name, tap Replay, and catch the last ten seconds before you answer.</span></li>
         <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c1.s2">Android and iPhone apps. Today the link works in Chrome and Safari on the phone.</span></li></ul>
     </section>
 
@@ -483,7 +500,7 @@ for await (const line of meet.lines({ toMe: true })) {
         <li data-i18n="welcome.c12.w1">Agents join a meeting as themselves, with a bot badge.</li>
         <li data-i18n="welcome.c12.w2">The same rules as everyone: no back doors or special keys.</li>
         <li data-i18n="welcome.c12.w3">One agent SDK and one MCP server, for every GifOS meeting.</li></ul></div>
-      <p data-i18n="welcome.c12.b1">A bot plays by the same rules as everyone else: it wears a bot badge, it can't skip the line, and it can't see more than a person could. Build one with the agent SDK (<code>npm install @gifos-app/agent</code>, version 0.5.1, or <code>pip install gifos-agent</code>, version 0.3.0, for Python), or give an AI assistant the MCP server so it can join a meeting and take part.</p>
+      <p data-i18n="welcome.c12.b1">A bot plays by the same rules as everyone else: it wears a bot badge, it can't skip the line, and it can't see more than a person could. Build one with the agent SDK (<code>npm install @gifos-app/agent</code>, version 0.8.1, or <code>pip install gifos-agent</code>, version 0.3.1, for Python), or give an AI assistant the MCP server so it can join a meeting and take part.</p>
       <p data-i18n="welcome.c12.b2">A bot can drive a GifOS page in a browser, or run with no browser at all: in core mode (opt-in for now, Node 22+) the SDK runs GifOS's own core, and only a core signed by GifOS. Either way the seat carries its share of the meeting like anyone, and where the room's rules call for it, the video it sends is checked for explicit content on its own computer. The SDK even has an example that turns a Raspberry Pi with a camera into a security camera: a private meeting that shows its camera, clear to anyone with the room password.</p>
       <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
         <li><a class="btn main" href="#your-bot" data-i18n="welcome.c12.t1">Build a bot like this</a></li>
@@ -507,6 +524,25 @@ for await (const line of meet.lines({ toMe: true })) {
         <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c13.s2">The Identity folder: ID GIFs, each one a fact about you signed by an authority that checked it. When an app asks, you choose which ones to give it, and nothing else.</span></li></ul>
     </section>
 
+    <section class="ch" id="ch-care">
+      <p class="num" data-i18n="welcome.c14.num">Chapter 14</p>
+      <h2 data-i18n="welcome.c14.title">Care cameras and Monitor</h2>
+      <p class="head" data-i18n="welcome.c14.head">For homes, care teams and organizations that look after people: a camera that watches over a room, and one screen that watches many rooms.</p>
+      <div class="solves"><h3 data-i18n="welcome.beats">How GifOS beats the others</h3><ul>
+        <li data-i18n="welcome.c14.w1">The camera decides on its own device: a fall, or no movement for a set time, is noticed in the camera's own picture. Nothing it looks at is sent anywhere to be judged.</li>
+        <li data-i18n="welcome.c14.w2">One setup link per device, and no server of your own to run.</li>
+        <li data-i18n="welcome.c14.w3">Ordinary meetings underneath: the same end-to-end encryption, peer to peer, with no special back door.</li></ul></div>
+      <p data-i18n="welcome.c14.b1"><b>The camera.</b> A camera device first asks the person on its own screen, "Are you OK?". If nobody answers, it rings the people who watch over the room, and keeps ringing until one of them answers. An empty room says "Nobody seen for N hours". A resident can pause the camera for a set time, such as "Going out: 4 h".</p>
+      <p data-i18n="welcome.c14.b2"><b>Standing consent.</b> A resident's camera can come on by itself at every join and reload when the organization has recorded the resident's consent in the device's signed pass. A person who did not give it never has a camera switched on.</p>
+      <p data-i18n="welcome.c14.b3"><b>Monitor.</b> One screen shows a small picture of each camera with its status and alerts, in a light view so a single screen can watch many rooms. Open one for full video, talk back and recording, and a camera alarm can ring several people.</p>
+      <p data-i18n="welcome.c14.b4"><b>Bodycam.</b> A device worn on the body records on its own device when anyone in the meeting starts recording. It keeps a signed evidence record of every recording, with content credentials, and keeps a recording that was cut off when the app stopped.</p>
+      <p data-i18n="welcome.c14.b5">Staff devices lock when idle, and every act is logged on the device in a log that cannot be quietly edited. Organizations are set up with one signed pass per device: write to <a href="mailto:support@gifos.app">support@gifos.app</a>.</p>
+      <ul class="try"><li class="lbl" data-i18n="welcome.try">Try it</li>
+        <li><a class="btn main" href="/monitor" data-i18n="welcome.c14.t1">Open Monitor</a></li></ul>
+      <ul class="coming">
+        <li><span class="soon" data-i18n="welcome.soon">Coming</span><span data-i18n="welcome.c14.s1">Monitor and Bodycam as icons on every Home Screen, with Bodycam turning a device into a body camera for your meetings: off until you turn it on, and its recordings stay on that device.</span></li></ul>
+    </section>
+
     <!-- ROADMAP: only items the GifOS roadmap holds; never dates; nothing here is live until it moves into a chapter. -->
     <section class="ch" id="roadmap">
       <p class="num" data-i18n="welcome.road.num">What's next</p>
@@ -514,14 +550,14 @@ for await (const line of meet.lines({ toMe: true })) {
       <p class="head" data-i18n="welcome.road.head">What we are building now, coming in the next few weeks. Each one moves into the chapters above when it is live.</p>
       <ul>
         <li data-i18n="welcome.road.c1">Android and iPhone apps for meetings: Meet with the collaboration apps (Take Turns, Whiteboard, Survey and more), with captions made on the phone.</li>
-        <li data-i18n="welcome.road.c2">A dashboard for many meetings at once: watch several rooms on one screen.</li>
-        <li data-i18n="welcome.road.c3">Motion, fall and inactivity alerts: a camera device notices a fall or no movement for a set time and rings the people who watch over it, all on the device itself.</li>
-        <li data-i18n="welcome.road.c4">One-step install for organizations: a single setup puts a multi-meeting license on every device, with filters set the way the organization chose.</li>
-        <li data-i18n="welcome.road.c5">Camera mode for devices that run unattended for days: a recording started on one device in a meeting starts on all of them, audio kept for a set number of days, location off unless you turn it on. Bodycams and small-board security cameras too.</li>
+        <li data-i18n="welcome.road.n1">Monitor and Bodycam as icons on every Home Screen.</li>
+        <li data-i18n="welcome.road.n2">Remote Control: use your own computer at home from your phone, with its screen and sound, and your phone's microphone and cameras for the meetings running on it.</li>
+        <li data-i18n="welcome.road.n3">A license used only when a meeting actually needs it.</li>
+        <li data-i18n="welcome.road.n4">A faster first load: Remote Control and meeting links open much faster on a slow phone connection.</li>
         <li data-i18n="welcome.road.c6">Hosted bots: a $3-a-month add-on that stacks with any plan, for a bot that runs while your computer is off.</li>
         <li data-i18n="welcome.road.c7">The open bot kit: run a welcome-style bot at your own meeting with your own model, voice, avatar and prompt. Bots with no browser for everyone, and bots that open a private side meeting to answer one person.</li>
         <li data-i18n="welcome.road.c8">Meeting Bot starts by itself when you host, and keeps a transcript with each speaker named.</li>
-        <li data-i18n="welcome.road.c9">A ten-second Replay: hear your name, tap Replay, and catch the last ten seconds before you answer. In the embedded player too, with a caption language choice.</li>
+        <li data-i18n="welcome.road.c9">Replay in the embedded player too, with a caption language choice.</li>
         <li data-i18n="welcome.road.c10">Broadcasts for game streamers, apps that shape the meeting, and a private channel for games, for what only one player may see.</li>
         <li data-i18n="welcome.road.c11">Meet and Broadcast as apps in the App Store, to steal and mod like any other.</li>
         <li data-i18n="welcome.road.c12">The Identity folder: facts about you, signed by an authority that checked them, given to an app only when you choose.</li>
@@ -607,8 +643,8 @@ for await (const line of meet.lines({ toMe: true })) {
   // Pre-fill the new-issue form with where it was clicked from (this page),
   // the build and the browser: the context a report never remembers to carry.
   (function () {
-    var a = document.getElementById('issue-link');
-    if (a && window.GifOS && GifOS.help && GifOS.help.issueUrl) a.href = GifOS.help.issueUrl({ from: 'Welcome page' });
+    var as = document.querySelectorAll('#issue-link, .issue-link');
+    for (var i = 0; i < as.length; i++) if (window.GifOS && GifOS.help && GifOS.help.issueUrl) as[i].href = GifOS.help.issueUrl({ from: 'Welcome page' });
   })();
 </script>
 <!-- FOR AI AGENTS. Off-screen, not display:none — most agent fetchers read
