@@ -24,6 +24,7 @@
  *                                 start; onWait('sound' | 'link') is called while it waits, once per reason
  *   GifOS.bgq.rate()              the measured rate of this page's link in bytes per second (0: not measured)
  *   GifOS.bgq.state()             what the gate knows (tests)
+ *   GifOS.bgq.sound()             a Promise that settles when the call's first sound has arrived
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
@@ -82,6 +83,7 @@
   function heard() {
     if (st.soundAt) return;
     st.soundAt = now();
+    for (const r of soundWaits.splice(0)) r(st.soundAt);
     poll();
   }
   function track(t) {
@@ -89,6 +91,9 @@
     if (t.muted === false && t.readyState === 'live') { heard(); return; }
     try { t.addEventListener('unmute', heard, { once: true }); } catch (e) {}
   }
+  // sound() -> a Promise of the moment the call's first sound arrived (the meeting page's last scripts wait for it)
+  const soundWaits = [];
+  function sound() { return st.soundAt ? Promise.resolve(st.soundAt) : new Promise((r) => soundWaits.push(r)); }
   function arm(inMeeting) {
     st.armed = true;
     if (typeof inMeeting === 'function') st.inMeeting = inMeeting;
@@ -163,5 +168,5 @@
   function state() {
     return { armed: st.armed, open: st.open, openWhy: st.openWhy, soundAt: st.soundAt, inSince: st.inSince, rate: Math.round(rate()), measured: Math.round(st.measured), waiting: st.waits.map((w) => ({ what: w.job.what, bytes: w.job.bytes, fits: fits(w.job.bytes) })) };
   }
-  GifOS.bgq = { arm, track, start, rate, state, heard };
+  GifOS.bgq = { arm, track, start, rate, state, heard, sound };
 })(typeof self !== 'undefined' ? self : this);

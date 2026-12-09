@@ -174,7 +174,8 @@
       if (!afterQ.length) p.then(() => { for (const f of afterQ.splice(0)) { try { f(); } catch (e) { setTimeout(() => { throw e; }); } } });
       afterQ.push(fn);
     }
-    if (what) { try { g.trace.push('after-wait ' + what); } catch (e) {} try { if (g.onWait) g.onWait(what); } catch (e) {} }
+    // a person waits: the bundle is fetched now if it was still waiting its turn (the call's first sound)
+    if (what) { try { g.trace.push('after-wait ' + what); } catch (e) {} try { if (g.afterGo) g.afterGo(); } catch (e) {} try { if (g.onWait) g.onWait(what); } catch (e) {} }
     return fn ? true : p;
   }
   GifOS.after = after;

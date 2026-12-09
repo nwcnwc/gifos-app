@@ -19,10 +19,12 @@
 // A page that also marks where the JOIN's scripts end (meet.html, cast.html) is cut in three instead: js/<name>.lobby.js
 // (the lobby's scripts), js/<name>.join.js (from there to the join's end mark: what joining a call and hearing it
 // needs) and js/<name>.after.js (the rest). A visit with a room loads the first two with the page; a bare visit loads
-// the lobby bundle with the page and the join bundle right after the lobby has started (as above). Every visit then
-// loads the after bundle without anything waiting for it: code that needs an after script before it has come asks
-// GifOS.after (js/core/host.js), which runs it at once or when the bundle has run. A failed after bundle is loaded
-// again (with backoff, then every AFTER_RETRY_MS) and is never a missing unit: it cannot hold or end a join.
+// the lobby bundle with the page and the join bundle right after the lobby has started (as above). The after bundle
+// loads without anything waiting for it: on a bare visit right after the join bundle; on a visit with a room once the
+// call's first sound has arrived (GifOS.bgq.sound: on a slow link the join's bytes and the first voice go first), or at
+// once when a person asks for something in it, or after BGQ_ALONE_MS with no sound (alone in the room). Code that needs
+// an after script before it has come asks GifOS.after (js/core/host.js). A failed after bundle is loaded again (with
+// backoff, then every AFTER_RETRY_MS) and is never a missing unit: it cannot hold or end a join.
 // Each file gets a source map. The files in the repo stay as they are (development and tests use them directly);
 // this runs on a staged copy only: at deploy (dist/) and when a release snapshot is cut (versions/<x.y.z>/).
 //
@@ -66,7 +68,7 @@ const MARK = "<!-- the lobby's scripts end here -->";
 // The join's end mark (optional, below MARK): the scripts above it are everything a call link needs to join and hear the
 // call; the ones below run when the after bundle arrives and never hold the join.
 const JOIN_MARK = "<!-- the join's scripts end here -->";
-const AFTER_BACKOFF = [400, 1200, 2400], AFTER_RETRY_MS = 10000;
+const AFTER_BACKOFF = [400, 1200, 2400], AFTER_RETRY_MS = 10000, ALONE_MS = 30000;   // ALONE_MS: timings.json BGQ_ALONE_MS when the page has no table
 
 // A file may be joined only if it declares nothing at its top level and is not a strict-mode file: inside the
 // bundle a top-level let/const/class/function would change scope and a 'use strict' prologue would stop being one.
@@ -183,7 +185,9 @@ function bundlePage(PAGE, NAME) {
     'function aft(n){var u=A+(n?"&lc=a"+n:"");add(u,function(ok){if(ok){if(g)g.afterIn=1;ad(1);return;}' +
     'if(g){var i=g.failed.indexOf(k(u));if(i>=0)g.failed.splice(i,1);if(g.trace)g.trace.push("after try "+(n+1)+" failed");}' +
     'setTimeout(function(){aft(n+1);},n<' + AFTER_BACKOFF.length + '?' + JSON.stringify(AFTER_BACKOFF) + '[n]:' + AFTER_RETRY_MS + ');});}' +
-    'document.addEventListener("DOMContentLoaded",function(){if(!r)add(B,function(){if(g&&g.pending===p)g.pending=null;done();});aft(0);});' +
+    'var go0;function go(){if(go0)return;go0=1;aft(0);}if(g)g.afterGo=go;' +
+    'document.addEventListener("DOMContentLoaded",function(){if(!r){add(B,function(){if(g&&g.pending===p)g.pending=null;done();});go();return;}' +
+    'var G=self.GifOS||{},Q=G.bgq;if(Q&&Q.sound)Q.sound().then(go);else go();setTimeout(go,(G.timings&&G.timings.BGQ_ALONE_MS)||' + ALONE_MS + ');});' +
     '}catch(e){}})();</script>'
     : head + 'var B=' + JSON.stringify(bundleUrl) + ';' + (one ? 'w(B);}catch(e){}})();</script>' : 'if(' + room + '){w(B);return;}w(' + JSON.stringify(lobbyUrl) + ');' +
     'var g=self.__gifosLoadGate,done;var p=new Promise(function(r){done=r;});if(g)g.pending=p;' +
