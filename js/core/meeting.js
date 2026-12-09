@@ -29325,7 +29325,7 @@
           status: () => myStatus, beat: () => broadcastStatus(),
           camOn: () => !myStatus.camOff && !!(localStream && localStream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)),
           look: () => (typeof __M.camLook === 'function' ? (0, /*()*/__M.camLook)() : null),
-          thumb: (lv) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv) : null),
+          thumb: (lv, pid) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv, pid) : null),
           pose: () => (typeof __M.camPose === 'function' ? (0, /*()*/__M.camPose)() : null),
           phone: () => !!IS_MOBILE,
           // THE ALARM. Ring: the Doorbell, pressed for every handle this camera holds for its tier (js/meet-bell.js).
