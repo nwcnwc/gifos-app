@@ -194,6 +194,7 @@
     if (!video) { video = doc.createElement('video'); video.autoplay = true; video.playsInline = true; video.muted = true; $('stagefeed').appendChild(video); }
     var cur = video.srcObject && video.srcObject.getVideoTracks()[0];
     if (v && cur !== v) { video.srcObject = new MediaStream([v]); video.play().catch(function () {}); }
+    if (!v && cur) { video.srcObject = null; }   // the home withdrew its picture (the idle lock): no frozen last frame stays
     var a = t.audio[0] || null;
     if (!audio) { audio = doc.createElement('audio'); audio.autoplay = true; doc.body.appendChild(audio); }
     var ca = audio.srcObject && audio.srcObject.getAudioTracks()[0];

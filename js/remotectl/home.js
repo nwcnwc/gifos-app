@@ -428,6 +428,7 @@
       GifOS.rcPair.resumeVerify(sess.skey, sx, m.dev, m.rsig, pid, R.myId()).then(function (ok) {
         var g = ok ? GifOS.rcPair.grants().filter(function (x) { return x.id === m.dev; })[0] : null;
         if (!g || !sess.live || sess.dev !== m.dev) { sendTo(pid, { t: 'no', why: 'proof' }); return; }
+        if (sess.locked || Date.now() - sess.lastIn > T().RC_IDLE_MS) { sess.locked = true; gateMedia(); sendTo(pid, { t: 'no', why: 'resume' }); return; }   // the lock landed while the proof was checked
         startSession(g, pid, m, sess.skey, false);
       });
       return;
