@@ -18762,7 +18762,22 @@
       return sv.l14Served().filter((h) => h !== ownChild);
     }
     yield 2115;
-    const occPid = (c) => { const s = meshSeat(); return s ? s.occGet(net.topo.ckey(c)) : null; };
+    const occPid = (c) => { const s = meshSeat(); return s ? s.occGet(net.topo.ckey(c)) : null; },
+    // ONE WAY UP. A branch's product goes up, and the room comes down to it, by one seat: its uplink while it is cut and
+    // that link stands, else the seat above its head cell. Only the seat that receives a branch's product leaves that branch
+    // out of what it sends back (mix-minus), so a branch that sent its product up both ways while both seats lived (a seat
+    // placed under an owner that is alive, its row head gone) heard itself back in the room for as long as both stood.
+      upVia = function upVia() {
+      const c = meshCoord(), sv = meshSeat(); if (!c || !sv || c.pc === 0) return null;
+      const up = net.topo.up(c.i !== 0 && iActAsHead() ? { pc: c.pc, r: c.r, i: 0 } : c), upPid = up ? occPid(up) : null;
+      const l = sv.l14Up, q = l ? peers.get(l) : null, lUp = !!(l && l !== upPid && q && q.connected);
+      // The room I play names the way: the seat whose copy of the room ('sdn') I hold, when it is one of the two. My product
+      // follows it in the same sweep, so the seat that mixes for me is always the seat that holds my sound.
+      const dn = mosIn.get('sdn'), src = dn && !dn.deadAt ? dn.via : null;
+      if (src && src === upPid) return upPid;
+      if (src && lUp && src === l) return l;
+      return lUp && sv.l14Cut ? l : upPid;
+    };
     // A hidden, playing <video> for a claimed stream — the drawImage source.
     // STAGE-MOS-EL
     function mosNeedsVideo(rk) {
@@ -20117,21 +20132,6 @@
     }
     // L50.4.2: a deep head's anchor for the room's sound from above ('sdn') is its up seat; "answers" is the seat's own
     // test (the anchor sits in its cell and answered within two beats).
-    // ONE WAY UP. A branch's product goes up, and the room comes down to it, by one seat: its uplink while it is cut and
-    // that link stands, else the seat above its head cell. Only the seat that receives a branch's product leaves that branch
-    // out of what it sends back (mix-minus), so a branch that sent its product up both ways while both seats lived (a seat
-    // placed under an owner that is alive, its row head gone) heard itself back in the room for as long as both stood.
-    function upVia() {
-      const c = meshCoord(), sv = meshSeat(); if (!c || !sv || c.pc === 0) return null;
-      const up = net.topo.up(c.i !== 0 && iActAsHead() ? { pc: c.pc, r: c.r, i: 0 } : c), upPid = up ? occPid(up) : null;
-      const l = sv.l14Up, q = l ? peers.get(l) : null, lUp = !!(l && l !== upPid && q && q.connected);
-      // The room I play names the way: the seat whose copy of the room ('sdn') I hold, when it is one of the two. My product
-      // follows it in the same sweep, so the seat that mixes for me is always the seat that holds my sound.
-      const dn = mosIn.get('sdn'), src = dn && !dn.deadAt ? dn.via : null;
-      if (src && src === upPid) return upPid;
-      if (src && lUp && src === l) return l;
-      return lUp && sv.l14Cut ? l : upPid;
-    }
     function sdnAnchorPid() { const c = meshCoord(); const src = c ? net.topo.up(c) : null; return src ? occPid(src) : null; }
     function anchorAnswers() { const sv = meshSeat(); return !!(sv && sv.anchorAnswers); }
     function claimRedun(rk, arr) {
