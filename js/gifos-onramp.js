@@ -138,6 +138,7 @@
   }
 
   async function createOrder(input) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // no top-up order over Remote Control
     const body = buildOrder(input);
     const token = await bearer();
     const r = await fetch(ORDER_URL, {
@@ -184,6 +185,7 @@
   // does createOrder run. Only methods this device has are offered. The
   // payment link renders here; the bearer token does not.
   function showTopUp(opts) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) return Promise.reject(new Error('Payments are not available over Remote Control. Do this at your computer.'));
     const o = opts || {};
     const doc = root.document;
     if (!doc || !doc.body) return Promise.reject(new Error('no display for the top-up sheet'));

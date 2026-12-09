@@ -631,6 +631,7 @@
   // useFile and a plan moved from another device share this path.
   // Returns the plan's state with took: {plan (its id, or null), passes (mergeWallet's answer, or null)}; it is logged.
   async function installCreds(c, w, via, more) {   // via: how it came (checkout|restore|move|file|rekey, RECEIPTS); more: kept wallets (WALLET)
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');   // THE LOWEST PLAN LAYER: no credential or pass is taken in over Remote Control
     const took = { plan: null, passes: null };
     const told = (st) => { try { console.info('[meet-subs] credentials taken: ' + JSON.stringify(took)); } catch (e) {} return Object.assign({}, st || {}, { took }); };
     const ws = [w].concat(Array.isArray(more) ? more.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean);
@@ -696,6 +697,7 @@
   }
   // The file also carries the kept wallets (passes-kept.json, read by this page only; older pages skip it).
   async function useFile(bytes) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');
     const arc = await GifOS.gif.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
     const got = arc ? fileCreds(arc.files) : { c: null, w: null, more: null, paper: false };
     if (got.paper) throw new Error(tx('paperNoKey', 'This file shows a plan but does not hold its key, so it cannot be used here. Copy your plan from a device that has it.'));

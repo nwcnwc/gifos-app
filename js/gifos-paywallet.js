@@ -193,6 +193,7 @@
   let providerNow = null, connectP = null;
   function warm() { try { provider().catch(() => {}); } catch (e) {} }
   function connectNow() {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) return;   // no wallet connects over Remote Control
     // The same wallet provider() answers with: a test provider wins.
     const now = root.__gifosTestProvider ? { p: root.__gifosTestProvider, kind: 'test' } : providerNow;
     if (!now || connectP) return;
