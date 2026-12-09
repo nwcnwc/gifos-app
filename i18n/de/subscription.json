@@ -70,7 +70,7 @@
   "subscription.pmMeetings": "Meetings, die diesen Tarif nutzen",
   "subscription.pmMeetingsNone": "Dieser Tarif ist gerade in keinem Meeting",
   "subscription.pmMoveHow": "Starten Sie das Meeting auf diesem Gerät oder treten Sie ihm bei; Sie werden gefragt, welches Meeting seinen Platz abgibt.",
-  "subscription.pmFileGet": "Abo-Datei herunterladen",
+  "subscription.pmFileGet": "Tarifbeleg herunterladen",
   "subscription.pmFileUse": "Eine Abo-Datei verwenden",
   "subscription.pmMove": "Meinen Tarif auf ein anderes Gerät kopieren",
   "subscription.pmMoveGo": "Meinen Tarif auf ein anderes Gerät kopieren",
@@ -111,7 +111,7 @@
   "subscription.pmElsewhere": "ein Meeting, in dem dieser Browser nicht war",
   "subscription.pmWorking": "Wird ausgeführt…",
   "subscription.pmFailed": "Das hat nicht geklappt. Beginnen Sie erneut.",
-  "subscription.pmSaved": "Gespeichert. Bewahren Sie die Datei privat auf: Wer sie hat, kann Ihren Tarif verwenden.",
+  "subscription.pmSaved": "Gespeichert. Dieser Beleg zeigt Ihren Tarif. Er enthält nicht den Schlüssel des Tarifs, daher kann niemand damit einer Besprechung beitreten.",
   "subscription.pmSignedOut": "Ihr Tarif ist auf Ihren anderen Geräten gestoppt. Dieses Gerät hat ihn noch.",
   "subscription.pmReceipt": "Beleg",
   "subscription.receipt.openPlans": "GifOS Tarife",
@@ -264,5 +264,12 @@
   "subscription.heldAddon": "Ihres",
   "subscription.addonUntil": "Ihres bis {until}",
   "subscription.heldAddonLine": "Zusatz {name}: Ihres bis {until}.",
-  "subscription.heldAddonLineNever": "Zusatz {name}: Ihres."
+  "subscription.heldAddonLineNever": "Zusatz {name}: Ihres.",
+  "subscription.pmGive": "Diesen Tarif weitergeben",
+  "subscription.pmGiveTitle": "Diesen Tarif weitergeben?",
+  "subscription.pmGiveWarn": "Dadurch entsteht eine Datei mit dem Schlüssel Ihres Tarifs. Wer diese Datei hat, kann diesen Tarif nutzen. Senden Sie sie nur an die Person, der Sie ihn geben.",
+  "subscription.pmGiveYes": "Datei erstellen",
+  "subscription.pmGiven": "Gespeichert. Wer diese Datei hat, kann diesen Tarif nutzen. Senden Sie sie nur an die Person, der Sie ihn geben.",
+  "subscription.pmKeyNote": "Diese Datei enthält den Schlüssel dieses Tarifs. Wer eine Kopie davon hat, kann Ihren Tarif nutzen.",
+  "subscription.pmKeyStop": "Meinen Tarif auf anderen Kopien stoppen"
 }

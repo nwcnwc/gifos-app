@@ -70,7 +70,7 @@
   "subscription.pmMeetings": "Встречи, которые используют этот тариф",
   "subscription.pmMeetingsNone": "Сейчас этот тариф не используется ни в одной встрече",
   "subscription.pmMoveHow": "Начните встречу на этом устройстве или присоединитесь к ней; вас спросят, какая встреча уступит место.",
-  "subscription.pmFileGet": "Скачать файл подписки",
+  "subscription.pmFileGet": "Скачать чек тарифа",
   "subscription.pmFileUse": "Использовать файл подписки",
   "subscription.pmMove": "Скопировать мой тариф на другое устройство",
   "subscription.pmMoveGo": "Скопировать мой тариф на другое устройство",
@@ -111,7 +111,7 @@
   "subscription.pmElsewhere": "встреча, в которой этот браузер не был",
   "subscription.pmWorking": "Выполняется…",
   "subscription.pmFailed": "Не получилось. Начните сначала.",
-  "subscription.pmSaved": "Сохранено. Храните файл в тайне: любой, у кого он есть, может пользоваться вашим тарифом.",
+  "subscription.pmSaved": "Сохранено. Этот чек показывает ваш тариф. В нём нет ключа тарифа, поэтому никто не сможет с ним войти во встречу.",
   "subscription.pmSignedOut": "Ваш тариф остановлен на других устройствах. На этом устройстве он остаётся.",
   "subscription.pmReceipt": "Чек",
   "subscription.receipt.openPlans": "Тарифы GifOS",
@@ -264,5 +264,12 @@
   "subscription.heldAddon": "Ваше",
   "subscription.addonUntil": "Ваше до {until}",
   "subscription.heldAddonLine": "Дополнение «{name}»: ваше до {until}.",
-  "subscription.heldAddonLineNever": "Дополнение «{name}»: ваше."
+  "subscription.heldAddonLineNever": "Дополнение «{name}»: ваше.",
+  "subscription.pmGive": "Передать этот тариф",
+  "subscription.pmGiveTitle": "Передать этот тариф?",
+  "subscription.pmGiveWarn": "Будет создан файл с ключом вашего тарифа. Любой, у кого есть этот файл, может пользоваться этим тарифом. Отправьте его только тому, кому вы его передаёте.",
+  "subscription.pmGiveYes": "Создать файл",
+  "subscription.pmGiven": "Сохранено. Любой, у кого есть этот файл, может пользоваться этим тарифом. Отправьте его только тому, кому вы его передаёте.",
+  "subscription.pmKeyNote": "В этом файле ключ этого тарифа. Любой, у кого есть его копия, может пользоваться вашим тарифом.",
+  "subscription.pmKeyStop": "Остановить мой тариф на других копиях"
 }
