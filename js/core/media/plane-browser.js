@@ -8186,9 +8186,8 @@
     // never starts it. Counted from being in, never from the page's start: on a slow or far network (a VPN exit on another
     // continent) the way in is still fetching what it needs at that time (credentials, the keys that check a video vouch),
     // and 13 MB on the same connection held the picture back by tens of seconds.
-    let wspInSince = 0;
-    const seedTick = () => {
-      let st = ''; try { st = ((0, /*()*/__C.joinState)() || {}).state || ''; } catch (e) {}
+    setTimeout((() => { let wspInSince = 0; const seedTick = () => {
+      let st = ''; try { st = (__C.model.me.joinState() || {}).state || ''; } catch (e) {}
       if (st !== 'in' && st !== 'watching') { wspInSince = 0; setTimeout(seedTick, GifOS.timings.WSP_SEED_MS); return; }
       if (!wspInSince || Date.now() - wspInSince < GifOS.timings.WSP_SEED_MS) { if (!wspInSince) wspInSince = Date.now(); setTimeout(seedTick, wspInSince + GifOS.timings.WSP_SEED_MS - Date.now()); return; }
       const run = () => {
@@ -8201,8 +8200,7 @@
       };
       if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 8000 });
       else run();
-    };
-    setTimeout(seedTick, GifOS.timings.WSP_SEED_MS);
+    }; return seedTick; })(), GifOS.timings.WSP_SEED_MS);   // one statement (the plane's step numbers have no slack)
     const WSP_RESCAN_MAX = GifOS.timings.WSP_RESCAN_MAX; // a missing app is not a reason to scan the folder for the whole meeting
     function armWhisperRescan() { // opening Settings arms another bounded look; the install button has its own promise
       if (whisperRescan) return;
