@@ -858,10 +858,10 @@
   }
 
   // ---- TRANSCRIPT DOWNLOAD: the meeting's Download button and the embed's are this one path (Nathan 2026-11-26) ----
-  // The plain .txt as the media plane writes it; with this device's screenshots (model.media.shots(), taken by the media
+  // The plain .txt as the core writes it (model.chat.transcriptFile()); with this device's screenshots (model.media.shots(), taken by the media
   // plane's sampler js/core/media/shots.js) it is the .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
   // With encrypted saving on, either one is saved as a sealed .gifosseal file.
-  // f is the media plane's transcriptFile() result; who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
+  // f is the core's transcript file (model.chat.transcriptFile()); who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
   function trDownload(C, f, who) {
     var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
     try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}

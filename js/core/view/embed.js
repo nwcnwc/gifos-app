@@ -1255,7 +1255,7 @@
     $('emb-name-x').onclick = function () { showNameCard(false); };
     $('emb-tr').onclick = function () { setPanel(panel === 'tr' ? null : 'tr'); };
     $('emb-tr-close').onclick = function () { setPanel(null, true); };
-    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, M.transcriptFile(), shotWho); } catch (e) {} };
+    $('emb-tr-dl').onclick = function () { try { K.trDownload(C, C.model.chat.transcriptFile(), shotWho); } catch (e) {} };
     $('emb-tr-shots').checked = shotsOn();
     $('emb-tr-shots').onchange = function () { C.act.shots(this.checked); trSig = ''; renderTrPanel(); };
     K.shotsTap(C, shotWords);   // a tap on a screenshot opens it full size

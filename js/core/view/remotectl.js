@@ -12,6 +12,8 @@
  *                        mic and camera)
  *   model.rc.buffered()  the channel's unsent bytes (the input wire merges moves while it is busy)
  *   act.rcSend(id, m) / act.rcListen   frames {k:'rc'} to one seat, on its authenticated channel
+ *   act.rcSurface()      this core runs Remote Control: every sender carries nothing but to the proven seat (act.rcProven),
+ *                        and the session room's received sound never plays here (the ends play what they choose)
  *   act.voiceIn / act.cameraIn / act.shareIn   this end's own voice, camera and screen, carried as the seat's
  * Nothing here decides a rule of the meeting.
  */
@@ -39,7 +41,7 @@
       buffered: function (id) { return C.model.rc.buffered(id); },
       send: function (id, m) { return C.act.rcSend(id, m); },
       listen: function (fn) { C.act.rcListen(fn); },
-      proven: function (pid) { C.act.rcProven(pid); },
+      proven: function (pid) { return C.act.rcProven(pid); },   // false: that seat's channel changed since its proof
       voiceIn: function (t) { return C.act.voiceIn(t); },
       cameraIn: function (t, blur) { return C.act.cameraIn(t, blur); },
       shareIn: function (s) { return C.act.shareIn(s); },
@@ -47,7 +49,8 @@
     };
     return {
       names: H.finish(),
-      setup: function () { if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
+      // this core runs the Remote Control surface: its media rule (only the proven seat gets anything) holds from now on
+      setup: function () { C.act.rcSurface(); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
     };
   }
 
