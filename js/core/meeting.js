@@ -14671,7 +14671,7 @@
           if (code !== 4007) return;
           bannedOut = true;
           (0, /*()*/__M.quietAtDoor)();
-          try { releaseAllCapture(true); (0, /*()*/__V.paintControls)(); } catch (e) {}   // voted off: the camera and microphone close with the meeting
+          try { releaseAllCapture(true); } catch (e) {}   // voted off: the camera and microphone close with the meeting
           for (const pid of Array.from(peers.keys())) dropPeer(pid); if (typeof clearRosterTiles === 'function') clearRosterTiles();
           try { meshNode && meshNode.stop(); } catch (e) {}
           setStatus('⛔ The people on this meeting voted you off.');
@@ -24744,7 +24744,7 @@
       try { stopLocalCapture(); } catch (e) {}
       const mn = meshNode; meshNode = null; meshBootGen++;
       try { if (mn) mn.leave(false); } catch (e) {}
-      try { releaseAllCapture(true); (0, /*()*/__V.paintControls)(); } catch (e) {}
+      try { releaseAllCapture(true); } catch (e) {}
       for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
       try { if (typeof clearRosterTiles === 'function') clearRosterTiles(); } catch (e) {}
       // Only the full screen is up: a dialog a tap opened before the refusal (Your video is still blurred) goes.
@@ -24928,6 +24928,8 @@
       capTracks.clear();
       capReleased = Array.from(released);
       myStatus.camOff = true; myStatus.muted = true;
+      // The buttons follow at once: a leaver who is alone gets no later repaint (no peer drops, no status comes in).
+      try { (0, /*()*/__V.paintControls)(); } catch (e) {}
     }
     function releaseAudioContext() {
       try {
