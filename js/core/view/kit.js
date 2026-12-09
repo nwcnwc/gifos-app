@@ -940,7 +940,7 @@
       var V = GifOS.careView, line = null;
       try { line = C.model.care.line(); } catch (e) { line = null; }
       if (!line || !V || typeof V.camera !== 'function') return;
-      try { V.camera(line, function (what) { return C.act.careCamera(what); }); } catch (e) {}
+      try { V.camera(line, function (what, min) { return C.act.careCamera(what, min); }); } catch (e) {}   // min: the pause pick ('pause')
     });
     C.onChanged('alarm', function () {
       var V = GifOS.alarmView, al = null;
