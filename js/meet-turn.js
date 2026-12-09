@@ -1460,6 +1460,7 @@
     // (until then my frames to it are a bridge's). The first word rides the kept channel, but it can be lost in the moment my relay
     // socket moves door; it goes out WALK_SAY more times, RESEND_MS apart (a word to a link the far end already closed is ignored).
     const WALK_SAY = 3; let walkWord = null;
+    const inViewSince = new Map();   // pid -> when it (last) came into my seat's view of my door (samedoor, below)
     function walkSay(now) {
       if (!walkWord) return;
       if (walkWord.n >= WALK_SAY) { walkWord = null; return; }
@@ -1824,12 +1825,16 @@
     function step() {
       const now = io.now(), s0 = io.seat(), s1 = !!(s0 && s0.greeter);
       walkSay(now);
+      { const v = new Set(s0 ? s0.view : []); for (const k of Array.from(inViewSince.keys())) if (!v.has(k)) inViewSince.delete(k); for (const k of v) if (!inViewSince.has(k)) inViewSince.set(k, now); }   // since when each seat of my door is in my view
       for (const L of Array.from(links.values())) {
         // SUB.10.4 / SUB.4.1 BOTH SIDES RETIRE A WALKED LINK: a link joins two doors, so one whose far end now sits in MY door (its
         // subroom walked in) is no pipe and no standby any more, whatever word reached me ('x' b 3 rides the walker's channel and can
         // be lost while its relay socket moves door). It ends at my side too, its pc left to the mesh. Kept, it held the pair's one
         // link slot: the next pipe that person asked for after a later tear was never answered (dialfail every 33 s, deaf for good).
-        if (s0 && L.far && s0.view.indexOf(L.far) >= 0) { close(L, 'samedoor', true); continue; }
+        // ...but only a far end that came INTO my door after this link was born: a cut leaves the far end in my view for a while (its cell
+        // drains on the mesh's own clock), and the pipe it asks from its new subroom meanwhile is the only sound we have (closed at
+        // once, a torn 1-on-1 heard nothing for the whole cut).
+        if (s0 && L.far && (inViewSince.get(L.far) || 0) > L.bornAt) { close(L, 'samedoor', true); continue; }
         // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
         // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
