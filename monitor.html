@@ -267,6 +267,11 @@
   .tile .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .acts { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: var(--s-2) var(--s-3) var(--s-3); }
   .tile .acts button { flex: 1 1 auto; font-size: 13px; padding: var(--s-1) 8px; }
+  #pwasks { display: grid; gap: var(--s-3); margin-bottom: var(--s-3); max-width: 640px; }
+  .pwask { background: var(--card); border-radius: var(--r-lg); padding: var(--s-3); display: grid; gap: var(--s-2); border-left: 4px solid #e0a000; }
+  .pwask form { display: flex; gap: var(--s-2); }
+  .pwask input { flex: 1; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--chip); border-radius: var(--r-sm); min-height: 44px; padding: 0 12px; }
+  .pwask .err { color: var(--danger); }
   #add-form { display: flex; gap: var(--s-2); margin-top: var(--s-3); max-width: 640px; }
   #add-link { flex: 1; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--chip); border-radius: var(--r-sm); min-height: 44px; padding: 0 12px; }
   #note { color: var(--danger); margin-top: var(--s-2); }
@@ -291,12 +296,14 @@
   <div class="top"><h1>Monitor</h1><span id="sum" class="quiet" aria-live="polite"></span><a href="./" id="home-link">Home Screen</a></div>
   <button type="button" id="notify-on" hidden>Show alerts as notifications</button>
   <ul id="alerts" aria-live="assertive"></ul>
+  <div id="pwasks"></div>
   <div id="wall"></div>
   <form id="add-form"><input id="add-link" type="text" placeholder="Paste a room link to add it" aria-label="Room link"><button type="submit" class="go">Add room</button></form>
   <p id="note" hidden></p>
   <h2>Ringing</h2>
   <div id="rooms-bell" class="bell"></div>
   <p class="quiet" style="margin-top:16px">Each room is an ordinary meeting and this screen is an ordinary seat in it. Cameras decide movement, falls and inactivity on their own devices: nothing is sent to a server to decide. Small pictures until you open a camera; full video only then, or while an alarm is up.</p>
+  <p class="quiet">How many rooms one screen can watch: each room uses about 3% of one processor core on this device, so 100 rooms need about 3 cores: one strong desktop computer, or split the rooms over two screens. A phone or tablet suits a few rooms. If no Monitor is open, nobody is rung when a camera goes offline: keep one open.</p>
 </main>
 <div id="full-bar" hidden><b id="full-name"></b><button type="button" id="full-close">Close</button></div>
 <div id="frames" aria-hidden="true"></div>

@@ -343,7 +343,7 @@
         if (!href && paypal) out.push({ id: 'paypalFind', place: 'note', label: '', value: tr('charge.receiptView.paypalFind', 'Find it in your PayPal activity'), href: PAYPAL_ACTIVITY });
       }
     });
-    if (c && typeof c.subId === 'string' && c.subId && typeof c.seed === 'string' && c.seed) {
+    if (c && typeof c.subId === 'string' && c.subId && ((typeof c.seed === 'string' && c.seed) || ledgerSeed(c.subId))) {
       out.push({ id: 'held', label: tr('charge.receiptView.meeting', 'Meeting'), value: tr('charge.receiptView.heldAsk', 'Which meeting is it in?'), action: 'ask' });
     }
     if (c && typeof c.subId === 'string' && c.subId) {
@@ -421,11 +421,16 @@
       host.appendChild(p);
     }
   }
-  function foot(host, tr) {
+  // files: the receipt's files. A paper (no key inside) says so; a receipt written before papers holds the key.
+  function foot(host, tr, files) {
     if (!host || !host.ownerDocument) return;
     const say = trOf(typeof tr === 'function' ? { tr } : null);
     const doc = host.ownerDocument;
-    const note = el(doc, 'p', 'note', say('charge.receiptView.subNote', 'GifOS Meet and the Plans page find this subscription here in Purchases. Anyone with this file can use your subscription and passes: keep it private.'));
+    const c = json(files, 'subscription.json'), w = json(files, 'passes.json');
+    const keyed = !files || (c && typeof c.seed === 'string') || (w && typeof w.seed === 'string');
+    const note = el(doc, 'p', 'note', keyed
+      ? say('charge.receiptView.subNote', 'GifOS Meet and the Plans page find this subscription here in Purchases. Anyone with this file can use your subscription and passes: keep it private.')
+      : say('charge.receiptView.paperNote', 'This receipt shows what was bought. It does not hold the plan\u2019s key, so it cannot be used to join a meeting. The plan stays on the device that has it.'));
     host.appendChild(note);
     const links = el(doc, 'p', 'note');
     const a1 = el(doc, 'a', '', say('charge.receiptView.openMeet', 'Open GifOS Meet'));
@@ -444,15 +449,26 @@
       return m && typeof m === 'object' ? m : {};
     } catch (e) { return {}; }
   }
-  // Signed with the credential seed in the file, not whatever key the
-  // browser happens to hold. The body matches meet-subs signed('held').
+  // The key this browser holds for a plan (meet-subs' ledger: its newest key not superseded), for a paper, which names
+  // the plan but never carries its key. The key is used here and never written anywhere.
+  function ledgerSeed(subId) {
+    try {
+      const l = JSON.parse((root.localStorage && root.localStorage.getItem('gifos-sub-ledger')) || 'null');
+      const r = l && l.v === 1 && l.subs && l.subs[subId];
+      const ks = (r && Array.isArray(r.keys) ? r.keys : []).filter((k) => k && typeof k.seed === 'string' && !k.superseded);
+      return ks.length ? ks[ks.length - 1].seed : null;
+    } catch (e) { return null; }
+  }
+  // Signed with the credential seed in the file (a receipt from before papers), else the key this browser holds for
+  // that plan. The body matches meet-subs signed('held').
   async function askHeld(files, tr) {
     const say = trOf(typeof tr === 'function' ? { tr } : null);
     const fail = say('charge.receiptView.heldFail', 'Could not check which meeting it is in.');
     const c = json(files, 'subscription.json');
-    if (!c || typeof c.seed !== 'string' || typeof c.subId !== 'string' || !GifOS.ed || !GifOS.ed.keysFromSeed || !GifOS.sub || !GifOS.sub.askMessage) return { text: fail };
+    const seed = c && typeof c.subId === 'string' ? (typeof c.seed === 'string' && c.seed ? c.seed : ledgerSeed(c.subId)) : null;
+    if (!seed || !GifOS.ed || !GifOS.ed.keysFromSeed || !GifOS.sub || !GifOS.sub.askMessage) return { text: fail };
     try {
-      const k = await GifOS.ed.keysFromSeed(fromB64(c.seed));
+      const k = await GifOS.ed.keysFromSeed(fromB64(seed));
       const at = Math.floor(Date.now() / 1000);
       const sig = b64(await GifOS.ed.sign(k.priv, new TextEncoder().encode(GifOS.sub.askMessage('held', c.subId, at))));
       const body = { subId: c.subId, buyerKey: b64(k.pubRaw), at, sig };

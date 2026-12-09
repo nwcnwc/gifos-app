@@ -26,7 +26,7 @@
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <!-- THE APP RUNTIME. This page runs apps: an app on its own (#id=), an app room (a link with a code)
-     and an app-first meeting (#app=.. with its room), whose meeting view is voices and the Stage, no Rows (js/core/view/audio.js). Every
+     and an app-first meeting (#app=.. with its room), whose meeting view is voices and the Stage, no Rows (js/core/view/audio.js), and a watching seat (#watch=1). Every
      other room address is a meeting and opens on the meeting page of THIS build, before anything loads: a room or a
      bare address (the lobby) on meet.html, with the same address after the page name. A broadcast is never addressed
      here: its page is the broadcast page (/cast, cast.html), and a link names no view.
@@ -38,7 +38,7 @@
   if(location.protocol==='about:')return;
   var h=location.hash||'',q=new URLSearchParams(h.replace(/^#/,''));
   var L=window.GifOSLink?window.GifOSLink.read(location.pathname,'',h):null;
-  if(q.get('id')||(L&&L.code)||q.get('app'))return;
+  if(q.get('id')||(L&&L.code)||q.get('app')||q.get('watch')==='1')return;
   var page='meet',path=location.pathname,app=!!window.GifosNative,ours=!app&&/(^|\.)gifos\.app$/.test(location.hostname);
   // the gifos.app root on the default channel: the loader below moves the visitor into the live release in one step
   if(ours&&path.indexOf('/versions/')===-1){var edge=null,ask=null;try{edge=localStorage.getItem('gifos_channel');ask=sessionStorage.getItem('gifos_ask_edge');}catch(e){}if(edge!=='edge'&&!ask)return;}
@@ -780,6 +780,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
        wires their buttons at load). This page has none of them: inert, hidden, never focusable. -->
   <div id="media-stubs" hidden inert aria-hidden="true"><div id="barrec"></div><button id="bartoggle" type="button"></button><div id="ccall"></div><button id="ccbtn" type="button"></button><div id="ccwhisper-prog"></div><input id="chat-in" type="text"><button id="chatbtn" type="button"></button><input id="chatfind" type="text"><div id="chatlog"></div><div id="keys-list"></div><div id="mixlab-stadium"></div><div id="paneltitle"></div><button id="reactbtn" type="button"></button><div id="reacttray"></div><div id="rec-warn"></div><button id="sharebtn" type="button"></button><button id="spkbtn" type="button"></button><button id="trbtn" type="button"></button><button id="trtab" type="button"></button><div id="trwrap"></div></div>
   <script src="js/meet-myroom.js" defer></script>
+  <script src="js/meet-bell.js" defer></script>
   <script src="js/calendar-bridge.js" defer></script>
   <script src="js/calendar-remind.js" defer></script>
   <script src="js/gifos-sign.js" defer></script>
@@ -791,6 +792,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
   <script src="js/gifos-onramp.js" defer></script>
   <script src="js/gifos-store-skus.js" defer></script>
   <script src="js/gifos-store-rail.js" defer></script>
+  <script src="js/gifos-app-perm.js" defer></script>
   <script src="js/gifos-pay-broker.js" defer></script>
   <script src="js/gifos-assets.js" defer></script>
   <script src="js/gifos-avatar.js" defer></script>

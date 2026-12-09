@@ -12,7 +12,8 @@
  * createAnalyser (getByteTimeDomainData, getFloatTimeDomainData), createScriptProcessor (onaudioprocess),
  * createMediaStreamSource (a remote werift track: its Opus decoded; a track this port made: its samples),
  * createMediaStreamDestination (.stream: a werift MediaStream whose track carries the mix as Opus RTP), createBuffer,
- * createBufferSource (start/stop/onended, linear resampling) and decodeAudioData (PCM WAV, 16-bit or float).
+ * createBufferSource (start/stop/onended, linear resampling), createOscillator (sine, start/stop) and decodeAudioData
+ * (PCM WAV, 16-bit or float).
  * Everything else a page might ask (panners, worklets, element sources) is absent: a use is a TypeError. Inert here,
  * by design: AudioParam automation (a ramp lands at once), playbackRate and loop (read, never applied), and the analyser's
  * frequency reads (silence): the core and the agent never use them on this host.
@@ -23,6 +24,10 @@
  *
  * THE CODEC comes from the host (opts.Opus: an opusscript-shaped constructor (rate, channels, application) with
  * encode(Buffer int16, frames) and decode(Buffer)): wasm by default, so the participant's sandbox loads no native code.
+ * DTX: while a voice this port sends is digital silence (a quiet mic, a voice between lines), it encodes and sends one
+ * packet per AUDIO_DTX_MS instead of one per quantum, as Opus DTX does in a browser; the first packet after a silent
+ * stretch carries the RTP marker (RFC 7587). A received packet of a silent stretch (after a DTX gap, unmarked, or
+ * TOC-only) is digital zero to every listener: codec comfort output is never folded into a mix (decodedTap).
  *
  * Usage: const wa = require('./ports/webaudio.js').port({ Opus, werift, timings: GifOS.timings }); then wa.AudioContext.
  * Layer: Media plane.
@@ -39,6 +44,9 @@
     const QUANTUM_MS = opts.timings && +opts.timings.AUDIO_QUANTUM_MS;
     if (!(QUANTUM_MS > 0)) throw new Error('webaudio port: opts.timings.AUDIO_QUANTUM_MS is required');
     const FRAME = Math.round(RTP_RATE * QUANTUM_MS / 1000);
+    const DTX_MS = opts.timings && +opts.timings.AUDIO_DTX_MS;
+    if (!(DTX_MS >= QUANTUM_MS)) throw new Error('webaudio port: opts.timings.AUDIO_DTX_MS is required');
+    const DTX_EVERY = Math.max(1, Math.round(DTX_MS / QUANTUM_MS));   // in silence, one packet per this many quanta
     const made = new WeakMap();   // a track this port made -> its tap (the samples it carries, for a local source)
 
     // linear resampling of a mono Float32Array
@@ -152,6 +160,19 @@
         return new Float32Array(n);   // a processor's output is silence here (no one plays it)
       }
     }
+    // A tone source (sine). The core's quiet bot mic is one, behind a zero gain: a sender that holds a track from the
+    // first moment, so a spoken line is a track swap on that sender and never a new media line.
+    class OscillatorNode extends AudioNode {
+      constructor(ctx) { super(ctx); this.numberOfInputs = 0; this.type = 'sine'; this.frequency = new AudioParam(440); this.detune = new AudioParam(0); this.onended = null; this._on = false; this._ph = 0; }
+      start() { this._on = true; }
+      stop() { this._on = false; }
+      _render(q, n) {
+        const out = new Float32Array(n); if (!this._on) return out;
+        const w = 2 * Math.PI * (+this.frequency.value) / this.context.sampleRate;
+        for (let k = 0; k < n; k++) { out[k] = Math.sin(this._ph); this._ph += w; }
+        this._ph %= 2 * Math.PI; return out;
+      }
+    }
     class AudioBuffer {
       constructor(o) { this.numberOfChannels = o.numberOfChannels || 1; this.length = o.length | 0; this.sampleRate = o.sampleRate; this._ch = []; for (let c = 0; c < this.numberOfChannels; c++) this._ch.push(o.data && o.data[c] ? o.data[c] : new Float32Array(this.length)); }
       get duration() { return this.length / this.sampleRate; }
@@ -177,19 +198,30 @@
     }
     // ONE DECODER PER REMOTE TRACK: every source reading a track (the meter, the agent's ears, a mix) shares one Opus
     // decoder and one RTP subscription; the first listener opens them, the last one gone frees them.
+    // A DTX GAP IS SILENCE. A sender in a silent stretch sends one packet per AUDIO_DTX_MS (this port: an encoded
+    // silent frame; a browser: a TOC-only DTX packet, then a comfort-noise update every 400 ms). Such a packet comes
+    // after a timestamp gap with the next sequence number and no marker (the first packet of a talkspurt carries the
+    // marker, RFC 7587), or is TOC-only (2 bytes or less: no frame, RFC 6716 3.2). Its decode is comfort or concealment
+    // made up by the codec (dither, leftover state), not the sender's sound: every listener (a duty mix, an ear, a
+    // meter) gets digital zero for it, so a mix of quiet seats stays digital zero and its own voice goes DTX. It is
+    // still decoded (the decoder's state and the packet's length). No level enters it: a whisper is sound.
     const decoded = new WeakMap();   // a remote track -> its tap
     let decoders = 0;
     function decodedTap(t) {
       let tap = decoded.get(t);
       if (tap) return tap;
       const listeners = new Map();   // listener -> the context it reads for (a decode error is that context's)
-      let dec = null, sub = null, said = false;
+      let dec = null, sub = null, said = false, last = null;   // last: the previous packet's ssrc, seq, ts and length
       const open = () => {
-        dec = new Opus(RTP_RATE, 1); decoders++;
+        dec = new Opus(RTP_RATE, 1); decoders++; last = null;
         sub = t.onReceiveRtp.subscribe((rtp, ext, info) => {
           if (info && info.type && info.type !== 'media') return;
           if (!rtp || !rtp.payload || !rtp.payload.length) return;
           let x; try { x = fromI16(dec.decode(rtp.payload)); } catch (e) { if (!said) { said = true; const err = new Error('webaudio: an Opus packet did not decode (' + String(e && e.message || e) + ')'); for (const c of new Set(listeners.values())) c._fail(err); } return; }
+          const h = rtp.header || {};
+          const gap = !!last && h.ssrc === last.ssrc && ((h.sequenceNumber - last.seq) & 0xffff) === 1 && ((h.timestamp - last.ts) >>> 0) > last.n && ((h.timestamp - last.ts) >>> 0) < 0x80000000;
+          last = { ssrc: h.ssrc, seq: h.sequenceNumber, ts: h.timestamp, n: x.length };
+          if (rtp.payload.length <= 2 || (gap && !h.marker)) x = new Float32Array(x.length);
           for (const f of listeners.keys()) { try { f(x); } catch (e) {} }
         });
       };
@@ -225,7 +257,7 @@
         this.stream = new W.MediaStream([track]);
         this._enc = new Opus(RTP_RATE, 1, Opus.Application ? Opus.Application.VOIP : 2048);
         this._seq = Math.floor(Math.random() * 65535); this._ts = Math.floor(Math.random() * 0xffffffff); this._ssrc = 1 + Math.floor(Math.random() * 0x7ffffffe);
-        this._pend = new Fifo(); this._sink = true; this._said = false;
+        this._pend = new Fifo(); this._sink = true; this._said = false; this._quiet = 0;   // _quiet: silent frames in a row
         ctx._codecs.add(this);
       }
       _free() { try { if (this._enc && this._enc.delete) this._enc.delete(); } catch (e) {} this._enc = null; }
@@ -235,9 +267,15 @@
         if (this._track.stopped || !this._enc) return x;   // a stopped voice encodes nothing
         this._pend.push(y);
         while (this._pend.len >= FRAME) {
-          const pcm = this._pend.take(FRAME);
-          let payload; try { payload = this._enc.encode(toI16(pcm), FRAME); } catch (e) { if (!this._said) { this._said = true; this.context._fail(e); } continue; }
-          const pkt = new W.RtpPacket(new W.RtpHeader({ payloadType: 111, sequenceNumber: this._seq, timestamp: this._ts >>> 0, marker: false, ssrc: this._ssrc }), Buffer.from(payload));
+          const pcm = this._pend.take(FRAME), i16 = toI16(pcm);
+          // DTX: a silent frame is sent when it starts a silent stretch and then once per DTX_EVERY frames; the others are
+          // skipped (the RTP clock still advances). Sound after skipped frames is marked as the start of a talkspurt.
+          let silent = true; for (let k = 0; k < i16.length; k += 2) if (i16[k] | i16[k + 1]) { silent = false; break; }
+          const gap = this._quiet > 1;
+          this._quiet = silent ? this._quiet + 1 : 0;
+          if (silent && this._quiet > 1 && (this._quiet - 1) % DTX_EVERY) { this._ts = (this._ts + FRAME) >>> 0; continue; }
+          let payload; try { payload = this._enc.encode(i16, FRAME); } catch (e) { if (!this._said) { this._said = true; this.context._fail(e); } continue; }
+          const pkt = new W.RtpPacket(new W.RtpHeader({ payloadType: 111, sequenceNumber: this._seq, timestamp: this._ts >>> 0, marker: !silent && gap, ssrc: this._ssrc }), Buffer.from(payload));
           this._seq = (this._seq + 1) & 0xffff; this._ts = (this._ts + FRAME) >>> 0;
           try { this._track.writeRtp(pkt); } catch (e) { if (!this._said) { this._said = true; this.context._fail(new Error('webaudio: a voice packet could not be sent (' + String(e && e.message || e) + ')')); } }
         }
@@ -294,6 +332,7 @@
       createMediaStreamDestination() { return new MediaStreamAudioDestinationNode(this); }
       createBuffer(ch, len, rate) { return new AudioBuffer({ numberOfChannels: ch, length: len, sampleRate: rate }); }
       createBufferSource() { return new AudioBufferSourceNode(this); }
+      createOscillator() { return new OscillatorNode(this); }
       decodeAudioData(bytes, ok, bad) {
         const p = new Promise((res, rej) => { try { res(decodeWav(bytes)); } catch (e) { rej(e); } });
         p.then((b) => { if (typeof ok === 'function') ok(b); }, (e) => { if (typeof bad === 'function') bad(e); });

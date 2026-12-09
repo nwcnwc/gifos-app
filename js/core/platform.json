@@ -3,7 +3,6 @@
   "platform": [
    "Audio",
    "Blob",
-   "GifOS",
    "MediaMetadata",
    "MediaStream",
    "RTCPeerConnection",
@@ -62,6 +61,7 @@
    "navigator",
    "performance",
    "queueMicrotask",
+   "requestIdleCallback",
    "sessionStorage",
    "setInterval",
    "setTimeout"

@@ -77,16 +77,23 @@
   }
 
   // ---- the alarm word ------------------------------------------------------------
-  // cw.al = { id, k, at, s, by?, byAt?, mv? }: id = when it began (the camera's clock, ms; one per alarm), k = what,
+  // cw.al = { id, k, at, s, by?, byAt?, mv?, mn?, ns? }: id = when it began (the camera's clock, ms; one per alarm), k = what,
+  // mn/ns on 'still' only: the inactivity limit in force (minutes) and ns 1 = nobody seen ("Nobody seen for N hours"),
   // s = 'ask' (the camera's own screen asks first) | 'up' (ringing) | 'ok' (cancelled on the camera; nothing rang) | 'ack'.
   const ALARM_KINDS = { fall: 1, still: 1, help: 1, dark: 1 };   // dark rings only where a line item asks for it
   const ALARM_STATES = { ask: 1, up: 1, ok: 1, ack: 1 };
   const NAME_MAX = 64;
+  const STILL_MN_MAX = 1440;   // stillMin's own bound (gifos-sub.js GRANT_WORDS)
   function cleanAl(a) {
     if (!a || typeof a !== 'object' || !ALARM_KINDS[a.k] || !ALARM_STATES[a.s]) return null;
     const id = Number(a.id), at = Number(a.at);
     if (!(id > 0) || !(at > 0) || !isFinite(id) || !isFinite(at)) return null;
     const out = { id, k: a.k, at, s: a.s };
+    if (a.k === 'still') {   // inactivity: mn = the limit in force (minutes), ns = nobody seen (the pose model saw an empty room)
+      const mn = Number(a.mn);
+      if (mn > 0 && mn <= STILL_MN_MAX && Math.floor(mn) === mn) out.mn = mn;
+      if (a.ns === 1) out.ns = 1;
+    }
     if (a.s === 'ack') {
       out.by = typeof a.by === 'string' ? a.by.slice(0, NAME_MAX) : '';
       out.byAt = Number(a.byAt) > 0 ? Number(a.byAt) : 0;
@@ -116,10 +123,11 @@
     }
     function up(now, out) { a.s = 'up'; out.push({ do: 'audit', kind: 'alarm-up', f: { id: a.id, k: a.k } }); ringRound(now, out); out.push({ do: 'beat' }, { do: 'save' }); }
     // A rule fired (or the person asked for help). One alarm at a time: a live one is not replaced.
-    function open(now, k) {
+    function open(now, k, x) {
       const out = [];
       if (!ALARM_KINDS[k] || live()) return out;
       a = { id: now, k, at: now, s: 'ask', askEnd: now + T.CAM_ASK_MS, r: 0 };
+      if (k === 'still' && x) { if (x.mn > 0) a.mn = Math.round(x.mn); if (x.ns === 1) a.ns = 1; }
       out.push({ do: 'audit', kind: 'alarm', f: { id: a.id, k } });
       if (k === 'help') up(now, out); else out.push({ do: 'beat' }, { do: 'save' });
       return out;
@@ -293,8 +301,9 @@
         if (impactAt && t - impactAt >= o.fallStillMs && Math.abs(a - 9.8) < 1.5 && impactAt > fallSaid) { fallSaid = impactAt; out.push({ k: 'fall', at: t }); impactAt = 0; freeAt = 0; }
         if (impactAt && t - impactAt > o.fallStillMs + o.fallWinMs) impactAt = 0;
       }
-      // NO MOVEMENT for a long time (inactivity), said once per still stretch.
-      if (o.stillMs > 0 && !stillSaid && t - lastMotion >= o.stillMs) { stillSaid = true; out.push({ k: 'still', at: t }); }
+      // NO MOVEMENT for a long time (inactivity), said once per still stretch. An empty room keeps counting: when the pose model
+      // runs and sees nobody now, the word says so (ns: "Nobody seen", never "No movement" then).
+      if (o.stillMs > 0 && !stillSaid && t - lastMotion >= o.stillMs) { stillSaid = true; out.push(poseOn && !personSeen(t) ? { k: 'still', at: t, ns: 1 } : { k: 'still', at: t }); }
       return out;
     }
     const personSeen = (t) => !!personAt && t - personAt <= o.gapMs;
@@ -349,6 +358,8 @@
   //   status(), beat()            my status object; send my beat now
   //   camOn(), look(), thumb(lv)  my camera is on; a look at it ({ score, lum, acc } | null); a still blurred to lv
   //                               ({ w, h, t, d } | null)
+  //   thumb(lv, pid)              WATCH: a still of that person sampled here from a picture this seat already receives
+  //                               (their video playing here, or their square of the Stadium), blurred to lv; null: none fresh
   //   pose()                      a pose look at my camera: a promise of { kp, ms } (kp null: nobody found) or null (the
   //                               model cannot run here); phone(): this device is a phone (its share of a processor)
   //   myBlur()                    the blur level my sent camera video wears (0 clear, 1 min, 2 max); -1: it sends no camera
@@ -356,6 +367,7 @@
   //   park()                      re-send my parks (deltas only)
   //   listen(on), mic(on)         my own sound: hear the room or not (local only); my microphone
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
+  //   locked(), unlock(pw)        the door asks this seat for the room password; knock again with the one typed on the wall
   //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
   //   audit(kind, fields)         the record of what happened (ids and kinds only, never a picture)
   //   rights()                    the Rights face: value('stillMin'), value('alarmAck'), can('alarmRingDark')
@@ -368,7 +380,8 @@
   function make(host) {
     const T = host.T || {};
     const opened = new Set();         // WATCH: the cameras this seat has opened (full video)
-    const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }
+    const thumbs = new Map();         // WATCH: pid -> { at, w, h, d }: stills the cameras sent (over a parked link)
+    const sampled = new Map();        // WATCH: pid -> { at, w, h, t, d }: stills taken here from a picture this seat receives
     const stats = { asks: 0, sent: 0, got: 0, why: '', poses: 0, poseMs: 0, rings: 0 };   // what this seat did (debug export, tests)
     let det = null, timer = null, thumbBusy = false, evN = 0, motionBeatAt = 0, listening = true, lastEvents = [];
     let lane = null, poseBusy = false, poseRes, poseNone = false, shown = '';
@@ -385,7 +398,7 @@
       const w = am ? am.word() : null;
       if (w) cw().al = w; else { const s = host.status(); if (s.cw) delete s.cw.al; }
       const sig = w ? w.id + w.s + (w.by || '') + (w.mv ? 1 : 0) : '';
-      if (sig !== shown) { shown = sig; try { if (host.ask) host.ask(w); } catch (e) {} }
+      if (sig !== shown) { shown = sig; try { if (host.ask) host.ask(w && Object.assign({ say: label(w) }, w)); } catch (e) {} }   // say: the alarm's words (label)
     }
     function act(list) {
       if (!list || !list.length) return;
@@ -414,7 +427,7 @@
       trace('camwatch ev ' + ev.k + ' n=' + evN);
       try { host.beat(); } catch (e) {}
       // A fall or no movement opens the alarm; dark only where the device's line items say to ring for it.
-      if (am && (ev.k === 'fall' || ev.k === 'still' || (ev.k === 'dark' && rc('alarmRingDark')))) act(am.open(Date.now(), ev.k));
+      if (am && (ev.k === 'fall' || ev.k === 'still' || (ev.k === 'dark' && rc('alarmRingDark')))) act(am.open(Date.now(), ev.k, ev.k === 'still' ? { mn: Math.round(stillMs() / 60000), ns: ev.ns ? 1 : 0 } : null));
     }
 
     // The inactivity time: the signed stillMin (minutes; 0 = off) of this device, else the table's default.
@@ -466,9 +479,10 @@
         const why = lane.due(now, { spike: det.spike(now), active: det.active(now) });
         if (why) startPose(now, why);
       }
-      // The last movement rides the ordinary beat; a fresh one is said at most once per CAM_MOTION_BEAT_MS on its own.
+      // The last movement is said at most once per CAM_MOTION_BEAT_MS. A status is said again whenever it changes, so the
+      // time enters it only when it is said: a camera that sees steady movement costs one status per CAM_MOTION_BEAT_MS.
       const m = det.lastMotion();
-      if (m > (c.m || 0)) { c.m = m; if (now - motionBeatAt >= T.CAM_MOTION_BEAT_MS) { motionBeatAt = now; try { host.beat(); } catch (e) {} } }
+      if (m > (c.m || 0) && now - motionBeatAt >= T.CAM_MOTION_BEAT_MS) { c.m = m; motionBeatAt = now; try { host.beat(); } catch (e) {} }
     }
 
     async function cameraThumbs() {
@@ -537,7 +551,21 @@
 
     // A peer's park ask carried a thumbnail period (or not): kept on the peer record the sender reads.
     function onParkAsk(p, m) { if (p) { if (m && m.park && m.th) stats.asks++; p.thumbAsk = m && m.park ? thumbAsk(m.th, T) : 0; if (!p.thumbAsk) p.thumbAt = 0; } }
-    function dropPeer(pid) { thumbs.delete(pid); opened.delete(pid); }
+    function dropPeer(pid) { thumbs.delete(pid); sampled.delete(pid); opened.delete(pid); }
+    // WATCH: the newest still of a person. A camera sends its own only over a parked link; any other camera whose picture
+    // reaches this seat (playing here, or in the Stadium) is sampled here, once per still period, so the wall has every camera
+    // of the room whichever links this seat holds.
+    function stillOf(pid) {
+      const sent = thumbs.get(pid) || null, now = Date.now(), every = T.CAM_THUMB_MS;
+      let own = sampled.get(pid) || null;
+      const due = (x) => !x || !(now - x.at < every);   // none yet, or a still period old
+      if (host.watch && host.thumb && due(sent) && due(own)) {
+        let t = null; try { t = host.thumb(host.blurOf(pid), pid); } catch (e) { t = null; }
+        if (t && typeof t.d === 'string') { own = { at: now, w: t.w, h: t.h, t: t.t || 'jpeg', d: t.d }; sampled.set(pid, own); }
+      }
+      if (sent && own) return sent.at >= own.at ? sent : own;
+      return own || sent;
+    }
 
     // WATCH: the parks this seat asks for, and the thumbnail period its park frames carry.
     function parks(pid, ctx) { return wantsPark(pid, Object.assign({ watch: host.watch, opened }, ctx || {})); }
@@ -552,13 +580,13 @@
         if (r.me) continue;
         const st = r.st || {};
         const c = cleanCw(st.cw);
-        const th = thumbs.get(r.id) || null;
+        const th = stillOf(r.id);
         people.push({ id: r.id, name: r.name, bot: !!r.bot, here: !!r.here, camera: !st.camOff, muted: st.muted !== false, rec: !!st.rec,
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
-          thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? c.al : null, pose: c && c.pose !== undefined ? c.pose : null });
+          thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
       }
-      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
-        alarm: am ? am.word() : null, people };
+      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, locked: !!(host.locked && host.locked()), listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
+        alarm: am && am.word() ? Object.assign({ say: label(am.word()) }, am.word()) : null, people };   // say: the alarm's words (label)
     }
     function open(pid, on) {
       pid = String(pid || '');
@@ -587,15 +615,33 @@
       if (!!on === !!host.recording()) return ok({ recording: !!on });
       return Promise.resolve(host.record(!!on)).then((err) => (typeof err === 'string' && err ? fail(err) : ok({ recording: !!on })), (e) => fail(e && e.message || e));
     }
+    // The room's password, typed on the wall (never logged, never shown): the seat knocks again with it; a wrong one locks again.
+    function unlock(pw) {
+      pw = String(pw == null ? '' : pw).trim();
+      if (!pw) return fail('Type the room password.');
+      if (!(host.locked && host.locked())) return ok({ locked: false });
+      try { host.unlock(pw); } catch (e) { return fail(e && e.message || e); }
+      return ok({ locked: !!host.locked() });
+    }
     function listen(on) { listening = !!on; try { host.listen(listening); } catch (e) { return fail(e && e.message || e); } return ok({ listening }); }
     function mic(on) { try { return Promise.resolve(host.mic(!!on)).then(() => ok({ mic: !!on })); } catch (e) { return fail(e && e.message || e); } }
     // DEBUG only (the page passes force only with debug on): play an event as if this camera saw it, to test the watchers.
     function force(k) { if (!host.camera || !EVENTS[k]) return fail('Not a camera seat, or no such event.'); say({ k }); return ok({ n: evN, alarm: am ? am.word() : null }); }
-    const api = { v: VERSION, state, open, ack, answer, record, listen, mic, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
+    const api = { v: VERSION, state, open, ack, answer, record, listen, mic, unlock, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
     if (host.debug) api.force = force;
 
     return { start, tick, onFrame, onParkAsk, peerStatus, dropPeer, parks, thumbEvery, api, opened, thumbs };
   }
 
-  GifOS.camWatch = { VERSION, EVENTS, POSE, make, detector, thumbAsk, cleanThumb, cleanCw, cleanAl, cleanAck, wantsPark, posture, shift, poseLane, usual, alarmMachine };
+  // THE ALARM'S WORDS, one place for every surface (the camera's own screen, the Monitor wall): a cleaned alarm word -> its
+  // short label. An inactivity alarm where the pose model saw nobody says so with the limit in force, never "No movement".
+  const LABEL = { fall: 'Possible fall', still: 'No movement for a long time', help: 'Call for help', dark: 'Camera cannot see the room' };
+  function span(mn) { const h = mn / 60; return h >= 1 ? (Math.round(h * 10) / 10) + (h === 1 ? ' hour' : ' hours') : mn + (mn === 1 ? ' minute' : ' minutes'); }
+  function label(al) {
+    if (!al) return '';
+    if (al.k === 'still' && al.ns === 1) return al.mn > 0 ? 'Nobody seen for ' + span(al.mn) : 'Nobody seen for a long time';
+    return LABEL[al.k] || '';
+  }
+
+  GifOS.camWatch = { VERSION, EVENTS, POSE, make, detector, thumbAsk, cleanThumb, cleanCw, cleanAl, cleanAck, wantsPark, posture, shift, poseLane, usual, alarmMachine, label, span };
 })(typeof window !== 'undefined' ? window : globalThis);

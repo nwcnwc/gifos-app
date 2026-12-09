@@ -204,7 +204,26 @@
     return lines.join('\n') + '\n';
   }
 
-  GifOS.careAudit = { KIND, KEEP_DAYS, add, entries, exportLog, verify, download, sanitize, canonical };
+  // ---- alarms and remote recording (js/meet-camwatch.js, js/monitor.js) ----------------------------------------------
+  // The kinds an alarm and a watcher write, with the fields each may carry: ids and kinds only, never a picture, a name
+  // of a resident or a room's name (room: the meeting's hash, as join writes it). The camera device writes alarm,
+  // alarm-up, alarm-ok, alarm-ring, alarm-ack (by: who acknowledged), alarm-end; the acker writes alarm-acked; a watcher whose
+  // Record starts a camera's recording writes record-remote (the camera's own event file already names who asked).
+  // The actor of every entry is the staff id and role GifOS.care adds (the device's own care pass).
+  const ALARM_KINDS = {
+    alarm: ['id', 'k'], 'alarm-up': ['id', 'k'], 'alarm-ok': ['id'], 'alarm-ring': ['id', 'tier', 'sent', 'round'], 'alarm-ack': ['id', 'by'],
+    'alarm-end': ['id', 'why'], 'alarm-acked': ['id', 'camera'], 'record-remote': ['room', 'camera', 'on'],
+  };
+  // alarm(kind, fields) -> true when written to the log (care is on: GifOS.care.note adds the actor), false otherwise (off
+  // care the caller keeps its own debug ring). Fields outside the kind's list are dropped.
+  function alarm(kind, fields) {
+    const keys = ALARM_KINDS[kind]; if (!keys) return false;
+    const C = GifOS.care; if (!C || typeof C.on !== 'function' || !C.on() || typeof C.note !== 'function') return false;
+    const f = {}; for (const k of keys) if (fields && fields[k] !== undefined) f[k] = fields[k];
+    C.note(kind, f);
+    return true;
+  }
+  GifOS.careAudit = { KIND, KEEP_DAYS, ALARM_KINDS, alarm, add, entries, exportLog, verify, download, sanitize, canonical };
   if (typeof module === 'object' && module && module.exports) module.exports = GifOS.careAudit;
 
   // ---- the organization's check, on its own machine ----------------------------------------------------------------------
