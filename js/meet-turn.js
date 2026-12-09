@@ -1992,6 +1992,9 @@
       pipeEnds() { const out = []; for (const L of links.values()) if (L.farPid) out.push({ peer: L.far, sub: L.farR, pipe: L.l, opener: !!L.opener, video: !!L.video, up: L.state === 'up', standby: !!L.sb, direct: !!L.direct }); return out; },
       standby(pid) { const L = links.get(pid); return !!L && L.sb; },   // a warm standby: keep-alives only, nothing rides it
       videoBlocked(pid) { const L = links.get(pid); return !!L && (L.sb || !L.video || L.busy); },
+      // this link rides a TURN server and carries video (vouched, up, no standby, not a direct pipe): the page steps
+      // the video it sends here down to the TURN rung (js/core/meeting.js vqPlan)
+      videoTurn(pid) { const L = links.get(pid); return !!L && L.state === 'up' && !!L.video && !L.direct && !L.sb; },
       // TURN.13: the step my video takes on this link ({ maxBitrate, scale, fps }), null when nothing limits it.
       videoStep(pid) { const L = links.get(pid); return L && L.video && L.thr && L.thr.step >= 0 ? L.thr : null; },
       // TURN.13: the rate each audio sender of the link takes while it is starved (bits a second), or 0: its full rate

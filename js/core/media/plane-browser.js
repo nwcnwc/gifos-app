@@ -1207,16 +1207,14 @@
       try { const t = window.GIFOS_TUNE || JSON.parse(localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; }
     }
     function adapt() {
-      const n = Math.max(2, 1 + __C.peers.size);
-      // A MANUAL video-quality choice (Settings) replaces the auto selection —
-      // room size, power level and tune all step aside; blur caps still apply.
-      const manual = (0, /*()*/__C.vqRung)();
-      let q = manual || (0, /*()*/__C.rung)(n);
+      // THE CORE'S VIDEO QUALITY PLAN (vqPlan): what the camera captures (q, the ask below) and what each
+      // link is sent (rowQ for the main senders, stageQ for my Stage feed, turnQ on a link that rides a TURN server). The
+      // capture and the sends are separate: a main sender is scaled down from the capture to its rung on the wire.
+      // The setting, the link count, the power level, the Stage and a local recording are all read there; this applies it.
+      const plan = (0, /*()*/__C.vqPlan)();
+      let q = plan.capture, rowQ = plan.row;
+      const stageQ = plan.stage, turnQ = plan.turn;
       const tune = tuneCfg();
-      // The power level's camera dial: steps down the ladder (each rung has its own fps).
-      // A phone saves even on its charger: a phone's meeting load is close to
-      // what a USB charger gives, so full-rung video loses to it plugged in.
-      if (!manual && __C.powDials.rungShift) q = __C.LADDER[Math.min(__C.LADDER.indexOf(q) + __C.powDials.rungShift, __C.LADDER.length - 1)];
       // BLUR IS ALREADY A BLUR — DON'T PAY FOR FRAMES (Nathan, 2026-07-30).
       // A blurred feed has deliberately destroyed its spatial detail, so
       // spending 15-30 fps preserving TEMPORAL detail is paying to transmit
@@ -1228,14 +1226,16 @@
       // Applies to what we SEND; the blur pipe's own paint budget follows the
       // rung's fps, so the expensive canvas filter slows down with it.
       const myBlurLvl = (() => { try { return __C.myStatus.camOff ? 0 : ((0, /*()*/__C.blurLevelFor)('me') | 0); } catch (e) { return 0; } })();
+      if (tune && plan.mode === 'auto') {
+        if (tune.shift) rowQ = __C.LADDER[Math.min(__C.LADDER.indexOf(rowQ) + (+tune.shift || 0), __C.LADDER.length - 1)];
+        if (tune.fps && rowQ.fps > +tune.fps) rowQ = Object.assign({}, rowQ, { fps: +tune.fps });
+        if (tune.kbps && rowQ.kbps > +tune.kbps) rowQ = Object.assign({}, rowQ, { kbps: +tune.kbps });
+        if (plan.capture === plan.row) q = rowQ;   // a tuned capture follows its tuned row unless the Stage or a recording asks more
+      }
       if (myBlurLvl > 0) {
         const cap = myBlurLvl >= 2 ? 8 : 12;   // Max blur ⇒ 8fps, Min blur ⇒ 12fps
         if (q.fps > cap) q = Object.assign({}, q, { fps: cap });
-      }
-      if (tune && !manual) {
-        if (tune.shift) q = __C.LADDER[Math.min(__C.LADDER.indexOf(q) + (+tune.shift || 0), __C.LADDER.length - 1)];
-        if (tune.fps && q.fps > +tune.fps) q = Object.assign({}, q, { fps: +tune.fps });
-        if (tune.kbps && q.kbps > +tune.kbps) q = Object.assign({}, q, { kbps: +tune.kbps });
+        if (rowQ.fps > cap) rowQ = Object.assign({}, rowQ, { fps: cap });
       }
       const track = __C.localStream && __C.localStream.getVideoTracks()[0];
       // SKIP-IF-UNCHANGED, and this one is not a micro-optimisation: re-applying
@@ -1291,27 +1291,30 @@
         const ask = trackQ.noFps === ckey ? whAsk : fpsAsk;
         let pending;
         try { pending = track.applyConstraints(ask); } catch (e) { pending = Promise.reject(e); }
-        Promise.resolve(pending).then(() => {
+        // trackQ.p: settles when this ask (and its size-only retry) has: a local recorder waits on it before it clones the
+        // track (a clone only scales down from the size the camera is open at: captureReady)
+        trackQ.p = Promise.resolve(pending).then(() => {
           if (trackQ.t !== track || trackQ.k !== ckey) return;
           trackQ.failK = '';
           trackQ.failedAt = 0;
           if (ask === fpsAsk) trackQ.noFps = '';
+          adapt();   // the camera's new size: the senders' scales are read from it (the ask is not repeated: same key)
         }, (err) => {
           if (trackQ.t !== track || trackQ.k !== ckey) return;
           if (err && err.name === 'OverconstrainedError' && trackQ.noFps !== ckey) {
             trackQ.noFps = ckey;
             let again;
             try { again = track.applyConstraints(whAsk); } catch (e2) { again = Promise.reject(e2); }
-            Promise.resolve(again).then(() => {
+            return Promise.resolve(again).then(() => {
               if (trackQ.t !== track || trackQ.k !== ckey) return;
               trackQ.failK = '';
               trackQ.failedAt = 0;
+              adapt();
             }, () => {
               if (trackQ.t !== track || trackQ.k !== ckey) return;
               trackQ.failK = ckey;
               trackQ.failedAt = Date.now();
             });
-            return;
           }
           trackQ.failK = ckey;
           trackQ.failedAt = Date.now();
@@ -1334,7 +1337,10 @@
       // on the Stage a screen? Gossip already says so on every heartbeat (`scr`),
       // so a forwarder does not have to inspect pixels to know not to squeeze it.
       const screenOnStage = (0, /*()*/__C.stageIds)().some(__C.sharingScreen);
+      const cam = track;   // my camera track: a Stage sender that carries it is my own Stage feed (sentVideoTrack's raw case)
       for (const p of __C.peers.values()) {
+        // this link rides a TURN server and carries video (a vouched link; a direct pipe or a standby is not one)
+        const turnV = !!(__C.turnLinks && typeof __C.turnLinks.videoTurn === 'function' && __C.turnLinks.videoTurn(p.id));
         for (const sender of p.pc.getSenders()) {
           if (!sender.track || sender.track.kind !== 'video') continue;
           const prm = sender.getParameters();
@@ -1373,7 +1379,7 @@
           const isStageSd = __C.stageSenders.has(sender), isAuxSd = __C.auxSenders.has(sender);
           let want = isStageSd ? (screenOnStage ? Math.max(stageBudget, screenBudget) : stageBudget)
             : isAuxSd ? auxBudget
-            : (myScreen ? screenBudget : blurred ? Math.min(q.kbps, 250) * 1000 : q.kbps * 1000);
+            : (myScreen ? screenBudget : blurred ? Math.min(rowQ.kbps, 250) * 1000 : rowQ.kbps * 1000);
           // A BUDGET ALONE DOES NOT KEEP THE PIXELS. Under the platform default
           // ('balanced') an encoder that cannot hold the frame rate buys it by
           // scaling the frame down — correct for a face, fatal for text. The
@@ -1391,25 +1397,50 @@
           const tst = __C.turnLinks ? __C.turnLinks.videoStep(p.id) : null;
           // the step is the LINK's: the pictures on its pc (a pipe's composite and my camera) share it
           if (tst) { let nv = 0; for (const x of p.pc.getSenders()) if (x.track && x.track.kind === 'video') nv++; want = Math.min(want, Math.round(tst.maxBitrate / Math.max(1, nv))); }
-          const wantScale = tst ? tst.scale : (turnScaled.has(sender) ? 1 : null), wantFps = tst ? tst.fps : null;
+          // THE SEND IS SCALED FROM THE CAPTURE. My main sender goes out at the row rung, my own Stage feed at the
+          // Stage rung (the camera may be open larger for the Stage or a local recording); on a video TURN link a single
+          // picture (mine, or a Stage I forward) is at most the TURN rung, in size and in bits. A screen keeps its own
+          // lane (its detail is its content), and a composite keeps the fold budget (one picture of several faces, each
+          // already a tile's size). Sizes come from the track's own settings; a forwarded copy reports none and takes the
+          // bit cap alone (the encoder's 'balanced' preference then sizes it to the cap).
+          const ownStage = isStageSd && !!cam && sender.track === cam;
+          let vqH = null;
+          if (!carriesScreen) {
+            if (sender === p.mainV && !myScreen) vqH = rowQ.h;
+            else if (ownStage) vqH = (stageQ || rowQ).h;
+            if (turnV && (vqH != null || isStageSd)) vqH = Math.min(vqH == null ? turnQ.h : vqH, turnQ.h);
+            if (turnV && !isAuxSd) want = Math.min(want, turnQ.kbps * 1000);
+          }
+          const vqScale = vqH != null ? scaleTo(sender.track, vqH) : null;
+          // TURN.13's step scales what the row rung left (the two multiply: a throttled link halves my 360p, as before)
+          const wantScale = (vqScale != null || tst) ? Math.round((vqScale || 1) * (tst ? tst.scale : 1) * 100) / 100 : (vqScaled.has(sender) ? 1 : null);
+          const wantFps = tst ? tst.fps : null;
           const enc0 = prm.encodings[0];
-          const stepSame = wantScale == null || ((enc0.scaleResolutionDownBy || 1) === wantScale && (wantFps == null ? !turnScaled.has(sender) || enc0.maxFramerate == null : enc0.maxFramerate === wantFps));
+          const stepSame = (wantScale == null || (enc0.scaleResolutionDownBy || 1) === wantScale) && (wantFps == null ? !turnScaled.has(sender) || enc0.maxFramerate == null : enc0.maxFramerate === wantFps);
           if (enc0.maxBitrate === want && degNow === wantDeg && enc0.active !== false === lowOn && stepSame) continue; // already set — and a no-op setParameters can still race a sender teardown into the renderer-killing CHECK above, so only touch what must change
           prm.encodings[0].maxBitrate = want;
           prm.encodings[0].active = lowOn;
           if (wantScale != null) {
             enc0.scaleResolutionDownBy = wantScale;
-            if (wantFps != null) enc0.maxFramerate = wantFps; else delete enc0.maxFramerate;
-            if (tst) turnScaled.add(sender); else turnScaled.delete(sender);
+            if (wantScale === 1) vqScaled.delete(sender); else vqScaled.add(sender);
           }
+          if (wantFps != null) { enc0.maxFramerate = wantFps; turnScaled.add(sender); }
+          else if (turnScaled.has(sender)) { delete enc0.maxFramerate; turnScaled.delete(sender); }
           prm.degradationPreference = wantDeg;
           degOf.set(sender, wantDeg);
           sender.setParameters(prm).catch(() => {});
         }
       }
       (0, /*()*/__C.updateStatus)();
-      (0, /*()*/__C.planMeasured)('rung', q);
-      return q;
+      (0, /*()*/__C.planMeasured)('rung', Object.assign({}, rowQ, { capture: q.label, stage: stageQ ? stageQ.label : '', mode: plan.mode }));
+      return rowQ;
+      // The scale that brings a track's picture down to h on its short side (a phone held upright sends 360x640 at 360p,
+      // as the ladder's rungs are asked literally and the camera keeps its own shape). null: the track says no size.
+      function scaleTo(t, h) {
+        let st = null; try { st = t && typeof t.getSettings === 'function' ? t.getSettings() : null; } catch (e) { st = null; }
+        const short = st && st.width > 0 && st.height > 0 ? Math.min(st.width, st.height) : 0;
+        return short && h > 0 ? Math.max(1, Math.round(short / h * 100) / 100) : null;
+      }
     }
     yield 865; // the rung adapt() last applied — harness verification surface
     // The degradationPreference adapt() last applied per sender. Read back from
@@ -1417,7 +1448,9 @@
     // value that always looks unset would re-write every sender every sweep —
     // the setParameters storm the skip-if-unchanged rule above exists to avoid.
     const degOf = new WeakMap();
-    const turnScaled = new WeakSet();   // senders a TURN.13 step resized: set back to full size once the step lifts
+    // turnScaled: senders a TURN.13 step put a frame-rate cap on (the cap comes off once the step lifts); vqScaled: senders
+    // sent smaller than their track (the video quality plan or TURN.13), set back to full size once nothing scales them
+    const turnScaled = new WeakSet(), vqScaled = new WeakSet();
     function constraintDue(q, track, ckey, now) {
       if (!track) return false;
       const same = q.t === track && q.k === ckey;
@@ -1425,7 +1458,7 @@
       if (same && q.failK !== ckey) return false;
       return true;
     }
-    const trackQ = { t: null, k: '', failK: '', failedAt: 0, noFps: '' };
+    const trackQ = { t: null, k: '', failK: '', failedAt: 0, noFps: '', p: Promise.resolve() };
     yield 885;
     // A broadcast viewer with nothing on air: the
     // Stage says whether it has not started, when it starts (with a
@@ -1491,10 +1524,11 @@
     // canvas pipe center-crops to the device orientation (see paint()/
     // sentVideoTrack) — no camera reconfiguration, no device quirks, ever.
     function camVideoConstraints() {
-      // A manual video-quality rung (Settings) shapes the CAPTURE ask too —
-      // 1080p can only come out of a camera that was asked for 1080p.
-      const m = (0, /*()*/__C.vqRung)();
-      const c = { width: { ideal: m ? m.w : 1280 }, height: { ideal: m ? m.h : 720 }, facingMode: { ideal: camFacing } };
+      // THE CAMERA OPENS AT THE CAPTURE RUNG (vqPlan): 360p in a meeting by default, 720p for the Stage, a
+      // local recording or High. adapt() moves it later with applyConstraints on this one track (the browser reopens the
+      // camera at a new size while no clone shares it; a clone can only scale down).
+      const m = (0, /*()*/__C.vqPlan)().capture;
+      const c = { width: { ideal: m.w }, height: { ideal: m.h }, facingMode: { ideal: camFacing } };
       if (camDeviceId) c.deviceId = { exact: camDeviceId };
       return c;
     }
@@ -10512,7 +10546,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 706, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintFaders":0,"timingRow":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 706, exports: {"AVATAR_H":0,"AVATAR_W":0,"MOS_GRACE":0,"MOS_SETTLE":0,"STAGE_FACE_PX":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"avatarSharp":0,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurSenderFrac":1,"blurViewFrac":1,"botVoiceTrack":0,"camChooserAnchor":0,"camChooserOpen":1,"camDeviceId":0,"camFacing":0,"camIdleT":0,"camLook":1,"camPickThen":0,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"carryVoiceTrack":0,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"closeCamChooser":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"dismissCamChooser":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"endSongOnStepDown":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mix":0,"mixAc":0,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"normStageFrame":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"openCamChooser":1,"openModal":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"paintTiming":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pickCamera":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"qaStageSt":0,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"regrabCamera":1,"releaseAudio":1,"rememberMix":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"reviveCamera":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"serviceHeard":0,"setServiceHeard":1,"setStageFrame":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageFrameVal":0,"stageViewNow":0,"startLocalView":1,"startRec":1,"startScreenShare":1,"startWhisper":1,"stashRecoverMedia":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"toggleSing":1,"trackAspect":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"wakeLock":0,"warnRecorderNewApp":1,"whisperRescan":0,"withScrPipe":1,"wkBindVideo":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkHolds":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"pwBlocked":0,"bannedOut":0,"mediaJoined":0,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"TIMING_KEY":0,"digStageEntry":0,"rosterNames":0,"foldName":1,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"blurLevel":0,"setPersonalBlur":1,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"onStageNow":1,"screenSharers":0,"roomSingOn":0,"singOf":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"micMode":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0,"vqPlan":1},"view":{"showAvatarTrack":1,"stagefeedEl":0,"stadiumEl":0,"showCamBack":1,"paintStadiumTile":1,"paintControls":1,"paintFaders":0,"timingRow":0,"placeDockPopover":1,"camBtn":0,"paintStagePlate":1,"layout":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

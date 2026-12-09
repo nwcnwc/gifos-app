@@ -516,10 +516,20 @@
 
   // The wearer's ring: recorded from the shift's start while the camera is on; buffer segments until an event, then event
   // segments, then buffer again. A trigger keeps the BODYCAM_BUF_MS before it (the five minutes before an event).
-  async function startRing() {
-    if (ring && !ring.dead) return ring;
+  // One start at a time: the tick, the shift start and a trigger can all ask while the camera is still being sized.
+  let ringStarting = null;
+  function startRing() {
+    if (ring && !ring.dead) return Promise.resolve(ring);
+    if (!ringStarting) ringStarting = ringStart().finally(() => { ringStarting = null; });
+    return ringStarting;
+  }
+  async function ringStart() {
     if (typeof root.MediaRecorder !== 'function') return null;
     await audioTrack();
+    // The meeting sizes its camera for a local recording first (capture at VQ_REC_H): the clone below can only
+    // scale down from the size the camera is open at, and a camera shared with a clone is not reopened.
+    if (!live(videoClone)) { try { if (core && typeof core.captureReady === 'function') await core.captureReady(); } catch (e) {} }
+    if (ring && !ring.dead) return ring;
     if (!videoTrack()) return null;
     const m = mime('video'), ext = m.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
     ring = segRecorder({ what: 'cam', mime: m, opts: { videoBitsPerSecond: 1500000, audioBitsPerSecond: 32000 }, segMs: T().BODYCAM_SEG_MS,
@@ -698,6 +708,8 @@
       segs: event ? event.segs | 0 : 0, bytes: event && event.rec ? (ring ? ring.bytes : 0) : 0,
       shift: !!shift, shiftSegs: shift ? shift.segs : 0, ring: !!(ring && !ring.dead), shiftAt, chain: chainI,
       video: live(videoClone), audio: live(audioClone),
+      // the size the ring records at (the camera's open size: a clone cannot be larger), {w, h} or null
+      size: (() => { try { const st = live(videoClone) ? videoClone.getSettings() : null; return st && st.width ? { w: st.width, h: st.height } : null; } catch (e) { return null; } })(),
     };
   }
 
