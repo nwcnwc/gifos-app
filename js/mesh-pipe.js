@@ -217,8 +217,15 @@ function encKeyNow(E) {
 // The one encoder makes the codec the links of this page send by default (H.264 where they prefer it, with its
 // parameter sets in every key, as a link's own encoder sends them; VP8 elsewhere): a seat that forwards the picture
 // then carries the same bytes onward on its own links, as it does with any feed.
+// H.264's level caps the picture's size: the fixed 3.1 (42E01F) stops at 1280x720, and a shared 1080p or larger screen made the
+// browser close the encoder at its first frame (measured 2026-12-09 in Chromium 149: 1080p, 1440p and 4K all closed), so every
+// link fell back to its own encoder. The level is taken from the macroblocks of the picture: 3.1, 4.0, 5.0, 5.1.
+function avcCodec(w, h) {
+  const mbs = Math.ceil(w / 16) * Math.ceil(h / 16);
+  return 'avc1.42E0' + (mbs <= 3600 ? '1F' : mbs <= 8192 ? '28' : mbs <= 22080 ? '32' : '33');
+}
 function encCfg(E, w, h) {
-  const c = { codec: E.h264 ? 'avc1.42E01F' : 'vp8', width: w, height: h, bitrate: E.bps, framerate: E.fps, latencyMode: 'realtime' };
+  const c = { codec: E.h264 ? avcCodec(w, h) : 'vp8', width: w, height: h, bitrate: E.bps, framerate: E.fps, latencyMode: 'realtime' };
   if (E.h264) c.avc = { format: 'annexb' };
   return c;
 }

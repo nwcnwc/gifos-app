@@ -40,7 +40,7 @@
  * when absent: a resident's room), never notes a location, and its EVENTS EXPIRE: after BODYCAM_EVENT_KEEP_MS, or
  * oldest first while the origin's storage is past STORE_LINE of its quota (a 24/7 device must not fill). A Monitor
  * wall seat whose holder may record is a 'van' the same way. Nothing records where the room forbids it
- * (core.recordAllowed(): a monitor room without monitorRecord), whatever the trigger.
+ * (core.recordAllowed(): a monitor room without monitorRecord), whatever the trigger: no event, no ring, no shift audio.
  *
  * The camera is the meeting's own track (a clone, so the meeting may stop sending while the recording goes on). This
  * file never opens the camera: it is on because the wearer turned it on (the app's Start tap is the lobby's camera
@@ -551,7 +551,7 @@
   // The shift's audio (audio-<at>, kept audioDays): while this seat's setting or duty asks for it.
   async function startShiftAudio() {
     const s = eff();
-    if (!shiftAt || shift || s.kind !== 'wearer' || !(s.audioDays > 0) || typeof root.MediaRecorder !== 'function') return;
+    if (!shiftAt || shift || s.kind !== 'wearer' || !(s.audioDays > 0) || !allowed() || typeof root.MediaRecorder !== 'function') return;
     const a = await audioTrack();
     if (!a || shift) return;
     const m = mime('audio');
@@ -639,8 +639,10 @@
     if (!joined) return;
     if (!shiftAt) startShift();
     else if (s.kind === 'wearer' && allowed() && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
-    if (shiftAt && !shift && s.audioDays > 0) startShiftAudio();
+    // Shift audio is recording too: it runs only where the room allows recording, like the ring.
+    if (shiftAt && !shift && s.audioDays > 0 && allowed()) startShiftAudio();
     else if (shift && !(s.audioDays > 0)) { shift.stop(); shift = null; note('shift-audio-off', {}); chainAdd('shift-audio-off', {}); }
+    else if (shift && !allowed()) { shift.stop(); shift = null; note('shift-audio-off', { why: 'no-record' }); chainAdd('shift-audio-off', { why: 'no-record' }); }
     if (event && !allowed()) stop('no-record');   // the room forbids recording now (a monitor room without monitorRecord)
     if (ring && !ring.dead && !allowed()) { ring.stop(); ring = null; note('ring-off', { why: 'no-record' }); chainAdd('ring-off', { why: 'no-record' }); }   // nor does the shift's ring
     // The ⏺ shows while this seat records: another stop (the meeting recorder's) must not take it down.

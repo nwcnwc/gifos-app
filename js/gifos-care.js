@@ -1,4 +1,5 @@
 /*
+ * Layer: Core.
  * gifos-care.js — care identity on a device: who the staff member is, what their role lets them do, the device lock,
  * and a lost device stopped. Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.
  *
@@ -14,11 +15,21 @@
  * ROLES. GifOS.sub.careMay(role, act): caregiver and admin record and save; a dispatcher looks in; a visitor only takes
  * part. Every check reads the role, never a plan name.
  *
- * THE LOCK (automatic logoff). A care device starts locked and locks again after idleLockMin minutes with no touch
- * (5 unless the pass says otherwise), and at once when the screen is hidden, unless this device is recording (a
- * recording seat keeps recording behind the lock). Unlocking asks the device's own unlock: a passkey (WebAuthn, the
- * same PRF passkey GifOS.lock uses) or a PIN of 6 or more digits (PBKDF2, checked on the device). The first unlock is set
- * up when the staff pass first arrives. Nothing about the unlock leaves the device.
+ * THE LOCK (automatic logoff) IS FOR STAFF DEVICES: a device whose care pass names a staff role (caregiver, dispatcher,
+ * admin). A staff device starts locked and locks again after idleLockMin minutes with no touch (5 unless the pass says
+ * otherwise), and when its screen stays hidden for CARE_NAV_KEEP_MS, unless it is recording (a recording seat keeps
+ * recording behind the lock). Its own navigation (a link, a reload, the meeting page opening) is not a hidden screen:
+ * the page that hides hands its unlock to the next page of this device that starts within CARE_NAV_KEEP_MS. Unlocking
+ * asks the device's own unlock: a passkey (WebAuthn, the same PRF passkey GifOS.lock uses) or a PIN of 6 or more digits
+ * (PBKDF2, checked on the device). The first unlock is set up when the staff pass first arrives. Nothing about the
+ * unlock leaves the device.
+ * NEVER LOCKED: a resident's device (one holding standingCamera: its camera seat, its "Are you OK?" and its look-in
+ * notices must always reach its person), and a family member or patient (the visitor role, with or without a pass).
+ * A FRAME NEVER DECIDES THE LOCK: a meeting page inside a page of this site (the Monitor's room frames, run.html#watch=1)
+ * is a seat of the page around it, not a screen of its own. It starts no lock and keeps no idle or hidden clock (it gets
+ * no touches; its idle clock would lock the device under a person who is busy on the outer page). Its lock is the outer
+ * page's: locked exactly while the outer page shows its lock (an unlocked wall's frames are unlocked, a locked wall covers
+ * them all), never a lock screen of its own; its touches count as the outer page's.
  *
  * A LOST DEVICE. The organization revokes that device's pass id (the revoked-pass list the payment service, the
  * meeting service and the TURN service read). The payment service then signs no meeting ticket for it and says so
@@ -34,8 +45,6 @@
  * handed to GifOS.careAudit when it is loaded (js/care-audit.js): append-only, hash-chained, signed, on this device.
  *
  * Logic only: no page element. js/core/view/care.js paints the lock and the staff line and feeds touches and hiding.
- *
- * Layer: Core (loaded with the subscription logic, js/core/files.json "apps").
  */
 (function (root) {
   'use strict';
@@ -46,6 +55,7 @@
   const LOCKED_KEY = 'gifos-care-locked';   // '1' while locked: a reload keeps the lock
   const PID_KEY = 'gifos-care-pid';         // the care pass id this device held last (a license change is a change of it)
   const STOPPED_KEY = 'gifos-care-stopped'; // {at, why, pid}: the organization revoked this device's pass
+  const KEEP_KEY = 'gifos-care-keep';       // {at}: an unlocked staff page of this device hid at `at` (its own navigation, or a hide not yet long)
   const PIN_MIN = 6;
   const PIN_RE = /^[0-9]{6,12}$/;
   const PIN_ITER = 600000;                  // as GifOS.lock's passphrase: ~0.3-1 s once per unlock
@@ -61,6 +71,8 @@
   const now = () => Date.now();
 
   let staffNow = null;        // {role, staffId, staffName, idleLockMin, ref} from the newest live care pass, or null
+  let cameraNow = false;      // this device holds standingCamera (a resident's camera device)
+  let hiddenSince = 0;        // when this page was last seen hidden while unlocked (0: on screen)
   let readOnce = false;       // staffNow was read at least once
   let lastTouch = now();
   let recordingNow = false;
@@ -90,6 +102,14 @@
   }
   function staff() { return staffNow ? { role: staffNow.role, staffId: staffNow.staffId, staffName: staffNow.staffName } : null; }
   function myName() { return staffNow && staffNow.staffName ? staffNow.staffName : null; }
+  // staffDevice(): the lock applies to this device: its care pass names a staff role, and it is no resident's camera.
+  function staffDevice() { return !!(staffNow && staffNow.role !== 'visitor') && !cameraNow; }
+  // follower(): this page is a frame inside a page of this site (the Monitor's room frames): it never decides the lock (no
+  // start lock, no clocks) and its touches are the outer page's. A frame on another site's page (an embed) is its own screen.
+  function follower() { try { return root.parent !== root && !!root.parent.GifOS; } catch (e) { return false; } }
+  // lockable(): this page decides a lock (a staff device's own page, not a follower frame).
+  function lockable() { return staffDevice() && !follower(); }
+  function keepMs() { return GifOS.timings.CARE_NAV_KEEP_MS; }
   function idleMs() { return on() ? ((staffNow && staffNow.idleLockMin) || (SUB() ? SUB().CARE_IDLE_MIN : 5)) * 60000 : 0; }
 
   // ---- the audit log (js/care-audit.js), when loaded -----------------------------------------------------------------
@@ -104,10 +124,11 @@
   // ---- the staff pass --------------------------------------------------------------------------------------------------
   // refresh() -> staff(): read the device's care pass again (a pass arrived, ran out, or was wiped).
   async function refresh() {
-    let st = null;
+    let st = null, cam = false;
     try { st = subs() && subs().careStaff ? await subs().careStaff() : null; } catch (e) { st = null; }
-    const was = staffNow, first = !readOnce;
-    staffNow = st; readOnce = true;
+    try { cam = !!(GifOS.rights && typeof GifOS.rights.can === 'function' && (await GifOS.rights.can('standingCamera'))); } catch (e) { cam = false; }
+    const was = staffNow, first = !readOnce, wasLockable = readOnce && lockable();
+    staffNow = st; cameraNow = cam; readOnce = true;
     const stopped = readJson(STOPPED_KEY);
     if (st && stopped && stopped.ref && stopped.ref !== st.ref) { writeJson(STOPPED_KEY, null); }   // a new pass for this device: it starts afresh
     const k = (x) => (x ? x.ref + '|' + x.role + '|' + x.staffId : '');
@@ -116,41 +137,73 @@
       let held = null; try { held = store().getItem(PID_KEY); } catch (e) {}
       const pidNow = st ? st.ref : '';
       if ((held || '') !== pidNow) { note('license', { ref: st ? st.ref : null, was: held || null }); try { store().setItem(PID_KEY, pidNow); } catch (e) {} }
-      // A care device starts locked: the staff member unlocks it (their own unlock on this device).
-      if (st && !was) lock('start');
       tell('staff');
     }
+    // A staff device starts locked: the staff member unlocks it (their own unlock on this device), unless this page is the
+    // next page of an unlocked one (carried()).
+    if (lockable() && !wasLockable && !locked() && !carried()) lock('start');
     if (first && early.length) { const list = early.splice(0); for (const [k, f, at] of list) note(k, Object.assign({}, f, { heldMs: Math.max(0, now() - at) })); }
     return staff();
   }
 
   // ---- the lock ----------------------------------------------------------------------------------------------------------
-  function locked() { try { return store().getItem(LOCKED_KEY) === '1'; } catch (e) { return false; } }
+  // locked(): the device's lock is on. Before the care pass is first read the stored word stands; after, it binds only a
+  // staff device or a stopped one (a resident's camera, a visitor or a family phone never shows a lock, even one written
+  // on it before).
+  function locked() {
+    if (follower()) { try { const P = root.parent.GifOS.care; return !!(P && P.locked()); } catch (e) { return false; } }   // the outer page's lock
+    let w = false; try { w = store().getItem(LOCKED_KEY) === '1'; } catch (e) { w = false; }
+    return w && (!readOnce || staffDevice() || isStopped());
+  }
   function isStopped() { return !!readJson(STOPPED_KEY); }
+  // carried(): an unlocked page of this device hid for its own navigation within CARE_NAV_KEEP_MS of this page's start
+  // (the navigation starts before the old page hides). The hand-over is taken once.
+  function carried() {
+    const k = readJson(KEEP_KEY);
+    writeJson(KEEP_KEY, null);
+    if (!k || !Number.isFinite(k.at)) return false;
+    let t0 = now(); try { if (root.performance && Number.isFinite(root.performance.timeOrigin)) t0 = root.performance.timeOrigin; } catch (e) {}
+    return k.at >= t0 - keepMs() && k.at <= now();
+  }
   function hasUnlock() { const u = readJson(UNLOCK_KEY); return !!(u && (u.kind === 'pin' || u.kind === 'passkey')); }
   function unlockKind() { const u = readJson(UNLOCK_KEY); return u ? u.kind : null; }
   function lock(why) {
     if (!on()) return false;
+    if (!staffDevice() && why !== 'revoked') return false;   // the lock is for staff devices; a stopped device locks whatever it was
     const was = locked();
+    hiddenSince = 0; writeJson(KEEP_KEY, null);
     try { store().setItem(LOCKED_KEY, '1'); } catch (e) {}
     if (!was) { note('lock', { why: String(why || 'idle').slice(0, 16) }); tell('lock'); }
     return true;
   }
-  function touch() { lastTouch = now(); }
+  function touch() {
+    lastTouch = now();
+    if (follower()) { try { if (root.parent.GifOS.care) root.parent.GifOS.care.touch(); } catch (e) {} }   // a frame's touch is the outer page's
+  }
   function recording(onNow) { recordingNow = !!onNow; }
-  // tick(t, hidden) -> 'idle' | 'hidden' | null: what locks the device now. hidden: the page is not on screen. A recording
-  // seat never locks on hiding (its camera keeps recording behind a lock it gets from idling); a viewer does.
+  // tick(t, hidden) -> 'idle' | 'hidden' | null: what locks the device now. hidden: the page is not on screen. A viewer's
+  // page hidden for CARE_NAV_KEEP_MS locks (a hide shorter than that is the device's own navigation: the hide is written
+  // down for the next page, carried()); a recording seat never locks on hiding (its camera keeps recording behind a lock it
+  // gets from idling). Only a staff device's own page keeps these clocks.
   function tick(t, hidden) {
-    if (!on() || locked()) return null;
-    if (!staffNow && !envCare() && !isStopped()) return null;
-    if (hidden && !recordingNow) { lock('hidden'); return 'hidden'; }
+    if (!lockable() || locked()) { hiddenSince = 0; return null; }
+    const at = t == null ? now() : t;
+    if (hidden && !recordingNow) {
+      if (!hiddenSince) { hiddenSince = at; writeJson(KEEP_KEY, { at }); }
+      if (at - hiddenSince >= keepMs()) { lock('hidden'); return 'hidden'; }
+      return null;
+    }
+    if (hiddenSince) {   // back on screen: a hide that lasted is a hidden screen (a frozen page's clock did not run)
+      const was = hiddenSince; hiddenSince = 0; writeJson(KEEP_KEY, null);
+      if (!recordingNow && at - was >= keepMs()) { lock('hidden'); return 'hidden'; }
+    }
     const ms = idleMs();
-    if (ms > 0 && (t == null ? now() : t) - lastTouch >= ms) { lock('idle'); return 'idle'; }
+    if (ms > 0 && at - lastTouch >= ms) { lock('idle'); return 'idle'; }
     return null;
   }
   function done(how) {
     try { store().removeItem(LOCKED_KEY); } catch (e) {}
-    lastTouch = now();
+    lastTouch = now(); hiddenSince = 0;
     note('unlock', { how });
     tell('unlock');
     return { ok: true };
@@ -241,7 +294,7 @@
 
   GifOS.care = {
     PIN_MIN, on, envCare, role, may, refusal, allow, staff, myName, idleMs, refresh,
-    locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock,
+    lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock,
     stopped: stop, wipe,
     note, noteRoom, proofFor, checkPeer, peerStaff, peerLabel, peers: peerList,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },

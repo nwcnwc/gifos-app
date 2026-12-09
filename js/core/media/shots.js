@@ -7,21 +7,22 @@
  * began. Nothing is sent: no frame, no message, no byte goes to the wire or to a server, and nobody else's transcript
  * changes. Another device that keeps a transcript takes its own pictures of what it shows.
  *
- * The rules that decide what may be taken stay in the view part (js/core/view/view.js shareShotsSource): a share this
- * viewer sees blurred is never taken, a transcript turned off takes nothing and forgets every picture, and a host's
- * "AI notes: Off" order takes nothing. This file only watches pictures it is handed and keeps them.
+ * The rules that decide what may be taken are the core's (js/core/meeting.js shotsNow, shotShares): a share this viewer
+ * sees blurred is never taken, a transcript turned off takes nothing and forgets every picture, and a host's "AI notes:
+ * Off" order takes nothing. The media plane hands this sampler its source (plane-browser.js shotSource: the core's rules,
+ * the share's track) and reports the pictures up (planMeasured('shots'), the view reads model.media.shots()). This file
+ * only watches pictures it is handed and keeps them. The views paint the pictures and open them (js/core/view/kit.js).
  *
  *   detector(opts)        the change finder, pure (node tests drive it with arrays): feed(luma, now) -> null | { at } (at: when the screen last moved)
  *   attach(src)           start watching: src.on() may we take pictures now, src.keep() is the transcript kept,
  *                         src.shares() [{ sid, name, mine, track }], src.changed() a picture came or went (repaint)
  *   list()                the pictures kept, oldest first: { id, sid, name, mine, at, w, h, url, blob }
- *   exportZip(lines, title, label)  Promise<Blob>: the download, a .zip of transcript.txt/.md/.html and shots/
- *   open(id)              show one picture full size over the page (a tap closes it)
+ *   exportZip(lines, title, label, pics)  Promise<Blob>: the download, a .zip of transcript.txt/.md/.html and shots/
  *
  * The cost on a phone: one 64x36 sample of each share per SHARESHOT_TICK_MS (a second; every 2nd or 4th second once the screen
  * has held still a while), nothing while the tab is hidden, and a
  * full-size picture (at most MAX_W wide, JPEG) only when a change has settled.
- * Layer: Views.
+ * Layer: Media plane.
  */
 (function (root) {
   'use strict';
@@ -100,7 +101,8 @@
       },
       reset: function () { prev = null; still = 0; since = null; shots = []; times = []; cand = null; refines = 0; },
       // a new sampling baseline (the share's picture now comes by another path); the screenshots already taken still count
-      rebase: function () { prev = null; still = 0; since = null; cand = null; }
+      rebase: function () { prev = null; still = 0; since = null; cand = null; },
+      taken: function () { return shots.length; }
     };
   }
   // b shows the scene with more edge than a where the two differ (the cells that changed: a block the video sharpened, a
@@ -128,6 +130,10 @@
   var src = null, timer = 0, busy = false, seq = 0;
   var cost = { n: 0, ms: 0, max: 0 };   // main-thread time of the samples (what a phone pays), for the trace and tests
   var watch = new Map();   // sid -> { det, track, el, own }
+  // sid -> that share's change finder, kept while the share is out of the list a while (held blurred by this viewer's check, off the Stage
+  // a moment): the pictures it already took still count when it comes back, so a slide is not taken again. Only a transcript turned off
+  // (forget(true)) forgets them.
+  var dets = new Map(), DETS_MAX = 32;
   var shots = [];
   var trace = [];
   function note(k, x) {
@@ -205,6 +211,7 @@
   function forget(all) {
     watch.forEach(function (w) { if (w.own) { try { w.own.srcObject = null; w.own.remove(); } catch (e) {} } });
     watch.clear();
+    if (all) dets.clear();
     if (all && shots.length) {
       shots.forEach(function (s) { try { URL.revokeObjectURL(s.url); } catch (e) {} });
       shots = [];
@@ -228,7 +235,11 @@
       if (!sh || !sh.track || sh.track.readyState === 'ended') continue;
       seen[sh.sid] = 1;
       var w = watch.get(sh.sid);
-      if (!w) { w = { det: detector(), track: sh.track, own: null }; watch.set(sh.sid, w); note('watch', { sid: String(sh.sid).slice(0, 8) }); }
+      if (!w) {
+        var det = dets.get(sh.sid);
+        if (det) det.rebase(); else { det = detector(); dets.set(sh.sid, det); if (dets.size > DETS_MAX) dets.delete(dets.keys().next().value); }
+        w = { det: det, track: sh.track, own: null }; watch.set(sh.sid, w); note('watch', { sid: String(sh.sid).slice(0, 8), again: det.taken() > 0 });
+      }
       if (w.track !== sh.track) { w.track = sh.track; w.det.rebase(); note('track', { sid: String(sh.sid).slice(0, 8) }); }   // the same share by another path: keep its screenshots, sample afresh
       // A screen that has held still for a while is sampled less often (every 2nd, then every 4th second): most of a talk
       // is one slide on screen, and the first sample that sees it move goes back to every second.
@@ -258,31 +269,8 @@
   function attach(s) {
     src = s;
     if (!timer) timer = setInterval(tick, TICK_MS);
-    if (typeof document !== 'undefined' && !attach.wired) {
-      attach.wired = true;
-      // a tap on a picture in the transcript opens it full size
-      document.addEventListener('click', function (e) {
-        var img = e.target && e.target.closest ? e.target.closest('img[data-shot]') : null;
-        if (img) { e.preventDefault(); open(img.getAttribute('data-shot')); }
-      });
-    }
   }
   function list() { return shots.slice(); }
-  function byId(id) { for (var i = 0; i < shots.length; i++) if (shots[i].id === id) return shots[i]; return null; }
-  function open(id) {
-    var s = byId(id); if (!s) return;
-    var old = document.getElementById('shareshot-view'); if (old) old.remove();
-    var bg = document.createElement('div');
-    bg.id = 'shareshot-view'; bg.className = 'shareshot-view'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
-    var img = document.createElement('img'); img.src = s.url; img.alt = s.label || '';
-    var cap = document.createElement('div'); cap.className = 'shareshot-cap'; cap.textContent = s.label || '';
-    bg.appendChild(img); bg.appendChild(cap);
-    var close = function () { bg.remove(); document.removeEventListener('keydown', key, true); };
-    var key = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    bg.addEventListener('click', close);
-    document.addEventListener('keydown', key, true);
-    document.body.appendChild(bg);
-  }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   // ---- the download: one .zip, built here in the browser (no network) --------------------------------------------
   //   transcript.txt   the plain lines, each picture as a marker in line: [10:42 Screenshot: Ana's screen -> shots/0003-ana-1042.jpg]
@@ -368,10 +356,9 @@
     return exportFiles(lines, title, label, pics || shots).then(function (files) { return new Blob([zipStore(files)], { type: 'application/zip' }); });
   }
   GifOS.shareShots = {
-    detector: detector, softness: softness, attach: attach, list: list, open: open, exportZip: exportZip, exportFiles: exportFiles, zipStore: zipStore,
+    detector: detector, softness: softness, attach: attach, list: list, exportZip: exportZip, exportFiles: exportFiles, zipStore: zipStore,
     trace: function () { return trace.slice(); }, tick: tick,
-    cost: function () { var own = 0; watch.forEach(function (w) { if (w.own) own++; }); return { n: cost.n, totalMs: +cost.ms.toFixed(1), avgMs: cost.n ? +(cost.ms / cost.n).toFixed(2) : 0, maxMs: +cost.max.toFixed(2), own: own }; }, W: W, H: H, TICK_MS: TICK_MS,
-    label: function (id, words) { var s = byId(id); if (s) s.label = words; }
+    cost: function () { var own = 0; watch.forEach(function (w) { if (w.own) own++; }); return { n: cost.n, totalMs: +cost.ms.toFixed(1), avgMs: cost.n ? +(cost.ms / cost.n).toFixed(2) : 0, maxMs: +cost.max.toFixed(2), own: own }; }, W: W, H: H, TICK_MS: TICK_MS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.shareShots;
 })(typeof window !== 'undefined' ? window : globalThis);

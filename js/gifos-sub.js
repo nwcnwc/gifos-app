@@ -669,6 +669,18 @@
     return ASK_TAG + '\x00' + String(action) + '\x00' + String(subId) + '\x00' + String(at);
   }
   const askFresh = (at, nowS) => intS(at) && Math.abs(nowS - at) <= ASK_WINDOW_S;
+  // THE DEVICE'S OWN KEY ON A JOIN (CARETICKET2, 2026-12-09): a join may carry dev (the joining browser's own sealed,
+  // non-extractable Ed25519 key, base64) and devSig over devMessage(action, id, at), the join's own action, record id and
+  // time. The pay Worker keeps dev on the place; a later join that takes over only places the same dev holds is the
+  // device moving room to room, not another device taking the plan, so it costs no eviction budget.
+  const devMessage = (action, id, at) => askMessage('dev:' + action, id, at);
+  // devOf(subtle, body, action, id) -> body.dev when it is a sound key whose devSig signs devMessage(action, id, body.at),
+  // else null. Never throws.
+  async function devOf(subtle, body, action, id) {
+    const k = body && edKeyOk(body.dev);
+    if (!k || typeof body.devSig !== 'string') return null;
+    return (await edVerify(subtle, k, body.devSig, devMessage(action, id, body.at))) ? k : null;
+  }
 
   // ---- who may enter an admin room ------------------------------------------
   // admission({adminRoom, roomGrants, listLength, hold, entrant, freeWords}) where entrant is {isAdmin, grants}.
@@ -1438,7 +1450,7 @@
     ACL_FLAGS, ACL_SCOPE, aclAdd, aclJoin, aclLimit, aclHas, aclView, aclFromSay,
     TIERS, TIER_IDS, PERIODS, NEGOTIATED, ADDONS, usd, covers, upgradeOk, upgradeCharge, APP_TIERS, tiersSoldIn, tiersListed, GRANT_APPS, GRANT_LABELS, grantLabels, FREE, TEXT, PEOPLE_LIMIT, LICENSE_KIND, SELLER, KEY_RE, edKeyOk, edKeyWeak, edSigWeak, edVerify, SUB_ID_RE, ASK_WINDOW_S,
     FREE_PLAN, FREE_LIMIT, PLANS, PLAN_IDS, PRODUCT_IDS, presetOf, isPlan, isPaid,
-    checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh, careAuditMessage,
+    checkLicense, verifyLicense, rightsOf, storageAfterLapse, proofMessage, verifyProof, askMessage, askFresh, devMessage, devOf, careAuditMessage,
     admission, roomContext, doorContext, roomTierOf, clearNoPwRight, xoffNonce, xblkOffRight, credId, doorVerdict, doorProofOk,
     TICKET_KIND, GRANT_TICKET_FIELDS, CID_RE, grantTicketMessage, TICKET_S, RENEW_EVERY_S, meetingTag, checkTicket, verifyTicket, ticketRights,
     PASS_KIND, passSeconds, PASS_PLAN, PASS_PRICE, PASS_VALUE, ORDER_ID_RE, PASS_ID_RE, passMessage, checkPass, passLive, passEnd, verifyPass, recoveryKeyOk,

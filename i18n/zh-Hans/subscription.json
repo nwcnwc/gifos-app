@@ -70,7 +70,7 @@
   "subscription.pmMeetings": "正在使用此方案的会议",
   "subscription.pmMeetingsNone": "此方案目前不在任何会议中",
   "subscription.pmMoveHow": "在此设备上开始或加入会议；系统会询问哪一场会议让出位置。",
-  "subscription.pmFileGet": "下载订阅文件",
+  "subscription.pmFileGet": "下载方案收据",
   "subscription.pmFileUse": "使用订阅文件",
   "subscription.pmMove": "将我的方案复制到另一台设备",
   "subscription.pmMoveGo": "将我的方案复制到另一台设备",
@@ -111,7 +111,7 @@
   "subscription.pmElsewhere": "此浏览器未参加过的会议",
   "subscription.pmWorking": "正在处理…",
   "subscription.pmFailed": "没有成功。请重新开始。",
-  "subscription.pmSaved": "已保存。请妥善保管：任何持有该文件的人都能使用您的方案。",
+  "subscription.pmSaved": "已保存。此收据显示您的方案。它不包含方案的密钥，因此任何人都无法用它加入会议。",
   "subscription.pmSignedOut": "您的方案已在其他设备上停止。此设备仍保留您的方案。",
   "subscription.pmReceipt": "收据",
   "subscription.receipt.openPlans": "GifOS 方案",
@@ -264,5 +264,12 @@
   "subscription.heldAddon": "已拥有",
   "subscription.addonUntil": "有效至 {until}",
   "subscription.heldAddonLine": "附加项「{name}」：有效至 {until}。",
-  "subscription.heldAddonLineNever": "附加项「{name}」：已拥有。"
+  "subscription.heldAddonLineNever": "附加项「{name}」：已拥有。",
+  "subscription.pmGive": "赠送此方案",
+  "subscription.pmGiveTitle": "赠送此方案？",
+  "subscription.pmGiveWarn": "这会生成一个包含您方案密钥的文件。任何拿到此文件的人都能使用此方案。只发送给您要赠送的人。",
+  "subscription.pmGiveYes": "生成文件",
+  "subscription.pmGiven": "已保存。任何拿到此文件的人都能使用此方案。只发送给您要赠送的人。",
+  "subscription.pmKeyNote": "该文件包含此方案的密钥。任何拿到其副本的人都能使用您的方案。",
+  "subscription.pmKeyStop": "停止其他副本上的方案"
 }

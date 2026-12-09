@@ -45,6 +45,11 @@
     BC_RECONNECT_MS: 60000,   // ms
     BELL_ALONE_MS: 6000,   // ms
     BELL_RENEW_BEFORE_MS: 2628000000,   // ms
+    BGQ_ALONE_MS: 30000,   // ms
+    BGQ_ITEM_MAX_MS: 600000,   // ms
+    BGQ_QUIET_MS: 20000,   // ms
+    BGQ_RATE_KEEP_MS: 3600000,   // ms
+    BGQ_SHARE_PCT: 50,   // pct
     BG_BEAT_MS: 50,   // ms
     BLUR_MAX_FRAC: 0.045,   // ratio
     BLUR_MIN_FRAC: 0.018,   // ratio
@@ -99,6 +104,7 @@
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
+    CARE_NAV_KEEP_MS: 5000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARRY_ASK_MS: 4000,   // ms
     CARRY_LOOK_MS: 1000,   // ms
@@ -333,11 +339,14 @@
     RB_END_SLACK_MS: 3000,   // ms
     RB_SKIP_MS: 2000,   // ms
     RB_SKIP_TRIES: 5,   // count
+    RC_ARM_MS: 700,   // ms
     RC_ASK_MS: 60000,   // ms
     RC_FLUSH_MS: 20,   // ms
+    RC_IDLE_MS: 600000,   // ms
     RC_LINK_TICK_MS: 500,   // ms
     RC_PAIR_MS: 300000,   // ms
     RC_PRESS_MS: 500,   // ms
+    RC_RESUME_MS: 120000,   // ms
     RC_SETTLE_MS: 500,   // ms
     RC_STALE_MS: 2500,   // ms
     RC_UNLOCK_MS: 60000,   // ms
@@ -492,6 +501,8 @@
     WSP_MIN_S: 0.4,   // s
     WSP_PRE_MS: 400,   // ms
     WSP_RESCAN_MAX: 15,   // count
+    WSP_SEED_MS: 20000,   // ms
+    WSP_SEED_RETRY_MS: 86400000,   // ms
     WSP_STARVE_MS: 1000,   // ms
     WSP_STARVE_N: 2,   // count
     WSP_STARVE_WIN: 30000,   // ms
