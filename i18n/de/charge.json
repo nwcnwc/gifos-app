@@ -97,5 +97,6 @@
   "charge.receiptView.period.monthly12": "12 monatliche Zahlungen",
   "charge.receiptView.leftDays": "{d} Tage {h} Stunden",
   "charge.receiptView.leftHours": "{h} Stunden {m} Minuten",
-  "charge.receiptView.leftMinutes": "{m} Minuten"
+  "charge.receiptView.leftMinutes": "{m} Minuten",
+  "charge.receiptView.paperNote": "Dieser Beleg zeigt, was gekauft wurde. Er enthält nicht den Schlüssel des Tarifs und kann nicht zum Beitreten zu einer Besprechung verwendet werden. Der Tarif bleibt auf dem Gerät, das ihn hat."
 }

@@ -98,10 +98,11 @@
     const rows = plan.rows(files, { tr });
     head(tr('charge.receiptView.subTitle', 'GifOS Meet subscription'), '');
     plan.mount($('rv'), rows, { files, tr });
-    const c = GifOS.sub && GifOS.sub.credentialOk ? GifOS.sub.credentialOk(json(files, 'subscription.json')) : null;
-    const lic = c ? await licenseOf(files) : null;
-    if (lic) line('seal ok', '✓ ' + tr('charge.receiptView.licenseOk', 'The plan’s license in this file is signed by ' + siteEnv().signer + '.'), 'rv-seal');
-    plan.foot($('rv'), tr);
+    // A paper names its plan without the key; its license is checked the same way, for that plan.
+    const shown = json(files, 'subscription.json');
+    const lic = shown && typeof shown.subId === 'string' ? await licenseOf(files) : null;
+    if (lic && lic.subId === shown.subId) line('seal ok', '✓ ' + tr('charge.receiptView.licenseOk', 'The plan’s license in this file is signed by ' + siteEnv().signer + '.'), 'rv-seal');
+    plan.foot($('rv'), tr, files);
     doc.documentElement.dataset.receipt = 'subscription';
   }
 

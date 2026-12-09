@@ -149,13 +149,12 @@
   "h264": "js/core/ports/h264.js", "xv": "js/core/ports/xv.js", "xvLib": "js/gifos-explicit.js", "xvCatalog": "js/safeguard/video.json", "xvCheck": "js/core/media/xvcheck.js"
  },
  "chrome": ["js/sw-register.js", "js/build.js", "js/build-badge.js", "js/gifos-themes.js", "js/gifos-i18n.js", "js/gifos-help.js"],
- "pay": ["js/gifos-bignum.js", "js/gifos-base-net.js", "js/gifos-x402.js", "js/gifos-charge.js", "js/gifos-purse.js", "js/gifos-paywallet.js", "js/gifos-onramp.js", "js/gifos-store-skus.js", "js/gifos-store-rail.js", "js/gifos-pay-broker.js"],
+ "pay": ["js/gifos-bignum.js", "js/gifos-base-net.js", "js/gifos-x402.js", "js/gifos-charge.js", "js/gifos-purse.js", "js/gifos-paywallet.js", "js/gifos-onramp.js", "js/gifos-store-skus.js", "js/gifos-store-rail.js", "js/gifos-app-perm.js", "js/gifos-pay-broker.js"],
  "os": ["js/gifos-assets.js", "js/gifos-avatar.js", "js/gifos-install.js", "js/gifos-lock.js", "js/app-update.js", "js/gifos-perms.js", "js/gifos-library.js", "js/camera-studio.js", "js/meet-host.js"],
- "mediaLib": ["js/gifos-ondevice.js"],
+ "mediaLib": ["js/gifos-ondevice.js", "js/core/media/shots.js"],
  "pageLib": ["js/meet-views.js", "js/tv-publish.js"],
  "pages": {
   "meet.html": [
-   "js/core/view/shareshots.js",
    "js/core/view/subs.js",
    "js/core/view/care.js",
    "js/core/view/alarm.js",
@@ -171,7 +170,6 @@
    "js/core/view/meet.js"
   ],
   "cast.html": [
-   "js/core/view/shareshots.js",
    "js/core/view/subs.js",
    "js/core/view/care.js",
    "js/core/view/alarm.js",
@@ -193,7 +191,6 @@
    "js/calendar-remind.js"
   ],
   "embed.html": [
-   "js/core/view/shareshots.js",
    "js/core/view/embed.js"
   ]
  }
