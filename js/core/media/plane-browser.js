@@ -5047,6 +5047,18 @@
         const k = String(pid);
         if ((inOn && (held(pid) || lv(pid) < 2)) || rolled.get(k) === v) out.push({ id: pid, el: v });
       }
+      // A screen shared from the Row reaches me through its sharer's Stage feed while the tile shows the camera: the share is its own
+      // source, 'scr:<seat>' (the core's xvHeld reads it for the share itself, pic 'share'; a hold on the camera never holds the share).
+      if (inOn) for (const pid of __C.peers.keys()) {
+        if (!(0, /*()*/__C.shareOnlyStage)(pid)) continue;
+        const sh = ctScreenTrack(pid);
+        if (!sh || !sh.track || sh.from !== 'stg') continue;
+        const id = 'scr:' + pid;
+        let lvs = 2; try { lvs = (0, /*()*/__C.xvLv)(pid, 'stage') | 0; } catch (e) { lvs = 2; }
+        if (!(held(id) || lvs < 2)) continue;
+        let el = null; try { const f = __C.mosIn && __C.mosIn.get('stg:' + pid); el = f && f.el && f.el.srcObject ? f.el : null; } catch (e) { el = null; }
+        out.push(el ? { id, el } : { id, track: sh.track });
+      }
       // A rolled picture that is not the seat's own tile (a Stage feed): its own source, 'pk:<seat>'.
       for (const [pid, el] of rolled) {
         const p = __C.peers.get(pid) || __C.peers.get(Number(pid));
@@ -10488,7 +10500,7 @@
     // A SHARE SINK (act.sink(el, { role: 'share', id }) through the core's order): the element shows that screen's picture,
     // bound again only when the track changes, and wears the room's blur for its sharer as a tile does (receiver-side blur:
     // a sender that ships clear pixels where the room blurs them stays blurred; its text stays clear unless a moderator
-    // blurred the sharer; one face rule, ONEFACE S5: the sharer's Stage picture). Mine is my own capture. facts null: the
+    // blurred the sharer; one face rule, ONEFACE S5: the share's own Stage level, pic 'share'). Mine is my own capture. facts null: the
     // view dropped the element (unbound). Answers where the picture comes from, and whether it was bound again just now.
     function sinkBind(el, f) {
       if (!el) return null;
@@ -10502,7 +10514,7 @@
         wkBindVideo(el, st);   // the plane's one binder: the picture (WebKit: laid out first)
         if (tr) { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); }
       }
-      facePaint(el, f.id === __C.myId ? { pic: 'none' } : { id: f.id, where: 'stage', pic: 'cam' });
+      facePaint(el, f.id === __C.myId ? { pic: 'none' } : { id: f.id, where: 'stage', pic: 'share' });
       return { from: src ? src.from : 'none', live: !!tr, bound };
     }
     // THE SCREEN SHOT SAMPLER's source (js/core/media/shots.js): the core's rules (model.chat.shots, shotShares), each

@@ -119,9 +119,9 @@
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
     // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
     // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
-    // its sharer's Stage picture. No answer (no media plane): blurred.
+    // its own level (pic 'share'). No answer (no media plane): blurred.
     function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
+    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'share' } : {}; }
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
       M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
