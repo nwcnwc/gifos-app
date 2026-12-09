@@ -6182,6 +6182,7 @@
       // line is nearly unreachable anyway: paintShare hides the control where
       // the API is absent. A scripted call returns without a status line.
       if (!canScreenShare()) return;
+      if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its screen is handed in (shareStream)
       if ((0, /*()*/__C.forcedCamOff)('me')) { (0, /*()*/__C.sayState)('shareVideoOff'); return; }
       // Already being on stage does not waive this. The stage grant and the
       // screen grant are different orders.
@@ -9292,6 +9293,7 @@
       // A care site's monitoring room records only when its agency allowed it (the host's monitorRecord): the core keeps
       // GifOS.monitorRoomNoRecord from the room's line items (js/care-monitor.js profile).
       if (GifOS.monitorRoomNoRecord === true) { const m = 'Recording is off in this monitoring room. The care agency can turn it on.'; (0, /*()*/__C.setStatus)(m); return m; }
+      if ((0, /*()*/__C.rcSealed)()) return 'Recording is not available over Remote Control.';   // the Remote Control surface opens no capture of its own
       recStarting = true;
       let armed = false;
       let videoTrack = null;
@@ -9568,6 +9570,7 @@
     // stream is the audio-only fallback, else null.
     function gumRefused(e) { return !!(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')); }
     function gumWithMicFallback(md, constraints) {
+      if ((0, /*()*/__C.rcSealed)()) { const e = new Error('Remote Control opens no device here'); e.name = 'NotAllowedError'; return Promise.reject(e); }   // every caller's one road to the device: sealed on the Remote Control surface
       return md.getUserMedia(constraints).then((stream) => ({ stream, camErr: null }), (e) => {
         if (!constraints.video || !constraints.audio || gumRefused(e)) throw e;
         return md.getUserMedia({ audio: true }).then((stream) => ({ stream, camErr: e }));
