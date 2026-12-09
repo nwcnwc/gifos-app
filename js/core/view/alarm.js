@@ -9,6 +9,8 @@
  *         (where the device can speak). Nothing rings anyone until the ask's time is up.
  *   up    "Calling for help" stays on screen until someone acknowledges.
  *   ack   "<name> has seen this" for a while.   ok: "Glad you're OK", briefly.   none: nothing.
+ * Always reachable on the device that raised it: the screen and its line paint at the top of the page's stacking order,
+ * above a care lock (view/care.js), and outside the body, which a care lock makes inert.
  * Loaded by every page that has a screen.
  */
 (function (root) {
@@ -17,11 +19,11 @@
   if (GifOS.alarmView || !root.document) return;
   const doc = root.document;
   const WHAT = { fall: 'It looks like you may have fallen.', still: 'You have not moved for a long time.', help: 'You asked for help.', dark: 'The camera cannot see the room.' };
-  const CSS = '#cw-alarm{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483600;background:#101820;color:#f4f7fa;display:flex;align-items:center;justify-content:center;font:18px system-ui,sans-serif;text-align:center}' +
+  const CSS = '#cw-alarm{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;background:#101820;color:#f4f7fa;display:flex;align-items:center;justify-content:center;font:18px system-ui,sans-serif;text-align:center}' +
     '#cw-alarm .cw-box{width:min(460px,calc(100vw - 32px))}#cw-alarm h2{font-size:2.2rem;margin:0 0 .5rem}#cw-alarm p{margin:.4rem 0 1.2rem;color:#c9d3dc}' +
     '#cw-alarm button{display:block;width:100%;margin:.6rem 0;padding:1.1rem;border-radius:16px;border:0;font-size:1.5rem;font-weight:600;cursor:pointer}' +
     '#cw-alarm .cw-ok{background:#2e9d5b;color:#fff;font-size:2rem;padding:1.4rem}#cw-alarm .cw-help{background:#c83a3a;color:#fff}' +
-    '#cw-line{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483600;padding:.5rem .9rem;border-radius:999px;background:rgba(16,24,32,.92);color:#f4f7fa;font:15px system-ui,sans-serif;max-width:calc(100vw - 32px)}';
+    '#cw-line{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483647;padding:.5rem .9rem;border-radius:999px;background:rgba(16,24,32,.92);color:#f4f7fa;font:15px system-ui,sans-serif;max-width:calc(100vw - 32px)}';
   const T = GifOS.timings || {};
   let box = null, line = null, lineT = null, beep = null, spoken = 0;
 
@@ -43,7 +45,7 @@
   function say(text) { try { if (root.speechSynthesis && root.SpeechSynthesisUtterance) { root.speechSynthesis.cancel(); root.speechSynthesis.speak(new root.SpeechSynthesisUtterance(text)); } } catch (e) {} }
   function close() { if (box) { box.remove(); box = null; } tone(false); }
   function note(text, ms) {
-    if (!line) { line = el('div', { id: 'cw-line', role: 'status', 'aria-live': 'polite' }); (doc.body || doc.documentElement).appendChild(line); }
+    if (!line) { line = el('div', { id: 'cw-line', role: 'status', 'aria-live': 'polite' }); doc.documentElement.appendChild(line); }
     line.textContent = text; line.hidden = !text;
     clearTimeout(lineT); if (ms) lineT = setTimeout(() => { if (line) line.hidden = true; }, ms);
   }
@@ -61,7 +63,7 @@
       return;
     }
     note('', 0);
-    if (!box) { box = el('div', { id: 'cw-alarm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-alarm-title' }); (doc.body || doc.documentElement).appendChild(box); }
+    if (!box) { box = el('div', { id: 'cw-alarm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-alarm-title' }); doc.documentElement.appendChild(box); }   // outside the body: never inert
     box.textContent = '';
     const b = el('div', { class: 'cw-box' }); box.appendChild(b);
     if (al.s === 'ask') {

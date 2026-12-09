@@ -151,8 +151,9 @@
     const all = doc.createElement('button'); all.type = 'button'; all.className = 'hv-app ' + (cls || ''); all.dataset.act = 'apps';
     all.innerHTML = '<span class="hv-app-pic">' + svg('grid') + '</span><span class="hv-app-n">' + esc(W.allApps) + '</span>'; return all;
   }
-  // The launchers a look already is (Meeting, Rooms, Broadcast) are left out of its short app rows.
-  const BUILT_IN = /^(meeting|meet|rooms|broadcast|video|me|my identity)$/i;
+  // The launchers a look already is (Meeting, Rooms, Broadcast) are left out of its short app rows, and so are the care
+  // launchers beside them (Monitor, Bodycam): a look's row is the person's own apps (a profile's dock may still name them).
+  const BUILT_IN = /^(meeting|meet|rooms|broadcast|video|me|my identity|monitor|bodycam)$/i;
   // The dock: a site's profile may name its apps and their order (GifOS.env.profile.defaultApps.dock, appIds); else the
   // first apps of the Home Screen that are not built in.
   const dockIds = () => { const p = siteEnv().profile; return p && p.defaultApps && Array.isArray(p.defaultApps.dock) ? p.defaultApps.dock : null; };
