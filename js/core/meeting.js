@@ -566,7 +566,7 @@
       sink: (el, facts) => sinkAdd(el, facts),
       share: (on, why) => shareAct(on, why),
       shareAgain: () => shareAgain(),
-      careCamera: (what) => careCamPress(what),
+      careCamera: (what, min) => careCamPress(what, min),   // min: the pause pick ('pause')
       alarmAnswer: (v) => alarmAnswer(v),
       unsink: (el) => sinkDrop(el),
       shots: (on) => shotsPick(on),
@@ -1838,7 +1838,7 @@
         };
       })(),
       // the care camera seat's standing line (model.care.line) and its person's buttons (act.careCamera)
-      careLine = () => careCam.line(), careCamPress = (what) => careCam.act(what),
+      careLine = () => careCam.line(), careCamPress = (what, min) => careCam.act(what, min),
       // GIFOS.TV ON AIR (js/meet-tvair.js): a room this device listed stays live on gifos.tv while its host is in it, on
       // every host (a page, or a host with no screen: a camera or TV channel). The Core hands what the notes are signed
       // and asked with; the policy file decides when (on air, keep-alive, off air) and talks to nothing for an unlisted room.
