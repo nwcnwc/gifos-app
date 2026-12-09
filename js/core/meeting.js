@@ -523,7 +523,7 @@
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
       stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY })),
       me: Object.freeze(watched('me', { myId: () => myId, myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, license: () => licenseModel() })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
@@ -536,7 +536,7 @@
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
-      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), rec: () => measured('rec'), recdone: () => measured('recdone') })),
+      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic') })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -621,6 +621,12 @@
       chooseFork: (key) => chooseFork(key),
       readRoomLicense: () => readRoomLicense(),
       useMyPlan: () => useMyPlan(),   // License: "Use my plan in this meeting" (THE TICKET IS THE USE: the person's choice)
+      // THE MIC CONTROLS (viewKit.micControls): a Mic tap, a mic or speaker pick, the device chooser's rows, a call joined
+      mic: () => micAct(),
+      micPick: (id) => micPickAct(id),
+      speakerPick: (id) => speakerPickAct(id),
+      micChooser: (shut) => micChooserAct(shut),
+      late: (kind) => lateAct(kind),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -5547,6 +5553,41 @@
       // (null before the first). Declared here, before the plane's first report at load (the power facts).
       planMeasures = {},
       measured = (kind) => planMeasures[kind] || null,
+      // TALK in an app room: the app host's switch, `audio` on the host's app ad (myStatus.app; guests read it from the ad
+      // that won findSharedApp(), the host's word). On: everyone here controls their OWN mic. Off: every mic stays quiet
+      // and a guest cannot unmute. Not an app room: no Talk. The views read it as model.room.talkOn().
+      roomTalkOn = () => {
+        if (!appRoomOn) return false;
+        if (appMode === 'host') return !!(myStatus.app && myStatus.app.audio);
+        const w = findSharedApp();
+        return !!(w && w.audio);
+      },
+      // THE MIC CONTROLS (LAYERDONE family 5). The view's taps and picks come here (act.mic, act.micPick, act.speakerPick,
+      // act.micChooser, act.late; viewKit.micControls); the core says whether this seat may take its microphone now, and
+      // the media plane captures through its order door ('mic', 'micPick', 'speaker', 'micRows', 'late').
+      // ONE MIC TAP (the dock's Mic, the float's mic button, the OS mic toggle). Only a microphone is ever asked for.
+      micAct = () => {
+        if (capClosed) return;   // no meeting here now (left, or turned away): no device ask, no device words
+        if (typeof avWhy === 'function') avWhy('tap');
+        if (bcWatchingViewer()) return;
+        if (typeof outgoingHeld !== 'undefined' && outgoingHeld) return;
+        if (BC_SEAT && !bcMayPublishAv()) { enforceBroadcastSeat(); return; }
+        if (appRoomOn && !roomTalkOn()) { setStatus(uiText('stTalkIsOffOnlyThe', 'Talk is off \u2014 only the app host can turn it on.')); return; }
+        return (0, /*()*/__M.order)('mic');
+      },
+      // A pick in the chooser turns the mic on with that microphone; a room mute holds against it on a mic already open
+      // (a mic not open yet is opened as the quiet join and the room's word leave it).
+      micPickAct = (id) => {
+        const track = localStream && localStream.getAudioTracks()[0];
+        if (track && amGloballyMuted()) { sayState(modOf('me').mute && modOf('me').mute.wait ? 'micWaitRoom' : 'mutedByHost', { by: (modOf('me').mute || {}).by }); return; }
+        return (0, /*()*/__M.order)('micPick', id);
+      },
+      // A speaker pick moves every element that plays the meeting; the mic stays as it was.
+      speakerPickAct = (id) => (0, /*()*/__M.order)('speaker', id),
+      // The chooser's rows, measured now (model.media.mic()); shut: it is opening, so the camera chooser shuts first.
+      micChooserAct = (shut) => (0, /*()*/__M.order)('micRows', !!shut),
+      // A late ask (joining an app room's call): the media plane's late ask keeps its own gates (it answers its own retries too).
+      lateAct = (kind) => (0, /*()*/__M.order)('late', kind),
       // SCREEN SHOTS IN THE TRANSCRIPT, the rules (the media plane's sampler takes the pictures, js/core/media/shots.js, and
       // reports them: model.media.shots()). Nothing is sent: each device that keeps a transcript takes its own.
       //   keep  a transcript is kept (Transcript: Off keeps no lines, takes nothing and forgets every picture);
@@ -6808,7 +6849,7 @@
       return pc;
     }
     let directPath = 'pending'; // 'pending' | 'ok' | 'strict' | 'blocked' | 'unknown' — this network's verdict
-    let directPathRun = 0;
+    let directPathRun = 0, reprobeAt = 0, reprobeGap = 0, reprobeT = null;   // reprobe*: L8.54.14 (6), startDirectPathProbe
     // L4.1.1: a firewall that blocks UDP drops it silently, so 'blocked' at the probe's limit (REACH_PROBE_MS) IS the verdict every
     // law reads (the seat's kind, the blocked seeker's entry, the TURN client end); an answer that comes later corrects it (remeasure).
     let directMeasured = true;   // kept for the status line and the test API only: false while 'blocked' means no STUN word yet (was: the seat's NAT kind (L4.1) is measured, and a slow answer measures nothing)
@@ -6818,6 +6859,19 @@
     // instead of asking the network, so a page under test on a machine with
     // no outside reach is not read as a blocked office.
     function startDirectPathProbe() {
+      // L8.54.14 (6): a measured 'blocked' (gathering ended, or the late answer said so, with no reflexive candidate) is asked again on
+      // the re-dial clock, REDIAL_GAP doubling to REDIAL_MAX ticks, for RELAY_TTL from the first: a STUN answer lost to a short cut
+      // must not make the page a blocked office for its whole life (only the browser's online event re-ran the probe). Cost: STUN
+      // to the public servers only, about ten gathers per blocked page, then none. Any other verdict ends the round.
+      function reprobeBlocked() {
+        const G = typeof __G !== 'undefined' ? __G : null, K = G && G.meshConsts && G.meshConsts.consts, tk = meshNode ? meshNode.tickMs() : 0;
+        if (reprobeT) { clearTimeout(reprobeT); reprobeT = null; }
+        if (directPath !== 'blocked' || !K || !tk) { reprobeAt = 0; reprobeGap = 0; return; }
+        const now = Date.now(); if (!reprobeAt) reprobeAt = now;
+        if (now - reprobeAt > K.RELAY_TTL * tk) return;
+        reprobeGap = reprobeGap ? Math.min(reprobeGap * 2, K.REDIAL_MAX) : K.REDIAL_GAP;
+        reprobeT = setTimeout(() => { reprobeT = null; if (directPath === 'blocked' && meshNode) startDirectPathProbe(); }, reprobeGap * tk);
+      }
       const gen = ++directPathRun; directMeasured = true;
       const forced = (typeof DEBUG_ON !== 'undefined' && DEBUG_ON && window.__gifosDirectPath) ? String(window.__gifosDirectPath) : '';
       if (forced === 'ok' || forced === 'blocked' || forced === 'strict') { directPath = forced; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return Promise.resolve(forced); }
@@ -6825,13 +6879,13 @@
       return probeDirectPath(() => pcGathersWatch(new RTCPeerConnection({ iceServers: ICE_SERVERS })), REACH_PROBE_MS, (v) => {
         if (gen !== directPathRun) return;
         directMeasured = v !== null; if (v === null) return;
-        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure();
+        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked();
       }).then((v) => {
         if (gen !== directPathRun) return v; // a newer probe owns the verdict
-        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); return v;
+        directPath = v; updateStatus(); if (meshNode && meshNode.remeasure) meshNode.remeasure(); reprobeBlocked(); return v;   // a 'blocked' at the limit is re-checked even while this probe still gathers: the next one owns the verdict
       });
     }
-    try { window.addEventListener('online', () => { turnDirect.clear(); if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
+    try { window.addEventListener('online', () => { turnDirect.clear(); reprobeAt = 0; reprobeGap = 0; if (meshNode) startDirectPathProbe(); try { if (turnLinks) turnLinks.netChanged(); } catch (e) {} }); } catch (e) {}   // (SUB.8.1: my own network changed: the seats of my room that end a relayed connection try me first)
     // reachCounts(peerList, isAway) → { live, dead } over the pairs the
     // meeting named for me: live = a working connection (direct, or carried
     // by a friend); dead = the tile chip's own verdict (no path for 15 s, not
@@ -14330,7 +14384,8 @@
           tier: () => { const E = __G.meshConsts.enums, hc = navigator.hardwareConcurrency | 0; return IS_MOBILE || (hc > 0 && hc <= 2) ? E.TIER_MOBILE : E.TIER_DESKTOP; },   // a 2-core desktop carries like a phone
           nat: () => { const E = __G.meshConsts.enums; return directPath === 'blocked' ? E.NAT_BLOCKED : directPath === 'strict' ? E.NAT_STRICT : E.NAT_OPEN; },
           probed: () => directPath === 'ok' || directPath === 'strict' || directPath === 'blocked',   // L8.54.4: my own network's verdict is in
-          noCand: () => pcGathers === false,   // L8.54.10: my probe connection finished gathering with no candidate: I meet nobody
+          noCand: () => pcGathers === false,
+          netTag: () => netTagNow,   // L8.54.14: a dial verdict is my network's; another network spends it   // L8.54.10: my probe connection finished gathering with no candidate: I meet nobody
           lgHealth: () => lgHealth(), lgCamOn: () => myStatus.camOff === false, lgWoke: () => lgWoken.size, lgStarve: () => lgStarvedNow(), lgDutyMute: () => owedMuteNow(), lgNoMake: () => dutyNoMakeNow(), lgLeave: () => lgLeave(),
         },
         // The seat's pcs (js/mesh/page/env.js calls these; it decides, the page carries out).
@@ -14345,7 +14400,7 @@
             if (why === 'lost' && !p.connected && !(p.dc && p.dc.readyState === 'open')) return;
             pcCloseNow(pid, p);
           },
-          state: (pid) => { const p = peers.get(pid); return p ? { pc: p.pc ? p.pc.connectionState : 'none', dc: p.dc ? p.dc.readyState : 'none', heardAt: p.lastRx || 0 } : null; },
+          state: (pid) => { const p = peers.get(pid); return p ? { pc: p.pc ? p.pc.connectionState : 'none', ice: p.pc ? p.pc.iceConnectionState : 'none', dc: p.dc ? p.dc.readyState : 'none', heardAt: p.lastRx || 0 } : null; },   // ice: L8.54.12 reads its verdict from it
         },
         relayBusy: (pid, body) => { relaySendSealed(pid, 'busy', Object.assign({ k: 'busy' }, body)); },
         trace: DEBUG_ON ? meshTraceSink : null,
