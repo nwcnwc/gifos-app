@@ -1298,6 +1298,12 @@
           trackQ.failK = '';
           trackQ.failedAt = 0;
           if (ask === fpsAsk) trackQ.noFps = '';
+          // the camera did not reach a larger capture it can do: it is shared, so it is reopened at that size (camReopen)
+          try {
+            const st = track.getSettings(), cp = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+            const now = Math.min(st.width || 0, st.height || 0), can = Math.min((cp.width && cp.width.max) || q.h, (cp.height && cp.height.max) || q.h);
+            if (now > 0 && now < q.h && can >= q.h && camReopen(q)) return;
+          } catch (e) {}
           adapt();   // the camera's new size: the senders' scales are read from it (the ask is not repeated: same key)
         }, (err) => {
           if (trackQ.t !== track || trackQ.k !== ckey) return;
@@ -1441,6 +1447,44 @@
         const short = st && st.width > 0 && st.height > 0 ? Math.min(st.width, st.height) : 0;
         return short && h > 0 ? Math.max(1, Math.round(short / h * 100) / 100) : null;
       }
+      // CAMERA REOPEN. A browser opens a camera once, at one size, for every track of it: the track and each clone of it can
+      // only be scaled DOWN from that size, and applyConstraints does not reopen a camera that a clone shares (the explicit
+      // check, the blur pipe and the picture readers all hold clones). So when the plan's capture rises above what the
+      // camera is open at (the Stage, a local recording, High) and the camera can do more, it is closed (the track and every
+      // clone this page made of it) and opened again at the new size, the same camera. Each holder of a clone finds it ended
+      // and binds the new track, as after any camera loss; the senders take the new track with no renegotiation. One try
+      // per size and track; a failed open falls back to the camera as it was asked before, then to the full re-grab.
+      // A smaller capture never reopens (that would freeze the picture for everyone): the sends are scaled down instead.
+      function camReopen(want) {
+        const S = trackQ;
+        const old = __C.localStream && __C.localStream.getVideoTracks()[0];
+        if (!old || old.readyState !== 'live' || camGrabbing || __C.myStatus.camOff || (0, /*()*/__C.rcSealed)() || __C.outgoingHeld) return false;
+        const key = want.w + 'x' + want.h;
+        if (!S.tried || S.tried.get(old) === key) return false;
+        S.tried.set(old, key);
+        const md = navigator.mediaDevices;
+        if (!md || !md.getUserMedia) return false;
+        let dev = ''; try { dev = old.getSettings().deviceId || ''; } catch (e) {}
+        const enabled = old.enabled, hint = old.contentHint;
+        camGrabbing = true;
+        try { __C.localStream.removeTrack(old); } catch (e) {}   // out of the stream first: the camera watch reads no death in it
+        for (const c of S.kin.get(old) || []) { try { c.stop(); } catch (e) {} }
+        S.kin.delete(old);
+        try { old.stop(); } catch (e) {}
+        stopBlurPipe();
+        const c1 = camVideoConstraints(); if (dev) c1.deviceId = { exact: dev };
+        return md.getUserMedia({ video: c1 }).catch(() => md.getUserMedia({ video: camVideoConstraints() })).then((s) => {
+          camGrabbing = false;
+          const nv = s.getVideoTracks()[0];
+          if (!nv) throw new Error('no camera');
+          if (!__C.localStream || __C.myStatus.camOff || __C.localStream.getVideoTracks()[0]) { try { nv.stop(); } catch (e) {} refreshOutbound(); return false; }
+          nv.enabled = enabled; try { if (hint) nv.contentHint = hint; } catch (e) {}
+          __C.localStream.addTrack(nv);
+          attachLocalTracks();
+          refreshOutbound();
+          return true;
+        }, () => { camGrabbing = false; regrabCamera('vqReopen'); return false; });
+      }
     }
     yield 865; // the rung adapt() last applied — harness verification surface
     // The degradationPreference adapt() last applied per sender. Read back from
@@ -1525,8 +1569,27 @@
     // sentVideoTrack) — no camera reconfiguration, no device quirks, ever.
     function camVideoConstraints() {
       // THE CAMERA OPENS AT THE CAPTURE RUNG (vqPlan): 360p in a meeting by default, 720p for the Stage, a
-      // local recording or High. adapt() moves it later with applyConstraints on this one track (the browser reopens the
-      // camera at a new size while no clone shares it; a clone can only scale down).
+      // local recording or High. adapt() moves it later with applyConstraints on this one track, and reopens it larger
+      // when that cannot reach (camReopen).
+      // the clones of each camera track this page makes, kept by the track they came from (camReopen closes them with it)
+      (function camWatchClones() {
+        const S = trackQ;
+        if (S.kin) return;
+        S.kin = new WeakMap(); S.tried = new WeakMap(); S.root = new WeakMap();
+        try {
+          const P = window.MediaStreamTrack.prototype, clone = P.clone;
+          P.clone = function () {
+            const c = clone.call(this);
+            try {
+              if (this.kind === 'video') {
+                const r = S.root.get(this) || this, l = (S.kin.get(r) || []).filter((x) => x.readyState === 'live');
+                l.push(c); S.kin.set(r, l); S.root.set(c, r);
+              }
+            } catch (e) {}
+            return c;
+          };
+        } catch (e) {}
+      })();
       const m = (0, /*()*/__C.vqPlan)().capture;
       const c = { width: { ideal: m.w }, height: { ideal: m.h }, facingMode: { ideal: camFacing } };
       if (camDeviceId) c.deviceId = { exact: camDeviceId };
@@ -6410,7 +6473,6 @@
       return { ok: true, dur: vid.duration || 0, pos: vid.currentTime || 0 };
     }
     yield 2555;
-
     // ---- audio: three buses, receiver-side (docs/media-plane.md) --------------
     // Stage / My row / The stadium are a grouping by LINK CLASS, not a sender
     // tag: your faders are your own volume knobs, as ungovernable as any.
