@@ -5715,13 +5715,15 @@
     // constructor, as before.
     // newMeetAudioContext(true): a context that PLAYS to the speaker, for the one voice that has no element to play in
     // (carryEarAc).
-    function newMeetAudioContext(speaker) {
+    // newMeetAudioContext(false, rate): a silent context at one sample rate (an engine that reads only that rate).
+    function newMeetAudioContext(speaker, rate) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
+      const o = rate ? { sampleRate: rate } : null;
       if (!speaker && AC.prototype && typeof AC.prototype.setSinkId === 'function') {
-        try { return new AC({ sinkId: { type: 'none' } }); } catch (e) {}
+        try { return new AC(Object.assign({ sinkId: { type: 'none' } }, o)); } catch (e) {}
       }
-      return new AC();
+      return o ? new AC(o) : new AC();
     }
     function ensureAc() {
       if (!ac) {
@@ -29325,7 +29327,7 @@
           status: () => myStatus, beat: () => broadcastStatus(),
           camOn: () => !myStatus.camOff && !!(localStream && localStream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)),
           look: () => (typeof __M.camLook === 'function' ? (0, /*()*/__M.camLook)() : null),
-          thumb: (lv) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv) : null),
+          thumb: (lv, pid) => (typeof __M.camThumb === 'function' ? (0, /*()*/__M.camThumb)(lv, pid) : null),
           pose: () => (typeof __M.camPose === 'function' ? (0, /*()*/__M.camPose)() : null),
           phone: () => !!IS_MOBILE,
           // THE ALARM. Ring: the Doorbell, pressed for every handle this camera holds for its tier (js/meet-bell.js).

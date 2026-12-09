@@ -294,10 +294,11 @@
       row.appendChild(msg);
       return;
     }
-    // The subscription file: download it, or use one from another browser.
+    // The plan's receipt (no key in it), or a subscription file from another browser. A file that gives the
+    // plan away (with its key) is made only on /subscription, by Give this plan.
     if (cred || (await wallet())) {
-      const d = el('button', { type: 'button', class: BTN, style: BTN_STYLE, id: 'sub-file-get' }, 'Download subscription file');
-      d.onclick = () => { downloadFile().then(() => say('Saved. Keep it private: anyone with the file can use your subscription' + (lic && lic.grants && lic.grants.storage && app === 'broadcast' ? ' and open your library. Keep a backup: if you lose it, nobody, not even GifOS, can recover your library.' : '.')), (e) => say(String(e.message || e))); };
+      const d = el('button', { type: 'button', class: BTN, style: BTN_STYLE, id: 'sub-file-get' }, tx('subPaperGet', 'Download plan receipt'));
+      d.onclick = () => { downloadFile().then(() => say(tx('subPaperSaved', 'Saved. This receipt shows your plan. It does not hold the plan\u2019s key, so nobody can use it to join a meeting.')), (e) => say(String(e.message || e))); };
       row.appendChild(d);
     }
     const pick = el('input', { type: 'file', accept: 'image/gif,.gif', id: 'sub-file-use', 'aria-label': 'Use a subscription file' });
