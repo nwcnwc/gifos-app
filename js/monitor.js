@@ -416,6 +416,8 @@
 
   function tick() {
     for (const r of rooms()) frameFor(r);
+    // a lock needs an unlock: with the lock on (any minutes) and none set up, the wall asks for the set-up (the lock screen covers the rooms; only alerts show above it)
+    try { const C = GifOS.care; if (C && C.wall && C.wallMin() > 0 && !C.hasUnlock() && !C.locked()) C.lock('setup'); } catch (e) {}
     // a room starts quiet: the Monitor listens only to the camera it has open
     for (const f of frames.values()) { const a = f.api(); if (a && !f.quiet) { a.listen(false); f.quiet = true; } }
     const cur = readAll();
