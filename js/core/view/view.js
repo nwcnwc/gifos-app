@@ -11122,7 +11122,7 @@
       const m = document.getElementById('blurwhy-modal');
       const lob = document.getElementById('lobby');
       if (lob && lob.classList.contains('show')) return false;
-      if (__C.capClosed) return false;   // the meeting closed its capture (left, or turned away): no blur note over its end card
+      if (__C.model.room.capClosed()) return false;   // the meeting closed its capture (left, or turned away): no blur note over its end card
       if (!m || !BLUR_WHY_ASK[why]) return false;
       if ((0, /*()*/__C.heldNoteSeen)()) return false;
       const setPw = why === 'nopw' && canSetRoomPw();
