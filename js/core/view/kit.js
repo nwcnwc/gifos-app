@@ -860,7 +860,7 @@
   // The plain .txt as the core writes it (model.chat.transcriptFile()); with this device's screenshots (model.media.shots(), taken by the media
   // plane's sampler js/core/media/shots.js) it is the .zip instead: transcript.txt (pictures as markers), transcript.md, a self-contained transcript.html and shots/.
   // With encrypted saving on, either one is saved as a sealed .gifosseal file.
-  // f is the core's transcriptFile() result; who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
+  // f is the core's transcript file (model.chat.transcriptFile()); who(shot) names a screenshot's screen. Resolves when the file was handed to the browser.
   function trDownload(C, f, who) {
     var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
     try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}
@@ -940,7 +940,7 @@
       var V = GifOS.careView, line = null;
       try { line = C.model.care.line(); } catch (e) { line = null; }
       if (!line || !V || typeof V.camera !== 'function') return;
-      try { V.camera(line, function (what) { return C.act.careCamera(what); }); } catch (e) {}
+      try { V.camera(line, function (what, min) { return C.act.careCamera(what, min); }); } catch (e) {}   // min: the pause pick ('pause')
     });
     C.onChanged('alarm', function () {
       var V = GifOS.alarmView, al = null;

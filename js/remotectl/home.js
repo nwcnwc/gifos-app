@@ -12,13 +12,20 @@
  * with its sound, cropped to an element). Unarmed, a session still runs with sound, microphone and control but no
  * picture. While armed this page holds a screen wake lock: a sleeping or locked screen paints about once a second.
  *
- * WHO MAY DRIVE. Only a phone on the grant list (added by a real tap here) that signs this session's challenge with its
- * own key. Until it has, the other seat gets no picture, no sound and no input, and its tracks are not used.
+ * WHO MAY DRIVE. Only a phone on the grant list (added by a real tap here) whose passkey signs this session's challenge.
+ * Until it has, no seat gets a picture, a sound or a hearing for its input, and no seat's tracks are used. What leaves
+ * this computer goes to the proven seat only: that is the core's media rule at every sender (act.rcSurface/rcProven), so
+ * a third seat in the room gets nothing, whatever this file does.
+ *
+ * PAIRING. "Pair a phone" turns this page into the pairing screen for RC_PAIR_MS: a fresh one-time pairing room
+ * (js/remotectl/pair.js startPairing). The QR code and link carry only that room and its one-time secret; this
+ * computer's own room secret goes to the phone only after the Allow tap here, on the allowed seat's channel.
  *
  * WHAT IS REFUSED over Remote Control, whoever asks: money moves, exporting or unsealing the identity, adding a device
  * (GifOS.remoteCtl.refuse in the frame's pages; js/remotectl/pair.js grant takes only a real tap). The home webcam and
  * microphone never open during a session: the frame's permissions policy denies them, and its meetings get the phone's
- * microphone and (with the awareness ability on) the phone's cameras, each only after a real tap on the phone.
+ * microphone and its two cameras (as this computer's own devices, whatever the awareness ability says), each only after
+ * a real tap on the phone.
  * A dropped phone never makes the frame's meeting leave: its microphone goes quiet, its camera ends.
  */
 (function (root) {
@@ -37,7 +44,7 @@
   var cap = null;          // { stream, video, audio } the armed capture
   var armFail = '';        // what the browser shared instead of this tab (debug read)
   var wakeLock = null;
-  var epoch = 1, recv = null, challenge = '', peerId = '', pairingDev = null;
+  var epoch = 1, recv = null, peerId = '', pairingDev = null, pairedPid = '', mode = 'home', pairRec = null;
   var viewport = { w: 390, h: 844 };
   var phoneMic = null, phoneCam = null;   // the phone's current tracks as received
   var said = { mic: false, cam: '' };     // what the phone says it sends (its own taps); a track counts only then
@@ -116,11 +123,12 @@
         holdWake();
         if (sess.live && sess.proven) { startPicture(); banner(true); send({ t: 'armed' }); }
         return true;
-      });
+      }, function (e) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (x) {} }); throw e; });   // a capture that cannot be cropped to the frame is stopped, never left running
     });
   }
   function disarm(why) {
     if (cap) { cap.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); cap = null; }
+    gateMedia();   // the seat lets go of the ended capture at once
     if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
     var box = $('rc-arm'); if (box) box.checked = false;
     say('rc-arm-state', why ? 'Off: ' + why + '.' : 'Off.');
@@ -151,17 +159,16 @@
   function frameLoaded() {
     var f = $('rc-frame'), w = null;
     try { w = f.contentWindow; void w.document; } catch (e) { w = null; }
-    frameWin = w;
+    frameWin = null;
     bump();
     if (!w) return;
-    // Pages that only move money or show purchases are not opened over Remote Control.
-    if (!pageOk(w)) { frameWin = null; send({ t: 'refused', what: 'page' }); try { w.location.replace('/index.html'); } catch (e) {} return; }
-    // a navigation to a page Remote Control does not show is cancelled before it starts (Navigation API), and input
-    // stops the moment this page goes away
-    try { if (w.navigation) w.navigation.addEventListener('navigate', function (e) { var u; try { u = new URL(e.destination.url); } catch (x) { return; } if (u.origin === root.location.origin && !PAGES.test(u.pathname)) { e.preventDefault(); send({ t: 'refused', what: 'page' }); } }); } catch (e) {}
-    try { w.addEventListener('pagehide', function () { if (frameWin === w) frameWin = null; }); } catch (e) {}
+    // Pages that only move money or show purchases are not opened over Remote Control, and neither is a page that does
+    // not carry Remote Control's refusals (js/remotectl/aware.js): without them its money and identity moves would not
+    // know they are driven from afar. Fail closed: no refusals, no input.
+    if (!pageOk(w) || !(w.GifOS && w.GifOS.remoteCtl && typeof w.GifOS.remoteCtl.refuse === 'function')) { send({ t: 'refused', what: 'page' }); try { w.location.replace('/index.html'); } catch (e) {} return; }
+    if (!adopt(w)) return;
+    frameWin = w;
     try { logNote('page', w.location.pathname + w.location.hash.replace(/([#&](?:pw|card|pair|code|k)=)[^&]*/g, '$1…')); } catch (e) {}
-    installPort(w);
     // A dialog that opens or closes changes what is under the person's finger: a new epoch.
     try {
       var mo = new w.MutationObserver(function (ms) {
@@ -213,8 +220,8 @@
     var RC = GifOS.remoteCtl;
     md.__rcPort = true;
     md.enumerateDevices = function () {
-      var out = [{ deviceId: 'default', groupId: 'rc', kind: 'audioinput', label: 'Microphone' }];
-      RC.cameras().forEach(function (c) { out.push({ deviceId: c.id, groupId: 'rc', kind: 'videoinput', label: c.label }); });
+      var out = [{ deviceId: 'default', groupId: 'default', kind: 'audioinput', label: 'Microphone' }];
+      RC.cameras().forEach(function (c) { out.push({ deviceId: c.id, groupId: c.id, kind: 'videoinput', label: c.label }); });
       return Promise.resolve(out);
     };
     md.getUserMedia = function (c) {
@@ -238,13 +245,57 @@
         return m;
       });
     };
-    // Outside links and new windows: a GifOS page opens in the session frame; anything else opens on the phone.
-    w.open = function (url) {
+  }
+  // THE GUARDS a session-frame page gets: new windows, links that aim elsewhere (target=_blank, _top, _parent) and forms
+  // that post elsewhere never leave the frame. A GifOS page Remote Control shows opens in the frame; an outside link is
+  // offered on the phone; anything else is refused. The frame's sandbox (no popups, no top navigation) holds the same
+  // line in the browser itself.
+  function installGuards(w) {
+    if (w.__rcGuards) return;
+    w.__rcGuards = true;
+    var openUrl = function (url) {
       var u; try { u = new URL(String(url || ''), w.location.href); } catch (e) { return null; }
       if (u.origin === root.location.origin) { if (PAGES.test(u.pathname)) { w.location.href = u.href; return w; } send({ t: 'refused', what: 'page' }); return null; }
       if (/^https?:$/.test(u.protocol)) send({ t: 'open', url: u.href.slice(0, 2000) });
       return null;
     };
+    w.open = openUrl;
+    var elsewhere = function (t) { t = String(t || '').toLowerCase(); return !!t && t !== '_self'; };
+    w.document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
+      if (!a || !elsewhere(a.getAttribute('target'))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      openUrl(a.href);
+    }, true);
+    w.document.addEventListener('submit', function (e) {
+      var fm = e.target, sub = e.submitter;
+      var tg = (sub && sub.getAttribute && sub.getAttribute('formtarget')) || (fm && fm.getAttribute && fm.getAttribute('target'));
+      if (!elsewhere(tg)) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      send({ t: 'refused', what: 'page' });
+    }, true);
+    // a navigation to a page Remote Control does not show, or away from this site, is cancelled before it starts
+    // (Navigation API); an outside address is offered on the phone instead
+    try {
+      if (w.navigation) w.navigation.addEventListener('navigate', function (e) {
+        var u; try { u = new URL(e.destination.url); } catch (x) { return; }
+        if (u.origin === root.location.origin && PAGES.test(u.pathname)) return;
+        if (u.protocol === 'about:' || u.protocol === 'blob:' || u.protocol === 'data:') { e.preventDefault(); return; }
+        e.preventDefault();
+        if (u.origin === root.location.origin) send({ t: 'refused', what: 'page' }); else openUrl(u.href);
+      });
+    } catch (e) {}
+    // input stops the moment this page goes away
+    try { w.addEventListener('pagehide', function () { if (frameWin === w) frameWin = null; }); } catch (e) {}
+  }
+  // adopt(w): the session frame's page, from js/remotectl/aware.js while it loads (before its own scripts can ask for a
+  // device or open a window) and again at its load. Only this shell's own frame, only a page Remote Control shows.
+  function adopt(w) {
+    var f = $('rc-frame');
+    if (!sess.live || !f || !w || f.contentWindow !== w || !pageOk(w)) return false;
+    installPort(w);
+    installGuards(w);
+    return true;
   }
   // THE MICROPHONE a meeting here gets is this page's mic bus at once: silence until the phone's own mic is on, then the
   // phone's voice. When the meeting unmutes it (the track enabled) and the phone's mic is off, the phone is asked; only
@@ -356,36 +407,42 @@
   var chal = new Map();    // pid -> this session's challenge for that seat (one each, used once)
   function onFrame(pid, m) {
     if (!m || typeof m.t !== 'string' || !pid) return;
+    // the core: the proven seat's channel closed or was replaced. The session and the frame stay; nothing flows to that
+    // seat until it proves itself again (resume or passkey) on its new channel.
+    if (m.t === 'lost') { if (pid === peerId && sess.proven) { sess.proven = false; said = { mic: false, cam: '' }; gateMedia(); readTracks(); } return; }
+    if (mode === 'pairing') { pairFrame(pid, m); return; }
     if (m.t === 'hello' && typeof m.dev === 'string') {
       var n = GifOS.rcPair.challenge();
       chal.set(pid, n);
       sendTo(pid, { t: 'chal', n: n });
       return;
     }
-    if (m.t === 'pair' && typeof m.dev === 'string' && m.pub && typeof m.code === 'string') {
-      // first offer wins: the code is spent on it, and a second offer while the question is up is refused
-      if (pairingDev || !GifOS.rcPair.codeOk(m.code)) { sendTo(pid, { t: 'no', why: 'code' }); return; }
-      GifOS.rcPair.endPairing();
-      GifOS.rcPair.idOf(m.pub).then(function (id) {
-        if (id !== m.dev) { sendTo(pid, { t: 'no', why: 'code' }); return; }
-        pairingDev = { id: id, pub: m.pub, name: String(m.name || 'Phone').slice(0, 64), pid: pid };
-        say('rc-allow-name', pairingDev.name + ' — the phone shows ' + GifOS.rcPair.fingerprint(id));
-        $('rc-allow').hidden = false;
+    var sx = { room: homeRec.room, v: homeRec.v, origin: root.location.origin, rpId: root.location.hostname };
+    if (m.t === 'proof' && typeof m.dev === 'string' && typeof m.rsig === 'string') {
+      // the same session on a new channel: its session key, while that session lives
+      var cr = chal.get(pid); chal.delete(pid);
+      if (!cr || !sess.live || !sess.skey || sess.dev !== m.dev || (sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS)) { sess.skey = sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS ? null : sess.skey; sendTo(pid, { t: 'no', why: 'resume' }); return; }
+      sx.n = cr;
+      GifOS.rcPair.resumeVerify(sess.skey, sx, m.dev, m.rsig, pid, R.myId()).then(function (ok) {
+        var g = ok ? GifOS.rcPair.grants().filter(function (x) { return x.id === m.dev; })[0] : null;
+        if (!g || !sess.live || sess.dev !== m.dev) { sendTo(pid, { t: 'no', why: 'proof' }); return; }
+        startSession(g, pid, m, sess.skey);
       });
       return;
     }
     if (m.t === 'proof' && typeof m.dev === 'string' && typeof m.sig === 'string') {
       var c = chal.get(pid); chal.delete(pid);
       if (!c) return;
-      GifOS.rcPair.verify(homeRec.room, c, m.dev, m.sig, pid, R.myId()).then(function (g) {
+      sx.n = c;
+      GifOS.rcPair.verify(sx, { dev: m.dev, ad: m.ad, cd: m.cd, sig: m.sig, skey: m.skey }, pid, R.myId()).then(function (g) {
         if (!g) { sendTo(pid, { t: 'no', why: 'proof' }); return; }
         if (sess.live && sess.dev !== g.id && R.linked(peerId)) { sendTo(pid, { t: 'no', why: 'busy' }); return; }   // one session at a time
-        startSession(g, pid, m);
+        startSession(g, pid, m, { x: m.skey.x, y: m.skey.y });
       });
       return;
     }
     if (!sess.proven || pid !== peerId) return;   // nothing below for any seat but the proven one
-    if (m.t === 'size' && m.w > 100 && m.w < 4000 && m.h > 100 && m.h < 4000) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; sizeFrame(); bump(); return; }
+    if (m.t === 'size') { if (sizeOk(m)) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; sizeFrame(); bump(); } return; }
     if (m.t === 'bye') { endSession('the phone ended it'); return; }
     if (m.t === 'media') { said = { mic: !!m.mic, cam: m.cam === 'user' || m.cam === 'environment' ? m.cam : '' }; readTracks(); return; }
     var v = recv.accept(m);
@@ -395,13 +452,17 @@
     if (v.verdict === 'apply') { try { apply(v.m); } catch (e) { counts.err = String(e && e.message || e).slice(0, 120); } send({ t: 'ack', seq: v.m.seq }); }
     else if (v.verdict === 'stale') send({ t: 'stale', seq: v.m.seq, epoch: epoch });
   }
-  function startSession(g, pid, m) {
+  // a phone's screen size in CSS pixels: any phone or tablet, nothing absurd
+  function sizeOk(m) { return !!m && typeof m.w === 'number' && typeof m.h === 'number' && isFinite(m.w) && isFinite(m.h) && m.w > 100 && m.w < 4000 && m.h > 100 && m.h < 4000; }
+  function startSession(g, pid, m, skey) {
+    if (R.proven(pid) === false) { sendTo(pid, { t: 'no', why: 'again' }); return; }   // its channel changed since the proof: prove again
     var resumed = sess.live && sess.dev === g.id;
-    sess.live = true; sess.proven = true; sess.link = 'up'; sess.dev = g.id; sess.name = g.name; peerId = pid;
+    if (sess.live && !resumed) logEnd();   // another paired phone takes over: the first one's log entry closes
+    said = { mic: false, cam: '' };        // a track counts as the phone's mic or camera only after that phone says so again
+    sess.live = true; sess.proven = true; sess.link = 'up'; sess.downAt = 0; sess.dev = g.id; sess.name = g.name; sess.skey = skey; peerId = pid;
     chal.clear();
-    R.proven(pid);
     recv = new GifOS.rcWire.Receiver({ epochNow: function () { return epoch; } });
-    if (m.w && m.h) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; }
+    if (sizeOk(m)) { viewport = { w: Math.round(m.w), h: Math.round(m.h) }; }
     sizeFrame();
     if (!resumed) { logStart(g.id, g.name); openFrame('/index.html'); }
     banner(true);
@@ -409,13 +470,11 @@
     gateMedia();
     readTracks();
   }
-  // THE PICTURE AND SOUND GO ONLY TO THE PROVEN SEAT: they ride this seat's own voice and video, which the meeting sends
-  // to every seat present, so they are on only while the room holds exactly this computer and the proven phone, linked.
-  // Any other seat present (a removed phone, a copied pairing link) and they stop at once.
+  // THE PICTURE AND SOUND ride this seat's own video and voice while a proven phone is in session. Who receives them is
+  // the core's media rule (only the proven seat), not this file's.
   var pictureOn = false;
-  function exactRoom() { if (!R || !sess.proven) return false; var o = R.seats(); return o.length === 1 && o[0] === peerId && R.linked(peerId); }
   function gateMedia() {
-    var want = !!(cap && sess.live && exactRoom());
+    var want = !!(cap && sess.live && sess.proven);
     if (want && !pictureOn) {
       // the seat's own video is the one direct path to its row mate (a screen share would wait for the Stage feed);
       // blur and the checks apply as to any camera (aware.js sessionClear is the one exemption rule)
@@ -431,8 +490,7 @@
   function startPicture() { gateMedia(); }
   function readTracks() {
     if (!R || !peerId) return;
-    var ok = exactRoom();
-    var t = ok ? R.tracks(peerId) : { audio: [], video: [] };
+    var t = sess.proven ? R.tracks(peerId) : { audio: [], video: [] };
     var mic = said.mic ? t.audio[0] || null : null, cam = said.cam ? t.video[0] || null : null;
     camFacing = said.cam;
     if (mic !== phoneMic) { phoneMic = mic; if (mic) { micTrack(); logNote('mic', 'on'); } }
@@ -442,7 +500,7 @@
   function endSession(why) {
     if (!sess.live) return;
     send({ t: 'bye', why: why || '' });
-    sess.live = false; sess.proven = false; sess.link = 'down'; sess.dev = null;
+    sess.live = false; sess.proven = false; sess.link = 'down'; sess.dev = null; sess.skey = null;
     if (R) R.proven('');
     gateMedia();
     chal.clear();
@@ -458,7 +516,7 @@
   function banner(on) {
     var b = $('rc-banner'); if (!b) return;
     b.hidden = !on;
-    say('rc-banner-text', on ? sess.name + ' is using this computer' + (cap ? '' : ' (sound and control only: screen recording is off)') + '.' : '');
+    say('rc-banner-text', on ? sess.name + ' is using this computer' + (cap ? '' : ' (control only: screen recording is off, so the phone gets no picture or sound)') + '.' : '');
     doc.title = on ? 'In use: Remote Control' : 'Remote Control';
     $('rc-home').hidden = on;
   }
@@ -467,18 +525,126 @@
   function watchLink() {
     if (!sess.live || !R) return;
     var was = sess.link;
+    lockDevices();   // still the locked object (some browsers hand back a fresh mediaDevices)
     sess.link = sess.proven && R.linked(peerId) ? 'up' : 'down';
-    if (sess.link === 'down' && sess.proven && R.seats().indexOf(peerId) < 0) { sess.proven = false; if (R) R.proven(''); }
+    // a phone gone longer than RC_RESUME_MS starts again with its fingerprint: its session key resumes no more
+    if (sess.link === 'down') { if (!sess.downAt) sess.downAt = Date.now(); else if (sess.skey && Date.now() - sess.downAt > T().RC_RESUME_MS) sess.skey = null; }
+    else sess.downAt = 0;
+    // a phone gone past RC_RESUME_MS ends the session (the frame closes; a new one starts with the fingerprint)
+    if (sess.link === 'down' && sess.downAt && Date.now() - sess.downAt > T().RC_RESUME_MS) { endSession('the phone was away too long'); return; }
     gateMedia();
     watchMic();
     if (sess.link !== was || sess.link === 'up') readTracks();
   }
 
+  // ---- pairing (this page as the pairing screen; js/remotectl/pair.js) ----
+  function verifierOf(K) { return GifOS.net.edKeysFromSeedHex(K).then(function (k) { return k.verifier; }); }
+  // the address this page keeps whatever room it is in: only the test/debug keys (relay, DEBUG)
+  function plainAddress() { return root.location.pathname + GifOS.rcPair.roomHash('', '', root.location.hash); }
+  // back to the Remote Control screen; why: a line it shows once when it is back (this tab only)
+  function backToHome(why) {
+    GifOS.rcPair.endPairing();
+    if (typeof why === 'string' && why) { try { root.sessionStorage.setItem('gifos_rc_said', why); } catch (e) {} }
+    root.history.replaceState(null, '', plainAddress()); root.location.reload();
+  }
+  // a question's buttons answer only after RC_ARM_MS on screen: a tap meant for what was there a moment ago never answers it
+  function armButtons(ids) {
+    ids.forEach(function (id) { var b = $(id); if (b) b.disabled = true; });
+    setTimeout(function () { ids.forEach(function (id) { var b = $(id); if (b) b.disabled = false; }); }, T().RC_ARM_MS);
+  }
+  // TWO DEVICES USED ONE LINK (someone photographed the code, or the link was passed on): nobody is allowed; the
+  // pairing ends, loudly, on both screens, and the person starts again.
+  function pairingClash() {
+    if (!pairRec) return;
+    var tell = function (x) { if (x) sendTo(x, { t: 'no', why: 'clash' }); };
+    tell(pairingDev && pairingDev.pid); if (R) R.seats().forEach(tell);
+    pairingDev = null; $('rc-allow').hidden = true; $('rc-pairbox').hidden = true;
+    var why = 'Two devices used this pairing link, so nobody was allowed. Start again, and keep the code to yourself.';
+    say('rc-pair-state', why);
+    GifOS.rcPair.endPairing();
+    setTimeout(function () { backToHome(why); }, T().BANNER_HOLD);
+  }
+  function pairFrame(pid, m) {
+    if (m.t === 'pair' && typeof m.dev === 'string' && m.pub && typeof m.code === 'string') {
+      // first offer wins the question; a second offer of any kind, while the question is up or after, ends the pairing
+      if (pairingDev || pairedPid) { if (!pairedPid && pid !== pairingDev.pid) pairingClash(); else sendTo(pid, { t: 'no', why: 'code' }); return; }
+      if (!GifOS.rcPair.codeOk(m.code)) { if (GifOS.rcPair.pairing() && GifOS.rcPair.pairing().spent) pairingClash(); else sendTo(pid, { t: 'no', why: 'code' }); return; }
+      GifOS.rcPair.spend();
+      var pub = { spki: String(m.pub.spki || ''), alg: m.pub.alg };
+      GifOS.rcPair.idOf(pub).then(function (id) {
+        if (!GifOS.rcPair.pairing() || pairingDev || pairedPid) return;   // the pairing ended (a clash) while the key was read
+        if (!id || id !== m.dev) { sendTo(pid, { t: 'no', why: 'code' }); return; }
+        pairingDev = { id: id, pub: pub, name: String(m.name || 'Phone').slice(0, 64), pid: pid };
+        say('rc-allow-name', 'Tap Allow only if your phone shows this same code right now: ' + GifOS.rcPair.fingerprint(id) + '. Not your phone, or a different code: tap Not now.');
+        $('rc-allow').hidden = false;
+        armButtons(['rc-allow-yes', 'rc-allow-no']);
+      });
+      return;
+    }
+    if (m.t === 'kept' && pid === pairedPid) { say('rc-pair-state', 'Paired.'); setTimeout(backToHome, T().RC_ARM_MS); }
+  }
+  function pairingBoot(p) {
+    mode = 'pairing'; pairRec = p;
+    ['rc-arm-card', 'rc-aware-card', 'rc-log-card', 'rc-pair', 'rc-unsupported'].forEach(function (id) { var el = $(id); if (el) el.hidden = true; });
+    $('rc-home').hidden = false;
+    paintDevs();
+    var link = GifOS.rcPair.pairLink(root.location.origin, p, 'Home computer');
+    var a = $('rc-pairlink'); a.href = link; a.textContent = link;
+    var qr = $('rc-qr'); qr.textContent = '';
+    try { var q = root.qrcode(0, 'M'); q.addData(link); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); } catch (e) {}
+    $('rc-pairbox').hidden = false;
+    $('rc-pair-cancel').onclick = function () { if (pairingDev) sendTo(pairingDev.pid, { t: 'no', why: 'declined' }); backToHome(); };
+    // the pairing room ends at its time, whatever happens (an Allow question still up ends with it)
+    setTimeout(backToHome, Math.max(0, p.until - Date.now()));
+    $('rc-allow-yes').onclick = function (ev) {
+      if (!pairingDev || !GifOS.rcPair.pairing()) return;
+      if (R && (R.seats().length !== 1 || R.seats()[0] !== pairingDev.pid)) { pairingClash(); return; }   // another device is in the pairing room
+      if (!GifOS.rcPair.grant(ev, pairingDev)) return;   // grant() takes only a real tap
+      var w = GifOS.rcPair.welcome();
+      if (!w) return;
+      // NOW, and only now, this computer's room secret goes to the phone it allowed, on that seat's own channel
+      if (!sendTo(pairingDev.pid, { t: 'paired', H: w.H, room: w.room, v: w.v, name: 'Home computer' })) {
+        GifOS.rcPair.remove(pairingDev.id);   // the phone never got it: no dead entry on the list
+        pairingDev = null; $('rc-allow').hidden = true;
+        say('rc-pair-state', 'The phone dropped off before it could finish. Start again.');
+        paintDevs();
+        return;
+      }
+      pairedPid = pairingDev.pid;
+      pairingDev = null; $('rc-allow').hidden = true;
+      say('rc-pair-state', 'Allowed. Finishing on the phone…');
+      paintDevs();
+    };
+    $('rc-allow-no').onclick = function () { if (pairingDev) sendTo(pairingDev.pid, { t: 'no', why: 'declined' }); pairingDev = null; $('rc-allow').hidden = true; backToHome(); };
+    // the session room exists before any phone is told of it
+    GifOS.rcPair.home(verifierOf).then(function (h) {
+      homeRec = h;
+      root.history.replaceState(null, '', root.location.pathname + GifOS.rcPair.roomHash(p.room, p.v, root.location.hash));
+      if (GifOS.rcStart) GifOS.rcStart();
+    });
+  }
+
+  // THIS COMPUTER'S OWN CAMERA AND MICROPHONE NEVER OPEN on this page: the session's devices are handed in (the phone's,
+  // after its own tap), so the page's own device API answers no, whatever asks.
+  var devAsks = 0, lockedMd = null;   // lockedMd: the device object locked (a browser that hands back a fresh one is locked again)   // asks that reached this page's device API (a debug read: there should be none)
+  function lockDevices() {
+    var md = root.navigator && root.navigator.mediaDevices;
+    if (!md || md === lockedMd) return;
+    lockedMd = md;
+    try {
+      Object.defineProperty(md, 'getUserMedia', { value: function () { devAsks++; return Promise.reject(refuseErr('NotAllowedError', 'This computer\u2019s camera and microphone stay off during Remote Control')); }, writable: false, configurable: false });
+    } catch (e) {}
+  }
   // ---- boot ----
   function boot() {
+    lockDevices();
+    GifOS.rcPair.sweepPairings();   // pairing rooms a closed tab left behind
+    var p = GifOS.rcPair.pairing();
+    if (p) { pairingBoot(p); return; }
     if (!supported()) { $('rc-unsupported').hidden = false; $('rc-arm-card').hidden = true; }
     $('rc-home').hidden = false;
     paintDevs(); paintLog();
+    try { var said = root.sessionStorage.getItem('gifos_rc_said'); if (said) { root.sessionStorage.removeItem('gifos_rc_said'); say('rc-pair-state', said); } } catch (e) {}
     var aw = $('rc-aware-meet');
     if (aw) { aw.checked = GifOS.remoteCtl.allowed('meet'); aw.onchange = function (ev) { if (!ev.isTrusted) { aw.checked = !aw.checked; return; } GifOS.remoteCtl.setAllowed('meet', aw.checked); }; }
     var box = $('rc-arm');
@@ -494,26 +660,17 @@
     };
     $('rc-stop').onclick = function (ev) { if (!ev.isTrusted) return; endSession('stopped at this computer'); disarm('stopped at this computer'); };
     $('rc-pair').onclick = function (ev) {
-      if (!ev.isTrusted) return;
-      var code = GifOS.rcPair.newCode();
-      var link = GifOS.rcPair.pairLink(root.location.origin, homeRec, 'Home computer', code);
-      var a = $('rc-pairlink'); a.href = link; a.textContent = link;
-      var qr = $('rc-qr'); qr.textContent = '';
-      try { var q = root.qrcode(0, 'M'); q.addData(link); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); } catch (e) {}
-      $('rc-pairbox').hidden = false;
-      setTimeout(function () { if (!GifOS.rcPair.codeOk(code)) $('rc-pairbox').hidden = true; }, T().RC_PAIR_MS + 1000);
+      if (!ev.isTrusted) return;   // a tap at this computer, never an injected one
+      if (sess.live) { say('rc-pair-state', 'End the session first.'); return; }
+      // the pairing screen is this page in a one-time pairing room: screen recording turns off and is turned on again after
+      disarm('');
+      GifOS.rcPair.startPairing(verifierOf).then(function () { root.location.reload(); }, function () { say('rc-pair-state', 'Could not start pairing.'); });
     };
-    $('rc-allow-yes').onclick = function (ev) {
-      if (!pairingDev) return;
-      if (!GifOS.rcPair.grant(ev, pairingDev)) return;   // grant() takes only a real tap
-      sendTo(pairingDev.pid, { t: 'paired' });
-      pairingDev = null; $('rc-allow').hidden = true; $('rc-pairbox').hidden = true;
-      paintDevs();
-    };
-    $('rc-allow-no').onclick = function () { if (pairingDev) sendTo(pairingDev.pid, { t: 'no', why: 'declined' }); pairingDev = null; $('rc-allow').hidden = true; };
     root.addEventListener('beforeunload', function (e) { if (cap) { e.preventDefault(); e.returnValue = ''; } });
-    // The room: made once; joined while this page is open (one relay socket, nothing periodic).
-    GifOS.rcPair.home(function (K) { return GifOS.net.edKeysFromSeedHex(K).then(function (k) { return k.verifier; }); }).then(function (h) {
+    // The room: made once; joined while this page is open (one relay socket, nothing periodic). A computer with no paired
+    // phone makes and joins nothing (the room is made when the first pairing starts).
+    if (!GifOS.rcPair.grants().length) { root.history.replaceState(null, '', plainAddress()); return; }   // and the address names no room
+    GifOS.rcPair.home(verifierOf).then(function (h) {
       homeRec = h;
       root.history.replaceState(null, '', root.location.pathname + GifOS.rcPair.roomHash(h.room, h.v, root.location.hash));
       if (GifOS.rcStart) GifOS.rcStart();
@@ -530,8 +687,8 @@
     session: function () { return { live: sess.live, link: sess.link }; },
     injected: function (ev) { return injected.has(ev); },
     refused: function (what) { send({ t: 'refused', what: what }); logNote('page', 'refused: ' + what); },
-    boot: boot, attach: attach,
+    boot: boot, attach: attach, adopt: adopt,
     // test reads (this page's own state only)
-    debug: function () { return { counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn }; },
+    debug: function () { return { counts: counts, bumpAgo: bumpAt ? Date.now() - bumpAt : -1, armFail: armFail, live: sess.live, proven: !!sess.proven, link: sess.link, armed: !!cap, epoch: epoch, peer: peerId, viewport: viewport, mic: !!phoneMic, cam: !!phoneCam, picture: pictureOn, mode: mode, pairing: !!pairRec, frameAdopted: !!frameWin, devAsks: devAsks }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

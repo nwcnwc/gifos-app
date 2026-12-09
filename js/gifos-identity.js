@@ -97,7 +97,10 @@
     { cls: 'card', key: 'gifos_myroom_cards', id: (x) => String((x && x.id) || ''), ok: (x) => /^[a-f0-9]{8,64}$/i.test(String((x && x.id) || '')), soft: [], cap: 500, when: (x) => +x.at || 0, born: (x) => +x.at || 0 },
     { cls: 'private', key: 'gifos_private', id: rkOf, ok: (x) => RK.test(rkOf(x)) && Array.isArray(x.pubs), soft: ['last'], cap: 500, when: (x) => Math.max(+x.last || 0, +x.at || 0), born: (x) => +x.at || 0 },
   ];
-  const HOSTKEY = { exec: (k) => (/^gifos_vadm_/.test(k || '') && RK.test(String(k).slice(11)) ? [k, String(k).slice(11)] : null), test(k) { return !!this.exec(k); } };
+  // A Remote Control room's host key (rc-<16 hex>: the session room, a pairing room) is this computer's alone: it never
+  // joins the identity, never syncs and is never written from one (a phone trusts that key as its home).
+  const RC_ROOM = /^rc-[0-9a-f]{16}\./;
+  const HOSTKEY = { exec: (k) => (/^gifos_vadm_/.test(k || '') && RK.test(String(k).slice(11)) && !RC_ROOM.test(String(k).slice(11)) ? [k, String(k).slice(11)] : null), test(k) { return !!this.exec(k); } };
   // the record id keeps the room's CASE (rooms are case-sensitive: a lower-cased name is another room's key); only the verifier is lower case
   const keyId = (rk) => { const x = LKX().splitKey(rk); return x.room + '.' + x.v; };
   // The plaintext host password is never stored anywhere and never travels: only the host KEY made
@@ -165,7 +168,7 @@
     const set = (k, v) => { if (s.getItem(k) !== v) s.setItem(k, v); };
     const have = new Set();
     for (const rid of Object.keys(recs)) {
-      const r = recs[rid]; if (r.d || classOf(rid) !== 'room') continue;
+      const r = recs[rid]; if (r.d || classOf(rid) !== 'room' || RC_ROOM.test(rid.slice(5))) continue;
       const k = 'gifos_vadm_' + rid.slice(5); have.add(k); set(k, String(r.v));
     }
     const gone = [];
@@ -312,6 +315,7 @@
   function syncSet(on) {
     const sh = shadow() || begin(), cur = syncState();
     if (!!on === cur.on) return cur;
+    if (on && rcNo('device')) return cur;   // turning sync on joins this device's identity to others: never over Remote Control
     const r = sh.keep[SYNC_RID], gen = syncGen(r);
     sh.keep[SYNC_RID] = on ? { t: tickOf(sh), w: sh.dev, v: { k: b64(rand(32)), gen: gen + 1 } } : { t: tickOf(sh), w: sh.dev, d: 1, gen };
     writeShadow(sh);
@@ -445,7 +449,8 @@
   // addPassphrase(text, opts): opts.iter sets the stretch count (the seal's own default otherwise).
   // Over Remote Control (js/remotectl/aware.js refuse) the identity is never unsealed, re-sealed, exported or copied
   // to another device, and no device is added: those wait for the person at the computer.
-  const rcNo = () => !!(GifOS.remoteCtl && GifOS.remoteCtl.refuse('identity'));
+  // A page inside the Remote Control session frame without the refusals loaded is refused too (fail closed).
+  const rcNo = (what) => (GifOS.remoteCtl ? !!GifOS.remoteCtl.refuse(what || 'identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })());
   const rcFail = () => fail('Not available over Remote Control. Do this at your computer.', 'remote');
   function addPassphrase(text, opts) {
     if (rcNo()) return Promise.reject(rcFail());
@@ -583,6 +588,7 @@
   }
   // fileBytes() -> the sealed GIF as it is now (what a download carries).
   async function fileBytes() {
+    if (rcNo()) throw rcFail();   // THE LOWEST EXPORT LAYER: no identity file leaves this computer over Remote Control
     await sync();
     const file = await GifOS.store.getFile(FILE_ID);
     if (!file || !file.bytes) throw fail('No identity on this device.', 'none');
@@ -673,6 +679,7 @@
       tick();
     }
     async function sendCopy(pid, keys, sid, w) {
+      if (rcNo()) return;   // no identity copy is handed out during a Remote Control session, even on a code made before it
       const text = await boxSeal(keys, w, sid, bundle());
       const of = Math.ceil(text.length / CHUNK), x = hex(rand(4));   // x: this sending (a copy said again is sealed again)
       for (let i = 0; i < of; i++) host.send(pid, { op: 'idpart', sid, w, x, i, of, d: text.slice(i * CHUNK, (i + 1) * CHUNK) });
