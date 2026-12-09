@@ -117,10 +117,10 @@
     var tried = false;
 
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
-    // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
-    // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
-    // its sharer's Stage picture. No answer (no media plane): blurred.
-    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
+    // ONEFACE S6: every face this player draws takes its level from the one face rule (the core's faceLevel), the same
+    // rule /meet uses for the same picture: the Stage strip as the Stage (a sink: the media plane paints it), a share as
+    // its sharer's Stage picture.
+    function faceLevel(subj) { return C.model.roster.faceLevel(subj).bl | 0; }
     function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
@@ -220,7 +220,7 @@
       var full = false; try { full = !picture && !!C.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
       if (picture) know = 'room';   // a picture is playing: nothing to wait on
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
-      if (v) facePaint(v, { pic: 'strip' });
+      if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
       var pre = false;
       try { pre = picture && !!C.bcPreInRoom(); } catch (e) {}
       // The core's off-air line can trail the picture by a beat (the host's stage seat is signed a little after its first frame):
@@ -599,9 +599,8 @@
     // same strength as the Stage's CSS blur; a clear picture floats itself; while anything floats it follows the level.
     function levelOf(v) {
       if (!v) return 2;
-      var probe = levelOf.el || (levelOf.el = document.createElement('i'));   // a detached element: the float draws on the lens
-      if (v === $('emb-share-video')) return facePaint(probe, shareFace(v.dataset.sid), 'pic');   // a share wears its sharer's blur (paintPane)
-      return facePaint(probe, { pic: 'strip' }, 'pic');
+      if (v === $('emb-share-video')) return faceLevel(shareFace(v.dataset.sid));   // a share wears its sharer's blur (paintPane); the float draws on the lens
+      return faceLevel({ pic: 'strip' });
     }
     var flt = K.stageFloat(M, {
       id: 'emb-lens', source: visibleVideo, level: levelOf,
