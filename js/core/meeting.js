@@ -12110,7 +12110,7 @@
       // the browser saying the network is gone (an offline event, or the page's own dark beat) outranks a socket
       // that has not noticed yet: nothing reaches the server through a dark network
       const offline = !!netDarkAt || navigator.onLine === false || reachDown;   // reachDown: GifOS proved out of reach (relayConnectFailed)
-      return { dp: directPath, relay: relayUp() && !offline, list, greeters, pw: (0, /*()*/__V.atPwPrompt)(),
+      return { dp: directPath, relay: relayUp() && !offline, list, greeters, pw: (0, /*()*/__V.atPwPrompt)() || !!(meshNode && meshNode.relayRejected && meshNode.relayRejected() === 4003),   // the door refused this page for the room's password: that is the wait, prompt up or not
         wait: atWaitDoor || (typeof iAmWaiting === 'function' && iAmWaiting()),
         doorUp, st, coord, turn, web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
         fed: stageFed(), offered: stageOffered(),
@@ -13141,7 +13141,7 @@
     }
     async function pwBanNow(id) {
       const v = pwRandom(), pr = await net.meetPwProof(room, av, v), ep = pwEpoch + 1, no = pwNoNext(id);
-      const wRelay = await admSigned('setpw', { pw: pr }), wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
+      const wRelay = av ? await lockMint(pr) : await admSigned('setpw', { pw: pr }), wPeers = await admSigned('pwinfo', { pw: v, ep, no }), wb = await admSigned('pwreset', { ep });
       if (!wRelay || !wPeers || !wb) return;
       const key = roomE2E;
       storePw(v); pwProof = pr;
@@ -13242,7 +13242,7 @@
       storePwEpoch(m.ep);
       pwLeaveForDoor(m.ep, p && p.id);
     }
-    function pwLeaveForDoor(ep, from) {
+    function pwLeaveForDoor(ep, from, elsewhere) {
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
       storePw('');
@@ -13251,7 +13251,7 @@
       // The same identity comes back (ensureIdentity): one peer id, so the
       // room never holds this person twice while the old seat is let go.
       // ep: the signed order's generation, for the typing that follows (pwHeldOnTyping)
-      try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from) })); } catch (e) {}
+      try { sessionStorage.setItem(PW_CHANGED_KEY, JSON.stringify({ room: roomKey(), seed: myIdentitySeed || '', at: Date.now(), ep: pwEpInt(ep) ? ep : undefined, out: pwBootOutList(from), elsewhere: elsewhere ? 1 : undefined })); } catch (e) {}
       // Left as a reload, not stopped: a stopped node sends no reload mark, so
       // the seat coming back waits out the crash path's reclaim wait (10 s).
       sendMeshLeave({ type: 'pagehide', back: true });
@@ -13277,7 +13277,7 @@
       const n = pwBootNote();
       if (!n || n.shown) return undefined;
       n.shown = true;
-      return 'changed';
+      return n.elsewhere ? 'elsewhere' : 'changed';
     }
     function pwChainFailed(err, reopen) {
       setStatus('Could not use the password (' + ((err && err.name) || 'Error') + ').');
@@ -14172,6 +14172,59 @@
     // generations are monotonic for the room's whole life, or clearing
     // would re-arm every grant that preceded it.
     const pwEpochKey = () => 'gifos_vpwep_' + roomKey();
+    // THE LOCK IS THE HOST'S SIGNED STATEMENT (hosted rooms). When the host sets, changes or removes the room password,
+    // the host key signs one statement: this room, this password proof, this moment. It is never signed again. It is
+    // kept beside the password it locks, on the host's devices and on every device the door let through that lock
+    // (the door hands it over in `joined`), and each of them presents it when it connects. The door keeps the NEWEST
+    // statement anyone presents. So a device that still remembers an older password can never lock the room with
+    // it, even the host's own: the door tells it the password changed, and it asks its holder for the current one.
+    // And the people who hold the password found the locked room themselves; they do not wait for the host.
+    const pwLockKey = () => 'gifos_vpwlk_' + roomKey();
+    const pwTurned = new Set();   // people the door refused for their password and who are not in yet (a tag each), as the host hears it
+    // The door's tag for a device it turned away: a short hash of the room and the device id, never the id itself.
+    function doorTag(sid, dev) { let h = 0x811c9dc5; const t = String(sid) + '|' + String(dev || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+    let pwLock = null, pwLockRead = false, pwLockHeard = null;   // pwLock: { w: {sp, sig, pub}, ts, pw (the proof) }; pwLockHeard: the one this socket's door handed me
+    function lockParse(w) {
+      try {
+        if (!w || typeof w.sp !== 'string' || typeof w.sig !== 'string' || typeof w.pub !== 'string' || !sessId) return null;
+        const o = JSON.parse(w.sp);
+        if (!o || o.act !== 'setpw' || o.sid !== sessId || typeof o.pw !== 'string' || !pwEpInt(o.ts) || o.ts < 1) return null;
+        if (JSON.stringify({ act: 'setpw', ts: o.ts, sid: o.sid, pw: o.pw }) !== w.sp) return null;   // the one form
+        return { w: { sp: w.sp, sig: w.sig, pub: w.pub }, ts: o.ts, pw: o.pw };
+      } catch (e) { return null; }
+    }
+    function lockHeld() {
+      if (!pwLockRead && sessId) { pwLockRead = true; try { pwLock = lockParse(JSON.parse(localStorage.getItem(pwLockKey()) || 'null')); } catch (e) { pwLock = null; } }
+      return pwLock;
+    }
+    function lockKeep(L) { pwLock = L; pwLockRead = true; try { localStorage.setItem(pwLockKey(), JSON.stringify(L.w)); } catch (e) {} }
+    function lockDrop() { pwLock = null; try { localStorage.removeItem(pwLockKey()); } catch (e) {} }
+    // The door handed me the room's lock statement: checked against the host key like any host order, then kept when it
+    // is the lock I came through, or newer than the one I hold.
+    function lockHear(w) {
+      const L = av ? lockParse(w) : null;
+      if (!L) return Promise.resolve(null);
+      return net.edProven(av, L.w.pub, L.w.sig, L.w.sp).then((ok) => {
+        if (!ok) return null;
+        const h = lockHeld();
+        if (!h || h.pw !== L.pw || L.ts > h.ts) { lockKeep(L); pwLog('lock statement kept ts=' + L.ts + (L.pw ? '' : ' (no password)')); }
+        return L;
+      }).catch(() => null);
+    }
+    // The host sets the lock: a new statement, dated now and after any I hold. A password this device stored before
+    // statements existed has no known date: it is dated by its generation counter, so every real statement is newer.
+    async function lockMint(proof, undated) {
+      if (!admKeys || !admKeys.priv || !av || !sessId) return null;
+      const h = lockHeld();
+      const ts = undated ? Math.max(1, pwEpoch) : Math.max(Date.now(), h ? h.ts + 1 : 0);
+      const sp = JSON.stringify({ act: 'setpw', ts, sid: sessId, pw: proof });
+      const L = { w: { sp, sig: await net.edSign(admKeys.priv, sp), pub: admKeys.pubB64 }, ts, pw: proof };
+      lockKeep(L); pwLog('lock statement signed ts=' + ts + (undated ? ' (undated)' : ''));
+      return L.w;
+    }
+    // What this device presents for the proof it holds: the statement kept for it, or (the host, with none yet) one signed now.
+    function lockFor(proof) { const h = lockHeld(); return h && h.pw === proof ? Promise.resolve(h.w) : lockMint(proof, true); }
+    function lockParam() { const h = av ? lockHeld() : null; return h && h.pw === pwProof ? '&lk=' + encodeURIComponent(JSON.stringify(h.w)) : ''; }
     // THE EPOCH IS EXACT ARITHMETIC. Every adoption site (a grant's ep, a
     // pulse's pwEp, the persisted counter, the admin mirror) takes only a
     // non-negative safe integer, so `pwEpoch + 1` is always a NEW generation.
@@ -14236,6 +14289,7 @@
       pwLog('forget stored pw — ' + why);
       pwFromStore = false; pwHeld = '';
       try { localStorage.removeItem(pwKey()); localStorage.removeItem(pwAtKey()); } catch (e) {}
+      if (lockHeld() && pwLock.pw) lockDrop();   // its statement goes with it (a statement that the lock was removed stays: it is still the room's word)
     }
     function loadPw() {
       let stored = '', at = 0;
@@ -14258,6 +14312,7 @@
         if (roomPw) { localStorage.setItem(pwKey(), roomPw); localStorage.setItem(pwAtKey(), String(Date.now())); }
         else { localStorage.removeItem(pwKey()); localStorage.removeItem(pwAtKey()); }
       } catch (e) {}
+      if (!roomPw && lockHeld() && pwLock.pw) lockDrop();
     }
     // THE PASSWORD IS THE KEY (docs/meet-security.md §LOCK): adopting a password means
     // deriving the room key that contains it. Every caller that changes
@@ -14565,7 +14620,7 @@
           const at = Date.now();
           return admSigned('hostknock', { sid: sessId }).then((w) => { if (w && amAdmin) admSigned.hk = { at, by: myId, q: '&hp=' + encodeURIComponent(JSON.stringify(w)) }; }, () => {});
         },
-        urlParams: () => '&pw=' + encodeURIComponent(pwProof) + '&dev=' + encodeURIComponent(myDevHash) + (amAdmin && admSigned.hk && admSigned.hk.by === myId ? admSigned.hk.q : '') + subsRightParam(),   // THE MEETING RIGHT: the permissions this browser holds for this meeting ride the joining connection
+        urlParams: () => '&pw=' + encodeURIComponent(pwProof) + '&dev=' + encodeURIComponent(myDevHash) + (amAdmin && admSigned.hk && admSigned.hk.by === myId ? admSigned.hk.q : '') + lockParam() + subsRightParam(),   // THE MEETING RIGHT: the permissions this browser holds for this meeting ride the joining connection
         onFull: (o) => { try { subsFullSaid(o); } catch (e) {} },   // the meeting service turned this page away: the meeting is full (the full screen, stand aside, knock again)
         holdDoor: () => pwWaitProof && !meshCoord(),
         netTag: () => netTagNow,
@@ -14723,9 +14778,21 @@
         // is provably wrong, so it is forgotten instead of trapping the next
         // visit too. Bounded at three knocks, and only a device that REMEMBERS
         // a password ever pays for more than one.
-        onLocked: (door) => {
+        onLocked: (door, changed) => {
           if (pwWaitProof && !meshCoord()) { pwLog('R6 while waiting on the admin: stays waiting'); return; }
           const ms = meshSeat(), seated = !!(ms && ms.hasCoord && ms.state === 3);
+          // THE PASSWORD CHANGED ON ANOTHER DEVICE. The door holds a newer lock statement than the one this device
+          // presented: what it remembers is an older password, whoever its holder is (the host's own second device
+          // too). Nothing is probed and nothing is knocked again: the remembered password and its statement are
+          // forgotten, and the holder is asked for the current one, with the reason.
+          if (door && changed) {
+            pwLog('the door holds a NEWER lock than this device remembered: asking for the current password');
+            pwProbe = '';
+            if (seated) { pwLeaveForDoor(undefined, undefined, true); return; }
+            lockDrop(); forgetPw('the room password was changed on another device'); roomPw = '';
+            pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, 'elsewhere');
+            return;
+          }
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
           if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; (0, /*()*/__V.showPwModal)(true, pwChangedWhy()); return; }
           // An admin room's change that never reached me, and the door now refuses me: leave and re-enter. Entry asks for the password.
@@ -14908,6 +14975,20 @@
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
       if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.hostTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      // THE HOST SEES WHO IS STUCK AT THE DOOR. The door refused someone's password (the count only, never who). To the
+      // host the room just looks empty, so the line says it, and where this device's copy of the password is.
+      if (m.t === 'pwturned') {
+        if (amAdmin && typeof m.w === 'string') {
+          // Who is still out there: the tags the door named, less every device that has since come in (the same tag, from its device id).
+          pwTurned.add(m.w.slice(0, 8));
+          for (const id of peers.keys()) { const dv = devOf[id]; if (dv) pwTurned.delete(doorTag(sessId, dv)); }
+          const n = Math.max(1, pwTurned.size);
+          pwLog('the door refused a password (' + n + ' at the door)');
+          setStatus(n > 1 ? uiText('stPwTurnedMany', '{n} people at the door typed a password this room did not take. Yours is under Password.').replace('{n}', String(n))
+            : uiText('stPwTurnedOne', 'Someone at the door typed a password this room did not take. Yours is under Password.'), 0, 'stop');
+        }
+        return;
+      }
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -14937,6 +15018,18 @@
             reactRoomState();
           } else if (m.locked) pwLog('stored pw validated by the gated door');
         }
+        // THE DOOR'S LOCK STATEMENT, handed to a page it let through. A statement that says the lock was REMOVED while
+        // this device still remembers a password: that password is no longer the room's, on the host's word. It is
+        // forgotten and the page stays on the open key (a host's device too: it must not lock the room again with it).
+        pwLockHeard = null;
+        const lockHeardP = (!!av && m.lk) ? lockHear(m.lk).then((L) => {
+          pwLockHeard = L;
+          if (L && !L.pw && (roomPw || pwFromStore || pwHeld)) {
+            pwLog('the room\'s lock was removed (signed): the password this device remembered is forgotten');
+            forgetPw('the host removed the room password');
+            if (roomPw) { roomPw = ''; net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; }); rekeyRoom(); reactRoomState(); }
+          }
+        }) : null;
         if (!!av && amAdmin) {
           const bootGen = meshBootGen;
           const applyAdminBoot = () => {
@@ -14948,9 +15041,10 @@
             } catch (e) {}
             // Re-assert the DOOR LOCK once per socket (\u00a79-signed) \u2014 after an
             // eviction the waiting room may have reopened lockless.
-            if (roomPw && pwProof && !pwReasserted) {
+            // Never with a password the door has just told this device is not the room's (a statement handed in `joined` for another proof).
+            if (roomPw && pwProof && !pwReasserted && !(pwLockHeard && pwLockHeard.pw !== pwProof)) {
               const proof = pwProof;
-              admSigned('setpw', { pw: proof }).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });
+              lockFor(proof).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });   // the statement kept with this password, as it was signed when the password was set
               // \u2026AND SEND THE OCCUPANTS TO THE DOOR. A room that emptied
               // re-seeds on the OPEN key (provisional-pw rule), so whoever came
               // early sits there on the open key. Re-locking is a password
@@ -14970,8 +15064,8 @@
             }
             pwReasserted = true;
           };
-          if (roomStateSettled) applyAdminBoot();
-          else roomStateReady.then(applyAdminBoot);
+          const bootNow = () => { if (roomStateSettled) applyAdminBoot(); else roomStateReady.then(applyAdminBoot); };
+          if (lockHeardP) lockHeardP.then(bootNow); else bootNow();   // the door's statement is read first: a host device never re-sets a lock the door just told it is not the room's
         }
         (0, /*()*/__V.applyAdminUi)();
         reactRoomState();
@@ -15757,7 +15851,7 @@
         // their own proof for reconnects. In an admin room both orders are
         // SIGNED (§9): the relay verifies the setpw, peers verify the pwinfo.
         const ep = pwEpoch + 1; // the signed epoch: replaying an older grant can never roll anyone backwards
-        const wRelay = hasAdminRoom() ? await admSigned('setpw', { pw: pr }) : undefined;   // a captured room: signed by the captor (admKeys)
+        const wRelay = hasAdminRoom() ? (av ? await lockMint(pr) : await admSigned('setpw', { pw: pr })) : undefined;   // a hosted room: the lock's statement (lockMint); a captured room: an order signed by the captor (admKeys)
         if (!!av && v) {
           // ADMIN ROOM, A PASSWORD SET OR CHANGED: the door locks with the
           // new proof, and the room gets the signed ORDER, never the

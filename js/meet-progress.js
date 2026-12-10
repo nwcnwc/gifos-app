@@ -85,7 +85,7 @@
 
   const FLOWS = {
     join:      ['net', 'server', 'door', 'password', 'admit', 'knock', 'seat', 'relay', 'web', 'merge', 'people'],
-    reconnect: ['server', 'door', 'knock', 'seat', 'relay', 'web', 'people'],
+    reconnect: ['server', 'door', 'password', 'knock', 'seat', 'relay', 'web', 'people'],
     load:      ['part1', 'part2', 'part3', 'part4'],
     update:    ['save', 'reload', 'net', 'server', 'door', 'password', 'admit', 'knock', 'seat', 'relay', 'web', 'merge', 'people'],
   };
@@ -99,7 +99,7 @@
   //   way back (reconnect)   1 reaching GifOS   2 getting your place back   3 connecting to everyone again
   const PHASE_OF = {
     in:   { save: 1, reload: 1, net: 1, server: 1, door: 2, password: 2, admit: 2, knock: 2, seat: 3, relay: 3, web: 3, merge: 3, people: 4 },
-    back: { server: 1, door: 2, knock: 2, seat: 2, relay: 2, web: 2, merge: 2, people: 3 },
+    back: { server: 1, door: 2, password: 2, knock: 2, seat: 2, relay: 2, web: 2, merge: 2, people: 3 },
   };
   const PHASE = {
     meet: [{ key: 'pgPhConnect', en: 'Connecting to GifOS' }, { key: 'pgPhFindMeet', en: 'Finding your meeting' },
@@ -139,7 +139,8 @@
     const isSeat = seated(f);
     // back in after a drop: the way back starts at the server, so nothing past it counts while the server is gone
     // (a seat the page still holds is not a step completed during this wait)
-    if (flow === 'reconnect' && !f.relay) return { done, cur: 'server', text: 'serverBack', hint: 'dropped', end: false };
+    // ...unless the door answered and refused the room password (f.pw): the server was reached, and the wait is for the password
+    if (flow === 'reconnect' && !f.relay && !f.pw) return { done, cur: 'server', text: 'serverBack', hint: 'dropped', end: false };
     add('save', !!f.saved);
     add('reload', !!f.reloaded);
     // before the reload the old page counts only its own two steps: the way back in is the new page's to count
