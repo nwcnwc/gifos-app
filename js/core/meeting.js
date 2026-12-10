@@ -21995,7 +21995,9 @@
         q.__audN = (q.__audN || 0) + 1; if (q.__audN > 80) continue;   // the first 80 TURN steps of the link (a step is a mesh tick)
         q.pc.getStats().then((st) => { const o = []; st.forEach((x) => { if (x.kind !== 'audio') return; if (x.type === 'outbound-rtp') o.push('tx' + x.mid + ':' + x.packetsSent); if (x.type === 'inbound-rtp') o.push('rx' + x.mid + ':' + x.packetsReceived + ':' + Math.round((x.totalAudioEnergy || 0) * 1000)); });
           const tr = []; try { for (const t of q.pc.getTransceivers()) if (t.sender && t.sender.track && t.sender.track.kind === 'audio') tr.push(t.mid + (t.sender === q.mainA ? 'M' : '') + (t.sender.track.enabled ? '' : 'x')); } catch (e2) {}
-          clog('aud ' + String(e.peer).slice(0, 6) + ' ' + o.join(' ') + ' snd=' + tr.join(',')); }).catch(() => {});
+          let by = ''; st.forEach((x) => { if (x.type === 'transport' && x.bytesSent != null) by = ' by=' + x.bytesSent + '/' + x.bytesReceived; });   // the link's whole wire, both ways (what the server's cap counts)
+          let neg = 0, dcAll = 0; try { const kb = (typeof txKindLink !== 'undefined' && txKindLink[e.peer]) || {}; for (const k in kb) { dcAll += kb[k]; if (k === 'roffer' || k === 'ranswer' || k === 'rz') neg += kb[k]; } } catch (e2) {}
+          clog('aud ' + String(e.peer).slice(0, 6) + ' ' + o.join(' ') + ' snd=' + tr.join(',') + by + ' dc=' + dcAll + ' neg=' + neg); }).catch(() => {});
       }
       // SUB.13.2: the far person's own voice flows here: say so on the seat link (its mix to me may end), at once (the unmute hook)
       if (typeof turnLinks.hearOwn === 'function') for (const e of turnLinks.pipeEnds()) if (e && e.in && e.up && !e.standby && ownVoiceFlows(peers.get(e.peer))) turnLinks.hearOwn(e.peer);
