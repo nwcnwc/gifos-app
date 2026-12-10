@@ -2018,6 +2018,9 @@
           if (L.state === 'up' && !L.sb && !L.direct && L.farPid && pipeNo(L.l) > 0 && pipeNo(L.l) !== (io.sub ? io.sub() : 0)) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' came into my door on it, my link to it is its seat link'); io.changed(L.far); }
           else { close(L, 'samedoor', true); continue; }
         }
+        // SUB.10.9 ONE DOOR NEEDS NO PIPE: a pipe on its direct path whose far end is a seat of my own door (my seat's view holds it)
+        // joins nothing: it ends, its pc stays (the room's ordinary link: KEEP_PC), nothing is asked or dialled
+        if (s0 && L.far && L.in == null && !L.sb && L.direct && L.state === 'up' && (s0.view || []).indexOf(L.far) >= 0) { log('turn-link one door ' + L.l + ' with ' + short(L.far) + ': no pipe (SUB.10.9)'); close(L, 'samedoor', true); continue; }
         // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
         // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
