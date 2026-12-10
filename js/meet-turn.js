@@ -1710,7 +1710,7 @@
         if (L && !wo.grant.heard && wo.saidN < WALK_SAY && now - wo.saidAt > RESEND_MS) { wo.saidAt = now; wo.saidN++; tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 2 }); return; }
         if (L && !wo.grant.heard && wo.saidN < WALK_SAY) return;
         wo.out = { r: wo.grant.r, sg: wo.grant.sg }; wo.tell = { x: wo.grant.x, r: wo.grant.r, n: 0, at: 0 }; wo.grant = null; walkOutAt = now;
-        if (L) { L.in = null; L.inHeard = false; L.inDoor = undefined; L.farR = io.sub ? io.sub() : 0; L.askAt = now; L.mine = null; L.peer = null; L.vAskAt = 0; io.changed(L.far); }   // (askAt: the opener of a room still opening holds its end while its seat is between doors)
+        if (L) { L.in = null; L.inHeard = false; L.inDoor = undefined; L.farR = io.sub ? io.sub() : 0; L.askAt = now; L.outAt = now; L.mine = null; L.peer = null; L.vAskAt = 0; io.changed(L.far); }   // (askAt: the opener of a room still opening holds its end while its seat is between doors)
         log('sub-out go to=' + wo.out.r + ' for ' + short(wo.tell.x));
         return;
       }
