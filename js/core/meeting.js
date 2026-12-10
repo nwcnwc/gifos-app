@@ -19989,7 +19989,7 @@
       const iAmHead = c.i === 0 || iActAsHead(); // L2.7: the heir stands in for a gone head
       // A branch a row-mate serves (an L14 branch, a pipe), relayed to me under its own key: one job per branch, never sharing
       // the mate's 'sub' (its own down-child's product) or another branch's.
-      if (key.indexOf('subl:') === 0) return iAmHead ? 'subu:' + key.slice(5, 69) : null;
+      if (key.indexOf('subl:') === 0) return iAmHead && key.slice(5, 69) !== String(myId).slice(0, 64) ? 'subu:' + key.slice(5, 69) : null;   // (never my own mix relayed back to me)
       if (key === 'sub') {
         if (meta && meta.l14) return 'subu:' + String(meta.via || from).slice(0, 64); // L14: a cut-off branch's product over its uplink
         if (meta && meta.col != null) return iAmHead ? 'sub:' + meta.col : null;
@@ -21078,7 +21078,7 @@
         const headPid = rowHeadPid(c);
         for (const h of pipePeers()) {
           const uf = mosIn.get('subu:' + h);
-          if (uf) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
+          if (uf && h !== headPid) emitFull('subl:' + h, headPid, 'subu:' + h, Object.assign({ l14: 1, via: h, pipe: 1, pv: pipeVideo(h) ? 1 : 0 }, blockMeta(uf)), 'subu:' + h, uf.stream, false);
           if (headPipeMixFlows(h)) { const rel = mosIn.get('sdxu:' + h); emitFull('sdn', h, 'sdxu:' + h, blockMeta(rel), 'sdxu:' + h, rel.stream, false); }
         }
       }
@@ -21090,6 +21090,7 @@
         for (const [mk, uf] of mosIn) {
           if (mk.indexOf('subu:') !== 0) continue;
           const bh = mk.slice(5), pm = pipes.indexOf(bh) >= 0 ? { pipe: 1, pv: pipeVideo(bh) ? 1 : 0 } : {};
+          if (bh === headPid) continue;   // SUB.13.2: my head's own mix (a seat link's holder that is my head now) never goes back to it
           // mm: I hold my head's mix for this branch (its mix-minus), so the branch no longer gets my head's room mix from me
           // (mixIn): my head may fold the branch into the room from here on.
           const mmRel = mosIn.get('sdxu:' + bh), mm = pipes.indexOf(bh) < 0 && mmRel && mmRel.stream ? { mm: 1 } : {};
