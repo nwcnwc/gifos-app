@@ -2597,7 +2597,7 @@
           }
         } catch (e) {}
         if (!sdView) {
-          sdView = MM.createPacker({ shape: 'stad', fps: VIEW_FPS, view: true }).start();   // a local paint, never encoded: draw at display rate so the view adds little delay
+          sdView = MM.createPacker({ shape: 'stad', fps: VIEW_FPS, view: true, onGeom: () => { if (sdShown) sdShow(sdShown.st, sdShown.quiet); } }).start();   // a local paint, never encoded: draw at display rate so the view adds little delay
           let layCols = 0;
           try { const MV = (typeof GifOS !== 'undefined' && GifOS.meetViews) || null; if (MV && typeof MV.lastStadCols === 'function') layCols = MV.lastStadCols() | 0; } catch (e) {}
           if (layCols > 0 && sdView.setCols) sdView.setCols(layCols);
@@ -10046,9 +10046,18 @@
     // the picture; compOf keeps it for the recorder) and let go when the view drops it (the tile's companion sound with it).
     // A new stream while the tile stands is bound by the view's next declaration, on the same report.
     const tileEls = new Map();   // 'sd' | 'sgs' -> the element bound
-    let stripSt = null;          // the Stage strip's stream (paintStageStrip), bound into the view's 'sgs' tile
+    let stripSt = null, sdShown = null;   // the Stage strip's stream (paintStageStrip), bound into the view's 'sgs' tile; the last Stadium report's picture { st, quiet }
+    // The Stadium report carries the local view's geometry as painted (the view draws the names over each face, zooms onto
+    // cells and lays the gallery out by it): n faces, cols, the person in each cell (ids), the canvas size (w, h) and the
+    // view's video track (tid). Sent every sweep and again whenever a paint changes it (the packer's onGeom).
     function sdShow(st, quiet) {
-      (0, /*()*/__C.planMeasured)('stadium', { on: !!st, quiet: !!(st && quiet), sid: st ? String(st.id) : '' });
+      sdShown = st ? { st, quiet: !!quiet } : null;
+      const g = st && sdView && sdView.count && sdView.count() > 0 ? sdView : null;
+      let ids = null; try { ids = g && g.cellIds ? g.cellIds() : null; } catch (e) {}
+      (0, /*()*/__C.planMeasured)('stadium', {
+        on: !!st, quiet: !!(st && quiet), sid: st ? String(st.id) : '',
+        n: g ? g.count() : 0, cols: g ? (g.cols() | 0) : 0, ids, w: g && g.canvas ? g.canvas.width | 0 : 0, h: g && g.canvas ? g.canvas.height | 0 : 0, tid: g && g.track ? String(g.track.id) : '',
+      });
       if (!st) compOf.delete('sd');
     }
     function tileKey(el, f) {

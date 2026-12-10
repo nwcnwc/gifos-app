@@ -624,14 +624,14 @@
   // its canvas size) through the video's contain fit and its transform as drawn (a Follow zoom, a blur class's scale),
   // into host, which holds the video at the video's own offset; a cell partly off the host names the part on it.
   // pack null: no names.
-  function cellNamesOver(C, host, video, pack) {
+  function cellNamesOver(C, host, video, geom) {   // geom: a reader of the picture's geometry as painted ({ w, h, cols, ids }: model.media.stadium)
     var cells = [];
     try {
-      var cv = pack && pack.canvas, ids = pack && pack.cellIds ? pack.cellIds() : null;
-      var vw = video.videoWidth || (cv ? cv.width : 0), vh = video.videoHeight || (cv ? cv.height : 0);
+      var cv = (geom && geom()) || null, ids = cv ? cv.ids : null;
+      var vw = video.videoWidth || (cv ? cv.w : 0), vh = video.videoHeight || (cv ? cv.h : 0);
       var ew = video.clientWidth, eh = video.clientHeight;
-      if (ids && cv && cv.width > 2 && cv.height > 2 && vw && vh && ew && eh) {
-        var G = Math.max(1, pack.cols() | 0), cell = cv.width / G, kx = vw / cv.width, ky = vh / cv.height;
+      if (ids && cv && cv.w > 2 && cv.h > 2 && vw && vh && ew && eh) {
+        var G = Math.max(1, cv.cols | 0), cell = cv.w / G, kx = vw / cv.w, ky = vh / cv.h;
         var s0 = Math.min(ew / vw, eh / vh), ox = (ew - vw * s0) / 2, oy = (eh - vh * s0) / 2;   // object-fit: contain
         // A zoom (class fszoom) moves the cells; a blur class's small scale-up only hides the blur's soft rim past the
         // edge, so the names keep to the laid-out picture there.
@@ -641,7 +641,7 @@
         var bx = video.offsetLeft || 0, by = video.offsetTop || 0;
         for (var j = 0; j < ids.length; j++) {
           var x = (j % G) * cell, y = Math.floor(j / G) * cell;
-          if (!ids[j] || y + cell > cv.height + 0.5) continue;
+          if (!ids[j] || y + cell > cv.h + 0.5) continue;
           var X = bx + tx + (ox + x * kx * s0) * z, Y = by + ty + (oy + y * ky * s0) * z, Wd = cell * kx * s0 * z, Hd = cell * ky * s0 * z;
           var x0 = Math.max(0, X), x1 = Math.min(host.clientWidth || X + Wd, X + Wd), y1 = Math.min(host.clientHeight || Y + Hd, Y + Hd);
           if (x1 - x0 > 2 && y1 - Math.max(0, Y) > 2) cells.push({ pid: String(ids[j]), x: x0, y: Y, w: x1 - x0, h: y1 - Y });
@@ -649,7 +649,7 @@
       }
       // a zoom eases in: the names follow where it lands
       if (!video.__cellNamesTe) { video.__cellNamesTe = true; video.addEventListener('transitionend', function () { var a = video.__cellNamesArgs; if (a) cellNamesOver(a[0], a[1], video, a[2]); }); }
-      video.__cellNamesArgs = pack ? [C, host, pack] : null;
+      video.__cellNamesArgs = geom ? [C, host, geom] : null;
     } catch (e) {}
     cellNames(C, host, cells);
   }

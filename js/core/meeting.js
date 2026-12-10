@@ -4605,7 +4605,8 @@
     yield 506;
     // fsInline: the view is the meeting's Focus view, drawn in the page under
     // the floating bar and the header, not a full screen of its own.
-    let fsInline = false;
+    // stadCols: the columns the gallery's layout chose for the Stadium (act.surface): the Stadium view paints them.
+    let fsInline = false, stadCols = 0;
     yield 508; // Follow the speaker state (meet-viewmode.js followStep) and its wake timer
     // The view trace (DEBUG record ring 'view'): every view change and every
     // Follow the speaker move, with when and why.
@@ -29512,6 +29513,7 @@
           case 'panel': panel = v; if (v === 'chat') { unread = 0; reactAlert = null; } break;   // the panel open on chat or the transcript ('chat'|'transcript'|null); only the chat view reads the lines, so only it clears unread
           case 'fsOpen': fsOpen = v; break;
           case 'fsInline': fsInline = v; break;
+          case 'stadCols': stadCols = v; try { if (__M.sdView && typeof __M.sdView.setCols === 'function') __M.sdView.setCols(stadCols); } catch (e) {} break;   // the columns the layout chose: the Stadium view paints them
           case 'adminFace': adminFace = v; break;
           case 'appPaneOn': appPaneOn = v; break;
           case 'appPaneName': appPaneName = v; break;
