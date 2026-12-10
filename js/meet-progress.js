@@ -148,8 +148,9 @@
       return { done, cur: f.saved ? 'reload' : 'save', text: f.saved ? 'reload' : 'save', hint: '', end: false };
     }
     add('net', !!f.dp && f.dp !== 'pending');
-    add('server', !!f.relay || isSeat);
-    add('door', !!f.list || isSeat);
+    const refusedBack = flow === 'reconnect' && !!f.pw;   // the door answered on the way back and refused the password: the server and the door were reached
+    add('server', !!f.relay || isSeat || refusedBack);
+    add('door', !!f.list || isSeat || refusedBack);
     add('password', was('password') && !f.pw);
     add('admit', was('admit') && !f.wait);
     // The door answered me: a door connection opened, or the seat moved on to
