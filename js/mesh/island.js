@@ -292,6 +292,7 @@
       u.doors = u.doors.filter((e) => !(e.id === this.sr || e.k < 0));   // my own door is never far (an echo)
       for (const e of u.doors) e.f = ((e.f & 1) | (e.id === m.sr ? ((e.f & 8) | 16) : 0)) & 255;   // SUB.10.4 HEARD: the sender's own door is marked (16), and only its entry may say "I heard your door walks" (8)
       u.ppl = u.ppl.filter((e) => !(e.k < 0 || e.k === this.sr)); dig.pplTrim(u.ppl, u.doors, 0);   // SUB.11: far names only, each under a door the fold counts, no more than it counts
+      if (dig.doorsK(u.doors, m.sr) === 1) { let f = 0; for (const e of u.ppl) if (e.k === m.sr && e.id === m.id) f = e.f; u.ppl = u.ppl.filter((e) => e.k !== m.sr); u.ppl.push({ id: m.id, k: m.sr, f }); dig.pplTrim(u.ppl, u.doors, 0); }   // SUB.13.11 D3: the sender's door counts one: that one is my pipe peer itself (my own pc table says so), named first-hand whatever its fold says
       u.go = -1; u.n = 0; u.leased = 0; u.held = 0; u.refuse = 0; u.part = 0; u.freeC = 0; u.dmin = 99; u.rows = []; u.votes = []; u.kick = []; u.kabs = 0; u.kl = []; u.kOwn = msg.newKStmt();   // far form, whatever arrived: nothing of another room is a seat of mine
       const was = this.pipeDig.get(m.id); this.l10Dirty(was !== undefined ? was : null, u); if (was === undefined) { this.trace('SUB.4-PIPE', this.id, this.coord, 'peer=%d far=%d', m.id, dig.digFar(u)); this.l10Mark(); }
       this.pipeDig.set(m.id, u); if (this.pipeBase.at < 0) this.pipeBase = dig.cloneDig(this.myDig);
