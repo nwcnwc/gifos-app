@@ -328,6 +328,7 @@
     SIG_RETRY_POLITE: 10,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_POLITE
     SIG_RETRY_QUIET: 60,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_QUIET
     SIG_RETRY_KICK_MAX: 4,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_KICK_MAX
+    UNREACH_T: 38,   // C++: mesh_unreach_fab.inc:UNREACH_T
     L49_TTL: 2,   // C++: mesh_rowmix.inc:L49_TTL
     L49_PULL: 8,   // C++: mesh_rowmix.inc:L49_PULL
     L49_ELECT: 16,   // C++: mesh_rowmix.inc:L49_ELECT
@@ -717,6 +718,7 @@
     MW_NAMED: 18,   // C++: mesh.cpp:MW_NAMED
     MW_REFUSE: 19,   // C++: mesh.cpp:MW_REFUSE
     MW_VIEW: 20,   // C++: mesh.cpp:MW_VIEW
+    MW_UNREACH: 21,   // C++: mesh.cpp:MW_UNREACH
     MS_LIVE: 1,   // C++: mesh.cpp:MS_LIVE
     MS_LATE: 2,   // C++: mesh.cpp:MS_LATE
     MS_GONE: 3,   // C++: mesh.cpp:MS_GONE
