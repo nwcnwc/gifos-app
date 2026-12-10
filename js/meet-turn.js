@@ -2294,6 +2294,9 @@
       // and my own pc to it reads up: the sim's fabricSeatHolder); the TURN seats I hold (fabricSeatPeers)
       seatLink(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed'; },
       seatHolder() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && !L.direct && io.pcUp(L.far)) return L.far; return null; },
+      // SUB.13.2: the holder my seat rides while it holds no cell: my seat link is up on any path (TURN or direct) and my own pc to it
+      // reads up (the sim's sub13Rider): until my placement lands, my sound and my holder's mix keep riding that pc
+      ridePeer() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && io.pcUp(L.far)) return L.far; return null; },
       seatPeers() { const out = []; for (const L of links.values()) if (L.in != null && L.in === L.far && !L.sb && L.state === 'up' && !L.direct) out.push(L.far); return out; },
       standby(pid) { const L = links.get(pid); return !!L && L.sb; },   // a warm standby: keep-alives only, nothing rides it
       videoBlocked(pid) { const L = links.get(pid); return !!L && (L.sb || !L.video || L.busy); },
