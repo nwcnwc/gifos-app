@@ -598,6 +598,12 @@
     // C++: mesh_turn.inc:subTick's answer to the ask for a fresh grant: the service holds no room r (SUB.10.8). My seat, in Section 1 of
     // door r, is a joiner of the first door again
     function subGone(r) { const s = seat(); if (!s || dead || !(Number.isInteger(r) && r > 0) || s.sr !== r) return false; guard('seat.subGone', () => s.subGone(r))(); woken = true; return s.sr !== r; }
+    // SUB.13.6 THE WALK OUT (C++: mesh_turn.inc:sub13OutTick). subOut: my seat, a TURN seat seated at another door, leaves it with the
+    // ordinary goodbye and founds its own number r (the page holds the fresh grant). sub13Join: the sim's SUB13J: the TURN seat my referral
+    // named (ref13, number ref13R) founded r: my seat, not seated, enters r. sub13Refuse: the pool refused the walk out (HOME tag 14).
+    function subOut(r) { const s = seat(); if (!s || dead || !(Number.isInteger(r) && r > 0) || s.state !== 3 || s.sr === r) return false; guard('seat.subLeave', () => s.subLeave(r, 'sub-out'))(); woken = true; trace('SUB.13.6-OUT', me, null, 'to=%d', r); return s.sr === r; }
+    function sub13Join(pid, r) { const s = seat(); const x = learnPeer(pid); if (!s || dead || x < 0 || s.state === 3 || s.sr !== 0 || s.ref13 !== x || s.ref13R !== r) return false; guard('seat.subGo', () => s.subGo(r))(); woken = true; return true; }
+    function sub13Refuse(pid) { const s = seat(); const x = learnPeer(pid); if (!s || dead || x < 0 || x === me) return; guard('seat.sub13Refuse', () => { const h = msg.newMsg('HOME'); h.from = me; h.id = me; h.tag = 14; s.emit(x, h); })(); trace('SUB.13.6-OUTREFUSED', me, null, 'for=%d', x); }
     // room r's people are in my count: a fresh fold of a joining connection I hold lists door r
     function knownSub(r) { const s = seat(); return !!s && s.knownSub(r); }
 
@@ -609,9 +615,10 @@
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
       fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
-      // SUB.13.6 the walk out is not wired on the page yet: a TURN seat refers nobody (-1) and is never told "you alone", so a knocker of
-      // its network asks the service as before (a referral nobody can act on would hold that knocker at the door)
-      fabricSeatNumber: () => -1, fabricSub13Alone: noop, fabricPcRelayed: () => false,
+      // SUB.13.6 the walk out (the referral, "you alone", my seat leaves for its own number: meet-turn walkOutStep)
+      fabricSeatNumber: (id) => { if (id !== me || !subF || !subF.seatNumber) return -1; const r = subF.seatNumber(); return Number.isInteger(r) && r > 0 ? r : -1; },   // C++: mesh_turn.inc:fabricSeatNumber (my seat link's number while I am a TURN seat)
+      fabricPcRelayed: (id, x) => { if (id !== me || x < 0 || x === me || !subF || !subF.relayed) return false; const p = ID.pid(x); if (!p) return false; return !!subF.relayed(p) || !pcw.fabricLinkOpen(me, x); },   // C++: mesh_turn.inc:fabricPcRelayed (a link of mine joins us off its direct path). The page adds: no open pc of mine to x at all (its word came over the relay, which carries no mesh frame in the sim): no direct pair either, so never a subroom of two (a reloaded holder's ask reaches its TURN seat that way)
+      fabricSub13Alone: (w, x) => { if (w !== me || x < 0 || !subF || !subF.alone) return; const p = ID.pid(x); if (p) subF.alone(p); },   // C++: mesh_turn.inc:fabricSub13Alone (the page walks my seat out: meet-turn walkOutStep)
       fabricSeatPeers: (id) => { if (id !== me || !subF || !subF.seatPeers) return []; const out = []; for (const p of subF.seatPeers() || []) { const x = learnPeer(p); if (x >= 0 && x !== me) out.push(x); } return out; },   // C++: mesh_turn.inc:fabricSeatPeers (SUB.13.11: the TURN seats I hold)
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
       fabricMyNat: () => ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0),
@@ -883,7 +890,7 @@
       mark: (peer) => { const x = ID.pid(ID.nid(peer)) === String(peer) ? ID.nid(peer) : learnPeer(peer); return x >= 0 && pcw.mark ? pcw.mark(x) : null; }, farView: (to) => farView(seat(), to),
       // the seat's construction is the caller's (A3): new Seat(env.me, env.world)
       newSeat: () => new seatM.Seat(me, w),
-      subGo, subGone, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
+      subGo, subGone, subOut, sub13Join, sub13Refuse, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
       drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
       said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back

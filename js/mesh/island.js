@@ -49,6 +49,7 @@
     islandTick() {
       if (!this.entryTerm() || !(this.state === 0 || this.state === 1) || this.islandAskAt < 0 || this.lastReach >= this.islandAskAt) return false;
       const o54 = this.l854All(this.lastGreeters); const iw = o54 ? 0 : this.islandWait();   // L8.47.1, L8.54.1
+      if (this.ref13 >= 0 && !this.islandLast && this.f.fabricLinkOpen(this.id, this.ref13)) { const oth = this.lastGreeters.filter((g) => g !== this.ref13); if (this.l854All(oth)) { this.trace('SUB.13.6-OTHERS', this.id, null, 'to=%d n=%zu', this.ref13, oth.length); this.islandFound(); return true; } }   // SUB.13.6 + L8.54.1: a TURN seat referred me and the door's list says every other listed greeter sits on a network mine cannot meet: their verdicts are in, "you alone" at once (no islandWait)
       if (this.ehAt >= 0 && this.TICK - this.ehAt < K.ISLAND_WAIT) {   // L8.47.2: it said it has no room yet: I wait for it, and ask it again once per dial verdict while it says so
         if (this.TICK - this.ehAskAt >= K.ISLAND_WAIT_BLOCKED) { this.ehAskAt = this.TICK | 0; for (const g of this.ehFrom) { const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); } }
         return false; }
