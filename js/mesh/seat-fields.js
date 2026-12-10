@@ -684,6 +684,9 @@
     ["ehAt", "i32"],   // int = -1  (line 1880)
     ["ehAskAt", "i32"],   // int = -1  (line 1880)
     ["ehFrom", "<i32>"],   // OSet<int>  (line 1880)
+    ["ref13", "i32"],   // int = -1  (line 1880)
+    ["ref13R", "i32"],   // int = -1  (line 1880)
+    ["refAsk", "{i32:i32}"],   // OMap<int,int>  (line 1880)
     ["entEp", "<i32>"],   // OSet<int>  (line 1880)
     ["lateAsk", "<i32>"],   // OSet<int>  (line 1880)
     ["foundKnock", "bool"],   // bool = false  (line 1880)
@@ -1366,6 +1369,8 @@
     lateYCk: 0,
     ehAt: -1,
     ehAskAt: -1,
+    ref13: -1,
+    ref13R: -1,
     foundKnock: false,
     l3WaitAt: -100000,
     l3WaitCk: 0,
