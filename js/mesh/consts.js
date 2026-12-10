@@ -682,6 +682,7 @@
     NAT_OPEN: 0,   // C++: mesh.cpp:NAT_OPEN
     NAT_STRICT: 1,   // C++: mesh.cpp:NAT_STRICT
     NAT_BLOCKED: 2,   // C++: mesh.cpp:NAT_BLOCKED
+    NAT_TURN: 3,   // C++: mesh.cpp:NAT_TURN
     LK_NONE: 0,   // C++: mesh.cpp:LK_NONE
     LK_DIALING: 1,   // C++: mesh.cpp:LK_DIALING
     LK_OPEN: 2,   // C++: mesh.cpp:LK_OPEN

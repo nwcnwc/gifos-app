@@ -48,11 +48,11 @@
     'fabricUpDecline', 'fabricUpTake', 'fabricDoorDrop', 'fabricDoorHanded', 'fabricDoors', 'fabricDupMint',
     'fabricFreeCells', 'fabricKickClose', 'fabricL23Busy', 'fabricLeft', 'fabricLieFor', 'fabricLinkOpen', 'fabricPcLate', 'fabricOpenPeers',
     'fabricLinkState', 'fabricMyDoors', 'fabricMyKnocks', 'fabricMyNat', 'fabricMyTier', 'fabricNoSock',
-    'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
+    'sub13Na', 'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricE3Dialled',
+    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -958,8 +958,8 @@
       if (this.farStampNeed(m)) { const mm = msg.clone(m); this.farStamp(mm); this.emit(to, mm); return; }   // FARVIEW
       if (lv.TIERS_ACTIVE) {   // L4.1
         if (m.t === 'FIND' && m.nc !== id) { if (m.nc === this.fcNc && (this.fcTier | this.fcNat | this.fcTh | m.th)) { const mm = msg.clone(m); mm.tier = this.fcTier & 0xff; mm.nat = this.fcNat & 0xff; mm.th = Math.max(this.fcTh, m.th) & 0xff; this.f.fabricSend(id, to, mm); return; } }
-        else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.cnat; mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
-        else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.cnat)) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.cnat; this.f.fabricSend(id, to, mm); return; }
+        else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
+        else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.natWord())) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); this.f.fabricSend(id, to, mm); return; }
       }
       this.f.fabricSend(id, to, m);
     },

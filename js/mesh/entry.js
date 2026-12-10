@@ -46,6 +46,7 @@
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
       if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
+      this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
@@ -197,7 +198,7 @@
       const k = ckey(c);
       if (lv.TIERS_ACTIVE && nc >= 0 && nc !== id && f.tag !== 1) { if (this.tierSeen.size >= 96 && !this.tierSeen.has(nc)) eraseFirst(this.tierSeen); this.tierSeen.set(nc, l4Pack(f.tier, f.nat)); }   // L4.1
       this.f.fabricAdmitLog(k, id);   // V4 forensics
-      this.trace('ADMIT', id, c, 'nc=%d site=%s tag=%d', nc, site, f.tag);
+      this.trace('ADMIT', id, c, 'nc=%d site=%s tag=%d', nc, site, f.tag); if (this.natTurn && c.pc !== 0) this.f.sub13Na(1);   // SUB.13.10.5: a turn seat that admits below Section 1 (bar 0)
       this.l850Seated = true;   // L8.50: a founder that admits a seat is no ring of one
       if (f.tag !== 1 && nc >= 0 && nc !== id && this.coord.pc !== 0) { this.l1617At = TICK; this.trace('L16.17-DOOR', id, c, 'nc=%d', nc); }   // L16.17: I stand at the door for the seat I place: its pc to me is signalled on the relay
       if (f.tag !== 1) this.l710Dial(c, nc);   // L7.10
@@ -267,6 +268,10 @@
       if (this.coord.pc === 0 && !dkDeep) {
         if (this.serveFindS1(mm, skip)) return;
       }
+      // SUB.13.10.5 A TURN SEAT TAKES NO CELL BELOW SECTION 1 AND IS NO HOP DOWN: a FIND that would go to its child row (or deeper) goes on to its holder as
+      // a plain hop. In Section 1 its designated admissions stand (the PLACE routes over its uplink).
+      if (mm.tag !== 1 && mm.nc >= 0 && mm.nc !== id) { const h = this.f.fabricSeatHolder(id); if (h >= 0 && h !== mm.nc) { this.trace('SUB13-NOADMIT', id, this.hasCoord ? this.coord : null, 'nc=%d to=%d', mm.nc, h); this.f.sub13Na(0);
+          const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = mm.sh; m.th = mm.th; m.tier = mm.tier; m.nat = mm.nat; this.emit(h, m); this.findAck(mm); return; } }
       const f = this.firstFreeInRoster();
       if (f) {
         if (this.w.lv.TIERS_ACTIVE && this.l4Hop(mm, f)) return;   // L4.2
@@ -499,7 +504,7 @@
       if (mm.tag !== 1 && mm.sh < C && !(l33Skip)) {   /* L33.6 */
         const ol = ownedLinks(this.coord); const n = ol.length; const peers = [];
         for (let q = 0; q < n; q++) {
-          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */) continue;
+          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */ || this.l4NatOf(x) === E.NAT_TURN /* SUB.13.10.7 */) continue;
           if (this.coord.pc === 0 ? this.firstHandLive(k) : true) peers.push(x);
         }
         if (peers.length) {
@@ -527,7 +532,7 @@
       }
       for (let pass = 0; pass < 2; pass++)
         for (const q of idx) {
-          const rk = ckey(rc[q]); const x = this.occGet(rk); if (x < 0 || x === id) continue;
+          const rk = ckey(rc[q]); const x = this.occGet(rk); if (x < 0 || x === id) continue; if (this.l4NatOf(x) === E.NAT_TURN) continue;   /* SUB.13.10.7: a turn seat is no hop */
           if (this.l711LateDown(rk, x)) { if (pass === 0) this.trace('L7.11-LATE', id, this.coord, 'nc=%d hop=%d', mm.nc, x); continue; }   // L7.11.1: a late keeper is handed no knocker (rcleft.js)
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {

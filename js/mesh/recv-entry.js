@@ -111,6 +111,10 @@
       const TICK = this.TICK, id = this.id;
       if (!this.hasCoord) { if (m.from >= 0 && m.from !== id) { if (this.whAsk.size >= 8 && !this.whAsk.has(m.from)) this.whAsk.clear(); this.whAsk.set(m.from, TICK | 0); } /* L16.16 */ const h = newMsg('HOME'); this.emit(m.from, h); return; }
       if (m.ttl <= 0) return;
+      if (m.via < 0 && m.from >= 0 && m.from !== id) { const r = this.f.fabricSeatNumber(id); if (r > 0 && !this.f.fabricPcRelayed(id, m.from) && this.f.fabricSeatPeers(id).indexOf(m.from) < 0) {   /* (a TURN seat whose seat link I hold is answered as ever: I am its holder; so is an ask over a relayed pc: a pair whose only path is TURN is no subroom of two) */   // SUB.13.6 THE WALK OUT: a TURN seat admits nobody: a direct ask gets a referral ("TURN seat, number r"); the knocker's "you alone" (tag 13, my number) takes it back (C++: onWhoHome)
+        if (m.tag === 13) { if (m.hold === r) { this.trace('SUB.13.6-TAKEN', id, this.coord, 'from=%d r=%d', m.from, r); this.refAsk.set(m.from, TICK | 0); this.f.fabricSub13Alone(id, m.from); }   /* (its door stays: it enters my new door over it) */ return; }   // (a stale number: nothing)
+        if (this.refAsk.size >= 8 && !this.refAsk.has(m.from)) this.refAsk.clear(); this.refAsk.set(m.from, TICK | 0);   // its door is not idle for ISLAND_WAIT (l16Doors)
+        const h = newMsg('HOME'); h.id = id; h.tag = 13; h.hold = r; this.f.sub13Na(2); this.trace('SUB.13.6-REFER', id, this.coord, 'to=%d r=%d', m.from, r); this.emit(m.from, h); return; } }
       if (this.coord.pc === 0 || this.doorCallOn()) {   // FHOP.8: a friend called to the door answers there as a greeter
         const h = newMsg('HOME'); h.roster = this.s1Roster(); h.id = id; h.gkey = this.genKey;
         h.askGap = this.doorAskAt < 0 ? 1000000 : (TICK - this.doorAskAt) | 0; this.doorAskAt = TICK | 0;   // one clock for the whole door, read before this answer moves it
@@ -156,6 +160,7 @@
       if (this.state === 1 && this.oldCell && (this.rcPendAt >= 0 || this.rcRound2) && m.roster.length) { this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; return; }   // L3.10.6
       if (this.state === 1) {
         if (noCell) { this.retryAt = TICK - 10; return; }
+        this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: a plain greeter opened: an ordinary joiner
         if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
         if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'home'); if (m.lineF) this.lineFork = true; }
         this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; this.seatTries = 0; this.resumeTries = 0;
