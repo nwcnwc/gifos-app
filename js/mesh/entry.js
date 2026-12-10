@@ -598,6 +598,7 @@
       if (m.knock) { const rk = this.relMark.get(m.id); if (!ok || !held || rk === undefined || TICK - rk > K.LEASE_T - 4 * K.RC_WAIT - 10) return; }   // L3.11.5: a knock's proof is answered only by the reload hand-back (tag 2)
       if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : (cur >= 0 ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && cur >= 0) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
       this.rcHanded.set(m.ck, [m.id, TICK]);   // L3.10.4
+      this.rcHandAt.set(m.ck, TICK);   // L3.10.10: I pull no other seat into it while the returner holds my hand-back (heal.js, the home pull)
       const nbrs = []; const ol = ownedLinks(c); const n = ol.length; for (let i = 0; i < n; i++) { const x = this.occGet(ckey(ol[i])); if (x >= 0 && x !== m.id) nbrs.push({ k: ckey(ol[i]), v: x }); }
       { const dk = ckey(down(c)); let has = false; for (const kv of nbrs) if (kv.k === dk) has = true; const h = this.childOf.get(m.ck); if (!has && h !== undefined && h >= 0 && h !== m.id) nbrs.push({ k: dk, v: h }); }   // L3.10.6
       const r = newMsg('RECLAIMED'); r.nc = m.id; r.coord = co(c); r.owner = id; r.nbrs = nbrs; r.pp = id; r.ppAt = TICK; r.gkey = this.genKey;   // L3.11.5: the hand-back carries the genesis key (C++: mesh_seat.inc rcHandBack)
