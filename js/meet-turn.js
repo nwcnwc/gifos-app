@@ -2206,7 +2206,12 @@
       go() { return walkGo(); },
       walk(n, p) { return walkMay(n, p); },
       walked() { return io.now() - walkedAt <= WALKED_MS; },
-      knocked(pid) { const L = links.get(pid); if (L && L.state !== 'closed') close(L, 'samedoor', true); },   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
+      knocked(pid) {   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
+        const L = links.get(pid); if (!L || L.state === 'closed' || L.in != null) return;
+        // SUB.13.2: a pipe up on its TURN path whose far end knocks my door walks IN on it (its 'e' may still be on the way): I hold its seat link
+        if (L.state === 'up' && !L.sb && !L.direct && L.farPid && pipeNo(L.l) > 0 && pipeNo(L.l) !== (io.sub ? io.sub() : 0)) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' knocked my door on it, my link to it is its seat link'); io.changed(L.far); return; }
+        close(L, 'samedoor', true);
+      },
       dropWalkXForTest(on) { dropWalkX = !!on; return dropWalkX; },   // DEBUG only (meeting.js gates it)
       // TURN.5.3: the probe of a cut (0 no answer yet or none, 1 a path, 2 answered and no path)
       cut(pid) { return cutProbe(pid, io.now()); },
