@@ -529,7 +529,7 @@
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
       // model.media.sinks(role, id): the elements the view declared media plays into under that role (and id, when given; act.sink), oldest first
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
-      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
+      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -4605,7 +4605,8 @@
     yield 506;
     // fsInline: the view is the meeting's Focus view, drawn in the page under
     // the floating bar and the header, not a full screen of its own.
-    let fsInline = false;
+    // stadCols: the columns the gallery's layout chose for the Stadium (act.surface): the Stadium view paints them.
+    let fsInline = false, stadCols = 0;
     yield 508; // Follow the speaker state (meet-viewmode.js followStep) and its wake timer
     // The view trace (DEBUG record ring 'view'): every view change and every
     // Follow the speaker move, with when and why.
@@ -29490,8 +29491,9 @@
     function sinkAdd(el, facts) {
       if (!el || !facts || !facts.role) return null;
       for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
-      sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) });
-      if (facts.role === 'stadium' && facts.id === 'sd') (0, /*()*/__M.order)('sink', el, facts);   // the plane plays the Stadium into its tile
+      const tile = (facts.role === 'stadium' && facts.id === 'sd') || (facts.role === 'strip' && facts.id === 'sgs');   // a composite tile: the Stadium's, the Stage strip's
+      sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts), plays: tile || facts.role === 'share' || facts.role === 'float' });   // plays: the plane binds or paints it
+      if (tile) (0, /*()*/__M.order)('sink', el, facts);   // the plane plays the composite into its tile
       if (facts.face !== undefined && facts.role !== 'float') { (0, /*()*/__M.facePaint)(el, facts.face, facts.kind); return faceLevel(facts.face).bl | 0; }   // a face sink: the plane paints it at the face rule's level
       if (facts.role !== 'share' && facts.role !== 'float') return null;   // the plane plays a share and paints a float
       const r = (0, /*()*/__M.order)('sink', el, facts);
@@ -29499,7 +29501,7 @@
       return r;
     }
     function sinkDrop(el) {
-      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.facts.role === 'share' || s.facts.role === 'float' || (s.facts.role === 'stadium' && s.facts.id === 'sd')) (0, /*()*/__M.order)('sink', el, null); }
+      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.plays) (0, /*()*/__M.order)('sink', el, null); }
     }
     // The screen's facts the core decides on, reported by the view (G3c; Fable: a host fact reported up, never view state
     // the core reads behind its back): what panel, pane or full-screen view is open, what the person picked to look at.
@@ -29511,6 +29513,7 @@
           case 'panel': panel = v; if (v === 'chat') { unread = 0; reactAlert = null; } break;   // the panel open on chat or the transcript ('chat'|'transcript'|null); only the chat view reads the lines, so only it clears unread
           case 'fsOpen': fsOpen = v; break;
           case 'fsInline': fsInline = v; break;
+          case 'stadCols': stadCols = v; try { if (__M.sdView && typeof __M.sdView.setCols === 'function') __M.sdView.setCols(stadCols); } catch (e) {} break;   // the columns the layout chose: the Stadium view paints them
           case 'adminFace': adminFace = v; break;
           case 'appPaneOn': appPaneOn = v; break;
           case 'appPaneName': appPaneName = v; break;

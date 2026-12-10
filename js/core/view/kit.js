@@ -16,6 +16,7 @@
  *                           surface shows a way back for each (a sound-off state is never left for a refresh to fix).
  *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
  *                           leaveStage: the Stage view's full screen on every surface).
+ *   stageTile               the Stage strip's tile on the plane's 'strip' report: made, named, Stop sharing, declared.
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
  *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
  *   cellNames, cellName     the name of each named cell of a received picture (the Stadium), drawn by the viewer.
@@ -370,6 +371,99 @@
     if (onTap) img.style.cursor = 'pointer';
   }
 
+  // ---- the Stage strip's tile: every surface that declares a Stage area makes it ----
+  // The media plane reports the strip ('strip': { on, sid }); this makes the one wide tile ('sgs') in the area, names a
+  // shared screen on it, gives the sharer Stop sharing on the slide, keeps the share line and the button off the slide on
+  // a phone (in the side bars when the slide leaves them wide enough, else a row under it), and declares its video (act.sink
+  // role 'strip', id 'sgs': the plane plays the strip there). view: the surface's paintStagePlate and layout; the gallery is
+  // laid out again only when the strip appears, goes, gets a new picture or shows a different set of people.
+  // Returns the painter the surface subscribes to changed('media.strip').
+  function stageTile(C, area, view) {
+    var mq = root.matchMedia ? root.matchMedia('(max-width: 700px), (max-height: 500px)') : { matches: false };
+    var last = null;
+    function marks(el) {
+      if (!el || !el.isConnected) return;
+      var v = el.querySelector('video'), lb = el.querySelector('.rlabel'), stop = el.querySelector('.stagestop');
+      var want = mq.matches && document.body.classList.contains('screen-on') &&
+        lb && lb.classList.contains('sharelabel') && v && v.videoWidth > 0 && v.videoHeight > 0;
+      el.classList.remove('mk-side', 'mk-bar');
+      if (!want) return;
+      var W = el.clientWidth, H = el.clientHeight;
+      if (W < 40 || H < 40) return;
+      var side = (W - H * (v.videoWidth / v.videoHeight)) / 2;
+      if (side >= 96) {
+        el.style.setProperty('--mkw', Math.floor(side) + 'px');
+        el.classList.add('mk-side');
+        var fits = lb.scrollWidth <= lb.clientWidth + 1 && lb.offsetHeight <= H - (stop ? 0 : 4) &&
+          (!stop || (stop.offsetWidth + 10 <= side && stop.offsetTop + stop.offsetHeight <= H - lb.offsetHeight));
+        if (fits) return;
+        el.classList.remove('mk-side');
+      }
+      el.classList.add('mk-bar');
+    }
+    function after(changed) {
+      try { view.paintStagePlate(); } catch (e) {}
+      if (changed) { try { view.layout(); } catch (e) {} }
+    }
+    return function paint() {
+      var m = C.model.media.strip();
+      if (!m) return;   // no report yet
+      var el = area.querySelector('[data-row="sgs"]');
+      if (!m.on) {
+        last = null;
+        var had = !!el;
+        if (el) { el.querySelectorAll('video').forEach(function (v) { C.act.unsink(v); }); el.remove(); }   // the plane lets the picture and its sound go
+        after(had);
+        return;
+      }
+      var changed = !el;
+      if (!el) {
+        el = document.createElement('div'); el.className = 'rowtile'; el.dataset.row = 'sgs';
+        var nv = document.createElement('video'); nv.muted = true; nv.autoplay = true; nv.setAttribute('playsinline', '');
+        var nl = document.createElement('div'); nl.className = 'rlabel'; nl.textContent = say(C, 'stageLabel', 'On stage');
+        el.appendChild(nv); el.appendChild(nl); area.appendChild(el);
+        var tile = el, again = function () { marks(tile); };
+        nv.addEventListener('resize', again); nv.addEventListener('loadedmetadata', again);
+        if (root.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(again); }).observe(el);
+      }
+      var v = el.querySelector('video');
+      C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the plane plays the strip here, at the Stage's blur
+      // NAME THE SHARE: a composited strip carries no attribution of its own (a shared screen's pixels say nothing of whose
+      // window it is); the label says it, from gossip, the same on every device.
+      var me = C.model.me.myId(), shr = C.screenSharers();
+      var lbEl = el.querySelector('.rlabel');
+      if (lbEl) {
+        var guest = say(C, 'aGuest', 'A guest'), join = say(C, 'nameJoin', ' & ');
+        var others = shr.filter(function (id) { return id !== me; }).map(function (id) { return C.model.roster.rosterNames()[id] || (C.model.roster.peers().get(id) || {}).name || guest; });
+        var mine = shr.indexOf(me) !== -1;
+        lbEl.textContent = shr.length
+          ? '🖥 ' + (mine && !others.length
+            ? say(C, 'shareMineStage', 'Your screen — on stage')
+            : !mine
+              ? say(C, 'shareTheirStage', '{names}’s screen — on stage').replace('{names}', others.join(join))
+              : say(C, 'shareBothStage', 'Your screen & {names}’s — on stage').replace('{names}', others.join(join)))
+          : say(C, 'stageLabel', 'On stage');
+        lbEl.classList.toggle('sharelabel', shr.length > 0);
+      }
+      // STOP ON THE SLIDE: a client demo is looking at the Stage; the button is only mine to press.
+      var stop = el.querySelector('.stagestop');
+      if (C.model.me.myStatus().scr) {
+        if (!stop) {
+          stop = document.createElement('button'); stop.type = 'button'; stop.className = 'stagestop';
+          stop.addEventListener('click', function () { C.act.share(false); });
+          el.appendChild(stop);
+        }
+        var word = say(C, 'stopShare', 'Stop sharing');
+        if (stop.textContent !== word) stop.textContent = word;
+      } else if (stop) stop.remove();
+      marks(el);
+      var ids = String(C.stageIds());
+      if (!last || last.sid !== m.sid || last.ids !== ids) changed = true;
+      last = { sid: m.sid, ids: ids };
+      after(changed);
+    };
+  }
+
   // ---- the Stage's names: every viewer draws them over its own Stage picture ----
   // The Stage strip carries faces only (no names baked into the pixels), so a name stays sharp over a blurred
   // picture, a viewer can hide the names (body.names-off) and a calm surface fades them (body.view-calm), all on
@@ -530,14 +624,14 @@
   // its canvas size) through the video's contain fit and its transform as drawn (a Follow zoom, a blur class's scale),
   // into host, which holds the video at the video's own offset; a cell partly off the host names the part on it.
   // pack null: no names.
-  function cellNamesOver(C, host, video, pack) {
+  function cellNamesOver(C, host, video, geom) {   // geom: a reader of the picture's geometry as painted ({ w, h, cols, ids }: model.media.stadium)
     var cells = [];
     try {
-      var cv = pack && pack.canvas, ids = pack && pack.cellIds ? pack.cellIds() : null;
-      var vw = video.videoWidth || (cv ? cv.width : 0), vh = video.videoHeight || (cv ? cv.height : 0);
+      var cv = (geom && geom()) || null, ids = cv ? cv.ids : null;
+      var vw = video.videoWidth || (cv ? cv.w : 0), vh = video.videoHeight || (cv ? cv.h : 0);
       var ew = video.clientWidth, eh = video.clientHeight;
-      if (ids && cv && cv.width > 2 && cv.height > 2 && vw && vh && ew && eh) {
-        var G = Math.max(1, pack.cols() | 0), cell = cv.width / G, kx = vw / cv.width, ky = vh / cv.height;
+      if (ids && cv && cv.w > 2 && cv.h > 2 && vw && vh && ew && eh) {
+        var G = Math.max(1, cv.cols | 0), cell = cv.w / G, kx = vw / cv.w, ky = vh / cv.h;
         var s0 = Math.min(ew / vw, eh / vh), ox = (ew - vw * s0) / 2, oy = (eh - vh * s0) / 2;   // object-fit: contain
         // A zoom (class fszoom) moves the cells; a blur class's small scale-up only hides the blur's soft rim past the
         // edge, so the names keep to the laid-out picture there.
@@ -547,7 +641,7 @@
         var bx = video.offsetLeft || 0, by = video.offsetTop || 0;
         for (var j = 0; j < ids.length; j++) {
           var x = (j % G) * cell, y = Math.floor(j / G) * cell;
-          if (!ids[j] || y + cell > cv.height + 0.5) continue;
+          if (!ids[j] || y + cell > cv.h + 0.5) continue;
           var X = bx + tx + (ox + x * kx * s0) * z, Y = by + ty + (oy + y * ky * s0) * z, Wd = cell * kx * s0 * z, Hd = cell * ky * s0 * z;
           var x0 = Math.max(0, X), x1 = Math.min(host.clientWidth || X + Wd, X + Wd), y1 = Math.min(host.clientHeight || Y + Hd, Y + Hd);
           if (x1 - x0 > 2 && y1 - Math.max(0, Y) > 2) cells.push({ pid: String(ids[j]), x: x0, y: Y, w: x1 - x0, h: y1 - Y });
@@ -555,7 +649,7 @@
       }
       // a zoom eases in: the names follow where it lands
       if (!video.__cellNamesTe) { video.__cellNamesTe = true; video.addEventListener('transitionend', function () { var a = video.__cellNamesArgs; if (a) cellNamesOver(a[0], a[1], video, a[2]); }); }
-      video.__cellNamesArgs = pack ? [C, host, pack] : null;
+      video.__cellNamesArgs = geom ? [C, host, geom] : null;
     } catch (e) {}
     cellNames(C, host, cells);
   }
@@ -1146,5 +1240,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

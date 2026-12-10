@@ -49,10 +49,11 @@
       shareIn: function (s) { return C.act.shareIn(s); },
       myId: function () { return C.model.me.myId(); },
     };
+    var names = H.finish();
     return {
-      names: H.finish(),
+      names: names,
       // this core runs the Remote Control surface: its media rule (only the proven seat gets anything) holds from now on
-      setup: function () { C.act.rcSurface(); C.act.sink(document.createElement('div'), { role: 'strip', id: 'area' }); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
+      setup: function () { C.act.rcSurface(); var area = document.createElement('div'); C.act.sink(area, { role: 'strip', id: 'area' }); C.onChanged('media.strip', K.stageTile(C, area, names)); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
     };
   }
 
