@@ -2336,8 +2336,10 @@
   // SUB.9 WHAT CROSSES A SUBROOM BRIDGE (Nathan 11-15). Every TURN link joins two subrooms (two offices, or a blocked seat
   // that is a subroom of one), and each subroom runs its own mesh: its upkeep stays home. bridgeHolds(msg) -> true: the
   // frame never goes on a bridge's channel.
-  //   UPKEEP (held): a seat frame (MW2) other than the PIPE fold (the far end drops it anyway, SUB.1), section-scoped gossip
+  //   UPKEEP (held): a seat frame (MW2) other than the PIPE fold and a seat's LEAVE (the far end drops it anyway, SUB.1), section-scoped gossip
   //     (GSPS: the section flood of the status beat among them).
+  //     A LEAVE crosses: a TURN seat that walks out of its holder's door (SUB.13.6) says its goodbye on the link that is a pipe
+  //     again from that tick; it carries the door it leaves, which is the holder's, so SUB.1 takes it there (any other far door drops it).
   //   CONTENT (crosses, once per event): room-wide gossip (chat, transcript lines, TURN facts, subscriptions, goodbyes), who
   //     is talking (vtalk), the PIPE fold (the far roster, hands, Stage, talk), the sound announce (mx) and media. Once: a
   //     bridge gets no refan copy and no backlog replay (js/mesh/page/layer.js).
@@ -2354,7 +2356,7 @@
   function bridgeHolds(msg) {
     if (!msg || typeof msg !== 'object') return false;
     if (THIRD_SEAT.has(msg.k)) return true;
-    if (msg.k === 'mesh') { const m = msg.m || {}, t = m.t === 'MW2' && m.f ? m.f.t : m.t; return m.t === 'GSPS' || (m.t === 'MW2' && t !== 'PIPE'); }
+    if (msg.k === 'mesh') { const m = msg.m || {}, t = m.t === 'MW2' && m.f ? m.f.t : m.t; return m.t === 'GSPS' || (m.t === 'MW2' && t !== 'PIPE' && t !== 'LEAVE'); }
     return false;
   }
   // SUB.9.3 THE BRIDGE FORM OF A STATUS BEAT: the beat as it is, without the words that serve my own subroom only: the
