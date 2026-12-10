@@ -124,6 +124,9 @@
     CC_GATE_TAIL_MS: 900,   // ms
     CC_LOCAL_LOAD_STALL_MS: 30000,   // ms
     CC_SPOT_CLIPS: 3,   // count
+    CHAN_PACE_BPS: 8000,   // bytes
+    CHAN_PACE_BURST: 4000,   // bytes
+    CHAN_PACE_SLICE: 1000,   // bytes
     CHAT_PER_10S: 20,   // count
     CHAT_SLOW_LAG_MS: 30000,   // ms
     CHAT_SLOW_MS: 10000,   // ms

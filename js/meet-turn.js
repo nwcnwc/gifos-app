@@ -2451,11 +2451,41 @@
   // every 200 ms (4.7 to 5.6 a second, measured on muted links), so the line sits at a quarter of the frame rate: a DTX
   // stream is far under it and a stream sending silence frame by frame is far over it, whatever the jitter of either.
   // The room tests hold every free link to this, so a change that puts more on a free link shows there first.
+  // TURN.23.3 SOUND FIRST: THE CHANNEL OF A FREE LINK IS PACED. The pool's server counts a second's bytes and drops what
+  // comes past the cap for the rest of that second, the voice with it. A description sent whole (10 to 20 KB even packed,
+  // two or three of them when a seat takes its cell) filled the second: the far end heard nothing for up to 1.5 s at every
+  // renegotiation (measured on the 1-on-1 walk-in: 35 KB offered in half a second, then half a second with no packet at
+  // all). So every frame the channel of a free link sends goes through one pace: `bps` bytes a second with `burst` bytes
+  // at once after a quiet time, cut in pieces of one packet by its caller. Two lines: frames that steer (status, mesh,
+  // words on the link) go first, the bulk (descriptions, gossip) fills what they leave, each line in its own order.
+  // Nothing is dropped: past `max` waiting pieces the oldest go at once, as they did before the pace.
+  // chanPace({ bps, burst, max }) -> { push(str, bulk), take(nowMs) -> [str], held(), waitMs(), clear() }: no clock, no timer, no channel.
+  function chanPace(o) {
+    const bps = +o.bps, burst = +o.burst, max = o.max | 0, q = [[], []];
+    let tok = burst, at = null;
+    return {
+      push(str, bulk) { q[bulk ? 1 : 0].push(str); },
+      take(now) {
+        if (at != null && now > at) tok = Math.min(burst, tok + (now - at) * bps / 1000);
+        at = now;
+        const out = [];
+        for (;;) {
+          const l = q[0].length ? q[0] : q[1];
+          if (!l.length || (!(tok > 0) && q[0].length + q[1].length <= max)) break;
+          const x = l.shift(); tok -= x.length; out.push(x);
+        }
+        return out;
+      },
+      held() { return q[0].length + q[1].length; },
+      clear() { q[0].length = 0; q[1].length = 0; },
+      waitMs() { return tok > 0 ? 0 : Math.ceil((1 - tok) * 1000 / bps); },
+    };
+  }
   const OPUS_FRAMES_PS = 1000 / 20;
   function linkBudget(capBps) { const c = +capBps > 0 ? +capBps : 0; return { cap: c, rest: Math.floor(c / 3), talk: Math.floor(c * 5 / 6), silentPps: OPUS_FRAMES_PS / 4 }; }
 
   const api = {
-    dtxSdp, rzPack, rzOpen, linkBudget,
+    dtxSdp, rzPack, rzOpen, linkBudget, chanPace,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, SCREEN_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,

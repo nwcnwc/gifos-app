@@ -529,14 +529,17 @@
   let fragSeq = 0;
   // emit(pieceObj, pieceStr) is called once for small messages (the original)
   // or once per fragment — the caller picks which form its transport wants.
-  const sendChunked = (msg, emit) => {
+  // `part` (optional): a smaller piece for a slow path (TURN.23.3: one packet a piece on a free TURN link's channel), used
+  // when the message fits FRAG_MAX_PARTS of them; the far end joins pieces of any size up to FRAG_PART.
+  const sendChunked = (msg, emit, part) => {
     const str = JSON.stringify(msg);
-    if (str.length <= FRAG_PART) return emit(msg, str);
+    const cut = part > 0 && part < FRAG_PART && str.length <= part * FRAG_MAX_PARTS ? part : FRAG_PART;
+    if (str.length <= cut) return emit(msg, str);
     const fid = 'f' + (++fragSeq) + '.' + Math.floor(Math.random() * 1e9).toString(36);
-    const n = Math.ceil(str.length / FRAG_PART);
+    const n = Math.ceil(str.length / cut);
     if (root.__fragDebug) console.error('[frag out] ' + fid + ' n=' + n + ' len=' + str.length);
     for (let i = 0; i < n; i++) {
-      const piece = { t: 'frag', fid, i, n, p: str.slice(i * FRAG_PART, (i + 1) * FRAG_PART) };
+      const piece = { t: 'frag', fid, i, n, p: str.slice(i * cut, (i + 1) * cut) };
       emit(piece, JSON.stringify(piece));
     }
   };
