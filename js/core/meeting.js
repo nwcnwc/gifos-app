@@ -9682,6 +9682,13 @@
       if (rg && rg.r === meshNode.sub) { meshNode.subGo(rg.r, rg.sg); turnNote('turn-sub door ' + rg.r + ' re-granted'); }
       const gone = turnLinks ? turnLinks.gone() : -1;   // my room's door is empty and the service holds no such room: the room is gone, and my seat joins the meeting again at the first door
       if (gone > 0 && gone === meshNode.sub && meshNode.subGone(gone)) turnNote('turn-sub door ' + gone + ' is gone: joining the meeting again');
+      // SUB.13.6 THE WALK OUT: my TURN seat founds its own door again with the fresh grant (it leaves the door it sits in with the
+      // ordinary goodbye); the knocker it walked out for enters that door; a knocker the service refused is held (tag 14)
+      if (turnLinks && meshNode.subOut) {
+        const wo = turnLinks.walkOut(); if (wo && meshNode.subOut(wo.r, wo.sg)) turnNote('turn-sub walk out to ' + wo.r);
+        const wj = turnLinks.walkJoin(); if (wj && meshNode.sub === 0 && meshNode.sub13Join(wj.pid, wj.r)) turnNote('turn-sub join ' + wj.r + ' (walked out for me)');
+        for (const x of turnLinks.walkRefused()) meshNode.sub13Refuse(x);
+      }
       if (!o) return;
       if (o.found != null) {
         const k = 'f' + o.found + ':' + o.link + ':' + String(o.sg).slice(-8);

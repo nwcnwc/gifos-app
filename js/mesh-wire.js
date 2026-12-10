@@ -1544,6 +1544,12 @@
       // relay said that door is empty: room r is gone. My seat leaves it and joins the meeting again at the first door, as
       // any joiner does (true when it left).
       subGone(r) { if (stopped || !penv || !raw || raw.sr !== r) return false; const left = penv.subGone(r); if (left) subGrant = null; return left; },
+      // SUB.13.6 THE WALK OUT. subOut(r, sg): my seat (a TURN seat seated at another door) leaves it with the ordinary goodbye and
+      // founds its own door r with the fresh grant (the socket follows the door at its first knock there). sub13Join(pid, r): the TURN
+      // seat my referral named founded r: my seat (at the first door, not seated) enters it. sub13Refuse(pid): that knocker is held.
+      subOut(r, sg) { if (stopped || !penv || !raw || raw.state !== 3 || raw.sr === r || typeof sg !== 'string' || !sg) return false; const was = subGrant; subGrant = sg; const ok = penv.subOut(r); if (!ok) subGrant = was; return ok; },
+      sub13Join(pid, r) { if (stopped || !penv || !raw || raw.sr !== 0) return false; if (!penv.sub13Join(pid, r)) return false; subGrant = null; return true; },
+      sub13Refuse(pid) { if (!stopped && penv) penv.sub13Refuse(pid); },
       people() { return layer ? layer.people() : null; },   // M.6: the one head count and the people named beside it
       meetingFar() { return layer ? layer.meetingFar() : 0; },
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
