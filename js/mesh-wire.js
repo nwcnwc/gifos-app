@@ -893,7 +893,8 @@
             try { if (typeof window !== 'undefined') { const t = (window.__mwRx = window.__mwRx || {}); const k = 'relay-refused:' + String(m.ty == null ? 'untyped' : m.ty).slice(0, 16); t[k] = (t[k] || 0) + 1; } } catch (e) {} // DEBUG-TREE
             return;
           }
-          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
+          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }
+          if (penv && m.from && typeof penv.relayHeard === 'function') { try { penv.relayHeard(String(m.from)); } catch (e) {} }   // LAW M.8: a frame of its own reached me over the relay   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
           if (opts.onRelayMsg) opts.onRelayMsg(m);
           return;
         }

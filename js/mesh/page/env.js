@@ -658,6 +658,7 @@
         for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
         if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
         if (saidQ.length) { const q = saidQ; saidQ = []; if (!s.dead) for (const [x, c] of q) { if (c < 0) { if (typeof s.unsaidFab === 'function') guard('seat.unsaidFab', () => s.unsaidFab(x))(); } else if (typeof s.saidFab === 'function') guard('seat.saidFab', () => s.saidFab(x, c))(); } }   // C++: mesh_member.inc:Seat::saidFab / unsaidFab. M.7's order: after this tick's frames and heard stamps, in arrival order, before the Seat's tick
+        guard('unreachTick', () => unreachTick(s))();   // LAW M.8
         if (woken) { woken = false; guard('seat.tick', () => s.tick())(); }
         noteLinks(s);
         if (lv.LG_ON) guard('lgFabric', () => lgFabric(s))();
@@ -790,6 +791,7 @@
       if (m.t === 'nosock') {
         st.relay.nosock++;
         const g = learnPeer(m.to); if (g < 0) return;
+        if (g !== me) unrNoSock.set(g, w.TICK);   // LAW M.8: the relay says g holds no socket
         const t = noSockAsk.get(g);
         if (t !== undefined && w.TICK - t <= NOSOCK_WIN) { noSockAsk.delete(g); bounceNoSock(g); }
         else noSockSeen.set(g, w.TICK);
@@ -826,6 +828,33 @@
       closeAt = -1; if (pcw.leaveAll) guard('pcw.leaveAll', pcw.leaveAll)();
     }
     function absence(n) { const s = seat(); if (s && !dead && n > 0) s.absence(n); }
+    // LAW M.8 (unreached), the Fabric's half: a member on an owned link of mine that no path reached for UNREACH_T (no frame of
+    // its own first-hand, no answered probe, no relay frame of its own) while the relay told me it holds no socket is gone to
+    // me: the word `unreach`, voided by its next frame. The relay's answer is also my proof that my own way out works.
+    const unrNoSock = new Map(), unrHeard = new Map(), unrSaid = new Map();   // seat id -> tick: the relay's last nosock for it, its last relay frame to me; the silence a word was said for
+    function relayHeard(peer) { const x = learnPeer(peer); if (x < 0 || x === me) return; unrHeard.set(x, w.TICK); unrNoSock.delete(x); if (unrHeard.size > 2048) unrHeard.clear(); }
+    function unreachTick(s) {
+      if (!unrNoSock.size && !unrSaid.size) return;
+      if (!s.hasCoord || s.state !== 3) return;
+      for (const o of ownedLinks(s.coord)) {
+        const k = ckey(o), x = s.occGet(k); if (x < 0 || x === me) continue;
+        let hh = -1; { const h = s.mHeard.get(x); if (h !== undefined) hh = h; } { const l = s.live.get(k); if (l !== undefined && l > hh) hh = l; }
+        if (hh < 0) continue;
+        let fl = hh; if (s.backAt > fl) fl = s.backAt; if (s.seatedAt > fl) fl = s.seatedAt; if (s.deafFloor > fl) fl = s.deafFloor;   // M.4: my own thaw, seating and ear
+        const hr = unrHeard.has(x) ? unrHeard.get(x) : -1;
+        const said = unrSaid.get(x);
+        if (said !== undefined) {
+          if (hr > said || fl > said) { const wd = s.mWhy.get(x); if (hr > said && wd === seatM.MW_UNREACH) s.unsaidFab(x); unrSaid.delete(x); }
+          else continue;
+        }
+        if (w.TICK - fl < K.UNREACH_T) continue;
+        { const pa = s.probeAck.get(k); if (pa !== undefined && pa >= fl) continue; }
+        if (hr > fl) continue;
+        const ns = unrNoSock.get(x); if (ns === undefined || ns <= fl || w.TICK - ns >= K.SIG_NOSOCK_T) continue;
+        s.saidFab(x, seatM.MW_UNREACH); unrSaid.set(x, fl);
+        trace('UNREACH', me, s.coord, 'x=%d heard=%lld nosock=%lld', x, hh, ns);
+      }
+    }
     function heard(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; heardQ.add(x); }   // coalesced: one stamp per seat per tick, applied with the inbox
     // LAW M.7, the Fabric's words: said(x, w) with w one of 'bye' | 'refuse' | 'view', unsaid(x). Queued in arrival order; the next tick
     // hands them to the Seat after that tick's frames and heard stamps (saidFab / unsaidFab).
@@ -850,6 +879,7 @@
       drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
       said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back
+      relayHeard,   // LAW M.8: a relay frame this peer authored reached me
     };
     if (dbg && typeof window !== 'undefined') window.__meshEnv = env;   // DEBUG: meet.js eval reaches the env (stats, traces, pcw.dump)
     if (dbg && typeof window !== 'undefined') window.__meshSeatRaw = seat;   // DEBUG: the ported seat, for a forced requeue in a repro
