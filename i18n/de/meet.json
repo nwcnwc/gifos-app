@@ -307,6 +307,7 @@
   "meet.pwHintChanged": "Der Host hat das Raum-Passwort geändert. Geben Sie das neue Passwort ein, um wieder beizutreten.",
   "meet.pwHintElsewhere": "Das Raum-Passwort wurde auf einem anderen Gerät geändert. Dieses Gerät hatte das alte. Geben Sie das aktuelle Passwort ein, um beizutreten.",
   "meet.pwHintStale": "Das auf diesem Gerät gespeicherte Passwort öffnet diesen Raum nicht mehr. Vielleicht hat der Host es geändert. Geben Sie das aktuelle Passwort ein, um beizutreten.",
+  "meet.pwHintHostNeeds": "Dieser Raum hat ein Raum-Passwort, und dieses Gerät kennt es nicht. Geben Sie das Raum-Passwort ein, um als Host beizutreten.",
   "meet.pwChangedStatus": "🔒 Der Host hat das Raum-Passwort geändert. Geben Sie das neue Passwort ein, um wieder beizutreten.",
   "meet.admBan": "Sperren",
   "meet.pwBanHeard": "🔒 Der Host hat jemanden entfernt und das Raum-Passwort geändert. Sie bleiben im Meeting.",

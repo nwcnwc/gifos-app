@@ -307,6 +307,7 @@
  "meet.pwHintChanged": "主持人修改了房间密码。输入新密码以重新加入会议。",
  "meet.pwHintElsewhere": "房间密码已在另一台设备上更改，此设备保存的是旧密码。输入当前密码即可加入。",
  "meet.pwHintStale": "此设备保存的密码已无法打开此房间，主持人可能已更改。输入当前密码即可加入。",
+ "meet.pwHintHostNeeds": "此房间设有房间密码，而此设备没有保存它。输入房间密码即可以主持人身份加入。",
  "meet.pwChangedStatus": "🔒 主持人修改了房间密码。输入新密码以重新加入。",
  "meet.admBan": "封禁",
  "meet.pwBanHeard": "🔒 主持人移除了某人并修改了房间密码。你仍在会议中。",

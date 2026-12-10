@@ -14837,7 +14837,7 @@
           // A password this device REMEMBERED was refused: the person is told that, not shown a bare lock (they would type the same one again).
           const wasKept = pwFromStore || pwProbe === 'restored';
           if (wasKept) forgetPw('neither it nor the open key reads this room');
-          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, pwChangedWhy() || (wasKept ? 'stale' : undefined));
+          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, pwChangedWhy() || (wasKept ? 'stale' : (admKey || amAdmin) ? 'hostNeeds' : undefined));   // the host's own device without the room password: it is told so (a host key opens the controls, the room password opens the room)
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
         onRejected: (code) => {

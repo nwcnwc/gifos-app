@@ -307,6 +307,7 @@
   "meet.pwHintChanged": "El anfitrión cambió la contraseña de la sala. Escribe la nueva para volver a entrar.",
   "meet.pwHintElsewhere": "La contraseña de la sala se cambió en otro dispositivo. Este dispositivo tenía la anterior. Escribe la actual para entrar.",
   "meet.pwHintStale": "La contraseña guardada en este dispositivo ya no abre esta sala. Puede que el anfitrión la haya cambiado. Escribe la actual para entrar.",
+  "meet.pwHintHostNeeds": "Esta sala tiene contraseña y este dispositivo no la tiene. Escribe la contraseña de la sala para entrar como anfitrión.",
   "meet.pwChangedStatus": "🔒 El anfitrión cambió la contraseña de la sala. Escribe la nueva para volver a entrar.",
   "meet.admBan": "Expulsar",
   "meet.pwBanHeard": "🔒 El anfitrión sacó a alguien y cambió la contraseña de la sala. Tú sigues en la reunión.",

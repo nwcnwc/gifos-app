@@ -315,6 +315,7 @@
   "meet.pwHintChanged": "The host changed the room password. Enter the new password to rejoin the meeting.",
   "meet.pwHintElsewhere": "The room password was changed on another device. This device had the old one. Enter the current password to join.",
   "meet.pwHintStale": "The password saved on this device no longer opens this room. The host may have changed it. Enter the current password to join.",
+  "meet.pwHintHostNeeds": "This room has a room password, and this device does not have it. Enter the room password to join as host.",
   "meet.pwChangedStatus": "🔒 The host changed the room password. Enter the new password to rejoin.",
   "meet.admBan": "Ban",
   "meet.pwBanHeard": "🔒 The host removed someone and changed the room password. You stay in the meeting.",
