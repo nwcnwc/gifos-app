@@ -14564,6 +14564,9 @@
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),
           seatPeers: () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers() : []),   // SUB.13.11: the TURN seats I hold   // SUB.13.10: my seat link's holder (I am a TURN seat), up on TURN with my pc to it up
+          seatNumber: () => (turnLinks && turnLinks.seatNumber ? turnLinks.seatNumber() : -1),   // SUB.13.6: my seat link's number while I am a TURN seat (-1)
+          relayed: (pid) => !!(turnLinks && turnLinks.relayed && turnLinks.relayed(pid)),   // SUB.13.6: my pc to pid rides TURN
+          alone: (pid) => { if (turnLinks && turnLinks.alone) turnLinks.alone(pid); },   // SUB.13.6: a knocker my referral named said "you alone"
           go: () => (turnLinks && turnLinks.go ? turnLinks.go() : -1),   // SUB.10: the door my pipe end says my subroom walks to
           walk: (n, p) => !!(turnLinks && turnLinks.walk && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
           walked: () => !!(turnLinks && turnLinks.walked && turnLinks.walked()),   // SUB.10.6: my seat walked lately
