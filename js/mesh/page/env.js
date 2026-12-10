@@ -504,6 +504,7 @@
     const fabricDoorVerdict = (a, g) => a === me && !!pcw.doorVerdict && pcw.doorVerdict(g);
     const fabricDoorNet = (a, g) => {
       if (a !== me || !fh || !fh.myTag) return -1;
+      if (fabricSeatHolder(a) === g) return 2;   // SUB.13.2.1 (C++: mesh_net.inc:fabricDoorNet): my seat link to g is up: I hold a path to it, whatever my network's word
       if (measure.noCand && measure.noCand()) return 0;   // L8.54.10 (C++: mesh_net.inc:netNoCand): I gather no candidate: no greeter is one I can meet, whatever its word, my own network's too
       const mine = fh.myTag(); if (!mine) return -1;
       const w = doorNt.get(g); if (!w) return -1; if (w.slice(0, 8) === mine) return fabricDoorVerdict(a, g) ? 0 : 1;   // L8.54.12: my own answered dial found no path to this page of my network
@@ -546,7 +547,7 @@
     let pipeNow = [];   // the seats at the far ends of my joining connections that are up, this tick
     const pipeEnds = () => { const v = subF && subF.pipeEnds ? subF.pipeEnds() : null; return Array.isArray(v) ? v : []; };
     function pipeRead(s) {
-      const out = []; for (const e of pipeEnds()) { if (!e || !e.up || e.standby) continue; const x = learnPeer(e.peer); if (x >= 0 && x !== me && out.indexOf(x) < 0) out.push(x); }
+      const out = []; for (const e of pipeEnds()) { if (!e || !e.up || e.standby || e.in) continue;   /* SUB.13.3: a seat link is no pipe (no PIPE fold): the sim's fabricPipePeers */ const x = learnPeer(e.peer); if (x >= 0 && x !== me && out.indexOf(x) < 0) out.push(x); }
       // C++: mesh_turn.inc:subMark  (a joining connection came up, went or changed hands: its old end drops that part and its new end sends, in this tick's beat)
       if ((out.length !== pipeNow.length || out.some((x, i) => x !== pipeNow[i])) && s.state === 3 && s.hasCoord) { s.l10Mark(); s.l10Force = true; woken = true; }
       pipeNow = out;
@@ -568,6 +569,8 @@
     // may my seat walk now (n: the seats my room fold counts, p: the door it says)
     const fabricSubGo = (id) => { if (id !== me || !subF || !subF.go) return -1; const g = subF.go(); return Number.isInteger(g) && g >= 0 ? g : -1; };
     const fabricSubWalk = (id, n, p) => !!(id === me && subF && subF.walk && subF.walk(n, p));
+    // C++: mesh_turn.inc:fabricSeatHolder  (SUB.13.10: my holder while my seat link is up on TURN and my pc to it reads up; -1 otherwise)
+    const fabricSeatHolder = (id) => { if (id !== me || !subF || !subF.seatHolder) return -1; const p = subF.seatHolder(); if (!p) return -1; const x = learnPeer(p); return x >= 0 && x !== me ? x : -1; };
     // TURN.5.3 (C++: mesh_turn.inc:fabricTurnOn / fabricCutProbe): the meeting has TURN; does x answer at the door, and is there a
     // path to it (direct, or over a friend of mine: TURN.3)? The page's dial takes one verdict (FHOP_RELAY_ASK): cutArm starts it
     // for a Section-1 seat as the root's report grows late, so the verdict is in when the law reads it (the sim's probe is an oracle).
@@ -605,7 +608,7 @@
       fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
       fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
-      fabricSeatLinked: () => false, fabricSeatHolder: () => -1, sub13Na: noop,   // SUB.13.3/.10: the page holds no seat link yet (the sim's SUB.13 is the page's next step): a plain seat
+      fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
       fabricMyNat: () => ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0),
       fabricLeft: () => leaveNow(false), fabricReloadBye: () => leaveNow(true),
