@@ -14289,7 +14289,8 @@
       pwLog('forget stored pw — ' + why);
       pwFromStore = false; pwHeld = '';
       try { localStorage.removeItem(pwKey()); localStorage.removeItem(pwAtKey()); } catch (e) {}
-      if (lockHeld() && pwLock.pw) lockDrop();   // its statement goes with it (a statement that the lock was removed stays: it is still the room's word)
+      // its statement goes with it (a statement that the lock was removed stays: it is still the room's word); before the room's id is known the stored one cannot be read, and a remembered password means it is not a removal
+      if (!sessId) { pwLock = null; try { localStorage.removeItem(pwLockKey()); } catch (e) {} } else if (lockHeld() && pwLock.pw) lockDrop();
     }
     function loadPw() {
       let stored = '', at = 0;
