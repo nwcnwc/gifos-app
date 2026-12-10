@@ -8,7 +8,7 @@
  * plain data (planReported), exactly as the browser plane does. docs/media-plane.md "The media plan".
  *
  * WHAT IT CARRIES (plan v1): the main senders per link (cam/mic slots, parks, the viewer park, hold), my voice (the
- * agent's voice track, botVoiceTrack, made by meet-agent through the port's AudioContext; else a microphone track
+ * agent's voice track (the core's botVoiceTrack, model.me.botVoice()), made by meet-agent through the port's AudioContext; else a microphone track
  * the host gave me), and my camera when the host gave me one and no blur applies. Received tracks reach the core
  * through the pc's ontrack as on a page (claims, meters through the port's AudioContext, the agent's audio.in).
  * MY FACE: the camera track the host gave. With the camera off no video leaves (a card: every viewer draws my avatar
@@ -44,9 +44,9 @@
 
     // THE VOICE MY MAIN AUDIO SENDERS CARRY: the agent's voice while it speaks, else my microphone (if the host gave one).
     function mainAudioTrack() {
-      const b = M.botVoiceTrack;
+      const b = C.model.me.botVoice();
       if (live(b)) return b;
-      const c = M.carryVoiceTrack;
+      const c = C.model.me.carryVoice();
       if (live(c)) return c;
       const ls = C.localStream;
       return (ls && ls.getAudioTracks()[0]) || null;
@@ -1412,10 +1412,8 @@
     // seat steps onto the Stage if it is not there; the seat says Prerecorded (myStatus.rb). It ends with the core's
     // rbStop ('ended' when the host's file ran out), which stops both tracks.
     function rbStart(o) {
-      // Same answers as the browser plane's rbStart (an app's gifos.meet.rebroadcast reads r.ok / r.err).
-      if (!C.BROADCAST) return { err: 'not-broadcast', text: 'Only a broadcast can rebroadcast.' };
-      if (!C.bcHostStored()) return { err: 'not-host', text: 'Only the host can rebroadcast.' };
-      if (C.rbNow) return { err: 'busy', text: 'A rebroadcast is already playing.' };
+      // Same answers as the browser plane's rbStart (an app's gifos.meet.rebroadcast reads r.ok / r.err); the core's rules
+      // (the host of a broadcast, one at a time) came first (rbBegin).
       if (!o || !live(o.v)) return { err: 'unplayable', text: 'That video could not be rebroadcast.' };
       const num = (f) => { try { const n = +f(); return isFinite(n) ? n : NaN; } catch (e) { return NaN; } };
       const vid = {
@@ -1423,7 +1421,8 @@
         get duration() { return typeof o.duration === 'function' ? num(o.duration) : NaN; },
         paused: false, pause() {}, play() { return Promise.resolve(); }, removeAttribute() {}, load() {},
       };
-      const r = C.rbNow = { vid, title: o.title || '', last: false, saved: null, v: o.v, a: live(o.a) ? o.a : null, actx: null, url: '', starting: false };
+      const r = { vid, title: o.title || '', last: false, saved: null, v: o.v, a: live(o.a) ? o.a : null, actx: null, url: '', starting: false };
+      C.planMeasured('rb', r);   // the core keeps it as rbNow, as from the browser plane
       r.wasEnded = !!(C.bcSeeding && C.myStatus.bcend);
       if (C.outgoingHeld) C.releaseLeaveAsk();
       C.myStatus.bcend = 0;
@@ -1441,10 +1440,9 @@
     // `enabled`, so a disabled camera would still send, and one left in place would be live again on the next knock. It
     // returns only by a new choice (the agent's video.out.open). The agent's voice stops; a microphone is disabled as on a
     // page (the seat's silent sender stays: a muted seat keeps its audio slot).
-    function quietAtDoor() {
-      C.mediaJoined = false;
+    function quietAtDoor() {   // the core counts the seat not joined before it calls this
       try { root.sessionStorage.removeItem(C.RECOVER_MEDIA_KEY); } catch (e) {}
-      M.botVoiceTrack = null;
+      C.planMeasured('voice', { ended: 'bot' });   // the agent's voice stops (the core holds the track)
       const ls = C.localStream;
       if (ls) {
         for (const t of ls.getVideoTracks()) { try { ls.removeTrack(t); } catch (e) {} }
@@ -1476,10 +1474,8 @@
     // CAPTIONS: a Node seat is a bot, and a bot's voice is written from the words it says (the Core's writeBotSpoken,
     // fed by say() and by audio.out's words), never by its own speech-to-text, so this plane runs no caption engine: no
     // phone model, no Whisper, no speech recognizer. It does not write down voices nobody captions (no ears here), and
-    // its agent gets no line for such a voice. The room's lines reach it like chat.
-    def('ccEngine', () => 'none');
-    def('phoneCaptions', () => false);
-    def('whisperSupported', () => false);
+    // its agent gets no line for such a voice. The room's lines reach it like chat. It reports no 'caps', so the Core's
+    // ccEngine() answers 'none' here.
     def('speechRunning', () => false);
     def('wspModel', () => '');
     M.wspQ = { items: [], sent: 0, dropped: 0 };   // no Whisper queue: nothing waits, nothing was sent or dropped
@@ -1620,19 +1616,19 @@
     });
     // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.
     def('tuneCfg', () => { try { const t = root.GIFOS_TUNE || JSON.parse(root.localStorage.getItem('gifos_tune') || 'null'); return t && typeof t === 'object' ? t : null; } catch (e) { return null; } });
-    // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): no camera chooser is open; my camera is the track the
-    // host handed me (a test hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked;
-    // no WebKit forwarding; no Stage strip is painted.
-    def('camChooserOpen', () => false);
+    // NO SCREEN, NO SPEAKER, NO PERSON, NOT WEBKIT (decided no-ops): my camera is the track the host handed me (a test
+    // hook's held camera); audio.in is not scaled by a Stage fader; a Node seat is never idle-parked; no WebKit forwarding;
+    // no Stage strip is painted.
     // THE ORDER DOOR, as the browser plane's (its verbs are a subset of thin-page.json routes.orders): a Node seat has no
-    // media elements to dump and no camera chooser to close; its test hooks are the two the core used to define for it.
+    // media elements to dump and no recorder to stop (recStop, recRelease); its test hooks are the two the core used to define for it
+    // (no camera chooser is ever open: the chooser is a view's).
     const nodeTestHooks = (v) => {
       if (!v) return;
       v.gdForTest = (x) => { M.gdOverride = +x || 0; M.applyGrid(); C.broadcastStatus(); };
-      v.camChooserOpenForTest = () => M.camChooserOpen();
+      v.camChooserOpenForTest = () => false;
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), closeCamChooser: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRestart: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
@@ -1650,9 +1646,9 @@
       if (C.forcedCamOff('me') || !C.mayShareScreen(C.myId)) return false;
       if (!C.myStatus.stg && C.stageIds().length >= C.SCALE.C) return false;
       try { vt.contentHint = 'text'; } catch (e) {}
-      C.screenStream = s;
-      C.myStatus.scr = Date.now();
-      if (!C.myStatus.stg) { C.screenSteppedUp = true; C.myStatus.sso = 1; C.setStage(true); } else { C.screenSteppedUp = false; delete C.myStatus.sso; C.broadcastStatus(); }
+      // UP, as the browser plane: the core keeps the stream and makes the Stage call (planMeasured 'share')
+      C.planMeasured('share', { can: false, on: true, ask: false, asked: 0, stream: s });
+      if (!C.model.me.screenSteppedUp()) C.broadcastStatus();   // setStage already told the room
       refreshOutbound();
       return true;
     });
@@ -1732,7 +1728,7 @@
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'ccEngine', 'phoneCaptions', 'whisperSupported', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camChooserOpen', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };

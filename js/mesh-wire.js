@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.115';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.118';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -893,7 +893,8 @@
             try { if (typeof window !== 'undefined') { const t = (window.__mwRx = window.__mwRx || {}); const k = 'relay-refused:' + String(m.ty == null ? 'untyped' : m.ty).slice(0, 16); t[k] = (t[k] || 0) + 1; } } catch (e) {} // DEBUG-TREE
             return;
           }
-          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
+          if (penv && m.from) { try { penv.doorDialFrom(String(m.from)); } catch (e) {} }
+          if (penv && m.from && typeof penv.relayHeard === 'function') { try { penv.relayHeard(String(m.from)); } catch (e) {} }   // LAW M.8: a frame of its own reached me over the relay   // E3.A: a seat's signalling reached my door socket (a stranger's is a ring my last listing did not show)
           if (opts.onRelayMsg) opts.onRelayMsg(m);
           return;
         }

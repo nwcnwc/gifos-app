@@ -10,9 +10,9 @@
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
  *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
- *   - the mic button is a real element the media plane wires itself (micBtn: micTap), so mute is the plane's own;
- *   - so is the camera button (camBtn: the plane's camera choice; the core steps the person onto the Stage at the pick);
- *   - the Stage picture is the media plane's own (stagefeedEl: paintStageStrip), at the blur the core gives the Stage;
+ *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
+ *   - so is the camera button (camBtn: the kit's camera choice, act.cam; the core steps the person onto the Stage at the pick);
+ *   - the Stage picture is the media plane's own (paintStageStrip, in the stagefeed area this view declares: act.sink role 'strip'), at the blur the core gives the Stage;
  *   - Leave is the core's leaveMeeting; who is here and who is muted are the core's roster and status, read for drawing;
  *   - the app pane is the app runtime's (GifOS.runtime on #appmount) with its bar: name, Invite, Save, Help, Steal,
  *     abilities, Talk, Stop/Hide/Lead and full screen.
@@ -30,7 +30,7 @@
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
     var micBtn = $('mic'), camBtn = $('acam'), stagefeedEl = $('stagefeed'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
-    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn, stagefeedEl: stagefeedEl } });
+    var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn } });
     var C = H.C, M = H.M, fn = H.fn;
     var body = document.body;
     var T = function (k, d) { try { return C.uiText(k, d); } catch (e) { return d; } };
@@ -113,7 +113,7 @@
     // every repaint the core asks of a people list or a control is this view's one people repaint
     H.paintsAll(['paintRoster', 'paintPeopleIfOpen', 'showWhoIfOpen', 'paintRaisedHands', 'paintAwayMark', 'paintTileChrome', 'renderHandq'], function () { paintWho(); });
 
-    // the mic: the plane wires micBtn's tap (micTap); the view paints what the core says
+    // the mic: viewKit.micControls wires micBtn (a tap is act.mic, a press-and-hold the chooser); the view paints what the core says
     fn('paintControls', function () {
       var muted = !!me().muted, locked = false;
       try { locked = !!C.amGloballyMuted(); } catch (e) {}
@@ -129,7 +129,7 @@
     });
 
     // ---- the Stage: its picture floats over the app, and the camera lives there ------------------------------------
-    // Everything drawn here reads the core (model.stage, myStatus, the plane's facePaint): who is on the Stage, may I step up,
+    // Everything drawn here reads the core (model.stage, myStatus, model.roster.faceLevel): who is on the Stage, may I step up,
     // am I on it, is my camera on, how blurred this viewer sees it. Moving, folding, enlarging the inset, its full screen and
     // its float are this viewer's own drawing: what the seat receives, decodes for others and forwards never changes.
     var SG = function () { try { return C.model.stage; } catch (e) { return null; } };
@@ -137,17 +137,17 @@
     function stageMine() { var g = SG(); try { return !!(g && g.onNow()); } catch (e) { return false; } }
     function stageMay() { var g = SG(); try { return !!(g && g.mayStep()); } catch (e) { return false; } }
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
-    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function stageLevel() { var p = stageLevel.el || (stageLevel.el = document.createElement('i')); return facePaint(p, { pic: 'strip' }, 'pic'); }
+    function stageLevel() { return C.model.roster.faceLevel({ pic: 'strip' }).bl | 0; }
     var inset = K.stageInset({
       el: stagefeedEl, minBtn: $('stage-min'), key: 'gifos.run.inset', corner: 'tr', sizes: true,
       active: stageOn,
       cls: { folded: 'run-stage-folded', dragging: 'run-stage-dragging', big: 'run-stage-big' },
       words: { chip: T('stageChip', 'Stage'), unfold: T('stageShow', 'Show the Stage'), fold: T('stageFold', 'Minimize the Stage') },
     });
-    var flt = K.stageFloat(M, {
+    var flt = K.stageFloat(C, {
       id: 'stage-lens', source: stageVideo,
       level: function (v) { return v === stageVideo() ? stageLevel() : 2; },
+      face: function (v) { return v === stageVideo() ? { pic: 'strip' } : null; },
       live: function () { return stageOn() && !!stageVideo(); },
     });
     function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }   // a repaint writes only changes
@@ -157,7 +157,7 @@
       body.classList.toggle('stage-on', on);
       inset.place();
       var v = stageVideo();
-      if (v) facePaint(v, { pic: 'strip' });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
+      if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the Stage picture wears the blur the core gives the Stage, here as everywhere
       // the chip says when it is my own camera that is live on the Stage
       var mb = $('stage-min');
       if (mb && inset.state().min) { var cw = mine && !st.camOff ? T('stageChipLive', 'On Stage · camera on') : T('stageChip', 'Stage'); if (mb.textContent !== cw) mb.textContent = cw; }
@@ -176,9 +176,12 @@
       flt.aim();
     }
     fn('paintStage', paintStage);
-    // the plane's camera choice: each pick is the person's own. With the camera off, the core first steps the person onto
+    // the camera choice (viewKit.camControls): each pick is the person's own. With the camera off, the core first steps the person onto
     // the Stage (act.stageCam) or says why not, and the camera stays off.
-    K.camChooser(M, $('camchooser'), {
+    // the Mic button and its device chooser: a tap is act.mic (the core's gates, the plane's capture), a press-and-hold the chooser
+    K.micControls(C, micBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
+    var camCtl = K.camControls(C, camBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
+    K.camChooser(camCtl, $('camchooser'), {
       keep: '#camchooser, #acam', after: paintStage,
       pick: function () { return !me().camOff || C.act.stageCam(); },
     });
@@ -306,7 +309,7 @@
     $('callbanner-join').onclick = function () {
       C.act.surface({ callOn: true }); body.classList.add('call-on');
       $('callbanner').hidden = true;
-      M.lateMedia('mic');
+      C.act.late('mic');
     };
     fn('showAppMissing', function (title, text) {
       var el = $('appmissing');
@@ -394,12 +397,7 @@
       C.act.appLead();
     };
     // TALK: the app host's switch on its app ad (the core's), read by everyone here
-    function roomAudioOn() {
-      if (!body.classList.contains('app-room')) return false;
-      if (C.appMode === 'host') return !!(me().app && me().app.audio);
-      var w = C.findSharedApp();
-      return !!(w && w.audio);
-    }
+    function roomAudioOn() { return C.model.room.talkOn(); }   // the core's reading of the host's switch
     fn('roomAudioOn', roomAudioOn);
     function refreshAudioBtn() {
       var b = $('appaudio');
@@ -731,7 +729,7 @@
     });
     fn('newCanvas', function () { return document.createElement('canvas'); });
     fn('chatPanelOpen', function () { return false; });
-    // the media plane's popovers (its microphone chooser) open above the control they belong to
+    // the view kit's popovers (the microphone and camera choosers) open above the control they belong to
     fn('placeDockPopover', function (el, anchor) {
       if (!el || !anchor || !el.getClientRects().length) return null;
       var a = anchor.getBoundingClientRect(), pad = 8, w = el.offsetWidth, h = el.offsetHeight;
@@ -894,6 +892,7 @@
     return {
       names: names,
       setup: function () {
+        C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
         paintBar(); paintWho();
         K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
         try { names.paintControls(); } catch (e) {}
@@ -901,6 +900,9 @@
         setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
         paintStage(); paintAppbarH();
         if (watchOn) setInterval(watchPaint, GifOS.timings.CAM_LOOK_MS);   // the Monitor's open camera, at the watch seat's own pace
+        // The recorder says what it does through the core (media.rec); the watching seat's REC mark follows at once, so the
+        // mark is on screen before the recorder checks for it (it refuses to record without it).
+        if (watchOn) C.onChanged('media.rec', function () { try { names.paintRoomTrust(); } catch (e) {} });
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };

@@ -912,6 +912,53 @@
     return { defs, art, shadowRx: 40 };
   };
 
+  // Monitor — a glossy screen holding four camera stills; one tile's dot pulses (a camera that moved), the stand below.
+  ART.monitor = (a, f) => {
+    const base = toHex(candy(a));
+    const g1 = grad(), scr = grad(), sh = grad(), t = grad();
+    const defs = lg(g1, [[0, '#ffffff'], [0.5, '#f3effc'], [1, '#d8d2ea']])      // bezel
+      + rg(scr, [[0, '#2a2152'], [0.7, '#1d1640'], [1, '#140d2e']], 0.42, 0.3)   // glass
+      + bodyGrad(t, base) + sheenGrad(sh);
+    const pulse = 0.4 + 0.6 * SPARK[f];
+    const tile = (x, y, lit) => "<path d='" + rr(x, y, 32, 20, 4) + "' fill='url(#" + t + ")' opacity='" + (lit ? 1 : 0.78) + "'/>"
+      + "<circle cx='" + (x + 16) + "' cy='" + (y + 8) + "' r='4' fill='#fff' opacity='.9'/>"
+      + "<path d='M" + (x + 9) + ' ' + (y + 19) + ' a7 5 0 0 1 14 0 z' + "' fill='#fff' opacity='.9'/>";
+    const art =
+      "<path d='M56 92 L72 92 L76 104 L52 104 Z' fill='url(#" + g1 + ")'/>"       // stand
+      + "<path d='" + rr(40, 102, 48, 6, 3) + "' fill='url(#" + g1 + ")'/>"
+      + "<path d='" + rr(18, 22, 92, 72, 12) + "' fill='url(#" + g1 + ")'/>"       // bezel
+      + "<path d='" + rr(24, 28, 80, 60, 7) + "' fill='url(#" + scr + ")'/>"
+      + tile(28, 33, true) + tile(68, 33, false) + tile(28, 61, false) + tile(68, 61, false)
+      + "<circle cx='57' cy='37' r='2.6' fill='#5cff9d' opacity='" + pulse + "' filter='url(#fglow)'/>"
+      + "<path d='" + rr(24, 28, 80, 26, 7) + "' fill='url(#" + sh + ")' opacity='.6'/>"
+      + sparkle(104, 20, 1, f);
+    return { defs, art, shadowRx: 42 };
+  };
+
+  // Bodycam — a small glossy camera worn on a clip: a big lens, and a red dot that breathes (it records on this device).
+  ART.bodycam = (a, f) => {
+    const base = toHex(candy(a));
+    const g1 = grad(), lens = grad(), sh = grad(), rec = grad(), clip = grad();
+    const defs = bodyGrad(g1, base)
+      + rg(lens, [[0, '#6a5cff'], [0.45, '#241a52'], [1, '#0b0820']], 0.38, 0.32)
+      + rg(rec, [[0, '#ff8a8a'], [0.55, '#ff4d5e'], [1, '#d1273c']], 0.35, 0.3)
+      + lg(clip, [[0, '#ffffff'], [1, '#d8d2ea']])
+      + sheenGrad(sh);
+    const lamp = 0.5 + 0.5 * SPARK[f];
+    const art =
+      "<path d='" + rr(54, 14, 20, 20, 5) + "' fill='url(#" + clip + ")'/>"         // the clip
+      + "<path d='" + rr(30, 26, 68, 82, 16) + "' fill='url(#" + g1 + ")'/>"        // the body
+      + "<path d='" + rr(30, 26, 68, 34, 16) + "' fill='url(#" + sh + ")'/>"
+      + "<circle cx='64' cy='66' r='21' fill='#fff' opacity='.92'/>"                 // lens ring
+      + "<circle cx='64' cy='66' r='17' fill='url(#" + lens + ")'/>"
+      + "<circle cx='58' cy='60' r='5' fill='#fff' opacity='.55'/>"                  // glint
+      + "<circle cx='84' cy='38' r='4.5' fill='url(#" + rec + ")' opacity='" + lamp + "'/>"
+      + "<circle cx='84' cy='38' r='5.2' fill='#ff4d5e' opacity='" + (lamp * 0.55) + "' filter='url(#fglow)'/>"
+      + "<path d='M46 96 h36' stroke='#fff' stroke-width='3' stroke-linecap='round' opacity='.35'/>"
+      + sparkle(104, 22, 1, f);
+    return { defs, art, shadowRx: 38 };
+  };
+
   // Identity — a calm ID card: one person, two quiet lines. No sparkle, no motion (the same in every frame).
   ART.identity = (a, f) => {
     const base = toHex(candy(a));

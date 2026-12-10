@@ -500,7 +500,7 @@
     try { paintPurchases(); } catch (e0) {}
     var plan = GifOS.receiptPlan;
     if (!plan || typeof plan.rows !== 'function' || typeof plan.mount !== 'function') return;
-    var shown = 0;
+    var shown = 0, firstFiles = null;
     receiptSets().forEach(function (set) {
       var list = [];
       try { list = plan.rows(set.files) || []; } catch (e2) { return; }
@@ -509,11 +509,12 @@
       try { plan.mount(host, list, { files: set.files }); } catch (e3) { return; }
       // One slip per plan: the first keeps the slip's id, the later ones are numbered.
       try { var last = host.lastChild; if (shown && last && last.id === 'pm-slip') last.id = 'pm-slip-' + shown; } catch (e5) {}
+      if (!firstFiles) firstFiles = set.files;
       shown++;
     });
     if (!shown) return;
     host.hidden = false;
-    try { if (typeof plan.foot === 'function') plan.foot(host); } catch (e4) {}
+    try { if (typeof plan.foot === 'function') plan.foot(host, null, firstFiles); } catch (e4) {}
   }
 
   function show(id, on) { var n = $(id); if (n) n.hidden = !on; }
@@ -531,6 +532,7 @@
     var paypal = held && /^I-/.test(String(c.sub.subId || '')) && c.sub.status !== 'cancelled';
     show('pm-meetings', held);
     show('pm-file-get', held);
+    show('pm-give', held);
     show('pm-move', held && !arrival.move);
     show('pm-pay', paypal);
     show('pm-manage-row', paypal);
@@ -765,16 +767,31 @@
       if (!MS().downloadFile) return;
       MS().downloadFile().then(function () { say(t('pmSaved')); }, function (e) { say(String((e && e.message) || e)); });
     });
+    // Give this plan: the one file that holds the plan's key. It asks first and says what the file is.
+    on('pm-give', function () {
+      askFirst('pm-give-ask').then(function (yes) {
+        if (!yes || !MS().giveFile) return;
+        MS().giveFile().then(function () { say(t('pmGiven')); }, function (e) { say(String((e && e.message) || e)); });
+      });
+    });
     var pick = $('pm-file-use');
     if (pick) pick.addEventListener('change', function () {
       var f = pick.files && pick.files[0];
       if (!f || !MS().useFile) return;
       say(t('pmWorking'));
-      f.arrayBuffer().then(function (b) { return MS().useFile(new Uint8Array(b)); }).then(function () {
+      show('pm-key-note', false);
+      f.arrayBuffer().then(function (b) { return MS().useFile(new Uint8Array(b)); }).then(function (st) {
         say(t('pmRecvDone'));
+        // The file held the plan's key: copies of it can use the plan. Offer (never force) the re-key, where the plan has one.
+        var took = st && st.took;
+        if (took && took.keyFile && took.plan) {
+          show('pm-key-note', true);
+          show('pm-key-stop', /^I-/.test(String(took.plan)));
+        }
         return paint();
       }, function (e) { say(String((e && e.message) || e)); });
     });
+    on('pm-key-stop', function () { var b = $('pm-signout'); if (b) b.click(); });
     on('held-get', function (e) { if (e && e.preventDefault) e.preventDefault(); openSection('get'); });
     on('yp-change', function () { openSection('sec-cancel'); });
     on('pm-move-go', function () { var p = beginSend(); if (p && p.catch) p.catch(function (e) { endSend(t('pmFailed')); say(String((e && e.message) || e)); }); });

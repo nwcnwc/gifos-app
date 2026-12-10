@@ -267,6 +267,11 @@
   .tile .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .acts { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: var(--s-2) var(--s-3) var(--s-3); }
   .tile .acts button { flex: 1 1 auto; font-size: 13px; padding: var(--s-1) 8px; }
+  #pwasks { display: grid; gap: var(--s-3); margin-bottom: var(--s-3); max-width: 640px; }
+  .pwask { background: var(--card); border-radius: var(--r-lg); padding: var(--s-3); display: grid; gap: var(--s-2); border-left: 4px solid #e0a000; }
+  .pwask form { display: flex; gap: var(--s-2); }
+  .pwask input { flex: 1; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--chip); border-radius: var(--r-sm); min-height: 44px; padding: 0 12px; }
+  .pwask .err { color: var(--danger); }
   #add-form { display: flex; gap: var(--s-2); margin-top: var(--s-3); max-width: 640px; }
   #add-link { flex: 1; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--chip); border-radius: var(--r-sm); min-height: 44px; padding: 0 12px; }
   #note { color: var(--danger); margin-top: var(--s-2); }
@@ -291,6 +296,8 @@
   <div class="top"><h1>Monitor</h1><span id="sum" class="quiet" aria-live="polite"></span><a href="./" id="home-link">Home Screen</a></div>
   <button type="button" id="notify-on" hidden>Show alerts as notifications</button>
   <ul id="alerts" aria-live="assertive"></ul>
+  <div id="wall-lock" class="quiet"><label>Lock after <select id="wall-lock-min" aria-label="Lock after"></select></label> <button type="button" id="wall-lock-now">Lock now</button></div>
+  <div id="pwasks"></div>
   <div id="wall"></div>
   <form id="add-form"><input id="add-link" type="text" placeholder="Paste a room link to add it" aria-label="Room link"><button type="submit" class="go">Add room</button></form>
   <p id="note" hidden></p>
@@ -310,6 +317,9 @@
 <script src="js/meet-bell.js"></script>
 <script src="js/ring-standby.js"></script>
 <script src="js/core/view/bell.js"></script>
+<script src="js/gifos-lock.js"></script>
+<script src="js/gifos-care.js"></script>
+<script src="js/core/view/care.js"></script>
 <script src="js/monitor.js"></script>
 <!-- A newer GifOS release: the same bar as every page, the clean resting address, tabs that follow (js/gifos-update.js). -->
 <script src="js/gifos-update.js"></script>

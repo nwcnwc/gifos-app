@@ -39,7 +39,7 @@
  *   fabricMyNat          A1     o.measure.nat() (STUN probe; NAT_OPEN until known)
  *   fabricMyTier         A1     o.measure.tier() (UA class)
  *   fabricNoSock         A1     L33.11: arm; the relay's real {t:'nosock'} becomes BUSY{nosock} (either order)
- *   fabricNoteBackoff    meas   count
+ *   fabricNoteBackoff    meas   count; SUB.2.5.1: a backoff at another tick than my hold ends the hold
  *   fabricNoteReseat     meas   count
  *   fabricNoteRollback   meas   count
  *   fabricNoteSwap       meas   count
@@ -50,6 +50,7 @@
  *   fhopActive           A1     true where the page gave a friend-hop face (o.fhop), as the sim's LINKMODEL (friend-hop has no off switch)
  *   fhopFriendFor        A1     sponsorSend's friend rung would carry it (o.fhop.friendFor)
  *   fabricSubProbe       A1     JOIN.2, my first ask stalled: o.sub.probe() (true: the page now dials the heads of the other doors the relay lists)
+ *   fabricSubLook        A1     SUB.2.5.1, my seat is a held newcomer: o.sub.look() (its ask goes when the wait is over; the door list read on tag 4's pace)
  *   fabricSubAsk         A1     a joiner about to found a room on silence: o.sub.ask(was) (was: my seat has sat in this meeting; 1: the page's ask for the list of rooms is open; 2: refused: a newcomer is held, a seat that sat founds as before; 0: no service); o.sub.held() true: a door of the room told the page to wait (3: held)
  *   fabricPipePeers      A1     the far ends of my joining connections that are up (o.sub.pipeEnds(), read once a tick)
  *   fabricSubDoor        A1     my own knock found my door empty: o.sub.doorEmpty() (the page asks for a fresh grant for my door)
@@ -252,6 +253,7 @@
         return pc.send(p, m, m && m.t !== 'pcbye' ? dirFor(m) : null) !== false;
       },
       close(x, why) { const p = ID.pid(x); if (p && pc.close) pc.close(p, why); },
+      ice(x) { const p = ID.pid(x); const s = p && pc.state ? pc.state(p) : null; return s && s.ice ? s.ice : null; },   // L8.54.12: my pc's own ICE word (the fact a verdict is read from)
       // the page seam that sends {k:'pcbye', why} on the dc and closes my end (A3); without it A2 sends pcbye itself
       bye: pc.bye ? (x, why) => { const p = ID.pid(x); if (p) pc.bye(p, why); } : undefined,
       refuse(x, info) { relayBusy(x, { k: 'busy', g: info && info.busy ? 16 : 23 }); },
@@ -551,7 +553,15 @@
       pipeNow = out;
     }
     const fabricSubProbe = (id) => { const s = seat(); return (id === me && s && s.sr === 0 && subF && subF.probe && subF.probe()) ? 1 : 0; };
-    const fabricSubAsk = (id) => { const s = seat(); if (id === me && s && subF && subF.held && subF.held()) return 3;   /* SUB.2.5: a door of this room told my page to wait (a waiting room, a plan check, a full door): held at any door, with or without a relay service */ if (!(id === me && s && s.sr === 0 && subF && subF.ask)) return 0; const a = subF.ask(!!s.wasSeated); return a === 2 ? (s.wasSeated ? 0 : 2) : a ? 1 : 0; };   // refused, the wait runs: a NEWCOMER's seat is held and founds nothing (2, SUB.2.5); a seat that sat in this meeting (back at the door after a requeue or a cut's leave) founds as 0.9.25 (0): a room that runs never waits at a door
+    // SUB.2.5.1 (C++: mesh_turn.inc SubAsk.held, subHold, subNoteBackoff, fabricSubLook): my seat's hold is the backoff that began in the tick
+    // its founding attempt was held (fabricSubAsk 2); an ask that is open or a founding (0/1), or any backoff at another tick, ends it. While it
+    // stands, the page keeps looking (o.sub.look). The page reads the door list as a frame of its own (tdoors) at tag 4 too, where the sim's
+    // knock carries it: on the page the knock's answer does not.
+    let subHeldAt = -1;
+    const fabricNoteBackoff = (id) => { const s = seat(); if (id === me && s && subHeldAt !== s.TICK) subHeldAt = -1; };
+    const fabricSubLook = (id) => { const s = seat(); if (id === me && s && subHeldAt >= 0 && s.sr === 0 && !s.wasSeated && subF && subF.look) subF.look(); };
+    const fabricSubAsk = (id) => { const a = subAskRaw(id), s = seat(); if (id === me && s) subHeldAt = a === 2 ? s.TICK : -1; return a; };
+    const subAskRaw = (id) => { const s = seat(); if (id === me && s && subF && subF.held && subF.held()) return 3;   /* SUB.2.5: a door of this room told my page to wait (a waiting room, a plan check, a full door): held at any door, with or without a relay service */ if (!(id === me && s && s.sr === 0 && subF && subF.ask)) return 0; const a = subF.ask(!!s.wasSeated); return a === 2 ? (s.wasSeated ? 0 : 2) : a ? 1 : 0; };   // refused, the wait runs: a NEWCOMER's seat is held and founds nothing (2, SUB.2.5); a seat that sat in this meeting (back at the door after a requeue or a cut's leave) founds as 0.9.25 (0): a room that runs never waits at a door
     const fabricPipePeers = (id) => (id === me ? pipeNow.slice() : []);
     const fabricSubDoor = (id) => { if (id === me && subF && subF.doorEmpty) subF.doorEmpty(); };
     const fabricSubRepipe = (id) => { if (id === me && subF && subF.repipe) subF.repipe(); };
@@ -592,10 +602,10 @@
     const noop = () => {};
     const deaths = deathLedger(me);   // fabricVerdict: the seat's death verdicts, drained by the page (drainDeaths)
     const OWN = {
-      fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff: noop, fabricNoteReseat: noop, fabricNoteRollback: noop,
+      fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
       fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
-      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
+      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
       fabricMyNat: () => ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0),
       fabricLeft: () => leaveNow(false), fabricReloadBye: () => leaveNow(true),
@@ -608,7 +618,7 @@
     // ---- the pc laws (A2) over my io ----------------------------------------------------------------------------
     const PW = pcWireM();
     if (!PW || !PW.create) throw new Error('mesh env: GifOS.meshPcWire (js/mesh/page/pclaws-wire.js) is not loaded');
-    const pcw = PW.create({ me, seat, w, trace, io, wireTx, l392Contest: o.l392Contest, fh: fh ? { friendFor: fhopFriendFor, roles: fhRoles, doorDue: (x) => fhDoorDue(x), turnHolds: (x) => { if (!fh.turnHolds) return false; const p = ID.pid(x); return !!p && !!fh.turnHolds(p); } } : null });
+    const pcw = PW.create({ me, seat, w, trace, io, wireTx, netTag: () => (measure.netTag ? measure.netTag() : ''), l392Contest: o.l392Contest, fh: fh ? { friendFor: fhopFriendFor, roles: fhRoles, doorDue: (x) => fhDoorDue(x), turnHolds: (x) => { if (!fh.turnHolds) return false; const p = ID.pid(x); return !!p && !!fh.turnHolds(p); } } : null });
     // a law that throws must not take the page down: trace it, count it, answer as "no"
     const guard = (n, fn) => (...a) => {
       try { return fn(...a); } catch (e) {
@@ -638,7 +648,7 @@
       if (pcw.tick) guard('pcw.tick', pcw.tick)();
       // C++: mesh_net.inc:netTick's probe loop (L4.1.1): my network verdict landed or changed since the join read it: the seat's kind is
       // measured again, and a seeker at the door acts on it now (l411Verdict)
-      if (s && !dead && measure.nat) { const n0 = (measure.nat() | 0) & 0xff; if (n0 !== s.nat) { if (s.cnat === s.nat) s.cnat = n0; s.nat = n0; if (typeof s.l411Verdict === 'function') s.l411Verdict(); } else if (s.state === 1 && s.islandAskAt < 0 && typeof s.l8475 === 'function' && s.l8475()) s.l411Verdict();   /* L8.47.5: my kind stands as measured and my own network tag is known (the door's word reads -1 until both are): the greeters I hold are read against them from that tick, not at the next list */ }
+      if (s && !dead && measure.nat) { const n0 = (measure.nat() | 0) & 0xff; if (n0 !== s.nat) { const wasBlk = s.nat === E.NAT_BLOCKED; if (s.cnat === s.nat) s.cnat = n0; s.nat = n0; if (typeof s.l411Verdict === 'function') s.l411Verdict(); if (wasBlk && typeof s.l8514Kind === 'function') s.l8514Kind(); }   /* L8.54.14 (6): my probe's re-check reads me not blocked */ else if (s.state === 1 && s.islandAskAt < 0 && typeof s.l8475 === 'function' && s.l8475()) s.l411Verdict();   /* L8.47.5: my kind stands as measured and my own network tag is known (the door's word reads -1 until both are): the greeters I hold are read against them from that tick, not at the next list */ }
       if (s && !dead) {
         guard('pipeRead', () => pipeRead(s))();
         guard('cutArm', () => cutArm(s))();   // TURN.5.3
@@ -649,6 +659,7 @@
         for (const [m, at, envl] of ib) { const d = w.TICK - at;   /* 0: the first boundary after arrival (the sim's 1-tick hop) */ st.delay[d <= 0 ? 0 : d === 1 ? 1 : 2]++; if (fh && !envl && m.routing && fhopRouteDrop(s, m)) continue; /* C++: mesh_fhop.inc:fhopIntercept: an envelope for me is the seat's, as it is */ recvOne(s, m); }
         if (heardQ.size) { const q = heardQ; heardQ = new Set(); if (!s.dead) for (const x of q) if (typeof s.heardFab === 'function') guard('seat.heardFab', () => s.heardFab(x))(); }   // C++: mesh_member.inc:Seat::heardFab
         if (saidQ.length) { const q = saidQ; saidQ = []; if (!s.dead) for (const [x, c] of q) { if (c < 0) { if (typeof s.unsaidFab === 'function') guard('seat.unsaidFab', () => s.unsaidFab(x))(); } else if (typeof s.saidFab === 'function') guard('seat.saidFab', () => s.saidFab(x, c))(); } }   // C++: mesh_member.inc:Seat::saidFab / unsaidFab. M.7's order: after this tick's frames and heard stamps, in arrival order, before the Seat's tick
+        guard('unreachTick', () => unreachTick(s))();   // LAW M.8
         if (woken) { woken = false; guard('seat.tick', () => s.tick())(); }
         noteLinks(s);
         if (lv.LG_ON) guard('lgFabric', () => lgFabric(s))();
@@ -781,6 +792,7 @@
       if (m.t === 'nosock') {
         st.relay.nosock++;
         const g = learnPeer(m.to); if (g < 0) return;
+        if (g !== me) unrNoSock.set(g, w.TICK);   // LAW M.8: the relay says g holds no socket
         const t = noSockAsk.get(g);
         if (t !== undefined && w.TICK - t <= NOSOCK_WIN) { noSockAsk.delete(g); bounceNoSock(g); }
         else noSockSeen.set(g, w.TICK);
@@ -817,6 +829,33 @@
       closeAt = -1; if (pcw.leaveAll) guard('pcw.leaveAll', pcw.leaveAll)();
     }
     function absence(n) { const s = seat(); if (s && !dead && n > 0) s.absence(n); }
+    // LAW M.8 (unreached), the Fabric's half: a member on an owned link of mine that no path reached for UNREACH_T (no frame of
+    // its own first-hand, no answered probe, no relay frame of its own) while the relay told me it holds no socket is gone to
+    // me: the word `unreach`, voided by its next frame. The relay's answer is also my proof that my own way out works.
+    const unrNoSock = new Map(), unrHeard = new Map(), unrSaid = new Map();   // seat id -> tick: the relay's last nosock for it, its last relay frame to me; the silence a word was said for
+    function relayHeard(peer) { const x = learnPeer(peer); if (x < 0 || x === me) return; unrHeard.set(x, w.TICK); unrNoSock.delete(x); if (unrHeard.size > 2048) unrHeard.clear(); }
+    function unreachTick(s) {
+      if (!unrNoSock.size && !unrSaid.size) return;
+      if (!s.hasCoord || s.state !== 3) return;
+      for (const o of ownedLinks(s.coord)) {
+        const k = ckey(o), x = s.occGet(k); if (x < 0 || x === me) continue;
+        let hh = -1; { const h = s.mHeard.get(x); if (h !== undefined) hh = h; } { const l = s.live.get(k); if (l !== undefined && l > hh) hh = l; }
+        if (hh < 0) continue;
+        let fl = hh; if (s.backAt > fl) fl = s.backAt; if (s.seatedAt > fl) fl = s.seatedAt; if (s.deafFloor > fl) fl = s.deafFloor;   // M.4: my own thaw, seating and ear
+        const hr = unrHeard.has(x) ? unrHeard.get(x) : -1;
+        const said = unrSaid.get(x);
+        if (said !== undefined) {
+          if (hr > said || fl > said) { const wd = s.mWhy.get(x); if (hr > said && wd === seatM.MW_UNREACH) s.unsaidFab(x); unrSaid.delete(x); }
+          else continue;
+        }
+        if (w.TICK - fl < K.UNREACH_T) continue;
+        { const pa = s.probeAck.get(k); if (pa !== undefined && pa >= fl) continue; }
+        if (hr > fl) continue;
+        const ns = unrNoSock.get(x); if (ns === undefined || ns <= fl || w.TICK - ns >= K.SIG_NOSOCK_T) continue;
+        s.saidFab(x, seatM.MW_UNREACH); unrSaid.set(x, fl);
+        trace('UNREACH', me, s.coord, 'x=%d heard=%lld nosock=%lld', x, hh, ns);
+      }
+    }
     function heard(x) { if (dead || !Number.isSafeInteger(x) || x < 0 || x === me) return; heardQ.add(x); }   // coalesced: one stamp per seat per tick, applied with the inbox
     // LAW M.7, the Fabric's words: said(x, w) with w one of 'bye' | 'refuse' | 'view', unsaid(x). Queued in arrival order; the next tick
     // hands them to the Seat after that tick's frames and heard stamps (saidFab / unsaidFab).
@@ -841,6 +880,7 @@
       drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
       said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back
+      relayHeard,   // LAW M.8: a relay frame this peer authored reached me
     };
     if (dbg && typeof window !== 'undefined') window.__meshEnv = env;   // DEBUG: meet.js eval reaches the env (stats, traces, pcw.dump)
     if (dbg && typeof window !== 'undefined') window.__meshSeatRaw = seat;   // DEBUG: the ported seat, for a forced requeue in a repro

@@ -170,7 +170,7 @@
   var RESTORE_SEED = 'gifos-restore-seed';
   // No plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function restoreStartUrl(subId) {
-    if (GifOS.remoteCtl && GifOS.remoteCtl.refuse('pay')) throw new Error('Not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Not available over Remote Control. Do this at your computer.');
     var k = await freshSeed();
     try { root.sessionStorage.setItem(RESTORE_SEED, k.seedB64); } catch (e) { throw new Error('This browser cannot keep the restore key for a moment (private mode?).'); }
     var hash = b64u(await sha256(fromB64(k.buyerKey)));
@@ -201,6 +201,7 @@
     return { seed: seed, seedB64: b64(seed), buyerKey: b64(k.pubRaw), priv: k.priv };
   }
   async function claim(grant, subId) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Not available over Remote Control. Do this at your computer.');   // a restore's key never lands over Remote Control
     var g = decodeGrant(grant);
     var k = await restoreKey();
     var at = Math.floor(Date.now() / 1000);
@@ -216,6 +217,7 @@
     };
   }
   async function rekey(cur) {
+    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Not available over Remote Control. Do this at your computer.');   // nor a re-key
     if (!cur || !cur.seed || !cur.subId) throw new Error('No subscription on this browser.');
     var nk = await freshSeed();
     var old = await GifOS.ed.keysFromSeed(fromB64(cur.seed));

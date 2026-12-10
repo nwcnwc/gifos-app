@@ -2,6 +2,70 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.118",
+      "date": "2026-12-09",
+      "headline": "Remote Control, Bodycam on every Home Screen, and the call's sound first on slow connections",
+      "features": [
+        "Remote Control: use this computer's GifOS from your own phone.",
+        "Monitor and Bodycam are on every Home Screen. Bodycam turns this device into a body camera for your meetings: off until you turn it on, and its recordings stay on this device.",
+        "Settings \u2192 Video quality: Auto / High / Data saver. Auto sends 720p in a 1:1 call and less in bigger meetings, so calls use less data and battery; High sends the best your connection allows; Data saver sends little everywhere.",
+        "Monitor asks for a camera's room password on the wall, once, and names each camera as it was set up (\"Bedroom\"). Staff devices appear by the name on their organization's pass."
+      ],
+      "fixes": [
+        "On a slow connection the call's sound comes first: captions and other downloads wait until the call is going.",
+        "Remote Control and meeting links open much faster on a slow phone connection.",
+        "Remote Control keeps showing your computer's screen on a weak phone connection: fewer frames, never a blank picture.",
+        "Broadcasts open faster on slow or far networks (for example a VPN): the on-device captions download now waits until you are in the meeting.",
+        "Someone who rejoins a meeting hears the room at once, without hearing themselves.",
+        "A 1-on-1 call that split over a network change joins back together.",
+        "Receipts and the plan Download no longer contain your plan's key, so a copied receipt cannot be used as your plan. To hand a plan to someone, use Give this plan on the Plans page. Older plan files still work.",
+        "On a care organization's site, a resident's camera and family phones are no longer locked behind the staff PIN screen, and \"Are you OK?\" always shows on top. Staff devices no longer ask for the PIN at every link or reload, and opening a room on the Monitor shows the video right away.",
+        "Monitor recording works again from the wall.",
+        "The microphone menu closes when the host has muted you, so the message is clear.",
+        "On a phone that cannot run Whisper, the Whisper warning no longer covers the call buttons.",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.117",
+      "date": "2026-12-08",
+      "headline": "Big rooms stay lighter, bots heard on every line, and Bodycam recordings you can prove",
+      "features": [
+        "Bodycam keeps a signed evidence record of every recording, with content credentials, and keeps a recording that was cut off when the app stopped.",
+        "GifOS Monitor shows each room in a lighter view, so one screen can watch many rooms, and a camera alarm can ring several people.",
+        "Care camera: the resident can pause the camera for set lengths, such as \"Going out: 4 h\"."
+      ],
+      "fixes": [
+        "In big rooms each person's status is sent once and kept, so meetings use far less data and stay steady with hundreds of seats.",
+        "Voices from bots and quiet microphones on the Stage stay heard on every line.",
+        "Captions keep the words said just before a mute, and a bot's voice is captioned like a person's.",
+        "Someone who rejoins a big room hears the room again at once.",
+        "Offices behind strict firewalls get into a meeting sooner when a first way in is refused.",
+        "A camera alarm in an empty room says \"Nobody seen for N hours\".",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.116",
+      "date": "2026-12-08",
+      "headline": "Replay the last 10 seconds, one tap on TV, and offices that hear each other",
+      "features": [
+        "Replay: hear the last 10 seconds of a meeting again, then go back to live.",
+        "Stream it: a third way to share an app live.",
+        "Report and Block buttons on the meeting app bar.",
+        "On gifos.tv and embedded players, one tap turns on the sound and clear video."
+      ],
+      "fixes": [
+        "Two offices behind strict firewalls hear each other again when they join at the same time.",
+        "When the network drops and comes back, the meeting reconnects at once instead of waiting.",
+        "Bots now hear people who start talking after the bot joined.",
+        "If the copy of the Stage you are hearing stops, a backup copy takes over as soon as it wakes.",
+        "A camera or microphone that goes quiet is restarted the same way on every device.",
+        "The meeting app bar no longer refits itself on every frame.",
+        "Paid meeting rights use a new, simpler form, so older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
       "version": "0.9.28.115",
       "date": "2026-12-07",
       "headline": "Passes read clearly on the plans page",
@@ -112,7 +176,7 @@
       "headline": "TV and cast viewers see clear video again",
       "features": [],
       "fixes": [
-        "People watching a broadcast or GifOS TV no longer get stuck on “Preparing to show clear video…”: the Stage turns clear as soon as its picture is checked.",
+        "People watching a broadcast or GifOS TV no longer get stuck on \u201cPreparing to show clear video\u2026\u201d: the Stage turns clear as soon as its picture is checked.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
     },

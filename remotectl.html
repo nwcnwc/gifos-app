@@ -33,10 +33,12 @@
     <h2>Phones that can use this computer</h2>
     <ul id="rc-devs" class="rc-devs"></ul>
     <button type="button" id="rc-pair" class="rc-btn">Pair a phone</button>
+    <p class="rc-state" id="rc-pair-state" role="status" aria-live="polite"></p>
     <div id="rc-pairbox" class="rc-pairbox" hidden>
-      <p>On your phone, open this link or scan the code. It works for 5 minutes, and only on this screen.</p>
+      <p>On your phone, open this link or scan the code. It works once, for 5 minutes. Then compare the code both screens show and tap Allow here.</p>
       <div id="rc-qr" class="rc-qr"></div>
       <p class="rc-link"><a id="rc-pairlink" target="_blank" rel="noopener"></a></p>
+      <button type="button" id="rc-pair-cancel" class="rc-btn">Cancel</button>
     </div>
     <div id="rc-allow" class="rc-allow dlg-box" role="alertdialog" aria-labelledby="rc-allow-h" hidden>
       <h3 id="rc-allow-h">Allow this phone to control this computer?</h3>
@@ -44,18 +46,18 @@
       <div class="rc-row"><button type="button" id="rc-allow-no" class="rc-btn keep">Not now</button><button type="button" id="rc-allow-yes" class="rc-btn end">Allow</button></div>
     </div>
   </section>
-  <section class="rc-card">
+  <section id="rc-aware-card" class="rc-card">
     <h2>What your phone may tell others</h2>
     <label class="rc-switch"><input type="checkbox" id="rc-aware-meet" checked> <span>Remote control awareness in meetings</span></label>
-    <p class="rc-note">On: in a meeting your phone's cameras show up as two more cameras, and others see "Reconnecting…" on you while your phone's link is down. Off: nobody can tell you are remote. Apps ask for this ability themselves; you can turn it off in each app's Abilities.</p>
+    <p class="rc-note">Your phone's microphone and cameras work as this computer's either way, each only after a tap on your phone. On: others see "Reconnecting…" on you while your phone's link is down. Off: nobody can tell you are remote. Apps ask for this ability themselves; you can turn it off in each app's Abilities.</p>
   </section>
-  <section class="rc-card">
+  <section id="rc-log-card" class="rc-card">
     <h2>Recent sessions</h2>
     <ol id="rc-log" class="rc-log"></ol>
   </section>
 </main>
 <div id="rc-banner" class="rc-banner" role="status" aria-live="polite" hidden><span id="rc-banner-text"></span><button type="button" id="rc-stop" class="rc-btn end">Stop</button></div>
-<div id="rc-stagewrap" class="rc-stagewrap" hidden><iframe id="rc-frame" class="rc-frame" title="Remote Control session" allow="camera 'none'; microphone 'none'; display-capture 'none'"></iframe></div>
+<div id="rc-stagewrap" class="rc-stagewrap" hidden><iframe id="rc-frame" class="rc-frame" title="Remote Control session" sandbox="allow-scripts allow-same-origin allow-forms" allow="camera 'none'; microphone 'none'; display-capture 'none'; fullscreen 'none'"></iframe></div>
 <main id="rc-phone" hidden>
   <div id="stagefeed" class="rc-picture"></div>
   <div id="rc-ripple" class="rc-ripple" aria-hidden="true"></div>
@@ -67,7 +69,8 @@
     <button type="button" id="rc-end" class="rc-pbtn">End</button>
   </div>
   <form id="rc-textbar" class="rc-textbar" autocomplete="off" hidden><input id="rc-text" type="text" autocapitalize="sentences" aria-label="Type"><button type="submit">Send</button></form>
-  <div id="rc-ask" class="rc-ask dlg-box" role="alertdialog" hidden><p id="rc-ask-text"></p><div class="rc-row"><button type="button" id="rc-ask-no" class="rc-btn keep">Not now</button><button type="button" id="rc-ask-yes" class="rc-btn end">Turn on</button></div></div>
+  <div id="rc-ask" class="rc-ask dlg-box" role="alertdialog" aria-labelledby="rc-ask-text" hidden><p id="rc-ask-text"></p><div class="rc-row"><button type="button" id="rc-ask-no" class="rc-btn keep">Not now</button><button type="button" id="rc-ask-yes" class="rc-btn end">Turn on</button></div></div>
+  <div id="rc-open" class="rc-ask dlg-box" role="alertdialog" aria-labelledby="rc-open-h" hidden><p id="rc-open-h">Open this link on your phone?</p><p id="rc-open-url" class="rc-link"></p><div class="rc-row"><button type="button" id="rc-open-no" class="rc-btn keep">Not now</button><button type="button" id="rc-open-yes" class="rc-btn end">Open</button></div></div>
   <p id="rc-pstate" class="rc-pstate" role="status" aria-live="polite"></p>
   <section id="rc-start" class="rc-card rc-startcard" hidden>
     <h1>Remote Control</h1>
@@ -177,13 +180,13 @@
 <script src="js/core/view/kit.js" defer></script>
 <script src="js/dialog.js" defer></script>
 <script src="js/meet-subs.js" defer></script>
-<script src="js/core/view/shareshots.js" defer></script>
 <script src="js/vendor/qrcode.js" defer></script>
 <script src="js/remotectl/wire.js" defer></script>
 <script src="js/remotectl/pair.js" defer></script>
 <script src="js/remotectl/aware.js" defer></script>
 <script src="js/remotectl/home.js" defer></script>
 <script src="js/remotectl/phone.js" defer></script>
+<!-- the lobby's scripts end here -->
 <script src="js/core/view/remotectl.js" defer></script>
 <script>
 // THE HOST'S FACTS the core asks about (GifOS.host; run.html answers the same set). The core starts only once this page
