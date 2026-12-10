@@ -17370,7 +17370,12 @@
       };
       dc.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        m = meshDefrag(m, 'dc|' + p.id); if (!m) return;
+        // TURN.23.3: a frame that arrives in pieces is on its way from its first piece: an offer of mine waits for it (it may be
+        // their offer: on a paced link a description takes seconds to cross, and two that cross in that time collide), and goes when it is whole
+        const piece = !!m && m.t === 'frag';
+        m = meshDefrag(m, 'dc|' + p.id);
+        if (piece) { p.fragIn = m ? 0 : Date.now(); if (m && p.renegAgain) Promise.resolve().then(() => { if (p.dc === dc && p.renegAgain && !leaving) renegotiate(p); }); }
+        if (!m) return;
         // old: a key I replaced opened this frame. A bar is lifted only by a frame the room's key as it stands opened (pwBarred): a barred page goes on sealing under the key it was left with.
         const read = (inner, old) => { const dk = rxStats.dcKinds; const kk = String(inner.k).slice(0, 16); dk[kk] = (dk[kk] || 0) + 1; if (pwNoAny() && !old) { pwHeardNow(p.id); pwHeardNow(inner.from); }
           // A BARRED PAGE IS OUT OF THE ROOM NOW. Its pair stays PW_BYE_MS for the order and its goodbye, and for nothing else: whatever else it
@@ -19023,7 +19028,9 @@
       p.neg.turnGiven = true;
       clearTimeout(p.neg.turnGivenT);
       const pc0 = p.pc;
-      p.neg.turnGivenT = setTimeout(() => { p.neg.turnGivenT = null; p.neg.turnGiven = false; if (p.pc === pc0) afterNeg(p); }, TURN_MS);
+      // TURN.23.3: the turn lasts while their offer is still arriving in its pieces (a paced description takes longer than the turn to cross)
+      const over = () => { p.neg.turnGivenT = null; if (p.pc === pc0 && p.fragIn && Date.now() - p.fragIn < TURN_MS) { p.neg.turnGivenT = setTimeout(over, TURN_MS); return; } p.neg.turnGiven = false; if (p.pc === pc0) afterNeg(p); };
+      p.neg.turnGivenT = setTimeout(over, TURN_MS);
       dcSend(p, { k: 'rgo' });
     }
     function turnBack(p) { // their offer arrived: the turn is over
@@ -19101,6 +19108,7 @@
       if (!iInitiate(p.id) && !p.neg.turnOk && !p.turnLegacy) { p.renegAgain = true; askTurn(p); return; } // OFFER TURNS
       if (iInitiate(p.id) && p.neg.turnGiven) { p.renegAgain = true; return; } // their turn is out: mine waits for their offer
       if (p.neg.minting || p.pc.signalingState !== 'stable') { p.renegAgain = true; return; }
+      if (p.fragIn && Date.now() - p.fragIn < TURN_MS) { p.renegAgain = true; return; }   // TURN.23.3: something of theirs is crossing in pieces: mine goes when it is whole (dc.onmessage), or when its pieces have stopped for a turn's time
       // The mark and the chain belong to this pc. A pc closed mid-offer never
       // settles its createOffer/setLocalDescription in Chromium, so a rebuild
       // drops the mark (rebuildPc); left set, the new pc never offered and held
