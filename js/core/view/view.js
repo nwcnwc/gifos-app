@@ -118,7 +118,6 @@
       "paintShare": { get: function () { return paintShare; }, enumerable: true, configurable: true },
       "paintShareUrl": { get: function () { return paintShareUrl; }, enumerable: true, configurable: true },
       "paintSoloApp": { get: function () { return paintSoloApp; }, enumerable: true, configurable: true },
-      "paintStadiumTile": { get: function () { return paintStadiumTile; }, enumerable: true, configurable: true },
       "paintStage": { get: function () { return paintStage; }, enumerable: true, configurable: true },
       "paintStageBlurWhy": { get: function () { return paintStageBlurWhy; }, enumerable: true, configurable: true },
       "paintStageMod": { get: function () { return paintStageMod; }, enumerable: true, configurable: true },
@@ -168,7 +167,6 @@
       "showAppMissing": { get: function () { return showAppMissing; }, enumerable: true, configurable: true },
       "showAppPane": { get: function () { return showAppPane; }, enumerable: true, configurable: true },
       "showAppearCard": { get: function () { return showAppearCard; }, enumerable: true, configurable: true },
-      "showAvatarTrack": { get: function () { return showAvatarTrack; }, enumerable: true, configurable: true },
       "showBlurNoteUnlessDialog": { get: function () { return showBlurNoteUnlessDialog; }, enumerable: true, configurable: true },
       "showCaption": { get: function () { return showCaption; }, enumerable: true, configurable: true },
       "showClosedDialog": { get: function () { return showClosedDialog; }, enumerable: true, configurable: true },
@@ -183,8 +181,6 @@
       "showRelayBusy": { get: function () { return showRelayBusy; }, enumerable: true, configurable: true },
       "showShareLink": { get: function () { return showShareLink; }, enumerable: true, configurable: true },
       "showWhoIfOpen": { get: function () { return showWhoIfOpen; }, enumerable: true, configurable: true },
-      "stadiumEl": { get: function () { return stadiumEl; }, enumerable: true, configurable: true },
-      "stagefeedEl": { get: function () { return stagefeedEl; }, enumerable: true, configurable: true },
       "stopLobbyPreview": { get: function () { return stopLobbyPreview; }, enumerable: true, configurable: true },
       "tickAdminClose": { get: function () { return tickAdminClose; }, enumerable: true, configurable: true },
       "tileNote": { get: function () { return tileNote; }, enumerable: true, configurable: true },
@@ -1251,7 +1247,7 @@
       try {
         for (const sv of stagefeedEl.querySelectorAll('.rowtile video')) {
           if (sv.classList.contains('stageface')) continue;
-          (0, /*()*/__M.facePaint)(sv, { pic: 'strip' });
+          __C.act.sink(sv, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
         }
       } catch (e) {}
       // A stager's own Stage view (ensureStageView: one picture per person) says that person's reason.
@@ -1399,57 +1395,29 @@
       }
       return { room, words, me, others: talk.concat(rest).slice(0, __C.model.consts.PIP_CARD_ROWS() - 1), total };
     }
+    // The meeting card is painted by the media plane into the card's floating <video> (act.sink role 'float'): text and
+    // shapes only, never a picture. The view builds what it shows and declares a new card only when the room changed.
     function pipCardPaint(force) {
-      const c = pipCard; if (!c || !c.ctx) return false;
+      const c = pipCard; if (!c) return false;
       const m = pipCardModel();
       const sig = JSON.stringify(m);
       if (!force && sig === c.sig) return false;
       c.sig = sig;
-      const x = c.ctx, W = __C.PIP_CARD_W, H = __C.PIP_CARD_H;
-      const fit = (s, max) => { s = String(s); if (x.measureText(s).width <= max) return s; while (s.length > 1 && x.measureText(s + '\u2026').width > max) s = s.slice(0, -1); return s + '\u2026'; };
-      x.fillStyle = '#0d0f14'; x.fillRect(0, 0, W, H);
-      x.textBaseline = 'middle'; x.textAlign = 'left';
-      x.font = '600 22px system-ui, sans-serif'; x.fillStyle = '#9aa3b2';
-      x.fillText(fit(m.room, W - 40), 20, 28);
-      const people = [m.me].concat(m.others);
-      for (let i = 0; i < people.length; i++) {
-        const p = people[i], y = 74 + i * 44;
-        x.beginPath(); x.arc(40, y, 17, 0, Math.PI * 2);
-        x.fillStyle = p.talk ? '#2fbf71' : '#2b303b'; x.fill();
-        x.font = '800 18px system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff';
-        x.fillText((0, /*()*/__C.nameInitial)(p.name), 40, y + 1);
-        x.font = '600 16px system-ui, sans-serif'; x.textAlign = 'right';
-        x.fillStyle = p.muted ? '#ff8a80' : '#7ee2a8';
-        x.fillText(p.muted ? m.words.off : m.words.on, W - 20, y);
-        x.font = '500 22px system-ui, sans-serif'; x.textAlign = 'left'; x.fillStyle = p.talk ? '#fff' : '#d6dae2';
-        x.fillText(fit(p.you ? p.name + ' (' + m.words.you + ')' : p.name, W - 190), 68, y);
-      }
-      if (m.total > people.length) {
-        x.font = '500 18px system-ui, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9aa3b2';
-        x.fillText('+' + (m.total - people.length) + ' ' + m.words.more, 68, 74 + __C.PIP_CARD_ROWS * 44 - 6);
-      }
-      if (c.track && typeof c.track.requestFrame === 'function') { try { c.track.requestFrame(); } catch (e) {} }
-      return true;
+      for (const p of [m.me].concat(m.others)) p.initial = (0, /*()*/__C.nameInitial)(p.name);
+      m.w = __C.PIP_CARD_W; m.h = __C.PIP_CARD_H; m.rows = __C.PIP_CARD_ROWS;
+      const r = __C.act.sink(c.video, { role: 'float', id: 'card', people: m, force: true });
+      return !!(r && r.ok);
     }
     function pipCardEnsure() {
       if (pipCard) return pipCard;
       if (!pipCardOk()) return null;
-      const canvas = document.createElement('canvas');
-      canvas.width = __C.model.consts.PIP_CARD_W(); canvas.height = __C.model.consts.PIP_CARD_H();
-      const ctx = canvas.getContext('2d');
-      let stream = null;
-      try { stream = canvas.captureStream(0); } catch (e) { return null; }
-      const track = stream && stream.getVideoTracks()[0];
-      if (!ctx || !track) return null;
       const video = document.createElement('video');
       video.id = 'pipcard';
       video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
       video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-      video.srcObject = stream;
       document.body.appendChild(video);
-      pipCard = { canvas, ctx, stream, track, video, sig: '', stop: null };
-      pipCardPaint(true);
-      const pr = video.play(); if (pr && pr.catch) pr.catch(() => {});
+      pipCard = { video, sig: '', stop: null };
+      if (!pipCardPaint(true)) { pipCard = null; __C.act.unsink(video); video.remove(); return null; }
       return pipCard;
     }
     yield 346;
@@ -1465,7 +1433,7 @@
     function pipCardDrop() {
       const c = pipCard; if (!c || document.pictureInPictureElement === c.video) return;
       pipCardRun(false); pipCard = null;
-      try { c.track.stop(); } catch (e) {}
+      __C.act.unsink(c.video);   // the plane stops the card's picture
       try { c.video.srcObject = null; c.video.remove(); } catch (e) {}
     }
     // Asks in the caller's turn when the card already has a frame (a tap's or
@@ -2056,7 +2024,7 @@
       if (box) fsmain.dataset.fit = 'cover'; else delete fsmain.dataset.fit;
       // The Stadium's names: its picture carries none (no pack burns a name), so this viewer draws each named cell's
       // name over the big view, through its fit and zoom, crisp over a blurred Stadium (viewKit.cellNamesOver).
-      try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __M.sdView : null); } catch (e) {}
+      try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __C.model.media.stadium : null); } catch (e) {}
     }
     fsmain.addEventListener('loadedmetadata', fsFitPaint);
     fsmain.addEventListener('resize', fsFitPaint);
@@ -2067,10 +2035,10 @@
     const FS_ZOOM_MAX = 8, FS_ZOOM_PAD = 0.1;
     function fsZoomPaint(ids) {
       let box = null;
-      const cv = __M.sdView && __M.sdView.canvas;
+      const cv = __C.model.media.stadium() || {};   // the Stadium view's geometry as painted (the plane's report): w, h, cols
       const cells = ids && ids.length ? (0, /*()*/__C.fsFarCells)() : null;
-      if (cells && cv && cv.width > 2 && cv.height > 2) {
-        const G = Math.max(1, __M.sdView.cols() | 0), cell = cv.width / G;
+      if (cells && cv.w > 2 && cv.h > 2) {
+        const G = Math.max(1, cv.cols | 0), cell = cv.w / G;
         for (const id of ids) {
           const j = cells.get(id); if (j == null) continue;
           const x = (j % G) * cell, y = Math.floor(j / G) * cell;
@@ -2078,17 +2046,17 @@
           box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x + cell), Math.max(box[3], y + cell)];
         }
       }
-      const vw = fsmain.videoWidth || (cv ? cv.width : 0), vh = fsmain.videoHeight || (cv ? cv.height : 0);
+      const vw = fsmain.videoWidth || (cv.w | 0), vh = fsmain.videoHeight || (cv.h | 0);
       const ew = fsmain.clientWidth, eh = fsmain.clientHeight;
       const was = fsZoomBox ? fsZoomBox.join(',') : '';
       if (!box || !vw || !vh || !ew || !eh) {
         fsZoomBox = null;
         if (fsmain.classList.contains('fszoom')) { fsmain.classList.remove('fszoom'); fsmain.style.transform = ''; }
         if (was) (0, /*()*/__C.viewNote)('zoom', { ids: [] });
-        try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __M.sdView : null); } catch (e) {}
+        try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __C.model.media.stadium : null); } catch (e) {}
         return;
       }
-      const kx = vw / cv.width, ky = vh / cv.height;   // canvas px to frame px (equal unless a frame lags a resize)
+      const kx = vw / cv.w, ky = vh / cv.h;   // canvas px to frame px (equal unless a frame lags a resize)
       let bx = box[0] * kx, by = box[1] * ky, bw = (box[2] - box[0]) * kx, bh = (box[3] - box[1]) * ky;
       const pad = FS_ZOOM_PAD * Math.max(bw, bh);
       bx = Math.max(0, bx - pad); by = Math.max(0, by - pad); bw = Math.min(vw - bx, bw + 2 * pad); bh = Math.min(vh - by, bh + 2 * pad);
@@ -2107,7 +2075,7 @@
       const tf = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + z.toFixed(3) + ')';
       if (fsmain.style.transform !== tf) fsmain.style.transform = tf;
       if (fsZoomBox.join(',') !== was) (0, /*()*/__C.viewNote)('zoom', { ids: ids.slice(), box: fsZoomBox.slice(), z: +z.toFixed(2) });
-      try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __M.sdView : null); } catch (e) {}
+      try { GifOS.viewKit.cellNamesOver(__C, fsview, fsmain, fsmain.dataset.key === 'sd' && !fsmain.classList.contains('dark') ? __C.model.media.stadium : null); } catch (e) {}
     }
     // The grid videos stay attached while #fsview is open; body.fsopen only
     // hides their paint. busVolume, the row head's packer, selfStageStream
@@ -2244,7 +2212,7 @@
       const identCard = () => {
         if (fsmain.srcObject) fsmain.srcObject = null;
         fsmain.classList.add('dark');
-        (0, /*()*/__M.facePaint)(fsmain, { pic: 'none' });
+        __C.act.sink(fsmain, { role: 'fs', id: 'main', face: { pic: 'none' } });
         showName(true, (document.getElementById('bc-ident-name') || {}).textContent || '');
         const img = document.getElementById('bc-ident-img');
         const pic = fsname.querySelector('.fspic');
@@ -2262,19 +2230,19 @@
           if (fsmain.srcObject) fsmain.srcObject = null;
           fsmain._from = null;
           fsmain.classList.remove('dark');
-          (0, /*()*/__M.facePaint)(fsmain, { pic: 'none' });
+          __C.act.sink(fsmain, { role: 'fs', id: 'main', face: { pic: 'none' } });
           showName(false);
         } else if (main.dark) {
           if (fsmain.srcObject) fsmain.srcObject = null;
           fsmain.classList.add('dark');
-          (0, /*()*/__M.facePaint)(fsmain, { pic: 'none' });
+          __C.act.sink(fsmain, { role: 'fs', id: 'main', face: { pic: 'none' } });
           showName(true, main.label);
           if (main.initial) { const letter = fsname.querySelector('.fsinitial'); if (letter) letter.textContent = main.initial; }
           // A camera-off card shows the person's picture when they set one (its blur is the tile avatar's).
           const pic = fsname.querySelector('.fspic');
           if (pic) {
             if (main.pic) { if (pic.getAttribute('src') !== main.pic) pic.setAttribute('src', main.pic); } else pic.removeAttribute('src');
-            (0, /*()*/__M.facePaint)(pic, main.pic ? main.face : { pic: 'none' });
+            __C.act.sink(pic, { role: 'fs', id: 'pic', face: main.pic ? main.face : { pic: 'none' } });
           }
           fsname.classList.toggle('pic', !!main.pic);
         } else {
@@ -2292,7 +2260,7 @@
             const pr = fsmain.play(); if (pr && pr.catch) pr.catch(() => {});
           }
           fsmain.classList.remove('dark');
-          (0, /*()*/__M.facePaint)(fsmain, main.face);
+          __C.act.sink(fsmain, { role: 'fs', id: 'main', face: main.face });
           showName(false);
         }
         fsmain.dataset.key = main.key;
@@ -2302,7 +2270,7 @@
         fsZoomPaint(fsSel === 'auto' && main.key === 'sd' ? fsZoomIds : null);
       } else {
         fsZoomPaint(null);
-        fsmain.srcObject = null; fsmain.dataset.key = ''; fsmain.classList.remove('dark'); (0, /*()*/__M.facePaint)(fsmain, { pic: 'none' }); fsmain._fit = null; fsFitPaint();
+        fsmain.srcObject = null; fsmain.dataset.key = ''; fsmain.classList.remove('dark'); __C.act.sink(fsmain, { role: 'fs', id: 'main', face: { pic: 'none' } }); fsmain._fit = null; fsFitPaint();
         if (identOn) identCard();
         else if (broadcastFs) {
           const lineEl = document.getElementById('bc-stage-line');
@@ -2353,7 +2321,7 @@
           if (url && !pic) { pic = document.createElement('img'); pic.className = 'fspic'; pic.setAttribute('alt', ''); el.appendChild(pic); }
           if (pic) {
             if (url) { if (pic.getAttribute('src') !== url) pic.setAttribute('src', url); } else pic.removeAttribute('src');
-            (0, /*()*/__M.facePaint)(pic, url ? s.face : { pic: 'none' });
+            __C.act.sink(pic, { role: 'fs', id: 'thumbpic:' + s.key, face: url ? s.face : { pic: 'none' } });
           }
           el.classList.toggle('pic', !!url);
         };
@@ -2361,7 +2329,7 @@
           th = document.createElement('div'); th.className = 'fsthumb'; th.dataset.key = s.key;
           tv = document.createElement('video'); tv.autoplay = true; tv.muted = true; tv.setAttribute('playsinline', ''); tv.setAttribute('muted', '');
           tv.srcObject = s.stream; if (s.stream) { const pr = tv.play(); if (pr && pr.catch) pr.catch(() => {}); }
-          (0, /*()*/__M.facePaint)(tv, s.dark ? { pic: 'none' } : s.face);
+          __C.act.sink(tv, { role: 'fs', id: 'thumb:' + s.key, face: s.dark ? { pic: 'none' } : s.face });
           const lb = document.createElement('span'); lb.className = 'fslbl'; lb.textContent = s.label;
           th.appendChild(tv); th.appendChild(lb);
           paintThumbCard(th);
@@ -2374,7 +2342,7 @@
             tv.srcObject = s.stream;
             if (s.stream) { const pr = tv.play(); if (pr && pr.catch) pr.catch(() => {}); }
           }
-          if (tv) (0, /*()*/__M.facePaint)(tv, s.dark ? { pic: 'none' } : s.face);
+          if (tv) __C.act.sink(tv, { role: 'fs', id: 'thumb:' + s.key, face: s.dark ? { pic: 'none' } : s.face });
           const lb = th.querySelector('.fslbl');
           if (lb && lb.textContent !== s.label) lb.textContent = s.label;
           paintThumbCard(th);
@@ -2386,8 +2354,9 @@
       }
       for (const [k, th] of have) {
         if (keep.has(k)) continue;
-        const tv = th.querySelector('video');
-        if (tv) tv.srcObject = null;
+        const tv = th.querySelector('video'), tp = th.querySelector('.fspic');
+        if (tv) { tv.srcObject = null; __C.act.unsink(tv); }
+        if (tp) __C.act.unsink(tp);
         th.remove();
       }
       fsstrip.dataset.set = thumbs.map((s) => s.key).join('|');
@@ -2961,12 +2930,14 @@
         video = srcEl ? srcEl.querySelector('video') : null;
       } catch (e) {}
       try {
-        if (__M.sdView && __M.sdView.count && __M.sdView.count() > 0) {
-          n = __M.sdView.count(); cols = __M.sdView.cols() || 0; const ci = __M.sdView.cellIds ? __M.sdView.cellIds() : null; if (ci && ci.length === n) ids = ci;
+        const sd = __C.model.media.stadium();   // the Stadium view's geometry as painted (the plane's report)
+        if (sd && sd.n > 0) {
+          n = sd.n; cols = sd.cols || 0; const ci = sd.ids; if (ci && ci.length === n) ids = ci.slice();
           // The composite's own canvas is the frame size (the hidden source
           // <video> lies on an engine that never loads it, or stops following
           // its growth: chaos-1019, the lone row-3 letters).
-          if (video && __M.sdView.canvas && video.srcObject && video.srcObject.getVideoTracks()[0] === __M.sdView.track) { w = __M.sdView.canvas.width | 0; h = __M.sdView.canvas.height | 0; }
+          const vt = video && video.srcObject && video.srcObject.getVideoTracks()[0];
+          if (vt && sd.tid && vt.id === sd.tid && sd.w > 0) { w = sd.w | 0; h = sd.h | 0; }
         }
       } catch (e) {}
       try {
@@ -2985,7 +2956,7 @@
       // view shows my own track, which already carries my blur.
       function paintStageViewBlur(el, id) {
         const vid = el && el.querySelector && el.querySelector('video');
-        if (vid) (0, /*()*/__M.facePaint)(vid, { id, where: 'stage', pic: 'cam' });   // its own size (--bw): no grid tile observer sizes it
+        if (vid) __C.act.sink(vid, { role: 'stageVideo', id, face: { id, where: 'stage', pic: 'cam' } });   // its own size (--bw): no grid tile observer sizes it
       }
       ensureStageView.paintBlur = paintStageViewBlur;   // paintStageBlurWhy repaints the views' blur too
       if (!applyComfy.views) applyComfy.views = new Map();
@@ -3024,7 +2995,7 @@
       for (const [id, el] of [...applyComfy.views]) {
         if (keep && keep.has(id)) continue;
         const vid = el.querySelector && el.querySelector('video');
-        if (vid) { try { vid.srcObject = null; } catch (e) {} }
+        if (vid) { try { vid.srcObject = null; } catch (e) {} __C.act.unsink(vid); }
         try { if (el.remove) el.remove(); } catch (e) {}
         applyComfy.views.delete(id);
         __C.act.unsink(el);
@@ -3388,7 +3359,7 @@
         // The local Stadium view paints the columns this layout just chose.
         try {
           const sc = window.__comfyLast && window.__comfyLast.stadCols | 0;
-          if (sc > 0 && __M.sdView && typeof __M.sdView.setCols === 'function') __M.sdView.setCols(sc);
+          if (sc > 0) __C.act.surface({ stadCols: sc });   // a layout fact: the core has the Stadium view paint these columns
         } catch (e) {}
         // Content on screen (a shared screen now; the content tabs later):
         // the one-step presentation button shows only then.
@@ -4639,13 +4610,13 @@
         + '<div class="tw-split"><div class="tw-pad"><video muted playsinline autoplay></video><div class="tw-win tw-rect"><i class="tw-grip" aria-hidden="true"></i></div></div><div class="tw-side"><div class="tw-row"></div></div></div>';
       const pad = sec.querySelector('.tw-pad'), pv = pad.querySelector('video'), box = pad.querySelector('.tw-rect');
       pv.muted = true; pv.srcObject = new MediaStream([cam]); const pr = pv.play(); if (pr && pr.catch) pr.catch(() => {});
-      let f = Object.assign({ x: 0.5, y: 0.5, w: 1, h: 1 }, __M.stageFrameVal || {});
+      let f = Object.assign({ x: 0.5, y: 0.5, w: 1, h: 1 }, __C.model.me.stageFrame() || {});
       let pushT = 0;
-      const push = () => { if (pushT) clearTimeout(pushT); pushT = setTimeout(() => { pushT = 0; (0, /*()*/__M.setStageFrame)(f); }, 120); };
+      const push = () => { if (pushT) clearTimeout(pushT); pushT = setTimeout(() => { pushT = 0; __C.act.stageFrame(f); }, 120); };
       const paint = () => {
         const vw = pv.videoWidth || 16, vh = pv.videoHeight || 9;
         twSizePad(pad, vw, vh);
-        const n = (0, /*()*/__M.normStageFrame)(f) || { x: 0.5, y: 0.5, w: 1, h: 1 };
+        const n = __C.model.me.stageFrameOf(f) || { x: 0.5, y: 0.5, w: 1, h: 1 };
         f = n;
         box.style.left = ((n.x - n.w / 2) * 100) + '%'; box.style.top = ((n.y - n.h / 2) * 100) + '%';
         box.style.width = (n.w * 100) + '%'; box.style.height = (n.h * 100) + '%';
@@ -4673,7 +4644,7 @@
       });
       const end = () => { drag = null; };
       pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-      sec.querySelector('.tw-row').appendChild(twButton('Whole picture', !__M.stageFrameVal, () => { f = { x: 0.5, y: 0.5, w: 1, h: 1 }; paint(); push(); }));
+      sec.querySelector('.tw-row').appendChild(twButton('Whole picture', !__C.model.me.stageFrame(), () => { f = { x: 0.5, y: 0.5, w: 1, h: 1 }; paint(); push(); }));
       win.appendChild(sec);
       requestAnimationFrame(paint);
     }
@@ -5085,62 +5056,25 @@
       if (!n) { n = document.createElement('div'); n.className = 'note'; t.tile.appendChild(n); }
       n.textContent = msg;
     }
+    yield 791;
+    // the size of the letter canvas a test seat sends as its picture (paintAvatarCanvas)
+    const AVATAR_W = 640, AVATAR_H = 360;
     yield 793;
-    function paintAvatarCanvas(canvas, name, level) {
-      const w = __M.AVATAR_W, h = __M.AVATAR_H, lvl = level | 0;
+    // A name's letter card drawn into a canvas (a test seat's picture, avatarSeatForTest useWire), crisp: a seat's own
+    // blur is the sender's (the blur pipe), never drawn here.
+    function paintAvatarCanvas(canvas, name) {
+      const w = AVATAR_W, h = AVATAR_H;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const mark = (0, /*()*/__C.nameInitial)(name);
-      const drawSharp = (c) => {
-        const x = c.getContext('2d');
-        x.setTransform(1, 0, 0, 1, 0, 0);
-        x.filter = 'none';
-        x.fillStyle = '#14141f';
-        x.fillRect(0, 0, w, h);
-        x.fillStyle = '#3a3a55';
-        x.font = '800 168px system-ui, sans-serif';
-        x.textAlign = 'center';
-        x.textBaseline = 'middle';
-        x.fillText(mark, w / 2, h / 2);
-      };
-      if (lvl <= 0) { drawSharp(canvas); return; }
-      if (!__M.avatarSharp) __M.avatarSharp = document.createElement('canvas');
-      __M.avatarSharp.width = w; __M.avatarSharp.height = h;
-      drawSharp(__M.avatarSharp);
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.filter = 'none';
-      ctx.clearRect(0, 0, w, h);
-      // One blur() leaves a readable rim on a high-contrast letter. Max
-      // blur on a camera destroys that rim; the avatar is baked the same
-      // way, ping-ponged so a pass never reads the canvas it is clearing.
-      const frac = (0, /*()*/__M.blurSenderFrac)(lvl);
-      const passes = lvl >= 2 ? 2 : 1;
-      const bufs = [document.createElement('canvas'), document.createElement('canvas')];
-      let src = __M.avatarSharp;
-      for (let i = 0; i < passes; i++) {
-        const dest = i === passes - 1 ? canvas : bufs[i];
-        dest.width = w; dest.height = h;
-        const dx = dest.getContext('2d');
-        (0, /*()*/__M.blurDraw)(dx, src, 0, 0, w, h, frac * Math.max(w, h) / Math.max(1, w));
-        src = dest;
-      }
-    }
-    yield 795;
-    // stream may be a function that makes it: called only when the tile needs a new one. Every MediaStream built on a track
-    // lives as long as that track (the track keeps each stream that holds it), so a stream made per repaint and thrown away is kept.
-    function showAvatarTrack(video, stream, track) {
-      if (!video || !track) return;
-      const cur = video.srcObject && video.srcObject.getVideoTracks()[0];
-      if (cur !== track) {
-        video.srcObject = typeof stream === 'function' ? stream() : stream;
-        const pr = video.play();
-        if (pr && pr.catch) pr.catch(() => {});
-        (0, /*()*/__M.startLocalView)(video, track, 0);
-      }
-      if (track.requestFrame) {
-        try { track.requestFrame(); } catch (e) {}
-        requestAnimationFrame(() => { try { if (track.readyState === 'live') track.requestFrame(); } catch (e) {} });
-      }
+      const x = canvas.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.filter = 'none';
+      x.fillStyle = '#14141f';
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = '#3a3a55';
+      x.font = '800 168px system-ui, sans-serif';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText((0, /*()*/__C.nameInitial)(name), w / 2, h / 2);
     }
     yield 887;
     function paintBcQuiet(bq) {
@@ -5156,7 +5090,8 @@
       try { if (typeof paintStagePlate === 'function') paintStagePlate(); } catch (e) {}
     }
     // The "you left" screen on the page (leaveMeeting).
-    function showLeftDialog() { const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
+    // Leaving ends the meeting's every dialog: only the end card stays up (a "Your video is still blurred" note sat on top of it).
+    function showLeftDialog() { for (const d of document.querySelectorAll('.name-modal')) if (d.id !== 'left-modal') d.style.display = 'none'; const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
     yield 890;
     // At the password prompt the prompt is the whole story: a network line under it would send the person looking for the wrong fault.
     function atPwPrompt() { try { const m = document.getElementById('pw-modal'); return !!(__C.pwBlocked && m && m.style.display !== 'none' && m.dataset.mode === 'join'); } catch (e) { return false; } }
@@ -5821,7 +5756,6 @@
       paintChatGate(); renderChat(); // signing in as admin grows the chat toggle + per-line deletes
       try { waitPaint(); } catch (e) {}
       try { paintBroadcastRole(); } catch (e) {}
-      (0, /*()*/__M.refreshOutbound)(); // admin presence changes what clears
       if (typeof paintBroadcastChrome === 'function') paintBroadcastChrome();
     }
     yield 1557;
@@ -6714,7 +6648,7 @@
       if (face) { const me = GifOS.store.identity(); paintAppearFace(face, me.name, me.avatar); }
       const vid = document.getElementById('lob-preview-vid');
       if (vid) {
-        vid.dataset.blur = String((0, /*()*/__M.facePaint)(vid, { id: 'me', where: 'lobby', pic: 'cam' }, 'box'));
+        vid.dataset.blur = String(__C.act.sink(vid, { role: 'lobby', id: 'me', face: { id: 'me', where: 'lobby', pic: 'cam' }, kind: 'box' }));
       }
     }
     function setLobbyCam(on) {
@@ -8180,50 +8114,51 @@
     const stadiumEl = document.getElementById('stadium');
     const stagefeedEl = document.getElementById('stagefeed');
     yield 2371;
-    // The stadium tile (one, keyed 'sd') in the stadium strip.
-    function paintStadiumTile(stream, quiet) {
+    // The stadium tile (one, keyed 'sd') in the stadium strip: the view makes it on the media plane's 'stadium' report
+    // (model.media.stadium(): { on, quiet, sid }) and declares its video a sink (paintStadiumBlur: act.sink role stadium,
+    // id sd); the plane binds its picture and sound there and lets it go on act.unsink. The mosaic sweep reports every
+    // couple of seconds with the same picture. The gallery is laid out again only when the Stadium tile actually changes
+    // (it appears, goes, gets a new picture or a new count), so a quiet room does not lay out once a sweep.
+    function paintStadiumTile() {
+      const m = __C.model.media.stadium() || {};
       let el = stadiumEl.querySelector('[data-row="sd"]');
-      // The mosaic sweep calls this every couple of seconds with the same
-      // stream. The gallery is laid out again only when the Stadium tile
-      // actually changes (it appears, goes, gets a new stream or a new
-      // count), so a quiet room does not lay out once a sweep.
-      if (!stream) {
-        const had = !!el;
-        if (el) { for (const v of el.querySelectorAll('video')) { try { v.pause(); v.srcObject = null; } catch (e) {} (0, /*()*/__M.releaseAudio)(v); } el.remove(); }
-        stadiumEl.classList.toggle('on', !!stadiumEl.querySelector('.rowtile')); __M.compOf.delete('sd'); __C.act.recSourcesChanged();
-        if (had) { try { layout(); } catch (e) {} }
+      const last = paintStadiumTile.last;
+      if (!m.on) {
+        paintStadiumTile.last = null;
+        if (!el) return;
+        for (const v of el.querySelectorAll('video')) __C.act.unsink(v);   // the plane lets the picture and its sound go
+        el.remove();
+        stadiumEl.classList.toggle('on', !!stadiumEl.querySelector('.rowtile')); __C.act.recSourcesChanged();
+        try { layout(); } catch (e) {}
         return;
       }
-      const prevSd = __M.compOf.get('sd');
       let changed = !el || !stadiumEl.classList.contains('on');
       if (!el) {
         el = document.createElement('div'); el.className = 'rowtile'; el.dataset.row = 'sd';
         const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.setAttribute('playsinline', '');
         const lb = document.createElement('div'); lb.className = 'rlabel'; lb.textContent = (0, /*()*/__C.uiText)('setStadium', 'The stadium');
-        el.appendChild(v); el.appendChild(lb); stadiumEl.appendChild(el); (0, /*()*/__M.trackAspect)(el, v);
+        el.appendChild(v); el.appendChild(lb); stadiumEl.appendChild(el);
         try { turnPaint(); } catch (e) {}   // a new strip takes the paused note at once (TURN.11)
       }
-      const v = el.querySelector('video');
-      if (!(typeof __M.wkHolds === 'function' ? (0, /*()*/__M.wkHolds)(v, stream) : v.srcObject === stream)) { if (typeof __M.wkBindVideo === 'function') (0, /*()*/__M.wkBindVideo)(v, stream); else v.srcObject = stream; const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); changed = true; }
+      paintStadiumBlur();   // declares the tile's video (the plane binds the picture there) and the gallery's box
       // quiet: its sound plays, and it takes no place on screen (paintRoomView)
       const wasQuiet = el.style.display === 'none';
-      if (!!quiet !== wasQuiet) { el.style.display = quiet ? 'none' : ''; changed = true; }
-      stadiumEl.classList.toggle('on', !quiet || !!stadiumEl.querySelector('.rowtile:not([data-row="sd"])'));
+      if (!!m.quiet !== wasQuiet) { el.style.display = m.quiet ? 'none' : ''; changed = true; }
+      stadiumEl.classList.toggle('on', !m.quiet || !!stadiumEl.querySelector('.rowtile:not([data-row="sd"])'));
       const cnt = __C.model.members.count();
-      if (!prevSd || prevSd.streamId !== stream.id || prevSd.cnt !== cnt || prevSd.el !== v) changed = true;
-      __M.compOf.set('sd', { via: 'mosaic', streamId: stream.id, stream, names: [], cnt, el: v });
+      if (!last || last.sid !== m.sid || last.cnt !== cnt) changed = true;
+      paintStadiumTile.last = { sid: m.sid, cnt };
       __C.act.recSourcesChanged();
       if (changed) { try { layout(); } catch (e) {} }
-      paintStadiumBlur();
     }
     // The Stadium picture (its source tile and the gallery's box) wears the Stadium's receiver blur, repainted every
     // mosaic sweep and gallery pass, so a face that joins it or a rule that changes reaches it within a sweep.
     function paintStadiumBlur() {
       let cols = 1;
-      try { cols = Math.max(1, (__M.sdView && __M.sdView.cols ? __M.sdView.cols() : 1) | 0); } catch (e) {}
+      try { cols = Math.max(1, ((__C.model.media.stadium() || {}).cols || 1) | 0); } catch (e) {}
       for (const v of document.querySelectorAll('#stadium [data-row="sd"] video, #stadwhole video')) {
         if (v.style.getPropertyValue('--stad-cols') !== String(cols)) v.style.setProperty('--stad-cols', String(cols));
-        (0, /*()*/__M.facePaint)(v, { pic: 'stadium' });
+        __C.act.sink(v, { role: 'stadium', id: v.closest('#stadwhole') ? 'whole' : 'sd', face: { pic: 'stadium' } });
       }
     }
     yield 2484; // sid -> { pk, ver } (one pin per sid and ad key)
@@ -9413,8 +9348,12 @@
         ['cc', paintCcView], ['media.cc', paintWspChip], ['media.cc', () => {
           const c = __C.model.media.cc() || {}, sig = [(c.wsp || {}).k, c.installing, c.err, __C.model.cc.engine(), __C.model.cc.allowed(), (0, /*()*/__C.whisperReady)()].join('|');
           if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
-        }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh]]) (0, /*()*/__C.onChanged)(topic, fn);
+        }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile],
+        ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) (0, /*()*/__C.onChanged)(topic, fn);
       GifOS.viewKit.careLines(__C);
+      // THE AREAS media plays into: the Stage strip and the Stadium are declared to the core once (act.sink), and the media
+      // plane finds them there (model.media.sinks), never in the view's own names
+      __C.act.sink(stagefeedEl, { role: 'strip', id: 'area' }); __C.act.sink(stadiumEl, { role: 'stadium', id: 'area' });
     }
     yield 2952;
     // The same download the embed's Transcript panel runs (js/core/view/kit.js trDownload).
@@ -9590,6 +9529,49 @@
       box.addEventListener('change', paint);
       paint();
     }
+    yield 2981;
+    // One dialog behaviour for the sheets that had none: focus moves in,
+    // Escape and the backdrop close, focus returns to whatever opened it.
+    let modalSeq = 0;
+    const modalStack = [];
+    function openModal(el, hide) {
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      const heading = el.querySelector('h3');
+      if (heading) {
+        if (!heading.id) heading.id = 'dlg-h-' + (++modalSeq);
+        el.setAttribute('aria-labelledby', heading.id);
+      }
+      const prev = (document.activeElement && document.activeElement !== document.body) ? document.activeElement : null;
+      let closed = false;
+      const finish = () => {
+        if (closed) return;
+        closed = true;
+        const at = modalStack.indexOf(finish);
+        if (at >= 0) modalStack.splice(at, 1);
+        try { hide(); } catch (e) {}
+        if (prev && typeof prev.focus === 'function') { try { prev.focus(); } catch (e) {} }
+      };
+      if (!el.__modalBackdrop) {
+        el.__modalBackdrop = true;
+        el.addEventListener('click', (e) => { if (e.target === el) finishFromEl(el); });
+      }
+      el.__modalFinish = finish;
+      modalStack.push(finish);
+      const first = el.querySelector('button, [href], input, select, textarea');
+      if (first && typeof first.focus === 'function') { try { first.focus(); } catch (e) {} }
+      return finish;
+    }
+    function finishFromEl(el) {
+      const fn = el && el.__modalFinish;
+      if (typeof fn === 'function') fn();
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !modalStack.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      modalStack[modalStack.length - 1]();
+    }, true);
     yield 3002;
     function showRecOptions() {
       if ((__C.model.media.rec() || {}).starting) return;
@@ -9673,7 +9655,7 @@
         if (line && picked) line.textContent = scopeLine(picked.value);
       };
       bg.querySelectorAll('input[name=rec-scope]').forEach((el) => { el.addEventListener('change', paintScope); });
-      const close = (0, /*()*/__M.openModal)(bg, () => { if (bg.parentNode) bg.remove(); });
+      const close = openModal(bg, () => { if (bg.parentNode) bg.remove(); });
       bg.querySelector('#ro-cancel').onclick = () => close();
       bg.querySelector('#ro-start').onclick = async () => {
         if ((__C.model.media.rec() || {}).starting) return;
@@ -9691,7 +9673,22 @@
         close();
       };
     }
-    yield 3004;
+    // A new app is on stage while a tiles recording runs: the core counted a warning (model.rec.warn) and this sheet asks
+    // what to do; the answer is act.recRestart (the plane restarts the recording with the app).
+    function recWarnSheet() {
+      if (document.getElementById('rec-warn')) return;
+      const bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'rec-warn';
+      bg.innerHTML = '<div class="name-box" style="max-width:420px;text-align:left">' +
+        '<h3>An app is now on stage</h3>' +
+        '<p style="color:#aab">Your recording is capturing the video tiles only, so it won’t include the shared app. To capture it, restart the recording and choose “Record with the app”.</p>' +
+        '<div style="display:flex;gap:.5rem;justify-content:flex-end">' +
+        '<button id="rw-keep" class="lob-ghost">Keep recording tiles</button>' +
+        '<button id="rw-restart">Restart with the app</button></div></div>';
+      document.body.appendChild(bg);
+      const close = openModal(bg, () => { if (bg.parentNode) bg.remove(); });
+      bg.querySelector('#rw-keep').onclick = () => close();
+      bg.querySelector('#rw-restart').onclick = () => { close(); __C.act.recRestart(); };
+    }
     {
       // THE RECORD BUTTON. A tap asks the core (act.rec): a start in flight does nothing, a recording stops, and otherwise
       // the record sheet opens. The button and the room's REC paint from the recorder's report (model.media.rec); a
@@ -9714,6 +9711,8 @@
         tick = setInterval(clock, 1000);
       };
       (0, /*()*/__C.onChanged)('media.rec', () => { const m = __C.model.media.rec(); if (!m) return; paintRecBtn(m); paintRoomTrust(); });
+      let warned = 0;
+      (0, /*()*/__C.onChanged)('recWarn', () => { const g = __C.model.rec.warn(); if (g !== warned) { warned = g; recWarnSheet(); } });
       (0, /*()*/__C.onChanged)('media.recdone', () => {
         const d = __C.model.media.recdone();
         if (!d || d === seen) return;
@@ -11108,6 +11107,7 @@
       const m = document.getElementById('blurwhy-modal');
       const lob = document.getElementById('lobby');
       if (lob && lob.classList.contains('show')) return false;
+      if (__C.model.room.capClosed()) return false;   // the meeting closed its capture (left, or turned away): no blur note over its end card
       if (!m || !BLUR_WHY_ASK[why]) return false;
       if ((0, /*()*/__C.heldNoteSeen)()) return false;
       const setPw = why === 'nopw' && canSetRoomPw();
@@ -11341,7 +11341,7 @@
       const m = document.getElementById('vote-modal');
       try { closeVoteModal(); } catch (e) {}
       m.style.display = 'flex';
-      closeVoteModal = (0, /*()*/__M.openModal)(m, () => { m.style.display = 'none'; });
+      closeVoteModal = openModal(m, () => { m.style.display = 'none'; });
     };
     document.getElementById('vote-cancel').onclick = () => closeVoteModal();
     document.getElementById('vote-done').onclick = () => setVoteMode(null);
@@ -11676,7 +11676,7 @@
           if (m && m.style.display !== 'none') fitInv();
         });
       }
-      closeInvModal = (0, /*()*/__M.openModal)(invModal, () => { invModal.style.display = 'none'; });
+      closeInvModal = openModal(invModal, () => { invModal.style.display = 'none'; });
     }
     yield 3233;   // the subscription code is loaded (always on)
     // The Subscription entry in More (Settings and help): opens the Subscription dialog.
@@ -12716,7 +12716,7 @@
         const row = []; if (c) for (let j = 0; j < __C.model.consts.SCALE().C; j++) { const pid = j === c.i ? __C.model.me.myId() : (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: j }); if (pid) row.push(String(pid)); }
         return { coord: c, me: String(__C.model.me.myId() || ''), n: m.n, ids: m.ids, live: !!(v && v.videoWidth > 0), w: v ? v.videoWidth : 0, h: v ? v.videoHeight : 0, row, stagers: (0, /*()*/__C.stageIds)().map(String) };
       },
-      fsSourcesForTest: () => fsSources().map((s) => ({ key: s.key, bl: (0, /*()*/__M.facePaint)(document.createElement('i'), s.dark ? { pic: 'none' } : s.face, 'pic') })),   // the level the face rule draws (a detached element)
+      fsSourcesForTest: () => fsSources().map((s) => ({ key: s.key, bl: __C.model.roster.faceLevel(s.dark ? { pic: 'none' } : s.face).bl | 0 })),   // the level the face rule draws (a detached element)
       setTabHiddenForTest: (hidden) => {
         try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!hidden }); } catch (e) {}
         document.dispatchEvent(new Event('visibilitychange'));
@@ -12726,9 +12726,10 @@
       camChooserOpenForTest: () => camCtl.isOpen(),
       timingForTest: (t) => { const b = timingRow.querySelector('[data-timing="' + t + '"]'); if (b) b.click(); },
       appName: () => document.getElementById('appname').textContent,
-      stageFacesForTest: () => {
+      // f: the plane's facts (its half of the hook, mediaTestHooks): what the strip shows and the face cell's size
+      stageFacesForTest: (f) => {
         const host = stagefeedEl && stagefeedEl.querySelector('[data-row="sgs"]');
-        const out = { view: __M.stageViewNow, stagers: (0, /*()*/__C.stageIds)().slice(), screenSid: null, faces: [] };
+        const out = { view: f ? f.view : null, stagers: (0, /*()*/__C.stageIds)().slice(), screenSid: null, faces: [] };
         for (const id of out.stagers) if ((0, /*()*/__C.sharingScreen)(id)) { out.screenSid = out.screenSid ? 'many' : id; }
         // Same 24x24 mean the overlay uses. A pack tile is the raw track, so it is not cropped.
         const lumaOf = (v, cell) => {
@@ -12736,9 +12737,9 @@
             if (!v.videoWidth) return null;
             const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
             const x = cv.getContext('2d');
-            const k = v.videoWidth / (parseFloat(v.style.width) || __M.STAGE_FACE_PX);
+            const k = v.videoWidth / (parseFloat(v.style.width) || f.cellPx);
             const sx = cell ? -(parseFloat(v.style.left) || 0) * k : 0, sy = cell ? -(parseFloat(v.style.top) || 0) * k : 0;
-            const sw = cell ? __M.STAGE_FACE_PX * k : v.videoWidth, sh = cell ? __M.STAGE_FACE_PX * k : v.videoHeight;
+            const sw = cell ? f.cellPx * k : v.videoWidth, sh = cell ? f.cellPx * k : v.videoHeight;
             x.drawImage(v, sx, sy, sw, sh, 0, 0, 24, 24);
             const d = x.getImageData(0, 0, 24, 24).data; let sum = 0;
             for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
@@ -13036,7 +13037,7 @@
         v.fixtureForTest({ seat: { id, name, st: { muted: true, camOff: opts.camOff !== false, blur: opts.blur == null ? 0 : (opts.blur | 0), at: Date.now(), rx: Date.now(), scr: 0 } } });
         if (opts.useWire) {
           const canvas = document.createElement('canvas');
-          paintAvatarCanvas(canvas, name, 0);
+          paintAvatarCanvas(canvas, name);
           const stream = canvas.captureStream(0);
           const track = stream.getVideoTracks()[0];
           if (track && track.requestFrame) { try { track.requestFrame(); } catch (e) {} }
@@ -13076,216 +13077,108 @@
       if (R.track && !R.v) { const t = R.t || {}; return t.mine ? { pic: 'none' } : { id: t.pid, where: 'stage', pic: 'face' }; }
       return pipFaceOf(R.v);
     }
-    // The level the float draws R at: the face rule's answer, read off a detached element (the float draws on the lens
-    // canvas, not through CSS). No answer (no media plane): blurred.
-    function pipLevel(R) { const lv = (0, /*()*/__M.facePaint)(pipLevel.el || (pipLevel.el = document.createElement('i')), pipFace(R), 'pic'); return typeof lv === 'number' ? lv : 2; }
-    // pipFloatEl(R): the element a float shows for the target R (pipPick) - the LENS: a canvas that redraws the target
-    // through blurDraw at the tile's own strength (--blur-view-min/max), captured into a hidden <video>; the document
-    // float plays the lens's stream. One lens, every float, every target: a new target changes what the lens draws,
-    // never which element floats, so the floating window stays up through a swap. It paints at PIP_LENS_FPS only while
-    // the tab is hidden or the lens floats, from the track itself where the browser can read one
-    // (MediaStreamTrackProcessor: a hidden page may pause the tile), else from the element; in view it keeps one fresh
-    // frame per re-aim so a tap can float it at once. A browser with no canvas capture floats a clear picture itself.
-    // null: nothing to float.
+    // The level the float draws R at: the face rule's answer (the core's faceLevel; the float draws on the lens canvas,
+    // not through CSS).
+    function pipLevel(R) { return __C.model.roster.faceLevel(pipFace(R)).bl | 0; }
+    // pipFloatEl(R): the element a float shows for the target R (pipPick) - the LENS: a hidden <video> this view owns,
+    // which the media plane paints (act.sink role 'float'): the target at the blur this viewer gives it (the face rule,
+    // read again every frame) and named, a camera-off seat's name card, or the shared app's frame. The document float
+    // plays the lens's stream too. One lens, every float, every target: a new target changes what the lens draws, never
+    // which element floats, so the floating window stays up through a swap. The plane paints while the lens floats,
+    // while a document window plays it, and for a grace after the tab hides; in view one fresh frame per re-aim lets a
+    // tap float it at once. A browser whose plane cannot paint a lens floats a clear picture itself. null: nothing to float.
     function pipFloatEl(R) {
       const L = pipFloatEl.lens;
-      const elUp = () => { const X = pipFloatEl.lens; return !!X && (document.pictureInPictureElement === X.video || X.video.webkitPresentationMode === 'picture-in-picture'); };
       if (!R) {
-        if (!elUp()) return null;
+        if (!pipLensUp(L)) return null;
         // Nothing may float now (the seat went dark, was turned off...): the floating lens goes black, never a stale source.
-        L.R = null; L.src = null; pipLensPump(L, false);
-        try { L.ctx.fillStyle = '#000'; L.ctx.fillRect(0, 0, L.canvas.width, L.canvas.height); if (typeof L.track.requestFrame === 'function') L.track.requestFrame(); } catch (e) {}
+        L.R = null; pipLensDeclare(L);
         return L.video;
       }
-      const lv = pipLevel(R);
-      const M = pipFloatEl.lens || pipLensMake();
-      if (!M) return lv > 0 || !R.v || R.cell ? null : R.v;
-      if (!M.R || M.R.key !== R.key || M.R.v !== R.v || M.R.track !== R.track) {
-        M.src = R.v || (R.track ? pipLensAux(M, R.track) : null);
-        pipLensPump(M, false);
-      }
+      const M = L || pipLensMake();
+      if (!M) { const lv = pipLevel(R); return lv > 0 || !R.v || R.cell ? null : R.v; }
       M.R = R;
-      M.level = lv;
-      if (document.hidden || elUp() || (docPip && docPip.video.srcObject === M.stream)) pipLensRun(M, true);
-      pipLensPaint(M);
+      pipLensDeclare(M);
+      if (document.hidden || pipLensUp(M) || pipLensDoc(M)) pipLensRun(M);
       return M.video;
-      // A picture with no element of its own (a screen track) plays in the lens's own hidden <video>, so a browser
-      // that cannot read the track still has frames to draw.
-      function pipLensAux(M2, track) {
-        if (!M2.aux) {
+      function pipLensMake() {
+        const video = document.createElement('video');
+        video.id = 'piplens';
+        video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
+        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+        document.body.appendChild(video);
+        const lens = { video, R: null, aux: null, stop: null, hidAt: 0, pickAt: 0, appAt: 0 };
+        const r = __C.act.sink(video, { role: 'float', id: 'lens', none: true });
+        if (!r || !r.ok) { __C.act.unsink(video); video.remove(); return null; }
+        // Floating starts the re-aim clock at once (a Float tap in a tab still in view would else wait for the next re-aim).
+        const up = () => { if (pipFloatEl.lens === lens) pipLensRun(lens); };
+        video.addEventListener('enterpictureinpicture', up);
+        video.addEventListener('webkitpresentationmodechanged', up);
+        return (pipFloatEl.lens = lens);
+      }
+      function pipLensUp(L) { return !!L && (document.pictureInPictureElement === L.video || L.video.webkitPresentationMode === 'picture-in-picture'); }
+      function pipLensDoc(L) { return !!(L && docPip && docPip.video.srcObject && docPip.video.srcObject === L.video.srcObject); }
+      // What the lens shows, declared to the plane: the picture (an element, or a screen track played in the lens's own
+      // hidden <video>), the face it wears, a far talker's place in the Stadium picture and the names of the cells drawn.
+      function pipLensDeclare(L) {
+        const R = L.R;
+        const f = { role: 'float', id: 'lens', auto: true, run: pipLensDoc(L) };
+        if (!R) f.none = true;
+        else if (R.card) f.card = { initial: (0, /*()*/__C.nameInitial)(R.card) || '?', name: R.card };
+        else if (R.app) {
+          // The shared app is no video: its frame is asked for one picture of the app's own drawing at PIP_APP_FPS
+          // (runtime 'pipframe'); an app that draws no canvas (eight asks unanswered) floats its name card.
+          const b = pipAppBmp.bmp, stale = 8 * Math.round(1000 / GifOS.timings.PIP_APP_FPS);
+          if (!b || Date.now() - pipAppBmp.at > stale) f.card = { initial: (0, /*()*/__C.nameInitial)(R.label) || '?', name: R.label, sub: (0, /*()*/__C.uiText)('pipApp', 'App share') };
+          else f.app = b;
+        } else {
+          f.key = R.key; f.face = pipFace(R);
+          f.src = R.v || (R.track ? pipLensAux(L, R.track) : null); f.track = R.track || null;
+          // No pack burns a name: the float names what it shows itself, after the picture. A far talker's cut is one named
+          // cell; the whole Stadium names each cell its picture names.
+          try {
+            const m = comfyStadMeta(), K = GifOS.viewKit;
+            if (R.cell) {
+              const j = m.ids ? m.ids.indexOf(R.cell) : -1;
+              if (j >= 0 && m.n > 0 && m.cols > 0) f.cut = { pid: R.cell, j, n: m.n, cols: m.cols };
+              f.names = { [R.cell]: K.cellName(__C, R.cell) };
+            } else if (R.key === 'stadium' && m.ids) {
+              f.names = {}; for (const id of m.ids) if (id) f.names[id] = K.cellName(__C, String(id));
+            }
+          } catch (e) {}
+        }
+        return __C.act.sink(L.video, f);
+      }
+      // A picture with no element of its own (a screen track) plays in the lens's own hidden <video>, so a browser that
+      // cannot read the track still has frames to draw.
+      function pipLensAux(L, track) {
+        if (!L.aux) {
           const v = document.createElement('video');
           v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
           v.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
           document.body.appendChild(v);
-          M2.aux = v;
+          L.aux = v;
         }
-        const cur = M2.aux.srcObject && M2.aux.srcObject.getVideoTracks()[0];
-        if (cur !== track) { M2.aux.srcObject = new MediaStream([track]); const pr = M2.aux.play(); if (pr && pr.catch) pr.catch(() => {}); }
-        return M2.aux;
+        const cur = L.aux.srcObject && L.aux.srcObject.getVideoTracks()[0];
+        if (cur !== track) { L.aux.srcObject = new MediaStream([track]); const pr = L.aux.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        return L.aux;
       }
-      function pipLensMake() {
-        try {
-          if (typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
-          const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
-          const ctx = canvas.getContext('2d');
-          const stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
-          if (!ctx || !track) return null;
-          const video = document.createElement('video');
-          video.id = 'piplens';
-          video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
-          video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-          video.srcObject = stream;
-          // Floating starts the paint clock at once (a Float tap in a tab still in view would else wait for the next re-aim).
-          const up = () => { const X = pipFloatEl.lens; if (X && X.video === video) pipLensRun(X, true); };
-          video.addEventListener('enterpictureinpicture', up);
-          video.addEventListener('webkitpresentationmodechanged', up);
-          document.body.appendChild(video);
-          const pr = video.play(); if (pr && pr.catch) pr.catch(() => {});
-          return (pipFloatEl.lens = { canvas, ctx, stream, track, video, R: null, src: null, aux: null, level: 2, stop: null, rd: null, clone: null, frame: null, appAt: 0, cardSig: '' });
-        } catch (e) { return null; }
-      }
-      function pipLensPump(M2, on) {
-        if (M2.rd) { const r = M2.rd; M2.rd = null; try { r.cancel(); } catch (e) {} }
-        if (M2.clone) { try { M2.clone.stop(); } catch (e) {} M2.clone = null; }
-        if (M2.frame) { try { M2.frame.close(); } catch (e) {} M2.frame = null; }
-        if (!on || typeof window.MediaStreamTrackProcessor !== 'function') return;
-        let tr = null; try { tr = (M2.R && M2.R.track) || (M2.src && M2.src.srcObject && M2.src.srcObject.getVideoTracks()[0]); } catch (e) { tr = null; }
-        M2.srcTrack = tr;
-        if (!tr || tr.readyState !== 'live') return;
-        let rd = null;
-        try { M2.clone = tr.clone(); rd = new window.MediaStreamTrackProcessor({ track: M2.clone }).readable.getReader(); } catch (e) { if (M2.clone) { try { M2.clone.stop(); } catch (e2) {} M2.clone = null; } return; }
-        M2.rd = rd;
-        (async () => {
-          for (;;) {
-            let r; try { r = await rd.read(); } catch (e) { r = { done: true }; }
-            if (r.done || M2.rd !== rd) {
-              if (r.value) { try { r.value.close(); } catch (e) {} }
-              if (M2.rd === rd) pipLensPump(M2, false);   // the track ended: the next tick reads the tile's current one
-              return;
-            }
-            if (M2.frame) { try { M2.frame.close(); } catch (e) {} }
-            M2.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
-          }
-        })();
-      }
-      function pipLensRun(M2, on) {
-        if (on && !M2.stop) {
-          const tick = () => {
-            // Hidden with no float yet: only for the grace in which a hide's own float can still open (the element
-            // float waits PIP_AUTO_FALLBACK_MS, then a bounded ready wait); a float that opens later restarts the clock.
-            if (!document.hidden) M2.hidAt = 0; else if (!M2.hidAt) M2.hidAt = Date.now();
-            const grace = 2 * (GifOS.timings.PIP_AUTO_FALLBACK_MS + GifOS.timings.PIP_CARD_READY_MS);
-            const want = elUp() || (docPip && docPip.video.srcObject === M2.stream) || (document.hidden && Date.now() - M2.hidAt < grace);
-            if (!want) { pipLensRun(M2, false); return; }
-            // a floating window asks again what it should show (a share, the Stage), not only on the heartbeat's re-aim
-            const nowT = Date.now();
-            if (nowT - (M2.pickAt || 0) >= GifOS.timings.PIP_REPICK_MS) { M2.pickAt = nowT; try { if (docPip) docPipAim(); else if (elUp()) pipFloatEl(pipPick()); } catch (e) {} }
-            if (!M2.R) return;
-            M2.level = pipLevel(M2.R);   // a level that rises while floating blurs on the next frame, not the next re-aim
-            if (M2.src) {
-              let cur = null; try { cur = M2.R.track || (M2.src.srcObject && M2.src.srcObject.getVideoTracks()[0]); } catch (e) { cur = null; }
-              if (!M2.rd || cur !== M2.srcTrack) pipLensPump(M2, true);   // a tile that changed its track is read anew
-            }
-            try { pipLensPaint(M2); } catch (e) {}
-          };
-          const ms = Math.round(1000 / GifOS.timings.PIP_LENS_FPS);
-          M2.stop = GifOS.viewKit.clock(ms, tick);
-          pipLensPump(M2, true);
-        } else if (!on && M2.stop) { const s = M2.stop; M2.stop = null; s(); pipLensPump(M2, false); }
-      }
-      function pipLensPaint(M2) {
-        const R = M2.R;
-        if (!R) return;
-        if (R.card) return pipLensCard(M2, R.card, null);
-        if (R.app) return pipLensApp(M2, R);
-        const f = M2.frame, src = f || M2.src;
-        if (!src) return;
-        const sw = f ? f.displayWidth : src.videoWidth, sh = f ? f.displayHeight : src.videoHeight;
-        if (!(sw > 0 && sh > 0)) return;
-        // A far talker: their face, cut from my Stadium picture where the composite placed it.
-        let cut = null;
-        if (R.cell) {
-          try {
-            const m = comfyStadMeta(), j = m.ids ? m.ids.indexOf(R.cell) : -1;
-            if (j >= 0 && m.n > 0 && m.cols > 0) cut = GifOS.viewKit.faceRect(j, m.n, m.cols, sw, sh);
-          } catch (e) { cut = null; }
-        }
-        const cw = cut ? cut.sw : sw, ch = cut ? cut.sh : sh;
-        if (!(cw > 0 && ch > 0)) return;
-        const k = Math.min(1, 480 / Math.max(cw, ch));   // a float is small: 480 px on the long side is plenty
-        const w = Math.max(2, Math.round(cw * k)), h = Math.max(2, Math.round(ch * k));
-        if (M2.canvas.width !== w || M2.canvas.height !== h) { M2.canvas.width = w; M2.canvas.height = h; }
-        // No pack burns a name: the float names what it shows itself (viewKit.cellNamesOnCanvas), after the picture, so
-        // the name is never under the picture's blur. A far talker's cut is one named cell; the whole Stadium names
-        // each cell its picture names.
-        const K = window.GifOS && GifOS.viewKit;
-        // The tile's own numbers: its CSS blur reads --blur-view-min/max on the root (the Max is the sender's Max in a
-        // room with a clear right), so the float blurs exactly as hard as the tile it comes from.
-        const rs = document.documentElement.style, T = GifOS.timings;
-        const frac = M2.level >= 2 ? (parseFloat(rs.getPropertyValue('--blur-view-max')) || T.BLUR_VIEW_MAX_FRAC)
-          : M2.level >= 1 ? (parseFloat(rs.getPropertyValue('--blur-view-min')) || T.BLUR_VIEW_MIN_FRAC) : 0;
-        // Drawn 15% over size when blurred, as the tile's CSS scales up its blur, so the blur's soft rim falls outside the float.
-        const dw = frac > 0 ? w * 1.15 : w, dh = frac > 0 ? h * 1.15 : h;
-        if (cut) {
-          // A far talker cut from the Stadium wears that person's level too (the cut used to float clear): the whole
-          // picture is drawn so the cut lands on the float, blurred at the face's own size.
-          const fx = dw / cut.sw, fy = dh / cut.sh, ow = sw * fx, oh = sh * fy, ox = (w - dw) / 2 - cut.sx * fx, oy = (h - dh) / 2 - cut.sy * fy;
-          if (frac > 0) (0, /*()*/__M.blurDraw)(M2.ctx, src, ox, oy, ow, oh, frac * Math.max(w, h) / ow);
-          else M2.ctx.drawImage(src, cut.sx, cut.sy, cut.sw, cut.sh, 0, 0, w, h);
-          try { K.cellNamesOnCanvas(__C, M2.ctx, [{ pid: R.cell, x: 0, y: 0, w: w, h: h }]); } catch (e) {}
-          M2.cardSig = ''; pipLensFrame(M2); return;
-        }
-        if (frac > 0) (0, /*()*/__M.blurDraw)(M2.ctx, src, (w - dw) / 2, (h - dh) / 2, dw, dh, frac * Math.max(w, h) / dw);
-        else M2.ctx.drawImage(src, 0, 0, w, h);
-        try {
-          const sv = __M.sdView, cv = sv && sv.canvas, ids = R.key === 'stadium' && sv && sv.cellIds ? sv.cellIds() : null;
-          if (ids && cv && cv.width > 2 && cv.height > 2) {
-            const G = Math.max(1, sv.cols() | 0), c = cv.width / G, kx = dw / cv.width, ky = dh / cv.height, cells = [];
-            for (let j = 0; j < ids.length; j++) {
-              const x = (j % G) * c, y = Math.floor(j / G) * c;
-              if (ids[j] && y + c <= cv.height + 0.5) cells.push({ pid: String(ids[j]), x: (w - dw) / 2 + x * kx, y: (h - dh) / 2 + y * ky, w: c * kx, h: c * ky });
-            }
-            K.cellNamesOnCanvas(__C, M2.ctx, cells);
-          }
-        } catch (e) {}
-        M2.cardSig = '';
-        pipLensFrame(M2);
-      }
-      function pipLensFrame(M2) { if (typeof M2.track.requestFrame === 'function') { try { M2.track.requestFrame(); } catch (e) {} } }
-      // A seat with no picture (camera off) floats its name card: the letter its tile shows, and the name. Redrawn on
-      // a change, and once a second so a float that opens later still gets a frame.
-      function pipLensCard(M2, name, sub) {
-        const sig = name + '|' + (sub || '') + '|' + Math.floor(Date.now() / 1000);
-        if (M2.cardSig === sig) return;
-        M2.cardSig = sig;
-        const w = 480, h = 270, x = M2.ctx;
-        if (M2.canvas.width !== w || M2.canvas.height !== h) { M2.canvas.width = w; M2.canvas.height = h; }
-        x.filter = 'none';
-        x.fillStyle = '#14141f'; x.fillRect(0, 0, w, h);
-        x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillStyle = '#3a3a55'; x.font = '800 120px system-ui, sans-serif';
-        x.fillText((0, /*()*/__C.nameInitial)(name) || '?', w / 2, h / 2 - 18);
-        x.fillStyle = '#e8e8f0'; x.font = '600 26px system-ui, sans-serif';
-        x.fillText(String(name || '').slice(0, 28), w / 2, h - 46);
-        if (sub) { x.fillStyle = '#9a9ab0'; x.font = '500 18px system-ui, sans-serif'; x.fillText(String(sub).slice(0, 36), w / 2, h - 18); }
-        pipLensFrame(M2);
-      }
-      // The shared app is no video: its frame is asked for one picture of the app's own drawing at PIP_APP_FPS
-      // (runtime 'pipframe'), drawn here whole; an app that draws no canvas floats its name card.
-      function pipLensApp(M2, R) {
-        const now = Date.now(), every = Math.round(1000 / GifOS.timings.PIP_APP_FPS);
-        if (now - M2.appAt >= every) { M2.appAt = now; pipAppAsk(); }
-        const b = pipAppBmp.bmp;
-        const stale = every * 8;   // eight asks unanswered: the app has stopped drawing
-        if (!b || now - pipAppBmp.at > stale) return pipLensCard(M2, R.label, (0, /*()*/__C.uiText)('pipApp', 'App share'));
-        if (M2.appDrawn === b) return;
-        M2.appDrawn = b;
-        const w = Math.max(2, b.width), h = Math.max(2, b.height);
-        if (M2.canvas.width !== w || M2.canvas.height !== h) { M2.canvas.width = w; M2.canvas.height = h; }
-        M2.ctx.filter = 'none';
-        try { M2.ctx.drawImage(b, 0, 0, w, h); } catch (e) { return; }
-        M2.cardSig = '';
-        pipLensFrame(M2);
+      // The view's half of a float's clock (the plane keeps the paint clock): while the lens floats, a document window
+      // plays it, or the tab has just hidden (the grace in which a hide's own float can still open: the element float waits
+      // PIP_AUTO_FALLBACK_MS, then a bounded ready wait), the floating window asks again what it should show (a share, the
+      // Stage) every PIP_REPICK_MS, not only on the heartbeat's re-aim, and a shared app's frame is asked for at PIP_APP_FPS.
+      function pipLensRun(L) {
+        if (L.stop) return;
+        const T = GifOS.timings, grace = 2 * (T.PIP_AUTO_FALLBACK_MS + T.PIP_CARD_READY_MS);
+        L.hidAt = 0;
+        const tick = () => {
+          if (!document.hidden) L.hidAt = 0; else if (!L.hidAt) L.hidAt = Date.now();
+          if (!(pipLensUp(L) || pipLensDoc(L) || (document.hidden && Date.now() - L.hidAt < grace))) { const s = L.stop; L.stop = null; s(); return; }
+          const nowT = Date.now();
+          if (nowT - (L.pickAt || 0) >= T.PIP_REPICK_MS) { L.pickAt = nowT; try { if (docPip) docPipAim(); else if (pipLensUp(L)) pipFloatEl(pipPick()); } catch (e) {} }
+          if (L.R && L.R.app && nowT - (L.appAt || 0) >= Math.round(1000 / T.PIP_APP_FPS)) { L.appAt = nowT; pipAppAsk(); }
+        };
+        L.stop = GifOS.viewKit.clock(Math.round(1000 / T.PIP_APP_FPS), tick);
       }
     }
     // Settings > Floating window shows: the person's list for pipTarget, saved on this device. Each item has a
@@ -13363,6 +13256,8 @@
       if (d.bmp && typeof d.bmp.close === 'function' && d.bmp.width > 0 && d.bmp.height > 0) { pipAppBmp.bmp = d.bmp; pipAppBmp.at = Date.now(); }
       else if (d.none) { pipAppBmp.bmp = null; pipAppBmp.at = 0; }
       if (old && old !== pipAppBmp.bmp) { try { old.close(); } catch (e2) {} }
+      const L = pipFloatEl.lens;
+      if (L && L.R && L.R.app) { try { pipFloatEl(L.R); } catch (e2) {} }   // the lens draws the app's new frame
     });
   
     // THE FLOATING WINDOW'S TARGET (PIPPICK, 2026-11-24): the core picks it from the person's list (pipTarget: app
@@ -13399,7 +13294,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 798, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStadiumTile":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"reassertVisLift":1,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showAvatarTrack":1,"showBlurNoteUnlessDialog":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecReplay":1,"showRelayBusy":1,"showShareLink":1,"showWhoIfOpen":1,"stadiumEl":0,"stagefeedEl":0,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"sdView":0,"stageFrameVal":0,"setStageFrame":1,"normStageFrame":1,"AVATAR_W":0,"AVATAR_H":0,"avatarSharp":0,"blurSenderFrac":1,"blurDraw":1,"startLocalView":1,"refreshOutbound":1,"tileHolds":1,"releaseAudio":1,"compOf":0,"trackAspect":1,"wkHolds":1,"wkBindVideo":1,"openModal":1,"STAGE_FACE_PX":0,"stageViewNow":0,"facePaint":1}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 804, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"reassertVisLift":1,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showBlurNoteUnlessDialog":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecReplay":1,"showRelayBusy":1,"showShareLink":1,"showWhoIfOpen":1,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"tileHolds":1}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

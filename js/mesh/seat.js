@@ -48,11 +48,11 @@
     'fabricUpDecline', 'fabricUpTake', 'fabricDoorDrop', 'fabricDoorHanded', 'fabricDoors', 'fabricDupMint',
     'fabricFreeCells', 'fabricKickClose', 'fabricL23Busy', 'fabricLeft', 'fabricLieFor', 'fabricLinkOpen', 'fabricPcLate', 'fabricOpenPeers',
     'fabricLinkState', 'fabricMyDoors', 'fabricMyKnocks', 'fabricMyNat', 'fabricMyTier', 'fabricNoSock',
-    'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
+    'sub13Na', 'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricE3Dialled',
+    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -134,15 +134,15 @@
   // C++: mesh.cpp:deathWhy
   function deathWhy(why) { return DEATH_WHY.includes(why); }
   // C++: mesh.cpp:MW_TLCLOSED
-  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18, MW_REFUSE = 19, MW_VIEW = 20;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
+  const MW_TLCLOSED = 12, MW_BYE = 13, MW_KICK = 14, MW_RELOAD = 15, MW_SILENT = 16, MW_CELL = 17, MW_NAMED = 18, MW_REFUSE = 19, MW_VIEW = 20, MW_UNREACH = 21;   // MW_NAMED (M.5): live or late as my room fold names it, no first-hand word
   // C++: mesh.cpp:MWHY
-  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named', 'refused', 'view']));
+  const MWHY = Object.freeze(DEATH_WHY.concat(['tlsweep-closed', 'bye', 'kick', 'reload', 'silent', 'cell', 'named', 'refused', 'view', 'unreach']));
   // C++: mesh.cpp:MS_LIVE
   const MS_LIVE = 1, MS_LATE = 2, MS_GONE = 3;
   // C++: mesh.cpp:MSN
   const MSN = Object.freeze(['-', 'live', 'late', 'gone']);
   // C++: mesh.cpp:mwVoidable
-  function mwVoidable(c) { return (c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10) || c === MW_VIEW; }   // the silence words (DEATH_WHY order)
+  function mwVoidable(c) { return (c >= 0 && c < 12 && c !== 8 && c !== 9 && c !== 10) || c === MW_VIEW || c === MW_UNREACH; }   // the silence words (DEATH_WHY order); M.8 unreach is one too
   // C++: mesh_ring.inc:islandStand
   function islandStand(s, law) { return FREE.islandStandM(!!s && (law === E.IS_L164 ? s.l1612Keep() : s.mergeCalc()), law, s ? s.w.lv : WORLD.lv); }
   // C++: mesh_roomterm.inc:roomTerm
@@ -958,8 +958,8 @@
       if (this.farStampNeed(m)) { const mm = msg.clone(m); this.farStamp(mm); this.emit(to, mm); return; }   // FARVIEW
       if (lv.TIERS_ACTIVE) {   // L4.1
         if (m.t === 'FIND' && m.nc !== id) { if (m.nc === this.fcNc && (this.fcTier | this.fcNat | this.fcTh | m.th)) { const mm = msg.clone(m); mm.tier = this.fcTier & 0xff; mm.nat = this.fcNat & 0xff; mm.th = Math.max(this.fcTh, m.th) & 0xff; this.f.fabricSend(id, to, mm); return; } }
-        else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.cnat; mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
-        else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.cnat)) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.cnat; this.f.fabricSend(id, to, mm); return; }
+        else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
+        else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.natWord())) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); this.f.fabricSend(id, to, mm); return; }
       }
       this.f.fabricSend(id, to, m);
     },
@@ -974,7 +974,7 @@
 
   Seat.free = (fns) => { for (const k of Object.keys(fns)) { if (k in FREE) throw new Error('mesh seat: free function ' + k + ' defined twice'); FREE[k] = fns[k]; } };
 
-  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MW_REFUSE, MW_VIEW, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
+  const api = { Seat, FABRIC_CALLS, stubFabric, newWorld, WORLD, FREE, placeBefore, l13Frame, signedBy, deathWhy, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_BYE, MW_KICK, MW_RELOAD, MW_SILENT, MW_CELL, MW_NAMED, MW_REFUSE, MW_VIEW, MW_UNREACH, MS_LIVE, MS_LATE, MS_GONE, islandStand, roomTerm, l13MergingOf, l13MassOf, l25OrdKey, ppSigOf, ppKey, l165Earlier };
   GifOS.meshSeat = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

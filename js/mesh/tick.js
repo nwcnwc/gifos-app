@@ -94,6 +94,7 @@
       const pw = this.w, pOwn = pw.PROOF_OWN; pw.PROOF_OWN = this;   // PROOF_IN("tick"): from here a frame my own code replays (an L4 hold) is no input
       try {
       if (this.dead) return;
+      if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick (the stamp reads it on every frame I author)
       this.earGap();   // L8.48: a tick gap longer than the silence window rebases the clocks before this tick judges anyone
       this.noLinkTick();   // D5.4: a seat that no link carries judges nobody
       this.memberTick();   // LAW M: the member states, from what the last tick heard
@@ -270,7 +271,9 @@
       const TICK = this.TICK, id = this.id;
       this.l4Tick(); if (!this.hasCoord) { this.f.wake(id); return; }   // L4.3
       if (this.u2Hot) { this.u2Hot = false; this.trace('UP2-PARK', id, this.coord, 'why=section1'); } this.u2Id = -1; this.u3Id = -1; this.u2SrcAt = -1; this.u2Row = topo.NO_CK;   // L2: a seat in Section 1 holds no E2 or E3 end (up2Tick runs on deep seats only); a deep row it comes back to is read afresh
-      if (this.anyRookLive(this.backAt >= 0 ? this.backAt : -1)) { this.rookSeenAt = TICK; this.rookEver = true; }   // fragment detector
+      if (this.l13On()) this.sub13Uplink();   // SUB.13.10: a Section-1 TURN seat hangs on its holder too (the holder need not be a rook mate: C=2, a diagonal)
+      if (this.anyRookLive(this.backAt >= 0 ? this.backAt : -1)) { this.rookSeenAt = TICK; this.rookEver = true; }
+      else if (this.f.fabricSeatLinked(id)) this.rookSeenAt = TICK;   // SUB.13.3: a TURN seat hears its rook neighbours through its holder: while its seat link is up it is no split-off fragment   // fragment detector
       if (this.rivalId >= 0) this.loneAsk();
       if (this.movedClaimId >= 0) {
         if (TICK - this.movedClaimAt > 60 || this.state !== 3 || !this.hasCoord) this.movedClaimId = -1;

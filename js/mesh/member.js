@@ -17,7 +17,7 @@
   const seatM = req('./seat.js', 'meshSeat');
   const C_ = req('./consts.js', 'meshConsts');
   const topo = req('./topo.js', 'meshTopo');
-  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MW_REFUSE, MW_VIEW, MS_LIVE, MS_LATE, MS_GONE } = seatM;
+  const { Seat, DEATH_WHY, MWHY, MSN, mwVoidable, MW_TLCLOSED, MW_KICK, MW_BYE, MW_RELOAD, MW_CELL, MW_SILENT, MW_NAMED, MW_REFUSE, MW_VIEW, MW_UNREACH, MS_LIVE, MS_LATE, MS_GONE } = seatM;
   const { unckey: unck, C } = topo;
   const dig = req('./dig.js', 'meshDig');
   const K = C_.consts;
@@ -47,10 +47,10 @@
     },
 
     // C++: mesh_member.inc:Seat::saidFab
-    // M.7 the Fabric's words. w is the member word itself (MW_BYE, MW_REFUSE, MW_VIEW); any other value says nothing.
+    // M.7 the Fabric's words. w is the member word itself (MW_BYE, MW_REFUSE, MW_VIEW, MW_UNREACH: M.8); any other value says nothing.
     saidFab(x, w) {
       if (this.dead) return;
-      if (x < 0 || x === this.id || (w !== MW_BYE && w !== MW_REFUSE && w !== MW_VIEW)) return;
+      if (x < 0 || x === this.id || (w !== MW_BYE && w !== MW_REFUSE && w !== MW_VIEW && w !== MW_UNREACH)) return;
       this.trace('MSAID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s', x, MWHY[w]);
       if (w === MW_BYE) { const o = this.mWhy.get(x); if (o !== undefined && (o === MW_BYE || o === MW_RELOAD)) return; }   // my Seat holds x's own goodbye or reload mark already: its stamp and its floor stand
       this.mWord(x, w, this.TICK);
@@ -60,7 +60,7 @@
     // C++: mesh_member.inc:Seat::unsaidFab
     unsaidFab(x) {
       if (this.dead) return;
-      const w = this.mWhy.get(x); if (w === undefined || (w !== MW_REFUSE && w !== MW_VIEW)) return;   // only the Fabric's own words: never a word of my Seat, never a goodbye
+      const w = this.mWhy.get(x); if (w === undefined || (w !== MW_REFUSE && w !== MW_VIEW && w !== MW_UNREACH)) return;   // only the Fabric's own words: never a word of my Seat, never a goodbye
       if (!this.mAt.has(x)) this.mAt.set(x, 0);
       this.trace('MUNSAID', this.id, this.hasCoord ? this.coord : null, 'x=%d word=%s at=%lld', x, MWHY[w], this.mAt.get(x));
       this.mWhy.delete(x); this.mSince.delete(x); this.mAt.delete(x); this.mWordA.delete(x);

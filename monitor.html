@@ -296,6 +296,7 @@
   <div class="top"><h1>Monitor</h1><span id="sum" class="quiet" aria-live="polite"></span><a href="./" id="home-link">Home Screen</a></div>
   <button type="button" id="notify-on" hidden>Show alerts as notifications</button>
   <ul id="alerts" aria-live="assertive"></ul>
+  <div id="wall-lock" class="quiet"><label>Lock after <select id="wall-lock-min" aria-label="Lock after"></select></label> <button type="button" id="wall-lock-now">Lock now</button></div>
   <div id="pwasks"></div>
   <div id="wall"></div>
   <form id="add-form"><input id="add-link" type="text" placeholder="Paste a room link to add it" aria-label="Room link"><button type="submit" class="go">Add room</button></form>
@@ -316,6 +317,9 @@
 <script src="js/meet-bell.js"></script>
 <script src="js/ring-standby.js"></script>
 <script src="js/core/view/bell.js"></script>
+<script src="js/gifos-lock.js"></script>
+<script src="js/gifos-care.js"></script>
+<script src="js/core/view/care.js"></script>
 <script src="js/monitor.js"></script>
 <!-- A newer GifOS release: the same bar as every page, the clean resting address, tabs that follow (js/gifos-update.js). -->
 <script src="js/gifos-update.js"></script>

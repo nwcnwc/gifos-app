@@ -380,6 +380,17 @@
     // and its canvas is exactly the grid, with no row-step padding.
     const viewOn = opts.view === true;
     let viewCols = 0;
+    // A local view's geometry as it is painted (opts.onGeom): called after a paint that changed the grid, the canvas size or
+    // the faces in the cells, so a screen that draws over the picture (the names over each face) follows it at once.
+    let geomKey = '';
+    function geomNote() {
+      if (!opts.onGeom) return;
+      let ids = null; try { ids = pk.cellIds(); } catch (e) {}
+      const k = G + ',' + R + ',' + (canvas ? canvas.width + 'x' + canvas.height : '') + ',' + String(ids);
+      if (k === geomKey) return;
+      geomKey = k;
+      try { opts.onGeom(); } catch (e) {}
+    }
     // SECONDARY-TILE defaults: right for the stadium's tapestry of onlookers,
     // wrong for a feed the room is looking AT. The Stage strip passes its own
     // (run.html, "THE STAGE IS NOT A SECONDARY TILE"); everything else inherits.
@@ -800,6 +811,7 @@
       lastSig = sig === null ? '' : sig; lastRealPaint = now;
       surf.resize(W, H);
       surf.fill('#101418', 0, 0, W, H);
+      geomNote();
       if (dense) {
         for (let i = 0; i < geo.length; i++) {
           const g = geo[i], t = g.t, p = dl.at[i];
