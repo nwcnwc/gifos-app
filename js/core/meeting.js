@@ -21974,6 +21974,7 @@
       for (const [o, h] of [...pipeStg]) if (now.indexOf(h) < 0) pipeStg.delete(o);
       for (const h of now) for (const ak of mosAnn.keys()) if (ak.indexOf(h + '|stg:') === 0) pipeStg.set(ak.slice(h.length + 5).split('^')[0], h);   // this stager is on that pipe's side
       if (sig === pipeSig) return;
+      if (typeof DEBUG_ON !== 'undefined' && DEBUG_ON && typeof clog === 'function') clog('pipes ' + sig.split('|').map((x) => x.split(',').map((y) => String(y).slice(0, 6)).join(',')).join('|'));   // union|video|play|send
       pipeSig = sig; (0, /*()*/__M.schedReconcile)();
     }
     function sgaTargets() {

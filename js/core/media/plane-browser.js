@@ -6686,7 +6686,10 @@
         // friend carries (relayVia). The tile's element can hold a painted
         // picture instead (camera off), which has no sound.
         const voice = p.relayed ? ((__C.relayVia.get(pid) || {}).stream || null) : (p.stream || null);
-        busVolume(p.video, (bus && !sealed && !(0, /*()*/__C.isHeld)(pid) && !(typeof __C.botHidden === 'function' && (0, /*()*/__C.botHidden)(pid))) ? faders[bus] : 0, voice);
+        const heard = !!(bus && !sealed && !(0, /*()*/__C.isHeld)(pid) && !(typeof __C.botHidden === 'function' && (0, /*()*/__C.botHidden)(pid)));
+        // DEBUG: a person's own voice opens or closes here (the seat-link hand-over traces read it against the mix's claim)
+        if (__C.DEBUG_ON && p.__busHeard !== heard) { p.__busHeard = heard; try { (0, /*()*/__C.clog)('bus ' + String(pid).slice(0, 6) + (heard ? ' on' : ' off') + ' mate=' + (mates.has(pid) ? 1 : 0) + ' voice=' + (voice ? String(voice.id).slice(0, 8) : '-')); } catch (e) {} }
+        busVolume(p.video, heard ? faders[bus] : 0, voice);
       }
       // feed tiles (the nested mosaics): stage strip is Stage; stadium tiles
       // are The stadium.
