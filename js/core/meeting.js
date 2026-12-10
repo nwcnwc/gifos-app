@@ -10329,17 +10329,19 @@
         } catch (e) {}
       }
     }
-    // A main sender on its own m-line. addTrack may reuse a transceiver the
-    // mate's offer created (their camera's m-line); a WK_H264_BLIND seat must
-    // not share one, or its no-H264 rule would flip the mate's camera to VP8.
-    // Idempotent per track, as addTrack is (a second addTrack of the same
-    // track throws; a second addTransceiver would carry it twice).
+    // A MAIN SENDER ALWAYS RIDES AN M-LINE OF ITS OWN (ROWPARK 12-09). addTrack reuses a transceiver the far side's offer
+    // made and never sent on, and that is often the far side's COPY line (an x1/x2, sdrow or sdm job). A job that ends
+    // stops its line (stopAuxTx) and asks me to offer (kickJob); Chromium answers an offer for a line it is stopping
+    // 'inactive' and keeps it alive while only I offer, so a voice seated on it never sends: hearall seed 36, b1 deaf to
+    // its new row-mate b2 for good (b2's stranded-tx heal re-offered every 5 s, answered 'inactive' each time; mainGone
+    // sees only 'stopped'). A line I open is the far side's to answer, never to stop. A WK_H264_BLIND seat needed its own
+    // line anyway (its no-H264 rule would flip the mate's camera to VP8 on a shared one). Idempotent per track on a LIVE
+    // line (a second addTransceiver of the same track would carry it twice); a stopped line (mainGone) still holds my
+    // track, so a re-add skips it and opens a new line (with addTrack, a re-add right after a stop never seated: ROWPARK pre3).
     function addMainTrack(pc, track, stream) {
-      if (WK_H264_BLIND && pc.addTransceiver) {
-        try { for (const tr of pc.getTransceivers()) if (tr.sender && tr.sender.track === track) return tr.sender; } catch (e) {}
-        return pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] }).sender;
-      }
-      return pc.addTrack(track, stream);
+      if (!pc.addTransceiver) return pc.addTrack(track, stream);
+      try { for (const tr of pc.getTransceivers()) if (tr.sender && tr.sender.track === track && !tr.stopped && tr.direction !== 'stopped' && tr.currentDirection !== 'stopped') return tr.sender; } catch (e) {}
+      return pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] }).sender;
     }
     // The remote offer this seat is about to answer, with H264 removed from
     // every video m-line it sends on (a transceiver whose direction sends),
