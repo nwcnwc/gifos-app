@@ -1526,9 +1526,9 @@
       const sl = 's' + (io.sub ? io.sub() : 0);
       for (const x of A) if (x !== me) tvSend(x, { k: 'tv', q: 'o', l: sl, m: me, b: 3 });
     }
-    function probeRound(L, now) {
+    function probeRound(L, now, A0, Z0) {   // A0/Z0: the seats to pair (a seat link: its own two ends only)
       if ((L.direct && L.sbUp && L.sbDirect) || L.go != null) { L.pr = null; return; }   // two direct paths: nothing left to find (SUB.10: nor while the subroom walks)
-      const A = s1List(), Z = L.farS1 || []; if (!A.length || !Z.length) return;
+      const A = A0 || s1List(), Z = Z0 || L.farS1 || []; if (!A.length || !Z.length) return;
       const sees = A.join() + '|' + Z.join();
       let P = L.pr; if (!P || P.sees !== sees) { const old = P; P = L.pr = T.probeNew(); P.sees = sees; P.nextAt = now; P.seat = old ? old.seat : 0; P.ok = old ? old.ok : new Set(); P.held = new Map(); P.first = old ? old.first : (L.prFirst || null); L.prFirst = null; }
       if (P.q) { if (now - P.sentAt < ASK_MS + 2 * RESEND_MS) return; P.q = null; P.fails++; }   // no word back: a miss
@@ -2083,6 +2083,10 @@
           if (L.opener) probeRound(L, now);
           walkRound(L, now);   // SUB.10 (inert unless my end is the younger door's and both paths are direct)
         }
+        // SUB.13.5 A SEAT LINK HEALS AWAY IN PLACE (TURN.7.2): its opener looks at its own pair in place on the probe's pace; direct both ways, the
+        // link ends and its pc is the room's ordinary connection (a plain seat: no credential, no re-ask)
+        if (L.state === 'up' && !L.sb && L.in != null && !L.direct && L.opener) probeRound(L, now, [io.me()], [L.far]);
+        if (L.state === 'up' && !L.sb && L.in != null && L.direct) { log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
         if (L.state === 'up' && !L.sb && L.in == null) warmStandby(L, now);   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
         if (L.look && L.state === 'up' && L.mineRelay !== null && now - L.nSentAt > RETRY_MS) { L.nSentAt = now; tvSend(L.far, { k: 'tv', q: 'n', l: L.l, b: L.mineRelay ? 0 : 1 }); }   // TURN.7.2: my half of the path, said again now and then (a lost word would leave the two ends apart)
         if (L.state === 'up' || L.state === 'dial') io.keep(L.far);
