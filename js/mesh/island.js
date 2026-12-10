@@ -234,6 +234,10 @@
       this.trace('SUB.10.8-GONE', this.id, this.coord, 'sr=%d', this.sr);
       this.subLeave(0, 'sub-gone');
     },
+    // C++: mesh_island.inc:Seat::cutAge
+    // TURN.5.3.7 The clock of a cut is mine, from my seat: a report handed to me as I sat is no report I missed. Every read of the root
+    // report's age counts from the later of its arrival and my seat.
+    cutAge(rx) { return this.LT() - Math.max(rx, this.cutSatAt); },
     // C++: mesh_island.inc:Seat::cutOff
     // TURN.5.3 A CUT IS NOT A CRASH: THE HALF WITHOUT THE ROOT ENTERS AGAIN. A seat of door 0 that the room reaches no more (no report
     // from the root for DIG_TTL) dials the seat it hangs from through the door. Answered and no path: the room lives across a cut and
@@ -246,11 +250,11 @@
         if (it !== undefined && it.at >= 0 && it.by >= 0) { if (it.by === this.id) return false; h = it.by; rx = it.rx; }
         else if (this.cutBy >= 0 && this.cutBy !== this.id && this.occGet(0) < 0 && this.LT() - this.cutRx <= K.DIG_TTL) { h = this.cutBy; rx = this.cutRx; }   // TURN.5.3.1: ...or my own death verdict took it sooner (silence is a crash or a cut: the same dial tells them apart, on the same clock)
         else return false;
-        if (this.LT() - rx <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;
+        if (this.cutAge(rx) <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;   // TURN.5.3.7: aged on my own clock from my seat
         if (this.f.fabricCutProbe(this.id, h) !== 2) return false;
-        this.trace('TURN.5.3-CUT', this.id, this.coord, 'root=%d age=%lld', h, this.LT() - rx); return true;
+        this.trace('TURN.5.3-CUT', this.id, this.coord, 'root=%d age=%lld', h, this.cutAge(rx)); return true;
       }
-      if (this.rootDig.at < 0 || this.LT() - this.rootDig.rx <= K.DIG_TTL) return false;
+      if (this.rootDig.at < 0 || this.cutAge(this.rootDig.rx) <= K.DIG_TTL) return false;
       if (this.greetersAt < 0 || this.TICK - this.greetersAt > K.DIG_TTL) { if (this.TICK - this.l13KnockAt >= K.DIG_TTL) { this.l13KnockAt = this.TICK | 0; this.emitRelay(this.genKey, false); } return false; }   // one knock while its list is good
       let across = 0; for (const g of this.lastGreeters) { if (g < 0 || g === this.id) continue; const v = this.f.fabricCutProbe(this.id, g); if (v === 1) return false; if (v === 2) across++; }
       if (!across) return false;
@@ -264,7 +268,7 @@
       const c = unckey(ck);
       if (this.coord.pc === 0) {
         if (ckey(this.coord) === 0 || c.pc !== 0) return false;
-        const it = this.s1tab.get(0); if (it !== undefined && it.at >= 0 && this.LT() - it.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) return false;
+        const it = this.s1tab.get(0); if (it !== undefined && it.at >= 0 && this.cutAge(it.rx) <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) return false;
         this.trace('TURN.5.3-FOLLOW', this.id, this.coord, 'from=%d', x); return true;
       }
       const o = this.ownerCoord(); const mine = (o && ckey(o) === ck) || (this.coord.i !== 0 && c.pc === this.coord.pc && c.r === this.coord.r && c.i === 0) || (this.u2Hot && (x === this.u2Id || x === this.u3Id)) || (this.coord.i === 0 && this.e1Dn && c.pc === this.coord.pc && c.r === this.coord.r && c.i !== 0);   // TURN.5.3.2: while my row's way up is E2 the room reaches the row's source through the backup owner, and me, its head, through the source (L2.4.1)
