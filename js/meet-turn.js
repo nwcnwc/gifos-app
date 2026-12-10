@@ -364,6 +364,7 @@
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
     if (f.q === 'o') return (f.b === 4 && f.m === undefined) || (typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3));   // b 4: the probe's pair found no path, stand on TURN.9's seat again (refute)
     if (f.q === 'c') return f.b === undefined || f.b === 1;   // TURN.5.3: a cut probe's question, and its answer (b 1)
+    if (f.q === 'e') return f.b === undefined || f.b === 1;   // SUB.13: my end walked in on this link, it is my seat link now (b 1: the holder heard it)
     return false;
   }
 
@@ -692,6 +693,7 @@
     const WEB_WAIT_MS = K.TURN_WEB_WAIT * tick;                // TURN.18: a client's connection that found no relay path this long takes the web path
     const MOVE_MS = (K.TURN_DIAL + K.LINK_DIAL_ICE) * tick;     // one move of a link's pc onto new settings: its offer and answer over the pair's channel, then the path check through the server
     const FACT_EVERY_MS = K.TURN_DIAL * tick * 2;              // a link end restates its fact
+    const NEW_WAIT_MS = K.L10_NEW_WAIT * tick;                 // SUB.13.1: the walk in's quiet wait (SUB.10.4's)
     const FACT_STALE_MS = FACT_EVERY_MS * 4;
     const links = new Map();   // far address (its peer id; a pipe I opened: the far end's device tag until it answers) → link
     // THE SUBROOM ASK. One machine, stepped once a tick while io.asker() names a reason to ask. Its outcome for the page:
@@ -732,7 +734,8 @@
       return L;
     }
     let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walk's FIRST 'x' b 3 never leaves, as when its relay socket moves door (walkSay says it again)
-    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);   // SUB.10.4: the link ends, the working pc is the mesh's
+    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);
+    const SEAT_LOST = new Set(['lost', 'gone', 'dialfail', 'wake-lost', 'far-closed', 'far-dialfail', 'expired']);   // SUB.13.7: the ends of a seat link that ask again   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
       // SUB.8.1: a direct standby that found no path within its direct verdict (my own verdict, or the far end's: b 2) was no
@@ -751,7 +754,10 @@
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
-      if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
+      if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;
+      // SUB.13.7 A SEAT LINK THAT IS LOST: its TURN seat (me) asks again at once under its number (one ask, a re-pipe; refused: TURN.10's
+      // ladder), naming its holder's device (the Worker grants at the door I sit in: the holder while the relay lists it there, else the usual pick)
+      if (L.in === io.me() && !L.sb && SEAT_LOST.has(why)) { sub.repipe = true; sub.seatIn = { r: pipeNo(L.l), to: L.farDev || null }; sub.retryAt = 0; sub.pipeRetryAt = 0; }   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
       // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
       // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
       // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
@@ -776,7 +782,7 @@
     }
     // My vouch names the subroom my relay socket sits in: a pipe I opened for a NEW subroom waits until my door is that
     // subroom; a re-pipe I opened (my own subroom's, or one cut off from mine) and a standby I opened name my door as it is.
-    const mySubFor = (L) => (L.opener ? (L.own != null ? L.own : Number(L.l.slice(1))) : (io.sub ? io.sub() : 0));
+    const mySubFor = (L) => (L.in != null ? (io.sub ? io.sub() : 0) : L.opener ? (L.own != null ? L.own : Number(L.l.slice(1))) : (io.sub ? io.sub() : 0));   // SUB.13: a seat link's two ends sit in one door: both vouches name it (the Worker's walked-in record)
     function askMine(L) { if (!L.farDev || L.direct) return; if (io.sub && io.sub() !== mySubFor(L)) return; L.vAskAt = io.now(); io.askVouch(L.farDev, L.l); }
     // TURN.10.2 THE LADDER RULE for credentials: the wait belongs to the SUBJECT (my end's credential for l<r> / s<r>, per pool),
     // never to the link or client that asked. A link made again (a standby warmed anew toward another seat, a pipe re-dialled,
@@ -1046,6 +1052,7 @@
         if (L.mine) haveBoth(L);
         return;
       }
+      if (f.q === 'e') { if (f.b === 1) { if (L.in === io.me()) L.inHeard = true; return; } if (L.sb || L.in === io.me()) return; if (L.in !== L.far) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' walked in, my link to it is its seat link'); io.changed(L.far); } tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 1 }); return; }   // SUB.13.2: the far end walked into my door on this link: I am its holder
       if (f.q === 'r') { L.readyFar = true; maybeDial(L); return; }
       if (f.q === 'd') { if (!L.sb) return; if (L.opener) { if (L.direct && !L.dEcho) { L.dEcho = true; maybeDial(L); } } else { setDirect(L); tvSend(L.far, { k: 'tv', q: 'd', l: L.l }); } return; }   // the target echoes: the opener dials only then
       if (f.q === 'w' && L.web && L.state === 'up' && !L.opener && f.m && f.m !== L.webHost) { L.webTo = f.m; webFollow(L); return; }   // TURN.22.2: the opener moves the link to another server
@@ -1519,9 +1526,9 @@
       const sl = 's' + (io.sub ? io.sub() : 0);
       for (const x of A) if (x !== me) tvSend(x, { k: 'tv', q: 'o', l: sl, m: me, b: 3 });
     }
-    function probeRound(L, now) {
+    function probeRound(L, now, A0, Z0) {   // A0/Z0: the seats to pair (a seat link: its own two ends only)
       if ((L.direct && L.sbUp && L.sbDirect) || L.go != null) { L.pr = null; return; }   // two direct paths: nothing left to find (SUB.10: nor while the subroom walks)
-      const A = s1List(), Z = L.farS1 || []; if (!A.length || !Z.length) return;
+      const A = A0 || s1List(), Z = Z0 || L.farS1 || []; if (!A.length || !Z.length) return;
       const sees = A.join() + '|' + Z.join();
       let P = L.pr; if (!P || P.sees !== sees) { const old = P; P = L.pr = T.probeNew(); P.sees = sees; P.nextAt = now; P.seat = old ? old.seat : 0; P.ok = old ? old.ok : new Set(); P.held = new Map(); P.first = old ? old.first : (L.prFirst || null); L.prFirst = null; }
       if (P.q) { if (now - P.sentAt < ASK_MS + 2 * RESEND_MS) return; P.q = null; P.fails++; }   // no word back: a miss
@@ -1610,10 +1617,30 @@
     // subroom can end one: io.standbySeat() names none, no probe named one) and the far side names one Section-1 seat, its end. A 1-on-1 torn
     // by a network change is two such subrooms: the pipe is every path the link can hold, so its own direct path starts the looking.
     function noStandby(L) { return !(L.sbWant && L.sbWant !== io.me()) && !(io.standbySeat && io.standbySeat()) && (L.farS1 || []).length === 1; }
+    // SUB.13.1 (the sim's sub13May, from what my page holds): the pipe is up for L10_NEW_WAIT, my seat is in my door r's Section 1 and
+    // alone there (my seat's view holds nobody else, my side names no other Section-1 seat, my room fold counts one), r is a leaf
+    // (io.subLeaf: my fold lists no far door beyond the pipe's), I hold no other link of r, and nobody knocked at my door lately.
+    function sub13May(L, now) {
+      if (L.sb || L.state !== 'up' || L.in != null || !(L.upAt > 0) || now - L.upAt < NEW_WAIT_MS) return false;
+      const s = io.seat(); if (!s || !s.greeter || (s.view || []).some((x) => x !== io.me())) return false;
+      if (s1List().some((x) => x !== io.me())) return false;
+      if (io.subLeaf && io.subLeaf(L.far) !== true) return false;
+      if (!io.roomCount || io.roomCount() !== 1) return false;   // my room fold counts me alone (a page that cannot say does not walk)
+      if (io.knockedAt && now - io.knockedAt() < NEW_WAIT_MS) return false;
+      for (const X of links.values()) if (X !== L && X.state !== 'closed' && pipeNo(X.l) === pipeNo(L.l)) return false;
+      return true;
+    }
     function walkRound(L, now) {
       if (!io.sub || io.sub() !== pipeNo(L.l) || pipeNo(L.l) <= 0) { if (L.go != null || L.wk) walkOff(L, 'not my door'); return; }   // the walking side is the younger door, the pipe's own number
-      if (L.go != null) { if (!L.direct) walkOff(L, 'pipe off its direct path'); return; }   // said: the word stands while the pipe is up on its direct path (the standby's seat walks before my end does)
+      if (L.go != null) { if (L.ing) { if (!sub13May(L, now)) { L.ing = false; walkOff(L, 'no longer a door of one'); } return; } if (!L.direct) walkOff(L, 'pipe off its direct path'); return; }   // said: the word stands while the pipe is up on its direct path (the standby's seat walks before my end does)
       const none = !L.sbUp && noStandby(L);
+      // SUB.13.1 A SUBROOM NEEDS TWO: my door r holds my seat alone (my view names nobody else and my side names no other Section-1
+      // seat), it is a leaf (my room's fold lists no other far door), the pipe is up (any transport) and nobody has come to my door
+      // for L10_NEW_WAIT: my seat walks through the pipe into its far door and the pipe stays, as my SEAT LINK (walkMay).
+      if (!L.direct && !L.sbUp && sub13May(L, now)) {
+        if (!L.ing) { L.ing = true; L.go = Number(L.farR); L.wk = null; log('sub-walk go ' + L.l + ' to=' + L.go + ' far=' + short(L.far) + ' (in: a seat link)'); io.changed(L.far); }
+        return;
+      }
       if (!(L.direct && (L.sbUp ? L.sbDirect : none))) { if (L.wk) walkOff(L, 'not every path direct'); walkWait(L, 'paths pipe=' + (L.direct ? 'direct' : 'turn') + ' standby=' + (L.sbUp ? (L.sbDirect ? 'direct' : 'turn') : none ? 'none' : 'down')); return; }
       { const lf = io.subLeaf ? io.subLeaf(L.far) : 'no fold'; if (lf !== true) { if (L.wk) walkOff(L, 'no leaf'); walkWait(L, 'no leaf ' + lf); return; } }
       if (now - walkedAt < WALK_AGAIN_MS) { walkWait(L, 'walked lately'); return; }   // SUB.10.2: a walk that failed does not start again inside the longest wait
@@ -1637,7 +1664,7 @@
       return true;
     }
     // The door my subroom walks to, as my end of its pipe says it (-1: none).
-    function walkGo() { for (const L of links.values()) if (!L.sb && L.state === 'up' && L.direct && L.go != null && io.sub && io.sub() === pipeNo(L.l)) return L.go; return -1; }
+    function walkGo() { for (const L of links.values()) if (!L.sb && L.state === 'up' && (L.direct || L.ing) && L.go != null && io.sub && io.sub() === pipeNo(L.l)) return L.go; return -1; }
     // May my seat walk now (its room fold counts n seats and says door p)? An end of the pipe stays until it is alone, an end of
     // its standby while a seat that ends no path is still counted (1 more); every other seat goes at once.
     function walkMay(n, p) {
@@ -1651,7 +1678,13 @@
       // end closed ("my live end left") and the far side closed the pipe under the end still waiting to walk; and a pipe
       // kept by its end lived on inside the merged room, warming standbys there and failing with the next firewall.
       walkWord = { at: io.now(), n: 0, to: [] };
-      for (const L of Array.from(links.values())) if (L.state !== 'closed' && io.sub() === pipeNo(L.l)) { walkWord.to.push([L.far, L.l]); close(L, 'walked'); }
+      for (const L of Array.from(links.values())) {
+        if (L.state === 'closed' || io.sub() !== pipeNo(L.l)) continue;
+        // SUB.13.2 THE WALK IN KEEPS THE LINK: the pipe I walk through is my seat link from here (same pc, same credential l<r>, same
+        // servers); its far end is my holder, told on the link itself ('e', said again until it echoes)
+        if (L.ing && !L.sb && L.go === p) { L.ing = false; L.go = null; L.wk = null; L.in = io.me(); L.inHeard = false; L.inSaidAt = io.now(); log('sub-walk in ' + L.l + ' to=' + p + ': my seat link, held by ' + short(L.far)); tvSend(L.far, { k: 'tv', q: 'e', l: L.l }); io.changed(L.far); continue; }
+        walkWord.to.push([L.far, L.l]); close(L, 'walked');
+      }
       return true;
     }
     // A live end whose pipe is lost, or (SUB.8, 'healed') whose standby is on a better path: its standby seat takes the
@@ -1829,6 +1862,7 @@
       const b = { room: String(io.sid()), doors };
       if (token) b.token = token;
       if (sub.asker === 'repipe') b.rp = 1;   // SUB.3: a re-pipe ask, from either side of the lost pipe
+      if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.to) b.to = sub.seatIn.to;   // SUB.13.7: my lost seat link, asked again at its holder
       const t = budgetTicket(io.subs()); if (t) b.ticket = t;   // a plan's meeting ticket raises the meeting's budget to its allowance
       Promise.resolve(io.askSub ? io.askSub(b) : null).then((a) => {
         if (g !== sub.gen) return;
@@ -1898,6 +1932,8 @@
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
       credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
+      if (relink && sub.seatIn && pipeNo(a.link) === sub.seatIn.r && a.far.r === (io.sub ? io.sub() : 0)) { L.in = io.me(); L.inHeard = false; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
+      sub.seatIn = null;
       sendAsk(L); askMine(L);
     }
     function subStep(now) {
@@ -1976,13 +2012,21 @@
         // ...but only a far end that came INTO my door after this link was born: a cut leaves the far end in my view for a while (its cell
         // drains on the mesh's own clock), and the pipe it asks from its new subroom meanwhile is the only sound we have (closed at
         // once, a torn 1-on-1 heard nothing for the whole cut).
-        if (s0 && L.far && (inViewSince.get(L.far) || 0) > L.bornAt) { close(L, 'samedoor', true); continue; }
+        // SUB.13.2: a pipe up on its TURN path (no standby, not direct) whose far end came into my door walked IN on it: it is that seat's
+        // seat link and I am its holder (its 'e' says the same; whichever arrives first). Only a direct path's walk retires the link (SUB.10.4).
+        if (s0 && L.far && L.in == null && (inViewSince.get(L.far) || 0) > L.bornAt) {
+          if (L.state === 'up' && !L.sb && !L.direct && L.farPid && pipeNo(L.l) > 0 && pipeNo(L.l) !== (io.sub ? io.sub() : 0)) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' came into my door on it, my link to it is its seat link'); io.changed(L.far); }
+          else { close(L, 'samedoor', true); continue; }
+        }
+        // SUB.10.9 ONE DOOR NEEDS NO PIPE: a pipe on its direct path whose far end is a seat of my own door (my seat's view holds it)
+        // joins nothing: it ends, its pc stays (the room's ordinary link: KEEP_PC), nothing is asked or dialled
+        if (s0 && L.far && L.in == null && !L.sb && L.direct && L.state === 'up' && (s0.view || []).indexOf(L.far) >= 0) { log('turn-link one door ' + L.l + ' with ' + short(L.far) + ': no pipe (SUB.10.9)'); close(L, 'samedoor', true); continue; }
         // TURN.8 WHEN AN END IS LOST (js/mesh/turn.js endHolds, pipeLost). No page knows a death. Three things end a path
         // and nothing else does: (a) an end that is there and may hold the end no more gives the pipe up (me: my seat left
         // Section 1; the far end: its word, 'x' or its standby seat's 't'); (b) the other end's connection to it is no
         // longer up (its own goodbye closes it at once); (c) the spare path's seat on its side no longer holds it in its
         // own view (the standby's own read, below). Never a verdict this page keeps about a far seat for its own screen.
-        const mine = T.endHolds({ s1, there: true, seated: !!s0 }, !!L.opener && !L.sb && now - L.askAt <= RETRY_MS);   // the opener of a room still opening is on its way to that room's first seat, wherever it sat before (a head that leaves the first door for the room it was granted); the service holds a room open that long
+        const mine = L.in === io.me() ? true : T.endHolds({ s1, there: true, seated: !!s0 }, !!L.opener && !L.sb && now - L.askAt <= RETRY_MS);   // SUB.13.3: the TURN seat sits wherever the room's laws put it (or is on its way to its cell); its holder holds as a pipe's end   // the opener of a room still opening is on its way to that room's first seat, wherever it sat before (a head that leaves the first door for the room it was granted); the service holds a room open that long
         const farLeft = !!L.farPid && io.left(L.far) > L.bornAt, up = L.state === 'up';
         if (T.pipeLost({ standby: L.sb, up }, { there: (k) => k === 0, holds: (k) => (k === 0 ? mine : !farLeft), pc: () => !farLeft && io.pcUp(L.far), seen: () => true })) {
           if (!mine) { giveUp(L); continue; }
@@ -2030,12 +2074,20 @@
           if (L.state === 'closed') continue;   // (refute stood the standby elsewhere: this end closed)
         }
         if (L.mine && !L.peer && !L.direct && L.farDev && now - (L.vSentAt || 0) > RESEND_MS) { L.vSentAt = now; tvSend(L.far, { k: 'tv', q: 'v', l: L.l, e: L.mine.e.toString(36), n: L.mine.n, m: L.mine.m }); }   // the far end may have missed it (a takeover renames the link)
-        if (L.state === 'up' && !L.sb) {   // SUB.8.1: each pipe end names its side's Section-1 seats once a change; the opener end runs the rounds
+        // SUB.13 a seat link's vouches name the door BOTH its ends sit in (the Worker's walked-in record): when that door is known or moves
+        // (the walk lands, the holder hears it), the link's vouches are made again there (the next credential ask presents them)
+        if (L.in != null) { const dr = io.sub ? io.sub() : 0; if (L.inDoor !== dr) { L.inDoor = dr; L.farR = dr; L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-seat ' + L.l + ' vouches at door ' + dr); } }
+        if (L.in === io.me() && L.state === 'up' && !L.inHeard && now - (L.inSaidAt || 0) > RESEND_MS) { L.inSaidAt = now; tvSend(L.far, { k: 'tv', q: 'e', l: L.l }); }   // SUB.13: said again until the holder echoes
+        if (L.state === 'up' && !L.sb && L.in == null) {   // SUB.8.1: each pipe end names its side's Section-1 seats once a change; the opener end runs the rounds
           const mine = s1List().slice(0, 25).join(','); if (mine && mine !== L.s1Sent && PROBE_RE.test(mine)) { L.s1Sent = mine; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: mine }); }
           if (L.opener) probeRound(L, now);
           walkRound(L, now);   // SUB.10 (inert unless my end is the younger door's and both paths are direct)
         }
-        if (L.state === 'up' && !L.sb) warmStandby(L, now);   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave)
+        // SUB.13.5 A SEAT LINK HEALS AWAY IN PLACE (TURN.7.2): its opener looks at its own pair in place on the probe's pace; direct both ways, the
+        // link ends and its pc is the room's ordinary connection (a plain seat: no credential, no re-ask)
+        if (L.state === 'up' && !L.sb && L.in != null && !L.direct && L.opener) probeRound(L, now, [io.me()], [L.far]);
+        if (L.state === 'up' && !L.sb && L.in != null && L.direct) { log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
+        if (L.state === 'up' && !L.sb && L.in == null) warmStandby(L, now);   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
         if (L.look && L.state === 'up' && L.mineRelay !== null && now - L.nSentAt > RETRY_MS) { L.nSentAt = now; tvSend(L.far, { k: 'tv', q: 'n', l: L.l, b: L.mineRelay ? 0 : 1 }); }   // TURN.7.2: my half of the path, said again now and then (a lost word would leave the two ends apart)
         if (L.state === 'up' || L.state === 'dial') io.keep(L.far);
         pump(L);
@@ -2158,7 +2210,12 @@
       go() { return walkGo(); },
       walk(n, p) { return walkMay(n, p); },
       walked() { return io.now() - walkedAt <= WALKED_MS; },
-      knocked(pid) { const L = links.get(pid); if (L && L.state !== 'closed') close(L, 'samedoor', true); },   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
+      knocked(pid) {   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
+        const L = links.get(pid); if (!L || L.state === 'closed' || L.in != null) return;
+        // SUB.13.2: a pipe up on its TURN path whose far end knocks my door walks IN on it (its 'e' may still be on the way): I hold its seat link
+        if (L.state === 'up' && !L.sb && !L.direct && L.farPid && pipeNo(L.l) > 0 && pipeNo(L.l) !== (io.sub ? io.sub() : 0)) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' knocked my door on it, my link to it is its seat link'); io.changed(L.far); return; }
+        close(L, 'samedoor', true);
+      },
       dropWalkXForTest(on) { dropWalkX = !!on; return dropWalkX; },   // DEBUG only (meeting.js gates it)
       // TURN.5.3: the probe of a cut (0 no answer yet or none, 1 a path, 2 answered and no path)
       cut(pid) { return cutProbe(pid, io.now()); },
@@ -2168,7 +2225,12 @@
       // the wait (the refusal is the answer, once). Not refused: the ask is open or goes out now
       held(was) { if (sub.ans) { sub.ans = false; if (was) return true; } if (sub.looking) return true;   /* SUB.2.5.1: my look is out: still held */ const o = sub.out; return !!(o && o.refused && io.now() < o.retryAt); },
       // The pipes this page holds an end of, for the media plane: the far end's peer id and subroom, the pipe, who opened it.
-      pipeEnds() { const out = []; for (const L of links.values()) if (L.farPid) out.push({ peer: L.far, sub: L.farR, pipe: L.l, opener: !!L.opener, video: !!L.video, up: L.state === 'up', standby: !!L.sb, direct: !!L.direct }); return out; },
+      pipeEnds() { const out = []; for (const L of links.values()) if (L.farPid) out.push({ peer: L.far, sub: L.farR, pipe: L.l, opener: !!L.opener, video: !!L.video, up: L.state === 'up', standby: !!L.sb, direct: !!L.direct, in: L.in != null, seat: L.in === io.me() }); return out; },
+      // SUB.13 the seat link: a link whose one end walked into the other's door (either end); my holder (I am the TURN seat; up on TURN
+      // and my own pc to it reads up: the sim's fabricSeatHolder); the TURN seats I hold (fabricSeatPeers)
+      seatLink(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed'; },
+      seatHolder() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && !L.direct && io.pcUp(L.far)) return L.far; return null; },
+      seatPeers() { const out = []; for (const L of links.values()) if (L.in != null && L.in === L.far && !L.sb && L.state === 'up' && !L.direct) out.push(L.far); return out; },
       standby(pid) { const L = links.get(pid); return !!L && L.sb; },   // a warm standby: keep-alives only, nothing rides it
       videoBlocked(pid) { const L = links.get(pid); return !!L && (L.sb || !L.video || L.busy); },
       // TURN.13: the step my video takes on this link ({ maxBitrate, scale, fps }), null when nothing limits it.

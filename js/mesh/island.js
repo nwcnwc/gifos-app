@@ -53,25 +53,27 @@
         if (this.TICK - this.ehAskAt >= K.ISLAND_WAIT_BLOCKED) { this.ehAskAt = this.TICK | 0; for (const g of this.ehFrom) { const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); } }
         return false; }
       if (o54 && this.dvHeld && this.greetersAt >= 0 && this.TICK - this.greetersAt < K.ISLAND_WAIT_BLOCKED) return false;   // L8.54.14: held at the door, this round's asks get one answered dial's verdict before a standing verdict ends the round
-      if (o54 && !this.islandLast && !this.l16Saw && (this.greetersAt >= 0)) { this.trace('L8.54-OTHER', this.id, null, 'asked=%zu', this.lastGreeters.length); for (const x of this.l16Ask) this.f.fabricDoorDrop(this.id, x); this.l16Anch = false; this.l16Ho = -1; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.islandFound(); return true; }   // L8.54.1: no silence to wait for and no second knock: my seating knock reads the door's fresh list (L8.1.3)
+      if (o54 && !this.islandLast && !this.l16Saw && (this.greetersAt >= 0)) { this.trace('L8.54-OTHER', this.id, null, 'asked=%zu', this.lastGreeters.length); for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x); this.l16Anch = false; this.l16Ho = -1; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.islandFound(); return true; }   // L8.54.1: no silence to wait for and no second knock: my seating knock reads the door's fresh list (L8.1.3)
       if (this.TICK - this.islandAskAt < iw || this.lastGreeters.length === 0) return false;
       if (this.f.fabricDoors() && this.islandAskAt >= 0 && (this.l16Next < this.l16List.length || this.TICK - this.l16FreshAt < iw)) return false;
       if (this.l16Saw) { this.l16Saw = false; this.l16Backoff('silent'); return true; }   // a BUSY is evidence for its own round (C++: islandTick)
       if (this.l8471() && !this.islandLast && !o54) this.trace('L8.47.1-ONE', this.id, null, 'asked=%zu since=%d wait=%d', this.islandAsked.size, this.islandAskAt, iw);
+      if (this.ref13 >= 0 && this.f.fabricLinkOpen(this.id, this.ref13)) { this.islandFound(); return true; }   // SUB.13.6: a seat of the room answered (the referral): one round, then "you alone" (no L8.1.1 ladder, no confirm knock)
       if (!this.l8471() && !this.l8475() && this.islandAskN + 1 < K.ISLAND_ASKS) {   // L8.1.1: a silent round is the door's list of one moment, not the room: knock again (bounded) before founding
         this.islandAskN++; this.trace('ISLAND-REASK', this.id, null, 'round=%d asked=%zu since=%d', this.islandAskN, this.lastGreeters.length, this.islandAskAt);
         // JOIN.1 (Nathan 2026-11-18, the join hang): after the FIRST silent round, also ask for the room's subrooms now, in
         // parallel with the next round, instead of only when about to found (islandFound, ~2 rounds later). A joiner whose
         // listed greeters never answer (a TURN-only host) then meets a reachable subroom's greeter in one round. In a mass
         // join into a reachable room the first round answers, so this costs nothing there. Once per join (subEarly).
-        if (this.islandAskN === 1 && this.sr === 0 && !this.subEarly && typeof this.f.fabricSubAsk === 'function') { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'round=%d', this.islandAskN); }
-        for (const x of this.l16Ask) this.f.fabricDoorDrop(this.id, x);
+        if (this.islandAskN === 1 && this.sr === 0 && !this.subEarly && this.ref13 < 0 && typeof this.f.fabricSubAsk === 'function') {   /* SUB.13.6: no Worker ask while a referral stands */ this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'round=%d', this.islandAskN); }
+        for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x);   // (SUB.13.6: the pc to the TURN seat that referred me stays: my "you alone" rides it)
         this.l16Anch = false; this.l16Ho = -1; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1;
         this.state = 0; this.islandAskAt = -1; this.gateway = -1; this.join();
         return true;
       }
       if (!this.islandLast) {   // L8.1.2: one confirm knock; the list that comes back founds (islandAsk) unless it names a greeter never asked
         this.islandLast = true; this.trace('ISLAND-CONFIRM', this.id, null, 'asked=%zu since=%d rounds=%d', this.islandAsked.size, this.islandAskAt, this.islandAskN + 1);
+        if (this.ref13 >= 0 && this.f.fabricLinkOpen(this.id, this.ref13)) { const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(this.ref13, w); }   // SUB.13.6: the TURN seat that referred me is asked once more: its door to me stays through the backoff
         if (this.f.fabricDoors()) this.l16Backoff('island-confirm'); else { this.state = 0; this.islandAskAt = -1; this.gateway = -1; this.join(); }
         return true;
       }
@@ -155,9 +157,9 @@
       if (this.state === 3) { this.emitRelay(this.genKey); return; }
       this.occ.clear(); this.l13SplitCell.clear(); this.l13Across.clear();   // ...nor a view of them: between my leave and my grant the people I left (still seated at that door) send me their frames and my view names that door's seats again; a room founded on that view held their cells for good and counted them (TURN.5.3.6)
       this.memo.clear();   // L3.14's courtesy is for cells of the door I sat at: a seat that enters another door holds none of its cells for anybody (TURN.5.3)
-      for (const x of this.l16Ask) this.f.fabricDoorDrop(this.id, x);
+      for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x);   // (SUB.13.6: the TURN seat I said "you alone" to founds the door I enter: my pc to it stays)
       this.l16Anch = false; this.l16Ho = -1; this.l16Until = 0; this.l16Round = 0; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.l16Saw = false;
-      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.state = 0; this.join();
+      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.ref13 = -1; this.ref13R = -1; this.state = 0; this.join();
     },
     // C++: mesh_island.inc:Seat::pipeOut
     // Each end of a joining connection is one more child of the other. What I send my far end is the room fold built
@@ -186,7 +188,8 @@
     subWatch() {
       const R = this.dRoot(); if (R.at < 0 || (!R.doors.length && !this.doorAt.size)) return;
       for (const e of R.doors) { if (this.doorAt.size >= 64 && !this.doorAt.has(e.id)) continue; this.doorAt.set(e.id, this.TICK | 0); if (e.f & 1) this.doorWalk.add(e.id); else this.doorWalk.delete(e.id); }
-      if (this.state !== 3 || !this.hasCoord || ckey(this.coord) !== 0) return;
+      if (this.state !== 3 || !this.hasCoord) return;
+      if (ckey(this.coord) !== 0) { if (this.sr <= 0 || this.coord.pc !== 0) return; for (const [ek, ev] of this.occ) if (Math.floor(ek / 65536) === 0 && ev >= 0 && ev !== this.id) return; }   // SUB.13 (SUB.3 b): a Section-1 seat of r > 0 whose own view holds no other Section-1 seat stands for the home cell: nobody else will ever hold it and ask (the mate that held it walked through the pipe while this seat was frozen past the lease)
       const lost = []; for (const [d, at] of this.doorAt) if (this.TICK - at > K.L10_NEW_WAIT) lost.push(d); if (!lost.length) return;
       let ask = false; for (const d of lost) { this.doorAt.delete(d); if (this.doorWalk.delete(d)) { this.trace('SUB.10-DOOR-WALKED', this.id, this.coord, 'door=%d', d); continue; }   /* SUB.10.4: its last word was that it walks: its people are joiners of another door, nothing is cut off and no server is asked */ this.trace('SUB.3-LOST', this.id, this.coord, 'door=%d', d); ask = true; }
       if (ask) this.f.fabricSubRepipe(this.id);
@@ -291,16 +294,28 @@
       u.doors = u.doors.filter((e) => !(e.id === this.sr || e.k < 0));   // my own door is never far (an echo)
       for (const e of u.doors) e.f = ((e.f & 1) | (e.id === m.sr ? ((e.f & 8) | 16) : 0)) & 255;   // SUB.10.4 HEARD: the sender's own door is marked (16), and only its entry may say "I heard your door walks" (8)
       u.ppl = u.ppl.filter((e) => !(e.k < 0 || e.k === this.sr)); dig.pplTrim(u.ppl, u.doors, 0);   // SUB.11: far names only, each under a door the fold counts, no more than it counts
+      if (dig.doorsK(u.doors, m.sr) === 1) { let f = 0; for (const e of u.ppl) if (e.k === m.sr && e.id === m.id) f = e.f; u.ppl = u.ppl.filter((e) => e.k !== m.sr); u.ppl.push({ id: m.id, k: m.sr, f }); dig.pplTrim(u.ppl, u.doors, 0); }   // SUB.13.11 D3: the sender's door counts one: that one is my pipe peer itself (my own pc table says so), named first-hand whatever its fold says
       u.go = -1; u.n = 0; u.leased = 0; u.held = 0; u.refuse = 0; u.part = 0; u.freeC = 0; u.dmin = 99; u.rows = []; u.votes = []; u.kick = []; u.kabs = 0; u.kl = []; u.kOwn = msg.newKStmt();   // far form, whatever arrived: nothing of another room is a seat of mine
       const was = this.pipeDig.get(m.id); this.l10Dirty(was !== undefined ? was : null, u); if (was === undefined) { this.trace('SUB.4-PIPE', this.id, this.coord, 'peer=%d far=%d', m.id, dig.digFar(u)); this.l10Mark(); }
       this.pipeDig.set(m.id, u); if (this.pipeBase.at < 0) this.pipeBase = dig.cloneDig(this.myDig);
     },
 
     // C++: mesh_island.inc:Seat::islandFound
+    // C++: mesh_island.inc:Seat::sub136Home   (SUB.13.6, the knocker's half: a referral is kept, no answer; the refusal holds me as SUB.2.5)
+    sub136Home(m) {
+      if (m.tag === 13) { if (m.hold <= 0 || this.f.fabricSeatNumber(this.id) > 0 || this.f.fabricPcRelayed(this.id, m.from)) return; this.ref13 = m.from;   /* a TURN seat that knocks again re-enters under its own number (SUB.13.7) */ this.ref13R = m.hold; this.trace('SUB.13.6-REFERRED', this.id, null, 'by=%d r=%d', m.from, m.hold); return; }
+      if (m.from !== this.ref13) return;
+      this.ref13 = -1; this.ref13R = -1; this.dvHeld = true; this.trace('SUB.2.5-HOLD', this.id, null, 'asked=%zu', this.lastGreeters.length); this.joinStart = -1; this.l16Backoff('sub-held', K.TURN_RETRY * K.TURN_RETRY_MAX_X);
+    },
+    // C++: mesh_island.inc:Seat::sayAlone   (SUB.13.6: "you alone" over my pc to the TURN seat; the round ends)
+    sayAlone() { const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; w.tag = 13; w.hold = this.ref13R; this.trace('SUB.13.6-ALONE', this.id, null, 'to=%d r=%d', this.ref13, this.ref13R); this.emit(this.ref13, w); this.l16Backoff('sub-ask'); },
     islandFound() {
       { const v = new Set(); for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && this.f.fabricDoorVerdict(this.id, g)) v.add(g);   // L8.54.14: the greeters this founding (or held round) read a dial verdict on are asked again from here
         if (this.l8471()) { for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) v.add(g); }   // (6): founding while my own kind reads blocked: my kind is the verdict on every listed greeter
         if (v.size) { if (this.dvSince < 0 || this.TICK - this.dvSince > K.RELAY_TTL) { this.dvSet = v; this.dvGap = 0; this.dvAt = this.TICK + K.REDIAL_GAP; this.dvBlk = false; this.dvKind = false; } else for (const g of v) this.dvSet.add(g); this.dvSince = this.TICK; if (this.l8471()) this.dvBlk = true; } }
+      if (this.ref13 >= 0) {   // SUB.13.6: every other listed dial failed: a TURN seat referred me: "you alone" over my own pc to it; no new number is asked
+        if (this.f.fabricLinkOpen(this.id, this.ref13)) { this.sayAlone(); return; }
+        this.trace('SUB.13.6-LOST', this.id, null, 'to=%d', this.ref13); this.ref13 = -1; this.ref13R = -1; this.l16Backoff('sub13-ref'); return; }   // (my pc to it closed: one more round, never a new number)
       { const a = this.f.fabricSubAsk(this.id); if (a) { if (a === 1) { this.trace('SUB.2-WAIT', this.id, null, 'asked=%zu', this.lastGreeters.length); this.l16Backoff('sub-ask'); } else { this.dvHeld = true; this.trace('SUB.2.5-HOLD', this.id, null, 'asked=%zu', this.lastGreeters.length); this.joinStart = -1; this.l16Backoff('sub-held', a === 3 ? K.TURN_RETRY : K.TURN_RETRY * K.TURN_RETRY_MAX_X); } return; } }   /* 3: a door of the room said "wait" itself (a waiting room, a plan check, a full door): the cap is tag 4's */   // a joiner about to found on silence asks for the list of rooms first, and keeps knocking while the ask is open. SUB.2.5: refused, or inside the refused wait (2): the door lists a room, so I found nothing and keep my rounds at the door on the held pace (a round dials every listed greeter: its cap is TURN.10's longest wait; held is never R6's stranded: the strand clock starts over). 0: the meeting has no TURN service, or I sat in this meeting and the service refused (a room that runs never waits at a door)
       this.trace('ISLAND', this.id, null, 'asked=%zu since=%d rounds=%d reach=%d', this.lastGreeters.length, this.islandAskAt, this.islandAskN + 1, typeof this.f.fabricReachSeated === 'function' ? this.f.fabricReachSeated(this.id) : -1);   // reach: the oracle's count (netmatrix bar), -1 without groups
       this.l850Seated = false; this.ehAt = -1; this.ehAskAt = -1; this.ehFrom.clear(); this.foundKnock = true; this.found475 = this.l8475();
@@ -717,7 +732,7 @@
     l16Backoff(why, held) {   // held > 0 (SUB.2.5): a joiner the service refused: the cap is `held` ticks and the draw is in [w/2, w]
       const cap = held ? held : this.w.lv.L16BO_CAP; let w = this.w.lv.L16BO_BASE << Math.min(this.l16Round, 8); if (w > cap) w = cap; if (this.l16Round < 8) this.l16Round++;
       let d = held ? (w >> 1) + Math.trunc(this.rng() * (w - (w >> 1) + 1)) : Math.trunc(this.rng() * (w + 1)); if (d < 1) d = 1;
-      for (const x of this.l16Ask) this.f.fabricDoorDrop(this.id, x);
+      for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x);   // (SUB.13.6: not the pc to the TURN seat that referred me)
       this.l16Anch = false; this.l16Ho = -1; this.l16Until = this.TICK + d; this.state = 0; this.islandAskAt = -1; this.gateway = -1; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.f.fabricNoteBackoff(this.id);
       this.trace('BACKOFF', this.id, null, 'why=%s round=%d wait=%d', why, this.l16Round, d);
     },

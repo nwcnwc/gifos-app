@@ -73,7 +73,7 @@
 
     // C++: mesh_gaps4.inc:Seat::l404Empty   [L40.4: nobody left in the rook to ask; a third seat in it yielded me naming the rival]
     l404Empty(rival) {
-      if (this.l25WitAskedN !== 0 || this.l25By < 0 || this.l25By === this.id || this.l25By === rival || rival < 0) return false;
+      if (this.l25WitAskedN !== 0 || this.l25By < 0 || this.l25By === this.id || this.l25By === rival || rival < 0 || this.l4NatOf(this.l25By) === E.NAT_TURN) return false;   // (SUB.13.10.8: a turn seat is no arbiter)
       const ol = topo.ownedLinks(this.coord); for (let k = 0; k < ol.length; k++) if (this.occGet(ckey(ol[k])) === this.l25By) return true;
       return false;
     },

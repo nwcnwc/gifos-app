@@ -37,7 +37,9 @@
     l4TierOf(x) { if (x === this.id) return this.ctier; const it = this.tierSeen.get(x); return it === undefined ? -1 : (it & 0xff); },
 
     // C++: mesh_tier.inc:Seat::l4NatOf
-    l4NatOf(x) { if (x === this.id) return this.cnat; const it = this.tierSeen.get(x); return it === undefined ? E.NAT_OPEN : (it >> 8); },
+    // C++: mesh.cpp:Seat::natWord   (SUB.13.10.4: NAT_TURN while my seat link is up (read at the start of my tick), else my own word)
+    natWord() { return this.natTurn ? E.NAT_TURN : this.cnat; },
+    l4NatOf(x) { if (x === this.id) return this.natWord(); const it = this.tierSeen.get(x); return it === undefined ? E.NAT_OPEN : (it >> 8); },
 
     // C++: mesh_tier.inc:Seat::l4Links
     l4Links(out) {
@@ -53,12 +55,12 @@
     // C++: mesh_tier.inc:Seat::l4Bad
     l4Bad(stier, snat, f) {
       if (stier === E.TIER_MOBILE && f.i <= 1 && !this.l4MassNow()) return true;
-      if (snat !== E.NAT_OPEN) {
+      if (snat !== E.NAT_OPEN && snat !== E.NAT_TURN) {   // SUB.13.10.6: no cell is bad for a turn seeker on NAT grounds: its pairs ride its holder
         if (this.nat !== E.NAT_OPEN) return true;
         const rc = this.rosterCells();
         for (let j = 0; j < C; j++) {
           const rk = ckey(rc[j]); let x = this.occGet(rk); if (x < 0) { const sit = this.sitting.get(rk); if (sit !== undefined) x = sit.joiner; }
-          if (x >= 0 && x !== this.id && this.l4NatOf(x) !== E.NAT_OPEN) return true;
+          if (x >= 0 && x !== this.id && this.l4NatOf(x) !== E.NAT_OPEN && this.l4NatOf(x) !== E.NAT_TURN) return true;   // SUB.13.10.6: a turn mate makes no row bad: none of its pairs is owed first-hand
         }
       }
       return false;
@@ -71,7 +73,7 @@
       if (mm.th >= this.w.lv.L4_HOPS) { this.trace('TIERTAKE', this.id, this.coord, 'nc=%d th=%d tier=%d nat=%d cell=%s', mm.nc, mm.th, mm.tier, mm.nat, coordStr(f)); return false; }
       const ol = ownedLinks(this.coord), n = ol.length; let peers = [];
       for (let q = 0; q < n; q++) {
-        if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || x === mm.nc || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */) continue;
+        if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || x === mm.nc || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */ || this.l4NatOf(x) === E.NAT_TURN /* SUB.13.10.7 */) continue;
         if (this.coord.pc === 0 ? this.firstHandLive(k) : true) peers.push(x);
       }
       if (peers.length === 0) return false;
@@ -95,7 +97,7 @@
       const LG_ON = this.w.lv.LG_ON;
       if (LG_ON) { const r = this.lgHeadPick(col, tr, heir); if (r) return r; }
       let own = -1; { const oc = this.ownerCoord(); if (oc) own = this.occGet(ckey(oc)); }
-      const natOk = (x) => own < 0 || own === x || l4Meet(this.l4NatOf(x), this.l4NatOf(own));
+      const natOk = (x) => this.l4NatOf(x) !== E.NAT_TURN && (own < 0 || own === x || l4Meet(this.l4NatOf(x), this.l4NatOf(own)));   // SUB.13.10.9: a turn seat is no exchange partner
       const lgOk = (x) => !LG_ON || !this.lgLightSeat(x);
       if (tr[0] === E.TIER_MOBILE) {
         let pick = -1; for (let j = 1; j < C; j++) if (col[j] >= 0 && tr[j] === E.TIER_DESKTOP && j !== heir && natOk(col[j]) && lgOk(col[j])) { pick = j; break; }
