@@ -21802,7 +21802,13 @@
       if (!turnLinks || typeof turnLinks.pipeEnds !== 'function') return [];
       const c = meshCoord(); if (!c || c.pc !== 0) return [];
       const out = [];
-      for (const e of turnLinks.pipeEnds()) { if (!e || !e.up || e.standby || e.in || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer); if (q && q.connected) out.push(e.peer); }   // (SUB.13.3: a seat link is no pipe: no pipe mix)
+      for (const e of turnLinks.pipeEnds()) {
+        if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
+        // SUB.13.2 THE WALK CARRIES UNTIL THE SEAT SITS: a seat link is no pipe (SUB.13.3: no pipe mix), but its mix keeps playing until that
+        // person's own voice arrives on the pc (their own stream claimed, its audio track live and flowing): never a silence at the walk
+        if (e.in && q) { const at = q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; if (at && at.readyState === 'live' && !at.muted) continue; }
+        if (q && q.connected) out.push(e.peer);
+      }
       return out.sort();
     }
     const isPipePeer = (pid) => !!pid && pipePeers().indexOf(pid) >= 0;
