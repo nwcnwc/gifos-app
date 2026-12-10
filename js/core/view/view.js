@@ -6143,7 +6143,9 @@
           : 'Optional. People can still watch, and the stage stays blurred until it is set.')
         : why === 'banned' ? (0, /*()*/__C.uiText)('pwHintBanned', 'They are out, and this is the room\'s new password. Everyone still here already has it. Anyone joining later needs it, so copy it and send it to them yourself. To let a banned person back in, tell them this password.')
         : (locked
-          ? (why === 'elsewhere'
+          ? (why === 'stale'
+            ? (0, /*()*/__C.uiText)('pwHintStale', 'The password saved on this device no longer opens this room. The host may have changed it. Enter the current password to join.')
+            : why === 'elsewhere'
             ? (0, /*()*/__C.uiText)('pwHintElsewhere', 'The room password was changed on another device. This device had the old one. Enter the current password to join.')
             : why === 'changed'
             ? (0, /*()*/__C.uiText)('pwHintChanged', 'The host changed the room password. Enter the new password to rejoin the meeting.')

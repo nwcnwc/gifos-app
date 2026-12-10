@@ -14789,9 +14789,10 @@
           if (door && changed) {
             pwLog('the door holds a NEWER lock than this device remembered: asking for the current password');
             pwProbe = '';
-            if (seated) { pwLeaveForDoor(undefined, undefined, true); return; }
+            const mine = !!(admKey || amAdmin);   // the host's own device: the change was made on another of their devices; a guest: the host changed it
+            if (seated) { pwLeaveForDoor(undefined, undefined, mine); return; }
             lockDrop(); forgetPw('the room password was changed on another device'); roomPw = '';
-            pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, 'elsewhere');
+            pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, mine ? 'elsewhere' : 'changed');
             return;
           }
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
@@ -14833,8 +14834,10 @@
             }
           }
           pwLog('R6-LOCKED → pw modal');
-          if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
-          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, pwChangedWhy());
+          // A password this device REMEMBERED was refused: the person is told that, not shown a bare lock (they would type the same one again).
+          const wasKept = pwFromStore || pwProbe === 'restored';
+          if (wasKept) forgetPw('neither it nor the open key reads this room');
+          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); (0, /*()*/__V.showPwModal)(true, pwChangedWhy() || (wasKept ? 'stale' : undefined));
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
         onRejected: (code) => {
@@ -14985,7 +14988,7 @@
           for (const id of peers.keys()) { const dv = devOf[id]; if (dv) pwTurned.delete(doorTag(sessId, dv)); }
           const n = Math.max(1, pwTurned.size);
           pwLog('the door refused a password (' + n + ' at the door)');
-          setStatus(n > 1 ? uiText('stPwTurnedMany', '{n} people at the door typed a password this room did not take. Yours is under Password.').replace('{n}', String(n))
+          setStatus(m.o === 1 ? uiText('stPwTurnedOld', 'Someone at the door has this room\'s earlier password. Tell them the new one: it is under Password.') : n > 1 ? uiText('stPwTurnedMany', '{n} people at the door typed a password this room did not take. Yours is under Password.').replace('{n}', String(n))
             : uiText('stPwTurnedOne', 'Someone at the door typed a password this room did not take. Yours is under Password.'), 0, 'stop');
         }
         return;
