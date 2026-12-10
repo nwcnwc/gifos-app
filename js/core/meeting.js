@@ -15270,6 +15270,7 @@
       if (!grew) return;
       try { rowMateCheck(); } catch (e) { if (!tickMates.err) { tickMates.err = 1; if (typeof clog === 'function') clog('tickMates rowMateCheck ' + String(e).slice(0, 120)); } }
       try { (0, /*()*/__M.applyBuses)(); } catch (e) { if (!tickMates.err2) { tickMates.err2 = 1; if (typeof clog === 'function') clog('tickMates applyBuses ' + String(e).slice(0, 120)); } }
+      try { if (turnLinks && typeof pipeWatch === 'function') pipeWatch(); } catch (e) {}   // SUB.13.2: a seat-link peer's own voice plays from this bus: its mix lets go in the same moment (never both)
     };
     // THE SWEEP RIDES A WORKER CLOCK (2026-10-03). It was a page setInterval,
     // which Chrome throttles to once a minute after five minutes hidden; the
@@ -21857,7 +21858,10 @@
       const a = pipeSide(false); for (const t of pipeSide(true)) if (a.indexOf(t) < 0) a.push(t); return a.sort();
     }
     const isPipePeer = (pid, side) => !!pid && pipePeers(side).indexOf(pid) >= 0,
-      ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted); },
+      // the far person's own voice PLAYS here: their own stream claimed, its audio track live and flowing, AND they sit on my row bus
+      // (applyBuses plays a person's own voice only for a row mate: a walker with no cell yet, or a view not yet naming them, plays
+      // nothing of it; the mix must not stop on either side before then: holder rooms 12-10, a 1.6 s gap from the unmute to the bus)
+      ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted) && (typeof rowMates !== 'function' || rowMates().indexOf(q.id) >= 0); },
       pipeSide = (send) => {
         if (!turnLinks || typeof turnLinks.pipeEnds !== 'function') return [];
         const c = meshCoord(); if (!c || c.pc !== 0) return [];
