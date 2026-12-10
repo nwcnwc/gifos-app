@@ -2459,7 +2459,7 @@
   // at once after a quiet time, cut in pieces of one packet by its caller. Two lines: frames that steer (status, mesh,
   // words on the link) go first, the bulk (descriptions, gossip) fills what they leave, each line in its own order.
   // Nothing is dropped: past `max` waiting pieces the oldest go at once, as they did before the pace.
-  // chanPace({ bps, burst, max }) -> { push(str, bulk), take(nowMs) -> [str], held(), waitMs(), clear() }: no clock, no timer, no channel.
+  // chanPace({ bps, burst, max }) -> { push(str, bulk), take(nowMs) -> [str], held(), bulk(), waitMs(), clear() }: no clock, no timer, no channel.
   function chanPace(o) {
     const bps = +o.bps, burst = +o.burst, max = o.max | 0, q = [[], []];
     let tok = burst, at = null;
@@ -2477,6 +2477,7 @@
         return out;
       },
       held() { return q[0].length + q[1].length; },
+      bulk() { return q[1].length; },
       clear() { q[0].length = 0; q[1].length = 0; },
       waitMs() { return tok > 0 ? 0 : Math.ceil((1 - tok) * 1000 / bps); },
     };

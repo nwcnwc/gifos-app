@@ -8295,7 +8295,7 @@
       const dc = p.dc;
       if (typeof clog === 'function') dcTally(msg); // DEBUG: what the channel bytes are
       const bulk = isGossipFrame(msg);
-      const paced = chanPaceOn(p, dc), slow = bulk || msg.k === 'rz' || msg.k === 'roffer' || msg.k === 'ranswer';   // TURN.23.3: a free link's channel is paced; descriptions and gossip fill what the steering frames leave
+      const paced = chanPaceOn(p, dc), slow = bulk || msg.k === 'rz' || msg.k === 'roffer' || msg.k === 'ranswer' || (msg.k === 'sig' && !!msg.msg && (msg.msg.kind === 'offer' || msg.msg.kind === 'answer'));   // TURN.23.3: a free link's channel is paced; descriptions (a renegotiation's, and an ICE restart's 'sig' offer and answer: 20 KB each, unpacked) and gossip fill what the steering frames leave
       if (!seatHas() && !seatDoorKind(msg)) { if (!(msg.k === 'sig' && msg.msg && msg.msg.kind === 'status')) seatWait(() => { if (p.dc === dc) dcSend(p, msg); }); return Promise.resolve(); }   // §SEAT: content waits for the seat key (a status beat comes again by itself)
       return txm(() => seatSeal(msg).then((env) => (env ?
         net.sendChunked(env, (piece, str) => { txKindAdd(msg, str.length, p); if (bulk && gossipWaits(dc, str, p)) return; if (!chanOut(dc, str, slow)) { try { dc.send(str); } catch (e) {} } if (!bulk) pipeFirstSent(dc, msg); }, paced && !bulk ? CHAN_PACE_SLICE : 0) : undefined)));   // a gossip frame stays whole: its queue may drop it
@@ -15492,7 +15492,7 @@
         {
           const lsd = p.pc.signalingState === 'have-local-offer' && p.pc.localDescription;
           if (lsd && p.connected && p.dc && p.dc.readyState === 'open' && !p.neg.minting && !p.neg.glareTimer && !p.neg.rofferYieldTimer) {
-            if (p.staleOfferSdp !== lsd.sdp || (p.dc.__pace && p.dc.__pace.held())) { p.staleOfferSdp = lsd.sdp; p.staleOfferAt = now; }   // TURN.23.3: an offer still leaving in its pieces is not late
+            if (p.staleOfferSdp !== lsd.sdp || (p.dc.__pace && p.dc.__pace.bulk())) { p.staleOfferSdp = lsd.sdp; p.staleOfferAt = now; }   // TURN.23.3: an offer still leaving in its pieces is not late
             else if (now - p.staleOfferAt > 2 * GLARE_YIELD_MS + 2000) {
               p.staleOfferSdp = null;
               // A SLOW PAGE IS NOT A LOST OFFER (2026-11-12, r26-slowdev). A page on ~0.25 of a core answers 10-20 s late. Taking the
