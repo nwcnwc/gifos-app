@@ -609,6 +609,10 @@
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
       fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
+      // SUB.13.6 the walk out is not wired on the page yet: a TURN seat refers nobody (-1) and is never told "you alone", so a knocker of
+      // its network asks the service as before (a referral nobody can act on would hold that knocker at the door)
+      fabricSeatNumber: () => -1, fabricSub13Alone: noop, fabricPcRelayed: () => false,
+      fabricSeatPeers: (id) => { if (id !== me || !subF || !subF.seatPeers) return []; const out = []; for (const p of subF.seatPeers() || []) { const x = learnPeer(p); if (x >= 0 && x !== me) out.push(x); } return out; },   // C++: mesh_turn.inc:fabricSeatPeers (SUB.13.11: the TURN seats I hold)
       fabricMyTier: () => ((measure.tier ? measure.tier() : E.TIER_DESKTOP) | 0),
       fabricMyNat: () => ((measure.nat ? measure.nat() : E.NAT_OPEN) | 0),
       fabricLeft: () => leaveNow(false), fabricReloadBye: () => leaveNow(true),

@@ -14533,7 +14533,8 @@
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
           look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
-          seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),   // SUB.13.10: my seat link's holder (I am a TURN seat), up on TURN with my pc to it up
+          seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),
+          seatPeers: () => (turnLinks && turnLinks.seatPeers ? turnLinks.seatPeers() : []),   // SUB.13.11: the TURN seats I hold   // SUB.13.10: my seat link's holder (I am a TURN seat), up on TURN with my pc to it up
           go: () => (turnLinks && turnLinks.go ? turnLinks.go() : -1),   // SUB.10: the door my pipe end says my subroom walks to
           walk: (n, p) => !!(turnLinks && turnLinks.walk && turnLinks.walk(n, p)),   // SUB.10: may my seat walk now
           walked: () => !!(turnLinks && turnLinks.walked && turnLinks.walked()),   // SUB.10.6: my seat walked lately
