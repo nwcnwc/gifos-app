@@ -893,6 +893,7 @@
       names: names,
       setup: function () {
         C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+        C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
         paintBar(); paintWho();
         K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
         try { names.paintControls(); } catch (e) {}

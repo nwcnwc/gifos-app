@@ -1139,6 +1139,7 @@
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
     C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+    C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
     $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every

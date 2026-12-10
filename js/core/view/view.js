@@ -9364,7 +9364,8 @@
         ['cc', paintCcView], ['media.cc', paintWspChip], ['media.cc', () => {
           const c = __C.model.media.cc() || {}, sig = [(c.wsp || {}).k, c.installing, c.err, __C.model.cc.engine(), __C.model.cc.allowed(), (0, /*()*/__C.whisperReady)()].join('|');
           if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
-        }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile]]) (0, /*()*/__C.onChanged)(topic, fn);
+        }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile],
+        ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) (0, /*()*/__C.onChanged)(topic, fn);
       GifOS.viewKit.careLines(__C);
       // THE AREAS media plays into: the Stage strip and the Stadium are declared to the core once (act.sink), and the media
       // plane finds them there (model.media.sinks), never in the view's own names

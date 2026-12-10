@@ -529,7 +529,7 @@
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
       // model.media.sinks(role, id): the elements the view declared media plays into under that role (and id, when given; act.sink), oldest first
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
-      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
+      media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
@@ -29490,8 +29490,9 @@
     function sinkAdd(el, facts) {
       if (!el || !facts || !facts.role) return null;
       for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
-      sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts) });
-      if (facts.role === 'stadium' && facts.id === 'sd') (0, /*()*/__M.order)('sink', el, facts);   // the plane plays the Stadium into its tile
+      const tile = (facts.role === 'stadium' && facts.id === 'sd') || (facts.role === 'strip' && facts.id === 'sgs');   // a composite tile: the Stadium's, the Stage strip's
+      sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts), plays: tile || facts.role === 'share' || facts.role === 'float' });   // plays: the plane binds or paints it
+      if (tile) (0, /*()*/__M.order)('sink', el, facts);   // the plane plays the composite into its tile
       if (facts.face !== undefined && facts.role !== 'float') { (0, /*()*/__M.facePaint)(el, facts.face, facts.kind); return faceLevel(facts.face).bl | 0; }   // a face sink: the plane paints it at the face rule's level
       if (facts.role !== 'share' && facts.role !== 'float') return null;   // the plane plays a share and paints a float
       const r = (0, /*()*/__M.order)('sink', el, facts);
@@ -29499,7 +29500,7 @@
       return r;
     }
     function sinkDrop(el) {
-      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.facts.role === 'share' || s.facts.role === 'float' || (s.facts.role === 'stadium' && s.facts.id === 'sd')) (0, /*()*/__M.order)('sink', el, null); }
+      for (const [k, s] of sinks) if (s.el === el) { sinks.delete(k); if (s.plays) (0, /*()*/__M.order)('sink', el, null); }
     }
     // The screen's facts the core decides on, reported by the view (G3c; Fable: a host fact reported up, never view state
     // the core reads behind its back): what panel, pane or full-screen view is open, what the person picked to look at.
