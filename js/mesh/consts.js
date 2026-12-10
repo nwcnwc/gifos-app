@@ -60,6 +60,7 @@
     ISLAND_WAIT: 24,   // C++: mesh.cpp:ISLAND_WAIT  (LAW_ISLAND_WAIT)
     ISLAND_ASKS: 2,   // C++: mesh.cpp:ISLAND_ASKS  (LAW_ISLAND_ASKS)
     ISLAND_WAIT_BLOCKED: 13,   // C++: mesh.cpp:ISLAND_WAIT_BLOCKED  (LAW_ISLAND_WAIT_BLOCKED)
+    ENT_ANS_HOLD: 48,   // C++: mesh.cpp:ENT_ANS_HOLD  (LAW_ENT_ANS_HOLD)
     L827_HOLD: 50,   // C++: mesh.cpp:L827_HOLD
     L827_SETTLE: 40,   // C++: mesh.cpp:L827_SETTLE
     L828_HOLD: 100,   // C++: mesh.cpp:L828_HOLD

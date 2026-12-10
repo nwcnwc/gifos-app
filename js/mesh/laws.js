@@ -25,6 +25,7 @@
     DOORCALL_HOLD: 108,          // FHOP.8: a friend called to the door stays a greeter this long: the rounds a knocker still has before it founds, (ISLAND_ASKS + 1) x (ISLAND_WAIT + the door's ask wave of 12)
     E3_PERIOD: 200,              // Section-1 re-knock cadence; below RELAY_TTL so live seats stay listed
     EARLY_HOLD: 12,              // D5: settle window a transport-death probe gets before the death is confirmed
+    ENT_ANS_HOLD: 48,            // L8.47.7: an answer to a seeker holds its entry this long, not for good: two silent rounds (2 x ISLAND_WAIT); past it, with asks still out and nobody seated answering, the silence verdict is open again
     FHOP_BEAT: 8,                // FHOP: the status beat that carries a seat's conns list (SCALE.HB 4 s)
     FHOP_CARRY_MAX: 12,          // FHOP.9: carries one friend runs at once, video or voice only: every carry one full row can ask of one mate, (C-1) x (C-2)
     FHOP_CRUMB_TTL: 120,         // FHOP: a crumb (the channel a peer's frames came in on) and an envelope dedup entry live this long (60 s)
