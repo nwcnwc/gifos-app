@@ -2708,7 +2708,7 @@
     const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; },
       // SUB.13.2 THE SEAT LINK CARRIES ITS TURN SEAT'S SOUND WITH OR WITHOUT A CELL: my seat walked through its pipe (or left its cell) and my seat
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
-      rideHolder = () => (!meshCoord() && turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null),
+      rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || pipePeers('play').indexOf(h) >= 0) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated until its own voice flows here (my play side lets it go)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       byeHeld = (pid) => !!(meshNode && meshNode.byeIsHeld && meshNode.byeIsHeld(pid)),   // a page gone whose cell is held
       farCount = () => (meshNode && typeof meshNode.meetingFar === 'function' ? meshNode.meetingFar() : 0),   // people my room fold names beyond my room
@@ -8289,13 +8289,14 @@
       if (standbyHolds(p, msg) || bridgeHolds(p, msg)) return Promise.resolve();
       msg = bridgeOut(p, msg);
       if (turnWeb.size && (msg.k === 'roffer' || msg.k === 'ranswer' || msg.k === 'sig')) { const w = turnWeb.get(p.id); if (w && w.channel(msg)) return Promise.resolve(); }   // the web path negotiates with its end in this page
-      // TURN.23.2 A RENEGOTIATION SENDS EACH LINE ONCE (js/meet-turn.js rzPack): to a far end that said it reads the packed
-      // form; a plain description says that I do (rz: 1; a page that does not know the word ignores it and is sent plain ones).
-      if (msg.k === 'roffer' || msg.k === 'ranswer') { try { if (p.rzOk) { const z = __G.meetTurn.rzPack(msg); if (z) msg = z; } else msg = Object.assign({}, msg, { rz: 1 }); } catch (e) {} }
       const dc = p.dc;
-      if (typeof clog === 'function') dcTally(msg); // DEBUG: what the channel bytes are
       const bulk = isGossipFrame(msg);
       if (!seatHas() && !seatDoorKind(msg)) { if (!(msg.k === 'sig' && msg.msg && msg.msg.kind === 'status')) seatWait(() => { if (p.dc === dc) dcSend(p, msg); }); return Promise.resolve(); }   // §SEAT: content waits for the seat key (a status beat comes again by itself)
+      // TURN.23.2 A RENEGOTIATION SENDS EACH LINE ONCE, AND ONLY WHAT CHANGED (js/meet-turn.js rzSend): every description on
+      // this channel (roffer, ranswer, an ICE restart's sig) goes packed to a far end that said it reads the packed form, as
+      // the difference from the last one of mine it said it holds; a plain one says that I read it (rz: 1).
+      if (msg.k === 'roffer' || msg.k === 'ranswer' || msg.k === 'sig') { try { const z = __G.meetTurn.rzSend(dc, msg, !!p.rzOk); if (DEBUG_ON && z !== msg && z.k === 'rz' && typeof clog === 'function') clog('rz-out ' + String(p.id).slice(0, 6) + ' ' + z.t + (z.b ? ' diff' : ' whole') + ' ' + JSON.stringify(z).length + 'B of ' + (z.t === 's' ? msg.msg : msg).sdp.sdp.length); msg = z; } catch (e) {} }
+      if (typeof clog === 'function') dcTally(msg); // DEBUG: what the channel bytes are
       return txm(() => seatSeal(msg).then((env) => (env ?
         net.sendChunked(env, (piece, str) => { txKindAdd(msg, str.length, p); if (bulk && gossipWaits(dc, str, p)) return; try { dc.send(str); } catch (e) {} if (!bulk) pipeFirstSent(dc, msg); }) : undefined)));
     };
@@ -17383,8 +17384,14 @@
     function onDc(p, dc, m, admOk) {
       if (p && p.id && isSevered(p.id)) return; // DEBUG sever — see severPair; and an ejected forger
       // TURN.23.2: a packed renegotiation frame is the roffer/ranswer it was made from; either form says the far end reads it
-      if (m && m.k === 'rz') { let o = null; try { o = __G.meetTurn.rzOpen(m); } catch (e) {} if (!o) return; if (p) p.rzOk = true; m = o; }
-      else if (m && m.rz === 1 && (m.k === 'roffer' || m.k === 'ranswer') && p) p.rzOk = true;
+      // (and against what this channel holds: a difference from a description it no longer has is asked for whole)
+      if (m && (m.k === 'rz' || m.k === 'roffer' || m.k === 'ranswer' || m.k === 'sig')) {
+        let r = null; try { r = __G.meetTurn.rzRecv(dc, m); } catch (e) {}
+        if (!r) return;
+        if (r.rz && p) p.rzOk = true;
+        if ((r.back || r.again) && p) { if (DEBUG_ON && typeof clog === 'function') clog('rz-miss ' + String(p.id).slice(0, 6) + (r.back ? ' ask-whole' : ' send-whole')); dcSend(p, r.back || r.again); }
+        m = r.m; if (!m) return;
+      }
       if (m && m.from != null && (typeof isEjected === 'function' && isEjected(String(m.from)) === true)) return; // a forwarded frame FROM a forger (fsig/fhi/fmesh)
       // ANY DataChannel receive is FIRST-HAND transport proof (peer-instance
       // regression report, 2026-07-27): the starve edge keyed on MESH

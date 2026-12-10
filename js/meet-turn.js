@@ -2397,6 +2397,14 @@
   //      (a dozen m-lines, tens of KB). rzPack sends the distinct lines once and each section as numbers; rzOpen gives
   //      the exact text back. A page says it reads the packed form with `rz: 1` on the plain roffer/ranswer it sends, and
   //      a packed frame says so by itself; a far end that never says it (an older page) is sent plain descriptions.
+  //      ...AND ONLY WHAT CHANGED (0.9.28, ONEROOM10): the coturn of the free pool drops every byte past its cap in a second,
+  //      the voice with it, and a packed description was still 10-20 KB (an ICE restart's, sent plain, 20 KB). Each end of a
+  //      channel keeps the last descriptions it sent and received on it, named by rzHash; every packed frame says which of
+  //      mine the far end holds last (`h`), and once it has said so, what I send is the difference from that one (`b`):
+  //      runs of its lines, and the new lines once (a few hundred bytes for a renegotiation, an ICE restart included,
+  //      which then goes packed too, t:'s'). The text that comes out is checked against its name (`z`); a far end that
+  //      cannot open one says so (t:'m') and is sent the whole description again. A page that never says `h` (an older
+  //      one) is sent what it was sent before. The state lives and dies with the channel (both ends' state is per channel).
   // dtxSdp(sdp) -> the same description with usedtx=1 on every Opus format of every audio section (a string in, a string out)
   function dtxSdp(sdp) {
     if (typeof sdp !== 'string' || sdp.indexOf('m=audio') < 0) return sdp;
@@ -2436,13 +2444,126 @@
     if (msg.oid != null) out.oid = msg.oid;
     return out;
   }
-  function rzOpen(m) {
-    if (!m || m.k !== 'rz' || (m.t !== 'o' && m.t !== 'a') || typeof m.y !== 'string' || !Array.isArray(m.d) || !Array.isArray(m.s) || m.s.length > RZ_MAX_LINES) return null;
-    const lines = [];
-    for (const i of m.s) { if (!Number.isInteger(i) || i < 0 || i >= m.d.length || typeof m.d[i] !== 'string') return null; lines.push(m.d[i]); }
-    const out = { k: m.t === 'o' ? 'roffer' : 'ranswer', sdp: { type: m.y, sdp: lines.join(m.n ? '\r\n' : '\n') } };
+  // rzOpen(frame, held?, own?) -> the roffer/ranswer (or, t:'s', the sig) it was made from, or null. held(name) -> the text of
+  // a description this end received by that name, own(name) -> one it sent (rzRecv's): a frame made as a difference opens
+  // only against them (`b` theirs, as I hold it; `r` mine, as they hold it).
+  function rzOpen(m, held, own) {
+    if (!m || m.k !== 'rz' || (m.t !== 'o' && m.t !== 'a' && m.t !== 's') || typeof m.y !== 'string' || !Array.isArray(m.d) || !Array.isArray(m.s) || m.s.length > RZ_MAX_LINES) return null;
+    if (m.t === 's' && !(m.g && typeof m.g === 'object' && !Array.isArray(m.g) && (m.g.kind === 'offer' || m.g.kind === 'answer') && !('sdp' in m.g))) return null;
+    let B = [];
+    for (const [nm, get] of [[m.b, held], [m.r, own]]) {
+      if (nm == null) continue;
+      const bt = typeof get === 'function' ? get(nm) : null; if (typeof bt !== 'string') return null;
+      B = B.concat(rzLines(bt));
+    }
+    const lines = [], nb = B.length;
+    const at = (j) => (j < nb ? B[j] : j - nb < lines.length ? lines[j - nb] : undefined);   // the base, then what is made so far
+    for (const i of m.s) {
+      if (Number.isInteger(i) && i >= 0) { if (i >= m.d.length || typeof m.d[i] !== 'string') return null; lines.push(m.d[i]); }
+      else if (Number.isInteger(i) && i < 0) { const l = at(-i - 1); if (l === undefined) return null; lines.push(l); }
+      else if (Array.isArray(i) && i.length === 2 && Number.isInteger(i[0]) && Number.isInteger(i[1]) && i[0] >= 0 && i[1] > 0 && i[1] <= RZ_MAX_LINES) { for (let j = i[0]; j < i[0] + i[1]; j++) { const l = at(j); if (l === undefined) return null; lines.push(l); } }
+      else return null;
+      if (lines.length > RZ_MAX_LINES) return null;
+    }
+    const text = lines.join(m.n ? '\r\n' : '\n');
+    if (m.z != null && rzHash(text) !== m.z) return null;
+    const desc = { type: m.y, sdp: text };
+    if (m.t === 's') return { k: 'sig', msg: Object.assign({}, m.g, { sdp: desc }) };
+    const out = { k: m.t === 'o' ? 'roffer' : 'ranswer', sdp: desc };
     if (m.oid != null) out.oid = m.oid;
     return out;
+  }
+  // rzHash(text) -> the name of a description's text on a channel (FNV-1a and the length; checked again on every opening)
+  function rzHash(t) {
+    let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(36) + '.' + t.length.toString(36);
+  }
+  const rzLines = (t) => t.split(t.indexOf('\r\n') >= 0 ? '\r\n' : '\n');
+  // rzDesc(msg) -> the description a channel frame carries ({ type, sdp } with a text sdp), or null: a roffer/ranswer, or a
+  // sig offer/answer (an ICE restart or a dial on the pair's own channel).
+  function rzDesc(msg) {
+    if (!msg) return null;
+    const d = msg.k === 'roffer' || msg.k === 'ranswer' ? msg.sdp : msg.k === 'sig' && msg.msg && (msg.msg.kind === 'offer' || msg.msg.kind === 'answer') ? msg.msg.sdp : null;
+    return d && typeof d.sdp === 'string' && typeof d.type === 'string' ? d : null;
+  }
+  // rzDiff(lines, base lines) -> { d, s }: the new lines in order, each run found earlier as [from, count] (one line as
+  // -(from + 1)), where from counts along the base and then the new lines already made (a description repeats itself
+  // section by section, so a new section is mostly a run of an earlier one); any other line is its place in d (once each).
+  // The base is what both ends hold: my last description the far end said it holds (b), then its own last one I hold (r:
+  // an answer is mostly the offer's lines, and the first section of a kind one end sends is mostly what the other sent).
+  const RZ_CANDS = 32;
+  function rzDiff(lines, B) {
+    const nb = B.length, at = new Map();
+    const note = (l, j) => { let a = at.get(l); if (!a) at.set(l, (a = [])); if (a.length < RZ_CANDS) a.push(j); };
+    for (let j = 0; j < nb; j++) note(B[j], j);
+    const line = (j) => (j < nb ? B[j] : lines[j - nb]);
+    const dAt = new Map(), d = [], s = [];
+    for (let i = 0; i < lines.length;) {
+      const c = at.get(lines[i]);
+      let bj = -1, bn = 0;
+      if (c) for (const j of c) { let n = 0; while (i + n < lines.length && line(j + n) === lines[i + n]) n++; if (n > bn) { bn = n; bj = j; } }
+      if (!bn) { let k = dAt.get(lines[i]); if (k === undefined) { k = d.length; d.push(lines[i]); dAt.set(lines[i], k); } s.push(k); bn = 1; }
+      else s.push(bn === 1 ? -bj - 1 : [bj, bn]);
+      for (let t = 0; t < bn; t++) note(lines[i + t], nb + i + t);
+      i += bn;
+    }
+    return { d, s };
+  }
+  // THE CHANNEL'S END (TURN.23.2): rzSend on every frame dcSend puts on a pair's channel, rzRecv on every frame it brings.
+  // State on the channel object: out/inn = the last RZ_KEEP descriptions sent / received there by name, held = the name of
+  // mine the far end said it holds last, dz = the far end reads differences.
+  const RZ_KEEP = 6;
+  function rzState(dc) { return dc.__rz || (dc.__rz = { out: new Map(), inn: new Map(), held: null, dz: false, bare: false }); }
+  function rzKeep(map, k, v) { map.delete(k); map.set(k, v); while (map.size > RZ_KEEP) map.delete(map.keys().next().value); }
+  function rzLast(map) { let k = null; for (const x of map.keys()) k = x; return k; }
+  // rzSend(dc, msg, rzOk) -> the frame to send for msg (msg itself when it carries no description). rzOk: the far end said
+  // it reads the packed form.
+  function rzSend(dc, msg, rzOk) {
+    const desc = rzDesc(msg); if (!desc || !dc) return msg;
+    const st = rzState(dc), text = desc.sdp, name = rzHash(text);
+    rzKeep(st.out, name, { text, msg });
+    if (!rzOk) return msg.k === 'sig' ? msg : Object.assign({}, msg, { rz: 1 });
+    if (msg.k === 'sig' && !st.dz) return msg;   // a far end that reads no differences is sent the sig as it always was
+    let z;
+    if (!st.dz) { z = rzPack(msg); if (!z) return msg; z.h = rzLast(st.inn) || ''; return z; }   // the far end reads lines once, not runs
+    const crlf = text.indexOf('\r\n') >= 0; if (crlf && /(^|[^\r])\n/.test(text)) return msg;   // mixed line ends: the plain frame goes
+    if (msg.k === 'sig') {
+      for (const k of Object.keys(msg)) if (k !== 'k' && k !== 'msg') return msg;
+      const g = Object.assign({}, msg.msg); delete g.sdp;
+      z = { k: 'rz', t: 's', y: desc.type, n: crlf ? 1 : 0, g };
+    } else {
+      for (const k of Object.keys(msg)) if (k !== 'k' && k !== 'sdp' && k !== 'oid' && k !== 'rz') return msg;
+      z = { k: 'rz', t: msg.k === 'roffer' ? 'o' : 'a', y: desc.type, n: crlf ? 1 : 0 };
+      if (msg.oid != null) z.oid = msg.oid;
+    }
+    const lines = text.split(crlf ? '\r\n' : '\n');
+    if (lines.length > RZ_MAX_LINES) return msg;
+    const base = !st.bare && st.held != null ? st.out.get(st.held) : null, rn = st.bare ? null : rzLast(st.inn);
+    st.bare = false;   // (once after a miss: a frame that leans on nothing)
+    const df = rzDiff(lines, (base ? rzLines(base.text) : []).concat(rn ? rzLines(st.inn.get(rn)) : []));
+    z.d = df.d; z.s = df.s; if (base) z.b = st.held; if (rn) z.r = rn; z.z = name; z.h = rzLast(st.inn) || '';
+    return z;
+  }
+  // rzRecv(dc, m) -> { m: the frame as it was made (null: nothing to hand on), rz: the far end reads the packed form,
+  // back: a frame to send the far end (it could not be opened: send it whole), again: a frame of mine to send again }
+  function rzRecv(dc, m) {
+    if (!m) return { m };
+    const st = dc ? rzState(dc) : null;
+    if (m.k === 'rz') {
+      if (m.t === 'm') {   // the far end could not open the difference named z: it is sent whole (if it is still my last)
+        if (!st) return { m: null };
+        st.held = null; st.bare = true; const e = typeof m.z === 'string' ? st.out.get(m.z) : null;
+        return { m: null, again: e && rzLast(st.out) === m.z ? e.msg : null };
+      }
+      if (st && typeof m.h === 'string') { st.dz = true; st.held = m.h || null; }
+      const o = rzOpen(m, st ? (k) => st.inn.get(k) : null, st ? (k) => { const e = st.out.get(k); return e && e.text; } : null);
+      if (!o) return { m: null, rz: true, back: (m.b != null || m.r != null) && typeof m.z === 'string' ? { k: 'rz', t: 'm', z: m.z } : null };
+      if (st) { const t = (o.k === 'sig' ? o.msg.sdp : o.sdp).sdp; rzKeep(st.inn, rzHash(t), t); }
+      return { m: o, rz: true };
+    }
+    const desc = rzDesc(m);
+    if (desc && st) rzKeep(st.inn, rzHash(desc.sdp), desc.sdp);
+    return { m, rz: m.rz === 1 && (m.k === 'roffer' || m.k === 'ranswer') };
   }
   // THE BYTE BUDGET OF ONE FREE LINK, each way, from the pool's cap (wire bytes a second): at rest (every mic muted) a
   // third of it; with every seat talking five sixths (one mix at AUX_AUDIO_BPS is 8 KB/s of sound and 3.5 of packet
@@ -2455,7 +2576,7 @@
   function linkBudget(capBps) { const c = +capBps > 0 ? +capBps : 0; return { cap: c, rest: Math.floor(c / 3), talk: Math.floor(c * 5 / 6), silentPps: OPUS_FRAMES_PS / 4 }; }
 
   const api = {
-    dtxSdp, rzPack, rzOpen, linkBudget,
+    dtxSdp, rzPack, rzOpen, rzHash, rzDiff, rzSend, rzRecv, linkBudget,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, SCREEN_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,

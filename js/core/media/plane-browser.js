@@ -4354,7 +4354,7 @@
     // A NEW HEAD IN MY ROW: my jobs to my row's head ('sub', 'sdrow') follow rowHeadPid, which stays on the heir until my
     // seat hears the head cell's new occupant first-hand. Re-route them the moment that target moves (checked each mesh
     // tick) or the link to the head comes up, not at the next 2 s sweep: one coalesced reconcile per such event.
-    let headShipTo = null;   // the head my last reconcile shipped to
+    let headShipTo = null, mixEar = '';   // the head my last reconcile shipped to; SUB.13.2 mixEar: '*' = I ride (the mix is my whole ear), else the seat-link people on my play side, as of the last sweep
     function headSendsStale() { const c = (0, /*()*/__C.meshCoord)(); return !!c && c.i !== 0 && (0, /*()*/__C.rowHeadPid)(c) !== headShipTo; }
     function headLinkUp(pid) {
       const c = (0, /*()*/__C.meshCoord)(); if (!c || c.i === 0 || !pid) return;
@@ -5142,6 +5142,10 @@
       if (MM.setTalkSource) MM.setTalkSource((pid) => { try { return !!__C.speakingOf.get(pid === __C.myId ? 'me' : pid); } catch (e) { return false; } });
       const s = (0, /*()*/__C.meshSeat)(), c = (0, /*()*/__C.meshCoord)();
       headShipTo = c && c.i !== 0 ? (0, /*()*/__C.rowHeadPid)(c) : null;
+      // SUB.13.2 ONE COPY OF A VOICE AT THE HAND-OVER: whose voice a seat link's mix carries to my ear as of THIS sweep (every row
+      // mate while I ride my holder's mix; a seat-link person on my play side). Their own streams stay shut in the row bus
+      // (applyBuses) until the sweep that lets the mix go, and open right after it: the two switch together, never both, never neither.
+      { const me = (0, /*()*/__C.pipePeers)('ride').length ? '*' : (0, /*()*/__C.pipePeers)('play').join(','); if (me !== mixEar) { mixEar = me; Promise.resolve().then(() => { try { applyBuses(); } catch (e) {} }); } }
       // Container-registry hygiene: a job key's forever-container survives
       // unship ON PURPOSE (same sid on re-ship), but a container whose PEER
       // has left the room can never be shipped again — reap those, bounded
@@ -5173,7 +5177,10 @@
       // L53: with no cell I play what my door ships me, the stagers' sound and the strip, and send nothing.
       // SUB.13.2: a seat that rides its seat link (no cell yet, the link up) holds its media as it stands: the pipe-era send to its holder
       // and the holder's mix keep playing until its placement lands; the sweep after that places them by its cell
-      if (s && !c && (0, /*()*/__C.pipePeers)('ride').length) return;
+      // ...and it rides on after its placement until its holder's own voice flows here (the play side lets the mix go): a seat that
+      // is not a head has no ear for a pipe's mix, so the sweep by its cell would stop the mix before the voice that replaces it
+      // had crossed (1.3 s unheard on the 1-on-1 walk-in, every time the answer took that long). One sweep then swaps the two.
+      if (s && (0, /*()*/__C.pipePeers)('ride').length) return;
       const leaf = s && !c ? (0, /*()*/__C.doorLeaf)() : null;
       if (leaf) {
         if (__C.mosJobs.size || prodPack || roomPack || sdView || downFolds.size || l14Packs.size || stripPack) { stopMosaic(); return; }   // a seat that lost its cell ships nothing: what it sent and packed ends first (its door's announces come again with the next sweep)
@@ -6686,7 +6693,8 @@
         // friend carries (relayVia). The tile's element can hold a painted
         // picture instead (camera off), which has no sound.
         const voice = p.relayed ? ((__C.relayVia.get(pid) || {}).stream || null) : (p.stream || null);
-        const heard = !!(bus && !sealed && !(0, /*()*/__C.isHeld)(pid) && !(typeof __C.botHidden === 'function' && (0, /*()*/__C.botHidden)(pid)));
+        const inMix = mixEar === '*' || (mixEar !== '' && mixEar.split(',').indexOf(pid) >= 0);   // SUB.13.2: a seat link's mix still carries this voice to my ear
+        const heard = !!(bus && !sealed && !inMix && !(0, /*()*/__C.isHeld)(pid) && !(typeof __C.botHidden === 'function' && (0, /*()*/__C.botHidden)(pid)));
         // DEBUG: a person's own voice opens or closes here (the seat-link hand-over traces read it against the mix's claim)
         if (__C.DEBUG_ON && p.__busHeard !== heard) { p.__busHeard = heard; try { (0, /*()*/__C.clog)('bus ' + String(pid).slice(0, 6) + (heard ? ' on' : ' off') + ' mate=' + (mates.has(pid) ? 1 : 0) + ' voice=' + (voice ? String(voice.id).slice(0, 8) : '-')); } catch (e) {} }
         busVolume(p.video, heard ? faders[bus] : 0, voice);
