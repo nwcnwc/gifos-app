@@ -21968,10 +21968,10 @@
           if (pipeResSent.get(k) !== hp.pc) { pipeResSent.set(k, hp.pc); dcSend(hp, { k: 'pres', via: e.peer }); }
         }
       }
-      // DEBUG: a seat link's sound on the wire, both ways, about twice a second for its first 30 s (the hand-over traces)
+      // DEBUG: a seat link's sound on the wire, both ways, each TURN step for its first 80 (the hand-over traces)
       if (typeof DEBUG_ON !== 'undefined' && DEBUG_ON && typeof clog === 'function') for (const e of turnLinks.pipeEnds()) {
         if (!e || !e.in || !e.up) continue; const q = peers.get(e.peer); if (!q || !q.pc) continue;
-        const now = Date.now(); q.__audT0 = q.__audT0 || now; if (now - q.__audT0 > 30000 || now - (q.__audAt || 0) < 400) continue; q.__audAt = now;
+        q.__audN = (q.__audN || 0) + 1; if (q.__audN > 80) continue;   // the first 80 TURN steps of the link (a step is a mesh tick)
         q.pc.getStats().then((st) => { const o = []; st.forEach((x) => { if (x.kind !== 'audio') return; if (x.type === 'outbound-rtp') o.push('tx' + x.mid + ':' + x.packetsSent); if (x.type === 'inbound-rtp') o.push('rx' + x.mid + ':' + x.packetsReceived + ':' + Math.round((x.totalAudioEnergy || 0) * 1000)); });
           const tr = []; try { for (const t of q.pc.getTransceivers()) if (t.sender && t.sender.track && t.sender.track.kind === 'audio') tr.push(t.mid + (t.sender === q.mainA ? 'M' : '') + (t.sender.track.enabled ? '' : 'x')); } catch (e2) {}
           clog('aud ' + String(e.peer).slice(0, 6) + ' ' + o.join(' ') + ' snd=' + tr.join(',')); }).catch(() => {});
