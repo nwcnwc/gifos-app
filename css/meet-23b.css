@@ -22,6 +22,8 @@ body.comfy.show-stage #stagefeed > .rowtile[data-comfy="1"] video {
    and the dock (z 32), so a drag cannot cover a control for good. */
 body.comfy [data-float] { z-index: 5; }
 body.comfy:not(.gallery-scroll) [data-float] { touch-action: none; }
+/* A tile in the Drag view drags by touch whatever it holds: its video (touch-action pan-x pan-y in meet.css) must not take the touch for a scroll. */
+body.comfy:not(.gallery-scroll) [data-float] video, body.comfy:not(.gallery-scroll) [data-float] canvas { touch-action: none; }
 /* Row and Stadium tiles are squares (meet-zones) with soft corners. */
 body.comfy:not(.has-app):not(.broadcast):not(.app-room):not(.solo-app) .tile[data-comfy="1"],
 body.comfy.has-peers:not(.has-app):not(.broadcast):not(.app-room):not(.solo-app) .tile.me[data-comfy="1"] { border-radius: var(--r-md); overflow: hidden; }

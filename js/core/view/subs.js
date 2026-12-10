@@ -40,17 +40,25 @@
     : tx('subMeetings1', 'Your plan works on all your devices, in one meeting at a time. Joining a meeting on any of them uses it there. To use it on another device, choose Copy my plan to another device on ' + root.GifOS.env.host + '/subscription.'));
   const planName = (tier, t) => (PLAN_NAME[tier] ? tx(PLAN_NAME[tier], t.name) : t.name);
   const planShort = (tier) => { const x = PLAN_SHORT[tier]; return x ? tx(x[0], x[1]) : tx('planNone', 'No plan'); };
+  // A pass whose plan has no short name still reads as what it is, a pass: never "No plan" beside "until" (that contradicts itself).
+  const passName = (tier) => (PLAN_SHORT[tier] ? planShort(tier) : tx('planPass', 'Pass'));
+  const dayOf = (s) => { try { return new Date(s * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
   const clockOf = (s) => { try { return new Date(s * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   function leftOf(sec) {
     const m = Math.max(0, Math.ceil(sec / 60));
     const h = Math.floor(m / 60), mm = m % 60;
+    if (h >= 48) return tx('leftD', '{d} d').replace('{d}', Math.floor(h / 24));   // never "2098 h": days past two days
     return h ? tx('leftHM', '{h} h {m} m').replace('{h}', h).replace('{m}', mm) : tx('leftM', '{m} m').replace('{m}', mm);
   }
   const fill = (t, vars) => String(t).replace(/\{(\w+)\}/g, (x, k) => (vars[k] != null ? String(vars[k]) : x));
   // One line for the meeting's status: what is in effect, quietly.
   function nowLine(c) {
     if (c.now.why === 'pass' && !Number.isFinite(c.now.until)) return planShort(c.now.tier);
-    if (c.now.why === 'pass') return fill(tx('nowPassLine', '{plan} until {until}, {left} left'), { plan: planShort(c.now.tier), until: clockOf(c.now.until), left: leftOf(c.now.until - nowS()) });
+    if (c.now.why === 'pass') {
+      // Far off (past two days): the date alone says it; a clock time and a count of hours are noise.
+      if (c.now.until - nowS() >= 48 * 3600) return fill(tx('nowPassDateLine', '{plan} until {date}'), { plan: passName(c.now.tier), date: dayOf(c.now.until) });
+      return fill(tx('nowPassLine', '{plan} until {until}, {left} left'), { plan: passName(c.now.tier), until: clockOf(c.now.until), left: leftOf(c.now.until - nowS()) });
+    }
     if (c.now.why === 'sub') return planShort(c.now.tier);
     return '';
   }

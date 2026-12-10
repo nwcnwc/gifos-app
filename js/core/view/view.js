@@ -795,7 +795,12 @@
     // "No blur picked…", or "4 in the meeting · 180p …"). A tap opens it.
     function statusMessage() {
       const title = (statusEl.getAttribute('title') || '').trim();
-      const text = (statusEl.textContent || '').trim();
+      // The plan line (#sub-now) is a child button of the status line: textContent would glue it onto the room text
+      // ("360pNo plan..."), so it joins with a separator.
+      const nowEl = statusEl.querySelector ? statusEl.querySelector('#sub-now') : null;
+      const lead = Array.prototype.filter.call(statusEl.childNodes || [], (n) => n !== nowEl).map((n) => n.textContent || '').join('').trim();
+      const planTxt = nowEl && !nowEl.hidden ? (nowEl.textContent || '').trim() : '';
+      const text = planTxt ? (lead ? lead + ' \u00b7 ' + planTxt : planTxt) : lead;
       return (title && title.length >= text.length) ? title : (text || title);
     }
     function paintStatusSheet() {
@@ -10508,6 +10513,12 @@
         // The content bar never tucks, so its tabs and tools, its exit and the view menu are presses too.
         // So is the My Room bar ("Give my card", "Swap cards"): it never tucks either, and its first tap was eaten.
         if (t && t.closest && t.closest('.fitbtn, .topchip, #unmute, #showcam, #chatnote, #chatpanel, #chatbadge, #chatpreview, .name-modal, #waitlist, #tilewin, .tile-open, #appbar, .ct-bar, .ct-exit, #viewpick, .ctarea button, #mr-bar, ' + CHROME_DIALOGS)) {
+          wakeOnClick = true;
+          return;
+        }
+        // A tile of the Drag view is grabbed by the first touch (the drag handler of js/meet-views.js listens for this very
+        // pointerdown): the touch wakes the chrome and the drag still starts, so no tile needs a second try.
+        if (t && t.closest && document.body.classList.contains('view-drag') && t.closest('[data-float]:not(.fl-rz)')) {
           wakeOnClick = true;
           return;
         }
