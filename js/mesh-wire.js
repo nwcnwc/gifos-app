@@ -903,6 +903,10 @@
         // an unrelated frame aborting an in-flight FIND descent thrashes the
         // dance. The seat's own 20/60-tick retries govern pre-seat pacing.)
         if (m.t === 'nosock' && penv) { try { penv.relayFrame(m); } catch (e) {} }   // L33.11: the seat hears the bounce as BUSY{nosock}
+        // THE LOCK LEFT ME BEHIND: the room's lock changed and this socket has not passed it. The door closes it at the room's next
+        // event after a short stay (so a change order still reaches me); a quiet room has no next event, so I come back myself when
+        // the stay is over, with the proof I hold then: let in, or told the password changed.
+        if (m.t === 'pwcut' && Number.isSafeInteger(m.ms) && m.ms >= 0) { const s0 = sock; setTimeout(() => { if (s0 && sock === s0 && !stopped) { try { s0.close(); } catch (e) {} sock = null; } }, m.ms); }
         if (m.t === 'error' && /password/i.test(m.error || '')) { if (/password changed/i.test(m.error)) doorChanged = true; fireLocked(true); } // relay courtesy gate; 'password changed': the lock I presented is older than the room's
         // THE ROOM ACL (docs/relay-lockdown.md "Meeting size: who decides"): the relay refused this upgrade because the
         // meeting is full, and names its limit. It closes 4020 straight after (final for this attempt, gifos-net.js),
