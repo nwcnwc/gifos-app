@@ -2,6 +2,26 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.119",
+      "date": "2026-12-10",
+      "headline": "Calls through a relay join as one room, steadier sound, and a self-locking Monitor wall",
+      "features": [
+        "Monitor: the wall now locks itself after a quiet spell (Lock after 5 / 15 / 30 / 60 minutes or Never in the page, 15 by default) with a PIN or passkey. A fall, no-movement or camera-offline alert still shows above the lock as 'Room <name> needs help: unlock to view' with a ring, and unlocking opens that room."
+      ],
+      "fixes": [
+        "A 1-on-1 call that can only connect through a relay server is now one room: both people see and hear each other as in any call, and it switches to a direct connection by itself as soon as one is possible.",
+        "When a colleague on your own network joins a call you reached through a relay server, you hear them as fast as before, and moving between rooms never leaves a silence.",
+        "Sound: after a row reshuffle a new row-mate could stay silent to you until someone rejoined; their voice now always gets through.",
+        "When someone's page closes or crashes in a 1-on-1, the other person sees them leave within about 20 seconds (it took up to two minutes); a short network blip keeps their place.",
+        "A Firefox participant's call connects at once.",
+        "A host whose tab froze while connecting asks the other person again as soon as it is back.",
+        "Someone returning to their place is not shown twice, and a three-person meeting settles faster.",
+        "The Camera and Mic buttons show off as soon as you leave a meeting, and leaving closes every meeting dialog.",
+        "Sound first: a big download never strains the call, and a connection that turns weak during a call keeps its sound.",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
       "version": "0.9.28.118",
       "date": "2026-12-09",
       "headline": "Remote Control, Bodycam on every Home Screen, and the call's sound first on slow connections",
