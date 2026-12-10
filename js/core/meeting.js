@@ -5708,8 +5708,11 @@
       // Share again after a reload). The plane captures; its report ('share') hands the stream back up.
       shareAct = (on, why) => { if (on) (0, /*()*/__M.startScreenShare)(); else (0, /*()*/__M.stopScreenShare)(why); },
       shareAgain = () => { (0, /*()*/__M.startScreenShare)(true); },
-      stageVoice = (() => {
-        const all = new Map(); // pid -> { an, src, data, tid }: the Stage feed's audio, for a Stage seat holder
+      // A VOICE METERED FROM A SLOT (mosIn key pre + pid): a Stage seat holder's voice from its Stage feed ('stg:'), and the far person
+      // of a relayed link whose far room is that one person ('subu:', the link's room mix: SUB.13.11 D3, the tile drawn from link-up
+      // frames that person's voice before they walk in)
+      slotVoice = (pre) => {
+        const all = new Map(); // pid -> { an, src, data, tid }: the slot's audio
         const drop = (id) => {
           const m = all.get(id);
           if (!m) return;
@@ -5720,7 +5723,7 @@
         const meter = (id) => {
           let tr = null;
           try {
-            const c = mosIn && mosIn.get('stg:' + id);
+            const c = mosIn && mosIn.get(pre + id);
             const ts = c && c.stream && c.stream.getAudioTracks ? c.stream.getAudioTracks() : [];
             for (const t of ts) if (t.readyState === 'live') { tr = t; break; }
           } catch (e) { tr = null; }
@@ -5738,7 +5741,8 @@
           } catch (e) { return null; }
         };
         return { all, drop, meter };
-      })();
+      },
+      stageVoice = slotVoice('stg:'), pipeVoice = slotVoice('subu:');
     const speakingOf = new Map(); // id ('me'|pid) -> bool, for the composite overlay
     let rowMixTalkAt = 0; // L49: last hot sample of my own meter. A breath is not "stopped talking".
     function releaseMeter(id) {
@@ -5902,6 +5906,7 @@
       let mos = null;
       try { mos = mosIn && typeof mosIn.get === 'function' ? mosIn : null; } catch (e) { mos = null; }
       const holdsStage = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('stg:' + id) && !!stgNow() && stgSet.has(id);
+      const pipeOne = (id) => !!mos && id !== 'me' && id !== myId && !!mos.get('subu:' + id) && !!turnLinks && typeof turnLinks.farOne === 'function' && turnLinks.farOne(id) && isPipePeer(id);   // the link's room mix is that person's voice alone
       // The same verdict frames a person's own Stage picture (the view's Stage tile, its 'stageView' sink).
       const frameStage = (pid, on) => {
         const s = sinks.get('stageView:' + pid), el = s && s.el;
@@ -5937,7 +5942,7 @@
           if (speakingOf.get(id)) { t.tile.classList.remove('speaking'); speakingOf.set(id, false); }
           continue;
         }
-        const loud = voiceOn(id, holdsStage(id) ? (stageVoice.meter(id) || m) : m);
+        const loud = voiceOn(id, holdsStage(id) ? (stageVoice.meter(id) || m) : (pipeOne(id) && pipeVoice.meter(id)) || m);
         const speaking = heldOn(id, loud, liveMic(id));
         t.tile.classList.toggle('speaking', speaking);
         if (id === 'me' ? !!(myStatus.stg || myStatus.sso) : holdsStage(id)) frameStage(id === 'me' ? myId : id, speaking);
@@ -5956,6 +5961,22 @@
         const on = !!m && heldOn(id, voiceOn(id, m), liveMic(id));
         if (m) speakingOf.set(id, on); else speakingOf.delete(id);
         frameStage(id, on);
+      }
+      // SUB.13.11 D3: the far person of a relayed link whose far room is that one person, with no voice of its own here yet: the
+      // verdict comes from the link's room mix (it is that person's voice alone), on that person's own tile
+      if (mos && mos.size) for (const k of mos.keys()) {
+        if (typeof k !== 'string' || k.indexOf('subu:') !== 0) continue;
+        const id = k.slice(5);
+        if (meters.has(id) || !pipeOne(id)) continue;
+        const m = pipeVoice.meter(id), t = peers.get(id);
+        const on = !!m && heldOn(id, voiceOn(id, m), liveMic(id));
+        if (m) speakingOf.set(id, on); else speakingOf.delete(id);
+        if (t && t.tile) t.tile.classList.toggle('speaking', on);
+      }
+      if (pipeVoice.all.size) for (const id of Array.from(pipeVoice.all.keys())) {
+        if (pipeOne(id)) continue;
+        pipeVoice.drop(id);
+        if (!meters.has(id)) { speakingOf.delete(id); voiceHeardAt.delete(id); const t = peers.get(id); if (t && t.tile) t.tile.classList.remove('speaking'); }
       }
       if (stageVoice.all.size) for (const id of Array.from(stageVoice.all.keys())) {
         if (holdsStage(id)) continue;

@@ -2264,6 +2264,9 @@
       // a knocker said "you alone"; walkOut(): the grant my seat founds its door with, once; walkJoin(): the door the TURN seat I
       // referred to founded ({ pid, r }, once); walkRefused(): the knockers to hold (tag 14), once
       seatNumber() { const L = seatL(); return L ? pipeNo(L.l) : -1; },
+      // SUB.13.11 D3: my link to pid joins my room to a room of that one person (a seat link: that person walked in; a pipe: its end names
+      // its side's Section 1 as that person alone)
+      farOne(pid) { const L = links.get(pid); if (!L || L.sb || L.state !== 'up') return false; if (L.in === L.far) return true; return L.in == null && Array.isArray(L.farS1) && L.farS1.length === 1 && L.farS1[0] === pid; },
       relayed(pid) { const L = links.get(pid); return !!L && L.state !== 'closed' && !L.direct; },
       alone(pid) { sub13Alone(pid); },
       walkOut() { const o = wo.out; wo.out = null; return o; },
