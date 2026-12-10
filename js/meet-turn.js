@@ -364,7 +364,7 @@
     if (f.q === 'p' || f.q === 'b' || f.q === 'n') return f.b === 0 || f.b === 1;
     if (f.q === 'o') return (f.b === 4 && f.m === undefined) || (typeof f.m === 'string' && PROBE_RE.test(f.m) && (f.b === undefined || f.b === 0 || f.b === 1 || f.b === 2 || f.b === 3));   // b 4: the probe's pair found no path, stand on TURN.9's seat again (refute)
     if (f.q === 'c') return f.b === undefined || f.b === 1;   // TURN.5.3: a cut probe's question, and its answer (b 1)
-    if (f.q === 'e') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3 || f.b === 4;   // SUB.13: my end walked in on this link, it is my seat link now (b 1: the holder heard it); SUB.13.6: b 2 my end walks out (b 3: heard), b 4 to the knocker: I sit at l<r>'s door
+    if (f.q === 'e') return f.b === undefined || f.b === 1 || f.b === 2 || f.b === 3 || f.b === 4 || f.b === 5 || f.b === 6;   // SUB.13: my end walked in on this link, it is my seat link now (b 1: the holder heard it); SUB.13.6: b 2 my end walks out (b 3: heard), b 4 to the knocker: I sit at l<r>'s door; SUB.13.2: b 5 I hear your own stream on this seat link (b 6: heard)
     return false;
   }
 
@@ -1055,6 +1055,7 @@
       }
       if (f.q === 'e' && f.b === 3) { if (wo.grant && L && L.far === wo.grant.far && L.l === f.l) { wo.grant.heard = true; walkOutStep(io.now()); } return; }   // SUB.13.6: my holder heard I walk out
       if (f.q === 'e' && f.b === 2) { if (L && !L.sb && L.l === f.l && L.in === L.far) { L.in = null; L.inDoor = undefined; L.farR = pipeNo(L.l); L.outAt = io.now(); L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-out ' + short(L.far) + ' walks out to ' + L.farR + ': my link to it is a pipe again'); io.changed(L.far); } if (L && L.l === f.l && L.in == null) tvSend(from, { k: 'tv', q: 'e', l: f.l, b: 3 }); return; }   // SUB.13.6: my TURN seat walks out: its goodbye at my door is that walk, not a leave
+      if (f.q === 'e' && (f.b === 5 || f.b === 6)) { if (L && !L.sb && L.l === f.l && L.in != null) { ownSync(L); if (f.b === 5) { if (!L.ownHeard) log('sub-seat ' + L.l + ': ' + short(L.far) + ' hears my own stream, my mix to it ends'); L.ownHeard = true; io.changed(L.far); tvSend(from, { k: 'tv', q: 'e', l: L.l, b: 6 }); } else L.hearEcho = true; } return; }   // SUB.13.2: one copy of a voice, both sides (only on a seat link: a late word on a pipe again is dropped)
       if (f.q === 'e') { if (f.b === 1) { if (L.in === io.me()) L.inHeard = true; return; } if (L.sb || L.in === io.me()) return; if (L.in !== L.far) { L.in = L.far; L.go = null; L.wk = null; log('sub-walk held ' + L.l + ': ' + short(L.far) + ' walked in, my link to it is its seat link'); io.changed(L.far); } tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 1 }); return; }   // SUB.13.2: the far end walked into my door on this link: I am its holder
       if (f.q === 'r') { L.readyFar = true; maybeDial(L); return; }
       if (f.q === 'd') { if (!L.sb) return; if (L.opener) { if (L.direct && !L.dEcho) { L.dEcho = true; maybeDial(L); } } else { setDirect(L); tvSend(L.far, { k: 'tv', q: 'd', l: L.l }); } return; }   // the target echoes: the opener dials only then
@@ -1699,6 +1700,8 @@
     // r, the knocker is told on its pc ('e' b 4, l<r>) and enters r (the sim's SUB13J). Refused: the knocker hears HOME tag 14.
     const wo = { x: null, st: 'idle', gen: 0, retryAt: 0, grant: null, saidAt: 0, saidN: 0, out: null, tell: null, refuse: [], join: null };
     let walkOutAt = -Infinity;
+    // SUB.13.2: the own-stream words ('e' b 5/6) belong to one seat-link episode: a change of L.in starts them over
+    function ownSync(L) { if (L.ownIn !== L.in) { L.ownIn = L.in; L.ownHeard = false; L.hearOwn = false; L.hearEcho = false; L.hearN = 0; L.hearSaidAt = 0; } }
     function seatL() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state !== 'closed') return L; return null; }
     function sub13Alone(pid) {
       const L = seatL(); if (!L || !pid || pid === L.far || wo.x) return;
@@ -2126,6 +2129,7 @@
         // SUB.13 a seat link's vouches name the door BOTH its ends sit in (the Worker's walked-in record): when that door is known or moves
         // (the walk lands, the holder hears it), the link's vouches are made again there (the next credential ask presents them)
         if (L.in != null) { const dr = io.sub ? io.sub() : 0; if (L.inDoor !== dr) { L.inDoor = dr; L.farR = dr; L.mine = null; L.peer = null; L.vAskAt = 0; log('sub-seat ' + L.l + ' vouches at door ' + dr); } }
+        if (L.in != null && L.state === 'up' && !L.sb) { ownSync(L); if (L.hearOwn && !L.hearEcho && L.hearN < WALK_SAY && now - L.hearSaidAt > RESEND_MS) { L.hearSaidAt = now; L.hearN++; tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 5 }); } }   // SUB.13.2: said again until it echoes
         if (L.in === io.me() && L.state === 'up' && !L.inHeard && now - (L.inSaidAt || 0) > RESEND_MS) { L.inSaidAt = now; tvSend(L.far, { k: 'tv', q: 'e', l: L.l }); }   // SUB.13: said again until the holder echoes
         if (L.state === 'up' && !L.sb && L.in == null) {   // SUB.8.1: each pipe end names its side's Section-1 seats once a change; the opener end runs the rounds
           const mine = s1List().slice(0, 25).join(','); if (mine && mine !== L.s1Sent && PROBE_RE.test(mine)) { L.s1Sent = mine; tvSend(L.far, { k: 'tv', q: 'o', l: L.l, m: mine }); }
@@ -2293,6 +2297,11 @@
       // SUB.13 the seat link: a link whose one end walked into the other's door (either end); my holder (I am the TURN seat; up on TURN
       // and my own pc to it reads up: the sim's fabricSeatHolder); the TURN seats I hold (fabricSeatPeers)
       seatLink(pid) { const L = links.get(pid); return !!L && L.in != null && L.state !== 'closed'; },
+      // SUB.13.2 ONE PC, ONE SENDER, TWO SIDES: over a seat link each end sends the other its mix until the far end says on the link
+      // that it hears my own stream ('e' b 5, said again until it echoes b 6); the play side lets the mix go when the far person's
+      // own voice flows here (the page's rule). hearOwn: I hear pid's own stream now, tell it. ownHeard: pid hears mine.
+      hearOwn(pid) { const L = links.get(pid); if (!L || L.sb || L.in == null || L.state !== 'up') return; ownSync(L); if (L.hearOwn) return; L.hearOwn = true; L.hearN = 1; L.hearSaidAt = io.now(); log('sub-seat ' + L.l + ': I hear ' + short(L.far) + "'s own stream"); tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 5 }); },
+      ownHeard(pid) { const L = links.get(pid); return !!L && L.in != null && L.ownIn === L.in && !!L.ownHeard; },
       seatHolder() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && !L.direct && io.pcUp(L.far)) return L.far; return null; },
       // SUB.13.2: the holder my seat rides while it holds no cell: my seat link is up on any path (TURN or direct) and my own pc to it
       // reads up (the sim's sub13Rider): until my placement lands, my sound and my holder's mix keep riding that pc
