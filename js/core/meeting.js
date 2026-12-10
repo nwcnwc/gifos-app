@@ -8599,6 +8599,12 @@
         (0, /*()*/__M.playTileVideo)(p.video, own);
       }
       if (own && p.stream === own && !p.relayed && !metered(own)) meterFor(p.id, own);
+      // SUB.13.2 ONE COPY OF A VOICE AT THE HAND-OVER: over a seat link the far person's voice rides the link's mix until their own
+      // stream flows; the moment its audio track carries sound (unmute) the mix is let go (pipeWatch -> pipePeers), not at the next tick
+      if (own && p.stream === own && turnLinks && typeof turnLinks.seatLink === 'function' && turnLinks.seatLink(p.id)) {
+        const at = own.getAudioTracks()[0];
+        if (at && !at.__seatVoice) { at.__seatVoice = true; if (!at.muted) pipeWatch(); else at.addEventListener('unmute', () => { try { pipeWatch(); } catch (e) {} }, { once: true }); }
+      }
       updateTile(p.id);
     }
     // The RTCPeerConnection is REBUILDABLE: if a pc lands in 'closed' (some
