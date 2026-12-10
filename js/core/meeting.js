@@ -8270,7 +8270,8 @@
     // SUB.9: a bridge (a TURN link that joins my subroom to another: a pipe, its warm standby, the subroom of one seat)
     // carries no mesh upkeep (js/meet-turn.js bridgeHolds); the far subroom runs its own mesh.
     function bridgeHolds(p, msg) {
-      try { return !!(p && turnLinks && turnLinks.isLink(p.id) && !turnSeat(p.id) && __G.meetTurn.bridgeHolds(msg)); } catch (e) { return false; }
+      try { if (p && turnLinks && turnLinks.outTo && turnLinks.outTo(p.id) && msg && msg.k === 'mesh' && msg.m && msg.m.t === 'MW2' && msg.m.f && msg.m.f.t === 'LEAVE') return false;   // SUB.13.6: my walk-out goodbye reaches the door I leave
+        return !!(p && turnLinks && turnLinks.isLink(p.id) && !turnSeat(p.id) && __G.meetTurn.bridgeHolds(msg)); } catch (e) { return false; }
     }
     // SUB.9.3: what does cross a bridge goes in its bridge form (a status beat without my subroom's own words).
     function bridgeOut(p, msg) {

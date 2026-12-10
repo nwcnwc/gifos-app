@@ -1709,7 +1709,7 @@
         const L = links.get(wo.grant.far);
         if (L && !wo.grant.heard && wo.saidN < WALK_SAY && now - wo.saidAt > RESEND_MS) { wo.saidAt = now; wo.saidN++; tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 2 }); return; }
         if (L && !wo.grant.heard && wo.saidN < WALK_SAY) return;
-        wo.out = { r: wo.grant.r, sg: wo.grant.sg }; wo.tell = { x: wo.grant.x, r: wo.grant.r, n: 0, at: 0 }; wo.grant = null; walkOutAt = now;
+        wo.out = { r: wo.grant.r, sg: wo.grant.sg }; wo.tell = { x: wo.grant.x, r: wo.grant.r, n: 0, at: 0 }; wo.outFar = wo.grant.far; wo.grant = null; walkOutAt = now;
         if (L) { L.in = null; L.inHeard = false; L.inDoor = undefined; L.farR = io.sub ? io.sub() : 0; L.askAt = now; L.outAt = now; L.mine = null; L.peer = null; L.vAskAt = 0; io.changed(L.far); }   // (askAt: the opener of a room still opening holds its end while its seat is between doors)
         log('sub-out go to=' + wo.out.r + ' for ' + short(wo.tell.x));
         return;
@@ -2272,6 +2272,8 @@
       walkOut() { const o = wo.out; wo.out = null; return o; },
       walkJoin() { const o = wo.join; wo.join = null; return o; },
       walkRefused() { const o = wo.refuse; wo.refuse = []; return o; },
+      // SUB.13.6: my seat walked out of pid's door on my link to it lately: my goodbye to that door crosses this one link (bridgeHolds)
+      outTo(pid) { return !!pid && pid === wo.outFar && io.now() - walkOutAt <= WALKED_MS; },
       knocked(pid) {   // SUB.10.4: my link's far end knocked my door (meeting.js, its own channel)
         const L = links.get(pid); if (!L || L.state === 'closed' || L.in != null) return;
         // SUB.13.2: a pipe up on its TURN path whose far end knocks my door walks IN on it (its 'e' may still be on the way): I hold its seat link
@@ -2336,10 +2338,10 @@
   // SUB.9 WHAT CROSSES A SUBROOM BRIDGE (Nathan 11-15). Every TURN link joins two subrooms (two offices, or a blocked seat
   // that is a subroom of one), and each subroom runs its own mesh: its upkeep stays home. bridgeHolds(msg) -> true: the
   // frame never goes on a bridge's channel.
-  //   UPKEEP (held): a seat frame (MW2) other than the PIPE fold and a seat's LEAVE (the far end drops it anyway, SUB.1), section-scoped gossip
+  //   UPKEEP (held): a seat frame (MW2) other than the PIPE fold (the far end drops it anyway, SUB.1), section-scoped gossip
   //     (GSPS: the section flood of the status beat among them).
-  //     A LEAVE crosses: a TURN seat that walks out of its holder's door (SUB.13.6) says its goodbye on the link that is a pipe
-  //     again from that tick; it carries the door it leaves, which is the holder's, so SUB.1 takes it there (any other far door drops it).
+  //     (One exception, at the page: a TURN seat that walks out of its holder's door (SUB.13.6) says its goodbye on the link that is
+  //     a pipe again from that tick: its own LEAVE crosses that one link for WALKED_MS (turnLinks.outTo); it carries the holder's door.)
   //   CONTENT (crosses, once per event): room-wide gossip (chat, transcript lines, TURN facts, subscriptions, goodbyes), who
   //     is talking (vtalk), the PIPE fold (the far roster, hands, Stage, talk), the sound announce (mx) and media. Once: a
   //     bridge gets no refan copy and no backlog replay (js/mesh/page/layer.js).
@@ -2356,7 +2358,7 @@
   function bridgeHolds(msg) {
     if (!msg || typeof msg !== 'object') return false;
     if (THIRD_SEAT.has(msg.k)) return true;
-    if (msg.k === 'mesh') { const m = msg.m || {}, t = m.t === 'MW2' && m.f ? m.f.t : m.t; return m.t === 'GSPS' || (m.t === 'MW2' && t !== 'PIPE' && t !== 'LEAVE'); }
+    if (msg.k === 'mesh') { const m = msg.m || {}, t = m.t === 'MW2' && m.f ? m.f.t : m.t; return m.t === 'GSPS' || (m.t === 'MW2' && t !== 'PIPE'); }
     return false;
   }
   // SUB.9.3 THE BRIDGE FORM OF A STATUS BEAT: the beat as it is, without the words that serve my own subroom only: the
