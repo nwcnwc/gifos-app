@@ -21,7 +21,7 @@
  *     that meeting holds a current ticket from it. Entering a meeting asks for
  *     nothing; a ticket is asked for only when something would otherwise be
  *     refused (a full door, the hosted room at its limit, a link refused video,
- *     a host's own feature) or when the person chooses it, and renewed only
+ *     a host's own feature), whoever in the meeting is refused, and renewed only
  *     while something consumes it. A place whose meeting is not live is taken
  *     over silently; with every place live the person is asked once (never a
  *     viewer or a page with no screen). What a meeting received (its size) stays.
@@ -1367,8 +1367,7 @@
   // THE TICKET IS THE USE (Nathan 2026-12-08). A plan or pass is in use in a meeting exactly while that meeting holds a
   // current ticket from it. Entering a meeting asks for nothing (enter). The meeting page asks for a ticket only when
   // something would otherwise be refused (use): its own knock at a full door, the meeting it hosts reaching its limit,
-  // a link of its own refused video, a host's own feature; or when the person chooses it (License, Use my plan in this
-  // meeting). A ticket is renewed only while something consumes it (hooks.consumed); otherwise it lapses and the plan is
+  // a link in the meeting refused video, a host's own feature (the room's need: whoever present is refused). A ticket is renewed only while something consumes it (hooks.consumed); otherwise it lapses and the plan is
   // idle again. What a meeting already received (its size) stays with it.
   // meet: {room, tag, subId, tier, ticket:{ticketJson,sig}, exp, gen, once, joining, pending, timer, moved}
   let meet = null;
@@ -2279,7 +2278,7 @@
     return Object.freeze({ held, idle: !held && !pending, once: held && lives.every((m) => m.once), moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
   // retake(room) -> in(room): the meeting's holder takes its right back (a bot's guard: its owner's standing choice), the
-  // same single action as a person's "Use my plan in this meeting" on a page with no question: use with force.
+  // same single action as a need on a page with no question: use with force.
   async function retake(room) {
     const r = room != null ? room : (meet && meet.room) || (pmeet && pmeet.room) || null;
     if (r == null) return inMeeting(null);

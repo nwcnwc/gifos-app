@@ -619,7 +619,6 @@
       shareIn: (stream) => rcShare(stream),
       chooseFork: (key) => chooseFork(key),
       readRoomLicense: () => readRoomLicense(),
-      useMyPlan: () => useMyPlan(),   // License: "Use my plan in this meeting" (THE TICKET IS THE USE: the person's choice)
       // THE MIC CONTROLS (viewKit.micControls): a Mic tap, a mic or speaker pick, the device chooser's rows, a call joined
       mic: () => micAct(),
       micPick: (id) => micPickAct(id),
@@ -1455,7 +1454,7 @@
     // ticket a full door needed (its note when seated), licJoinedN the relay sockets so far (a relay that forgot the
     // room's ACL is a new need). Declared up here: the TURN step and the relay frames read them.
       licAble = null, licReadP = null, licStanding = false, licEntry = false, licJoinedN = 0, licTried = new Map(), licSaid = new Set(),
-      useMyPlan = () => LIC.choose(), licenseModel = () => LIC.model();   // the view's two routes in (act.useMyPlan, model.room.license)
+      licenseModel = () => LIC.model();   // the view's route in (model.room.license)
     const subsRightParam = () => (av && subsRightTk ? '&tk=' + encodeURIComponent(JSON.stringify(subsRightTk)) : '');   // hosted meetings only: an open meeting never has a people limit
     // The tracks the last releaseAllCapture() stopped, kept so the page can
     // still show that each one ended after localStream is dropped. A device
@@ -9696,7 +9695,7 @@
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
-      // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
+      // (a video need), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
       __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
@@ -14904,7 +14903,7 @@
         try { __G.monitorRoomNoRecord = !!(__G.sub && __G.sub.aclHas(roomAcl, 'standingCamera') && !__G.sub.aclHas(roomAcl, 'monitorRecord')); } catch (e) {}
         aclSaid = m.t === 'joined' ? m.acl : m; changed('license');   // the License window shows the relay's word (model.room.aclSaid)
         if (m.t === 'joined') licJoinedN++;   // a new socket: an ACL the relay forgot is a new need for the room I host
-        try { LIC.hostTick(false); } catch (e) {}
+        try { LIC.roomTick(false); } catch (e) {}
         clearNoPwTick();
       }
       if (m.t === 'tvcnt' && __G.tvAir) { try { __G.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
@@ -14915,7 +14914,7 @@
       if (m.t === 'joined' && !av) capProveSig = '';   // every socket is proved afresh: a relay restart (a deploy) forgot the capture and its Stage flags
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
-      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.hostTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.roomTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -24636,16 +24635,20 @@
     const LIC = {
       // THE TICKET IS THE USE (Nathan 2026-12-08). A plan or pass is in use in a meeting exactly while that meeting holds a
       // current ticket from it. Entering a meeting presents no right and calls no service (LIC.enter registers the meeting
-      // with the Rights layer, nothing more). A ticket is asked for only at a NEED, decided here in the core:
+      // with the Rights layer, nothing more). A ticket is asked for only at a NEED, decided here in the core. THE ROOM'S NEED
+      // (Nathan 2026-12-10): a need anywhere in the meeting is met by every plan present that grants what it names, whoever
+      // is refused and whoever holds the plan (that is what a vouch is for):
       //   (a) this page's own knock refused at a full door (LIC.needEntry);
-      //   (b) a TURN link of mine refused video, or any in the meeting I host (LIC.turnTick);
-      //   (c) the meeting I host: its members reached the relay's limit (so no guest is refused first), the relay told me it
-      //       turned someone away, its Stage lacks the clear right my plan grants, or my own switch needs my plan (LIC.hostTick);
-      //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry);
-      // or at the person's CHOICE (act.useMyPlan: License, "Use my plan in this meeting"; the full screen's "Use my plan to
-      // get in"). A guest's plan is never used for the room by itself. A need the plan cannot meet here because every place
-      // is live elsewhere asks once, and never a viewer or a page with no screen. A ticket is renewed only while something
-      // here consumes it (LIC.consumed); a room's size and an entry are consumed at once (once: the place is not held).
+      //   (b) a TURN link in the meeting refused video (LIC.turnTick);
+      //   (c) a hosted meeting whose members reached the relay's limit, so nobody is refused first (LIC.roomTick); and, the
+      //       host's own: the relay told me it turned someone away, the Stage lacks the clear right my plan grants, or my
+      //       own switch needs my plan;
+      //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry).
+      // Every plan present answers; the room's one order (js/meet-turn.js vouchPayers) uses them in turn, and a plan it does
+      // not reach is not consumed, so its ticket lapses (LIC.consumed). A plan live in another meeting is asked about only
+      // when the refusal is to its own holder or the meeting they host, never a viewer or a page with no screen; otherwise
+      // it stays there and tries again a ticket's life later. A ticket is renewed only while something here consumes it;
+      // a room's size and an entry are consumed at once (once: the place is not held).
       enter() {
         if (!subsOn() || NO_RIGHT) return;
         if (DEBUG_ON) window.__licenseForTest = () => LIC.test();   // DEBUG=on only: the license-use state
@@ -24679,7 +24682,7 @@
       // LIC.read(): what this browser holds now (its rights' line items), read from the Rights layer; no service is asked.
       read() {
         if (licReadP || !subsOn() || !__G.rights.all) return licReadP;
-        licReadP = __G.rights.all().then((r) => { licAble = r || null; }, () => {}).then(() => { licReadP = null; changed('license'); try { LIC.hostTick(false); } catch (e) {} });
+        licReadP = __G.rights.all().then((r) => { licAble = r || null; }, () => {}).then(() => { licReadP = null; changed('license'); try { LIC.roomTick(false); } catch (e) {} });
         return licReadP;
       },
       can: (w) => { const v = licAble && licAble.signed ? licAble[w] : undefined; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && !!licAble && licAble.signed && v === null); },
@@ -24710,7 +24713,10 @@
         if (!subsOn() || NO_RIGHT || !__G.rights.use) return Promise.resolve(null);
         o = o || {};
         const t = licTried.get(need);
-        if (t && !o.again && (t.why !== 'unreachable' || Date.now() - t.at < __G.timings.SUBS_RETRY_MS)) return Promise.resolve(null);
+        // asked once; again when the service could not be reached, and when the plan was live in another meeting and nobody
+        // was asked (full): that place is free a ticket's life after its last renewal
+        const againIn = t && (t.why === 'unreachable' ? __G.timings.SUBS_RETRY_MS : t.why === 'full' ? __G.timings.TICKET_S * 1000 : 0);
+        if (t && !o.again && !(againIn && Date.now() - t.at >= againIn)) return Promise.resolve(null);
         licTried.set(need, { at: Date.now(), why: 'asking' });
         return __G.rights.use(subsMeetId(), { once: !!o.once, ask: o.ask === undefined ? LIC.mayAsk() : !!o.ask, force: !!o.force }).then((r) => {
           const why = (r && r.why) || 'none';
@@ -24728,8 +24734,9 @@
         for (const k of Object.keys(vars || {})) t = t.split('{' + k + '}').join(String(vars[k]));
         setStatus(t, 8000);
       },
-      // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
-      // Mine: I end it, or I sit on one of its sides (poolUse myShort): the refusal is to my own picture either way.
+      // (b) A TURN link in the meeting carries no video for want of a vouch: my plan vouches, whoever ends the link and
+      // whichever side I sit on. A screen is asked (my plan is live elsewhere) only when the picture held is my own (poolUse
+      // myShort) or the meeting is mine to host.
       turnTick() {
         if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
         // REMOTE CONTROL: nothing leaves this surface before a seat is proven (rcSurface's media rule), so no link of it needs a
@@ -24739,19 +24746,21 @@
         if (rcSurfaceOn && !rcProvenSeat) return;
         const m = LIC.inNow(); if (m && m.held && !m.once) return;
         const u = LIC.pool(); if (!u) return;
-        if (!(u.myShort > 0 || (amAdmin && av && u.short > 0))) return;
-        LIC.use('video', { once: false }).then((tk) => { if (tk) { turnSubAt = 0; LIC.say('useVideo', 'Your plan now gets video through firewalls in this meeting, still end-to-end encrypted.'); } });
+        if (!(u.short > 0)) return;
+        LIC.use('video', { once: false, ask: LIC.mayAsk() && (u.myShort > 0 || !!(amAdmin && av)) }).then((tk) => { if (tk) { turnSubAt = 0; LIC.say('useVideo', 'Your plan now gets video through firewalls in this meeting, still end-to-end encrypted.'); } });
       },
-      // (c) The meeting I host. Its size applies as soon as the members reach the relay's limit (the relay's own word,
-      // joined.acl / {t:'acl'}), before anyone is refused; the relay's turned-away word is the backstop. Its Stage gets the
-      // clear right my plan grants when the room has no password and the relay's ACL lacks it (a relay restart forgot it).
-      hostTick(turned) {
-        if (!subsOn() || NO_RIGHT || !(amAdmin && av) || !licAble || !licAble.signed) return;
+      // (c) A hosted meeting's size applies as soon as its members reach the relay's limit (the relay's own word,
+      // joined.acl / {t:'acl'}), before anyone is refused, from every plan present that lets in more (the host is asked
+      // when theirs is live elsewhere; a guest's stays there). The host's own: the relay's turned-away word is the backstop,
+      // and the Stage gets the clear right the host's plan grants when the room has no password and the relay's ACL lacks
+      // it (a relay restart forgot it).
+      roomTick(turned) {
+        if (!subsOn() || NO_RIGHT || !av || !licAble || !licAble.signed) return;
         const l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
         const more = licAble.roomLimit === null || (Number.isInteger(licAble.roomLimit) && licAble.roomLimit > l);
         let n = 0; try { n = headCount(); } catch (e) {}
-        if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
-        if (aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
+        if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true, ask: LIC.mayAsk() && amAdmin }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
+        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
       },
       // (a) My own knock was refused at a full door. A right here that the door lets in (admitAtFullDoor, or a people line
       // above the room's) is used for this entry (once) and the page knocks again with it. force: the person tapped
@@ -24775,25 +24784,18 @@
           try { __G.rights.door.useOffer(r.used === 'full' || r.used === 'kept' || r.used === 'capped'); } catch (e) {}   // the person chooses: "Use my plan to get in"
         }, () => { r.using = false; r.used = 'unreachable'; });
       },
-      // THE PERSON'S CHOICE (act.useMyPlan): License, "Use my plan in this meeting". The same single action as a need, held
-      // (renewed only while consumed). A page with a screen asks when every place is live elsewhere.
-      choose() {
-        if (subsRefused) { LIC.needEntry(true); return Promise.resolve(null); }
-        return LIC.use('choice', { once: false, ask: LIC.mayAsk(), force: !LIC.mayAsk(), again: true }).then((tk) => { if (tk && amAdmin && av) subsRightRefresh(); return !!tk; });
-      },
-      // What the License window shows of this browser's plan here: {plan: holds a signed plan, held, idle, once, full: this
-      // hosted room is at the relay's limit, more: the plan lets in more than it}.
+      // What the License window shows of this browser's plan here: {plan: holds a signed plan, held, idle, once, video: its
+      // vouch carries a link's video now (the pool the renewals read)}.
       model() {
-        const m = LIC.inNow(), l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
-        let n = 0; try { n = headCount(); } catch (e) {}
-        return Object.freeze({ plan: !!(licAble && licAble.signed), held: !!(m && m.held), idle: !m || m.idle, once: !!(m && m.once), full: !!(l && n >= l), more: !!(licAble && licAble.signed && (licAble.roomLimit === null || licAble.roomLimit > l)), capture: LIC.can('captureOpenRoom') });
+        const m = LIC.inNow(), u = LIC.pool();
+        return Object.freeze({ plan: !!(licAble && licAble.signed), held: !!(m && m.held), idle: !m || m.idle, once: !!(m && m.once), video: !!(u && u.mine > 0), capture: LIC.can('captureOpenRoom') });
       },
-      test: () => ({ able: licAble, in: LIC.inNow(), tried: Array.from(licTried, ([k, v]) => [k, v.why]), consumed: LIC.consumed(), pool: LIC.pool(), model: LIC.model() }),   // DEBUG=on only: the license-use state
+      test: () => ({ use: () => LIC.use('test', { once: false, again: true }), able: licAble, in: LIC.inNow(), tried: Array.from(licTried, ([k, v]) => [k, v.why]), consumed: LIC.consumed(), pool: LIC.pool(), model: LIC.model() }),   // DEBUG=on only: the license-use state
     };
     setInterval(() => {
       try { if (subsOn() && !!av) subsRoomTier(); } catch (e) {} try { capCheck(); (0, /*()*/__V.capPaint)(); } catch (e) {}
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}   // the plan is re-read each tick (the view's capPaint did it through applyAdminUi)
-      try { LIC.hostTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
+      try { LIC.roomTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
       try { if (licEntry && !subsRefused) { const ms = meshSeat(); if (ms && ms.state === 3) { licEntry = false; LIC.say('useEntry', 'This meeting was full. Your plan got you in.'); } } } catch (e) {}
     }, 2000);   // the room's plan, an open room's capture (capCheck), the hosted room's size need, the entry note once seated
     // THE MEETING RIGHT THIS PAGE PRESENTS. The meeting service sizes a hosted
