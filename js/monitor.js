@@ -29,6 +29,8 @@
  *
  * The rooms: the hosted rooms this device holds (My Room's list) and the rooms added here by link. One link adds a
  * whole set (monitor#add=<link>|<link>…), so an organisation installs its wall in one step.
+ * Every room shows on the wall the moment it is added, as a card that says where it stands (opening, its password, the
+ * meeting's own words at the door, nobody here, people but no camera); its cameras take the card's place once there are any.
  *
  * The wall locks after idle time (setting "Lock after", default CARE_WALL_LOCK_MIN; Never allowed) with the same lock and unlock as
  * a staff device (js/gifos-care.js, js/core/view/care.js). Alerts keep showing above the lock, by room label only, with the ring.
@@ -69,7 +71,21 @@
   const rank = (t) => (t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm ? 0 : !t.here ? 1 : 2;
   // Which rooms may start their frame now: one per MON_JOIN_GAP_MS (the join stagger).
   const joinDue = (lastAt, now, T) => now - (lastAt || 0) >= ((T && T.MON_JOIN_GAP_MS) || 0);
-  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue };
+  // A ROOM ON THE WALL BEFORE ITS CAMERAS: what its card says, from the room's seat (st: gifosWatch.state(), null while the
+  // room's page is still opening) and how many of its people are cameras. Always one honest line: opening, the password,
+  // the meeting's own words at the door (connecting, a refusal), nobody here, or people here but no camera among them.
+  // -> { state: 'opening'|'password'|'joining'|'cant'|'empty'|'nocam'|'cams', words }
+  function roomWords(st, cams) {
+    if (cams > 0) return { state: 'cams', words: cams === 1 ? '1 camera' : cams + ' cameras' };
+    if (!st) return { state: 'opening', words: 'Opening the room\u2026' };
+    if (st.locked) return { state: 'password', words: 'Locked: type its room password in the box above.' };
+    const d = st.door || {};
+    if (d.seated === false) return (d.why === 'trouble' || d.why === 'nojoin') ? { state: 'cant', words: 'Cannot open this room. ' + (d.words || '') } : { state: 'joining', words: d.words || 'Joining\u2026' };
+    const n = (st.people || []).filter((p) => p && p.here !== false).length;
+    if (!n) return { state: 'empty', words: 'Nobody else is here yet. Its cameras show here when they join.' };
+    return { state: 'nocam', words: (n === 1 ? '1 person here' : n + ' people here') + ', no camera yet. A device shows here once it joins as a camera.' };
+  }
+  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords };
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
@@ -83,17 +99,21 @@
   const roomKeyOf = (r) => r.room + (r.v ? '.' + r.v : '');
   function saved() { try { const a = JSON.parse(root.localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter((r) => r && typeof r.room === 'string') : []; } catch (e) { return []; } }
   function save(list) { try { root.localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+  // -> false (not a room link), 'new' or 'had' (already on the wall)
   function addLink(s) {
     let r = null; try { r = L().parseInput(s, root.location.origin); } catch (e) { r = null; }
     if (!r || !r.room) return false;
     const list = saved(); const k = roomKeyOf(r);
-    if (!list.some((x) => roomKeyOf(x) === k)) { list.push({ room: r.room, v: r.v || '' }); save(list); }
-    return true;
+    if (list.some((x) => roomKeyOf(x) === k) || rooms().some((x) => roomKeyOf(x) === k)) return 'had';
+    list.push({ room: r.room, v: r.v || '' }); save(list);
+    return 'new';
   }
+  function dropSaved(k) { save(saved().filter((x) => roomKeyOf(x) !== k)); }
+  // added: a room added here (it can be removed here); the hosted rooms of My Room's list stay while this device hosts them
   function rooms() {
     const out = new Map();
-    for (const r of saved()) out.set(roomKeyOf(r), { room: r.room, v: r.v || '' });
-    try { const M = GifOS.meetMyRoom; if (M && M.hosted) for (const h of M.hosted()) if (h && h.room) out.set(roomKeyOf(h), { room: h.room, v: h.v || '' }); } catch (e) {}
+    for (const r of saved()) out.set(roomKeyOf(r), { room: r.room, v: r.v || '', added: true });
+    try { const M = GifOS.meetMyRoom; if (M && M.hosted) for (const h of M.hosted()) if (h && h.room && !out.has(roomKeyOf(h))) out.set(roomKeyOf(h), { room: h.room, v: h.v || '', label: h.label || '' }); } catch (e) {}
     return Array.from(out.values());
   }
   // One step: monitor#add=<link>|<link>… adds every room, then the address rests at the plain page.
@@ -138,6 +158,7 @@
     const cur = new Map();
     for (const f of frames.values()) {
       const a = f.api(); const s = a && a.state ? a.state() : null;
+      f.st = s;   // the room card reads it (null: the room's page is still opening)
       if (!s) continue;
       for (const p of s.people) {
         const k = tileKey(f.k, p.name);
@@ -279,11 +300,55 @@
     const n = cur.size, off = Array.from(cur.values()).filter((t) => !t.here).length;
     const ask = Array.from(frames.values()).filter((f) => f.locked).length;
     const askWords = ask ? (ask === 1 ? '1 room needs its password' : ask + ' rooms need their password') : '';
-    doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (frames.size ? 'Waiting for cameras…' : 'No rooms yet: add one below.');
+    const nr = paintRooms(cur);
+    doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (nr ? (nr === 1 ? '1 room' : nr + ' rooms') + ', no cameras yet' : 'No rooms yet: add one below.');
     paintAsks();
     paintLockAlert(cur);
     const ul = doc.getElementById('alerts');
     ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.label || a.name) + ' <span class="quiet">' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
+  }
+  // THE ROOMS ON THE WALL. Every room added shows at once as a card on the wall that says where it stands (roomWords):
+  // opening, its password, the meeting's own words at the door, nobody here, people but no camera. Its cameras take its
+  // place once there are any. A room added here can be removed here.
+  const cards = new Map();   // room key -> card element
+  function cardEl(r, k) {
+    let el = cards.get(k);
+    if (el) return el;
+    el = doc.createElement('article');
+    el.className = 'tile room'; el.dataset.room = k; el.dataset.mon = 'room';
+    el.innerHTML = '<div class="meta"><b class="nm"></b><span class="kind quiet"></span><span class="st" data-mon="room-state" aria-live="polite"></span></div>' +
+      '<div class="acts"><button type="button" data-act="remove">Remove</button></div>';
+    el.querySelector('.nm').textContent = r.label || r.room;
+    el.querySelector('.kind').textContent = r.v ? 'Hosted room' : 'Room';
+    el.querySelector('[data-act="remove"]').addEventListener('click', () => removeRoom(k));
+    doc.getElementById('wall').appendChild(el);
+    cards.set(k, el);
+    return el;
+  }
+  function paintRooms(cur) {
+    const list = rooms(), keep = new Set();
+    for (const r of list) {
+      const k = roomKeyOf(r); keep.add(k);
+      const f = frames.get(k);
+      let cams = 0; for (const t of cur.values()) if (t.f.k === k) cams++;
+      const w = roomWords(f ? f.st : null, cams);
+      const el = cardEl(r, k);
+      el.hidden = w.state === 'cams';
+      el.dataset.state = w.state;
+      el.querySelector('.st').textContent = w.words;
+      el.querySelector('[data-act="remove"]').hidden = !r.added;
+      el.style.order = '3';
+    }
+    for (const [k, el] of cards) if (!keep.has(k)) { el.remove(); cards.delete(k); }
+    return list.length;
+  }
+  function removeRoom(k) {
+    dropSaved(k);
+    const f = frames.get(k);
+    if (f) { if (open && open.f === f) closeFull(); try { f.el.remove(); } catch (e) {} frames.delete(k); }
+    const a = asks.get(k); if (a) { a.remove(); asks.delete(k); }
+    for (const [tk, t] of last) if (t.f.k === k) { last.delete(tk); offl.delete(tk); const el = tiles.get(tk); if (el) { el.remove(); tiles.delete(tk); } }
+    tick();
   }
   // THE ROOM PASSWORD, ASKED HERE. A room's frame is hidden, so the door's "This room is locked" in it is asked on the wall:
   // one card per locked room, until its password opens it. The password goes into that room's own seat as typed at the
@@ -436,8 +501,10 @@
   doc.getElementById('add-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = doc.getElementById('add-link');
-    say(addLink(inp.value) ? '' : 'That is not a GifOS room link.');
-    inp.value = ''; tick();
+    const r = addLink(inp.value);
+    say(r === 'had' ? 'That room is already on the wall.' : r ? '' : 'That is not a GifOS room link. Paste the room\'s link (or type its name).');
+    if (r) inp.value = '';   // a link that did not read stays, to fix
+    tick();
   });
   doc.getElementById('full-close').onclick = closeFull;
   const nb = doc.getElementById('notify-on');

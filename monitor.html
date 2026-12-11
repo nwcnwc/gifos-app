@@ -267,6 +267,12 @@
   .tile .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .acts { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: var(--s-2) var(--s-3) var(--s-3); }
   .tile .acts button { flex: 1 1 auto; font-size: 13px; padding: var(--s-1) 8px; }
+  /* A room before its cameras: a card on the wall that says where it stands (js/monitor.js roomWords). */
+  .tile.room { align-content: space-between; min-height: 140px; border-left: 4px solid var(--muted); }
+  .tile.room .meta { gap: 2px; padding-top: var(--s-3); }
+  .tile.room .st { color: var(--label); font-size: 14px; }
+  .tile.room[data-state="password"], .tile.room[data-state="joining"], .tile.room[data-state="opening"] { border-left-color: #e0a000; }
+  .tile.room[data-state="cant"] { border-left-color: var(--danger); }
   #pwasks { display: grid; gap: var(--s-3); margin-bottom: var(--s-3); max-width: 640px; }
   .pwask { background: var(--card); border-radius: var(--r-lg); padding: var(--s-3); display: grid; gap: var(--s-2); border-left: 4px solid #e0a000; }
   .pwask form { display: flex; gap: var(--s-2); }

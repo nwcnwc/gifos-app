@@ -29823,6 +29823,9 @@
           // The door asks this seat for the room password (a watching frame shows no prompt of its own: the wall asks), and
           // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
           locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
+          // Where this seat stands at the door, for the wall's room card: seated in the meeting or not, and the meeting's own
+          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you").
+          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '' }; },
           blurOf: (pid) => blurLevelFor(pid),
           log: (s) => { if (clog) clog(s); },
         };
