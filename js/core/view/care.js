@@ -51,7 +51,22 @@
       btns.appendChild(b2);
       box.appendChild(btns);
     }
-    GifOS.careView = Object.freeze({ camera });
+    // ---- a GifOS Monitor watches this meeting (MONTILES, Nathan 12-11) ------------------------------------------------
+    // A Monitor wall shows every camera that is on as a tile, so every seat it watches is told, in one plain line in the
+    // care line's words: "This room is monitored. Watching: Front desk". names: the watching seats (the Core's
+    // model.care.watched; [] removes the line). A care camera seat's own standing line already says who is watching.
+    const MON_CSS = '#mon-watched{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);transform:translateX(-50%);z-index:2147483000;max-width:calc(100vw - 32px);box-sizing:border-box;' +
+      'padding:.25rem .7rem;border-radius:999px;background:rgba(12,18,26,.85);color:#e8eef4;font:13px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
+    let mon = null;
+    function watched(names) {
+      names = Array.isArray(names) ? names.filter(Boolean).map(String) : [];
+      if (!names.length || doc.getElementById('care-cam')) { if (mon) { mon.remove(); mon = null; } return; }
+      if (!doc.getElementById('mon-watched-css')) { const st = mk('style', { id: 'mon-watched-css' }); st.textContent = MON_CSS; (doc.head || doc.documentElement).appendChild(st); }
+      if (!mon) { mon = mk('div', { id: 'mon-watched', 'data-watched': '1', role: 'status', 'aria-live': 'polite' }); doc.documentElement.appendChild(mon); }
+      const text = 'This room is monitored. ' + (M().watchingText ? M().watchingText(names) : 'Watching: ' + names.join(', '));
+      if (mon.textContent !== text) mon.textContent = text;
+    }
+    GifOS.careView = Object.freeze({ camera, watched });
   }
   const C = GifOS.care;
   if (!C || !root.document) return;

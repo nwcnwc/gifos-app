@@ -1213,7 +1213,10 @@
   // them on any surface that loaded them. The person's presses go back as act.careCamera / act.alarmAnswer; the core decides.
   function careLines(C) {
     C.onChanged('care', function () {
-      var V = GifOS.careView, line = null;
+      var V = GifOS.careView, line = null, who = null;
+      // the line that a GifOS Monitor watches this meeting (model.care.watched: the watching seats' names; [] = none)
+      try { who = C.model.care.watched ? C.model.care.watched() : null; } catch (e) { who = null; }
+      if (V && typeof V.watched === 'function') { try { V.watched(who || []); } catch (e) {} }
       try { line = C.model.care.line(); } catch (e) { line = null; }
       if (!line || !V || typeof V.camera !== 'function') return;
       try { V.camera(line, function (what, min) { return C.act.careCamera(what, min); }); } catch (e) {}   // min: the pause pick ('pause')

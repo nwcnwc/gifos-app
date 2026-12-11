@@ -531,7 +531,7 @@
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
       media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
-      care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
+      care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk, watched: () => (typeof camWatch === 'object' && camWatch ? camWatch.watched() : []) })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
@@ -16112,8 +16112,11 @@
       // same kind of seat; the link handed out (shareLink) never carries them.
       // The app surface's meeting (#app=<fileId>&room=, run.html) keeps its app key and its own page, so a reload comes
       // back to the app with the Stage over it (the meeting page's /meet form would open the Rows instead).
+      // A WATCHING SEAT (#watch=1, GifOS Monitor's frame) keeps its own page too: on gifos.app the /meet form made every
+      // reload of the frame (an update, a resume) the full meeting page, with no watch contract for the wall (MONTILES).
       const appEntry = STAGE_CAM_ONLY ? (params.get('app') || '') : '';
-      const canonical = EMBED ? location.pathname + location.search + location.hash : ((pretty && !appEntry) ? prettyPath + prettyQs
+      const watchSeat = params.get('watch') === '1';
+      const canonical = EMBED ? location.pathname + location.search + location.hash : ((pretty && !appEntry && !watchSeat) ? prettyPath + prettyQs
         : MEET_PATH + '#' + roomHashOf(custom) + (appEntry ? '&app=' + encodeURIComponent(appEntry) : '')) + (params.get('camera') === '1' ? '&camera=1' : '') + (params.get('watch') === '1' ? '&watch=1' : '');
       // A srcdoc session cannot always retarget its address. The mesh does
       // not depend on that; a thrown replaceState must not skip the knock.
@@ -29852,8 +29855,32 @@
           // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you").
           door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '' }; },
           blurOf: (pid) => blurLevelFor(pid),
+          // why that picture is blurred, in the words the meeting's own tile says (the wall shows them on every blurred tile)
+          blurWhy: (pid) => { try { const r = tileBlurWhy(pid, statusOf.get(pid) || null); return r ? blurWhyWords(r, 'tile') : ''; } catch (e) { return ''; } },
           log: (s) => { if (clog) clog(s); },
         };
+      }
+      // AN ORDINARY SEAT ON A MONITOR WALL (MONTILES, Nathan 12-11: every camera that is on is a tile, not only camera seats).
+      // A watcher parks my camera and asks for a still every few seconds (its park frame's th); a seat that is no camera and
+      // no watcher answers with a still of what its video wears, and does nothing else (no look, no alarm). Made at the
+      // first such ask; a camera or watching part, once made, takes over (the ask rides the peer record both read).
+      let stillsPart = null;
+      function stills() {
+        if (part || stillsPart) return part || stillsPart;
+        if (EMBED || rcSurfaceOn || !(__G.camWatch && __G.timings)) return null;
+        stillsPart = __G.camWatch.make(Object.assign({}, host(), { camera: false, watch: false, stills: true }));
+        stillsPart.start();
+        return stillsPart;
+      }
+      // THE MEETING SAYS A MONITOR IS WATCHING: a watching seat says so in its status (mon: 1); every other seat shows one
+      // line naming the watchers (model.care.watched, js/core/view/care.js). Nothing runs while no watcher is here: a
+      // watcher's status starts a slow look (CAM_THUMB_MS) that notices it leave, and stops once none is left.
+      let watchedNames = [], watchedT = null;
+      function watchedCheck() {
+        const now = watch ? [] : roomPeople().filter((r) => !r.me && ((statusOf.get(r.id) || {}).mon === 1)).map((r) => displayName(r.id) || r.name || 'Monitor');
+        if (now.join('\n') !== watchedNames.join('\n')) { watchedNames = now; changed('care'); }
+        if (now.length && !watchedT) watchedT = setInterval(watchedCheck, __G.timings.CAM_THUMB_MS);
+        else if (!now.length && watchedT) { clearInterval(watchedT); watchedT = null; }
       }
       // THE DOORBELL'S IN-ROOM ENROLMENT on every seat: a camera or a watching seat asks the seats that may give it a handle;
       // any seat whose Doorbell is on answers (nothing is sent by a seat whose Doorbell is off). A plain seat keeps it at the
@@ -29871,23 +29898,28 @@
       }
       function start() {
         startBell();
+        if (watch && myStatus.mon !== 1) { myStatus.mon = 1; try { broadcastStatus(); } catch (e) {} }   // the meeting shows that a Monitor is watching
         if (part || !(isCamera() || watch)) return part;
         if (bellT) { clearInterval(bellT); bellT = null; }   // the camera watch's own tick keeps the enrolment from now on
         if (!(__G.camWatch && __G.timings)) {
           if (!wait) wait = setTimeout(() => { wait = null; start(); }, __G.timings.AGENT_TICK_MS);   // a deferred module still arriving: look again (as the agent does)
           return null;
         }
+        if (stillsPart) { stillsPart.stop(); stillsPart = null; }   // the camera part answers stills from now on
         part = __G.camWatch.make(host());
         window.gifosWatch = part.api;
         part.start();
         return part;
       }
       return {
-        get camera() { return isCamera(); }, watch, start,
-        peerStatus: (from, cur, st) => { if (part) part.peerStatus(from, cur, st); },
+        get camera() { return isCamera(); }, watch, start, watched: () => watchedNames.slice(),
+        peerStatus: (from, cur, st) => {
+          if (part) part.peerStatus(from, cur, st);
+          if (st && (st.mon === 1) !== !!(cur && cur.mon === 1)) watchedCheck();   // a watcher came (or stopped saying so)
+        },
         parks: (pid, recording) => !!part && part.parks(pid, { recording, cell: meshCoord(), beyondRow: roomBeyondRow() }),
         thumbEvery: () => (part ? part.thumbEvery() : 0),
-        onParkAsk: (p, m) => { if (part) part.onParkAsk(p, m); },
+        onParkAsk: (p, m) => { const t = part || (m && m.park && m.th ? stills() : stillsPart); if (t) t.onParkAsk(p, m); },
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
         onBell: (p, m) => { if (!bell) startBell(); if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };

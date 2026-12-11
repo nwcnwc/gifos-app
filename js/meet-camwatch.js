@@ -15,7 +15,10 @@
  *                            every camera it has not opened to PARK the video it sends here (the 'vis' park every hidden
  *                            tab already asks for) and to send a still every few seconds instead, so a wall of rooms costs
  *                            a few kB a second. Opening a camera lifts the park: full video, at once. Listening, talking
- *                            and the record trigger are the seat's own controls.
+ *                            and the record trigger are the seat's own controls. Every person whose camera is on is a
+ *                            tile on the wall, not only camera seats: an ORDINARY SEAT the watcher parked answers its still
+ *                            ask the same way (what its video wears, nothing else: no look, no alarm), and the meeting
+ *                            tells everyone a Monitor is watching (the watcher's status says mon: 1).
  *
  * THE ALARM is one word in the camera's own status (`cw.al`): every watcher, the Monitor wall, a late joiner and the
  * camera's own screen read that one word. The camera asks on its own screen first ("Are you OK?", CAM_ASK_MS); unanswered,
@@ -353,6 +356,8 @@
   // ---- the part -----------------------------------------------------------------
   // host (the page's core): {
   //   T, camera, watch            the table and the two modes
+  //   stills                      an ORDINARY seat that a watcher parked and asked for stills: it answers with its still
+  //                               (what its video wears), and does nothing else here (no look, no alarm)
   //   myId(), peers()             my id; the peers map (pid -> { id, dc, remoteParkMain, ... })
   //   send(p, msg)                one frame on that peer's open channel
   //   status(), beat()            my status object; send my beat now
@@ -367,6 +372,7 @@
   //   park()                      re-send my parks (deltas only)
   //   listen(on), mic(on)         my own sound: hear the room or not (local only); my microphone
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
+  //   blurWhy(pid)                why that picture is blurred, in the meeting's own words ('' = not blurred)
   //   locked(), unlock(pw)        the door asks this seat for the room password; knock again with the one typed on the wall
   //   door()                      { seated, words, why }: seated in the meeting, and the meeting's own status line (the wall's room card)
   //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
@@ -506,13 +512,14 @@
     }
 
     function tick() {
-      if (host.onTick) { try { host.onTick(); } catch (e) {} }   // the Doorbell's in-room enrolment keeps its own pace
+      if (host.camera || host.watch) { if (host.onTick) { try { host.onTick(); } catch (e) {} } }   // the Doorbell's in-room enrolment keeps its own pace (a plain seat's has its own timer)
       if (host.camera) { cameraLook(); cameraThumbs(); }
+      else if (host.stills) cameraThumbs();   // AN ORDINARY SEAT a watcher parked: its still, nothing else (no look, no alarm)
       if (host.watch) { try { host.park(); } catch (e) {} if (!listening) { try { host.listen(false); } catch (e) {} } }   // tracks that arrived since are held too
     }
 
     function start() {
-      if (timer || !(host.camera || host.watch)) return;
+      if (timer || !(host.camera || host.watch || host.stills)) return;
       if (am && am.word()) { cw(); paintAlarm(); try { host.beat(); } catch (e) {} }   // a reload mid-alarm carries on with it
       timer = setInterval(tick, T.CAM_LOOK_MS || 500);
     }
@@ -582,9 +589,10 @@
         const st = r.st || {};
         const c = cleanCw(st.cw);
         const th = stillOf(r.id);
-        people.push({ id: r.id, name: r.name, bot: !!r.bot, here: !!r.here, camera: !st.camOff, muted: st.muted !== false, rec: !!st.rec,
+        people.push({ id: r.id, name: r.name, bot: !!r.bot, here: !!r.here, camera: !!r.st && !st.camOff,   // camera: on as its status says (no status yet: not known to be on)
+          muted: st.muted !== false, rec: !!st.rec,
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
-          thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
+          thumb: th, blur: host.blurOf(r.id), why: host.blurWhy ? String(host.blurWhy(r.id) || '') : '', alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
       }
       // door: seated in the meeting, and the meeting's own status words (the wall's room card says them while no camera shows)
       let door = null; try { door = host.door ? host.door() : null; } catch (e) { door = null; }
@@ -634,7 +642,8 @@
     const api = { v: VERSION, state, open, ack, answer, record, listen, mic, unlock, events: () => lastEvents.slice(), stats: () => JSON.parse(JSON.stringify(Object.assign({}, stats, { duty: lane ? lane.duty(Date.now()) : 0 }))) };
     if (host.debug) api.force = force;
 
-    return { start, tick, onFrame, onParkAsk, peerStatus, dropPeer, parks, thumbEvery, api, opened, thumbs };
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    return { start, stop, tick, onFrame, onParkAsk, peerStatus, dropPeer, parks, thumbEvery, api, opened, thumbs };
   }
 
   // THE ALARM'S WORDS, one place for every surface (the camera's own screen, the Monitor wall): a cleaned alarm word -> its
