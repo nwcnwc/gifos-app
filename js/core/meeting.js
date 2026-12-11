@@ -9687,7 +9687,7 @@
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
-      // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
+      // (a video need), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
       __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
