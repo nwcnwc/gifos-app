@@ -45,10 +45,15 @@
     let watch = null, cantNow = '', engineSaid = false;
     // this seat cannot check and its incoming half is required: every picture found only by its stream is held too
     const cantIn = () => { try { return !!cantNow && !!C.xvRequired().in; } catch (e) { return true; } };
-    function onChange(id, tripped, why, kind) {
+    function onChange(id, tripped, why, kind, proving) {
       if (call(a.streamBlur, id, !!tripped || cantIn()) === true) return;
-      try { C.xvSet(id, tripped, why, kind); } catch (e) {}
+      try { C.xvSet(id, tripped, why, kind, !!proving); } catch (e) {}
       call(a.packBlur); call(a.edge);
+    }
+    // a held picture's first proof decided (found, or proven again): the hold is unchanged, only its words (BLURWHY2)
+    function onProve(id, proving, why) {
+      if (call(a.streamBlur, id, true) === true) return;   // a picture found only by its stream: held in place, the core never held it
+      try { C.xvSet(id, true, why, 'unsafe', !!proving); } catch (e) {}
     }
     function onAble(why) {
       cantNow = why;
@@ -62,7 +67,7 @@
       let engine = '';
       try { engine = !V || typeof V.watch !== 'function' ? 'engine' : String(a.engine(V) || ''); } catch (e) { engine = 'engine'; }
       if (engine) stop();
-      if (on && !watch && !engine) watch = V.watch(Object.assign({ sources: a.sources, onChange, onAble, log }, call(a.watchOpts) || {}));
+      if (on && !watch && !engine) watch = V.watch(Object.assign({ sources: a.sources, onChange, onProve, onAble, log }, call(a.watchOpts) || {}));
       else if (!on) stop();
       const big = !!call(a.sdBig);
       if (engine) cantNow = engine;

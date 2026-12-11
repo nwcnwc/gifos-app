@@ -4292,7 +4292,9 @@
     // room, or the right going away or changing ends it). clearSince: when the current mode began; myNoBlurAt: when I
     // last picked No blur myself in the meeting. corePayKeyP: the pay key a core-only host reads (roomTierVia).
     // roomAcl: the room's ACL as the relay last said it (joined.acl, {t:'acl'}; GifOS.sub.aclFromSay), or null.
-    const xvSoft = new Set();   // trips that are only a new picture's first look (FASTTRIP): blurred, no note ('checking')
+    // xvSoft: trips that are only a new picture's first look (FASTTRIP): blurred, no note ('checking'). xvProve: trips that are a first
+    // proof's weak suspicion no confirming look has kept yet (BLURWHY2, xvSet's prove): held as hard as any trip, the note 'checking'.
+    const xvSoft = new Set(), xvProve = new Set();
     const xvTrip = new Set();   // the explicit-content blocker's trips on this page (xvSet; see THE EXPLICIT-CONTENT BLOCKER)
     // xvCant: why this device cannot check pictures now ('' = it can; xvCantSet). xvSdBig: the Stadium I am shown is too
     // small per person to check (the media plane's mosaicCheckable, asked each tick): no check is required there.
@@ -29279,7 +29281,10 @@
       // A Stage view of a seat is held by the 'stage' picture's trip, and my own by 'me' / 'me:stg', so the soft mark is read
       // there: a pending first look on the Stage once read 'unsafe' on the seat's Stage view (the level is Max either way).
       const hard = (k) => xvTrip.has(k) && !xvSoft.has(k);
-      if (me ? hard(own) : (hard(ck) || (where === 'stage' && hard('stage')))) return 'unsafe';
+      // BLURWHY2: a hard trip that is still a first proof (xvProve) is held exactly as 'unsafe' (the level reads both as Max) and
+      // says what it is: still being checked. Any trip found for real among the names it is held under says 'unsafe'.
+      const hk = (me ? [own] : [ck].concat(where === 'stage' ? ['stage'] : [])).filter(hard);
+      if (hk.length) return hk.every((k) => xvProve.has(k)) ? 'checking' : 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
       if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
@@ -29420,13 +29425,17 @@
     function xvOutHeld(pid) { if (pid == null || !(xvTrip.size || xvCant || xvNeedNow) || !xvOutOn()) return false; if (xvCant) return xvLv(pid) === 0; if (xvNeedNow && !xvSeen.has('pk:' + pid) && !xvSeen.has(String(pid)) && xvLv(pid) === 0) return true;   // XVSKIP: a rolled face that could go clear and the check has not looked at yet
       const k = String(pid); return xvTrip.has(k) || xvTrip.has('pk:' + k); }
     // The media plane's loop reports each trip and lift here; every surface repaints from the one decision.
-    function xvSet(id, tripped, why, kind) {
+    // prove (BLURWHY2): the trip is a first proof still being proven (the check's onChange / onProve, see gifos-explicit.js
+    // emit): held exactly as any trip; only its words say 'checking' (xvHeld). Absent or false: a trip found.
+    function xvSet(id, tripped, why, kind, prove) {
       const had = xvTrip.has(id), wasSoft = xvSoft.has(id), soft = !!tripped && kind === 'checking';
       const sawBefore = xvSeen.has(String(id));
       if (tripped) xvTrip.add(id); else xvTrip.delete(id);
       if (soft) xvSoft.add(id); else xvSoft.delete(id);
+      const wasProve = xvProve.has(id);
+      if (tripped && !soft && prove === true) xvProve.add(id); else xvProve.delete(id);
       if (!tripped) xvSeen.set(String(id), id); else if (soft) xvSeen.delete(String(id));   // XVSKIP: a lift = the check has looked at it
-      if (had === !!tripped && wasSoft === soft && sawBefore === xvSeen.has(String(id))) return;
+      if (had === !!tripped && wasSoft === soft && wasProve === xvProve.has(id) && sawBefore === xvSeen.has(String(id))) return;
       try { clog('xv ' + (tripped ? 'trip ' : 'lift ') + (id === 'me' || id === 'stage' || id === 'stadium' ? id : String(id).slice(0, 9))); } catch (e) {}
       reactRoomState();
       try { (0, /*()*/__V.paintStageBlurWhy)(); } catch (e) {}
