@@ -24664,8 +24664,8 @@
       //   (a) this page's own knock refused at a full door (LIC.needEntry);
       //   (b) a TURN link in the meeting refused video (LIC.turnTick);
       //   (c) a hosted meeting whose members reached the relay's limit, so nobody is refused first (LIC.roomTick); and, the
-      //       host's own: the relay told me it turned someone away, the Stage lacks the clear right my plan grants, or my
-      //       own switch needs my plan;
+      //       host's own: the relay told me it turned someone away, someone is on the Stage and it lacks the clear right
+      //       my plan grants, or my own switch needs my plan;
       //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry).
       // Every plan present answers; the room's one order (js/meet-turn.js vouchPayers) uses them in turn, and a plan it does
       // not reach is not consumed, so its ticket lapses (LIC.consumed). A plan live in another meeting is asked about only
@@ -24775,15 +24775,15 @@
       // (c) A hosted meeting's size applies as soon as its members reach the relay's limit (the relay's own word,
       // joined.acl / {t:'acl'}), before anyone is refused, from every plan present that lets in more (the host is asked
       // when theirs is live elsewhere; a guest's stays there). The host's own: the relay's turned-away word is the backstop,
-      // and the Stage gets the clear right the host's plan grants when the room has no password and the relay's ACL lacks
-      // it (a relay restart forgot it).
+      // and the Stage gets the clear right the host's plan grants when someone is on it, the room has no password and the
+      // relay's ACL lacks it (a relay restart forgot it). Nobody on the Stage: no need, so hosting alone presents nothing (USE.1).
       roomTick(turned) {
         if (!subsOn() || NO_RIGHT || !av || !licAble || !licAble.signed) return;
         const l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
         const more = licAble.roomLimit === null || (Number.isInteger(licAble.roomLimit) && licAble.roomLimit > l);
         let n = 0; try { n = headCount(); } catch (e) {}
         if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true, ask: LIC.mayAsk() && amAdmin }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
-        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
+        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom')) && stageSeats().length > 0) LIC.use('stage:' + licJoinedN, { once: true });
       },
       // (a) My own knock was refused at a full door. A right here that the door lets in (admitAtFullDoor, or a people line
       // above the room's) is used for this entry (once) and the page knocks again with it. force: the person tapped
