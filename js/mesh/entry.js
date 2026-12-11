@@ -491,6 +491,7 @@
       }
       // NOTE: this bounce must stay unconditional (it buys the H1-S1 ring-hold).
       if (s1admFree > 0) {
+        if (this.courtSkipped && !this.courtIgnore) { this.trace('L3.14.2-YIELD', id, this.hasCoord ? this.coord : null, 'nc=%d', mm.nc); this.courtIgnore = true; this.serveFind(mm); this.courtIgnore = false; return true; }   // L3.14.2: courtesy redirects, never refuses
         if (this.holdFind(mm)) return true;   /* L7.5 */
         if (descOn(this)) this.f.descEnd(5, 200 - mm.ttl);
         this.trace('NOROOM', id, this.hasCoord ? this.coord : null, 'nc=%d why=s1admFree', mm.nc); const m = newMsg('NOROOM'); m.gwc = mm.gwc; m.id = id; m.nd = (this.hasCoord ? pcDepth(this.coord.pc) : 0) & 0xff; this.emit(mm.nc, m); return true;
