@@ -16,10 +16,12 @@
   // A standing line on the monitored device, never hidden while the camera seat is on: "This room is monitored. Camera
   // and microphone on.", who is watching, the latest look-in ("Ana is looking in", read aloud), and its person's two
   // buttons: Pause camera (it comes back by itself; watchers are told) and Call for help. Drawn on any page, care site
-  // or not: the right is the device's standing camera, not a care role.
+  // or not: the right is the device's standing camera, not a care role. It sits ABOVE any care lock and outside the body
+  // (which a lock makes inert): its person must always be able to read it and press it. Stacking, top down: the alarm
+  // screen (view/alarm.js), this line, the care lock.
   if (root.document) {
     const doc = root.document;
-    const CAM_CSS = '#care-cam{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);z-index:2147482000;width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:.6rem .8rem;border-radius:14px;background:rgba(10,14,20,.88);color:#eef2f6;font:15px/1.35 system-ui,sans-serif;text-align:center}' +
+    const CAM_CSS = '#care-cam{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);z-index:2147483646;width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:.6rem .8rem;border-radius:14px;background:rgba(10,14,20,.88);color:#eef2f6;font:15px/1.35 system-ui,sans-serif;text-align:center}' +
       '#care-cam .care-cam-line{font-weight:600}#care-cam .care-cam-who,#care-cam .care-cam-look{color:#c9d3dd;margin-top:.2rem}#care-cam .care-cam-look{color:#ffe08a}' +
       '#care-cam .care-cam-btns{display:flex;gap:.5rem;justify-content:center;margin-top:.5rem;flex-wrap:wrap}#care-cam button{font:inherit;padding:.45rem .9rem;border-radius:999px;border:1px solid #5a6676;background:transparent;color:inherit;cursor:pointer}' +
       '#care-cam button[data-care-cam="help"]{background:#c0392b;border-color:#c0392b;color:#fff}';
@@ -32,7 +34,7 @@
     function camera(state, act) {
       if (!state || !state.on) { if (box) { box.remove(); box = null; } return; }
       if (!doc.getElementById('care-cam-css')) { const st = mk('style', { id: 'care-cam-css' }); st.textContent = CAM_CSS; (doc.head || doc.documentElement).appendChild(st); }
-      if (!box) { box = mk('div', { id: 'care-cam', role: 'status', 'aria-live': 'polite' }); (doc.body || doc.documentElement).appendChild(box); }
+      if (!box) { box = mk('div', { id: 'care-cam', role: 'status', 'aria-live': 'polite' }); doc.documentElement.appendChild(box); }   // outside the body: a lock's inert never reaches it
       const look = state.lookIn || (box.dataset.look || '');
       box.dataset.look = look;
       box.textContent = '';
@@ -55,7 +57,8 @@
   if (!C || !root.document) return;
   const doc = root.document;
   const ROLE_WORD = { caregiver: 'Caregiver', dispatcher: 'Dispatcher', admin: 'Care admin', visitor: 'Visitor' };
-  const CSS = '#care-lock{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;background:#0b0f14;color:#eef2f6;display:flex;align-items:center;justify-content:center;font:16px system-ui,sans-serif}' +
+  // The lock sits under the resident's own lines (the camera line above, the alarm screen above that).
+  const CSS = '#care-lock{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483645;background:#0b0f14;color:#eef2f6;display:flex;align-items:center;justify-content:center;font:16px system-ui,sans-serif}' +
     '#care-lock .care-box{width:min(360px,calc(100vw - 32px));text-align:center}#care-lock h2{margin:0 0 .4rem;font-size:1.4rem}#care-lock p{margin:.3rem 0 .9rem;color:#b8c2cc}' +
     '#care-lock input{width:100%;box-sizing:border-box;font-size:1.3rem;letter-spacing:.3em;text-align:center;padding:.6rem;border-radius:10px;border:1px solid #445;background:#141b24;color:#fff;margin:.25rem 0}' +
     '#care-lock button{display:block;width:100%;margin:.45rem 0;padding:.7rem;border-radius:10px;border:0;font-size:1rem;cursor:pointer;background:#2f6fde;color:#fff}' +
@@ -85,7 +88,7 @@
   function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }
   function say(box, words) { const e = box.querySelector('.care-err'); if (e) e.textContent = words || ''; }
   function paintLock() {
-    if (!C.on() || !C.locked()) { closeLock(); return; }
+    if (!C.active() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
     css(); exitFloat(); setInert(true);
     const box = lockBox();
     box.textContent = '';
@@ -158,7 +161,7 @@
     chip.textContent = '';
     const st = C.staff();
     chip.appendChild(el('span', { 'data-care': 'who' }, st ? '✓ ' + st.staffName + ' · ' + (ROLE_WORD[st.role] || st.role) : ROLE_WORD.visitor));
-    if (st || C.hasUnlock()) { const b = el('button', { type: 'button', 'data-care': 'lock-now' }, 'Lock'); b.onclick = () => { C.lock('tap'); paintLock(); }; chip.appendChild(b); }
+    if (C.lockable()) { const b = el('button', { type: 'button', 'data-care': 'lock-now' }, 'Lock'); b.onclick = () => { C.lock('tap'); paintLock(); }; chip.appendChild(b); }
     if (GifOS.careAudit && GifOS.careAudit.download && st) { const b = el('button', { type: 'button', 'data-care': 'audit-export' }, 'Audit log'); b.onclick = () => { GifOS.careAudit.download().catch(() => {}); }; chip.appendChild(b); }
   }
 
@@ -172,11 +175,12 @@
     doc.addEventListener('pointermove', () => { const t = Date.now(); if (t - moved > 2000) { moved = t; touch(); } }, { capture: true, passive: true });
     const check = () => { if (C.tick(Date.now(), doc.visibilityState === 'hidden')) paintLock(); };
     doc.addEventListener('visibilitychange', check);
+    root.addEventListener('pagehide', () => { C.tick(Date.now(), true); });   // the page leaves: its hide is written down for the next page (carried)
     setInterval(check, GifOS.timings.CARE_LOCK_TICK_MS);
     setInterval(() => { C.refresh().then(() => { paintChip(); paintLock(); }).catch(() => {}); }, GifOS.timings.CARE_REFRESH_MS);
     root.addEventListener('storage', (e) => { if (e && /^gifos-care-/.test(String(e.key || ''))) { paintLock(); paintChip(); } });   // another tab locked or unlocked
   }
-  C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.on()) wire(); });
-  const start = () => C.refresh().then(() => { if (C.on()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
+  C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.active()) wire(); });
+  const start = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(typeof window !== 'undefined' ? window : globalThis);

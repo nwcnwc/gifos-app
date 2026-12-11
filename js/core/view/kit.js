@@ -12,15 +12,17 @@
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
- *   soundOff(M)             why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
+ *   soundOff(C, M)          why this person does not hear the meeting right now ('muted', 'volume', 'held') or '': every
  *                           surface shows a way back for each (a sound-off state is never left for a refresh to fix).
  *   acts                    pip, fullscreen: the browser's own controls over a video element (fullscreen.enterStage /
  *                           leaveStage: the Stage view's full screen on every surface).
+ *   stageTile               the Stage strip's tile on the plane's 'strip' report: made, named, Stop sharing, declared.
  *   stageNames, calm        the Stage's names over the picture, and the watching surfaces' one idle fade.
  *   cellCards               a camera-off person's card (avatar or initial) over their cell of a received picture.
- *   cellNames, cellNamesOnCanvas  the name of each named cell of a received picture (the Stadium), drawn by the viewer.
- *   facePaint, camChooser   a surface's picture at the one face rule's level; the plane's camera choice, wired once.
+ *   cellNames, cellName     the name of each named cell of a received picture (the Stadium), drawn by the viewer.
+ *   facePaint, camChooser   a surface's picture at the one face rule's level; the camera chooser's picks, wired once.
  *   micControls             the Mic button and the microphone / speaker chooser: the person's taps and picks go to the core.
+ *   camControls             the Camera button and its chooser (blur choices, cameras): the person's taps and picks go to the core.
  *   stageInset, stageFloat  the Stage picture as a floating inset over a share or an app, and its float (picture in
  *                           picture, through the blur lens when this viewer sees it blurred): the viewer's own drawing.
  *   clear                   the viewer's own unblur (clearButtons) and Report (clearReport, from the info panel / More menu) in a hosted room with no
@@ -55,7 +57,6 @@
       if (own.call(els, 'blur' + x)) return;
       var c = document.createElement('canvas'); vr('blur' + x, c); vr('blur' + x + 'ctx', c.getContext('2d'));
     });
-    if (!own.call(els, 'paintFaders')) vr('paintFaders', function () {});
     Object.keys(needs).forEach(function (n) {   // any other element a core asks for: a detached stand-in, never a throw at load
       if (needs[n] || own.call(els, n)) return;
       var d = Object.getOwnPropertyDescriptor(names, n);
@@ -370,6 +371,99 @@
     if (onTap) img.style.cursor = 'pointer';
   }
 
+  // ---- the Stage strip's tile: every surface that declares a Stage area makes it ----
+  // The media plane reports the strip ('strip': { on, sid }); this makes the one wide tile ('sgs') in the area, names a
+  // shared screen on it, gives the sharer Stop sharing on the slide, keeps the share line and the button off the slide on
+  // a phone (in the side bars when the slide leaves them wide enough, else a row under it), and declares its video (act.sink
+  // role 'strip', id 'sgs': the plane plays the strip there). view: the surface's paintStagePlate and layout; the gallery is
+  // laid out again only when the strip appears, goes, gets a new picture or shows a different set of people.
+  // Returns the painter the surface subscribes to changed('media.strip').
+  function stageTile(C, area, view) {
+    var mq = root.matchMedia ? root.matchMedia('(max-width: 700px), (max-height: 500px)') : { matches: false };
+    var last = null;
+    function marks(el) {
+      if (!el || !el.isConnected) return;
+      var v = el.querySelector('video'), lb = el.querySelector('.rlabel'), stop = el.querySelector('.stagestop');
+      var want = mq.matches && document.body.classList.contains('screen-on') &&
+        lb && lb.classList.contains('sharelabel') && v && v.videoWidth > 0 && v.videoHeight > 0;
+      el.classList.remove('mk-side', 'mk-bar');
+      if (!want) return;
+      var W = el.clientWidth, H = el.clientHeight;
+      if (W < 40 || H < 40) return;
+      var side = (W - H * (v.videoWidth / v.videoHeight)) / 2;
+      if (side >= 96) {
+        el.style.setProperty('--mkw', Math.floor(side) + 'px');
+        el.classList.add('mk-side');
+        var fits = lb.scrollWidth <= lb.clientWidth + 1 && lb.offsetHeight <= H - (stop ? 0 : 4) &&
+          (!stop || (stop.offsetWidth + 10 <= side && stop.offsetTop + stop.offsetHeight <= H - lb.offsetHeight));
+        if (fits) return;
+        el.classList.remove('mk-side');
+      }
+      el.classList.add('mk-bar');
+    }
+    function after(changed) {
+      try { view.paintStagePlate(); } catch (e) {}
+      if (changed) { try { view.layout(); } catch (e) {} }
+    }
+    return function paint() {
+      var m = C.model.media.strip();
+      if (!m) return;   // no report yet
+      var el = area.querySelector('[data-row="sgs"]');
+      if (!m.on) {
+        last = null;
+        var had = !!el;
+        if (el) { el.querySelectorAll('video').forEach(function (v) { C.act.unsink(v); }); el.remove(); }   // the plane lets the picture and its sound go
+        after(had);
+        return;
+      }
+      var changed = !el;
+      if (!el) {
+        el = document.createElement('div'); el.className = 'rowtile'; el.dataset.row = 'sgs';
+        var nv = document.createElement('video'); nv.muted = true; nv.autoplay = true; nv.setAttribute('playsinline', '');
+        var nl = document.createElement('div'); nl.className = 'rlabel'; nl.textContent = say(C, 'stageLabel', 'On stage');
+        el.appendChild(nv); el.appendChild(nl); area.appendChild(el);
+        var tile = el, again = function () { marks(tile); };
+        nv.addEventListener('resize', again); nv.addEventListener('loadedmetadata', again);
+        if (root.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(again); }).observe(el);
+      }
+      var v = el.querySelector('video');
+      C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the plane plays the strip here, at the Stage's blur
+      // NAME THE SHARE: a composited strip carries no attribution of its own (a shared screen's pixels say nothing of whose
+      // window it is); the label says it, from gossip, the same on every device.
+      var me = C.model.me.myId(), shr = C.screenSharers();
+      var lbEl = el.querySelector('.rlabel');
+      if (lbEl) {
+        var guest = say(C, 'aGuest', 'A guest'), join = say(C, 'nameJoin', ' & ');
+        var others = shr.filter(function (id) { return id !== me; }).map(function (id) { return C.model.roster.rosterNames()[id] || (C.model.roster.peers().get(id) || {}).name || guest; });
+        var mine = shr.indexOf(me) !== -1;
+        lbEl.textContent = shr.length
+          ? '🖥 ' + (mine && !others.length
+            ? say(C, 'shareMineStage', 'Your screen — on stage')
+            : !mine
+              ? say(C, 'shareTheirStage', '{names}’s screen — on stage').replace('{names}', others.join(join))
+              : say(C, 'shareBothStage', 'Your screen & {names}’s — on stage').replace('{names}', others.join(join)))
+          : say(C, 'stageLabel', 'On stage');
+        lbEl.classList.toggle('sharelabel', shr.length > 0);
+      }
+      // STOP ON THE SLIDE: a client demo is looking at the Stage; the button is only mine to press.
+      var stop = el.querySelector('.stagestop');
+      if (C.model.me.myStatus().scr) {
+        if (!stop) {
+          stop = document.createElement('button'); stop.type = 'button'; stop.className = 'stagestop';
+          stop.addEventListener('click', function () { C.act.share(false); });
+          el.appendChild(stop);
+        }
+        var word = say(C, 'stopShare', 'Stop sharing');
+        if (stop.textContent !== word) stop.textContent = word;
+      } else if (stop) stop.remove();
+      marks(el);
+      var ids = String(C.stageIds());
+      if (!last || last.sid !== m.sid || last.ids !== ids) changed = true;
+      last = { sid: m.sid, ids: ids };
+      after(changed);
+    };
+  }
+
   // ---- the Stage's names: every viewer draws them over its own Stage picture ----
   // The Stage strip carries faces only (no names baked into the pixels), so a name stays sharp over a blurred
   // picture, a viewer can hide the names (body.names-off) and a calm surface fades them (body.view-calm), all on
@@ -530,14 +624,14 @@
   // its canvas size) through the video's contain fit and its transform as drawn (a Follow zoom, a blur class's scale),
   // into host, which holds the video at the video's own offset; a cell partly off the host names the part on it.
   // pack null: no names.
-  function cellNamesOver(C, host, video, pack) {
+  function cellNamesOver(C, host, video, geom) {   // geom: a reader of the picture's geometry as painted ({ w, h, cols, ids }: model.media.stadium)
     var cells = [];
     try {
-      var cv = pack && pack.canvas, ids = pack && pack.cellIds ? pack.cellIds() : null;
-      var vw = video.videoWidth || (cv ? cv.width : 0), vh = video.videoHeight || (cv ? cv.height : 0);
+      var cv = (geom && geom()) || null, ids = cv ? cv.ids : null;
+      var vw = video.videoWidth || (cv ? cv.w : 0), vh = video.videoHeight || (cv ? cv.h : 0);
       var ew = video.clientWidth, eh = video.clientHeight;
-      if (ids && cv && cv.width > 2 && cv.height > 2 && vw && vh && ew && eh) {
-        var G = Math.max(1, pack.cols() | 0), cell = cv.width / G, kx = vw / cv.width, ky = vh / cv.height;
+      if (ids && cv && cv.w > 2 && cv.h > 2 && vw && vh && ew && eh) {
+        var G = Math.max(1, cv.cols | 0), cell = cv.w / G, kx = vw / cv.w, ky = vh / cv.h;
         var s0 = Math.min(ew / vw, eh / vh), ox = (ew - vw * s0) / 2, oy = (eh - vh * s0) / 2;   // object-fit: contain
         // A zoom (class fszoom) moves the cells; a blur class's small scale-up only hides the blur's soft rim past the
         // edge, so the names keep to the laid-out picture there.
@@ -547,7 +641,7 @@
         var bx = video.offsetLeft || 0, by = video.offsetTop || 0;
         for (var j = 0; j < ids.length; j++) {
           var x = (j % G) * cell, y = Math.floor(j / G) * cell;
-          if (!ids[j] || y + cell > cv.height + 0.5) continue;
+          if (!ids[j] || y + cell > cv.h + 0.5) continue;
           var X = bx + tx + (ox + x * kx * s0) * z, Y = by + ty + (oy + y * ky * s0) * z, Wd = cell * kx * s0 * z, Hd = cell * ky * s0 * z;
           var x0 = Math.max(0, X), x1 = Math.min(host.clientWidth || X + Wd, X + Wd), y1 = Math.min(host.clientHeight || Y + Hd, Y + Hd);
           if (x1 - x0 > 2 && y1 - Math.max(0, Y) > 2) cells.push({ pid: String(ids[j]), x: x0, y: Y, w: x1 - x0, h: y1 - Y });
@@ -555,28 +649,10 @@
       }
       // a zoom eases in: the names follow where it lands
       if (!video.__cellNamesTe) { video.__cellNamesTe = true; video.addEventListener('transitionend', function () { var a = video.__cellNamesArgs; if (a) cellNamesOver(a[0], a[1], video, a[2]); }); }
-      video.__cellNamesArgs = pack ? [C, host, pack] : null;
+      video.__cellNamesArgs = geom ? [C, host, geom] : null;
     } catch (e) {}
     cellNames(C, host, cells);
   }
-  // The same names on a canvas (the floating window draws its picture on one): a dark band at each cell's foot and the
-  // name, measured and ellipsised to the cell. Drawn after the picture, so the name is never under its blur.
-  function cellNamesOnCanvas(C, ctx, cells) {
-    for (var i = 0; i < (cells || []).length; i++) {
-      var c = cells[i]; if (!c || !c.pid || !(c.w >= CELL_NAME_MIN_PX)) continue;
-      var nm = cellName(C, c.pid); if (!nm) continue;
-      var fs = cellNameFont(c.w), pad = Math.max(3, Math.round(fs * 0.4)), bh = Math.round(fs * 1.25 + pad);
-      ctx.save();
-      ctx.filter = 'none';
-      ctx.fillStyle = 'rgba(10,10,15,0.62)'; ctx.fillRect(c.x, c.y + c.h - bh, c.w, bh);
-      ctx.fillStyle = '#eef'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      var s = nm, lim = c.w - pad * 2;
-      if (ctx.measureText(s).width > lim) { while (s.length > 1 && ctx.measureText(s + '\u2026').width > lim) s = s.slice(0, -1); s += '\u2026'; }
-      ctx.fillText(s, c.x + pad, c.y + c.h - bh / 2);
-      ctx.restore();
-    }
-  }
-
   // ---- calm: the one idle rule of the watching surfaces ----
   // After the surface's idle clock (no pointer, touch or key), a watching surface (the embed, a /cast viewer, the
   // Stage view, full screen) takes every control and label off the picture: the bar, the top buttons, Blur, the
@@ -679,38 +755,39 @@
   // faceLevel), the same call /meet makes for the same picture. No answer (no media plane): blurred.
   function facePaint(M, el, subj, kind) { var lv; try { lv = M.facePaint(el, subj, kind); } catch (e) { lv = null; } return typeof lv === 'number' ? lv : 2; }
 
-  // ---- THE CAMERA CHOICE a surface shows (the media plane's #camchooser: Max blur, Min blur, No blur) ----
+  // ---- THE CAMERA CHOICE a surface shows (the kit's #camchooser, camControls: Max blur, Min blur, No blur) ----
   // Each pick is the person's own. opts.pick(lvl) answers whether the camera may come on (the core's answer, e.g. the
   // app surface's step onto the Stage); a lobby or Go live opener's then() takes the pick instead. A tap anywhere but the
   // chooser or its button (opts.keep, a selector) closes it, as on /meet. opts.after() repaints the surface.
-  function camChooser(M, el, opts) {
+  function camChooser(ctl, el, opts) {
     if (!el) return;
     opts = opts || {};
     Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) {
       b.onclick = function () {
-        var lvl = +b.dataset.camBlur, then = M.camPickThen;
-        M.closeCamChooser();
+        var lvl = +b.dataset.camBlur, then = ctl.then();
+        ctl.close();
         if (typeof then === 'function') then(lvl);
-        else if (!opts.pick || opts.pick(lvl) !== false) M.pickCamera(lvl);
+        else if (!opts.pick || opts.pick(lvl) !== false) ctl.pick(lvl);
         if (opts.after) { try { opts.after(); } catch (e) {} }
       };
     });
     document.addEventListener('pointerdown', function (e) {
       var t = e.target;
-      try { if (!M.camChooserOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; M.dismissCamChooser(); } catch (x) {}
+      try { if (!ctl.isOpen() || (t && t.closest && t.closest(opts.keep || '#camchooser'))) return; ctl.dismiss(); } catch (x) {}
     }, true);
   }
 
   // ---- THE FLOAT and its LENS: picture in picture of one video a surface shows ----
   // A browser float paints a <video>'s raw frames (no CSS). A picture this viewer sees blurred floats only through the
-  // LENS: a canvas redrawn through the media plane's blurDraw at the strength of the view's own blur, captured into a
-  // hidden <video> (the meeting's PIPBLUR rule, view.js pipFloatEl). A clear picture floats itself. While anything
-  // floats, the float follows the level: a raw float whose picture turns blurred moves to the lens.
+  // LENS: a hidden <video> the media plane paints at the strength of the view's own blur (act.sink role 'float', the
+  // meeting's PIPBLUR rule, view.js pipFloatEl). A clear picture floats itself. While anything floats, the float follows
+  // the level: a raw float whose picture turns blurred moves to the lens.
   //   opts.source()   the video the surface shows now (or null)
   //   opts.level(v)   this viewer's blur level for it (0 clear, 1 min, 2 max; the plane's facePaint)
+  //   opts.face(v)    the face rule's subject for it (the lens wears that level, read again every frame)
   //   opts.live()     a picture may float now (false: the lens paints black and a float closes)
   //   opts.id         the lens element's id; opts.onChange() after a float opens or closes
-  function stageFloat(M, opts) {
+  function stageFloat(C, opts) {
     var lens = null;
     var src = function () { try { return opts.source() || null; } catch (e) { return null; } };
     var live = function () { try { return !opts.live || !!opts.live(); } catch (e) { return false; } };
@@ -720,95 +797,32 @@
     function wkFloating(v) { return !!(v && v.webkitPresentationMode === 'picture-in-picture'); }
     function floating() { return !!floatEl() || wkFloating(src()) || !!(lens && wkFloating(lens.video)); }
     function supported() { return !!pip.kind(src() || document.createElement('video')) && !!(window.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream); }
+    // The lens is a hidden <video> this surface owns; the media plane paints it (act.sink role 'float'): the picture the
+    // surface shows, at the blur this viewer gives it (opts.face(v): the face rule's subject, read again every frame), while
+    // the lens floats. Nothing that may float paints black.
     function lensMake() {
       if (lens) return lens;
       try {
-        var canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
-        var ctx = canvas.getContext('2d');
-        var stream = canvas.captureStream(0), track = stream && stream.getVideoTracks()[0];
-        if (!ctx || !track) return null;
         var video = document.createElement('video');
         video.id = opts.id || 'stage-lens';
         video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
         video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-        video.srcObject = stream;
         document.body.appendChild(video);
-        var pr = video.play(); if (pr && pr.catch) pr.catch(function () {});
-        lens = { canvas: canvas, ctx: ctx, stream: stream, track: track, video: video, timer: 0, rd: null, clone: null, frame: null, srcTrack: null };
-        video.addEventListener('enterpictureinpicture', function () { lensRun(true); changed(); });
-        video.addEventListener('leavepictureinpicture', function () { lensRun(false); changed(); });
+        var r = C.act.sink(video, { role: 'float', id: video.id, none: true });
+        if (!r || !r.ok) { C.act.unsink(video); video.remove(); return null; }
+        lens = { video: video };
+        video.addEventListener('enterpictureinpicture', function () { lensPaint(); changed(); });
+        video.addEventListener('leavepictureinpicture', function () { changed(); });
         return lens;
       } catch (e) { return null; }
     }
-    function lensFrac(level) {
-      var rs = document.documentElement.style, T = GifOS.timings;
-      return level >= 2 ? (parseFloat(rs.getPropertyValue('--blur-view-max')) || T.BLUR_VIEW_MAX_FRAC)
-        : level >= 1 ? (parseFloat(rs.getPropertyValue('--blur-view-min')) || T.BLUR_VIEW_MIN_FRAC) : 0;
-    }
+    function faceOf(v) { try { return opts.face(v) || null; } catch (e) { return null; } }
     function lensPaint() {
-      var Z = lens;
-      if (!Z) return;
-      var s = src(), level = levelOf(s);
-      var f = Z.frame, from = f || s;
-      var sw = f ? f.displayWidth : (s && s.videoWidth), sh = f ? f.displayHeight : (s && s.videoHeight);
-      if (!from || !(sw > 0 && sh > 0) || !live()) {
-        Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, Z.canvas.width, Z.canvas.height);
-      } else {
-        var k = Math.min(1, 480 / Math.max(sw, sh));   // a float is small: 480 px on the long side is plenty
-        var w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k));
-        if (Z.canvas.width !== w || Z.canvas.height !== h) { Z.canvas.width = w; Z.canvas.height = h; }
-        var frac = lensFrac(level);
-        try {
-          if (frac > 0) {
-            // Drawn 15% over size, as the Stage's CSS scales up its blur, so the blur's soft rim falls outside the float.
-            var dw = w * 1.15, dh = h * 1.15;
-            M.blurDraw(Z.ctx, from, (w - dw) / 2, (h - dh) / 2, dw, dh, frac);
-          } else Z.ctx.drawImage(from, 0, 0, w, h);
-        } catch (e) { Z.ctx.fillStyle = '#000'; Z.ctx.fillRect(0, 0, w, h); }   // a picture that cannot be blurred is never drawn clear
-      }
-      try { if (typeof Z.track.requestFrame === 'function') Z.track.requestFrame(); } catch (e) {}
-    }
-    // Frames come from the source track where the browser can read one (a hidden tab may stop painting the element),
-    // else from the element itself.
-    function lensPump() {
-      var Z = lens;
-      if (!Z) return;
-      var s = src(), tk = null;
-      try { tk = s && s.srcObject && s.srcObject.getVideoTracks()[0]; } catch (e) { tk = null; }
-      if (Z.srcTrack === tk && (Z.rd || typeof window.MediaStreamTrackProcessor !== 'function')) return;
-      lensPumpStop();
-      Z.srcTrack = tk;
-      if (!tk || tk.readyState !== 'live' || typeof window.MediaStreamTrackProcessor !== 'function') return;
-      var rd = null;
-      try { Z.clone = tk.clone(); rd = new window.MediaStreamTrackProcessor({ track: Z.clone }).readable.getReader(); } catch (e) { if (Z.clone) { try { Z.clone.stop(); } catch (x) {} Z.clone = null; } return; }
-      Z.rd = rd;
-      (function next() {
-        rd.read().then(function (r) {
-          if (r.done || Z.rd !== rd) { if (r.value) { try { r.value.close(); } catch (e) {} } return; }
-          if (Z.frame) { try { Z.frame.close(); } catch (e) {} }
-          Z.frame = r.value;   // only the newest frame is kept: a held frame pins a decoder buffer
-          next();
-        }, function () {});
-      })();
-    }
-    function lensPumpStop() {
-      var Z = lens;
-      if (!Z) return;
-      if (Z.rd) { var r = Z.rd; Z.rd = null; try { r.cancel(); } catch (e) {} }
-      if (Z.clone) { try { Z.clone.stop(); } catch (e) {} Z.clone = null; }
-      if (Z.frame) { try { Z.frame.close(); } catch (e) {} Z.frame = null; }
-      Z.srcTrack = null;
+      if (!lens) return;
+      var s = src();
+      C.act.sink(lens.video, !s || !live() ? { role: 'float', id: lens.video.id, none: true } : { role: 'float', id: lens.video.id, src: s, face: faceOf(s) });
     }
     function lensMs() { return Math.round(1e3 / GifOS.timings.PIP_LENS_FPS); }   // one paint per lens frame
-    function lensRun(on) {
-      var Z = lens;
-      if (!Z) return;
-      clearInterval(Z.timer); Z.timer = 0;
-      if (!on) { lensPumpStop(); return; }
-      lensPump();
-      lensPaint();
-      Z.timer = setInterval(function () { lensPump(); lensPaint(); }, lensMs());
-    }
     function lensUp() { return !!lens && (floatEl() === lens.video || wkFloating(lens.video)); }
     function request(el) {
       try {
@@ -824,7 +838,7 @@
     function lensReady() {
       var Z = lensMake();
       if (!Z) return Promise.resolve(null);
-      lensPump(); lensPaint();
+      lensPaint();
       if (Z.video.readyState >= 1) return Promise.resolve(Z.video);
       return new Promise(function (res) {
         var done = false, fin = function () { if (done) return; done = true; res(Z.video.readyState >= 1 ? Z.video : null); };
@@ -847,7 +861,7 @@
       var up = floatEl();
       if (!up) return;
       if (!live()) { exit(); return; }
-      if (lensUp()) return;
+      if (lensUp()) { lensPaint(); return; }   // the floating lens draws what the surface shows now
       if (levelOf(up) > 0) {
         var Z = lensMake();
         if (!Z) { exit(); return; }
@@ -911,7 +925,10 @@
       if (refocus && from) { try { from.focus(); } catch (e) {} }
     }
     // the plane's rows now (shut: the chooser is opening, so the camera chooser shuts first)
-    function rows(shut) { try { C.act.micChooser(!!shut); return C.model.media.mic() || null; } catch (e) { return null; } }
+    function rows(shut) {
+      if (shut && camCtl && camCtl.isOpen()) camCtl.close();
+      try { C.act.micChooser(); return C.model.media.mic() || null; } catch (e) { return null; }
+    }
     // One row of a device pop-up, and a section name over rows.
     function row(text, checked, onPick) {
       var b = document.createElement('button');
@@ -1018,6 +1035,132 @@
     return { click: click, tap: tap, isOpen: isOpen, close: close };
   }
 
+  // ---- THE CAMERA BUTTON AND ITS CHOOSER (#camchooser), one for every surface (LAYERDONE family 5) ----
+  // The chooser is the only way on. A tap while the camera is off leaves it off and asks Max blur / Min blur / No blur; a
+  // tap while it is on turns it off at once; dismissing the chooser turns nothing on (act.cam: the core's gates, its
+  // answer 'open' or 'dismiss'). A lobby or Go live opener supplies then(lvl) and takes the pick itself. With more than one
+  // camera (not a phone: its cameras are front and back, Flip switches) the rows list them under the blur choices; they
+  // are the media plane's, measured when the chooser opens (act.camChooser -> model.media.cam()), and a row is the person's
+  // own pick (act.camDevice). A blur pick turns the camera on at that level (act.camPick). The core shutting the camera
+  // (changed('cam')) shuts a chooser left open. btn: the surface's Camera button (null: a surface with none; tap() is its
+  // tap). opts.place(el, anchor): the surface's popover placement.
+  // -> { tap, open, close, dismiss, isOpen, pick, then, anchor }
+  var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
+  function camControls(C, btn, opts) {
+    opts = opts || {};
+    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var then = null, anchorEl = null;
+    function box() { return document.getElementById('camchooser'); }
+    function isOpen() { var el = box(); return !!(el && !el.hidden); }
+    function close() {
+      then = null;
+      try { var el = box(); if (el) el.hidden = true; } catch (e) {}
+      if (btn) { try { btn.setAttribute('aria-expanded', 'false'); } catch (e) {} }
+    }
+    function dismiss() {
+      // Only when it is open: the bar nudge, reset, resize and drag call this, and refocusing #cam
+      // with no chooser open stole the keyboard from the bar grip.
+      if (!isOpen()) return;
+      var back = (anchorEl && anchorEl.isConnected) ? anchorEl : btn;
+      close();
+      if (back && back.focus) { try { back.focus(); } catch (e) {} }
+    }
+    // the plane's rows now (the background picker's pipe is set up at the first open)
+    function rows() { try { C.act.camChooser(); return C.model.media.cam() || null; } catch (e) { return null; } }
+    function row(text, checked, onPick) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(!!checked));
+      b.textContent = text;
+      b.onclick = onPick;
+      return b;
+    }
+    function head(el, text) {
+      var h = document.createElement('div');
+      h.className = 'devhead';
+      h.setAttribute('role', 'presentation');
+      h.textContent = text;
+      el.appendChild(h);
+    }
+    // THE CAMERA PICKER: f = model.media.cam(): { phone, cams: [{ id, label }], cur } (cur: the camera open now)
+    function fillCamDevices(f) {
+      var box = document.getElementById('camdevs');
+      if (!box) return;
+      box.textContent = '';
+      var camPhone = !f || f.phone, cams = (f && f.cams) || [];
+      box.hidden = !(!camPhone && cams.length > 1 && anchorEl === btn);
+      if (box.hidden) return;
+      box.setAttribute('aria-label', T('camDevAria', 'Camera'));
+      head(box, T('camHead', 'Camera'));
+      cams.forEach(function (m, i) {
+        var b = row(m.label || T('camNumbered', 'Camera {n}').replace('{n}', String(i + 1)), m.id === f.cur, function () { pickDevice(m.id); });
+        b.dataset.camId = m.id;
+        box.appendChild(b);
+      });
+    }
+    // A camera row opens that camera in place of the current one (the plane's re-grab: same stream, every sender re-fed,
+    // blur pipe kept) and turns the camera on with the blur already chosen; the button keeps the focus after a switch.
+    function pickDevice(id) {
+      close();
+      if (C.act.camDevice(id) && btn && btn.focus) { try { btn.focus(); } catch (e) {} }
+    }
+    function open(anchor, thenPick) {
+      var el = box();
+      if (!el) return;
+      follow();
+      var tray = document.getElementById('reacttray');
+      if (tray && !tray.hidden) {
+        tray.hidden = true;
+        var rb = document.getElementById('reactbtn');
+        if (rb) { rb.setAttribute('aria-expanded', 'false'); rb.setAttribute('aria-pressed', 'false'); rb.classList.remove('on'); }
+      }
+      var bar = document.querySelector('.bar');
+      var more = document.getElementById('bartoggle');
+      if (bar && more && !bar.classList.contains('collapsed') && anchor === btn) more.click();
+      then = typeof thenPick === 'function' ? thenPick : null;
+      anchorEl = anchor || btn;
+      el.dataset.anchor = (anchorEl && anchorEl.id) || 'cam';
+      el.setAttribute('aria-label', T('camChooseAria', 'Choose how you appear'));
+      var wish = C.blurLevel(C.model.me.myStatus().blur);
+      Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) { b.setAttribute('aria-checked', String(+b.dataset.camBlur === wish)); });
+      fillCamDevices(rows());
+      if (GifOS.meetBgfx) GifOS.meetBgfx.fillPicker(el, T);
+      el.hidden = false;
+      if (anchor === btn && btn) btn.setAttribute('aria-expanded', 'true');
+      if (opts.place) opts.place(el, anchorEl);
+      var first = el.querySelector('#campick-max') || el.querySelector('button');
+      if (first) { try { first.focus(); } catch (e) {} }
+    }
+    // ONE CAMERA TAP (the dock's Camera, the OS camera toggle, the V key)
+    function tap() {
+      var w = C.act.cam(isOpen());
+      if (w === 'dismiss') dismiss();
+      else if (w === 'open') open(btn);
+      return w;
+    }
+    // A blur pick (the chooser closed first): the camera comes on at that level; the button keeps the focus.
+    function pick(lvl) {
+      C.act.camPick(lvl);
+      if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
+    }
+    if (btn) btn.onclick = tap;
+    // The pop-up follows the core while it is open: a camera change shuts it ('cam'), and the plane's new camera list
+    // refills it ('media.cam': the cameras are named only once one was allowed). Subscribed at the first open, never at
+    // build: a view part builds its controls at the first step, before the core's top level has run (audio.js, embed.js),
+    // and the core's notify mechanism is not there yet.
+    var followed = false;
+    function follow() {
+      if (followed) return;
+      followed = true;
+      C.onChanged('cam', function () { if (isOpen()) close(); });
+      C.onChanged('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
+    }
+    camCtl = { tap: tap, open: open, close: close, dismiss: dismiss, isOpen: isOpen, pick: pick,
+      then: function () { return then; }, anchor: function () { return anchorEl; } };
+    return camCtl;
+  }
+
   var shotsTapWired = false;
   function shotsTap(C, words) {
     if (shotsTapWired) return;
@@ -1084,17 +1227,18 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  // SOUND OFF, AND WHY (the plane's own state, read for drawing): 'muted' (this person's Mute, the broadcast viewer's
-  // serviceHeard), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
+  // SOUND OFF, AND WHY (read for drawing): 'muted' (this person's Mute, the broadcast viewer's Stage sound: the core's
+  // model.media.heard()), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device
   // holds back: an element the browser refused to start, or a stopped context under the ear; one tap fixes it), or ''.
-  function soundOff(M) {
+  function soundOff(C, M) {
     try {
+      if (!C || !C.model) return '';
+      if (!C.model.media.heard()) return 'muted';
+      if (!(Number(C.model.media.mix().stage) > 0)) return 'volume';
       if (!M) return '';
-      if (!M.serviceHeard) return 'muted';
-      if (M.mix && !(Number(M.mix.stage) > 0)) return 'volume';
       if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellNamesOnCanvas: cellNamesOnCanvas, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

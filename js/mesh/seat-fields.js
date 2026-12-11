@@ -508,7 +508,7 @@
     ["stTrail", "i64"],   // long long = 0  (line 1319)
     ["stLatSum", "i64"],   // long long = 0  (line 1319)
     ["stLatMax", "i64"],   // long long = 0  (line 1319)
-    ["l10Bkt", "{u64:Bucket<f64>}"],   // OMap<uint64_t,Bucket<double>>  (line 1324)
+    ["l10Bkt", "{idp:Bucket<f64>}"],   // OMap<IdP,Bucket<double>>  (line 1324)
     ["l10DgTo", "{i32:i32}"],   // OMap<int,int>  (line 1325)
     ["l10DgN", "{i32:i32}"],   // OMap<int,int>  (line 1326)
     ["stDropC", "[i64;7]"],   // long long[L10_STATE_CLASSES] = {0,0,0,0,0,0,0}  (line 1327)
@@ -684,6 +684,9 @@
     ["ehAt", "i32"],   // int = -1  (line 1880)
     ["ehAskAt", "i32"],   // int = -1  (line 1880)
     ["ehFrom", "<i32>"],   // OSet<int>  (line 1880)
+    ["ref13", "i32"],   // int = -1  (line 1880)
+    ["ref13R", "i32"],   // int = -1  (line 1880)
+    ["refAsk", "{i32:i32}"],   // OMap<int,int>  (line 1880)
     ["entEp", "<i32>"],   // OSet<int>  (line 1880)
     ["lateAsk", "<i32>"],   // OSet<int>  (line 1880)
     ["foundKnock", "bool"],   // bool = false  (line 1880)
@@ -812,6 +815,7 @@
     ["l9AsgN", "{i32:i32}"],   // OMap<int,int>  (line 1998)
     ["l9PullAt", "i32"],   // int = -1000  (line 1999)
     ["l9PullCell", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1999)
+    ["rcHandAt", "{u64:i64}"],   // OMap<uint64_t,long long>  (line 1999)
     ["l9PullN", "{u64:u32}"],   // OMap<uint64_t,unsigned>  (line 1999)
     ["l9GrowN", "i32"],   // int = -1  (line 2000)
     ["l9GrowAt", "i32"],   // int = -1000  (line 2000)
@@ -850,6 +854,7 @@
     ["l14UpAt", "i32"],   // int = -1000  (line 2011)
     ["l14UpFirst", "i32"],   // int = -1  (line 2011)
     ["l14BackAt", "i32"],   // int = -1  (line 2011)
+    ["l14Hold", "i32"],   // int = -1  (line 2011)
     ["l14Failed", "{i32:i32}"],   // OMap<int,int>  (line 2011)
     ["l14Refused", "<i32>"],   // OSet<int>  (line 2011)
     ["l53New", "bool"],   // bool = false  (line 2013)
@@ -952,6 +957,7 @@
     ["ctier", "u8"],   // uint8_t = 0  (line 2049)
     ["nat", "u8"],   // uint8_t = 0  (line 2049)
     ["cnat", "u8"],   // uint8_t = 0  (line 2049)
+    ["natTurn", "bool"],   // bool = false  (line 2049)
     ["tierInit", "bool"],   // bool = false  (line 2049)
     ["l4NatSeen", "bool"],   // bool = false  (line 2049)
     ["tierSeen", "{i32:u16}"],   // OMap<int,uint16_t>  (line 2049)
@@ -1038,6 +1044,7 @@
     ["cutHalf", "<i32>"],   // OSet<int>  (line 2068)
     ["cutBy", "i32"],   // int = -1  (line 2068)
     ["cutRx", "i64"],   // long long = -1  (line 2068)
+    ["cutSatAt", "i32"],   // int = -1  (line 2068)
     ["line", "i32"],   // int = -1  (line 2069)
     ["sr", "i32"],   // int = 0  (line 2069)
     ["lineSeen", "{i32:(i32,i32)}"],   // OMap<int,pair<int,int>>  (line 2069)
@@ -1363,6 +1370,8 @@
     lateYCk: 0,
     ehAt: -1,
     ehAskAt: -1,
+    ref13: -1,
+    ref13R: -1,
     foundKnock: false,
     l3WaitAt: -100000,
     l3WaitCk: 0,
@@ -1479,6 +1488,7 @@
     l14UpAt: -1000,
     l14UpFirst: -1,
     l14BackAt: -1,
+    l14Hold: -1,
     l53New: false,
     l53At: -1,
     l53HedgeAt: -1,
@@ -1551,6 +1561,7 @@
     ctier: 0,
     nat: 0,
     cnat: 0,
+    natTurn: false,
     tierInit: false,
     l4NatSeen: false,
     fcTier: 0,
@@ -1614,6 +1625,7 @@
     walkedFrom: -1,
     cutBy: -1,
     cutRx: -1,
+    cutSatAt: -1,
     line: -1,
     sr: 0,
     lineC7At: -1000000,

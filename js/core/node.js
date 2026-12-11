@@ -104,12 +104,11 @@ const MEDIA_ACTS = new Set([
   'adapt', 'adoptClaim', 'applyBuses', 'applyGrid', 'armAudioKeepAlive', 'attachLocalTracks', 'bindClaim',
   'ccMixStop', 'ccMixSync', 'clockSample', 'detachTrack', 'dropContainer', 'dropEndedRemoteTracks', 'dutyMuteTick',
   'facePaint', 'headLinkUp', 'keepAwake', 'keepMeetingAudio', 'kfEv', 'kickJob', 'maybeShowFlip', 'noteAudioDevices',
-  'noteReship', 'paintTiming', 'parkSender', 'playTileVideo', 'playoutHold', 'producerKey', 'quietAtDoor',
-  'reactSing', 'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'releaseAudio', 'repaintRedun', 'resumeReload',
-  'retireMixTracks', 'rowEdge', 'schedClaim', 'schedReconcile', 'startScreenShare', 'startWhisper', 'stgCarry',
-  'stgFoNote', 'stopBlurPipe', 'stopScreenShare', 'stopSpeech', 'stopWhisper', 'swapPicNote', 'syncAvatarFeed',
-  'syncSpeech', 'toggleSing', 'unbindClaim', 'warnRecorderNewApp', 'withScrPipe', 'wkQuietBind', 'wspEnqueue',
-  'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
+  'noteReship', 'parkSender', 'playTileVideo', 'playoutHold', 'producerKey', 'quietAtDoor', 'reactSing',
+  'recNoteStruct', 'reconcileMosaic', 'refreshOutbound', 'releaseAudio', 'repaintRedun', 'retireMixTracks', 'rowEdge',
+  'schedClaim', 'schedReconcile', 'startScreenShare', 'startWhisper', 'stgCarry', 'stgFoNote', 'stopBlurPipe',
+  'stopScreenShare', 'stopSpeech', 'stopWhisper', 'swapPicNote', 'syncAvatarFeed', 'syncSpeech', 'unbindClaim',
+  'withScrPipe', 'wkQuietBind', 'wspEnqueue', 'wspRebind', 'wspResume', 'wspStop', 'wspSync', 'xvSync',
 ]);
 // MEDIA-ACTS:END
 

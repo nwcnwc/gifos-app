@@ -2,6 +2,83 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.121",
+      "date": "2026-12-11",
+      "headline": "Every blurred picture says why, and a quick way back into a meeting",
+      "features": [],
+      "fixes": [
+        "Every blurred picture says why, in a meeting and in an embedded player. While a picture is still being checked it reads \"Preparing to show clear video…\".",
+        "Coming back to a meeting after a reload or a crash takes a few seconds: the door no longer waits for your old seat to clear.",
+        "A plan is used when the meeting needs it, whichever member brings it.",
+        "In a meeting between two offices, video still crosses when a colleague's connection ends, and far tiles show the right mute and camera state.",
+        "Monitor: a room shows on the wall the moment you add it, with its real state and a Remove button; adding the same room twice says so.",
+        "A live GifOS TV host no longer reads as gone to viewers, and an embedded broadcast that drops says \"Getting the broadcast back…\".",
+        "GifOS TV credits list the six themed channels now on air.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.120",
+      "date": "2026-12-10",
+      "headline": "Hosted room passwords stay with the host, and smoother calls through a relay",
+      "features": [],
+      "fixes": [
+        "A hosted room has no room password until its host arrives: a guest who comes first can no longer set or lock one.",
+        "A 1-on-1 call through a relay server settles into one room without a gap in the sound and without hearing a voice twice.",
+        "Calls through a relay server change connection settings faster: only what changed is sent.",
+        "Someone cut off by a network change hears the other person again sooner.",
+        "Your plan line shows the date a pass runs to (\"Pass until Dec 10\") instead of a long count of hours, and never says \"No plan\" beside a pass.",
+        "On a phone, a video tile drags on the first touch.",
+        "The kept broadcast service no longer records a Stage that only plays a film.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.119",
+      "date": "2026-12-10",
+      "headline": "Calls through a relay join as one room, steadier sound, and a self-locking Monitor wall",
+      "features": [
+        "Monitor: the wall now locks itself after a quiet spell (Lock after 5 / 15 / 30 / 60 minutes or Never in the page, 15 by default) with a PIN or passkey. A fall, no-movement or camera-offline alert still shows above the lock as 'Room <name> needs help: unlock to view' with a ring, and unlocking opens that room."
+      ],
+      "fixes": [
+        "A 1-on-1 call that can only connect through a relay server is now one room: both people see and hear each other as in any call, and it switches to a direct connection by itself as soon as one is possible.",
+        "When a colleague on your own network joins a call you reached through a relay server, you hear them as fast as before, and moving between rooms never leaves a silence.",
+        "Sound: after a row reshuffle a new row-mate could stay silent to you until someone rejoined; their voice now always gets through.",
+        "When someone's page closes or crashes in a 1-on-1, the other person sees them leave within about 20 seconds (it took up to two minutes); a short network blip keeps their place.",
+        "A Firefox participant's call connects at once.",
+        "A host whose tab froze while connecting asks the other person again as soon as it is back.",
+        "Someone returning to their place is not shown twice, and a three-person meeting settles faster.",
+        "The Camera and Mic buttons show off as soon as you leave a meeting, and leaving closes every meeting dialog.",
+        "Sound first: a big download never strains the call, and a connection that turns weak during a call keeps its sound.",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
+      "version": "0.9.28.118",
+      "date": "2026-12-09",
+      "headline": "Remote Control, Bodycam on every Home Screen, and the call's sound first on slow connections",
+      "features": [
+        "Remote Control: use this computer's GifOS from your own phone.",
+        "Monitor and Bodycam are on every Home Screen. Bodycam turns this device into a body camera for your meetings: off until you turn it on, and its recordings stay on this device.",
+        "Settings \u2192 Video quality: Auto / High / Data saver. Auto sends 720p in a 1:1 call and less in bigger meetings, so calls use less data and battery; High sends the best your connection allows; Data saver sends little everywhere.",
+        "Monitor asks for a camera's room password on the wall, once, and names each camera as it was set up (\"Bedroom\"). Staff devices appear by the name on their organization's pass."
+      ],
+      "fixes": [
+        "On a slow connection the call's sound comes first: captions and other downloads wait until the call is going.",
+        "Remote Control and meeting links open much faster on a slow phone connection.",
+        "Remote Control keeps showing your computer's screen on a weak phone connection: fewer frames, never a blank picture.",
+        "Broadcasts open faster on slow or far networks (for example a VPN): the on-device captions download now waits until you are in the meeting.",
+        "Someone who rejoins a meeting hears the room at once, without hearing themselves.",
+        "A 1-on-1 call that split over a network change joins back together.",
+        "Receipts and the plan Download no longer contain your plan's key, so a copied receipt cannot be used as your plan. To hand a plan to someone, use Give this plan on the Plans page. Older plan files still work.",
+        "On a care organization's site, a resident's camera and family phones are no longer locked behind the staff PIN screen, and \"Are you OK?\" always shows on top. Staff devices no longer ask for the PIN at every link or reload, and opening a room on the Monitor shows the video right away.",
+        "Monitor recording works again from the wall.",
+        "The microphone menu closes when the host has muted you, so the message is clear.",
+        "On a phone that cannot run Whisper, the Whisper warning no longer covers the call buttons.",
+        "Older GifOS pages in a meeting update at once."
+      ]
+    },
+    {
       "version": "0.9.28.117",
       "date": "2026-12-08",
       "headline": "Big rooms stay lighter, bots heard on every line, and Bodycam recordings you can prove",
@@ -151,7 +228,7 @@
       "headline": "TV and cast viewers see clear video again",
       "features": [],
       "fixes": [
-        "People watching a broadcast or GifOS TV no longer get stuck on “Preparing to show clear video…”: the Stage turns clear as soon as its picture is checked.",
+        "People watching a broadcast or GifOS TV no longer get stuck on \u201cPreparing to show clear video\u2026\u201d: the Stage turns clear as soon as its picture is checked.",
         "Everyone must be on this release to meet, so older tabs update at once."
       ]
     },

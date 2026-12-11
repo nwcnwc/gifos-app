@@ -121,7 +121,7 @@
     entCheck() {
       if (this.entIsl || this.l8471() || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
       let n = 0, first = -1;
-      for (const g of this.lastGreeters) { const it = this.entAsk.get(g); if (it === undefined || this.TICK - it < K.ISLAND_WAIT || this.entAnsAt >= it) continue; n++; if (first < 0 || it < first) first = it; }
+      for (const g of this.lastGreeters) { const it = this.entAsk.get(g); if (it === undefined || this.TICK - it < K.ISLAND_WAIT || (this.entAnsAt >= it && this.TICK - this.entAnsAt < K.ENT_ANS_HOLD)) continue;   /* L8.47.7: an answer holds the entry two silent rounds, not for good */ n++; if (first < 0 || it < first) first = it; }
       if (n < 2) {
         if (n !== 1 || this.lastGreeters.length !== 1) return false;
         const it = this.entAsk.get(this.lastGreeters[0]); if (it === undefined || this.greetersAt < it + K.ISLAND_WAIT) return false;
@@ -130,7 +130,7 @@
       // JOIN.1.1 (HOTELRELOAD 2026-11-28): every greeter the door lists was asked and stayed silent ISLAND_WAIT: a silent round, so
       // JOIN.1's subroom ask opens now, not one ISLAND_WAIT later (once per entry, subEarly)
       { let listed = 0; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) listed++;
-        if (n >= listed && this.sr === 0 && !this.subEarly && typeof this.f.fabricSubAsk === 'function') { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'entry=%d', n); } }
+        if (n >= listed && this.sr === 0 && !this.subEarly && this.ref13 < 0 && typeof this.f.fabricSubAsk === 'function') {   /* SUB.13.6: not while a referral stands */ this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'entry=%d', n); } }
       return true;
     },
 
@@ -138,7 +138,7 @@
     // JOIN.2: my first ask at door 0 stood one direct verdict (FHOP_RELAY_ASK) with no frame back from anybody: my page
     // probes the meeting's other doors (the relay's door list, plain dials; no Worker call, never a new number).
     subStall() {
-      if (this.sr !== 0 || !(this.state === 0 || this.state === 1) || this.entAsk.size === 0) return;
+      if (this.sr !== 0 || !(this.state === 0 || this.state === 1) || this.entAsk.size === 0) return;   // (SUB.13.6: the probe runs with a referral too: no Worker ask, never a new number; subTick reads its verdict)
       let first = -1; for (const at of this.entAsk.values()) if (first < 0 || at < first) first = at;
       if (this.TICK - first < K.FHOP_RELAY_ASK || this.entAnsAt >= first || this.lastReach >= first) return;
       if (this.f.fabricSubProbe(this.id)) this.trace('SUB.2-EARLY', this.id, null, 'stall=%d', (this.TICK | 0) - first);

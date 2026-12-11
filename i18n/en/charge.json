@@ -97,5 +97,6 @@
   "charge.receiptView.period.monthly12": "12 monthly payments",
   "charge.receiptView.leftDays": "{d} days {h} hours",
   "charge.receiptView.leftHours": "{h} hours {m} minutes",
-  "charge.receiptView.leftMinutes": "{m} minutes"
+  "charge.receiptView.leftMinutes": "{m} minutes",
+  "charge.receiptView.paperNote": "This receipt shows what was bought. It does not hold the plan’s key, so it cannot be used to join a meeting. The plan stays on the device that has it."
 }

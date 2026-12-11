@@ -420,6 +420,7 @@
         if (farSeated(x)) L.dSat = true;
         const heard = pc.doorHeard(L, me, x); const named = pc.l15Names(me, x) || pc.l15NamedBy(me, x) || (!!mySeat() && (mySeat().l14Serve(x) || mySeat().l14Up === x));   // L14: my uplink, or one I took, is no door (in the sim both ends are seated); my view need not hold the head's cell
         let owes = false; if (L.dHomedE && mySeat()) { const w = mySeat().whAsk.get(x); owes = (w !== undefined && T() - w <= K.ISLAND_WAIT); }   // L16.16: I answered this knocker with no room and keep its ask: the door waits for my seat
+        if (!owes && mySeat()) { const w = mySeat().refAsk.get(x); owes = (w !== undefined && T() - w <= K.ISLAND_WAIT); }   // SUB.13.6 (C++: mesh_link.inc:l16Doors): nor is the door to a knocker I referred (a TURN seat): its "you alone" may come over it, and it enters my new door over it
         if (!heard && !named && L.dBorn >= 0 && !owes && !l716Holds(x)) {   // L7.16: nor the door of a seeker whose FIND I hold
           const idle = T() - L.dProg, age = T() - L.dBorn; let why = null;
           const placed = !!(L.dPlaced & (1 << mine(x)));   // L16.3.1: the placee closes it (L15.5), or the life limit from the PLACE

@@ -130,6 +130,7 @@
     // C++: mesh_seat.inc:Seat::l25Yield
     l25Yield(m, by) {
       const id = this.id;
+      if (by >= 0 && by !== id && this.l4NatOf(by) === E.NAT_TURN) { this.trace('SUB13-NOARB', id, this.hasCoord ? this.coord : null, 'by=%d nc=%d', by, m.nc); return true; }   // SUB.13.10.8: a yield order from a turn seat is no arbiter's word
       if (this.l25Stand(m.nc >= 0 && m.nc !== id ? m.nc : by, true) || !this.hasCoord || this.state !== 3) return false;
       const answer = () => { if (this.TICK - this.challAt > 20) { this.challAt = this.TICK | 0; const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(by, h); } };
       if (m.nc < 0 || m.nc === id || m.nc === by) { this.trace('L25-REFUSED', id, this.coord, 'by=%d nc=%d', by, m.nc); answer(); return true; }

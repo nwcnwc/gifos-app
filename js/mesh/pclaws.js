@@ -183,7 +183,7 @@
       if (!full) { const c = S.L16COOL.get(idPair(to, from)); if (c === undefined || c[0] <= T()) return false; }
       if (!alive[to] || P.isFrozen(to) || P.radioOff(to)) return true;
       if (lv.NETGRP) { P.relayMeter(from, 1); P.relayMeter(to, 1); }
-      lv.L16_BUSY++; const b = msg.newMsg('BUSY'); b.id = to; b.from = to; b.to = from; b.lk = -1; P.busPush(T() + 2, b);
+      lv.L16_BUSY++; const b = msg.newMsg('BUSY'); b.id = to; b.from = to; b.to = from; b.lk = -1; { const sf = seats[to]; if (sf) b.dsat = !!(sf.hasCoord && sf.state === 3); } P.busPush(T() + 2, b);   // the refusal says whether the greeter is seated, as every frame does
       return true;
     }
 

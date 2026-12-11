@@ -483,6 +483,10 @@ body.names-off #stagefeed .stgnames { display: none; }
   .tile { position: relative; background: var(--surface, #14141f); border: 1px solid var(--border, #2a2a3f); border-radius: .8rem;
           overflow: hidden; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
   .tile video { width: 100%; height: 100%; object-fit: contain; background: var(--c-black); }
+  /* A seat with no screen (an agent's or a channel's headless page; the device's own switch gifos_noscreen) paints no
+     pictures: nobody is there to see them, and painting them can cost a small host a whole core. The pictures still
+     play and are still captured, sent and forwarded; only their painting stops. */
+  html.noscreen video, html.noscreen canvas, html.noscreen img { visibility: hidden !important; }
   /* Two blur strengths. blur2 (Max) destroys every readable edge; blur1
      (plain) keeps a soft silhouette but hides detail. When a user blurs
      THEMSELVES their browser also broadcasts blurred pixels (canvas), so a
@@ -799,6 +803,17 @@ body.names-off #stagefeed .stgnames { display: none; }
   .tile.thin > .blurwhy { font-size: 10px; padding: 2px 4px; max-width: calc(100% - 6px); }
   body.desk-ptr .tile > .blurwhy, body.desk-ptr .rowtile > .blurwhy { font-size: 14px; }
   body.dock-calm .tile > .blurwhy, body.dock-calm .rowtile > .blurwhy, body.chrome-away .tile > .blurwhy, body.chrome-away .rowtile > .blurwhy, .tile.away > .blurwhy, .tile.camback > .blurwhy, .tile.menu > .blurwhy { display: none; }
+  /* 'own', the sender's own Min or Max pick (BLURWHY2): Max is the default, so it is not written on every face at once. It
+     shows on the one face the viewer focuses: pointed at with a real pointer while the controls are up, or given focus (a
+     tap or the keyboard; a grid tile's tap menu on a tile roomy enough to leave the middle free) until focus moves on. A
+     phone's controls rest while it is tapped, so a tap is its own reveal there; a desktop at rest (dock-calm) shows none. */
+  .tile > .blurwhy[data-why="own"], .rowtile > .blurwhy[data-why="own"] { display: none; }
+  body:not(.dock-calm) .tile:not(.away):not(.camback):not(.thin):focus-within > .blurwhy[data-why="own"],
+  body:not(.dock-calm) .tile.menu:not(.away):not(.camback):not(.thin):not(.slim) > .blurwhy[data-why="own"] { display: block; opacity: 1 !important; }   /* over the resting fade (view-calm): the tap asked for it */
+  @media (hover: hover) {
+    body:not(.dock-calm):not(.chrome-away) .tile:not(.away):not(.camback):not(.thin):hover > .blurwhy[data-why="own"],
+    body:not(.dock-calm):not(.chrome-away) .rowtile:not(.thin):hover > .blurwhy[data-why="own"] { display: block; }
+  }
   /* The free-link pause sentence is centered on the same host (every tile
      size, a Stage view, the stadium strip). No picture is flowing, so the
      blur reason stays off for as long as that sentence is up. */
@@ -1430,7 +1445,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     background: rgba(111,123,212,.10); border-radius: .45rem; padding: .55rem .7rem;
     font-size: .84rem; line-height: 1.4; margin: .2rem 0 .7rem; }
   .share-note.running { border-left-color: #37d67a; background: rgba(55,214,122,.10); }
-  #ccwsp-off { position: fixed; left: .6rem; bottom: .6rem; z-index: 39; max-width: calc(100vw - 1.2rem); padding: .1rem .15rem .1rem .45rem; border-radius: var(--r-pill);
+  #ccwsp-off { position: fixed; left: .6rem; bottom: calc(var(--dockh, 0px) + .6rem);   /* above the dock, never over its buttons (--dockh: the page's own measure of the dock's height) */ z-index: 39; max-width: calc(100vw - 1.2rem); padding: .1rem .15rem .1rem .45rem; border-radius: var(--r-pill);
     display: flex; align-items: center; gap: .1rem; border: 1px solid var(--c-yellow); background: rgba(20,20,32,.92); color: var(--c-white); font-size: .85rem; }
   #ccwsp-off button { font: inherit; color: inherit; background: none; border: 0; padding: .35rem .35rem; cursor: pointer; touch-action: manipulation; text-align: left; }
   #ccwsp-x { min-width: 2rem; min-height: 2rem; border-radius: var(--r-pill); opacity: .8; }

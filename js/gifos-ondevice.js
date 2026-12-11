@@ -107,7 +107,7 @@
   // One pinned file: the checked copy in Cache Storage when there is one,
   // else a download with progress, checked against the pin before it is kept
   // or used. A body that does not match its pin is refused.
-  function pinned(pin, cache, onBytes, signal) {
+  function pinned(pin, cache, onBytes, signal, pace) {
     const fromCache = cache ? cache.match(pin.url).then((hit) => {
       if (!hit || hit.headers.get('x-gifos-sha256') !== pin.sha256) return null;
       return hit.arrayBuffer().then((b) => ((!pin.bytes || b.byteLength === pin.bytes) ? b : null));
@@ -117,7 +117,7 @@
       return fetch(pin.url, { credentials: 'omit', mode: 'cors', signal }).then((r) => {
         if (!r.ok) throw new Error('download failed: HTTP ' + r.status + ' for ' + pin.name);
         if (!r.body || !r.body.getReader) return r.arrayBuffer().then((b) => { onBytes(b.byteLength, false); return b; });
-        const reader = r.body.getReader(), parts = [];
+        const reader = pace ? pace(r.body.getReader()) : r.body.getReader(), parts = [];
         let n = 0;
         const pump = () => reader.read().then(({ done, value }) => {
           if (done) {
@@ -137,19 +137,34 @@
       }));
     });
   }
-  // Every file of one engine, one at a time (a phone holds one download in
-  // flight), with progress over the whole set.
+  // Every file of one engine, one at a time (a phone holds one download in flight), with progress over the whole set.
+  // SOUND FIRST: the files this browser does not hold yet download only when the page's gate for big downloads lets them
+  // (GifOS.bgq: after the call's first sound has settled, and only when the set fits the link this page measured), and
+  // they are read at the pace it sets. While they wait, onProgress says so ({phase: 'queued', why: 'sound' | 'link'}).
   function fetchAll(engine, onProgress, signal) {
     const files = [engine.runtimeWasm].concat(engine.model.files);
     const t0 = Date.now();
     const total = files.reduce((t, f) => t + (f.bytes || 0), 0);
     const have = files.map(() => 0), bytes = {}, per = [];
     let cachedAll = true;
-    return openCache().then((cache) => files.reduce((p, f, i) => p.then(() => pinned(f, cache, (n, c) => {
-      have[i] = n;
-      if (onProgress) { try { onProgress({ phase: 'download', loaded: have.reduce((a, b) => a + b, 0), total, cached: c, file: f.name }); } catch (e) {} }
-    }, signal).then((got) => { bytes[f.name] = got.buf; per.push({ file: f.name, cached: got.cached, ms: Date.now() - t0 }); if (!got.cached) cachedAll = false; })), Promise.resolve()))
-      .then(() => ({ bytes, cached: cachedAll, total, per }));
+    const held = (cache, f) => (cache ? cache.match(f.url).then((hit) => !!hit && hit.headers.get('x-gifos-sha256') === f.sha256).catch(() => false) : Promise.resolve(false));
+    const turn = (need) => {
+      const Q = root.GifOS && root.GifOS.bgq;
+      if (!need || !Q) return Promise.resolve(null);
+      return new Promise((resolve, reject) => {
+        const stop = () => reject(Object.assign(new Error('PROVIDER_STOPPED'), { code: 'PROVIDER_STOPPED' }));
+        if (signal) { if (signal.aborted) { stop(); return; } signal.addEventListener('abort', stop, { once: true }); }
+        Q.start({ what: 'captions', bytes: need, onWait: (why) => { if (onProgress) { try { onProgress({ phase: 'queued', why, loaded: 0, total, cached: false }); } catch (e) {} } } })
+          .then((g) => { if (signal) signal.removeEventListener('abort', stop); resolve(g); });
+      });
+    };
+    return openCache().then((cache) => Promise.all(files.map((f) => held(cache, f))).then((hits) => {
+      const need = files.reduce((t, f, i) => t + (hits[i] ? 0 : (f.bytes || 0)), 0);
+      return turn(need).then((g) => files.reduce((p, f, i) => p.then(() => pinned(f, cache, (n, c) => {
+        have[i] = n;
+        if (onProgress) { try { onProgress({ phase: 'download', loaded: have.reduce((a, b) => a + b, 0), total, cached: c, file: f.name }); } catch (e) {} }
+      }, signal, g && g.pace).then((got) => { bytes[f.name] = got.buf; per.push({ file: f.name, cached: got.cached, ms: Date.now() - t0 }); if (!got.cached) cachedAll = false; })), Promise.resolve()));
+    })).then(() => ({ bytes, cached: cachedAll, total, per }));
   }
 
   // Models that write in capitals or in lower case only get sentence case.

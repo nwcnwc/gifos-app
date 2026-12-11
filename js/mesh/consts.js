@@ -60,6 +60,7 @@
     ISLAND_WAIT: 24,   // C++: mesh.cpp:ISLAND_WAIT  (LAW_ISLAND_WAIT)
     ISLAND_ASKS: 2,   // C++: mesh.cpp:ISLAND_ASKS  (LAW_ISLAND_ASKS)
     ISLAND_WAIT_BLOCKED: 13,   // C++: mesh.cpp:ISLAND_WAIT_BLOCKED  (LAW_ISLAND_WAIT_BLOCKED)
+    ENT_ANS_HOLD: 48,   // C++: mesh.cpp:ENT_ANS_HOLD  (LAW_ENT_ANS_HOLD)
     L827_HOLD: 50,   // C++: mesh.cpp:L827_HOLD
     L827_SETTLE: 40,   // C++: mesh.cpp:L827_SETTLE
     L828_HOLD: 100,   // C++: mesh.cpp:L828_HOLD
@@ -328,6 +329,7 @@
     SIG_RETRY_POLITE: 10,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_POLITE
     SIG_RETRY_QUIET: 60,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_QUIET
     SIG_RETRY_KICK_MAX: 4,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_KICK_MAX
+    UNREACH_T: 38,   // C++: mesh_unreach_fab.inc:UNREACH_T
     L49_TTL: 2,   // C++: mesh_rowmix.inc:L49_TTL
     L49_PULL: 8,   // C++: mesh_rowmix.inc:L49_PULL
     L49_ELECT: 16,   // C++: mesh_rowmix.inc:L49_ELECT
@@ -680,6 +682,7 @@
     NAT_OPEN: 0,   // C++: mesh.cpp:NAT_OPEN
     NAT_STRICT: 1,   // C++: mesh.cpp:NAT_STRICT
     NAT_BLOCKED: 2,   // C++: mesh.cpp:NAT_BLOCKED
+    NAT_TURN: 3,   // C++: mesh.cpp:NAT_TURN
     LK_NONE: 0,   // C++: mesh.cpp:LK_NONE
     LK_DIALING: 1,   // C++: mesh.cpp:LK_DIALING
     LK_OPEN: 2,   // C++: mesh.cpp:LK_OPEN
@@ -717,6 +720,7 @@
     MW_NAMED: 18,   // C++: mesh.cpp:MW_NAMED
     MW_REFUSE: 19,   // C++: mesh.cpp:MW_REFUSE
     MW_VIEW: 20,   // C++: mesh.cpp:MW_VIEW
+    MW_UNREACH: 21,   // C++: mesh.cpp:MW_UNREACH
     MS_LIVE: 1,   // C++: mesh.cpp:MS_LIVE
     MS_LATE: 2,   // C++: mesh.cpp:MS_LATE
     MS_GONE: 3,   // C++: mesh.cpp:MS_GONE

@@ -12,13 +12,13 @@
   const C_ = req('./consts.js', 'meshConsts');
   const msg = req('./msg.js', 'meshMsg');
   const topo = req('./topo.js', 'meshTopo');
-  const K = C_.consts;
+  const K = C_.consts, E = C_.enums;
   const { ckey, ownedLinks } = topo;
   const newMsg = (t) => msg.newMsg(t);
 
   Seat.unit('mesh_witness.inc', {
     // C++: mesh_witness.inc:Seat::l25Judges   (L11.5: can my cell's rook judge a contest with x: the count, else -1)
-    l25Judges(x) { const ol = ownedLinks(this.coord); let rook = 0; for (const c of ol) { const w = this.occGet(ckey(c)); if (w >= 0 && w !== this.id && w !== x) rook++; } return rook >= 2 ? rook : -1; },   // an arbiter and a witness besides x and me
+    l25Judges(x) { const ol = ownedLinks(this.coord); let rook = 0; for (const c of ol) { const w = this.occGet(ckey(c)); if (w >= 0 && w !== this.id && w !== x && this.l4NatOf(w) !== E.NAT_TURN) rook++; } return rook >= 2 ? rook : -1; },   // an arbiter and a witness besides x and me   // SUB.13.10.8: a turn seat judges nothing (it hears its holder alone)
     // C++: mesh_witness.inc:Seat::l25WitHeard
     l25WitHeard(k) { const o = this.occGet(k); if (o < 0 || o === this.id) return -1; return this.heardAt(k); },
 
@@ -32,7 +32,7 @@
       const ol = ownedLinks(this.coord), n = ol.length;
       let rook = 0;
       for (let k = 0; k < n; k++) {
-        const ck = ckey(ol[k]); const w = this.occGet(ck); if (w < 0 || w === this.id || w === this.l25Nc || w === this.l25By) continue; let dup = false; for (const x of this.l25WitAsk) if (x === w) dup = true; if (dup) continue; rook++; if (this.l25WitHeard(ck) !== w) continue;
+        const ck = ckey(ol[k]); const w = this.occGet(ck); if (w < 0 || w === this.id || w === this.l25Nc || w === this.l25By || this.l4NatOf(w) === E.NAT_TURN /* SUB.13.10.8: no witness */) continue; let dup = false; for (const x of this.l25WitAsk) if (x === w) dup = true; if (dup) continue; rook++; if (this.l25WitHeard(ck) !== w) continue;
         this.l25WitAsk.push(w); const c = newMsg('CHALLENGE'); c.ck = this.l25Ck; c.from = this.id; c.tag = 26; c.nc = this.l25Nc; this.emit(w, c);
       }
       this.l25WitAskedN = rook; if (this.l25WitAsk.length) this.trace('L25-WITASK', this.id, this.coord, 'by=%d rival=%d witnesses=%zu rook=%d', this.l25By, this.l25Nc, this.l25WitAsk.length, rook);
@@ -40,6 +40,7 @@
 
     // C++: mesh_witness.inc:Seat::l25WitAnswer
     l25WitAnswer(m) {
+      if (this.natTurn) return;   // SUB.13.10.8: a turn seat answers no witness question (every cell but its holder's is its holder's word)
       if (!this.hasCoord || this.state !== 3 || m.from < 0 || m.from === this.id || !this.linkIs(m, m.from) || !cellOk(m.ck) || !this.ownedLinkCell(m.ck)) return;
       const w = newMsg('WITNESS'); w.ck = m.ck; w.id = this.id; w.nc = this.l25WitHeard(m.ck); w.tag = (m.nc >= 0 && m.nc !== this.id && this.l25WitClaimed(m.nc, m.ck)) ? 1 : 0; w.sig = true; w.sigAt = this.TICK; w.born = this.seatedAt;
       if (this.f.fabricDoors()) this.f.fabricCallFrame(this.id, m.from, w); else this.emit(m.from, w);   // L25.9.2: over the pc the question came on
@@ -70,6 +71,7 @@
       if (this.l25WitRival > this.l25WitMe) { this.trace('L25-OUTVOTED', this.id, this.coord, 'rival=%d me=%d asked=%d unanswered=%zu', this.l25WitRival, this.l25WitMe, this.l25WitAskedN, this.l25WitAsk.length); return 1; }
       if (this.l25WitMe > this.l25WitRival && 2 * this.l25WitMe > this.l25WitAskedN && this.l25WitMe >= K.L25_WIT_MIN) { this.trace('L25-WITNESSED', this.id, this.coord, 'rival=%d me=%d asked=%d unanswered=%zu', this.l25WitRival, this.l25WitMe, this.l25WitAskedN, this.l25WitAsk.length); return 2; }
       if (this.l371Keep()) { this.trace('L37.1-KEEP', this.id, this.coord, 'rival=%d me=%d asked=%d unanswered=%zu', this.l25WitRival, this.l25WitMe, this.l25WitAskedN, this.l25WitAsk.length); return 2; }
+      if (this.l258Rep && this.l25WitRival < 1 && this.l404Empty(this.l25WitRivalId)) { this.trace('L25.8.2-GO', this.id, this.coord, 'rival=%d by=%d', this.l25WitRivalId, this.l25By); return 1; }   // L25.8.2: a rook with nobody in it has no witness to wait for: my placer, a seat of my rook, re-placed its cell and the rival answers that it holds it: two words, as L40.4
       if (this.l258Rep && this.l25WitRival < 1) { this.trace('L25.8.1-UNWITNESSED', this.id, this.coord, 'rival=%d me=%d asked=%d unanswered=%zu', this.l25WitRival, this.l25WitMe, this.l25WitAskedN, this.l25WitAsk.length); return 2; }   // L25.8.1: a re-placement moves me only with one counted witness that hears the rival in my cell
       this.trace('L25-WITTHIN', this.id, this.coord, 'rival=%d me=%d asked=%d unanswered=%zu', this.l25WitRival, this.l25WitMe, this.l25WitAskedN, this.l25WitAsk.length); return 1;
     },

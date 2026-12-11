@@ -31,9 +31,9 @@
 
   function part(L) {
     var $ = function (id) { return document.getElementById(id); };
-    // the elements the media plane reads: the stage feed this page shows; the rest are the kit's detached stand-ins
+    // the stage feed this page shows: the area the media plane's Stage strip plays in (declared to the core in setup)
     var stagefeedEl = $('stagefeed');
-    var H = K.host(L, { elements: { stagefeedEl: stagefeedEl } });
+    var H = K.host(L);
     var C = H.C, M = H.M, names = H.names, fn = H.fn;
     var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
@@ -118,14 +118,13 @@
     var tried = false;
 
     function stageVideo() { return stagefeedEl.querySelector('.rowtile video'); }
-    // ONEFACE S6: every face this player draws takes its level from the one face rule (the media plane's facePaint ->
-    // the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
-    // its sharer's Stage picture. No answer (no media plane): blurred.
-    function facePaint(el, subj, kind) { return K.facePaint(M, el, subj, kind); }
-    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'cam' } : {}; }
+    // ONEFACE S6: every face this player draws takes its level from the one face rule (the core's faceLevel), the same call /meet makes for the same picture: the Stage strip as the Stage, a share as
+    // its own level (pic 'share').
+    function faceLevel(subj) { return C.model.roster.faceLevel(subj).bl | 0; }
+    function shareFace(sid) { return sid ? { id: sid, where: 'stage', pic: 'share' } : {}; }
     function watchCount() { return K.watchCount(C); }
     function hear(on) {
-      M.setServiceHeard(!!on);   // the plane holds the person's stage sound and mixes by it
+      C.act.heard(!!on);   // the core holds the person's stage sound; the plane mixes by it
       paint();
     }
     // ONE TAP (Nathan 2026-12-07): the viewer's first tap on the player is the sound's gesture AND this viewer's own clear
@@ -134,7 +133,7 @@
     // explicit-content check still runs after it and can still blur. Never touches this viewer's own camera.
     // hear() comes first and synchronously: WebKit wants the gesture for the sound.
     // Sound this viewer chose to hear but does not (the view kit's reading): the volume at 0, or held by the device.
-    function soundOffWhy() { return K.soundOff(M); }
+    function soundOffWhy() { return K.soundOff(C, M); }
     function volZero() { return soundOffWhy() === 'volume'; }
     function soundSilenced() { var w = soundOffWhy(); return w === 'volume' || w === 'held'; }
     function oneTap() {
@@ -215,8 +214,8 @@
       if (hosted !== wasHosted) {
         wasHosted = hosted;
         document.body.classList.toggle('emb-unhosted', !hosted);
-        if (!hosted && M.serviceHeard) M.setServiceHeard(false);
-        else { try { M.applyBuses(); } catch (e) {} }
+        if (!hosted && C.model.media.heard()) C.act.heard(false);
+        else C.act.buses();
       }
       paintShares();
       paintStrip();
@@ -228,7 +227,7 @@
       var full = false; try { full = !picture && !!C.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
       if (picture) know = 'room';   // a picture is playing: nothing to wait on
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
-      if (v) facePaint(v, { pic: 'strip' });
+      if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
       var pre = false;
       try { pre = picture && !!C.bcPreInRoom(); } catch (e) {}
       // The core's off-air line can trail the picture by a beat (the host's stage seat is signed a little after its first frame):
@@ -241,12 +240,12 @@
       var word = st === 'watching' ? tr('live', 'LIVE') : st === 'pre' ? tr('pre', 'PRERECORDED')
         : why !== 'ok' ? tr('offline', 'OFFLINE')
         : full ? tr('pillFull', 'FULL')
-        : know === 'connecting' ? tr('connecting', 'CONNECTING')
+        : (know === 'connecting' || know === 'back') ? tr('connecting', 'CONNECTING')
         : (know === 'noconn' || know === 'offline') ? tr('noConn', 'NO CONNECTION') : tr('offline', 'OFFLINE');
       if ($('emb-live-txt').textContent !== word) $('emb-live-txt').textContent = word;
       var cw = st === 'off' ? '' : tr('watching', '{n} watching', { n: watchCount() });
       if ($('emb-count').textContent !== cw) $('emb-count').textContent = cw;
-      var heard = !!M.serviceHeard;
+      var heard = !!C.model.media.heard();
       // SOUND OFF HAS A WAY BACK: the one "Tap to unmute" overlay shows for every reason this viewer cannot hear a live Stage,
       // not only the Mute choice: the volume at 0, or sound the device holds back (an element the browser refused, or an
       // audio interruption that stopped the meeting's context). It stays until the sound is back; its tap fixes each.
@@ -269,6 +268,8 @@
         : know === 'connecting' ? tr('msgConnecting', 'Connecting to the meeting… The video will start in a moment.')
         : know === 'offline' ? tr('msgOffline', 'You appear to be offline. Trying again…')
         : know === 'noconn' ? tr('msgNoConn', 'Couldn’t connect to the broadcast. Trying again…')
+        // the host was here and this player lost it (its own connection, or its view of a host that is still on air): not an end
+        : know === 'back' ? tr('msgBack', 'Getting the broadcast back…')
         // a broadcast that ended while this player watched says so plainly; one that is not on yet (or just ended
         // before this player came in) says it starts by itself
         : !hosted ? (ended ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
@@ -289,9 +290,73 @@
       syncRows();
       aimFloat();
       try { K.stageNames(C, M); } catch (e) {}
+      paintBlurNotes();
       paintSeat();
       calmSoon();
     }
+
+    // ---- WHY A PICTURE IS BLURRED -----------------------------------------------------------------------------------
+    // Every blurred picture this player shows says why, for as long as it is blurred (Nathan 2026-12-10: a Stage blurred
+    // for a few seconds with no word looked like a broken channel, and viewers clicked away). The reason is the core's own
+    // (tileBlurWhy: the reason /meet writes on that face) in the meeting's words (blurWhyWords, its BLUR_WHY table; this
+    // page's catalog carries the same translations as embed.why.<reason>). /meet's Stage strip names a reason only when
+    // every stager shares it, and each face's own Stage view says the rest; this player's one picture of the Stage is the
+    // strip, so it always names one: the reason they share, else the explicit-content check's (it holds the whole strip),
+    // else the first one given, else 'own' (no room rule holds the picture: a camera its sender set to blur), else
+    // 'checking' (the strip's own first look). A camera-off stager has no picture (its card is drawn crisp): nothing to say.
+    var XV_WHY = ['unsafe', 'cantcheck', 'checking'];
+    function whyOf(pid) {
+      try { return C.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
+    }
+    function stageWhy() {
+      var me = '', ids = [], sof = null, i;
+      try { me = C.model.me.myId(); ids = C.stageIds() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
+      ids = ids.filter(function (x) { var s = (x !== me && sof.get(x)) || null; return !!s && (!s.camOff || !!s.scr || !!s.rb); });
+      if (!ids.length) return '';
+      var rs = ids.map(whyOf);
+      if (rs[0] && rs.every(function (r) { return r === rs[0]; })) return rs[0];
+      for (i = 0; i < XV_WHY.length; i++) if (rs.indexOf(XV_WHY[i]) >= 0) return XV_WHY[i];
+      for (i = 0; i < rs.length; i++) if (rs[i]) return rs[i];
+      for (i = 0; i < ids.length; i++) if (faceLevel({ id: ids[i], where: 'stage', pic: 'cam' }) > 0) return 'own';
+      return 'checking';
+    }
+    // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
+    function whyWords(why) {
+      var en = String(C.blurWhyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
+      var pct = / \d+%$/.exec(en);
+      return tr('why.' + why, pct ? en.slice(0, pct.index) : en) + (pct ? pct[0] : '');
+    }
+    // One note per picture (.blurwhy, as /meet's): written, rewritten as the reason or its share changes, gone when the
+    // picture clears. "Tap to unblur" is the viewer's own button, as on /meet.
+    function blurNote(host, why) {
+      if (!host) return;
+      var el = host.querySelector(':scope > .blurwhy');
+      if (!why) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('span'); el.className = 'blurwhy'; el.setAttribute('role', 'status'); host.appendChild(el); }
+      var w = whyWords(why);
+      if (el.textContent !== w) el.textContent = w;
+      if (el.dataset.why !== why) el.dataset.why = why;
+      if (why === 'tap') {
+        if (el.getAttribute('role') !== 'button') { el.setAttribute('role', 'button'); el.tabIndex = 0; }
+        el.onclick = function (e) { e.stopPropagation(); try { C.tapUnblur(); } catch (x) {} };
+        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.tapUnblur(); } catch (x) {} } };
+      } else if (el.getAttribute('role') === 'button') { el.setAttribute('role', 'status'); el.removeAttribute('tabindex'); el.onclick = null; el.onkeydown = null; }
+    }
+    // The Stage strip and a share filling the player: each picture's note while the picture plays blurred here (its level is
+    // the one face rule's, the level the media plane paints it at). Audio only draws no picture, so no note.
+    function paintBlurNotes() {
+      try {
+        var tile = stagefeedEl.querySelector('[data-row="sgs"]'), v = tile && tile.querySelector('video');
+        var shows = !audioOnly && roomHosted();
+        blurNote(tile, shows && !!(v && v.srcObject) && faceLevel({ pic: 'strip' }) > 0 ? stageWhy() : '');
+        var sv = $('emb-share-video'), sid = sv && !sv.hidden ? (sv.dataset.sid || '') : '';
+        blurNote($('emb-share'), shows && sid && faceLevel(shareFace(sid)) > 0 ? (whyOf(sid) || 'checking') : '');
+      } catch (e) {}
+    }
+    // the core names the moment a reason can change (every repaint pass, a check's first look, its download share)
+    fn('paintStageBlurWhy', paintBlurNotes);
+    // a joined seat's row tiles say their own reason, as /meet's tiles do
+    fn('paintBlurWhy', function (t, why) { blurNote(t && t.tile, why); });
 
     // ---- JOIN THE MEETING (the page owner's data-expand="meeting", the core's EMBED.expand) -------------------------
     // The viewer's own seat steps into the meeting in place (the core's embedJoin): the same seat, links, room key and
@@ -329,7 +394,7 @@
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
       $('emb-join-card').hidden = true;
-      if (!M.serviceHeard) hear(true);   // the Join tap is the person's own: the meeting's sound plays
+      if (!C.model.media.heard()) hear(true);   // the Join tap is the person's own: the meeting's sound plays
       var ok = false;
       try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
       if (ok) tell('meeting');
@@ -338,7 +403,7 @@
     function leaveNow() {
       setPanel(null);
       $('emb-dev-card').hidden = true;
-      try { M.closeCamChooser(); } catch (e) {}
+      try { camCtl.close(); } catch (e) {}
       try { C.embedLeave(); } catch (e) {}
       tell('viewer');
       paint();
@@ -379,7 +444,7 @@
       $('emb-dev-card').hidden = true;
       if (devIo) { try { devIo.disconnect(); } catch (e) {} }
       devOk[kind] = true;
-      if (kind === 'mic') micCtl.click(); else names.camBtn.onclick();
+      if (kind === 'mic') micCtl.click(); else camCtl.tap();
       paint();
     }
     function micTap() {
@@ -392,7 +457,7 @@
       if (!joined()) return;
       var off = !!C.myStatus.camOff;
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
-      names.camBtn.onclick();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
+      camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
     // A popup stays inside the visible frame: the shared placement rule (js/core/view/view.js placeDockPopover): above the
     // control when it fits, else below, else the larger side with its height capped (it scrolls inside); sideways centred
@@ -416,8 +481,9 @@
       el.dataset.side = side;
       return side;
     }
-    // the media plane opens its camera choice beside the view's camera button; this player puts it by its own
-    fn('placeDockPopover', function (el, anchor) { return placeNear(el, $('emb-cam')); });
+    // the meeting's camera choice (viewKit.camControls; this player has no Camera button of the meeting's: its own
+    // controls call tap), placed by this player's own camera button
+    var camCtl = K.camControls(C, null, { place: function (el) { return placeNear(el, $('emb-cam')); } });
     addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
 
     // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
@@ -611,12 +677,11 @@
     // same strength as the Stage's CSS blur; a clear picture floats itself; while anything floats it follows the level.
     function levelOf(v) {
       if (!v) return 2;
-      var probe = levelOf.el || (levelOf.el = document.createElement('i'));   // a detached element: the float draws on the lens
-      if (v === $('emb-share-video')) return facePaint(probe, shareFace(v.dataset.sid), 'pic');   // a share wears its sharer's blur (paintPane)
-      return facePaint(probe, { pic: 'strip' }, 'pic');
+      return faceLevel(faceOf(v));   // the float draws on the lens
     }
-    var flt = K.stageFloat(M, {
-      id: 'emb-lens', source: visibleVideo, level: levelOf,
+    function faceOf(v) { return v === $('emb-share-video') ? shareFace(v.dataset.sid) : { pic: 'strip' }; }   // a share wears its sharer's blur (paintPane)
+    var flt = K.stageFloat(C, {
+      id: 'emb-lens', source: visibleVideo, level: levelOf, face: faceOf,
       live: function () { return roomHosted() && !audioOnly; },
       onChange: function () { paintFloat(); },
     });
@@ -688,8 +753,7 @@
       v = Math.max(0, Math.min(1, Number(v)));
       if (!isFinite(v)) return;
       if (v > 0) lastVol = v;
-      try { M.mix.stage = v; } catch (e) {}
-      try { M.applyBuses(); } catch (e) {}
+      try { C.act.setMix('stage', v, false); } catch (e) {}
       if (save) lsSet('gifos.embed.vol', String(v));
       try { paint(); } catch (e) {}   // the volume at 0 is a sound-off state: the overlay shows at once
     }
@@ -698,7 +762,7 @@
       var b = $('emb-m-mute');
       if (!b) return;
       b.hidden = !(controls.has('mute') && why === 'ok');
-      var heard = !!M.serviceHeard;
+      var heard = !!C.model.media.heard();
       b.disabled = !heard && !roomHosted();
       setToggle(b, !heard);
     }
@@ -1140,6 +1204,8 @@
     return { names: names, setup: setup };
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
+    C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+    C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
     $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
@@ -1169,7 +1235,7 @@
     })();
     $('emb-unblur').onclick = oneTap;   // sound already on: the same handler only records the clear choice
     setInterval(function () { try { paint(); } catch (e) {} }, GifOS.timings.EMBED_HOSTED_MS);   // re-read the live host state
-    $('emb-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
     $('emb-lock').onclick = function () { names.showPwModal(true); };
     if ($('emb-fd-pass')) $('emb-fd-pass').onclick = openPass;
     if ($('emb-m-pass')) $('emb-m-pass').onclick = function () { setPanel(null); openPass(); };
@@ -1192,13 +1258,13 @@
       var slider = $('emb-m-volume').querySelector('input');
       var saved = readVol();
       var start = saved;
-      if (start == null) { try { start = Number(M.mix.stage); } catch (e) { start = 1; } }
+      if (start == null) { try { start = Number(C.model.media.mix().stage); } catch (e) { start = 1; } }
       if (!isFinite(start)) start = 1;
       slider.value = String(Math.max(0, Math.min(1, start)));
       if (saved != null) applyVol(saved, false);
       slider.oninput = function () { applyVol(this.value, true); };
     }
-    $('emb-m-mute').onclick = function () { if (roomHosted() || M.serviceHeard) hear(!M.serviceHeard); };
+    $('emb-m-mute').onclick = function () { if (roomHosted() || C.model.media.heard()) hear(!C.model.media.heard()); };
     $('emb-m-captions').onclick = function () {
       if (!controls.has('captions')) return;
       ccOn = !ccOn;
@@ -1286,7 +1352,7 @@
     $('emb-people-close').onclick = function () { setPanel(null, true); };
     $('emb-dev-later').onclick = function () { $('emb-dev-card').hidden = true; paint(); };
     $('emb-dev-card').onsubmit = function (e) { e.preventDefault(); devConfirmed(); };
-    K.camChooser(M, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
+    K.camChooser(camCtl, $('camchooser'), { keep: '#camchooser, #emb-cam', after: paint });   // a tap anywhere else closes it, as on /meet
     document.addEventListener('pointerdown', function (e) {
       if (!panel) return;
       var t = e.target, p = PANELS[panel];

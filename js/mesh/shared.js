@@ -37,7 +37,7 @@
   // C++: mesh.cpp:l4Pack
   function l4Pack(t, n) { return ((n & 0xff) << 8 | (t & 0xff)) & 0xffff; }
   // C++: mesh.cpp:l4Meet
-  function l4Meet(a, b) { return a !== E.NAT_BLOCKED && b !== E.NAT_BLOCKED && !(a === E.NAT_STRICT && b === E.NAT_STRICT); }
+  function l4Meet(a, b) { return a !== E.NAT_BLOCKED && b !== E.NAT_BLOCKED && a !== E.NAT_TURN && b !== E.NAT_TURN && !(a === E.NAT_STRICT && b === E.NAT_STRICT); }   // SUB.13.10.4: a turn seat links nobody first-hand but its holder
   // C++: mesh.cpp:fabricToken
   // lv: the world's levers (SEED0 is a lever here, a global in C++)
   function fabricToken(lv, id) { return (hash.fmix32(hash.hmixId(hash.hmix((hash.H_INIT ^ 0x72636c) >>> 0, lv.SEED0 >>> 0), id)) | 1) >>> 0; }
