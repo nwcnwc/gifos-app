@@ -2,6 +2,22 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.120",
+      "date": "2026-12-10",
+      "headline": "Hosted room passwords stay with the host, and smoother calls through a relay",
+      "features": [],
+      "fixes": [
+        "A hosted room has no room password until its host arrives: a guest who comes first can no longer set or lock one.",
+        "A 1-on-1 call through a relay server settles into one room without a gap in the sound and without hearing a voice twice.",
+        "Calls through a relay server change connection settings faster: only what changed is sent.",
+        "Someone cut off by a network change hears the other person again sooner.",
+        "Your plan line shows the date a pass runs to (\"Pass until Dec 10\") instead of a long count of hours, and never says \"No plan\" beside a pass.",
+        "On a phone, a video tile drags on the first touch.",
+        "The kept broadcast service no longer records a Stage that only plays a film.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.119",
       "date": "2026-12-10",
       "headline": "Calls through a relay join as one room, steadier sound, and a self-locking Monitor wall",

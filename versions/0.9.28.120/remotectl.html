@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base href="/versions/0.9.28.120/">
+<meta charset="UTF-8">
+<script id="gifos-frame-guard">(function(){try{if(window.top===window.self)return;var ok=false;try{ok=window.top.location.origin===window.location.origin;if(!ok&&window.location.origin==='null')ok=window.top.location.origin===window.parent.location.origin;}catch(e){}if(ok)return;var h=document.documentElement;h.style.visibility='hidden';function show(){var b=document.body;if(!b)return;while(b.firstChild)b.removeChild(b.firstChild);var p=document.createElement('p');p.style.cssText='font:16px system-ui,sans-serif;padding:24px;color:#eee;background:#111;margin:0';p.appendChild(document.createTextNode('GifOS does not run inside another site\'s page. '));var a=document.createElement('a');a.href=location.href;a.target='_blank';a.rel='noopener';a.textContent='Open it in its own tab';a.style.color='#9db4ff';p.appendChild(a);b.appendChild(p);h.style.visibility='';}if(document.body)show();else document.addEventListener('DOMContentLoaded',show);}catch(e){}})();</script>
+<script src="js/core/link.js"></script>
+<script src="js/site-env.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>Remote Control</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16">
+<link rel="stylesheet" href="css/remotectl.css">
+<script>/* gifos bundles: ["js/timings.js","js/gifos-store.js","js/gifos-update.js","js/gifos-ed.js","js/gifos-net.js","js/meet-layout.js","js/meet-debuglog.js","js/meet-captrust.js","js/meet-viewmode.js","js/meet-power.js","js/relay-config.js","js/gifos-sign.js","js/mesh/laws.js","js/mesh/consts.js","js/mesh/util.js","js/mesh/books.js","js/mesh/msg.js","js/mesh/hash.js","js/mesh/topo.js","js/mesh/dig.js","js/mesh/seat-fields.js","js/mesh/fnv.js","js/mesh/state.js","js/mesh/rng.js","js/mesh/fmt.js","js/mesh/seat.js","js/mesh/e2fold.js","js/mesh/digest.js","js/mesh/shared.js","js/mesh/entry.js","js/mesh/farview.js","js/mesh/fhop.js","js/mesh/stgbeat.js","js/mesh/turn.js","js/mesh/c7proof.js","js/mesh/gapa.js","js/mesh/gaps.js","js/mesh/gaps2.js","js/mesh/gaps3.js","js/mesh/gaps4.js","js/mesh/heal.js","js/mesh/hostile-laws.js","js/mesh/id.js","js/mesh/ijoin.js","js/mesh/burst.js","js/mesh/headword.js","js/mesh/instant.js","js/mesh/island.js","js/mesh/lguard-seat.js","js/mesh/linkset.js","js/mesh/roles.js","js/mesh/live.js","js/mesh/member.js","js/mesh/mltail.js","js/mesh/pclaws.js","js/mesh/rcdead.js","js/mesh/rcfollow.js","js/mesh/rcleft-l25.js","js/mesh/rcleft.js","js/mesh/recv-entry.js","js/mesh/recv-seated.js","js/mesh/recv.js","js/mesh/ring.js","js/mesh/roomterm.js","js/mesh/route.js","js/mesh/seat-rest.js","js/mesh/small.js","js/mesh/tick.js","js/mesh/tier.js","js/mesh/witness.js","js/mesh/page/env.js","js/mesh/page/pclaws-wire.js","js/mesh/page/layer.js","js/mesh-identity.js","js/mesh-wire.js","js/meet-pack.js","js/meet-turn.js","js/meet-tunnel.js","js/meet-carry.js","js/meet-status.js","js/meet-progress.js","js/gifos-sub.js","js/meet-leave.js","js/meet-meters.js","js/meet-zones.js","js/meet-content.js","js/meet-agenda.js","js/meet-agent.js","js/meet-camwatch.js","js/core/host.js","js/core/meeting.js","js/mesh-media.js","js/mesh-pipe.js","js/meet-bgfx.js","js/gifos-explicit.js","js/core/media/textclear.js","js/core/media/xvcheck.js","js/core/media/plane-browser.js","js/gifos-fullscreen.js","js/core/view/kit.js","js/dialog.js","js/meet-subs.js","js/vendor/qrcode.js","js/remotectl/wire.js","js/remotectl/pair.js","js/remotectl/aware.js","js/remotectl/home.js","js/remotectl/phone.js"] */(function(){try{function w(s){document.write('<scr'+'ipt src="'+s+'" defer></scr'+'ipt>');}var B="js/remotectl.bundle.js?h=01e5493526";w(B);}catch(e){}})();</script>
+</head>
+<body class="rc">
+<!-- REMOTE CONTROL. One page, two ends (js/remotectl/home.js, js/remotectl/phone.js): at the home computer it holds the
+     session frame (this computer's GifOS, sized to the phone) and shares it; on the phone it shows that picture full
+     screen and sends touches. The session is an ordinary two-seat meeting on the same signed core as the meeting page
+     (js/core/files.json "core", then "media"), with this page's own view part (js/core/view/remotectl.js). -->
+<main id="rc-home" hidden>
+  <header class="rc-head"><h1>Remote Control</h1><p class="rc-sub">Use this computer's GifOS from your phone.</p></header>
+  <section id="rc-unsupported" class="rc-card rc-warn" hidden>
+    <h2>Remote Control needs Chrome or Edge on this computer</h2>
+    <p>This browser cannot show its own tab to your phone. Open GifOS in Chrome or Edge on this computer and turn Remote Control on there. Your phone can use any browser.</p>
+  </section>
+  <section id="rc-arm-card" class="rc-card">
+    <label class="rc-switch"><input type="checkbox" id="rc-arm"> <span>Allow screen recording while remote controlling</span></label>
+    <p class="rc-note" id="rc-arm-note">Turn this on before you leave home, once each time the browser starts. Chrome asks to share this tab: choose <b>Share</b>. Keep this window open and in front, and keep the screen on (do not lock it): a locked or sleeping screen sends a picture only about once a second.</p>
+    <p class="rc-state" id="rc-arm-state" role="status" aria-live="polite"></p>
+  </section>
+  <section class="rc-card">
+    <h2>Phones that can use this computer</h2>
+    <ul id="rc-devs" class="rc-devs"></ul>
+    <button type="button" id="rc-pair" class="rc-btn">Pair a phone</button>
+    <p class="rc-state" id="rc-pair-state" role="status" aria-live="polite"></p>
+    <div id="rc-pairbox" class="rc-pairbox" hidden>
+      <p>On your phone, open this link or scan the code. It works once, for 5 minutes. Then compare the code both screens show and tap Allow here.</p>
+      <div id="rc-qr" class="rc-qr"></div>
+      <p class="rc-link"><a id="rc-pairlink" target="_blank" rel="noopener"></a></p>
+      <button type="button" id="rc-pair-cancel" class="rc-btn">Cancel</button>
+    </div>
+    <div id="rc-allow" class="rc-allow dlg-box" role="alertdialog" aria-labelledby="rc-allow-h" hidden>
+      <h3 id="rc-allow-h">Allow this phone to control this computer?</h3>
+      <p id="rc-allow-name"></p>
+      <div class="rc-row"><button type="button" id="rc-allow-no" class="rc-btn keep">Not now</button><button type="button" id="rc-allow-yes" class="rc-btn end">Allow</button></div>
+    </div>
+  </section>
+  <section id="rc-aware-card" class="rc-card">
+    <h2>What your phone may tell others</h2>
+    <label class="rc-switch"><input type="checkbox" id="rc-aware-meet" checked> <span>Remote control awareness in meetings</span></label>
+    <p class="rc-note">Your phone's microphone and cameras work as this computer's either way, each only after a tap on your phone. On: others see "Reconnecting…" on you while your phone's link is down. Off: nobody can tell you are remote. Apps ask for this ability themselves; you can turn it off in each app's Abilities.</p>
+  </section>
+  <section id="rc-log-card" class="rc-card">
+    <h2>Recent sessions</h2>
+    <ol id="rc-log" class="rc-log"></ol>
+  </section>
+</main>
+<div id="rc-banner" class="rc-banner" role="status" aria-live="polite" hidden><span id="rc-banner-text"></span><button type="button" id="rc-stop" class="rc-btn end">Stop</button></div>
+<div id="rc-stagewrap" class="rc-stagewrap" hidden><iframe id="rc-frame" class="rc-frame" title="Remote Control session" sandbox="allow-scripts allow-same-origin allow-forms" allow="camera 'none'; microphone 'none'; display-capture 'none'; fullscreen 'none'"></iframe></div>
+<main id="rc-phone" hidden>
+  <div id="stagefeed" class="rc-picture"></div>
+  <div id="rc-ripple" class="rc-ripple" aria-hidden="true"></div>
+  <div id="rc-touch" class="rc-touch" tabindex="0" aria-label="Your home computer's screen"></div>
+  <div id="rc-pbar" class="rc-pbar">
+    <button type="button" id="rc-kb" class="rc-pbtn" aria-label="Keyboard">Aa</button>
+    <button type="button" id="rc-mic" class="rc-pbtn" aria-pressed="false">Mic off</button>
+    <button type="button" id="rc-cam" class="rc-pbtn" aria-pressed="false">Camera off</button>
+    <button type="button" id="rc-end" class="rc-pbtn">End</button>
+  </div>
+  <form id="rc-textbar" class="rc-textbar" autocomplete="off" hidden><input id="rc-text" type="text" autocapitalize="sentences" aria-label="Type"><button type="submit">Send</button></form>
+  <div id="rc-ask" class="rc-ask dlg-box" role="alertdialog" aria-labelledby="rc-ask-text" hidden><p id="rc-ask-text"></p><div class="rc-row"><button type="button" id="rc-ask-no" class="rc-btn keep">Not now</button><button type="button" id="rc-ask-yes" class="rc-btn end">Turn on</button></div></div>
+  <div id="rc-open" class="rc-ask dlg-box" role="alertdialog" aria-labelledby="rc-open-h" hidden><p id="rc-open-h">Open this link on your phone?</p><p id="rc-open-url" class="rc-link"></p><div class="rc-row"><button type="button" id="rc-open-no" class="rc-btn keep">Not now</button><button type="button" id="rc-open-yes" class="rc-btn end">Open</button></div></div>
+  <p id="rc-pstate" class="rc-pstate" role="status" aria-live="polite"></p>
+  <section id="rc-start" class="rc-card rc-startcard" hidden>
+    <h1>Remote Control</h1>
+    <p id="rc-start-text"></p>
+    <button type="button" id="rc-connect" class="rc-btn end">Connect</button>
+  </section>
+</main>
+<div id="media-stubs" hidden inert aria-hidden="true"><div id="appfull"></div><div id="appmount"></div><div id="barrec"></div><button id="bartoggle" type="button"></button><div id="ccall"></div><button id="ccbtn" type="button"></button><div id="ccwhisper-prog"></div><input id="chat-in" type="text"><button id="chatbtn" type="button"></button><input id="chatfind" type="text"><div id="chatlog"></div><div id="keys-list"></div><div id="micchooser"></div><div id="mixlab-stadium"></div><div id="paneltitle"></div><button id="reactbtn" type="button"></button><div id="reacttray"></div><div id="rec-warn"></div><button id="sharebtn" type="button"></button><button id="spkbtn" type="button"></button><button id="trbtn" type="button"></button><button id="trtab" type="button"></button><div id="trwrap"></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- the lobby's scripts end here -->
+<script src="js/core/view/remotectl.js" defer></script>
+<script>window.addEventListener("DOMContentLoaded",function(){if(!(!window.GifOS||!GifOS.core)){GifOS.host={hidden:function(){return document.hidden},parentOrigin:function(){return""},whenSupported:function(n){n()},scriptOrder:function(){return Array.prototype.map.call(document.querySelectorAll("script[src]"),function(n){try{return new URL(n.src,location.href).pathname.replace(/^\//,"")}catch(t){return""}})},loadScript:function(n){return new Promise(function(t){var r=document.createElement("script");r.async=!1,r.src=n,r.onload=function(){t(!0)},r.onerror=function(){t(!1)},document.head.appendChild(r)})},viewport:function(){return{w:window.innerWidth,h:window.innerHeight}},reload:function(){location.reload()}},GifOS.runtime||(GifOS.runtime={SYSTEM_HEADER:{}});var e=!1;GifOS.rcStart=function(){e||(e=!0,GifOS.core.startPage())},GifOS.rcEnd&&GifOS.rcEnd.boot()}});
+//# sourceMappingURL=js/remotectl.inline-0.js.map
+</script>
+</body>
+</html>
