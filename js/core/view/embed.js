@@ -315,7 +315,7 @@
       if (rs[0] && rs.every(function (r) { return r === rs[0]; })) return rs[0];
       for (i = 0; i < XV_WHY.length; i++) if (rs.indexOf(XV_WHY[i]) >= 0) return XV_WHY[i];
       for (i = 0; i < rs.length; i++) if (rs[i]) return rs[i];
-      for (i = 0; i < ids.length; i++) { try { if ((C.blurLevelFor(ids[i], false, false, 'stage') | 0) > 0) return 'own'; } catch (e) {} }
+      for (i = 0; i < ids.length; i++) if (faceLevel({ id: ids[i], where: 'stage', pic: 'cam' }) > 0) return 'own';
       return 'checking';
     }
     // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
