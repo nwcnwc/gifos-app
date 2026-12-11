@@ -6495,10 +6495,11 @@
       // You left on purpose: the number is the room without you, frozen at
       // the click, not the tiles this page still has up behind the dialog.
       const shown = (leftUp && leftBehind > 0) ? leftBehind : headCount();
-      // SUB.11.1: a tile with no status heard first-hand shows the one the fold tells: repaint it when that changes.
+      // SUB.11.1: a tile that shows the fold's word (shownStatus: nothing heard first-hand, or a far person whose pipe I do
+      // not end, the warm standby's far end among them) is repainted when that word changes.
       try {
         const fs = new Map();
-        for (const d of farPeople()) for (const x of d.people) if (x.id && x.id !== myId && peers.has(x.id) && !statusOf.has(x.id)) fs.set(x.id, (x.muted ? 1 : 0) | (x.camOff ? 2 : 0) | (x.hand ? 4 : 0));
+        for (const d of farPeople()) for (const x of d.people) if (x.id && x.id !== myId && peers.has(x.id) && (shownStatus(x.id) || {}).fold) fs.set(x.id, (x.muted ? 1 : 0) | (x.camOff ? 2 : 0) | (x.hand ? 4 : 0));
         const was = updateStatus.foldSt;
         for (const [id, f] of fs) if (!was || was.get(id) !== f) updateTile(id);
         updateStatus.foldSt = fs;
