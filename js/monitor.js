@@ -306,10 +306,12 @@
       ab.dataset.state = al ? al.s : t.offAlarm ? 'offline' : acked ? 'ack' : '';
       el.querySelector('[data-act="ack"]').hidden = !al && !(off && off.s === 'up');
       el.style.order = String(rank(t));
-      el.dataset.kind = t.person ? 'person' : 'camera';
-      // every blurred picture says why, in the meeting's own words
-      const why = el.querySelector('[data-mon="why"]'), bw = t.here && (t.blur | 0) > 0 ? t.why : '';
-      why.hidden = !bw; why.textContent = bw || '';
+      const kind = t.person ? 'person' : 'camera';
+      if (el.dataset.kind !== kind) el.dataset.kind = kind;
+      // every blurred picture says why, in the meeting's own words (written only when it changes: the wall repaints every look)
+      const why = el.querySelector('[data-mon="why"]'), bw = (t.here && (t.blur | 0) > 0 ? t.why : '') || '';
+      if (why.hidden !== !bw) why.hidden = !bw;
+      if (why.textContent !== bw) why.textContent = bw;
       el.querySelector('[data-act="talk"]').hidden = !!t.person;   // an ordinary tile only shows video
       el.querySelector('[data-act="rec"]').hidden = !!t.person || !mayRecord(t);
       el.querySelector('[data-act="talk"]').classList.toggle('on', !!t.f.mic);
