@@ -1044,6 +1044,7 @@
     ["cutHalf", "<i32>"],   // OSet<int>  (line 2068)
     ["cutBy", "i32"],   // int = -1  (line 2068)
     ["cutRx", "i64"],   // long long = -1  (line 2068)
+    ["cutSatAt", "i32"],   // int = -1  (line 2068)
     ["line", "i32"],   // int = -1  (line 2069)
     ["sr", "i32"],   // int = 0  (line 2069)
     ["lineSeen", "{i32:(i32,i32)}"],   // OMap<int,pair<int,int>>  (line 2069)
@@ -1624,6 +1625,7 @@
     walkedFrom: -1,
     cutBy: -1,
     cutRx: -1,
+    cutSatAt: -1,
     line: -1,
     sr: 0,
     lineC7At: -1000000,
