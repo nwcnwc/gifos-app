@@ -1,0 +1,58 @@
+{
+ "note": "The none of each media-plane variable the core reads: what a host without the browser media part hands the core in its place (null | false | 0 | '' | [] | {} | {\"$\":\"Map\"} | {\"$\":\"Set\"}). Checked by gifos core28/nones.js.",
+ "nones": {
+  "MOS_GRACE": null,
+  "MOS_SETTLE": null,
+  "STG_PIC_LIVE_MS": null,
+  "STG_ZERO_MS": null,
+  "WEBKIT_TILE": false,
+  "blurPipe": null,
+  "ccDefGroup": "",
+  "ccMix": {},
+  "clk": {
+   "$": "Map"
+  },
+  "compOf": {
+   "$": "Map"
+  },
+  "downStreams": {
+   "$": "Map"
+  },
+  "gridApplied": {
+   "$": "Map"
+  },
+  "l14Packs": {
+   "$": "Map"
+  },
+  "mosFb": {
+   "$": "Map"
+  },
+  "packLoop": null,
+  "pipeDeny": {
+   "$": "Set"
+  },
+  "pipeJobs": {
+   "$": "Map"
+  },
+  "prodPack": null,
+  "roomPack": null,
+  "sdView": null,
+  "shipContainers": {
+   "$": "Map"
+  },
+  "speech": null,
+  "speechProved": false,
+  "stageEar": null,
+  "stripPack": null,
+  "trackQ": null,
+  "wkFwdCopies": {
+   "$": "Map"
+  },
+  "wsp": null,
+  "wspCaps": {
+   "$": "Map"
+  },
+  "wspPaused": false,
+  "wspQ": null
+ }
+}
