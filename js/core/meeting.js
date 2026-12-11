@@ -619,7 +619,6 @@
       shareIn: (stream) => rcShare(stream),
       chooseFork: (key) => chooseFork(key),
       readRoomLicense: () => readRoomLicense(),
-      useMyPlan: () => useMyPlan(),   // License: "Use my plan in this meeting" (THE TICKET IS THE USE: the person's choice)
       // THE MIC CONTROLS (viewKit.micControls): a Mic tap, a mic or speaker pick, the device chooser's rows, a call joined
       mic: () => micAct(),
       micPick: (id) => micPickAct(id),
@@ -1455,7 +1454,7 @@
     // ticket a full door needed (its note when seated), licJoinedN the relay sockets so far (a relay that forgot the
     // room's ACL is a new need). Declared up here: the TURN step and the relay frames read them.
       licAble = null, licReadP = null, licStanding = false, licEntry = false, licJoinedN = 0, licTried = new Map(), licSaid = new Set(),
-      useMyPlan = () => LIC.choose(), licenseModel = () => LIC.model();   // the view's two routes in (act.useMyPlan, model.room.license)
+      licenseModel = () => LIC.model();   // the view's route in (model.room.license)
     const subsRightParam = () => (av && subsRightTk ? '&tk=' + encodeURIComponent(JSON.stringify(subsRightTk)) : '');   // hosted meetings only: an open meeting never has a people limit
     // The tracks the last releaseAllCapture() stopped, kept so the page can
     // still show that each one ended after localStream is dropped. A device
@@ -4244,6 +4243,8 @@
       // that shows it (tiles, the Stage, the Stage strip, self-view). It never names a filter, a check or what is held back.
       checking: { tile: ['xvPreparing', 'Preparing to show clear video\u2026'], says: ['xvPreparing', 'Preparing to show clear video\u2026'] },
       cantcheck: { tile: ['blurWhyCantCheck', 'Blurred: this device can\u2019t check'], says: ['blurSaysCantCheck', 'This device can\u2019t check pictures, so video stays blurred. Use a newer browser to see clear video.'] },
+      // THE SENDER'S OWN PICK (tileBlurWhy only, never blurHold): a camera its sender set to Min or Max blur.
+      own: { tile: ['blurWhyOwn', 'Blurred: their camera is set to blur'], says: ['blurWhyOwn', 'Blurred: their camera is set to blur'] },
     };
     function blurWhyWords(reason, part) {
       const e = BLUR_WHY[reason];
@@ -4258,8 +4259,11 @@
       } catch (e) { return null; }
     }
     let xvPctShown = null;
-    // The note on a tile: only a face that WOULD be clear (its sender picked
-    // No blur with the camera on, or shares or rebroadcasts) and that the room still blurs. A seat with no picture (the
+    // The note on a tile: every picture that is blurred says why (BLURWHY2, Nathan 2026-12-10: "when something is blurred for a
+    // reason, show the reason"). A face its sender set to Min or Max blur says 'own' (someone else's face: my own tile is my own
+    // pick, which my own blur control shows; /meet shows 'own' only on the face the viewer points at or taps, since Max is the
+    // default). A face that WOULD be clear (its sender picked
+    // No blur with the camera on, or shares or rebroadcasts) and that the room still blurs names the room's reason. A seat with no picture (the
     // camera off, no share, no rebroadcast: seatDark) has nothing to explain. Bots follow the same rule (BOTUNBLUR
     // 2026-11-27: an agent's rebroadcast on a Clear Stage offers Tap to unblur like anyone's). The reason is blurHold's,
     // the one decision blurLevelFor also reads: a reason added there (a content block, say) reaches the level and the
@@ -4270,23 +4274,26 @@
       // that tile is the camera of a Row sharer).
       const tileShows = !!st.rb || (!!st.scr && (where === 'stage' || !shareOnlyStage(id)));
       if (st.camOff && !tileShows) return '';
+      const own = (!tileShows && !consents(st)) ? (id === 'me' || id === myId ? '' : 'own') : null;   // the sender's own pick holds it
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
         // A real trip explains itself whatever the sender picked. A first look still pending (models loading, new picture) is
         // a calm "Preparing to show clear video" only on a tile that would go clear, and so is "this device can't check"; any
         // other hold keeps its own reason.
         if (xh === 'unsafe') return 'unsafe';
-        if (!tileShows && !consents(st)) return '';
+        if (own !== null) return own;
         return blurHold(id, where, true, tileShows) || xh;
       }
-      if (!tileShows && !consents(st)) return '';
+      if (own !== null) return own;
       return blurHold(id, where, false, tileShows);
     }
     // clearTap: THIS viewer chose to unblur in a no-password room with a clear right (memory only: a reload, another
     // room, or the right going away or changing ends it). clearSince: when the current mode began; myNoBlurAt: when I
     // last picked No blur myself in the meeting. corePayKeyP: the pay key a core-only host reads (roomTierVia).
     // roomAcl: the room's ACL as the relay last said it (joined.acl, {t:'acl'}; GifOS.sub.aclFromSay), or null.
-    const xvSoft = new Set();   // trips that are only a new picture's first look (FASTTRIP): blurred, no note ('checking')
+    // xvSoft: trips that are only a new picture's first look (FASTTRIP): blurred, no note ('checking'). xvProve: trips that are a first
+    // proof's weak suspicion no confirming look has kept yet (BLURWHY2, xvSet's prove): held as hard as any trip, the note 'checking'.
+    const xvSoft = new Set(), xvProve = new Set();
     const xvTrip = new Set();   // the explicit-content blocker's trips on this page (xvSet; see THE EXPLICIT-CONTENT BLOCKER)
     // xvCant: why this device cannot check pictures now ('' = it can; xvCantSet). xvSdBig: the Stadium I am shown is too
     // small per person to check (the media plane's mosaicCheckable, asked each tick): no check is required there.
@@ -6495,10 +6502,11 @@
       // You left on purpose: the number is the room without you, frozen at
       // the click, not the tiles this page still has up behind the dialog.
       const shown = (leftUp && leftBehind > 0) ? leftBehind : headCount();
-      // SUB.11.1: a tile with no status heard first-hand shows the one the fold tells: repaint it when that changes.
+      // SUB.11.1: a tile that shows the fold's word (shownStatus: nothing heard first-hand, or a far person whose pipe I do
+      // not end, the warm standby's far end among them) is repainted when that word changes.
       try {
         const fs = new Map();
-        for (const d of farPeople()) for (const x of d.people) if (x.id && x.id !== myId && peers.has(x.id) && !statusOf.has(x.id)) fs.set(x.id, (x.muted ? 1 : 0) | (x.camOff ? 2 : 0) | (x.hand ? 4 : 0));
+        for (const d of farPeople()) for (const x of d.people) if (x.id && x.id !== myId && peers.has(x.id) && (shownStatus(x.id) || {}).fold) fs.set(x.id, (x.muted ? 1 : 0) | (x.camOff ? 2 : 0) | (x.hand ? 4 : 0));
         const was = updateStatus.foldSt;
         for (const [id, f] of fs) if (!was || was.get(id) !== f) updateTile(id);
         updateStatus.foldSt = fs;
@@ -9687,7 +9695,7 @@
     function turnSubOut() {
       if (!meshNode || !subsOn()) return;
       // THE TICKET IS THE USE: my vouch goes into the pool only while my plan is in use here for more than a one-time use
-      // (a video need or the person's choice), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
+      // (a video need), or the meeting is mine to host. An idle plan, or a guest's entry, vouches nothing.
       const lm = LIC.inNow(); if (!lm || !lm.held || (lm.once && !(amAdmin && av))) return;
       __G.rights.proofFor('room', { room: subsMeetId() }).then((o) => { if (DEBUG_ON) { try { clog('tsub out ' + (o ? 'pipes=' + pipePeers().map((x) => String(x).slice(0, 8)).join(',') : 'NO PROOF')); } catch (e) {} } if (!o) return; turnSubIn(myId, o); try { meshNode.gossip({ a: 1, msg: { k: 'tsub', o } }); } catch (e) {} }, () => {});
     }
@@ -13698,24 +13706,46 @@
     // it: seated with the way in done and the host's signed state given its beat (EMBED_SYNC_MS), or the host WAS here. The
     // EMBED_* windows are this page's own connection wording; the host's presence is embedHosted's (the member state).
     //   holdLine: the embed shows a line that speaks for itself while the host is here (a password, a schedule line)
+    // BACK, NOT ENDED (know 'back'): "the host left" is said only by a page that can know it. The host was here and is not in
+    // this page's view now, and either this page's own way to the room is lost (the one join state: its way back, the room
+    // link down, its seat lost, a network that blocks it), so the absence is this page's and says nothing about the room; or
+    // the host's own signed Stage beat still reaches this page, so the host is on air whatever this page's view lists. The
+    // player then says it is getting the broadcast back. A broadcast its host ended (the host's own word), or a host gone
+    // from the view of a seated, connected page with no beat in date, has ended.
+    // A page that reloaded itself while the host was in its view (a tab frozen too long to resume: stashRecoverMedia leaves
+    // the note, good for RECOVER_MEDIA_TTL) is coming back too: its way in reads 'back', not a first 'connecting'.
     const embedT0 = Date.now();
-    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0, embedUnhostedAt = 0;
+    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0, embedUnhostedAt = 0, embedCameBack = null;
     const embedVerdict = (holdLine) => {
       const now = Date.now(), T = __G.timings, hosted = !!embedHosted();
       let es = { settled: false, relay: true, everUp: true, offline: false };
       try { es = embedState(); } catch (e) {}
+      if (embedCameBack === null) {
+        embedCameBack = false;
+        try { const n = JSON.parse(sessionStorage.getItem('gifos_embed_back') || 'null'); sessionStorage.removeItem('gifos_embed_back'); embedCameBack = !!(n && n.room === updateRoomKey() && now - n.at < T.RECOVER_MEDIA_TTL); } catch (e) {}
+      }
       if (hosted) { embedHostedEver = true; if (!embedHostedAt) embedHostedAt = now; } else embedHostedAt = 0;
       if (hosted) embedUnhostedAt = 0; else if (!embedUnhostedAt) embedUnhostedAt = now;
       if (es.relay) embedRelayDownAt = 0; else if (!embedRelayDownAt) embedRelayDownAt = now;
       if (es.settled && !embedSettledAt) embedSettledAt = now;
-      const know = es.offline ? 'offline'
+      let back = false;
+      if (!hosted && embedHostedEver) {
+        let said = false; try { said = !!bcEndedInRoom(); } catch (e) {}
+        if (!said) {
+          try { const js = joinState(); back = js.state === 'reconnecting' && (js.why === 'way-back' || js.why === 'link-down' || js.why === 'seat-lost' || js.why === 'reach'); } catch (e) {}
+          if (!back) try { const ages = meshNode ? meshNode.stageBeatAges(now) : {}; for (const k of Object.keys(ages)) if (roleBy.has(k.slice(4)) && !meshNode.stageBeatStale(k, now)) { back = true; break; } } catch (e) {}
+        }
+      }
+      const know0 = es.offline ? 'offline'
         : !es.relay ? (now - embedRelayDownAt >= T.EMBED_UNREACHED_MS ? 'noconn' : 'connecting')
         : hosted ? ((pwBlocked || holdLine) ? 'room' : now - embedHostedAt >= T.EMBED_MEDIA_WAIT_MS ? 'room' : 'connecting')
+        : back ? 'back'   // the host was here and this page lost it, or the host still beats: not an end
         : embedHostedEver ? 'room'   // we were connected and the host left
         : es.settled ? (now - embedSettledAt >= T.EMBED_SYNC_MS ? 'room' : 'connecting')
         : now - embedT0 >= T.EMBED_STUCK_MS ? 'noconn' : 'connecting';
+      const know = know0 === 'connecting' && embedCameBack ? 'back' : know0;   // the way in of a page that was watching before it reloaded
       // left: the room has had no host for EMBED_SYNC_MS: a joined embed seat goes back to the card (the view paints it)
-      return { hosted, know, ended: !hosted && embedHostedEver, left: !hosted && now - embedUnhostedAt > T.EMBED_SYNC_MS };
+      return { hosted, know, back, ended: !hosted && embedHostedEver && !back, left: !hosted && !back && now - embedUnhostedAt > T.EMBED_SYNC_MS };
     };
     // Broadcast host auto-step. bcStageWant stays up until we step up or the
     // 30s timer gives up. adoptAdmKey and the S4 identity each call in; the
@@ -14895,7 +14925,7 @@
         try { __G.monitorRoomNoRecord = !!(__G.sub && __G.sub.aclHas(roomAcl, 'standingCamera') && !__G.sub.aclHas(roomAcl, 'monitorRecord')); } catch (e) {}
         aclSaid = m.t === 'joined' ? m.acl : m; changed('license');   // the License window shows the relay's word (model.room.aclSaid)
         if (m.t === 'joined') licJoinedN++;   // a new socket: an ACL the relay forgot is a new need for the room I host
-        try { LIC.hostTick(false); } catch (e) {}
+        try { LIC.roomTick(false); } catch (e) {}
         clearNoPwTick();
       }
       if (m.t === 'tvcnt' && __G.tvAir) { try { __G.tvAir.heardCount(m); } catch (e) {} }   // THE DOOR'S COUNT: carried to gifos.tv by js/meet-tvair.js
@@ -14906,7 +14936,7 @@
       if (m.t === 'joined' && !av) capProveSig = '';   // every socket is proved afresh: a relay restart (a deploy) forgot the capture and its Stage flags
       if (m.t === 'joined' && m.cap && !av) capTake(m.cap, true).then(() => capProve());   // a captured open room: the captor's ticket, checked here
       else if (m.t === 'joined' && !av && amAdmin && capOn()) capReprove();   // the captor back on a relay that lost the capture
-      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.hostTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
+      if (m.t === 'turned') { if (amAdmin) { try { __G.rights.door.turned(m.w); } catch (e) {} try { LIC.roomTick(true); } catch (e) {} } return; }   // THE ROOM ACL: the relay turned someone away at this hosted room's line and told the host (the count only)
       if (m.t === 'cap') { onCapFrame(m); return; }
       if (m.t === 'tvouch' && /^c/.test(String(m.l || ''))) { try { carryHostVouch(m); } catch (e) {} return; }   // a carry link's vouch (docs/turn-carry.md)
       if (m.t === 'tvouch') { try { if (turnLinks) turnLinks.onVouch(m); } catch (e) {} return; }
@@ -22625,6 +22655,7 @@
       // Only a person past the door leaves a note, whichever way out of the page wrote it. The note says
       // "this tab had joined" and whether a screen share was up. It never names the mic or the camera: a
       // reload of any kind comes back camera off and mic muted (Nathan 2026-11-08, privacy first, stagers too).
+      try { if (EMBED && embedHostedEver) sessionStorage.setItem('gifos_embed_back', JSON.stringify({ at: Date.now(), room: updateRoomKey() })); } catch (e) {}   // a player that was watching: its next page is getting the broadcast back (embedVerdict)
       if (pwBlocked || bannedOut || !(mediaJoined || onStageNow())) {
         try { sessionStorage.removeItem(RECOVER_MEDIA_KEY); } catch (e) {}
         return;
@@ -24627,16 +24658,20 @@
     const LIC = {
       // THE TICKET IS THE USE (Nathan 2026-12-08). A plan or pass is in use in a meeting exactly while that meeting holds a
       // current ticket from it. Entering a meeting presents no right and calls no service (LIC.enter registers the meeting
-      // with the Rights layer, nothing more). A ticket is asked for only at a NEED, decided here in the core:
+      // with the Rights layer, nothing more). A ticket is asked for only at a NEED, decided here in the core. THE ROOM'S NEED
+      // (Nathan 2026-12-10): a need anywhere in the meeting is met by every plan present that grants what it names, whoever
+      // is refused and whoever holds the plan (that is what a vouch is for):
       //   (a) this page's own knock refused at a full door (LIC.needEntry);
-      //   (b) a TURN link of mine refused video, or any in the meeting I host (LIC.turnTick);
-      //   (c) the meeting I host: its members reached the relay's limit (so no guest is refused first), the relay told me it
-      //       turned someone away, its Stage lacks the clear right my plan grants, or my own switch needs my plan (LIC.hostTick);
-      //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry);
-      // or at the person's CHOICE (act.useMyPlan: License, "Use my plan in this meeting"; the full screen's "Use my plan to
-      // get in"). A guest's plan is never used for the room by itself. A need the plan cannot meet here because every place
-      // is live elsewhere asks once, and never a viewer or a page with no screen. A ticket is renewed only while something
-      // here consumes it (LIC.consumed); a room's size and an entry are consumed at once (once: the place is not held).
+      //   (b) a TURN link in the meeting refused video (LIC.turnTick);
+      //   (c) a hosted meeting whose members reached the relay's limit, so nobody is refused first (LIC.roomTick); and, the
+      //       host's own: the relay told me it turned someone away, the Stage lacks the clear right my plan grants, or my
+      //       own switch needs my plan;
+      //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry).
+      // Every plan present answers; the room's one order (js/meet-turn.js vouchPayers) uses them in turn, and a plan it does
+      // not reach is not consumed, so its ticket lapses (LIC.consumed). A plan live in another meeting is asked about only
+      // when the refusal is to its own holder or the meeting they host, never a viewer or a page with no screen; otherwise
+      // it stays there and tries again a ticket's life later. A ticket is renewed only while something here consumes it;
+      // a room's size and an entry are consumed at once (once: the place is not held).
       enter() {
         if (!subsOn() || NO_RIGHT) return;
         if (DEBUG_ON) window.__licenseForTest = () => LIC.test();   // DEBUG=on only: the license-use state
@@ -24670,7 +24705,7 @@
       // LIC.read(): what this browser holds now (its rights' line items), read from the Rights layer; no service is asked.
       read() {
         if (licReadP || !subsOn() || !__G.rights.all) return licReadP;
-        licReadP = __G.rights.all().then((r) => { licAble = r || null; }, () => {}).then(() => { licReadP = null; changed('license'); try { LIC.hostTick(false); } catch (e) {} });
+        licReadP = __G.rights.all().then((r) => { licAble = r || null; }, () => {}).then(() => { licReadP = null; changed('license'); try { LIC.roomTick(false); } catch (e) {} });
         return licReadP;
       },
       can: (w) => { const v = licAble && licAble.signed ? licAble[w] : undefined; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && !!licAble && licAble.signed && v === null); },
@@ -24701,7 +24736,10 @@
         if (!subsOn() || NO_RIGHT || !__G.rights.use) return Promise.resolve(null);
         o = o || {};
         const t = licTried.get(need);
-        if (t && !o.again && (t.why !== 'unreachable' || Date.now() - t.at < __G.timings.SUBS_RETRY_MS)) return Promise.resolve(null);
+        // asked once; again when the service could not be reached, and when the plan was live in another meeting and nobody
+        // was asked (full): that place is free a ticket's life after its last renewal
+        const againIn = t && (t.why === 'unreachable' ? __G.timings.SUBS_RETRY_MS : t.why === 'full' ? __G.timings.TICKET_S * 1000 : 0);
+        if (t && !o.again && !(againIn && Date.now() - t.at >= againIn)) return Promise.resolve(null);
         licTried.set(need, { at: Date.now(), why: 'asking' });
         return __G.rights.use(subsMeetId(), { once: !!o.once, ask: o.ask === undefined ? LIC.mayAsk() : !!o.ask, force: !!o.force }).then((r) => {
           const why = (r && r.why) || 'none';
@@ -24719,7 +24757,9 @@
         for (const k of Object.keys(vars || {})) t = t.split('{' + k + '}').join(String(vars[k]));
         setStatus(t, 8000);
       },
-      // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
+      // (b) A TURN link in the meeting carries no video for want of a vouch: my plan vouches, whoever ends the link and
+      // whichever side I sit on. A screen is asked (my plan is live elsewhere) only when the picture held is my own (poolUse
+      // myShort) or the meeting is mine to host.
       turnTick() {
         if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
         // REMOTE CONTROL: nothing leaves this surface before a seat is proven (rcSurface's media rule), so no link of it needs a
@@ -24729,19 +24769,21 @@
         if (rcSurfaceOn && !rcProvenSeat) return;
         const m = LIC.inNow(); if (m && m.held && !m.once) return;
         const u = LIC.pool(); if (!u) return;
-        if (!(u.myShort > 0 || (amAdmin && av && u.short > 0))) return;
-        LIC.use('video', { once: false }).then((tk) => { if (tk) { turnSubAt = 0; LIC.say('useVideo', 'Your plan now gets video through firewalls in this meeting, still end-to-end encrypted.'); } });
+        if (!(u.short > 0)) return;
+        LIC.use('video', { once: false, ask: LIC.mayAsk() && (u.myShort > 0 || !!(amAdmin && av)) }).then((tk) => { if (tk) { turnSubAt = 0; LIC.say('useVideo', 'Your plan now gets video through firewalls in this meeting, still end-to-end encrypted.'); } });
       },
-      // (c) The meeting I host. Its size applies as soon as the members reach the relay's limit (the relay's own word,
-      // joined.acl / {t:'acl'}), before anyone is refused; the relay's turned-away word is the backstop. Its Stage gets the
-      // clear right my plan grants when the room has no password and the relay's ACL lacks it (a relay restart forgot it).
-      hostTick(turned) {
-        if (!subsOn() || NO_RIGHT || !(amAdmin && av) || !licAble || !licAble.signed) return;
+      // (c) A hosted meeting's size applies as soon as its members reach the relay's limit (the relay's own word,
+      // joined.acl / {t:'acl'}), before anyone is refused, from every plan present that lets in more (the host is asked
+      // when theirs is live elsewhere; a guest's stays there). The host's own: the relay's turned-away word is the backstop,
+      // and the Stage gets the clear right the host's plan grants when the room has no password and the relay's ACL lacks
+      // it (a relay restart forgot it).
+      roomTick(turned) {
+        if (!subsOn() || NO_RIGHT || !av || !licAble || !licAble.signed) return;
         const l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
         const more = licAble.roomLimit === null || (Number.isInteger(licAble.roomLimit) && licAble.roomLimit > l);
         let n = 0; try { n = headCount(); } catch (e) {}
-        if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
-        if (aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
+        if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true, ask: LIC.mayAsk() && amAdmin }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
+        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
       },
       // (a) My own knock was refused at a full door. A right here that the door lets in (admitAtFullDoor, or a people line
       // above the room's) is used for this entry (once) and the page knocks again with it. force: the person tapped
@@ -24765,25 +24807,18 @@
           try { __G.rights.door.useOffer(r.used === 'full' || r.used === 'kept' || r.used === 'capped'); } catch (e) {}   // the person chooses: "Use my plan to get in"
         }, () => { r.using = false; r.used = 'unreachable'; });
       },
-      // THE PERSON'S CHOICE (act.useMyPlan): License, "Use my plan in this meeting". The same single action as a need, held
-      // (renewed only while consumed). A page with a screen asks when every place is live elsewhere.
-      choose() {
-        if (subsRefused) { LIC.needEntry(true); return Promise.resolve(null); }
-        return LIC.use('choice', { once: false, ask: LIC.mayAsk(), force: !LIC.mayAsk(), again: true }).then((tk) => { if (tk && amAdmin && av) subsRightRefresh(); return !!tk; });
-      },
-      // What the License window shows of this browser's plan here: {plan: holds a signed plan, held, idle, once, full: this
-      // hosted room is at the relay's limit, more: the plan lets in more than it}.
+      // What the License window shows of this browser's plan here: {plan: holds a signed plan, held, idle, once, video: its
+      // vouch carries a link's video now (the pool the renewals read)}.
       model() {
-        const m = LIC.inNow(), l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
-        let n = 0; try { n = headCount(); } catch (e) {}
-        return Object.freeze({ plan: !!(licAble && licAble.signed), held: !!(m && m.held), idle: !m || m.idle, once: !!(m && m.once), full: !!(l && n >= l), more: !!(licAble && licAble.signed && (licAble.roomLimit === null || licAble.roomLimit > l)), capture: LIC.can('captureOpenRoom') });
+        const m = LIC.inNow(), u = LIC.pool();
+        return Object.freeze({ plan: !!(licAble && licAble.signed), held: !!(m && m.held), idle: !m || m.idle, once: !!(m && m.once), video: !!(u && u.mine > 0), capture: LIC.can('captureOpenRoom') });
       },
-      test: () => ({ able: licAble, in: LIC.inNow(), tried: Array.from(licTried, ([k, v]) => [k, v.why]), consumed: LIC.consumed(), pool: LIC.pool(), model: LIC.model() }),   // DEBUG=on only: the license-use state
+      test: () => ({ use: () => LIC.use('test', { once: false, again: true }), able: licAble, in: LIC.inNow(), tried: Array.from(licTried, ([k, v]) => [k, v.why]), consumed: LIC.consumed(), pool: LIC.pool(), model: LIC.model() }),   // DEBUG=on only: the license-use state
     };
     setInterval(() => {
       try { if (subsOn() && !!av) subsRoomTier(); } catch (e) {} try { capCheck(); (0, /*()*/__V.capPaint)(); } catch (e) {}
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}   // the plan is re-read each tick (the view's capPaint did it through applyAdminUi)
-      try { LIC.hostTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
+      try { LIC.roomTick(false); } catch (e) {}   // (c) the meeting I host reached its limit: its size now, before anyone is refused
       try { if (licEntry && !subsRefused) { const ms = meshSeat(); if (ms && ms.state === 3) { licEntry = false; LIC.say('useEntry', 'This meeting was full. Your plan got you in.'); } } } catch (e) {}
     }, 2000);   // the room's plan, an open room's capture (capCheck), the hosted room's size need, the entry note once seated
     // THE MEETING RIGHT THIS PAGE PRESENTS. The meeting service sizes a hosted
@@ -29271,7 +29306,10 @@
       // A Stage view of a seat is held by the 'stage' picture's trip, and my own by 'me' / 'me:stg', so the soft mark is read
       // there: a pending first look on the Stage once read 'unsafe' on the seat's Stage view (the level is Max either way).
       const hard = (k) => xvTrip.has(k) && !xvSoft.has(k);
-      if (me ? hard(own) : (hard(ck) || (where === 'stage' && hard('stage')))) return 'unsafe';
+      // BLURWHY2: a hard trip that is still a first proof (xvProve) is held exactly as 'unsafe' (the level reads both as Max) and
+      // says what it is: still being checked. Any trip found for real among the names it is held under says 'unsafe'.
+      const hk = (me ? [own] : [ck].concat(where === 'stage' ? ['stage'] : [])).filter(hard);
+      if (hk.length) return hk.every((k) => xvProve.has(k)) ? 'checking' : 'unsafe';
       if (xvCant && (me ? xvOutOn() : !((id === 'stadium' || where === 'stadium') && xvSdBig)) && xvLv(id, where) === 0) return 'cantcheck';   // XVSKIP: a picture that goes out blurred anyway needs no check, so a device that cannot check forces nothing on it   // a face seen only in a Stadium too small to check is no check required
       if (trip && (id === 'stadium' || where === 'stadium') && xvSdBig) return '';   // a first look still pending (a soft trip), seen in a Stadium now too small to check: no check is required there
       if (!trip && !xvSeen.has(me ? own : String(ck)) && !(where === 'stage' && xvSeen.has('stage')) /* STAGEHOLD: a Stage view is the 'stage' picture the loop looked at, as its trip already counts */ && !((id === 'stadium' || where === 'stadium') && xvSdBig) && (me ? xvOutOn() : true) && xvLv(id, where) === 0) return 'checking';   // XVSKIP: a picture that could now go clear and the check has not looked at yet: held until its first look (a rule change never shows one unchecked)
@@ -29412,13 +29450,17 @@
     function xvOutHeld(pid) { if (pid == null || !(xvTrip.size || xvCant || xvNeedNow) || !xvOutOn()) return false; if (xvCant) return xvLv(pid) === 0; if (xvNeedNow && !xvSeen.has('pk:' + pid) && !xvSeen.has(String(pid)) && xvLv(pid) === 0) return true;   // XVSKIP: a rolled face that could go clear and the check has not looked at yet
       const k = String(pid); return xvTrip.has(k) || xvTrip.has('pk:' + k); }
     // The media plane's loop reports each trip and lift here; every surface repaints from the one decision.
-    function xvSet(id, tripped, why, kind) {
+    // prove (BLURWHY2): the trip is a first proof still being proven (the check's onChange / onProve, see gifos-explicit.js
+    // emit): held exactly as any trip; only its words say 'checking' (xvHeld). Absent or false: a trip found.
+    function xvSet(id, tripped, why, kind, prove) {
       const had = xvTrip.has(id), wasSoft = xvSoft.has(id), soft = !!tripped && kind === 'checking';
       const sawBefore = xvSeen.has(String(id));
       if (tripped) xvTrip.add(id); else xvTrip.delete(id);
       if (soft) xvSoft.add(id); else xvSoft.delete(id);
+      const wasProve = xvProve.has(id);
+      if (tripped && !soft && prove === true) xvProve.add(id); else xvProve.delete(id);
       if (!tripped) xvSeen.set(String(id), id); else if (soft) xvSeen.delete(String(id));   // XVSKIP: a lift = the check has looked at it
-      if (had === !!tripped && wasSoft === soft && sawBefore === xvSeen.has(String(id))) return;
+      if (had === !!tripped && wasSoft === soft && wasProve === xvProve.has(id) && sawBefore === xvSeen.has(String(id))) return;
       try { clog('xv ' + (tripped ? 'trip ' : 'lift ') + (id === 'me' || id === 'stage' || id === 'stadium' ? id : String(id).slice(0, 9))); } catch (e) {}
       reactRoomState();
       try { (0, /*()*/__V.paintStageBlurWhy)(); } catch (e) {}
@@ -29806,6 +29848,9 @@
           // The door asks this seat for the room password (a watching frame shows no prompt of its own: the wall asks), and
           // the password the wall's person typed goes in as typed at the door (kept on this device as a meeting keeps it).
           locked: () => !!pwBlocked, unlock: (pw) => joinWithPw(pw),
+          // Where this seat stands at the door, for the wall's room card: seated in the meeting or not, and the meeting's own
+          // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you").
+          door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '' }; },
           blurOf: (pid) => blurLevelFor(pid),
           log: (s) => { if (clog) clog(s); },
         };

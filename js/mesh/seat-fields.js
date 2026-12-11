@@ -508,7 +508,7 @@
     ["stTrail", "i64"],   // long long = 0  (line 1319)
     ["stLatSum", "i64"],   // long long = 0  (line 1319)
     ["stLatMax", "i64"],   // long long = 0  (line 1319)
-    ["l10Bkt", "{u64:Bucket<f64>}"],   // OMap<uint64_t,Bucket<double>>  (line 1324)
+    ["l10Bkt", "{idp:Bucket<f64>}"],   // OMap<IdP,Bucket<double>>  (line 1324)
     ["l10DgTo", "{i32:i32}"],   // OMap<int,int>  (line 1325)
     ["l10DgN", "{i32:i32}"],   // OMap<int,int>  (line 1326)
     ["stDropC", "[i64;7]"],   // long long[L10_STATE_CLASSES] = {0,0,0,0,0,0,0}  (line 1327)

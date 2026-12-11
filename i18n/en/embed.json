@@ -79,8 +79,21 @@
   "embed.trShotOf": "{name}'s screen, {time}",
   "embed.trShotWho": "{name}'s screen",
   "embed.msgEnded": "This broadcast just ended.",
+  "embed.msgBack": "Getting the broadcast back…",
   "embed.msgOffAir": "This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.",
   "embed.replay": "Replay 10 s",
   "embed.replayLive": "Back to live",
-  "embed.replayIn": "Live in {n} s"
+  "embed.replayIn": "Live in {n} s",
+  "embed.why.nopw": "Blurred: no room password",
+  "embed.why.guests": "Blurred: a host blurs guests",
+  "embed.why.forall": "Blurred for all",
+  "embed.why.noadmin": "Blurred: no host here",
+  "embed.why.ready": "Blurred: not everyone is ready",
+  "embed.why.tap": "Blurred: tap to unblur",
+  "embed.why.stageonly": "Blurred: only the Stage can be unblurred",
+  "embed.why.repick": "Blurred: pick No blur again",
+  "embed.why.unsafe": "Blurred for safety",
+  "embed.why.checking": "Preparing to show clear video…",
+  "embed.why.cantcheck": "Blurred: this device can’t check",
+  "embed.why.own": "Blurred: their camera is set to blur"
 }

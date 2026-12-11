@@ -368,6 +368,7 @@
   //   listen(on), mic(on)         my own sound: hear the room or not (local only); my microphone
   //   people(), blurOf(pid)       the room as the core holds it; the level I must draw that person's picture at
   //   locked(), unlock(pw)        the door asks this seat for the room password; knock again with the one typed on the wall
+  //   door()                      { seated, words, why }: seated in the meeting, and the meeting's own status line (the wall's room card)
   //   ring(tier, alarm)           press the Doorbell for this alarm (a promise of { sent } or a string why not)
   //   audit(kind, fields)         the record of what happened (ids and kinds only, never a picture)
   //   rights()                    the Rights face: value('stillMin'), value('alarmAck'), can('alarmRingDark')
@@ -585,7 +586,10 @@
           cam: !!c, moved: c ? c.m : 0, ev: c && c.ev ? c.ev : null, dark: !!(c && c.dark), opened: opened.has(r.id),
           thumb: th, blur: host.blurOf(r.id), alarm: c && c.al ? Object.assign({ say: label(c.al) }, c.al) : null, pose: c && c.pose !== undefined ? c.pose : null });
       }
-      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, locked: !!(host.locked && host.locked()), listening, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
+      // door: seated in the meeting, and the meeting's own status words (the wall's room card says them while no camera shows)
+      let door = null; try { door = host.door ? host.door() : null; } catch (e) { door = null; }
+      return { v: VERSION, joined: !!host.myId(), me: host.myId() || null, locked: !!(host.locked && host.locked()), listening,
+        door: { seated: door ? !!door.seated : !!host.myId(), words: door ? String(door.words || '') : '', why: door ? String(door.why || '') : '' }, mic: !!(host.micOn && host.micOn()), recordingHere: !!host.recording(),
         alarm: am && am.word() ? Object.assign({ say: label(am.word()) }, am.word()) : null, people };   // say: the alarm's words (label)
     }
     function open(pid, on) {

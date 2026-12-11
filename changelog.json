@@ -2,6 +2,22 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.121",
+      "date": "2026-12-11",
+      "headline": "Every blurred picture says why, and a quick way back into a meeting",
+      "features": [],
+      "fixes": [
+        "Every blurred picture says why, in a meeting and in an embedded player. While a picture is still being checked it reads \"Preparing to show clear video…\".",
+        "Coming back to a meeting after a reload or a crash takes a few seconds: the door no longer waits for your old seat to clear.",
+        "A plan is used when the meeting needs it, whichever member brings it.",
+        "In a meeting between two offices, video still crosses when a colleague's connection ends, and far tiles show the right mute and camera state.",
+        "Monitor: a room shows on the wall the moment you add it, with its real state and a Remove button; adding the same room twice says so.",
+        "A live GifOS TV host no longer reads as gone to viewers, and an embedded broadcast that drops says \"Getting the broadcast back…\".",
+        "GifOS TV credits list the six themed channels now on air.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.120",
       "date": "2026-12-10",
       "headline": "Hosted room passwords stay with the host, and smoother calls through a relay",

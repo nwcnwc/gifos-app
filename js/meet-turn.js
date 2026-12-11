@@ -624,17 +624,19 @@
   }
   // poolUse(facts, subs, me) → { links, pool, short, mine, myShort, budget }: how the meeting's video pool stands, read the
   // way planVideo reads it (the same facts, subscribers present and order), for THE TICKET IS THE USE: short, the up links
-  // that carry no video for want of a vouch; myShort, those of them that are mine (an end is me); mine, the vouched links
+  // that carry no video for want of a vouch; myShort, those of them that are mine: an end is me, or I sit on one of its
+  // sides, so it holds my picture and the far side's from me (pausedBy's reading: which seat of a room ends its pipe is
+  // the mesh's pick, nothing a person sees or chooses); mine, the vouched links
   // whose vouch is my own ticket (my plan is consumed while mine > 0); budget, whether a subroom ask presents my ticket.
   function poolUse(facts, subs, me) {
     let pool = 0;
     for (const s of subs || []) pool += linksOf(s);
     const ups = [];
-    for (const f of facts || []) if (f && f.up && !f.gone && !f.dr) ups.push({ id: f.id, stage: !!f.g, cell: f.c, serial: f.s, a: f.a, b: f.b });
+    for (const f of facts || []) if (f && f.up && !f.gone && !f.dr) ups.push({ id: f.id, stage: !!f.g, cell: f.c, serial: f.s, a: f.a, b: f.b, va: f.va || [], vb: f.vb || [] });
     const rank = vouchRank(ups, pool), want = new Set(rank), payers = vouchPayers(rank, subs);
     let mine = 0, myShort = 0;
     for (const id of rank) { const p = payers.get(id); if (p && p.key === me) mine++; }
-    for (const u of ups) if (!want.has(u.id) && (u.a === me || u.b === me)) myShort++;
+    for (const u of ups) if (!want.has(u.id) && (u.a === me || u.b === me || u.va.indexOf(me) >= 0 || u.vb.indexOf(me) >= 0)) myShort++;
     const bt = budgetTicket(subs), myS = (subs || []).find((s) => s && s.key === me);
     return { links: ups.length, pool, short: Math.max(0, ups.length - rank.length), mine, myShort, budget: !!(bt && myS && bt === myS.ticket) };
   }

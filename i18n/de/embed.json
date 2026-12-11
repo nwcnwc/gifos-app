@@ -78,8 +78,21 @@
   "embed.fullPass": "{price}-Pass: 4 Stunden Unlimited",
   "embed.fullWait": "Sobald ein Platz frei wird, kommen Sie automatisch hinein.",
   "embed.msgEnded": "Diese Übertragung ist gerade zu Ende gegangen.",
+  "embed.msgBack": "Die Übertragung wird wiederhergestellt…",
   "embed.msgOffAir": "Diese Übertragung ist gerade nicht live. Vielleicht ist sie eben zu Ende gegangen. Sobald sie wieder läuft, startet sie hier von selbst.",
   "embed.replay": "10 s nochmal",
   "embed.replayLive": "Zurück zu live",
-  "embed.replayIn": "Live in {n} s"
+  "embed.replayIn": "Live in {n} s",
+  "embed.why.nopw": "Unscharf: kein Raumpasswort",
+  "embed.why.guests": "Unscharf: ein Host macht Gäste unscharf",
+  "embed.why.forall": "Für alle unscharf gemacht",
+  "embed.why.noadmin": "Unscharf: kein Host hier",
+  "embed.why.ready": "Unscharf: noch nicht alle bereit",
+  "embed.why.tap": "Unscharf: zum Aufheben tippen",
+  "embed.why.stageonly": "Unscharf: nur die Bühne kann aufgehoben werden",
+  "embed.why.repick": "Unscharf: „Keine Unschärfe“ erneut wählen",
+  "embed.why.unsafe": "Aus Sicherheitsgründen unscharf",
+  "embed.why.checking": "Klares Video wird vorbereitet…",
+  "embed.why.cantcheck": "Unscharf: Gerät prüft nicht",
+  "embed.why.own": "Unscharf: Kamera auf Unschärfe gestellt"
 }

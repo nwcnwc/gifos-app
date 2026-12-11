@@ -78,8 +78,21 @@
   "embed.fullPass": "Pase de {price}: 4 horas de Unlimited",
   "embed.fullWait": "Entrarás automáticamente en cuanto quede un sitio libre.",
   "embed.msgEnded": "Esta transmisión acaba de terminar.",
+  "embed.msgBack": "Recuperando la transmisión…",
   "embed.msgOffAir": "Esta transmisión no está en vivo ahora. Puede que acabe de terminar. Se reproduce aquí sola cuando vuelva.",
   "embed.replay": "Repetir 10 s",
   "embed.replayLive": "Volver al directo",
-  "embed.replayIn": "En vivo en {n} s"
+  "embed.replayIn": "En vivo en {n} s",
+  "embed.why.nopw": "Difuminado: sala sin contraseña",
+  "embed.why.guests": "Difuminado: un anfitrión difumina a los invitados",
+  "embed.why.forall": "Difuminado para todos",
+  "embed.why.noadmin": "Difuminado: no hay anfitrión",
+  "embed.why.ready": "Difuminado: no todos están listos",
+  "embed.why.tap": "Difuminado: toca para quitarlo",
+  "embed.why.stageonly": "Difuminado: solo el Escenario se puede ver nítido",
+  "embed.why.repick": "Difuminado: elige Sin desenfoque otra vez",
+  "embed.why.unsafe": "Difuminado por seguridad",
+  "embed.why.checking": "Preparando el video nítido…",
+  "embed.why.cantcheck": "Difuminado: no se puede revisar",
+  "embed.why.own": "Difuminado: su cámara está en desenfoque"
 }

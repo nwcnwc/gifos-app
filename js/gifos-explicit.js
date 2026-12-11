@@ -796,10 +796,11 @@
     // r.tripped: the chain confirmed (two hits of three frames). r.sus: ONE frame passed the first model's suspect line:
     // hidden at once, lifted after XV_SUSPECT_CLEAN first-model-clean frames unless the chain confirms. r.pend: new to
     // this page, held back for its first look. A picture is held while any of the three is set; kind says which ('' |
-    // 'checking' for pend alone | 'unsafe').
+    // 'checking' for pend alone | 'unsafe'; see emit for the first proof). shown: the check has let this picture go at least once; vTop: the highest first-model
+    // score of the suspect hold now; kept: a confirming look of this hold called it explicit.
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, pend: false, pendAt: 0, kind: '', susClean: 0, softRun: false, softAt: 0, lk: null, lkSus: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, shown: false, vTop: 0, kept: false, pend: false, pendAt: 0, kind: '', susClean: 0, softRun: false, softAt: 0, lk: null, lkSus: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -856,16 +857,32 @@
       for (const [t, v] of hidden) if (!tracks.has(t)) { dropOwn(v); hidden.delete(t); }
       return a;
     }
-    function tell(id, kind, why) {
-      try { opts.onChange(id, !!kind, why, kind); } catch (e) {}
+    function tell(id, kind, why, proving) {
+      try { opts.onChange(id, !!kind, why, kind, !!proving); } catch (e) {}
     }
     // The one place a picture's held state is decided and reported (each change of kind is one edge).
+    // THE FIRST PROOF (BLURWHY2, Nathan 2026-12-10: "a normal video needs to prove to the viewer's safety model that it's safe
+    // when it first starts"): a picture the check has never let go, held on a weak first-model suspicion (under XV_STRONG) that
+    // no confirming look has kept and the chain has not tripped, is still being proven, not found explicit. It is held exactly
+    // as any trip ('unsafe': Max, no tap, never shown before its verdict, the same edges as before); onChange's fifth argument
+    // (proving) says so, and opts.onProve(id, proving, why) says when that alone changes, so the words can say it ("Preparing
+    // to show clear video") until the hold is kept or lifted. A trip, a strong first look, a confirming look that keeps it, or
+    // any suspicion after the picture was once shown clear is not a first proof ("Blurred for safety").
     function emit(id, r, why) {
       const kind = (r.tripped || r.sus) ? 'unsafe' : r.pend ? 'checking' : '';
-      if (kind === r.kind) return;
-      r.kind = kind;
-      log('xv ' + (kind ? 'TRIP ' : 'lift ') + String(id).slice(0, 8) + ' ' + why + (kind === 'checking' ? ' (checking)' : ''));
-      tell(id, kind, why);
+      const proving = kind === 'unsafe' && r.sus && !r.tripped && !r.shown && !r.kept && r.vTop < T.XV_STRONG;
+      if (!kind) { r.shown = true; r.vTop = 0; r.kept = false; }
+      if (kind === r.kind) {
+        if (kind === 'unsafe' && proving !== !!r.proving) {
+          r.proving = proving;
+          log('xv ' + (proving ? 'proving ' : 'found ') + String(id).slice(0, 8) + ' ' + why);
+          if (typeof opts.onProve === 'function') { try { opts.onProve(id, proving, why); } catch (e) {} }
+        }
+        return;
+      }
+      r.kind = kind; r.proving = proving;
+      log('xv ' + (kind ? 'TRIP ' : 'lift ') + String(id).slice(0, 8) + ' ' + why + (kind === 'checking' ? ' (checking)' : proving ? ' (proving)' : ''));
+      tell(id, kind, why, proving);
     }
     // One continuous mapping, suspicion score -> how long a suspect picture is held and how many clean first-model looks
     // lift it: f = ((score - line) / (XV_STRONG - line)) ^ XV_HOLD_CURVE (1 from XV_STRONG up), then hold =
@@ -911,11 +928,13 @@
         // the suspect picture shows again after a clean verdict on another frame (see confirmJob, THE PICTURE GONE): decided afresh, never lifted between
         if (r.pass) { r.pass = false; if (r.S != null) { r.S = Math.max(r.S, T.XV_FUSE_S0); r.Sat = now(); r.confirm = true; r.confirmAt = now(); } }
         if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); }
+        if (v0 > r.vTop) { r.vTop = v0; emit(id, r, 'suspect'); }   // a strong look ends a first proof (see emit)
         return;
       }
       if (r.same) { if (sameAs(r, v0)) return; log('xv same ' + String(id).slice(0, 8) + ' forgot v0=' + Math.round(v0 * 1e4) / 1e4); r.same = null; }   // THE SAME PICTURE (see confirmJob): no new suspect; anything else ends the memory for good
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
+      r.vTop = v0; r.kept = false;
       r.sus = true; r.susClean = 0; r.pend = false; r.pass = false; r.softRun = false; r.lkSus = r.lk; r.goneAt = now() + holdFor(v0).hold; r.topM = v0; r.topUntil = r.goneAt; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
       const l1 = r.el ? luma(r.el) : null;
       r.still = l1 && r.shift === 0 ? { m: v0, l: l1, at: now(), n: 1, c: 0, e: eng, tier: tierNow } : null;   // THE STILL PICTURE (see confirmJob): what this hold began on (no luma, or a scene shift: never still)
@@ -1149,7 +1168,7 @@
         r.shift = Math.max(-T.XV_FUSE_SHIFT_MAX, r.shift - T.XV_FUSE_STEP * c);
         r.shiftUntil = now() + T.XV_BENIGN_MIN_MS + (T.XV_BENIGN_MS - T.XV_BENIGN_MIN_MS) * c;
       }
-      if (r.S >= 0) { r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); return; }   // keep: ask again, within the duty share (a still borderline picture: within the lane's credit)
+      if (r.S >= 0) { r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); r.kept = true; emit(src.id, r, 'kept'); return; }   // keep: ask again, within the duty share (a still borderline picture: within the lane's credit)
       // THE LIFT IS A VERDICT ON ONE PICTURE. The smoothed score says lift. It lifts only when this confirm's own frame is clean by its own
       // two scores (sF < 0) AND is the suspect picture (the first model suspects this very frame, or it is the picture of the hold's last
       // suspect look). A clean frame that is NOT the suspect picture says nothing about that picture (a clip alternating explicit and benign
@@ -1169,9 +1188,9 @@
           if (proven && sF < 0) {
             r.pass = true; if (own) r.susClean++;
             if (r.susClean >= r.need && now() >= r.goneAt) { liftGone(src.id, r); emit(src.id, r, 'benign'); return; }
-          } else if (proven) { r.susClean = 0; r.S = Math.max(r.S, T.XV_FUSE_LAMBDA * r.S + (1 - T.XV_FUSE_LAMBDA) * sF); r.goneAt = Math.max(r.goneAt, now() + holdFor(Math.max(mF, slv)).hold); }
+          } else if (proven) { r.kept = true; r.susClean = 0; r.S = Math.max(r.S, T.XV_FUSE_LAMBDA * r.S + (1 - T.XV_FUSE_LAMBDA) * sF); r.goneAt = Math.max(r.goneAt, now() + holdFor(Math.max(mF, slv)).hold); }
           log('xv confirm ' + String(src.id).slice(0, 8) + ' kept: ' + (!proven ? 'not one frame' : sF < 0 ? 'another picture m=' + Math.round(mF * 1e3) / 1e3 : 'own s=' + Math.round(sF * 100) / 100));
-          r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); return;
+          r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); emit(src.id, r, 'kept'); return;
         }
       }
       r.pass = false;

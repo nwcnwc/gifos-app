@@ -5020,7 +5020,7 @@
     // the Stadium's size (xvSdFuzzy). A page's own blur pipe sends my picture at Max while the core holds it (no held picture).
     // No module (a page older than it): this device cannot check.
     const xvCheck = GifOS.xvCheck ? GifOS.xvCheck.make({
-      xvRequired: () => (0, /*()*/__C.xvRequired)(), xvSet: (id, tripped, why, kind) => (0, /*()*/__C.xvSet)(id, tripped, why, kind),
+      xvRequired: () => (0, /*()*/__C.xvRequired)(), xvSet: (id, tripped, why, kind, prove) => (0, /*()*/__C.xvSet)(id, tripped, why, kind, prove),
       xvCantSet: (why, big) => (0, /*()*/__C.xvCantSet)(why, big), clog: (line) => (0, /*()*/__C.clog)(line),
     }, {
       engine: (V) => ((typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
