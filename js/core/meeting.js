@@ -4534,7 +4534,6 @@
           emergency: !!target.emergency, note: String(target.note || '').slice(0, 200),
           blur: blurLevel(myStatus.blur), stg: +myStatus.stg || 0, onAir, air, wait,
           sharing: !!myStatus.scr, seed: myIdentitySeed || '',
-          pwOk: !!roomPw && !pwProvisional, // this page holds the password as the room's (typed at the door, granted, or vouched by it)
         }));
       } catch (e) {}
     };
@@ -4596,7 +4595,7 @@
     // relay's roster. The status beat runs this too, so a member with no relay
     // socket still arms it. amAdmin ⇒ I'm in `admins` ⇒ never counts against me.
     function adminWatch() {
-      if (!av || EMBED) { adminCloseOff(); return; }   // the absence close is an admin room's (a captured room ends with its ticket); an embed waits for the host (its card says so)
+      if (!av || EMBED || leaving) { adminCloseOff(); return; }   // the absence close is an admin room's (a captured room ends with its ticket); an embed waits for the host (its card says so); a room that closed does not count again
       // not in yet (the one join state): the page cannot know whether a host is here, so it neither says "No host present" nor counts
       let jsA = null;
       try { jsA = joinState(); } catch (e) {}
@@ -6429,7 +6428,7 @@
         statusLinkDownAt = Date.now();
         setTimeout(() => { try { updateStatus(); } catch (e) {} }, STATUS_RECONNECT_QUIET_MS);
       }
-      const link = (linkDown && Date.now() - statusLinkDownAt >= STATUS_RECONNECT_QUIET_MS) ? ' · reconnecting to the room…' : '';
+      const link = (linkDown && !leaving && Date.now() - statusLinkDownAt >= STATUS_RECONNECT_QUIET_MS) ? ' · reconnecting to the room…' : '';
       // A SERVICE VIEWER sends no video: the quality rung and the password
       // hint are the host's business, and the room bar counts who is watching.
       const bcWatcher = !!(BROADCAST && !(typeof bcHostStored === 'function' && bcHostStored())
@@ -13245,7 +13244,7 @@
     function pwLeaveForDoor(ep, from) {
       if (DEBUG_ON && window.__pwHoldBoot) { pwLog('sent to the door, stays (test lever: a hostile page)'); return; }
       heldGrant = null; grantHoldUntil = 0; retainedGrant = null;
-      storePw('');
+      if (roomPw) storePw('');   // held none (a hosted room before its host): what I saved is still a candidate for the door the host just locked
       pwBlocked = true;
       mediaJoined = false; (0, /*()*/__M.quietAtDoor)();
       // The same identity comes back (ensureIdentity): one peer id, so the
@@ -14736,7 +14735,7 @@
             net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
             return;
           }
-          if (pwProbe === '' && pwFromStore && roomPw) {
+          if (!av && pwProbe === '' && pwFromStore && roomPw) {
             pwLog('R6 holding a REMEMBERED password → probing the open key');
             pwProbe = 'probing'; pwHeld = roomPw; roomPw = '';
             net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
@@ -16026,15 +16025,6 @@
       // (stored admin key) is exempt: her signed re-assert IS the authority,
       // and dropping her key first would make her re-assert an empty lock.
       pwProvisional = !!(av && roomPw && !admKey);
-      // …EXCEPT RIGHT AFTER AN UPDATE RELOAD OF THIS TAB. A tab that was IN the
-      // room on this password a moment ago (updateReload notes pwOk only when
-      // this page held it as the room's: typed at the door, granted, or
-      // vouched for by the door) is not guessing. An emergency release
-      // reloads the whole room at about the same time, the relay forgets an
-      // admin room's lock when it empties, and a guest who came back first
-      // would drop to the open key and found the room there, where the
-      // returning admin cannot read it (she meets the password prompt).
-      if (pwProvisional && updateResume && updateResume.pwOk) pwProvisional = false;
       // …AND THE OPEN-KEY PROBE IS EXEMPT FOR THE SAME REASON (2026-08-06).
       // An admin returning to her own evicted room finds it re-founded on the
       // OPEN key by whoever arrived first, so nothing she can read is in the
@@ -17933,10 +17923,12 @@
         // An order for generation g retires every password older than g. It acts
         // only when the password I HOLD is older than g; holding g or newer it is
         // a replay. The floor (any member's pulse) never decides it: a pulse at g
-        // racing the order must not keep me on a dead password. With no held
-        // generation known (typed with no signed order behind it, or restored
-        // from the store) the floor stands in, as the room's word.
-        const heldEp = pwHeldEp > 0 ? pwHeldEp : pwEpoch;
+        // racing the order must not keep me on a dead password. A password with
+        // no held generation known (typed with no signed order behind it, or
+        // vouched by the door) takes the floor, as the room's word. Holding no
+        // password (a hosted room before its host) there is nothing to protect:
+        // the host's first order always sends me to the door.
+        const heldEp = pwHeldEp > 0 ? pwHeldEp : roomPw ? pwEpoch : 0;
         if (!pwEpInt(m.ep) || m.ep <= heldEp) return; // this generation (or a newer one) is already mine
         if (roomPw && pwEpoch === 0 && Date.now() < grantHoldUntil) {
           // Typed at the door, no generation yet: the room's first pulse
