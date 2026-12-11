@@ -9936,7 +9936,11 @@
     // With pid: a still of that person, sampled here from a picture this seat already receives (peerStill).
     function camThumb(lv, pid) {
       if (pid != null) return peerStill(pid, lv);
-      const s = camLook.s, v = s && s.v;
+      // A camera seat's look keeps the element it reads (camLook.s.v); an ordinary seat that a watcher asked for a still
+      // (no look runs there) reads my own tile's element the same way, when it plays my live camera. Nothing is bound here.
+      const s = camLook.s || camThumb.s || (camThumb.s = {});
+      let v = s.v || null;
+      if (!v) { const mv = __C.meTile && __C.meTile.video, so = mv && mv.srcObject; if (so && typeof so.getVideoTracks === 'function' && so.getVideoTracks().some((x) => x.readyState === 'live')) v = mv; }
       if (!v || !(v.videoWidth > 0) || v.readyState < 2) return null;
       return stillDraw(s, v, { sx: 0, sy: 0, sw: v.videoWidth, sh: v.videoHeight }, lv);
     }
