@@ -11745,15 +11745,14 @@
           const view = S && S.aclView ? S.aclView(licenseAcl(last)) : { limit: 5, none: true, since: null };
           return licenseShow(view, { t: say, time: clock, socketed: !!socketed, at: last && last.at, now: Date.now() });
         }
-        // THE TICKET IS THE USE: this person's own plan here, as the core says it (model.room.license): idle, in use, or
-        // none. Idle offers the one choice, "Use my plan in this meeting" (act.useMyPlan); the core decides and acts.
+        // THE TICKET IS THE USE: this person's own plan here, as the core says it (model.room.license): idle, in use (and
+        // what the meeting uses it for), or none. Nothing to choose: a plan is used when the meeting needs it.
         function planLines(L) {
-          if (!L || !L.plan) return { lines: [], offer: false };
-          // a once use (this entry's size or Stage right) frees the plan at once: the plan is idle here and the person may still choose it
-          if (L.held && !L.once) return { lines: [say('licInUse', 'Your plan is in use in this meeting.')], offer: false };
-          const out = [say('licIdle', 'Your plan is not in use here. It is used only when a meeting needs it.')];
-          if (L.full && L.more) out.push(say('licGuestFull', 'This meeting is full. Your plan can let in more people.'));
-          return { lines: out, offer: true };
+          if (!L || !L.plan) return [];
+          if (L.held && L.video) return [say('licVideo', 'Your plan is helping this meeting: video gets through firewalls, still end-to-end encrypted.')];
+          // a once use (this entry's size or Stage right) frees the plan at once: the plan is idle here
+          if (L.held && !L.once) return [say('licInUse', 'Your plan is in use in this meeting.')];
+          return [say('licIdle', 'Your plan is not in use here. It is used only when a meeting needs it.')];
         }
         function paint(socketed) {
           const body = document.getElementById('lic-body');
@@ -11761,15 +11760,7 @@
           body.textContent = '';
           for (const line of lines(socketed)) { const p = document.createElement('p'); p.textContent = line; body.appendChild(p); }
           let L = null; try { L = __C.model.room.license(); } catch (e) { L = null; }
-          const mine = planLines(L);
-          for (const line of mine.lines) { const p = document.createElement('p'); p.className = 'lic-mine'; p.textContent = line; body.appendChild(p); }
-          if (mine.offer) {
-            const b = document.createElement('button');
-            b.type = 'button'; b.id = 'lic-use'; b.className = 'seg'; b.style.cssText = 'border:1px solid var(--border,#2a2a3f);border-radius:.4rem;margin:.4rem 0 0';
-            b.textContent = say('licUseHere', 'Use my plan in this meeting');
-            b.addEventListener('click', () => { b.disabled = true; try { __C.act.useMyPlan(); } catch (e) {} });
-            body.appendChild(b);
-          }
+          for (const line of planLines(L)) { const p = document.createElement('p'); p.className = 'lic-mine'; p.textContent = line; body.appendChild(p); }
         }
         function heard(a) {
           if (!a || !Number.isInteger(a.l)) { const m = document.getElementById('lic-modal'); if (m && m.style.display === 'flex') paint(socketedNow()); return; }
