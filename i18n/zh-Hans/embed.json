@@ -81,5 +81,17 @@
   "embed.msgOffAir": "此直播当前不在播出，可能刚刚结束。恢复直播后会在这里自动播放。",
   "embed.replay": "回放 10 秒",
   "embed.replayLive": "回到实时",
-  "embed.replayIn": "{n} 秒后回到实时"
+  "embed.replayIn": "{n} 秒后回到实时",
+  "embed.why.nopw": "已模糊：房间没有密码",
+  "embed.why.guests": "已模糊：主持人模糊了访客",
+  "embed.why.forall": "已对所有人模糊",
+  "embed.why.noadmin": "已模糊：主持人不在",
+  "embed.why.ready": "已模糊：还有人没准备好",
+  "embed.why.tap": "已模糊：点按以取消模糊",
+  "embed.why.stageonly": "已模糊：只有舞台可以取消模糊",
+  "embed.why.repick": "已模糊：请再次选择不模糊",
+  "embed.why.unsafe": "出于安全已模糊",
+  "embed.why.checking": "正在准备显示清晰视频…",
+  "embed.why.cantcheck": "已模糊：此设备无法检查",
+  "embed.why.own": "已模糊：对方的摄像头设为模糊"
 }

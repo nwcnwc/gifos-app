@@ -288,9 +288,73 @@
       syncRows();
       aimFloat();
       try { K.stageNames(C, M); } catch (e) {}
+      paintBlurNotes();
       paintSeat();
       calmSoon();
     }
+
+    // ---- WHY A PICTURE IS BLURRED -----------------------------------------------------------------------------------
+    // Every blurred picture this player shows says why, for as long as it is blurred (Nathan 2026-12-10: a Stage blurred
+    // for a few seconds with no word looked like a broken channel, and viewers clicked away). The reason is the core's own
+    // (tileBlurWhy: the reason /meet writes on that face) in the meeting's words (blurWhyWords, its BLUR_WHY table; this
+    // page's catalog carries the same translations as embed.why.<reason>). /meet's Stage strip names a reason only when
+    // every stager shares it, and each face's own Stage view says the rest; this player's one picture of the Stage is the
+    // strip, so it always names one: the reason they share, else the explicit-content check's (it holds the whole strip),
+    // else the first one given, else 'own' (no room rule holds the picture: a camera its sender set to blur), else
+    // 'checking' (the strip's own first look). A camera-off stager has no picture (its card is drawn crisp): nothing to say.
+    var XV_WHY = ['unsafe', 'cantcheck', 'checking'];
+    function whyOf(pid) {
+      try { return C.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
+    }
+    function stageWhy() {
+      var me = '', ids = [], sof = null, i;
+      try { me = C.model.me.myId(); ids = C.stageIds() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
+      ids = ids.filter(function (x) { var s = (x !== me && sof.get(x)) || null; return !!s && (!s.camOff || !!s.scr || !!s.rb); });
+      if (!ids.length) return '';
+      var rs = ids.map(whyOf);
+      if (rs[0] && rs.every(function (r) { return r === rs[0]; })) return rs[0];
+      for (i = 0; i < XV_WHY.length; i++) if (rs.indexOf(XV_WHY[i]) >= 0) return XV_WHY[i];
+      for (i = 0; i < rs.length; i++) if (rs[i]) return rs[i];
+      for (i = 0; i < ids.length; i++) { try { if ((C.blurLevelFor(ids[i], false, false, 'stage') | 0) > 0) return 'own'; } catch (e) {} }
+      return 'checking';
+    }
+    // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
+    function whyWords(why) {
+      var en = why === 'own' ? 'Blurred: their camera is set to blur' : String(C.blurWhyWords(why, 'tile') || '');
+      var pct = / \d+%$/.exec(en);
+      return tr('why.' + why, pct ? en.slice(0, pct.index) : en) + (pct ? pct[0] : '');
+    }
+    // One note per picture (.blurwhy, as /meet's): written, rewritten as the reason or its share changes, gone when the
+    // picture clears. "Tap to unblur" is the viewer's own button, as on /meet.
+    function blurNote(host, why) {
+      if (!host) return;
+      var el = host.querySelector(':scope > .blurwhy');
+      if (!why) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('span'); el.className = 'blurwhy'; el.setAttribute('role', 'status'); host.appendChild(el); }
+      var w = whyWords(why);
+      if (el.textContent !== w) el.textContent = w;
+      if (el.dataset.why !== why) el.dataset.why = why;
+      if (why === 'tap') {
+        if (el.getAttribute('role') !== 'button') { el.setAttribute('role', 'button'); el.tabIndex = 0; }
+        el.onclick = function (e) { e.stopPropagation(); try { C.tapUnblur(); } catch (x) {} };
+        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.tapUnblur(); } catch (x) {} } };
+      } else if (el.getAttribute('role') === 'button') { el.setAttribute('role', 'status'); el.removeAttribute('tabindex'); el.onclick = null; el.onkeydown = null; }
+    }
+    // The Stage strip and a share filling the player: each picture's note while the picture plays blurred here (its level is
+    // the one face rule's, the level the media plane paints it at). Audio only draws no picture, so no note.
+    function paintBlurNotes() {
+      try {
+        var tile = stagefeedEl.querySelector('[data-row="sgs"]'), v = tile && tile.querySelector('video');
+        var shows = !audioOnly && roomHosted();
+        blurNote(tile, shows && !!(v && v.srcObject) && faceLevel({ pic: 'strip' }) > 0 ? stageWhy() : '');
+        var sv = $('emb-share-video'), sid = sv && !sv.hidden ? (sv.dataset.sid || '') : '';
+        blurNote($('emb-share'), shows && sid && faceLevel(shareFace(sid)) > 0 ? (whyOf(sid) || 'checking') : '');
+      } catch (e) {}
+    }
+    // the core names the moment a reason can change (every repaint pass, a check's first look, its download share)
+    fn('paintStageBlurWhy', paintBlurNotes);
+    // a joined seat's row tiles say their own reason, as /meet's tiles do
+    fn('paintBlurWhy', function (t, why) { blurNote(t && t.tile, why); });
 
     // ---- JOIN THE MEETING (the page owner's data-expand="meeting", the core's EMBED.expand) -------------------------
     // The viewer's own seat steps into the meeting in place (the core's embedJoin): the same seat, links, room key and
