@@ -24720,6 +24720,7 @@
         setStatus(t, 8000);
       },
       // (b) A TURN link of mine carries no video for want of a vouch (or one in the meeting I host): my plan vouches.
+      // Mine: I end it, or I sit on one of its sides (poolUse myShort): the refusal is to my own picture either way.
       turnTick() {
         if (!subsOn() || NO_RIGHT || !LIC.can('turnVideoLinks')) return;
         // REMOTE CONTROL: nothing leaves this surface before a seat is proven (rcSurface's media rule), so no link of it needs a
