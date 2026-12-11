@@ -78,6 +78,7 @@
   "embed.fullPass": "{price} 通行证：4 小时 Unlimited",
   "embed.fullWait": "一有空位，你就会自动进入。",
   "embed.msgEnded": "此直播刚刚结束。",
+  "embed.msgBack": "正在恢复直播…",
   "embed.msgOffAir": "此直播当前不在播出，可能刚刚结束。恢复直播后会在这里自动播放。",
   "embed.replay": "回放 10 秒",
   "embed.replayLive": "回到实时",

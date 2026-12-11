@@ -78,6 +78,7 @@
   "embed.fullPass": "{price}-Pass: 4 Stunden Unlimited",
   "embed.fullWait": "Sobald ein Platz frei wird, kommen Sie automatisch hinein.",
   "embed.msgEnded": "Diese Übertragung ist gerade zu Ende gegangen.",
+  "embed.msgBack": "Die Übertragung wird wiederhergestellt…",
   "embed.msgOffAir": "Diese Übertragung ist gerade nicht live. Vielleicht ist sie eben zu Ende gegangen. Sobald sie wieder läuft, startet sie hier von selbst.",
   "embed.replay": "10 s nochmal",
   "embed.replayLive": "Zurück zu live",

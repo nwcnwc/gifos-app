@@ -240,7 +240,7 @@
       var word = st === 'watching' ? tr('live', 'LIVE') : st === 'pre' ? tr('pre', 'PRERECORDED')
         : why !== 'ok' ? tr('offline', 'OFFLINE')
         : full ? tr('pillFull', 'FULL')
-        : know === 'connecting' ? tr('connecting', 'CONNECTING')
+        : (know === 'connecting' || know === 'back') ? tr('connecting', 'CONNECTING')
         : (know === 'noconn' || know === 'offline') ? tr('noConn', 'NO CONNECTION') : tr('offline', 'OFFLINE');
       if ($('emb-live-txt').textContent !== word) $('emb-live-txt').textContent = word;
       var cw = st === 'off' ? '' : tr('watching', '{n} watching', { n: watchCount() });
@@ -268,6 +268,8 @@
         : know === 'connecting' ? tr('msgConnecting', 'Connecting to the meeting… The video will start in a moment.')
         : know === 'offline' ? tr('msgOffline', 'You appear to be offline. Trying again…')
         : know === 'noconn' ? tr('msgNoConn', 'Couldn’t connect to the broadcast. Trying again…')
+        // the host was here and this player lost it (its own connection, or its view of a host that is still on air): not an end
+        : know === 'back' ? tr('msgBack', 'Getting the broadcast back…')
         // a broadcast that ended while this player watched says so plainly; one that is not on yet (or just ended
         // before this player came in) says it starts by itself
         : !hosted ? (ended ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))

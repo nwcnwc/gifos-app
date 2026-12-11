@@ -13706,24 +13706,46 @@
     // it: seated with the way in done and the host's signed state given its beat (EMBED_SYNC_MS), or the host WAS here. The
     // EMBED_* windows are this page's own connection wording; the host's presence is embedHosted's (the member state).
     //   holdLine: the embed shows a line that speaks for itself while the host is here (a password, a schedule line)
+    // BACK, NOT ENDED (know 'back'): "the host left" is said only by a page that can know it. The host was here and is not in
+    // this page's view now, and either this page's own way to the room is lost (the one join state: its way back, the room
+    // link down, its seat lost, a network that blocks it), so the absence is this page's and says nothing about the room; or
+    // the host's own signed Stage beat still reaches this page, so the host is on air whatever this page's view lists. The
+    // player then says it is getting the broadcast back. A broadcast its host ended (the host's own word), or a host gone
+    // from the view of a seated, connected page with no beat in date, has ended.
+    // A page that reloaded itself while the host was in its view (a tab frozen too long to resume: stashRecoverMedia leaves
+    // the note, good for RECOVER_MEDIA_TTL) is coming back too: its way in reads 'back', not a first 'connecting'.
     const embedT0 = Date.now();
-    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0, embedUnhostedAt = 0;
+    let embedRelayDownAt = 0, embedSettledAt = 0, embedHostedEver = false, embedHostedAt = 0, embedUnhostedAt = 0, embedCameBack = null;
     const embedVerdict = (holdLine) => {
       const now = Date.now(), T = __G.timings, hosted = !!embedHosted();
       let es = { settled: false, relay: true, everUp: true, offline: false };
       try { es = embedState(); } catch (e) {}
+      if (embedCameBack === null) {
+        embedCameBack = false;
+        try { const n = JSON.parse(sessionStorage.getItem('gifos_embed_back') || 'null'); sessionStorage.removeItem('gifos_embed_back'); embedCameBack = !!(n && n.room === updateRoomKey() && now - n.at < T.RECOVER_MEDIA_TTL); } catch (e) {}
+      }
       if (hosted) { embedHostedEver = true; if (!embedHostedAt) embedHostedAt = now; } else embedHostedAt = 0;
       if (hosted) embedUnhostedAt = 0; else if (!embedUnhostedAt) embedUnhostedAt = now;
       if (es.relay) embedRelayDownAt = 0; else if (!embedRelayDownAt) embedRelayDownAt = now;
       if (es.settled && !embedSettledAt) embedSettledAt = now;
-      const know = es.offline ? 'offline'
+      let back = false;
+      if (!hosted && embedHostedEver) {
+        let said = false; try { said = !!bcEndedInRoom(); } catch (e) {}
+        if (!said) {
+          try { const js = joinState(); back = js.state === 'reconnecting' && (js.why === 'way-back' || js.why === 'link-down' || js.why === 'seat-lost' || js.why === 'reach'); } catch (e) {}
+          if (!back) try { const ages = meshNode ? meshNode.stageBeatAges(now) : {}; for (const k of Object.keys(ages)) if (roleBy.has(k.slice(4)) && !meshNode.stageBeatStale(k, now)) { back = true; break; } } catch (e) {}
+        }
+      }
+      const know0 = es.offline ? 'offline'
         : !es.relay ? (now - embedRelayDownAt >= T.EMBED_UNREACHED_MS ? 'noconn' : 'connecting')
         : hosted ? ((pwBlocked || holdLine) ? 'room' : now - embedHostedAt >= T.EMBED_MEDIA_WAIT_MS ? 'room' : 'connecting')
+        : back ? 'back'   // the host was here and this page lost it, or the host still beats: not an end
         : embedHostedEver ? 'room'   // we were connected and the host left
         : es.settled ? (now - embedSettledAt >= T.EMBED_SYNC_MS ? 'room' : 'connecting')
         : now - embedT0 >= T.EMBED_STUCK_MS ? 'noconn' : 'connecting';
+      const know = know0 === 'connecting' && embedCameBack ? 'back' : know0;   // the way in of a page that was watching before it reloaded
       // left: the room has had no host for EMBED_SYNC_MS: a joined embed seat goes back to the card (the view paints it)
-      return { hosted, know, ended: !hosted && embedHostedEver, left: !hosted && now - embedUnhostedAt > T.EMBED_SYNC_MS };
+      return { hosted, know, back, ended: !hosted && embedHostedEver && !back, left: !hosted && !back && now - embedUnhostedAt > T.EMBED_SYNC_MS };
     };
     // Broadcast host auto-step. bcStageWant stays up until we step up or the
     // 30s timer gives up. adoptAdmKey and the S4 identity each call in; the
@@ -22633,6 +22655,7 @@
       // Only a person past the door leaves a note, whichever way out of the page wrote it. The note says
       // "this tab had joined" and whether a screen share was up. It never names the mic or the camera: a
       // reload of any kind comes back camera off and mic muted (Nathan 2026-11-08, privacy first, stagers too).
+      try { if (EMBED && embedHostedEver) sessionStorage.setItem('gifos_embed_back', JSON.stringify({ at: Date.now(), room: updateRoomKey() })); } catch (e) {}   // a player that was watching: its next page is getting the broadcast back (embedVerdict)
       if (pwBlocked || bannedOut || !(mediaJoined || onStageNow())) {
         try { sessionStorage.removeItem(RECOVER_MEDIA_KEY); } catch (e) {}
         return;

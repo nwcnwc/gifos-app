@@ -567,7 +567,7 @@
       if (m.t === 'PHONE') { if (m.dgUp.at >= 0) cls = m.l10E ? 4 : 0; } else if (m.t === 'PONG') { if (m.dgOnly) cls = 6; else if (m.dgRoot.at >= 0 || m.dgPub.at >= 0) cls = 1; } else if (m.t === 'S1SYNC') { if (m.digs.length) cls = m.l10E ? 5 : 2; } else if (m.t === 'U2BEAT') { if (m.dgUp.at >= 0) cls = 3; }   // classes 4-6 are the early frames: their own buckets
       if (cls < 0) return true;
       const snd = m.lk >= 0 ? m.lk : (m.id >= 0 ? m.id : m.from); if (snd < 0) return true;
-      const key = snd * K.L10_STATE_CLASSES + cls;
+      const key = hash.idPair(snd, cls);   // L10.5: one bucket per (sender, class), keyed by the pair itself. As sender * classes + class a seat id (52 bits) lost its low bits and three classes shared one bucket: a neighbour's regular Section-1 table lost its token to that neighbour's own beat and answer on every round, and a live host two hops away read as gone
       const it = this.l10Bkt.get(key);
       if (it === undefined) { const nb = new books.Bucket(false); nb.tok = K.L10_BUCKET_BURST - 1; nb.at = TICK; this.l10Bkt.set(key, nb); return true; }
       const b = it; b.refill(TICK, K.L10_BUCKET_BURST, 1, K.L10_BUCKET_REFILL);
