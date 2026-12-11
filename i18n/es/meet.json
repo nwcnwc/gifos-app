@@ -1404,6 +1404,7 @@
   "meet.setScopeDevice": "Solo este dispositivo",
   "meet.setScopeNote": "Te sigue: se guarda en Me & My Contacts, igual en cada dispositivo que lo tenga. Solo este dispositivo: se queda en este teléfono u ordenador.",
   "meet.blurWhyUnsafe": "Difuminado por seguridad",
+  "meet.blurWhyOwn": "Difuminado: su cámara está en desenfoque",
   "meet.blurSaysUnsafe": "Difuminado por seguridad",
   "meet.xvPreparing": "Preparando el video nítido…",
   "meet.blurWhyCantCheck": "Difuminado: no se puede revisar",

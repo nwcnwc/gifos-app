@@ -803,6 +803,17 @@ body.names-off #stagefeed .stgnames { display: none; }
   .tile.thin > .blurwhy { font-size: 10px; padding: 2px 4px; max-width: calc(100% - 6px); }
   body.desk-ptr .tile > .blurwhy, body.desk-ptr .rowtile > .blurwhy { font-size: 14px; }
   body.dock-calm .tile > .blurwhy, body.dock-calm .rowtile > .blurwhy, body.chrome-away .tile > .blurwhy, body.chrome-away .rowtile > .blurwhy, .tile.away > .blurwhy, .tile.camback > .blurwhy, .tile.menu > .blurwhy { display: none; }
+  /* 'own', the sender's own Min or Max pick (BLURWHY2): Max is the default, so it is not written on every face at once. It
+     shows on the one face the viewer focuses: pointed at with a real pointer while the controls are up, or given focus (a
+     tap or the keyboard; a grid tile's tap menu on a tile roomy enough to leave the middle free) until focus moves on. A
+     phone's controls rest while it is tapped, so a tap is its own reveal there; a desktop at rest (dock-calm) shows none. */
+  .tile > .blurwhy[data-why="own"], .rowtile > .blurwhy[data-why="own"] { display: none; }
+  body:not(.dock-calm) .tile:not(.away):not(.camback):not(.thin):focus-within > .blurwhy[data-why="own"],
+  body:not(.dock-calm) .tile.menu:not(.away):not(.camback):not(.thin):not(.slim) > .blurwhy[data-why="own"] { display: block; }
+  @media (hover: hover) {
+    body:not(.dock-calm):not(.chrome-away) .tile:not(.away):not(.camback):not(.thin):hover > .blurwhy[data-why="own"],
+    body:not(.dock-calm):not(.chrome-away) .rowtile:not(.thin):hover > .blurwhy[data-why="own"] { display: block; }
+  }
   /* The free-link pause sentence is centered on the same host (every tile
      size, a Stage view, the stadium strip). No picture is flowing, so the
      blur reason stays off for as long as that sentence is up. */

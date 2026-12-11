@@ -2975,6 +2975,7 @@
         el = document.createElement('div');
         el.className = 'tile';
         el.dataset.stageview = id;
+        el.tabIndex = -1;   // a tap focuses it, as a grid tile's: a note shown only on the face the viewer focuses ('own') shows there (BLURWHY2)
         const vid = document.createElement('video');
         vid.muted = true; vid.autoplay = true; vid.playsInline = true;
         vid.setAttribute('playsinline', '');

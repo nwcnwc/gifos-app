@@ -4244,6 +4244,8 @@
       // that shows it (tiles, the Stage, the Stage strip, self-view). It never names a filter, a check or what is held back.
       checking: { tile: ['xvPreparing', 'Preparing to show clear video\u2026'], says: ['xvPreparing', 'Preparing to show clear video\u2026'] },
       cantcheck: { tile: ['blurWhyCantCheck', 'Blurred: this device can\u2019t check'], says: ['blurSaysCantCheck', 'This device can\u2019t check pictures, so video stays blurred. Use a newer browser to see clear video.'] },
+      // THE SENDER'S OWN PICK (tileBlurWhy only, never blurHold): a camera its sender set to Min or Max blur.
+      own: { tile: ['blurWhyOwn', 'Blurred: their camera is set to blur'], says: ['blurWhyOwn', 'Blurred: their camera is set to blur'] },
     };
     function blurWhyWords(reason, part) {
       const e = BLUR_WHY[reason];
@@ -4258,8 +4260,11 @@
       } catch (e) { return null; }
     }
     let xvPctShown = null;
-    // The note on a tile: only a face that WOULD be clear (its sender picked
-    // No blur with the camera on, or shares or rebroadcasts) and that the room still blurs. A seat with no picture (the
+    // The note on a tile: every picture that is blurred says why (BLURWHY2, Nathan 2026-12-10: "when something is blurred for a
+    // reason, show the reason"). A face its sender set to Min or Max blur says 'own' (someone else's face: my own tile is my own
+    // pick, which my own blur control shows; /meet shows 'own' only on the face the viewer points at or taps, since Max is the
+    // default). A face that WOULD be clear (its sender picked
+    // No blur with the camera on, or shares or rebroadcasts) and that the room still blurs names the room's reason. A seat with no picture (the
     // camera off, no share, no rebroadcast: seatDark) has nothing to explain. Bots follow the same rule (BOTUNBLUR
     // 2026-11-27: an agent's rebroadcast on a Clear Stage offers Tap to unblur like anyone's). The reason is blurHold's,
     // the one decision blurLevelFor also reads: a reason added there (a content block, say) reaches the level and the
@@ -4270,16 +4275,17 @@
       // that tile is the camera of a Row sharer).
       const tileShows = !!st.rb || (!!st.scr && (where === 'stage' || !shareOnlyStage(id)));
       if (st.camOff && !tileShows) return '';
+      const own = (!tileShows && !consents(st)) ? (id === 'me' || id === myId ? '' : 'own') : null;   // the sender's own pick holds it
       const xh = (xvTrip.size || xvCant || xvNeedNow) ? xvHeld(id, where) : '';
       if (xh) {
         // A real trip explains itself whatever the sender picked. A first look still pending (models loading, new picture) is
         // a calm "Preparing to show clear video" only on a tile that would go clear, and so is "this device can't check"; any
         // other hold keeps its own reason.
         if (xh === 'unsafe') return 'unsafe';
-        if (!tileShows && !consents(st)) return '';
+        if (own !== null) return own;
         return blurHold(id, where, true, tileShows) || xh;
       }
-      if (!tileShows && !consents(st)) return '';
+      if (own !== null) return own;
       return blurHold(id, where, false, tileShows);
     }
     // clearTap: THIS viewer chose to unblur in a no-password room with a clear right (memory only: a reload, another

@@ -320,7 +320,7 @@
     }
     // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
     function whyWords(why) {
-      var en = why === 'own' ? 'Blurred: their camera is set to blur' : String(C.blurWhyWords(why, 'tile') || '');
+      var en = String(C.blurWhyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
       var pct = / \d+%$/.exec(en);
       return tr('why.' + why, pct ? en.slice(0, pct.index) : en) + (pct ? pct[0] : '');
     }

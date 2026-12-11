@@ -1405,6 +1405,7 @@
  "meet.setScopeDevice": "仅此设备",
  "meet.setScopeNote": "跟随你：保存在“Me & My Contacts”中，在每台持有它的设备上都一样。仅此设备：只留在这台手机或电脑上。",
  "meet.blurWhyUnsafe": "出于安全已模糊",
+ "meet.blurWhyOwn": "已模糊：对方的摄像头设为模糊",
  "meet.blurSaysUnsafe": "出于安全已模糊",
  "meet.xvPreparing": "正在准备显示清晰视频…",
  "meet.blurWhyCantCheck": "已模糊：此设备无法检查",
