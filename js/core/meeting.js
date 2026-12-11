@@ -4321,7 +4321,10 @@
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
     // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
     // 'repick'): clearNoPwTick.
-    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
+    // stageWas: whether I was on the Stage at the last clearNoPwTick (null before the first: being there at join is no step).
+    // stepPick: I stepped onto an empty Stage with no clear right on and my own No blur picked, and have stayed there since:
+    // the right that step brings (a host's plan is used only while someone is on the Stage) takes that pick (clearNoPwTick).
+    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1, stageWas = null, stepPick = false; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
     // with the camera on: soft in a soft room, clear in a clear one. The same
@@ -29205,8 +29208,18 @@
       // THE AGENT CAMERA'S STANDING PICK: an agent that opened its camera with No blur picks it again once the right that came on
       // after its pick reaches it (a tick after the edge, so the pick is later than clearSince).
       if (agentCamPick === 0 && !myStatus.camOff && m && m === clearMode && blurHold('me', 'stage', true) === 'repick') { try { setPersonalBlur(0, true); } catch (e) {} }
+      // MY OWN STEP'S PICK (STAGEUSE, Nathan 2026-12-11): a host's plan gives the Stage its clear right only while someone is
+      // on it, so a right that comes on because I stepped onto an empty Stage keeps the No blur I picked before the step: it is
+      // taken again at that edge, like the agent camera's. Any other right (one already on, one a later step or a renewal
+      // brings, the whole room's) still needs a pick after it ('repick'). Blur picked, or camera off: nothing is taken.
+      const onNow = meOnStage();
+      if (!onNow) stepPick = false;
+      else if (stageWas === false) stepPick = !clearMode && myNoBlurAt > 0 && myStatus.blur === 0 && !stageIds().some((id) => id !== myId && personOnStage(id));
+      stageWas = onNow;
       if (m === clearMode) return;
-      clearMode = m; clearTap = false; clearSince = Date.now();
+      const keep = m === 'stage' && stepPick && myNoBlurAt > 0 && myStatus.blur === 0 && !myStatus.camOff;
+      clearMode = m; clearTap = false; clearSince = Date.now(); stepPick = false;
+      if (keep) { clearSince--; try { setPersonalBlur(0, true); } catch (e) {} }   // the edge is dated a millisecond before the pick it takes, so the pick is later than the right
       try { reactRoomState(); } catch (e) {}
     }
     ((t) => { if (t && typeof t.unref === 'function') t.unref(); return t; })(setInterval(clearNoPwTick, __G.timings.CLEAR_RIGHT_TICK_MS));   // the right's edges (on, off, expiry) repaint at once
