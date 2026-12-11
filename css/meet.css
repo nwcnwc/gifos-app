@@ -809,7 +809,7 @@ body.names-off #stagefeed .stgnames { display: none; }
      phone's controls rest while it is tapped, so a tap is its own reveal there; a desktop at rest (dock-calm) shows none. */
   .tile > .blurwhy[data-why="own"], .rowtile > .blurwhy[data-why="own"] { display: none; }
   body:not(.dock-calm) .tile:not(.away):not(.camback):not(.thin):focus-within > .blurwhy[data-why="own"],
-  body:not(.dock-calm) .tile.menu:not(.away):not(.camback):not(.thin):not(.slim) > .blurwhy[data-why="own"] { display: block; }
+  body:not(.dock-calm) .tile.menu:not(.away):not(.camback):not(.thin):not(.slim) > .blurwhy[data-why="own"] { display: block; opacity: 1 !important; }   /* over the resting fade (view-calm): the tap asked for it */
   @media (hover: hover) {
     body:not(.dock-calm):not(.chrome-away) .tile:not(.away):not(.camback):not(.thin):hover > .blurwhy[data-why="own"],
     body:not(.dock-calm):not(.chrome-away) .rowtile:not(.thin):hover > .blurwhy[data-why="own"] { display: block; }
