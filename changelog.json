@@ -2,6 +2,19 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.122",
+      "date": "2026-12-11",
+      "headline": "A meeting says when a Monitor is watching, and Remote Control pauses when your computer locks",
+      "features": [],
+      "fixes": [
+        "Monitor: people with their camera on show as still tiles, and the meeting shows \"This room is monitored. Watching:\" with who is watching.",
+        "Monitor: a watched room stays on its page after a reload.",
+        "Remote Control: when your computer locks after being idle, the phone shows \"Locked\" instead of the screen; sound keeps playing, and unlocking from the phone brings the picture back.",
+        "A host's plan makes the Stage clear only while someone is on the Stage, and stepping onto the Stage yourself keeps the No blur you picked before.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.121",
       "date": "2026-12-11",
       "headline": "Every blurred picture says why, and a quick way back into a meeting",

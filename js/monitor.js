@@ -35,7 +35,13 @@
  * The wall locks after idle time (setting "Lock after", default CARE_WALL_LOCK_MIN; Never allowed) with the same lock and unlock as
  * a staff device (js/gifos-care.js, js/core/view/care.js). Alerts keep showing above the lock, by room label only, with the ring.
  *
- * GifOS.monitorRules: the pure rules (unit-tested): alertsFor(prev, cur, now, T) and the tile key.
+ * EVERY CAMERA THAT IS ON IS A TILE (MONTILES, Nathan 12-11), not only a seat in camera mode: an ordinary person in the
+ * meeting with the camera on shows as a tile with a still (their page answers the watcher's still ask), at the level this
+ * seat must show them. An ordinary tile only shows video: no alarm, no offline alert, no Talk or Record; it goes when
+ * the camera goes off or the person leaves. The meeting tells everyone a Monitor is watching (js/core/view/care.js).
+ * Every blurred tile says why, in the meeting's own words (gifosWatch.state() people[].why: tileBlurWhy, blurWhyWords).
+ *
+ * GifOS.monitorRules: the pure rules (unit-tested): alertsFor(prev, cur, now, T), the tile key and onWall.
  */
 (function (root) {
   'use strict';
@@ -53,6 +59,7 @@
     for (const [k, c] of cur) {
       const p = prev.get(k);
       if (!p) continue;   // first sight: nothing changed yet
+      if (c.person) continue;   // an ordinary person's tile only shows video: no alert of any kind
       if (p.here && !c.here) { say(k, 'offline', 'warn'); continue; }
       if (!p.here && c.here) say(k, 'back', 'info');
       if (!c.here) continue;
@@ -83,9 +90,17 @@
     if (d.seated === false) return (d.why === 'trouble' || d.why === 'nojoin') ? { state: 'cant', words: 'Cannot open this room. ' + (d.words || '') } : { state: 'joining', words: d.words || 'Joining\u2026' };
     const n = (st.people || []).filter((p) => p && p.here !== false).length;
     if (!n) return { state: 'empty', words: 'Nobody else is here yet. Its cameras show here when they join.' };
-    return { state: 'nocam', words: (n === 1 ? '1 person here' : n + ' people here') + ', no camera yet. A device shows here once it joins as a camera.' };
+    return { state: 'nocam', words: (n === 1 ? '1 person here' : n + ' people here') + ', no camera on. A camera shows here once it is on.' };
   }
-  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords };
+  // WHICH PEOPLE ARE TILES: a camera seat (camera mode) always, and stays once it was one (offline, camera off: its
+  // alarms need the tile); an ordinary person while here with the camera on, and a camera-off or gone one is no tile.
+  // p: a person of gifosWatch.state(); was: the tile it had (or null). -> 'cam' | 'person' | null
+  function onWall(p, was) {
+    if (!p) return null;
+    if (p.cam || (was && !was.person)) return 'cam';
+    return p.here !== false && p.camera ? 'person' : null;
+  }
+  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords, onWall };
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
@@ -162,14 +177,14 @@
       if (!s) continue;
       for (const p of s.people) {
         const k = tileKey(f.k, p.name);
-        if (!p.cam && !last.has(k)) continue;   // a tile is a camera (a seat in camera mode); one whose picture went off stays
-        const was = last.get(k);
-        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: p.alarm || null, dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, opened: p.opened, parked: !p.opened });
+        const was = last.get(k), kind = onWall(p, was);
+        if (!kind) continue;   // a camera seat stays once it was one (its picture went off, it went offline); a person is a tile while the camera is on
+        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
       }
       f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere; f.locked = !!s.locked;
     }
-    // a camera that was here and is gone stays on the wall, offline
-    for (const [k, p] of last) if (!cur.has(k)) cur.set(k, Object.assign({}, p, { here: false, thumbAt: p.thumbAt }));
+    // a camera that was here and is gone stays on the wall, offline (a person's tile just goes)
+    for (const [k, p] of last) if (!cur.has(k) && !p.person) cur.set(k, Object.assign({}, p, { here: false, thumbAt: p.thumbAt }));
     for (const [k, t] of cur) t.offAlarm = offl.has(k) && offl.get(k).s === 'up';
     return cur;
   }
@@ -248,7 +263,7 @@
     el = doc.createElement('article');
     el.className = 'tile'; el.dataset.key = t.k;
     el.innerHTML = '<div class="pic"><canvas width="160" height="120"></canvas><span class="dot"></span><span class="badge rec" hidden>REC</span><span class="badge alarm" hidden></span></div>' +
-      '<div class="meta"><b class="nm"></b><span class="rm quiet"></span><span class="st quiet"></span></div>' +
+      '<div class="meta"><b class="nm"></b><span class="rm quiet"></span><span class="st quiet"></span><span class="why quiet" data-mon="why" hidden></span></div>' +
       '<div class="acts"><button type="button" data-act="open">Open</button><button type="button" data-act="talk">Talk</button><button type="button" data-act="rec">Record</button><button type="button" data-act="ack" hidden>Acknowledge</button></div>';
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(b.dataset.act, el.dataset.key); });
     doc.getElementById('wall').appendChild(el);
@@ -291,12 +306,20 @@
       ab.dataset.state = al ? al.s : t.offAlarm ? 'offline' : acked ? 'ack' : '';
       el.querySelector('[data-act="ack"]').hidden = !al && !(off && off.s === 'up');
       el.style.order = String(rank(t));
-      el.querySelector('[data-act="rec"]').hidden = !mayRecord(t);
+      const kind = t.person ? 'person' : 'camera';
+      if (el.dataset.kind !== kind) el.dataset.kind = kind;
+      // every blurred picture says why, in the meeting's own words (written only when it changes: the wall repaints every look)
+      const why = el.querySelector('[data-mon="why"]'), bw = (t.here && (t.blur | 0) > 0 ? t.why : '') || '';
+      if (why.hidden !== !bw) why.hidden = !bw;
+      if (why.textContent !== bw) why.textContent = bw;
+      el.querySelector('[data-act="talk"]').hidden = !!t.person;   // an ordinary tile only shows video
+      el.querySelector('[data-act="rec"]').hidden = !!t.person || !mayRecord(t);
       el.querySelector('[data-act="talk"]').classList.toggle('on', !!t.f.mic);
       el.querySelector('[data-act="talk"]').textContent = t.f.mic ? 'Stop talking' : 'Talk';
       el.querySelector('[data-act="rec"]').textContent = t.f.rec ? 'Stop recording' : 'Record';
       if (t.here) drawThumb(el.querySelector('canvas'), t);
     }
+    for (const [k, el] of tiles) if (!cur.has(k)) { el.remove(); tiles.delete(k); }   // a person's tile goes with their camera
     const n = cur.size, off = Array.from(cur.values()).filter((t) => !t.here).length;
     const ask = Array.from(frames.values()).filter((f) => f.locked).length;
     const askWords = ask ? (ask === 1 ? '1 room needs its password' : ask + ' rooms need their password') : '';
@@ -477,7 +500,7 @@
     t.f.el.classList.remove('full'); doc.body.classList.remove('full-on');
     doc.getElementById('full-bar').hidden = true;
   }
-  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })) };
+  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, person: !!t.person, blur: t.blur, why: t.why || '', rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })) };
 
   function tick() {
     for (const r of rooms()) frameFor(r);

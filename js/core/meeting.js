@@ -531,7 +531,7 @@
       cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
       media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
-      care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk })),
+      care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk, watched: () => (typeof camWatch === 'object' && camWatch ? camWatch.watched() : []) })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
@@ -4321,7 +4321,10 @@
     // agentCamPick: the blur an agent picked when it opened its camera (video.out.open blur: 0 No blur, 1, 2), standing for that
     // camera while it is open (-1: no agent camera). It is picked again when a clear right comes on after it (blurHold
     // 'repick'): clearNoPwTick.
-    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1; // clearForTest: a test stands in for a consented password room
+    // stageWas: whether I was on the Stage at the last clearNoPwTick (null before the first: being there at join is no step).
+    // stepPick: I stepped onto an empty Stage with no clear right on and my own No blur picked, and have stayed there since:
+    // the right that step brings (a host's plan is used only while someone is on the Stage) takes that pick (clearNoPwTick).
+    let clearForTest = false, clearTap = false, clearMode = '', clearSince = 0, myNoBlurAt = 0, corePayKeyP = null, roomAcl = null, aclSaid = null, agentCamPick = -1, stageWas = null, stepPick = false; // clearForTest: a test stands in for a consented password room
     // asIfCamOn: the level a camera-off seat's PLACEHOLDER (initial or picture)
     // takes. It stands in for the face, so it is as soft as the face would be
     // with the camera on: soft in a soft room, clear in a clear one. The same
@@ -16112,8 +16115,11 @@
       // same kind of seat; the link handed out (shareLink) never carries them.
       // The app surface's meeting (#app=<fileId>&room=, run.html) keeps its app key and its own page, so a reload comes
       // back to the app with the Stage over it (the meeting page's /meet form would open the Rows instead).
+      // A WATCHING SEAT (#watch=1, GifOS Monitor's frame) keeps its own page too: on gifos.app the /meet form made every
+      // reload of the frame (an update, a resume) the full meeting page, with no watch contract for the wall (MONTILES).
       const appEntry = STAGE_CAM_ONLY ? (params.get('app') || '') : '';
-      const canonical = EMBED ? location.pathname + location.search + location.hash : ((pretty && !appEntry) ? prettyPath + prettyQs
+      const watchSeat = params.get('watch') === '1';
+      const canonical = EMBED ? location.pathname + location.search + location.hash : ((pretty && !appEntry && !watchSeat) ? prettyPath + prettyQs
         : MEET_PATH + '#' + roomHashOf(custom) + (appEntry ? '&app=' + encodeURIComponent(appEntry) : '')) + (params.get('camera') === '1' ? '&camera=1' : '') + (params.get('watch') === '1' ? '&watch=1' : '');
       // A srcdoc session cannot always retarget its address. The mesh does
       // not depend on that; a thrown replaceState must not skip the knock.
@@ -24664,8 +24670,8 @@
       //   (a) this page's own knock refused at a full door (LIC.needEntry);
       //   (b) a TURN link in the meeting refused video (LIC.turnTick);
       //   (c) a hosted meeting whose members reached the relay's limit, so nobody is refused first (LIC.roomTick); and, the
-      //       host's own: the relay told me it turned someone away, the Stage lacks the clear right my plan grants, or my
-      //       own switch needs my plan;
+      //       host's own: the relay told me it turned someone away, someone is on the Stage and it lacks the clear right
+      //       my plan grants, or my own switch needs my plan;
       //   (d) a credential used whenever its device is in a meeting (a care pass), and taking charge of an open room (capTry).
       // Every plan present answers; the room's one order (js/meet-turn.js vouchPayers) uses them in turn, and a plan it does
       // not reach is not consumed, so its ticket lapses (LIC.consumed). A plan live in another meeting is asked about only
@@ -24775,15 +24781,15 @@
       // (c) A hosted meeting's size applies as soon as its members reach the relay's limit (the relay's own word,
       // joined.acl / {t:'acl'}), before anyone is refused, from every plan present that lets in more (the host is asked
       // when theirs is live elsewhere; a guest's stays there). The host's own: the relay's turned-away word is the backstop,
-      // and the Stage gets the clear right the host's plan grants when the room has no password and the relay's ACL lacks
-      // it (a relay restart forgot it).
+      // and the Stage gets the clear right the host's plan grants when someone is on it, the room has no password and the
+      // relay's ACL lacks it (a relay restart forgot it). Nobody on the Stage: no need, so hosting alone presents nothing (USE.1).
       roomTick(turned) {
         if (!subsOn() || NO_RIGHT || !av || !licAble || !licAble.signed) return;
         const l = aclSaid && Number.isInteger(aclSaid.l) && aclSaid.l > 0 ? aclSaid.l : 0;
         const more = licAble.roomLimit === null || (Number.isInteger(licAble.roomLimit) && licAble.roomLimit > l);
         let n = 0; try { n = headCount(); } catch (e) {}
         if (l && more && (n >= l || turned)) LIC.use('size:' + l, { once: true, ask: LIC.mayAsk() && amAdmin }).then((tk) => { if (tk) LIC.say('useSize', 'This meeting reached {n} people. Your plan now lets in more.', { n: l }); });
-        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom'))) LIC.use('stage:' + licJoinedN, { once: true });
+        if (amAdmin && aclSaid && !roomPw && LIC.can('clearStageInAdminRoom') && !(__G.sub && __G.sub.aclHas(roomAcl, 'clearStageInAdminRoom')) && stageSeats().length > 0) LIC.use('stage:' + licJoinedN, { once: true });
       },
       // (a) My own knock was refused at a full door. A right here that the door lets in (admitAtFullDoor, or a people line
       // above the room's) is used for this entry (once) and the page knocks again with it. force: the person tapped
@@ -29202,8 +29208,18 @@
       // THE AGENT CAMERA'S STANDING PICK: an agent that opened its camera with No blur picks it again once the right that came on
       // after its pick reaches it (a tick after the edge, so the pick is later than clearSince).
       if (agentCamPick === 0 && !myStatus.camOff && m && m === clearMode && blurHold('me', 'stage', true) === 'repick') { try { setPersonalBlur(0, true); } catch (e) {} }
+      // MY OWN STEP'S PICK (STAGEUSE, Nathan 2026-12-11): a host's plan gives the Stage its clear right only while someone is
+      // on it, so a right that comes on because I stepped onto an empty Stage keeps the No blur I picked before the step: it is
+      // taken again at that edge, like the agent camera's. Any other right (one already on, one a later step or a renewal
+      // brings, the whole room's) still needs a pick after it ('repick'). Blur picked, or camera off: nothing is taken.
+      const onNow = meOnStage();
+      if (!onNow) stepPick = false;
+      else if (stageWas === false) stepPick = !clearMode && myNoBlurAt > 0 && myStatus.blur === 0 && !stageIds().some((id) => id !== myId && personOnStage(id));
+      stageWas = onNow;
       if (m === clearMode) return;
-      clearMode = m; clearTap = false; clearSince = Date.now();
+      const keep = m === 'stage' && stepPick && myNoBlurAt > 0 && myStatus.blur === 0 && !myStatus.camOff;
+      clearMode = m; clearTap = false; clearSince = Date.now(); stepPick = false;
+      if (keep) { clearSince--; try { setPersonalBlur(0, true); } catch (e) {} }   // the edge is dated a millisecond before the pick it takes, so the pick is later than the right
       try { reactRoomState(); } catch (e) {}
     }
     ((t) => { if (t && typeof t.unref === 'function') t.unref(); return t; })(setInterval(clearNoPwTick, __G.timings.CLEAR_RIGHT_TICK_MS));   // the right's edges (on, off, expiry) repaint at once
@@ -29852,8 +29868,32 @@
           // status line (the words this seat's meeting screen shows: "Connecting…", a refusal, "Just you").
           door: () => { const s = meshSeat(); return { seated: !!(s && s.hasCoord), words: ((statusLine.count || '') + (statusLine.rest ? ' ' + statusLine.rest : '')).trim(), why: statusLine.why || '' }; },
           blurOf: (pid) => blurLevelFor(pid),
+          // why that picture is blurred, in the words the meeting's own tile says (the wall shows them on every blurred tile)
+          blurWhy: (pid) => { try { const r = tileBlurWhy(pid, statusOf.get(pid) || null); return r ? blurWhyWords(r, 'tile') : ''; } catch (e) { return ''; } },
           log: (s) => { if (clog) clog(s); },
         };
+      }
+      // AN ORDINARY SEAT ON A MONITOR WALL (MONTILES, Nathan 12-11: every camera that is on is a tile, not only camera seats).
+      // A watcher parks my camera and asks for a still every few seconds (its park frame's th); a seat that is no camera and
+      // no watcher answers with a still of what its video wears, and does nothing else (no look, no alarm). Made at the
+      // first such ask; a camera or watching part, once made, takes over (the ask rides the peer record both read).
+      let stillsPart = null;
+      function stills() {
+        if (part || stillsPart) return part || stillsPart;
+        if (EMBED || rcSurfaceOn || !(__G.camWatch && __G.timings)) return null;
+        stillsPart = __G.camWatch.make(Object.assign({}, host(), { camera: false, watch: false, stills: true }));
+        stillsPart.start();
+        return stillsPart;
+      }
+      // THE MEETING SAYS A MONITOR IS WATCHING: a watching seat says so in its status (mon: 1); every other seat shows one
+      // line naming the watchers (model.care.watched, js/core/view/care.js). Nothing runs while no watcher is here: a
+      // watcher's status starts a slow look (CAM_THUMB_MS) that notices it leave, and stops once none is left.
+      let watchedNames = [], watchedT = null;
+      function watchedCheck() {
+        const now = watch ? [] : roomPeople().filter((r) => !r.me && ((statusOf.get(r.id) || {}).mon === 1)).map((r) => displayName(r.id) || r.name || 'Monitor');
+        if (now.join('\n') !== watchedNames.join('\n')) { watchedNames = now; changed('care'); }
+        if (now.length && !watchedT) watchedT = setInterval(watchedCheck, __G.timings.CAM_THUMB_MS);
+        else if (!now.length && watchedT) { clearInterval(watchedT); watchedT = null; }
       }
       // THE DOORBELL'S IN-ROOM ENROLMENT on every seat: a camera or a watching seat asks the seats that may give it a handle;
       // any seat whose Doorbell is on answers (nothing is sent by a seat whose Doorbell is off). A plain seat keeps it at the
@@ -29871,23 +29911,28 @@
       }
       function start() {
         startBell();
+        if (watch && myStatus.mon !== 1) { myStatus.mon = 1; try { broadcastStatus(); } catch (e) {} }   // the meeting shows that a Monitor is watching
         if (part || !(isCamera() || watch)) return part;
         if (bellT) { clearInterval(bellT); bellT = null; }   // the camera watch's own tick keeps the enrolment from now on
         if (!(__G.camWatch && __G.timings)) {
           if (!wait) wait = setTimeout(() => { wait = null; start(); }, __G.timings.AGENT_TICK_MS);   // a deferred module still arriving: look again (as the agent does)
           return null;
         }
+        if (stillsPart) { stillsPart.stop(); stillsPart = null; }   // the camera part answers stills from now on
         part = __G.camWatch.make(host());
         window.gifosWatch = part.api;
         part.start();
         return part;
       }
       return {
-        get camera() { return isCamera(); }, watch, start,
-        peerStatus: (from, cur, st) => { if (part) part.peerStatus(from, cur, st); },
+        get camera() { return isCamera(); }, watch, start, watched: () => watchedNames.slice(),
+        peerStatus: (from, cur, st) => {
+          if (part) part.peerStatus(from, cur, st);
+          if (st && (st.mon === 1) !== !!(cur && cur.mon === 1)) watchedCheck();   // a watcher came (or stopped saying so)
+        },
         parks: (pid, recording) => !!part && part.parks(pid, { recording, cell: meshCoord(), beyondRow: roomBeyondRow() }),
         thumbEvery: () => (part ? part.thumbEvery() : 0),
-        onParkAsk: (p, m) => { if (part) part.onParkAsk(p, m); },
+        onParkAsk: (p, m) => { const t = part || (m && m.park && m.th ? stills() : stillsPart); if (t) t.onParkAsk(p, m); },
         onFrame: (p, m) => { if (part) part.onFrame(p, m); },
         onBell: (p, m) => { if (!bell) startBell(); if (bell && p) { try { bell.onFrame(p.id, m); } catch (e) {} } },
       };
