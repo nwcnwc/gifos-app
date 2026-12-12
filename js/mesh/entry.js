@@ -609,6 +609,7 @@
       const nbrs = []; const ol = ownedLinks(c); const n = ol.length; for (let i = 0; i < n; i++) { const x = this.occGet(ckey(ol[i])); if (x >= 0 && x !== m.id) nbrs.push({ k: ckey(ol[i]), v: x }); }
       { const dk = ckey(down(c)); let has = false; for (const kv of nbrs) if (kv.k === dk) has = true; const h = this.childOf.get(m.ck); if (!has && h !== undefined && h >= 0 && h !== m.id) nbrs.push({ k: dk, v: h }); }   // L3.10.6
       const r = newMsg('RECLAIMED'); r.nc = m.id; r.coord = co(c); r.owner = id; r.nbrs = nbrs; r.pp = id; r.ppAt = TICK; r.gkey = this.genKey;   // L3.11.5: the hand-back carries the genesis key (C++: mesh_seat.inc rcHandBack)
+      if (!held) r.hold = 1;   // L3.10.4.1: the cell stands free in my view: the word the returner counts
       { const rm = this.relMark.get(m.id); if (held && rm !== undefined && TICK - rm <= K.LEASE_T - 4 * K.RC_WAIT - 10) r.tag = 2; }   // L3.11
       if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r);   // L3.11.1
       this.trace('RECLAIMED', id, c, 'id=%d %s%s', m.id, held ? 'leased' : 'remembered', r.tag === 2 ? ' reload' : '');
@@ -628,7 +629,7 @@
     // The returner at the door: the HOME roster names my old cell's rook neighbours; each hears my proof over the mesh.
     tryReclaim(ro, greeter = -1) {
       const id = this.id; const lv = this.w.lv;
-      const oc = unckey(this.oldCell - 1); const ol = ownedLinks(oc); const n = ol.length; let sent = 0;
+      const oc = unckey(this.oldCell - 1); const ol = ownedLinks(oc); const n = ol.length; let sent = 0; this.rcGot.clear();   /* L3.10.4.1: a new round */
       for (const e of ro) {
         if (e.v < 0 || e.v === id) continue; let nb = false; for (let i = 0; i < n; i++) if (ckey(ol[i]) === e.k) { nb = true; break; } if (!nb && !(this.rcRound2 && e.k === this.oldCell - 1)) continue;   // L3.10.6
         const m = newMsg('RECLAIM'); m.ck = this.oldCell - 1; m.id = id; m.tok = fabricToken(lv, id); this.emit(e.v, m); sent++;
