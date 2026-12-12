@@ -601,9 +601,10 @@
       if (!this.hasCoord || this.state !== 3 || m.id < 0 || m.id === id || !cellOk(m.ck) || !this.ownedLinkCell(m.ck)) return;
       const c = unckey(m.ck); const p = this.pinned.get(m.id); const ok = p !== undefined && p === m.tok;
       const cur = this.occGet(m.ck); const held = cur === m.id; const mm = this.memo.get(m.ck);
-      const remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let vouched = false; if (remembered) { const sv = this.sitting.get(m.ck); vouched = sv !== undefined && sv.joiner >= 0 && sv.joiner !== m.id; if (vouched) remembered = false; }   // L3.10.10.2: a cell I vouched to a seeker is not handed back: my vouch is my word that it is taken
       if (m.knock) { const rk = this.relMark.get(m.id); if (!ok || !held || rk === undefined || TICK - rk > K.LEASE_T - 4 * K.RC_WAIT - 10) return; }   // L3.11.5: a knock's proof is answered only by the reload hand-back (tag 2)
-      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : (cur >= 0 ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && cur >= 0) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
+      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : ((cur >= 0 || vouched) ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && (cur >= 0 || vouched)) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
       this.rcHanded.set(m.ck, [m.id, TICK]);   // L3.10.4
       this.rcHandAt.set(m.ck, TICK);   // L3.10.10: I pull no other seat into it while the returner holds my hand-back (heal.js, the home pull)
       const nbrs = []; const ol = ownedLinks(c); const n = ol.length; for (let i = 0; i < n; i++) { const x = this.occGet(ckey(ol[i])); if (x >= 0 && x !== m.id) nbrs.push({ k: ckey(ol[i]), v: x }); }
