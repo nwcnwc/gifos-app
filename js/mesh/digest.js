@@ -183,6 +183,7 @@
             this.l43SelfEcho(k, mm);   // L43.3 (ijoin.js)
             if (this.occGet(k) >= 0 || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (FREE.l1MoverCell(this, c) !== 0 && !this.l43MoverLate(c))) continue;
             { const ht = this.healTry.get(k); if (ht !== undefined && TICK - ht <= 45) continue; }
+            if (this.rcHandHeld(k)) continue;   // L3.10.10.1: a cell I handed back to its returner is no home for a leaf either
             if (this.l3109Wait(k)) continue;   // L3.10.9
             if (this.l921Vac(k)) { const p = this.l9PullCell.get(k); if (p !== undefined && TICK - p < K.L9_PULL + K.CONFIRM_TTL) continue; }   // L9.21: a pulled cell waits for its leaf
             this.l5At = TICK; this.w.ADMIT_SITE = 'l5-home'; this.admit(c, mm); return;
