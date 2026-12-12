@@ -445,6 +445,7 @@
     SUBS_POLL_MS: 3000,   // ms
     SUBS_RETRY_MS: 20000,   // ms
     SUCC_CONTRADICTION_MS: 180000,   // ms
+    SWAP_PIC_NOTE_HOLD_MS: 3000,   // ms
     SYNC_ALONE_MS: 20000,   // ms
     SYNC_BACKOFF_MAX_MS: 3600000,   // ms
     SYNC_BACKOFF_MIN_MS: 60000,   // ms
