@@ -375,8 +375,8 @@
       var st = me(), isMine = !!(st.app && C.appKey === st.app.s);
       var hideB = $('apphide'), stopB = $('appstop'), leadB = $('applead');
       hideB.style.display = (C.appKey && C.appMode !== 'watch' && !isMine) ? '' : 'none';
-      var admin = false; try { admin = !!C.hasAdminRoom(); } catch (e) {}
-      stopB.style.display = (isMine || !admin || C.amAdmin) ? '' : 'none';
+      var admin = false; try { admin = !!C.model.door.hasAdminRoom(); } catch (e) {}
+      stopB.style.display = (isMine || !admin || C.model.door.amAdmin()) ? '' : 'none';
       stopB.textContent = isMine ? T('stopApp', 'Stop app') : T('stopAppAll', 'Stop for everyone');
       if (C.ROOM.appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
       leadB.style.display = (isMine && C.appLeadable) ? '' : 'none';
@@ -387,7 +387,7 @@
       if (st.app && C.appKey === st.app.s) { C.stopApp(); return; }
       var want = C.findSharedApp();
       if (!want) return;
-      if (C.hasAdminRoom() && !C.amAdmin) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
+      if (C.model.door.hasAdminRoom() && !C.model.door.amAdmin()) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
       C.stopRoomApp(want);
     };
     $('apphide').onclick = function () {

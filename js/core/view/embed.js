@@ -165,7 +165,7 @@
     var ended = false, leftNow = false;
     function verdict() {
       if (why !== 'ok') return 'room';
-      var holdLine = !!(C.pwBlocked || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
+      var holdLine = !!(C.model.door.pwBlocked() || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
       var v = { know: 'connecting', ended: false };
       try { v = C.model.members.embed(holdLine) || v; } catch (e) {}
       ended = !!v.ended;
@@ -274,13 +274,13 @@
         // before this player came in) says it starts by itself
         : !hosted ? (ended ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
         : qtext ? qtext
-        : (!picture && C.pwBlocked) ? tr('msgPw', 'This broadcast has a room password.')
+        : (!picture && C.model.door.pwBlocked()) ? tr('msgPw', 'This broadcast has a room password.')
         : !picture ? tr('msgNotLive', 'Not live right now.') : '';
       var msg = $('emb-msg');
       if (msg.textContent !== mt) msg.textContent = mt;
       msg.hidden = !mt || !card.hidden;
       paintFullDoor(full && why === 'ok' && card.hidden);
-      $('emb-lock').hidden = !(C.pwBlocked && card.hidden);
+      $('emb-lock').hidden = !(C.model.door.pwBlocked() && card.hidden);
       K.clearButtons(C, document.querySelector('.emb-bar'), 'emb-btn', document.querySelector('.emb-bar .emb-fill'));
       K.clearReportButton(C, document.querySelector('#emb-info-panel .emb-info-body'), 'clear-rep', 'emb-btn emb-rep');   // Report lives in the info panel, never on the control row
       measureBar();   // a hosted room with a clear right: the viewer's own tap, as on /meet; text buttons beside Unmute, before the icons and the gear
@@ -827,7 +827,7 @@
 
     // ---- CHAT: the room's chat, read and posted from this seat (a seat like any other). Shown while the host leaves
     // chat on (the core's signed chat switch); the core posts and checks every line (slow mode, the rate, chat off).
-    function chatOff() { try { return !!C.model.chat.off() && !C.amAdmin; } catch (e) { return true; } }
+    function chatOff() { try { return !!C.model.chat.off() && !C.model.door.amAdmin(); } catch (e) { return true; } }
     function chatShows() { return controls.has('chat') && why === 'ok' && roomHosted() && !chatOff(); }
     var chatSeen = 0, chatSig = '';
     function chatLines() {

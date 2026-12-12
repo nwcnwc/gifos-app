@@ -310,7 +310,7 @@
       try { onStage = typeof __C.model.me.myStatus() !== 'undefined' && !!__C.model.me.myStatus().stg; } catch (e) {}
       try { host = (typeof __C.bcHostStored === 'function' && !!(0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin'); } catch (e) {}
       const service = __C.model.room.BROADCAST();
-      const hostOrdered = !!(order && (__C.amAdmin || order.byId === __C.model.me.myId()));
+      const hostOrdered = !!(order && (__C.model.door.amAdmin() || order.byId === __C.model.me.myId()));
       const ask = !mine && !hostOrdered && (!service || (onStage && !host));
       // A broadcast keeps its own service recording from the host's Go live:
       // the host who started it and a viewer who sends nothing read the REC mark
@@ -595,7 +595,7 @@
       // Before the admin state exists (the desk preview), touching it throws
       // and the address decides.
       let hasHost = !!GifOS.link.read(location.pathname, '', location.hash).v;
-      try { if ((0, /*()*/__C.hasAdminRoom)()) hasHost = true; } catch (e) {}
+      try { if (__C.model.door.hasAdminRoom()) hasHost = true; } catch (e) {}
       if (!hasHost) {
         const pinEarly = document.getElementById('cattach');
         if (pinEarly) pinEarly.hidden = true;
@@ -1094,7 +1094,7 @@
       if (GifOS.tvPublish) {
         try {
           GifOS.tvPublish.paint({
-            show: () => !!(show && __C.amAdmin && (0, /*()*/__C.hasAdminRoom)()),
+            show: () => !!(show && __C.model.door.amAdmin() && __C.model.door.hasAdminRoom()),
             room: () => GifOS.link.nameOfKey((0, /*()*/__C.roomKey)() || ''),
             roomKey: () => (0, /*()*/__C.roomKey)(),
             sign: (act, extra) => (0, /*()*/__C.admSigned)(act, extra).then((w) => { if (!w) throw new Error('no host key'); return w; }),
@@ -1110,7 +1110,7 @@
               const me = __C.model.me.myStatus() || {};
               const lv = (0, /*()*/__C.blurLevelFor)('me', false, false, 'stage') | 0;
               const why = (0, /*()*/__C.tileBlurWhy)('me', me, 'stage');
-              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.amAdmin), why: why ? (0, /*()*/__C.blurWhyWords)(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
+              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.model.door.amAdmin()), why: why ? (0, /*()*/__C.blurWhyWords)(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
             },
           });
         } catch (e) {}
@@ -1178,11 +1178,11 @@
     function waitPaint() {
       const list = document.getElementById('waitlist');
       const btn = document.getElementById('waitbtn');
-      let held = false; try { held = !!__C.holdDoor && (0, /*()*/__C.hasAdminRoom)(); } catch (e) { held = false; }   // an open room has no waiting room
+      let held = false; try { held = !!__C.model.door.holdDoor() && __C.model.door.hasAdminRoom(); } catch (e) { held = false; }   // an open room has no waiting room
       if (btn) btn.setAttribute('aria-pressed', held ? 'true' : 'false');
       // The waiting room is for admin rooms only, and only its admin works the switch. An open room has none:
       // an old stored hold paints as none here, and the core drops it at the join.
-      let mayHold = false; try { mayHold = (0, /*()*/__C.hasAdminRoom)() && __C.amAdmin; } catch (e) { mayHold = false; }
+      let mayHold = false; try { mayHold = __C.model.door.hasAdminRoom() && __C.model.door.amAdmin(); } catch (e) { mayHold = false; }
       if (btn) btn.style.display = mayHold ? '' : 'none';
       document.body.classList.toggle('hold-door', held);
       if (!list) return;
@@ -2025,7 +2025,7 @@
     }
     function tickAdminClose() {
       const el = document.getElementById('admcount'); if (!el) return;
-      const left = __C.admDeadline - Date.now();
+      const left = __C.model.door.admDeadline() - Date.now();
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
@@ -2750,7 +2750,7 @@
         const aria = r.name + '. Raised hand.';
         if (row.getAttribute('aria-label') !== aria) row.setAttribute('aria-label', aria);
         try {
-          const mod = (0, /*()*/__C.modOf)(r.id);
+          const mod = __C.model.door.modOf(r.id);
           const mute = row.querySelector('[data-raise="mute"]');
           const blur = row.querySelector('[data-raise="blur"]');
           if (mute) mute.textContent = (mod.mute && mod.mute.on) ? 'Unmute' : 'Mute';
@@ -2933,14 +2933,14 @@
             e.stopPropagation();
             if (e.preventDefault) e.preventDefault();
             try {
-              const cur = (0, /*()*/__C.modOf)(id).blur;
+              const cur = __C.model.door.modOf(id).blur;
               (0, /*()*/__C.setMod)(id, 'blur', !(cur && cur.on));
             } catch (err) {}
           });
           tile.appendChild(box);
         }
         let on = false, by = '', offer = '';
-        try { const m = (0, /*()*/__C.modOf)(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = (0, /*()*/__C.blurOffer)(id); } catch (e) {}
+        try { const m = __C.model.door.modOf(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = (0, /*()*/__C.blurOffer)(id); } catch (e) {}
         // One wording for this control everywhere: the menu says the same.
         const words = __G.pure.hostWords('blur', on);
         // Two lines on a phone's 64px square ("Blur" / "for all"); whole words on a wide window.
@@ -3000,7 +3000,7 @@
     // while comfy is on (their direct tile is the face; the strip is not).
     function comfyStadRoster() {
       // While I wait I see no one; a held person is no one's face here.
-      if ((0, /*()*/__C.iAmWaiting)()) return [];
+      if (__C.model.door.iAmWaiting()) return [];
       const shown = {};
       if (__C.model.me.myId()) shown[__C.model.me.myId()] = true;
       for (const [pid, p] of __C.model.roster.peers()) {
@@ -3860,7 +3860,7 @@
       for (const b of have.values()) b.remove();
       // Tools: bring everyone, see everything, faces (phone), presentation view.
       const selIt = (sv && sv.show === FACES) ? null : (__C.CT.items.find((i) => i.key === st.sel) || null);
-      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: (0, /*()*/__C.hasAdminRoom)(), isAdmin: !!__C.amAdmin, agendaEditor: (0, /*()*/__C.ctCanEditAgenda)() }));
+      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: __C.model.door.hasAdminRoom(), isAdmin: !!__C.model.door.amAdmin(), agendaEditor: (0, /*()*/__C.ctCanEditAgenda)() }));
       ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => (0, /*()*/__C.ctBring)(st.sel));
       ctTool('all', __C.CT.items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; __C.act.trace('content', 'all', { on: st.all }); GifOS.meetContent.sync(st, __C.CT.items); try { layout(); } catch (e) {} });
       ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? __G.pure.ctText('ctShowFaces', 'Show faces') : __G.pure.ctText('ctHideFaces', 'Hide faces'), '', () => {
@@ -4374,7 +4374,7 @@
       // Open-floor rooms: anyone but its owner may stop it for everyone, as with a shared app (the owner's own Stop is in Edit).
       // Stop for everyone is a room-wide act, so it sits under the list, away from Hide (this screen only).
       let stopAll = null;
-      if (a.items.length && !__C.CT.agEdit && !isOwner && MA.canStop(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId())) && !(0, /*()*/__C.hasAdminRoom)()) stopAll = ctAgBtn('ag-btn ag-stopall', __G.pure.ctText('agStopAll', 'Stop for everyone'), () => { (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) __C.act.say(__G.pure.ctText('agYouStopped', 'You stopped the agenda for everyone.')); }); }, __G.pure.ctText('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
+      if (a.items.length && !__C.CT.agEdit && !isOwner && MA.canStop(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId())) && !__C.model.door.hasAdminRoom()) stopAll = ctAgBtn('ag-btn ag-stopall', __G.pure.ctText('agStopAll', 'Stop for everyone'), () => { (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) __C.act.say(__G.pure.ctText('agYouStopped', 'You stopped the agenda for everyone.')); }); }, __G.pure.ctText('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
       if (a.items.length && !__C.CT.agEdit) tools.appendChild(ctAgBtn('ag-btn ag-hide', __G.pure.ctText('agHide', 'Hide agenda'), () => (0, /*()*/__C.ctAgendaHide)(true), __G.pure.ctText('agHideTip', 'Hide the agenda on your screen only. Nothing is deleted, and everyone else still sees it.')));
       if (may && a.items.length && !__C.CT.agEdit) {
         if (a.cur > 0) tools.appendChild(ctAgBtn('ag-btn ag-back', __G.pure.ctText('agBack', 'Back'), () => (0, /*()*/__C.ctAgendaPublish)(MA.prev(__C.CT.ag, __C.model.me.myId()), 'back')));
@@ -4463,7 +4463,7 @@
           who.appendChild(row);
           p.appendChild(who);
         }
-        if (__C.CT.ag && __C.CT.ag.items.length && (isOwner || ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin))) {
+        if (__C.CT.ag && __C.CT.ag.items.length && (isOwner || (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()))) {
           p.appendChild(ctAgBtn('ag-btn ag-stop', __G.pure.ctText('agStop', 'Stop sharing the agenda'), () => { __C.act.agendaEdit(false); (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'clear'); }));
         }
       }
@@ -4477,7 +4477,7 @@
       if (!ctInit()) return;
       if ((0, /*()*/__C.ctAgHidden)()) (0, /*()*/__C.ctAgendaHide)(false);   // the button is Show agenda while it is hidden
       if (__C.CT.ag && __C.CT.ag.items.length) { (0, /*()*/__C.ctRefresh)(); (0, /*()*/__C.ctSelect)('agenda', 'button'); return; }
-      if (!(0, /*()*/__C.ctCanEditAgenda)()) { __C.act.say((0, /*()*/__C.hasAdminRoom)() ? __G.pure.ctText('agHostOnlyTip', 'Only the host can share an agenda in this room.') : (0, /*()*/__C.ctAgendaWhoText)()); return; }
+      if (!(0, /*()*/__C.ctCanEditAgenda)()) { __C.act.say(__C.model.door.hasAdminRoom() ? __G.pure.ctText('agHostOnlyTip', 'Only the host can share an agenda in this room.') : (0, /*()*/__C.ctAgendaWhoText)()); return; }
       __C.act.agendaEdit(true, true);
       (0, /*()*/__C.ctRefresh)();
       (0, /*()*/__C.ctSelect)('agenda', 'start');
@@ -5186,7 +5186,7 @@
     function showLeftDialog() { for (const d of document.querySelectorAll('.name-modal')) if (d.id !== 'left-modal') d.style.display = 'none'; const lm = document.getElementById('left-modal'); if (lm) lm.style.display = 'flex'; }
     yield 878;
     // At the password prompt the prompt is the whole story: a network line under it would send the person looking for the wrong fault.
-    function atPwPrompt() { try { const m = document.getElementById('pw-modal'); return !!(__C.pwBlocked && m && m.style.display !== 'none' && m.dataset.mode === 'join'); } catch (e) { return false; } }
+    function atPwPrompt() { try { const m = document.getElementById('pw-modal'); return !!(__C.model.door.pwBlocked() && m && m.style.display !== 'none' && m.dataset.mode === 'join'); } catch (e) { return false; } }
     yield 880;
     function paintStatusAlert(on) { statusEl.classList.toggle('alert', on); }
     // SUB.11: the People panel and the status count read one fold, so an open panel follows it too. (A far person's name
@@ -5301,7 +5301,7 @@
     function paintWaitingSelf() {
       const el = document.getElementById('waitself');
       if (!el) return;
-      const on = (0, /*()*/__C.iAmWaiting)();
+      const on = __C.model.door.iAmWaiting();
       el.classList.toggle('on', on);
       const h = el.querySelector('h3');
       const p = el.querySelector('p');
@@ -5329,19 +5329,19 @@
       }
       const host = document.getElementById('roster-host');
       if (host) {
-        host.hidden = !(0, /*()*/__C.mayHost)();
+        host.hidden = !__C.model.door.mayHost();
         host.textContent = '';
-        if ((0, /*()*/__C.mayHost)()) {
+        if (__C.model.door.mayHost()) {
           const lab = document.createElement('span');
           lab.textContent = __G.pure.uiText('waitRoom', 'Waiting room');
           const tog = document.createElement('button');
           tog.type = 'button';
           tog.id = 'roster-wait-toggle';
-          const on = !!(0, /*()*/__C.waitingSince)();
+          const on = !!__C.model.door.waitingSince();
           tog.className = on ? 'on' : '';
           tog.textContent = on ? __G.pure.uiText('waitOn', 'On') : __G.pure.uiText('waitOff', 'Off');
           tog.setAttribute('aria-pressed', on ? 'true' : 'false');
-          tog.onclick = () => (0, /*()*/__C.setWaitingRoom)(!(0, /*()*/__C.waitingSince)());
+          tog.onclick = () => (0, /*()*/__C.setWaitingRoom)(!__C.model.door.waitingSince());
           host.appendChild(lab);
           host.appendChild(tog);
         }
@@ -5349,11 +5349,11 @@
       const waitlist = document.getElementById('roster-waitlist');
       if (waitlist) {
         waitlist.textContent = '';
-        if ((0, /*()*/__C.mayHost)() && (0, /*()*/__C.waitingSince)()) {
+        if (__C.model.door.mayHost() && __C.model.door.waitingSince()) {
           const head = document.createElement('div');
           head.className = 'roster-waithead';
           head.id = 'roster-wait-head';
-          const waiting = (0, /*()*/__C.waitingRows)().filter((r) => !q || String(r.name).toLowerCase().indexOf(q) >= 0);
+          const waiting = __C.model.door.waitingRows().filter((r) => !q || String(r.name).toLowerCase().indexOf(q) >= 0);
           head.textContent = __G.pure.uiText('waitHeading', 'Waiting');
           waitlist.appendChild(head);
           if (!waiting.length) {
@@ -5401,7 +5401,7 @@
         else if (r.muted) flags.push(__G.pure.uiText('muted', 'Muted'));
         if (r.camOff) flags.push(__G.pure.uiText('camOffChip', 'Camera off'));
         if (r.reconnecting) flags.push(__G.pure.uiText('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
-        if (!r.me && !(0, /*()*/__C.hasAdminRoom)() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
+        if (!r.me && !__C.model.door.hasAdminRoom() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -5409,7 +5409,7 @@
           row.appendChild(f);
         }
         // As on the tile: no Mute for someone already muted by their own hand.
-        const mayMute = !r.me && !r.fold && !(r.muted && !r.roomMute) && !(typeof __C.hasAdminRoom === 'function' && (0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin);
+        const mayMute = !r.me && !r.fold && !(r.muted && !r.roomMute) && !(__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin());
         if (mayMute) {
           const b = document.createElement('button');
           b.type = 'button';
@@ -5419,16 +5419,16 @@
           b.setAttribute('aria-label', words + ': ' + r.name);
           b.onclick = () => {
             let on = false;
-            try { const cur = (0, /*()*/__C.modOf)(r.id).mute; on = !(cur && cur.on); } catch (e) { on = true; }
+            try { const cur = __C.model.door.modOf(r.id).mute; on = !(cur && cur.on); } catch (e) { on = true; }
             (0, /*()*/__C.setMod)(r.id, 'mute', on);
             paintRoster();
           };
           row.appendChild(b);
         }
-        if ((0, /*()*/__C.mayHost)() && !r.me && !r.fold) {
+        if (__C.model.door.mayHost() && !r.me && !r.fold) {
           const acts = document.createElement('div');
           acts.className = 'acts';
-          if (!(0, /*()*/__C.hasAdminRoom)()) {
+          if (!__C.model.door.hasAdminRoom()) {
             // An open-floor room: a name can only be reset to the neutral default, and nobody is spotlit.
             if ((0, /*()*/__C.hostRename)(r.id) !== __C.model.consts.RENAME_RESET()) {
               const reset = document.createElement('button');
@@ -5552,7 +5552,7 @@
       // them can land before their host proof, when they are not yet on the
       // stage), or in an open room anyone's status. The host knows its stage.
       const meHost = (typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin');
-      const heard = meHost || ((0, /*()*/__C.hasAdminRoom)() ? __C.model.door.admins().some((id) => id !== __C.model.me.myId()) : Array.from(__C.model.roster.statusOf().keys()).some((id) => id !== __C.model.me.myId()));
+      const heard = meHost || (__C.model.door.hasAdminRoom() ? __C.model.door.admins().some((id) => id !== __C.model.me.myId()) : Array.from(__C.model.roster.statusOf().keys()).some((id) => id !== __C.model.me.myId()));
       const wait = __C.model.room.roomJoinedAt() ? __C.model.room.roomJoinedAt() + STAGE_HEAR_MS - Date.now() : 1;
       if (!heard && wait > 0) {
         line.textContent = 'Joining the broadcast…';
@@ -5568,7 +5568,7 @@
       if (!__C.model.room.BROADCAST()) { el.classList.remove('on'); return; }
       const stage = __C.model.stage.ids();
       let pid = stage.length ? stage[0] : null;
-      if (!pid && typeof __C.amAdmin !== 'undefined' && __C.amAdmin) pid = __C.model.me.myId();
+      if (!pid && typeof __C.model.door.amAdmin() !== 'undefined' && __C.model.door.amAdmin()) pid = __C.model.me.myId();
       if (!pid) { const it = __C.model.roster.peers().values().next(); pid = it && it.value ? it.value.id : null; }
       if (!pid) { el.classList.remove('on'); return; }
       const isMe = pid === __C.model.me.myId();
@@ -5820,27 +5820,27 @@
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
       const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && !!(__G.sub && __G.rights && __G.rights.proofFor) && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
-      if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
+      if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.model.door.amAdmin() ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
     }
     { const b = document.getElementById('capbtn'); if (b) b.onclick = () => (0, /*()*/__C.capTry)(); }
     yield 1531;
     function applyAdminUi() {
-      const hasAdmin = (0, /*()*/__C.hasAdminRoom)();
+      const hasAdmin = __C.model.door.hasAdminRoom();
       document.body.classList.toggle('admroom', hasAdmin);
-      document.body.classList.toggle('notadmin', hasAdmin && !__C.amAdmin);
-      __C.act.surface({ adminFace: __C.amAdmin });
-      document.body.classList.toggle('amadmin', __C.amAdmin);
+      document.body.classList.toggle('notadmin', hasAdmin && !__C.model.door.amAdmin());
+      __C.act.surface({ adminFace: __C.model.door.amAdmin() });
+      document.body.classList.toggle('amadmin', __C.model.door.amAdmin());
       const ab = document.getElementById('admbtn');
       // The Admin button only exists INSIDE an admin room now — it's sign-in +
       // ban management. Creating an admin room lives in Invite. A plain room has
       // no admin and never can, so there's nothing for this button to do there.
       ab.style.display = __C.model.me.av() ? '' : 'none';   // sign-in to a room with a verifier (a captor is admin by its capture)
-      ab.textContent = __C.amAdmin ? __G.pure.uiText('admBtn', 'Host') : __G.pure.uiText('admSignIn', 'Host password');
-      ab.title = __C.amAdmin ? __G.pure.uiText('admTipOn', 'Host controls: room password, chat and waiting room')
+      ab.textContent = __C.model.door.amAdmin() ? __G.pure.uiText('admBtn', 'Host') : __G.pure.uiText('admSignIn', 'Host password');
+      ab.title = __C.model.door.amAdmin() ? __G.pure.uiText('admTipOn', 'Host controls: room password, chat and waiting room')
         : __G.pure.uiText('admTipOff', 'This room has a host — enter the host password to get the host controls');
       const pwb = document.getElementById('pwbtn');
-      const pwLocked = hasAdmin && !__C.amAdmin;   // a captured open room too: its admin's
+      const pwLocked = hasAdmin && !__C.model.door.amAdmin();   // a captured open room too: its admin's
       pwb.disabled = pwLocked;
       pwb.title = pwLocked
         ? __G.pure.uiText('pwTipAdmin', 'This room\'s password is managed by its host (or by whoever took charge of it)')
@@ -5921,7 +5921,7 @@
     function paintBroadcastSeats() {
       const el = document.getElementById('bc-seats');
       if (!el) return;
-      if (!__C.model.room.BROADCAST() || !__C.amAdmin) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
+      if (!__C.model.room.BROADCAST() || !__C.model.door.amAdmin()) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const ids = __C.model.stage.ids().filter((id) => id && id !== __C.model.me.myId());
       if (!ids.length) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const html = '<div class="bc-hands-h">On stage</div>' + ids.map((id) => {
@@ -5938,13 +5938,13 @@
       try { paintRaisedHands(); } catch (e) {}
       const q = __C.model.hands.queue();
       handqEl.classList.toggle('on', q.length > 0);
-      const stageFull = __C.amAdmin && __C.model.stage.ids().length >= __C.model.consts.SCALE().C;
+      const stageFull = __C.model.door.amAdmin() && __C.model.stage.ids().length >= __C.model.consts.SCALE().C;
       const tot = __C.model.hands.total(q), shown = Math.min(q.length, 8);
       paintHandBtn(q, tot);
       let html;
       if (__C.model.room.BROADCAST()) {
         const rows = q.slice(0, 8).map((e) => {
-          const actions = (__C.amAdmin && e.i !== __C.model.me.myId()) ? (0, /*()*/__C.bcActButtons)(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
+          const actions = (__C.model.door.amAdmin() && e.i !== __C.model.me.myId()) ? (0, /*()*/__C.bcActButtons)(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
           return '<div class="bc-hand" data-id="' + __G.pure.esc(e.i) + '"><span class="hq" data-id="' + __G.pure.esc(e.i) + '">' + __G.pure.esc(e.n) + '</span>' + actions + '</div>';
         }).join('');
         html = !q.length ? ''
@@ -6071,7 +6071,7 @@
         return;
       }
       const el = e.target.closest('.hq');
-      if (!el || !(0, /*()*/__C.hasAdminRoom)() || !__C.amAdmin) return;
+      if (!el || !__C.model.door.hasAdminRoom() || !__C.model.door.amAdmin()) return;
       const id = el.dataset.id;
       if (!id || id === __C.model.me.myId()) return;
       (0, /*()*/__C.setMod)(id, 'app', true);
@@ -6234,9 +6234,9 @@
     }
     document.getElementById('pwbtn').onclick = () => showPwModal(false);
     document.getElementById('waitbtn').onclick = () => {
-      if (!(0, /*()*/__C.hasAdminRoom)()) return;
-      if (!__C.amAdmin) { __C.act.say(__G.pure.uiText('stOnlyAnAdminCanTurn', 'Only a host can turn the waiting room on.')); return; }
-      __C.model.door.meetWait().hold(!__C.holdDoor);
+      if (!__C.model.door.hasAdminRoom()) return;
+      if (!__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyAnAdminCanTurn', 'Only a host can turn the waiting room on.')); return; }
+      __C.model.door.meetWait().hold(!__C.model.door.holdDoor());
     };
     document.getElementById('waitdoor-leave').onclick = () => { location.href = __C.model.consts.MEET_PATH(); };
     document.getElementById('pw-cancel').onclick = () => {
@@ -6268,7 +6268,7 @@
         // Clearing the password opens the room — warn that it also deletes any
         // shared files, then purge them for everyone.
         // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
-        if ((0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin) {
+        if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) {
           __C.act.say(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
           pwModal.style.display = 'none';
           return;
@@ -6295,7 +6295,7 @@
       document.getElementById('adm-pass').value = '';
       // The Admin button only appears INSIDE an admin room now (a room minting
       // moved to Invite), so there are just two moods: sign in, or manage.
-      if (__C.amAdmin) {
+      if (__C.model.door.amAdmin()) {
         setup.style.display = 'none'; panel.style.display = '';
         paintChatOptions();
         paintHostPw();
@@ -6316,7 +6316,7 @@
     // moment a hosted room is made (showHostPwOnce), and then it is gone.
     function paintHostPw() {
       // A public open-floor meeting has no host password, even for whoever took charge of it.
-      document.getElementById('adm-hpw').hidden = !(__C.amAdmin && __C.model.me.av());
+      document.getElementById('adm-hpw').hidden = !(__C.model.door.amAdmin() && __C.model.me.av());
     }
     // Shown once: the password just typed (or made) for a new hosted room, with
     // Copy, until the person says they saved it. Nothing else closes it
@@ -6475,13 +6475,13 @@
             else ip.appendChild(document.createTextNode(t));
           });
           row.appendChild(nm); row.appendChild(ip);
-          if (__C.model.room.BROADCAST() && __C.amAdmin && r.here && !r.me) {
+          if (__C.model.room.BROADCAST() && __C.model.door.amAdmin() && r.here && !r.me) {
             row.style.flexWrap = 'wrap';
             const mods = document.createElement('div');
             mods.className = 'bc-mods';
-            const onStage = !!((0, /*()*/__C.modOf)(r.pid).app && (0, /*()*/__C.modOf)(r.pid).app.on);
-            const muted = !!((0, /*()*/__C.modOf)(r.pid).mute && (0, /*()*/__C.modOf)(r.pid).mute.on);
-            const blurred = !!((0, /*()*/__C.modOf)(r.pid).blur && (0, /*()*/__C.modOf)(r.pid).blur.on);
+            const onStage = !!(__C.model.door.modOf(r.pid).app && __C.model.door.modOf(r.pid).app.on);
+            const muted = !!(__C.model.door.modOf(r.pid).mute && __C.model.door.modOf(r.pid).mute.on);
+            const blurred = !!(__C.model.door.modOf(r.pid).blur && __C.model.door.modOf(r.pid).blur.on);
             const add = (act, label) => {
               const b = document.createElement('button');
               b.type = 'button';
@@ -6495,7 +6495,7 @@
             add('blur', blurred ? 'Unblur' : 'Blur');
             add('ban', 'Ban');
             row.appendChild(mods);
-          } else if (!__C.model.room.BROADCAST() && (0, /*()*/__C.hasAdminRoom)() && __C.amAdmin && r.here && !r.me) {
+          } else if (!__C.model.room.BROADCAST() && __C.model.door.hasAdminRoom() && __C.model.door.amAdmin() && r.here && !r.me) {
             // Most of a big room has no tile on the admin's screen: this list is where she can reach them.
             row.style.flexWrap = 'wrap';
             const mods = document.createElement('div');
@@ -6513,7 +6513,7 @@
     function whoRepaint() { if (whoModal.style.display === 'flex') showWhoModal(); }   // the core asks after a change
     document.getElementById('who-list').addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('[data-bc-mod]');
-      if (!b || !__C.amAdmin) return;
+      if (!b || !__C.model.door.amAdmin()) return;
       e.stopPropagation();
       const id = b.dataset.pid;
       const act = b.dataset.bcMod;
@@ -6522,9 +6522,9 @@
         (0, /*()*/__C.pwBan)(id);
         return;
       }
-      if (act === 'stage') (0, /*()*/__C.setMod)(id, 'app', !((0, /*()*/__C.modOf)(id).app && (0, /*()*/__C.modOf)(id).app.on));
-      else if (act === 'mute') (0, /*()*/__C.setMod)(id, 'mute', !((0, /*()*/__C.modOf)(id).mute && (0, /*()*/__C.modOf)(id).mute.on));
-      else if (act === 'blur') (0, /*()*/__C.setMod)(id, 'blur', !((0, /*()*/__C.modOf)(id).blur && (0, /*()*/__C.modOf)(id).blur.on));
+      if (act === 'stage') (0, /*()*/__C.setMod)(id, 'app', !(__C.model.door.modOf(id).app && __C.model.door.modOf(id).app.on));
+      else if (act === 'mute') (0, /*()*/__C.setMod)(id, 'mute', !(__C.model.door.modOf(id).mute && __C.model.door.modOf(id).mute.on));
+      else if (act === 'blur') (0, /*()*/__C.setMod)(id, 'blur', !(__C.model.door.modOf(id).blur && __C.model.door.modOf(id).blur.on));
       else return;
       showWhoModal();
     });
@@ -7308,7 +7308,7 @@
         else show = true;
         // A person held in the waiting room is not in the meeting yet: no
         // Invite until they are admitted (the line says "In the waiting room").
-        if (show && typeof __C.iAmWaiting === 'function' && (0, /*()*/__C.iAmWaiting)()) show = false;
+        if (show && __C.model.door.iAmWaiting()) show = false;
       }
       btn.style.display = show ? '' : 'none';
       const tip = (__C.ROOM.kind === 'app' || document.body.classList.contains('app-room'))
@@ -7545,7 +7545,7 @@
           : (0, /*()*/__C.withMentions)(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
-        const del = __C.amAdmin ? '<button class="row-del" data-cdel="' + __G.pure.esc(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        const del = __C.model.door.amAdmin() ? '<button class="row-del" data-cdel="' + __G.pure.esc(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         const when = __C.model.chat.when(m.at);
         const stamp = when ? '<small class="cwhen">' + __G.pure.esc(when) + '</small>' : '';
         const who = '<span class="cwho"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(m.byId) || '') : '') + __G.pure.esc(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
@@ -7581,7 +7581,7 @@
         const line = co.by
           ? __G.pure.uiText('chatWasOffBy', 'Chat was turned off by {name}.').split('{name}').join(__G.pure.esc(co.by))
           : __G.pure.uiText('chatWasOff', 'Chat was turned off.');
-        const tail = __C.amAdmin ? '' : (' ' + __G.pure.uiText('chatHostOnly', 'Only the host can post.'));
+        const tail = __C.model.door.amAdmin() ? '' : (' ' + __G.pure.uiText('chatHostOnly', 'Only the host can post.'));
         html += '<div class="cmsg" style="opacity:.65"><b>🔇</b>' + line + tail + '</div>';
       }
       paintChatFind();
@@ -7612,7 +7612,7 @@
     let chatGateOverride = null; // chatGateForTest: { off, admin } stands in for the signed switch
     function paintChatGate() {
       const off = chatGateOverride ? !!chatGateOverride.off : !!__C.model.chat.off();
-      const locked = off && !(chatGateOverride ? chatGateOverride.admin : __C.amAdmin);
+      const locked = off && !(chatGateOverride ? chatGateOverride.admin : __C.model.door.amAdmin());
       const inp = document.getElementById('chat-in');
       inp.disabled = locked;
       const pb = document.getElementById('pray');
@@ -7628,13 +7628,13 @@
       const attach = document.getElementById('cattach');
       if (attach) {
         // Open rooms have no files. An admin room keeps the button so a click can say why.
-        attach.hidden = !(0, /*()*/__C.hasAdminRoom)();
+        attach.hidden = !__C.model.door.hasAdminRoom();
         attach.disabled = locked;
       }
-      document.body.classList.toggle('chat-qa-on', __C.model.chat.qaOn() && (0, /*()*/__C.hasAdminRoom)() && !__C.model.room.BROADCAST());
-      document.body.classList.toggle('qa-chat-off', (0, /*()*/__C.hasAdminRoom)() && __C.model.room.BROADCAST() && !__C.model.chat.qaOn());
+      document.body.classList.toggle('chat-qa-on', __C.model.chat.qaOn() && __C.model.door.hasAdminRoom() && !__C.model.room.BROADCAST());
+      document.body.classList.toggle('qa-chat-off', __C.model.door.hasAdminRoom() && __C.model.room.BROADCAST() && !__C.model.chat.qaOn());
       const b = document.getElementById('chatmod');
-      b.style.display = ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin) ? '' : 'none';
+      b.style.display = (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()) ? '' : 'none';
       b.textContent = off ? __G.pure.uiText('chatModOn', 'Turn chat on') : __G.pure.uiText('chatModOff', 'Turn chat off');
       b.title = off ? __G.pure.uiText('chatModTipOn', 'Let everyone post in chat again') : __G.pure.uiText('chatModTipOff', 'Silence the chat for everyone but you');
       paintChatOptions();
@@ -7643,14 +7643,14 @@
     function paintChatOptions() {
       const sec = document.getElementById('adm-chat');
       const g = document.getElementById('adm-chat-guests');
-      if (sec) sec.hidden = !(0, /*()*/__C.hasAdminRoom)();
-      if (!g || !(0, /*()*/__C.hasAdminRoom)()) return;
+      if (sec) sec.hidden = !__C.model.door.hasAdminRoom();
+      if (!g || !__C.model.door.hasAdminRoom()) return;
       g.checked = !__C.model.chat.off();
       document.getElementById('adm-chat-pray').checked = (0, /*()*/__C.prayOn)();
       document.getElementById('adm-chat-files-sub').textContent = __C.model.door.hasRoomPw()
         ? __G.pure.uiText('admChatFilesOn', 'Allowed: this room has a password.')
         : __G.pure.uiText('admChatFilesOff', 'Only once the room has a password.');
-      document.getElementById('adm-chat-pw').disabled = !__C.amAdmin;
+      document.getElementById('adm-chat-pw').disabled = !__C.model.door.amAdmin();
       const gf = document.getElementById('adm-chat-gfile');
       if (gf) { gf.checked = (0, /*()*/__C.modStarOn)('gfile', false); gf.disabled = !__C.model.door.hasRoomPw(); }
       const gr = document.getElementById('adm-chat-greact');
@@ -7804,7 +7804,7 @@
         return;
       }
       const id = b.getAttribute('data-cdel');
-      if (!__C.amAdmin || __C.model.chat.tombs().has(id)) return;
+      if (!__C.model.door.amAdmin() || __C.model.chat.tombs().has(id)) return;
       (0, /*()*/__C.admSigned)('cdel', { id }).then((w) => {
         if (!w) return;
         (0, /*()*/__C.applyCdel)(id, w);
@@ -7824,7 +7824,7 @@
         const mine = (f.byId && f.byId === __C.model.me.myId()) || (!f.byId && f.by === (0, /*()*/__C.myName)());
         // The button follows the receive rule (fdelAllowed): an open room takes
         // anyone's unpin (attributed); an admin room takes the owner's or an admin's.
-        const unpin = (!(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin || mine) ? '<button class="row-del" data-del="' + __G.pure.esc(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        const unpin = (!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || mine) ? '<button class="row-del" data-del="' + __G.pure.esc(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         return '<div class="cfile" data-f="' + __G.pure.esc(f.id) + '"><span class="nm">' + __G.pure.esc(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + __G.pure.esc(f.by || '?') + '</small>'
           + (f.xg === 'blocked' ? '<small class="xg-blurred">' + __G.pure.esc(__C.model.room.blurredWord()) + '</small>'
             : (f.xg === 'wait' || f.xg === 'error') ? '<small>' + (f.xg === 'wait' ? 'checking…' : 'held') + '</small>'
@@ -7846,7 +7846,7 @@
         const f = __C.model.room.files().get(del);
         if (!f) return;
         const mine = (f.byId && f.byId === __C.model.me.myId()) || (!f.byId && f.by === (0, /*()*/__C.myName)());
-        if ((0, /*()*/__C.hasAdminRoom)() && !(__C.amAdmin || mine)) return; // the same rule as the button and fdelAllowed
+        if (__C.model.door.hasAdminRoom() && !(__C.model.door.amAdmin() || mine)) return; // the same rule as the button and fdelAllowed
         const emit = (w) => {
           const t = { by: (0, /*()*/__C.myName)(), at: Date.now() };
           (0, /*()*/__C.takeTomb)(del, t);
@@ -7858,7 +7858,7 @@
         // An admin room's delete is a signed order, same as cdel. The owner
         // of the pin may still unpin their own file without being an admin;
         // receivers accept that only when the frame author is the file's byId.
-        if ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin) (0, /*()*/__C.admSigned)('fdel', { id: del }).then((w) => { if (w) emit(w); });
+        if (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()) (0, /*()*/__C.admSigned)('fdel', { id: del }).then((w) => { if (w) emit(w); });
         else emit(null);
       }
     });
@@ -7901,7 +7901,7 @@
     yield 1935;
     document.getElementById('chatform').addEventListener('submit', (e) => {
       e.preventDefault();
-      if (__C.model.chat.off() && !__C.amAdmin) { __C.act.say(__G.pure.uiText('stTheHostHasTurnedChat', 'The host has turned chat off.')); return; }
+      if (__C.model.chat.off() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stTheHostHasTurnedChat', 'The host has turned chat off.')); return; }
       const inp = document.getElementById('chat-in');
       const text = inp.value.trim();
       if (!text) return;
@@ -7945,7 +7945,7 @@
       });
     })();
     document.getElementById('cattach').onclick = () => {
-      if (!(0, /*()*/__C.mayPinFiles)()) { __C.act.say((0, /*()*/__C.hasAdminRoom)() ? 'Guests cannot send files in this room.' : 'Files are not allowed in this meeting.'); return; }
+      if (!(0, /*()*/__C.mayPinFiles)()) { __C.act.say(__C.model.door.hasAdminRoom() ? 'Guests cannot send files in this room.' : 'Files are not allowed in this meeting.'); return; }
       __C.act.say(__G.pure.uiText('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.'), 9000);   // UPLOADIP: the truth, as the picker opens
       document.getElementById('cfile-in').click();
     };
@@ -8136,7 +8136,7 @@
         return '<div class="qrow' + (on ? ' shown' : '') + '" data-q="' + __G.pure.esc(q.id) + '">'
           + '<button type="button" class="qvote" aria-pressed="' + (q.mine ? 'true' : 'false') + '" aria-label="Vote for this question, ' + q.votes + ' votes" title="Vote this up">▲ <span>' + q.votes + '</span></button>'
           + '<div class="qbody"><p>' + __G.pure.esc(q.text) + '</p><small>' + __G.pure.esc(q.by) + (on ? ' · on the picture' : '') + '</small></div>'
-          + (__C.amAdmin ? '<button type="button" class="qshow" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + (on ? 'Take it off the picture' : 'Put it on every viewer\'s picture') + '">' + (on ? 'Hide' : 'Show') + '</button>'
+          + (__C.model.door.amAdmin() ? '<button type="button" class="qshow" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + (on ? 'Take it off the picture' : 'Put it on every viewer\'s picture') + '">' + (on ? 'Hide' : 'Show') + '</button>'
             + '<button type="button" class="row-del qdel" title="Remove this question for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '')
           + '</div>';
       }).join('') : '<p class="qempty">No questions yet. Ask one below, and vote up the ones you want answered.</p>';
@@ -8171,14 +8171,14 @@
         const v = { id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qv: qid };
         if (q.mine) v.qx = 1;
         __C.act.qaSend(v);
-      } else if (e.target.closest('.qshow') && __C.amAdmin) {
+      } else if (e.target.closest('.qshow') && __C.model.door.amAdmin()) {
         const next = __C.model.chat.qaShownId() === qid ? '' : qid;
         (0, /*()*/__C.admSigned)('qshow', { qid: next }).then((w) => {
           if (!w) return;
           const m = { id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qs: next, w };
           __C.act.qaSend(m);
         });
-      } else if (e.target.closest('.qdel') && __C.amAdmin && !__C.model.chat.tombs().has(qid)) {
+      } else if (e.target.closest('.qdel') && __C.model.door.amAdmin() && !__C.model.chat.tombs().has(qid)) {
         (0, /*()*/__C.admSigned)('cdel', { id: qid }).then((w) => {
           if (!w) return;
           (0, /*()*/__C.applyCdel)(qid, w);
@@ -8325,12 +8325,12 @@
       const seated = claimed && __C.model.stage.ids().includes(__C.model.me.myId());
       const on = (__C.model.room.BROADCAST()) ? claimed : seated;
       stageBtn.classList.toggle('on', on);
-      const hostHere = (__C.model.room.BROADCAST()) && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || __C.amAdmin);
+      const hostHere = (__C.model.room.BROADCAST()) && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || __C.model.door.amAdmin());
       // Stage keeps the slot barPlan gave it and the word dockLabelSet gave
       // it. A seat change only colours it, re-labels it for a screen reader,
       // and grays it when it cannot be used (Nathan 2026-11-09).
       const dockedNow = stageBtn.parentElement && stageBtn.parentElement.classList.contains('bar');
-      const mayStage = !!(!(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin || hostHere || ((0, /*()*/__C.modOf)(__C.model.me.myId()).app && (0, /*()*/__C.modOf)(__C.model.me.myId()).app.on) || (0, /*()*/__C.stageGrantLive)(__C.model.me.myId()) || __C.model.me.myStatus().stg);
+      const mayStage = !!(!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || hostHere || (__C.model.door.modOf(__C.model.me.myId()).app && __C.model.door.modOf(__C.model.me.myId()).app.on) || (0, /*()*/__C.stageGrantLive)(__C.model.me.myId()) || __C.model.me.myStatus().stg);
       if (dockedNow) {
         stageBtn.setAttribute('aria-label', on ? 'Step off the stage' : 'Step on the stage');
         stageBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -8734,7 +8734,7 @@
       paintDebugLog();
       __C.act.buses(); // refresh which faders show
       const nc = document.getElementById('set-name-cur'); if (nc) nc.textContent = (0, /*()*/__C.myName)();
-      const car = document.getElementById('ccall-row'); if (car) car.style.display = ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin) ? '' : 'none';
+      const car = document.getElementById('ccall-row'); if (car) car.style.display = (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()) ? '' : 'none';
       const ccNote = document.getElementById('ccall-note');
       if (ccNote) ccNote.textContent = __C.model.room.BROADCAST()
         ? 'In a broadcast only this host\u2019s device writes captions. Viewers and stage guests do not.'
@@ -10906,7 +10906,7 @@
       micBtn.setAttribute('aria-label', micWord);
       // The dock word stays the screen's ("Mic"); the action is aria-label and title, the state is the colour.
       micBtn.title = micLocked
-        ? ((0, /*()*/__C.modOf)('me').mute.wait ? (0, /*()*/__C.micLockWords)() : 'Muted for all' + ((0, /*()*/__C.modOf)('me').mute.by ? ' by ' + (0, /*()*/__C.modOf)('me').mute.by : '') + ' — someone else has to lift it')
+        ? (__C.model.door.modOf('me').mute.wait ? (0, /*()*/__C.micLockWords)() : 'Muted for all' + (__C.model.door.modOf('me').mute.by ? ' by ' + __C.model.door.modOf('me').mute.by : '') + ' — someone else has to lift it')
         : (muted ? 'You are muted — tap to speak. Shortcut: Alt+A' : 'Your mic is on — tap to mute. Shortcut: Alt+A');
       if (unmuteBtn) {
         const lob = document.getElementById('lobby');
@@ -11309,15 +11309,15 @@
     const blurAllBtn = document.getElementById('blurall');
     yield 3100;
     function updateBlurAllBtn() {
-      blurAllBtn.style.display = __C.amAdmin ? '' : 'none';
-      for (const li of document.querySelectorAll('#shortcutsheet .hostkey')) li.hidden = !__C.amAdmin; // the host keys are listed for a host only
-      if (!__C.amAdmin) return;
+      blurAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
+      for (const li of document.querySelectorAll('#shortcutsheet .hostkey')) li.hidden = !__C.model.door.amAdmin(); // the host keys are listed for a host only
+      if (!__C.model.door.amAdmin()) return;
       const on = __C.model.admin.guestsBlocked();
       blurAllBtn.classList.toggle('on', on);
       blurAllBtn.textContent = on ? __G.pure.uiText('unblurGuests', 'Unblur guests') : __G.pure.uiText('blurGuests', 'Blur guests');
     }
     blurAllBtn.onclick = () => {
-      if (!__C.amAdmin) return;
+      if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsBlocked(); // flip: block all, or unblock all
       (0, /*()*/__C.setMod)('*', 'blur', on);       // one entry, one flood, whatever the room's size
       updateBlurAllBtn();
@@ -11328,14 +11328,14 @@
     const camAllBtn = document.getElementById('camall');
     yield 3104;
     function updateCamAllBtn() {
-      camAllBtn.style.display = __C.amAdmin ? '' : 'none';
-      if (!__C.amAdmin) return;
+      camAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
+      if (!__C.model.door.amAdmin()) return;
       const on = __C.model.admin.guestsCamOff();
       camAllBtn.classList.toggle('on', on);
       camAllBtn.textContent = on ? __G.pure.uiText('videoOn', 'Turn video on') : __G.pure.uiText('videoOff', 'Turn video off');
     }
     camAllBtn.onclick = () => {
-      if (!__C.amAdmin) return;
+      if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsCamOff(); // flip: video off for all, or allow all
       (0, /*()*/__C.setMod)('*', 'cam', on);        // one entry, one flood, whatever the room's size
       updateCamAllBtn();
@@ -11347,14 +11347,14 @@
     const muteAllBtn = document.getElementById('muteall');
     yield 3108;
     function updateMuteAllBtn() {
-      muteAllBtn.style.display = __C.amAdmin ? '' : 'none';
-      if (!__C.amAdmin) return;
+      muteAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
+      if (!__C.model.door.amAdmin()) return;
       const on = __C.model.admin.guestsMuted();
       muteAllBtn.classList.toggle('on', on);
       muteAllBtn.textContent = on ? __G.pure.uiText('unmuteGuests', 'Unmute guests') : __G.pure.uiText('muteGuests', 'Mute guests');
     }
     muteAllBtn.onclick = () => {
-      if (!__C.amAdmin) return;
+      if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsMuted();
       (0, /*()*/__C.setMod)('*', 'mute', on);       // one entry, one flood, whatever the room's size
       updateMuteAllBtn();
@@ -11368,14 +11368,14 @@
     yield 3112;
     function updateShareAllBtn() {
       if (!shareAllBtn) return;
-      shareAllBtn.style.display = __C.amAdmin ? '' : 'none';
-      if (!__C.amAdmin) return;
+      shareAllBtn.style.display = __C.model.door.amAdmin() ? '' : 'none';
+      if (!__C.model.door.amAdmin()) return;
       const on = __C.model.admin.guestsMayShare();
       shareAllBtn.classList.toggle('on', on);
       shareAllBtn.textContent = on ? __G.pure.uiText('stopShares', 'Stop guest shares') : __G.pure.uiText('allowShare', 'Allow screen share');
     }
     if (shareAllBtn) shareAllBtn.onclick = () => {
-      if (!__C.amAdmin) return;
+      if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsMayShare();
       (0, /*()*/__C.setMod)('*', 'share', on);
       updateShareAllBtn();
@@ -11420,7 +11420,7 @@
     function paintStageVoteTargets() {
       for (const host of document.querySelectorAll('#stagefeed .rowtile')) {
         let box = host.querySelector('.stgvotes');
-        if (__C.model.votes.mode() !== 'down' || (0, /*()*/__C.hasAdminRoom)()) { if (box) box.remove(); continue; }
+        if (__C.model.votes.mode() !== 'down' || __C.model.door.hasAdminRoom()) { if (box) box.remove(); continue; }
         if (!box) { box = document.createElement('div'); box.className = 'stgvotes'; host.appendChild(box); }
         const stg = __C.model.stage.ids().filter((id) => id !== __C.model.me.myId());
         const want = stg.map((id) => id + '|' + (__C.model.roster.rosterNames()[id] || '…') + '|' + (__C.model.roster.devOf()[id] && __C.model.votes.mine().down.has(__C.model.roster.devOf()[id]) ? 1 : 0)).join(',');
@@ -11676,7 +11676,7 @@
       document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invClose', 'Close')) + '</button>';
       if (isApp) {
         body.innerHTML = '<p>' + __G.pure.uiText('invApp', 'Send this link. They join you live inside this app.') + '</p>' + linkRowHtml();
-      } else if ((0, /*()*/__C.hasAdminRoom)() || __C.model.room.BROADCAST()) {
+      } else if (__C.model.door.hasAdminRoom() || __C.model.room.BROADCAST()) {
         // The link never carries the host password. Say that only to a reader
         // who holds the key. An open room has no verifier and no host password,
         // even while a capture makes hasAdminRoom() true. A member is told the
@@ -11684,7 +11684,7 @@
         // dhold is on and an admin is here (meetWait.blocks).
         const roomAv = (typeof __C.model.me.av() === 'undefined') ? null : __C.model.me.av();
         const holdsKey = document.body.classList.contains('amadmin')
-          || (typeof __C.amAdmin !== 'undefined' && !!__C.amAdmin)
+          || (typeof __C.model.door.amAdmin() !== 'undefined' && !!__C.model.door.amAdmin())
           || (typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)());
         let doorHolds = false;
         if (roomAv) {
@@ -12558,10 +12558,10 @@
           : __G.pure.uiText('appBlockedSession', '🧩 App hidden for this meeting. This app’s sharer runs an older GifOS, so it can’t be blocked for good.'));
       };
       const stopB = document.getElementById('appstop');
-      stopB.style.display = (isMine || !(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin) ? '' : 'none';
+      stopB.style.display = (isMine || !__C.model.door.hasAdminRoom() || __C.model.door.amAdmin()) ? '' : 'none';
       stopB.textContent = isMine ? __G.pure.uiText('stopApp', 'Stop app') : __G.pure.uiText('stopAppAll', 'Stop for everyone');
       stopB.title = isMine ? __G.pure.uiText('stopAppTip', 'Stop sharing this app with the meeting')
-        : ((0, /*()*/__C.hasAdminRoom)() ? __G.pure.uiText('stopAppTipAdmin', 'Host: stop this app for the whole room')
+        : (__C.model.door.hasAdminRoom() ? __G.pure.uiText('stopAppTipAdmin', 'Host: stop this app for the whole room')
           : __G.pure.uiText('stopAppTipRoom', 'Stop this app for the whole room — everyone sees it was you, and the sharer can re-share'));
       // ONE RUNTIME: in an app-PINNED room the app cannot be unmounted, hidden
       // or swapped — the room's whole identity is this app (docs/one-runtime.md).
@@ -12586,7 +12586,7 @@
       if (__C.model.me.myStatus().app && __C.appKey === __C.model.me.myStatus().app.s) { (0, /*()*/__C.stopApp)(); return; }
       const want = (0, /*()*/__C.findSharedApp)();
       if (!want) return;
-      if ((0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin) { __C.act.say(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
+      if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
       (0, /*()*/__C.stopRoomApp)(want);
     };
     document.getElementById('apphide').onclick = () => {
@@ -12729,13 +12729,13 @@
     yield 3375;
     function paintAiNotesAdmin() {
       const sel = document.getElementById('adm-ai-notes');
-      if (sel) { sel.value = (0, /*()*/__C.aiNotesSetting)(); sel.disabled = !((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin); }
+      if (sel) { sel.value = (0, /*()*/__C.aiNotesSetting)(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
       const box = document.getElementById('adm-ai-wait');
       const ul = box && box.querySelector('ul');
       if (!ul) return;
       ul.textContent = '';
       let n = 0;
-      if ((0, /*()*/__C.aiNotesSetting)() === 'ask' && __C.amAdmin) {
+      if ((0, /*()*/__C.aiNotesSetting)() === 'ask' && __C.model.door.amAdmin()) {
         for (const pid of __C.model.members.ids()) {
           const st = __C.model.roster.statusOf().get(pid);
           if (!st || !st.bot || st.nts !== 2) continue;
@@ -13184,7 +13184,7 @@
         if (opts.perTileBlur) (0, /*()*/__C.setMod)(id, 'blur', true);
         if (opts.blurAll) (0, /*()*/__C.setMod)('*', 'blur', true);
         __C.act.stale('tile', id);
-        const mod = (0, /*()*/__C.modOf)(id);
+        const mod = __C.model.door.modOf(id);
         return { id, blur: (0, /*()*/__C.blurLevelFor)(id), blocked: !!(mod.blur && mod.blur.on) };
       },
       });
@@ -13431,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
