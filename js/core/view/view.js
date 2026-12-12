@@ -5818,12 +5818,12 @@
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
-      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && !!(__G.sub && __G.rights && __G.rights.proofFor) && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
+      const show = !__C.model.me.av() && !__C.model.cc.capOn() && !!(__G.sub && __G.rights && __G.rights.proofFor) && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
-      if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.model.door.amAdmin() ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
+      if (n) { n.style.display = __C.model.cc.capOn() ? '' : 'none'; n.textContent = __C.model.door.amAdmin() ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
     }
-    { const b = document.getElementById('capbtn'); if (b) b.onclick = () => (0, /*()*/__C.capTry)(); }
+    { const b = document.getElementById('capbtn'); if (b) b.onclick = () => __C.act.capTry(); }
     yield 1531;
     function applyAdminUi() {
       const hasAdmin = __C.model.door.hasAdminRoom();
@@ -8869,9 +8869,9 @@
     function renderTranscript() {
       if (!chatPanelOpen() || !transcriptShown()) return; // rebuilt when the transcript is next shown
       const log = document.getElementById('trlog');
-      const lines = (0, /*()*/__C.trBlocks)();
-      const mine = (0, /*()*/__C.trLang)();
-      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc((0, /*()*/__C.trNote)(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
+      const lines = __C.model.cc.trBlocks();
+      const mine = __C.model.cc.trLang();
+      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc(__C.model.cc.trNote(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
       const all = shotsInline(lines);
       const html = all.length
         ? all.map(row).join('')
@@ -8918,20 +8918,20 @@
       c.querySelector('.capcard-n').textContent = note || '';
       const exEl = c.querySelector('.capcard-ex');
       if (ex && (ex.theirs || ex.ours)) {
-        const heardBy = !ex.by || ex.by === __C.model.me.myId() ? __G.pure.uiText('capExMine', 'This device heard') : __G.pure.uiText('capExTheirs', '{name}\'s device heard').replace('{name}', (0, /*()*/__C.capName)(ex.by));
-        for (const [cls, lab, txt] of [['theirs', __G.pure.uiText('capExSaid', '{name}\'s captions said').replace('{name}', (0, /*()*/__C.capName)(v)), ex.theirs], ['ours', heardBy, ex.ours]]) {
+        const heardBy = !ex.by || ex.by === __C.model.me.myId() ? __G.pure.uiText('capExMine', 'This device heard') : __G.pure.uiText('capExTheirs', '{name}\'s device heard').replace('{name}', __C.model.cc.capName(ex.by));
+        for (const [cls, lab, txt] of [['theirs', __G.pure.uiText('capExSaid', '{name}\'s captions said').replace('{name}', __C.model.cc.capName(v)), ex.theirs], ['ours', heardBy, ex.ours]]) {
           const q = document.createElement('div'); q.className = 'capcard-q capcard-q-' + cls;
           const l = document.createElement('b'); l.textContent = lab;
           const t = document.createElement('span'); t.textContent = '\u201c' + (txt || '\u2026') + '\u201d';
           q.appendChild(l); q.appendChild(t); exEl.appendChild(q);
         }
       }
-      c.querySelector('.capcard-h').textContent = __G.pure.uiText('capLater', 'You can change this any time: tap {name}\'s tile or face, then Captions.').replace('{name}', (0, /*()*/__C.capName)(v));
+      c.querySelector('.capcard-h').textContent = __G.pure.uiText('capLater', 'You can change this any time: tap {name}\'s tile or face, then Captions.').replace('{name}', __C.model.cc.capName(v));
       const b = c.querySelector('.capcard-b');
       for (const r of rows) {
         const x = document.createElement('button'); x.type = 'button'; x.textContent = r.t; x.dataset.src = r.src;
         if (r.on) x.setAttribute('aria-pressed', 'true');
-        x.onclick = () => { c.hidden = true; (0, /*()*/__C.capPick)(v, r.src); };
+        x.onclick = () => { c.hidden = true; __C.act.capPick(v, r.src); };
         b.appendChild(x);
       }
       const done = document.createElement('button'); done.type = 'button'; done.className = 'capcard-x'; done.textContent = __G.pure.uiText('capClose', 'Close');
@@ -8945,24 +8945,24 @@
     // shown now, and one tap per choice.
     function capSourceOpen(v, info) {
       if (!__C.model.chat.capTrust() || !v || v === __C.model.me.myId()) return;
-      const name = (0, /*()*/__C.capName)(v), ex = __C.model.chat.capTrust().evidence(v);
-      const ear = ex && ex.by && ex.by !== __C.model.me.myId() ? (0, /*()*/__C.capName)(ex.by) : (info && info.by && info.by !== 'me' && info.by !== __C.model.me.myId() ? (0, /*()*/__C.capName)(info.by) : '');
+      const name = __C.model.cc.capName(v), ex = __C.model.chat.capTrust().evidence(v);
+      const ear = ex && ex.by && ex.by !== __C.model.me.myId() ? __C.model.cc.capName(ex.by) : (info && info.by && info.by !== 'me' && info.by !== __C.model.me.myId() ? __C.model.cc.capName(info.by) : '');
       let title;
       if (info || __C.model.chat.capTrust().stateOf(v, v) === 'distrusted') {
         title = ear ? __G.pure.uiText('capWarnEarPlain', '{name}\'s captions don\'t match what {ear}\'s device hears. Which should you see?').replace('{name}', name).replace('{ear}', ear)
           : __G.pure.uiText('capWarnPlain', '{name}\'s captions don\'t match what your device hears. Which should you see?').replace('{name}', name);
       } else title = __G.pure.uiText('capSrcTitle', 'Captions for {name}').replace('{name}', name);
-      const rows = (0, /*()*/__C.capRows)(v);
+      const rows = __C.model.cc.capRows(v);
       if (!info) rows.push({ src: 'flag', t: __G.pure.uiText('capFlag', 'These captions are wrong') });
       if (info && __C.clog) (0, /*()*/__C.clog)('captrust warn', String(v).slice(0, 6), info.why, String(__C.model.chat.capTrust().choice(v).show).slice(0, 6));
       const other = document.getElementById(info ? 'capsrc' : 'capwarn'); if (other) other.hidden = true;
-      capCard(info ? 'capwarn' : 'capsrc', v, title, (0, /*()*/__C.capNowNote)(v), rows, ex);
+      capCard(info ? 'capwarn' : 'capsrc', v, title, __C.model.cc.capNowNote(v), rows, ex);
     }
     // An open card says what the evidence did since the pick, live: it is painted again when that note changes.
     function capCardRefresh() {
       const c = document.getElementById('capsrc');
       if (!c || c.hidden || !c.dataset.voice || !__C.model.chat.capTrust()) return;
-      const n = c.querySelector('.capcard-n'), v = c.dataset.voice, now = (0, /*()*/__C.capNowNote)(v);
+      const n = c.querySelector('.capcard-n'), v = c.dataset.voice, now = __C.model.cc.capNowNote(v);
       if (n && n.textContent !== now) capSourceOpen(v);
     }
     yield 2725;
@@ -8984,8 +8984,8 @@
         sel.value = v;
       }
       __C.act.cc({ lang: v });   // stored, and the engine restarts in it
-      (0, /*()*/__C.capPublish)();
-      __C.act.say(__G.pure.uiText('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', (0, /*()*/__C.ccLangLabel)()));
+      __C.act.capPublish();
+      __C.act.say(__G.pure.uiText('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', __C.model.cc.ccLangLabel()));
       try { capLangAsk(); } catch (e) {}
     }
     yield 2743;
@@ -8995,7 +8995,7 @@
       let c = document.getElementById('caplang');
       if (c && !c.hidden) { if (!s || s.lang !== c.dataset.lang) c.hidden = true; return; }   // asking already, or no longer true
       if (!s) return;
-      const heard = (0, /*()*/__C.capLangName)(s.lang), mine = (0, /*()*/__C.capLangName)((0, /*()*/__C.capLangMine)());
+      const heard = __C.model.cc.capLangName(s.lang), mine = __C.model.cc.capLangName(__C.model.cc.capLangMine());
       if (!c) { c = document.createElement('div'); c.id = 'caplang'; c.className = 'capcard dlg-box'; c.setAttribute('role', 'dialog'); document.body.appendChild(c); }
       c.dataset.lang = s.lang;
       c.innerHTML = '<div class="capcard-t dlg-head"></div><div class="capcard-body dlg-body"><div class="capcard-h"></div></div><div class="capcard-b dlg-actions"></div>';
@@ -9003,15 +9003,15 @@
       c.querySelector('.capcard-h').textContent = __G.pure.uiText('capLangLater', 'You can change this any time: Settings, then Captions language.');
       const b = c.querySelector('.capcard-b');
       const btn = (src, t, fn) => { const x = document.createElement('button'); x.type = 'button'; x.dataset.src = src; x.textContent = t; x.onclick = () => { c.hidden = true; fn(); }; b.appendChild(x); };
-      btn('switch', __G.pure.uiText('capLangSwitch', 'Switch to {heard}').split('{heard}').join(heard), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang switch', s.lang); ccLangSet((0, /*()*/__C.capLangTag)(s.lang)); });
+      btn('switch', __G.pure.uiText('capLangSwitch', 'Switch to {heard}').split('{heard}').join(heard), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang switch', s.lang); ccLangSet(__C.model.cc.capLangTag(s.lang)); });
       btn('keep', __G.pure.uiText('capLangKeep', 'Keep {mine}').split('{mine}').join(mine), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang keep', s.lang); __C.model.chat.capLang().keep(s.lang); });
       c.hidden = false;
-      if (__C.clog) (0, /*()*/__C.clog)('caplang ask', s.lang, s.n, s.need, __G.pure.trLangOf((0, /*()*/__C.capLangMine)()));
+      if (__C.clog) (0, /*()*/__C.clog)('caplang ask', s.lang, s.n, s.need, __G.pure.trLangOf(__C.model.cc.capLangMine()));
     }
     yield 2745;
     function paintCcLocal() {
       const el = document.getElementById('cclocal-st'); if (!el) return;
-      const blocked = (0, /*()*/__C.ccLocalBlocked)();
+      const blocked = __C.model.cc.ccLocalBlocked();
       let t;
       if (blocked) t = '⚠ ' + blocked;
       else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + __G.pure.uiText('setCcLocalReady', 'Ready. The speech model is on this phone.');
@@ -9169,7 +9169,7 @@
       // browser's captions are writing now), "Use browser captions" offers what is so, and the chip only covered the
       // person's way (coordinator 2026-12-09, SHAREFIX2). Settings -> Captions says it in words (paintWspStatus).
       const browserHas = __C.model.cc.engine() !== 'whisper' || ((__C.model.media.cc() || {}).run === 'browser');
-      if (!browserHas && __C.model.me.myId() && __C.model.cc.chosen() && ((0, /*()*/__C.capSend)() || (0, /*()*/__C.trWrites)()) && !wspChipGone()) {
+      if (!browserHas && __C.model.me.myId() && __C.model.cc.chosen() && (__C.model.cc.capSend() || __C.model.cc.trWrites()) && !wspChipGone()) {
         const k = ((__C.model.media.cc() || {}).wsp || {}).k;
         if (k === 'missing' || k === 'failed' || k === 'unsupported') {
           if (wspChip.k !== k) { wspChip.k = k; wspChip.at = Date.now(); }
@@ -9224,7 +9224,7 @@
     yield 2859;
     function paintTxMark() {
       const el = document.getElementById('txmark'); if (!el) return;
-      const why = (0, /*()*/__C.txMarkWhy)();
+      const why = __C.model.cc.txMarkWhy();
       const words = why === 'sending' ? __G.pure.uiText('sendingCaptions', 'Sending captions') : why === 'paused' ? __G.pure.uiText('stCaptionsPaused', 'Captions paused') : why === 'receiving' ? __G.pure.uiText('receivingCaptions', 'Receiving captions') : '';
       const want = why ? '' : 'none';
       if (el.style.display !== want) el.style.display = want;
@@ -9235,9 +9235,9 @@
       }
     }
     function paintTranscriptControls() {
-      const send = document.getElementById('ccsend'); if (send) send.checked = (0, /*()*/__C.capSend)();
-      const shots = document.getElementById('trshots'); if (shots) { try { shots.checked = !!__C.model.chat.shots().pick; shots.disabled = !(0, /*()*/__C.trKeeps)(); } catch (e) {} }
-      const mode = (0, /*()*/__C.trMode)();
+      const send = document.getElementById('ccsend'); if (send) send.checked = __C.model.cc.capSend();
+      const shots = document.getElementById('trshots'); if (shots) { try { shots.checked = !!__C.model.chat.shots().pick; shots.disabled = !__C.model.cc.trKeeps(); } catch (e) {} }
+      const mode = __C.model.cc.trMode();
       for (const r of document.querySelectorAll('input[name="trmode"]')) r.checked = (r.value || '') === (mode || 'off') || (r.value === 'off' && !mode);
       const can = document.getElementById('ccsend-can');
       if (can) {
@@ -9247,10 +9247,10 @@
     }
     function wireTranscriptControls() {
       const send = document.getElementById('ccsend');
-      if (send) send.onchange = () => { (0, /*()*/__C.setCapSend)(send.checked); __C.act.say(send.checked ? __G.pure.uiText('stSendingCaptionsOn', 'Sending your captions to the meeting.') : __G.pure.uiText('stSendingCaptionsOff', 'Your captions are off. The others may still write you down.'), 6000); };
+      if (send) send.onchange = () => { __C.act.setCapSend(send.checked); __C.act.say(send.checked ? __G.pure.uiText('stSendingCaptionsOn', 'Sending your captions to the meeting.') : __G.pure.uiText('stSendingCaptionsOff', 'Your captions are off. The others may still write you down.'), 6000); };
       for (const r of document.querySelectorAll('input[name="trmode"]')) r.onchange = () => {
         if (!r.checked) return;
-        (0, /*()*/__C.setTrMode)(r.value === 'off' ? '' : r.value);
+        __C.act.setTrMode(r.value === 'off' ? '' : r.value);
         __C.act.say(r.value === 'share' ? __G.pure.uiText('stTranscriptShare', 'You keep a transcript and share the voices you write down with the room.') : r.value === 'keep' ? __G.pure.uiText('stTranscriptKeep', 'You keep a transcript on this device.') : __G.pure.uiText('stTranscriptOff', 'No transcript is kept on this device.'), 6000);
       };
       const shots = document.getElementById('trshots');
@@ -9291,9 +9291,9 @@
       // back from a Whisper give-up) and announces it: changed('cc') repaints the buttons (paintCcView).
       __C.act.ccShow(!__C.model.chat.ccShow());
       if (!__C.model.chat.ccShow()) return;
-      const lines = (0, /*()*/__C.trBlocks)();
+      const lines = __C.model.cc.trBlocks();
       const last = lines.length ? lines[lines.length - 1] : null;
-      if (last) showCaption(last.byId, (0, /*()*/__C.trNote)(last) + last.text);
+      if (last) showCaption(last.byId, __C.model.cc.trNote(last) + last.text);
     };
     const ccDockBtn = document.getElementById('ccdock');
     // ---- REPLAY (the media plane's replay ear; this is only its drawing) ------------------------------------------------
@@ -9428,8 +9428,8 @@
     function refreshTrBtn() {
       // The Transcript window exists only on a page that keeps one.
       const btn = document.getElementById('trbtn');
-      if (btn) btn.style.display = (0, /*()*/__C.trKeeps)() ? '' : 'none';
-      if (!(0, /*()*/__C.trKeeps)()) { const w = document.getElementById('trwrap'); if (w && w.classList.contains('show')) setPanelView(false); }
+      if (btn) btn.style.display = __C.model.cc.trKeeps() ? '' : 'none';
+      if (!__C.model.cc.trKeeps()) { const w = document.getElementById('trwrap'); if (w && w.classList.contains('show')) setPanelView(false); }
     }
     // THE VIEW'S SUBSCRIPTIONS (the core's notify mechanism): each painter paints its topic at once and again whenever the
     // core says it changed, in this order. The care camera seat's line and the camera watch's alarm ('care', 'alarm') are
@@ -12729,13 +12729,13 @@
     yield 3375;
     function paintAiNotesAdmin() {
       const sel = document.getElementById('adm-ai-notes');
-      if (sel) { sel.value = (0, /*()*/__C.aiNotesSetting)(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
+      if (sel) { sel.value = __C.model.cc.aiNotesSetting(); sel.disabled = !(__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()); }
       const box = document.getElementById('adm-ai-wait');
       const ul = box && box.querySelector('ul');
       if (!ul) return;
       ul.textContent = '';
       let n = 0;
-      if ((0, /*()*/__C.aiNotesSetting)() === 'ask' && __C.model.door.amAdmin()) {
+      if (__C.model.cc.aiNotesSetting() === 'ask' && __C.model.door.amAdmin()) {
         for (const pid of __C.model.members.ids()) {
           const st = __C.model.roster.statusOf().get(pid);
           if (!st || !st.bot || st.nts !== 2) continue;
@@ -13431,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

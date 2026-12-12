@@ -883,8 +883,8 @@
     var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
     try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}
     if (SS && pics.length) {
-      var mine = C.trLang();
-      var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
+      var mine = C.model.cc.trLang();
+      var lines = C.model.cc.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.model.cc.trNote(l) + l.text }; });
       zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who, pics).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
     }
     // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made

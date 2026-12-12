@@ -924,7 +924,7 @@
     // device's own pictures of the screens it is shown (the media plane takes them by the core's rules: model.media.shots());
     // UNTICKED until the person ticks it (a page left open for hours must not fill the browser's memory unseen), remembered
     // in this browser (the core keeps the pick: model.chat.shots().pick, act.shots(on)).
-    function trKept() { try { return !!C.trKeeps(); } catch (e) { return false; } }
+    function trKept() { try { return !!C.model.cc.trKeeps(); } catch (e) { return false; } }
     function trShows() { return controls.has('transcript') && why === 'ok' && roomHosted() && trKept(); }
     function shotsOn() { try { return !!C.model.chat.shots().pick; } catch (e) { return false; } }   // default off
     function shotWho(s) { return tr('trShotWho', '{name}\'s screen', { name: s.name || '?' }); }   // this page shows other people's screens only
@@ -935,7 +935,7 @@
     var trSig = '';
     function trItems() {
       var lines = [], shots = [];
-      try { lines = C.trBlocks(); } catch (e) {}
+      try { lines = C.model.cc.trBlocks(); } catch (e) {}
       try { shots = C.model.media.shots() || []; } catch (e) {}
       if (!shots.length) return lines;
       return lines.concat(shots.map(function (s) { return { at: s.at, shot: s }; })).sort(function (a, b) { return a.at - b.at; });
@@ -943,7 +943,7 @@
     function renderTrPanel() {
       if (panel !== 'tr') return;
       var items = trItems(), mine = '';
-      try { mine = C.trLang(); } catch (e) {}
+      try { mine = C.model.cc.trLang(); } catch (e) {}
       var last = items[items.length - 1];
       var sig = items.length + ':' + (last ? (last.shot ? last.shot.id : last.end + ':' + last.text.length) : '') + ':' + shotsOn();
       if (sig === trSig) return;
@@ -964,7 +964,7 @@
           li.appendChild(cap); li.appendChild(img);
         } else {
           var who = document.createElement('b'); who.textContent = String(l.by || tr('someone', 'Someone')).slice(0, GifOS.link.NAME_MAX);
-          var tx = document.createElement('span'); tx.textContent = String(C.trNote(l) + l.text).slice(0, 4000);
+          var tx = document.createElement('span'); tx.textContent = String(C.model.cc.trNote(l) + l.text).slice(0, 4000);
           li.appendChild(who); li.appendChild(tx);
           if (l.lang && l.lang !== mine) { var lg = document.createElement('small'); lg.textContent = ' (' + l.lang + ')'; li.appendChild(lg); }
         }
