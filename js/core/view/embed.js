@@ -886,7 +886,7 @@
       if (chatOff()) { sayChatNote(tr('chatOff', 'The host has turned chat off.')); return; }
       // The first line from this seat asks for the name it goes out under (the meeting's name, this browser only).
       if (!myNameSet()) { showNameCard(true); return; }
-      var m = { id: GifOS.pure.uid('m'), by: C.myName(), byId: C.model.me.myId(), at: Date.now(), text: text.slice(0, 2000) };
+      var m = { id: GifOS.pure.uid('m'), by: C.model.me.myName(), byId: C.model.me.myId(), at: Date.now(), text: text.slice(0, 2000) };
       var r = false;
       try { r = C.act.postChat(m); } catch (e) { r = false; }
       if (!r) { sayChatNote(tr('chatWait', 'Slow mode: wait a few seconds before posting again.')); return; }

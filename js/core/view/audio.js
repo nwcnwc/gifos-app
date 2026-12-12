@@ -78,7 +78,7 @@
     function people() {
       var out = [], seen = new Set();
       var st = me();
-      try { out.push({ id: C.myId, name: C.myName() || T('whoYou', 'You'), me: true, muted: !!st.muted }); seen.add(C.myId); } catch (e) {}
+      try { out.push({ id: C.myId, name: C.model.me.myName() || T('whoYou', 'You'), me: true, muted: !!st.muted }); seen.add(C.myId); } catch (e) {}
       var ids = [];
       try { ids = Array.from(C.model.members.ids() || []); } catch (e) {}
       try { C.peers.forEach(function (p, id) { ids.push(id); }); } catch (e) {}
