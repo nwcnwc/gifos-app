@@ -151,6 +151,12 @@
   // THE DOWNLOAD METER (Nathan 11-28): the bytes the first check needs (the runtime and the first model; pins marked
   // `first`) counted as they arrive, so a tile held back for it can say how far along it is. video.progress() / onProgress.
   const meter = { total: 0, done: 0, ready: false, fns: new Set(), at: 0 };   // at: when the last bytes arrived
+  // THE WORKER'S PULSE (XVSLOW, 2026-12-12): when the check's own worker (the chain's first-model worker, or a host's runner) last
+  // answered anything: the runtime started, a model loaded, a look scored, an error. The worker is serial: on one WebAssembly
+  // thread (a Pi 4) a look sent while it loads a model waits behind that load, and the load's answer is progress, not a stall.
+  // n counts the answers (the keep decision below counts answers, so a wall clock set back cannot fake one).
+  const heard = { at: 0, n: 0 };
+  const beat = () => { heard.at = Date.now(); heard.n++; };
   let urgent = false;   // a picture is waiting on the models: no more low-priority fetches
   // PAUSE (MEETSLOW 11-28): the background download must never compete with a page the person is loading. Every low-priority
   // fetch carries lowAC's signal; pauseLow() aborts them all (a part never kept is dropped, a kept file is not fetched again).
@@ -397,7 +403,8 @@
     });
   }
   // One worker: the runtime, then models by id, then frames. Every byte it gets was checked against its pin.
-  function vworker() {
+  // onAnswer: called on every message the worker sends (the chain's worker passes beat; the GPU tier's worker passes nothing).
+  function vworker(onAnswer) {
     const w = new Worker(DIR + 'video-worker.js');
     const waiting = new Map(), loads = new Map();
     let seq = 0, rt = null, dead = '';
@@ -410,6 +417,7 @@
     };
     w.onmessage = (ev) => {
       const m = ev.data || {};
+      if (onAnswer) onAnswer();
       if (m.op === 'runtime') { if (rt) { const cb = rt; rt = null; m.ok ? cb.ok(m.ep) : cb.bad(new Error(m.error)); } return; }
       if (m.op === 'model') { const cb = loads.get(m.id); if (cb) { loads.delete(m.id); m.ok ? cb.ok({ ms: m.ms, loadMs: m.loadMs }) : cb.bad(new Error(m.error)); } return; }
       const cb = waiting.get(m.seq);
@@ -533,15 +541,17 @@
   //   fetches m.file and checks every byte against its pin, and says which bytes it loaded)
   //   backend.run(id, rgba) -> Promise<{ p, ms }>   backend.pixels(src, size) -> Promise<RGBA size x size>   backend.close()
   // A host that loaded bytes other than the pin is a tampered check, never a pass. There is no GPU tier.
-  function hostWorker(be) {
+  function hostWorker(be, onAnswer) {
+    const said = (x) => { if (onAnswer) onAnswer(); return x; };
+    const failed = (e) => { if (onAnswer) onAnswer(); throw e; };
     return {
       loadPinned(m) {
-        return Promise.resolve(be.load(m)).then((t) => {
+        return Promise.resolve(be.load(m)).then(said, failed).then((t) => {
           if (!t || t.sha256 !== m.file.sha256) throw new Error('download failed: ' + m.file.name + ' does not match its pin');
           return { ms: t.ms, loadMs: t.loadMs };
         });
       },
-      run(id, rgba) { return Promise.resolve(be.run(id, rgba)); },
+      run(id, rgba) { return Promise.resolve(be.run(id, rgba)).then(said, failed); },
       close() { try { be.close(); } catch (e) {} },
     };
   }
@@ -582,7 +592,7 @@
       const pin0 = pinsFrom(c, opts);
       const pin = (f) => Object.assign(pin0(f), { first: !meter.ready });   // counted in the meter until the first check is ready
       if (!meter.total) meter.total = ['js', 'wasm', 'mjs'].reduce((a, k) => a + (c.runtime[k].bytes || 0), 0) + c.chain.filter((m) => !m.lazy).reduce((a, m) => a + (m.file.bytes || 0), 0);
-      const w = be ? hostWorker(be) : vworker();
+      const w = be ? hostWorker(be, beat) : vworker(beat);   // its answers are the worker's pulse (heard.at)
       // the frame as a model's RGBA input: this page's canvas, or the host's own pixels (a decoded frame of a Node track)
       // A page's host runner (a box that runs the models for its seats) takes this page's own pixels: it names no pixels().
       const hostPx = !!(be && typeof be.pixels === 'function');
@@ -697,7 +707,7 @@
     const p = chainP;
     if (!p) return false;
     chainP = null;
-    meter.ready = false; meter.done = 0; urgent = false;
+    meter.ready = false; meter.done = 0; urgent = false; heard.at = 0;
     p.then((e) => e.close(), () => {});
     return true;
   }
@@ -776,6 +786,12 @@
     // tries again after XV_RETRY_MS, longer after each failure in a row (fails, up to XV_RETRY_MAX_MS). Meanwhile every
     // picture it must check stays held (can't check), and the first look that works lifts that by itself.
     let gen = 0, abandon = null, fails = 0;
+    // KEEP A LIVE WORKER (XVSLOW): a look abandoned as stalled leaves its check here, not unloaded at once (stalledCheck: { e, p, n }).
+    // At the retry the check is used again only if its worker answered after the stall (heard.n > n: it was slow, not hung;
+    // on a 32-bit device every fresh worker asks for new WebAssembly memory); a worker that answered nothing since is dropped
+    // and a fresh one opened, as before; a kept check that stalls again before any look worked is dropped (kept once in a row).
+    // Every picture stays held (can't check) until a look works either way.
+    let stalledCheck = null, keptAgain = false;   // keptAgain: the check now in use was kept after a stall and no look has worked since
     const bounded = (p) => new Promise((ok, bad) => { abandon = bad; Promise.resolve(p).then(ok, bad); });
     const onAble = typeof opts.onAble === 'function' ? opts.onAble : null;
     function able(why) {
@@ -1049,14 +1065,21 @@
           if (r.same && !lumaSame(l, r.same.l)) { r.same = null; log('xv same ' + String(src.id).slice(0, 8) + ' forgot (moved)'); }   // the picture moved off the remembered one: forgotten for good
           if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
-        // THE BOUND: a look in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that
-        // does not report: the device cannot check now (a hidden page's clocks are throttled: judged once it is shown).
-        // It is then ABANDONED (XVSTUCK): the loop drops the check and tries again, rather than waiting on it for good.
+        // THE BOUND: a job in flight longer than XV_STALL_MS, or models that have sent no bytes for as long, is a check that does
+        // not report in time: the device cannot check now and every picture it must check is HELD (a hidden page's clocks are
+        // throttled: judged once it is shown). That hold is never later than before (XVSLOW changed nothing in it).
+        // ABANDONING the job (XVSTUCK: the loop drops it and tries again, rather than waiting on it for good) is a separate
+        // question: a worker that is still answering (a Pi 4 loads the confirming model in ~20 s on one thread, and a look sent
+        // meanwhile waits behind that load) is slow, not hung: its job goes on, held, and the look that returns lifts the hold.
+        // A worker that has answered nothing for XV_STALL_MS is abandoned, as is any job out for 2 x XV_STALL_MS (answers that
+        // were not its own, e.g. another loop's, cannot keep a job alive for good).
         if (busy && busyAt && !(root.document && root.document.hidden)) {
           const t = now();
           let why = '';
           if (t - Math.max(busyAt, meter.at) > T.XV_STALL_MS) why = eng ? 'stall' : 'load';   // bytes still arriving (a model on a slow line) is no stall
-          if (why) { able(why); if (abandon) { const a = abandon; abandon = null; a(new Error('xv ' + (why === 'load' ? 'load' : 'look') + ' stalled ' + Math.round((t - busyAt) / 1000) + 's')); } }
+          const pulse = heard.at <= t ? heard.at : 0;   // a pulse "from the future" (the clock was set back) proves nothing
+          const silent = t - Math.max(busyAt, meter.at, pulse) > T.XV_STALL_MS || t - busyAt > 2 * T.XV_STALL_MS;
+          if (why) { able(why); if (abandon && silent) { const a = abandon; abandon = null; a(new Error('xv ' + (why === 'load' ? 'load' : 'look') + ' stalled ' + Math.round((t - busyAt) / 1000) + 's')); } }
         }
       } catch (e) {}
       if (kick && !busy && eng) { if (timer) clearTimeout(timer); timer = setTimeout(tick); }
@@ -1281,11 +1304,15 @@
         else if ((eng || chainP) && !opts.engine && T.XV_UNLOAD_MS > 0 && now() - (lastSrcAt || engAt) >= T.XV_UNLOAD_MS) {
           // NOTHING TO CHECK for XV_UNLOAD_MS (a seat whose check is required but that shows and sends no picture, e.g. a bot
           // with its camera off): the check goes; the next picture loads it again and is held until its first look.
-          eng = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
+          eng = null; stalledCheck = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
         }
         if (a.length) {
+          if (!eng && stalledCheck) {
+            const k = stalledCheck; stalledCheck = null;
+            if (chainP === k.p && heard.n > k.n) { keptAgain = true; eng = k.e; engAt = now(); busyAt = engAt; log('xv keep (the worker answered ' + (heard.n - k.n) + 'x since the stall)'); }
+            else { if (chainP === k.p) videoUnload(); log('xv drop (no answer from the worker since the stall)'); }
+          }
           if (!eng) { const e1 = await bounded(open()); if (g !== gen) return; eng = e1; err = ''; engAt = now(); busyAt = engAt; }
-          if (!preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           const p = pick(a);
           const j0 = now(), hotJob = !!p && (p.r.sus || p.r.tripped || p.r.hotUntil > j0);   // a hot look keeps its own pace, outside the lane
           if (p && p.job === 'confirm') await bounded(confirmJob(p.src, p.el, p.r));
@@ -1307,7 +1334,11 @@
             feed(p.src.id, p.r, res, 'chain', lk);
           }
           abandon = null;
-          if (p && !stopped) { able(''); fails = 0; }   // a look worked: this device can check
+          if (p && !stopped) { able(''); fails = 0; keptAgain = false; }   // a look worked: this device can check
+          // The confirming model is readied only AFTER a look returned (XVSLOW): the worker is serial, so a load started beside the
+          // first burst made every first look wait behind it (a Pi 4: the first proof took 28.5 s of the 30 s bound). Until it is
+          // there a suspect picture waits held for its confirm (confirmReady), never shown on the first model alone.
+          if (p && !stopped && !preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
           wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says. A routine look the lane held back: as
           // soon as the lane has rested.
@@ -1327,13 +1358,16 @@
           // or every other picture would wait XV_RETRY_MS (30 s) for its check behind it.
           wait = T.XV_FIRST_GAP_MIN_MS;
         } else {
-          able(failKind(err, !eng));   // first: every picture this page must check is held before any first-look hold ends
+          const kind = failKind(err, !eng);
+          able(kind);   // first: every picture this page must check is held before any first-look hold ends
           gen++;   // whatever the failed look still does when it answers changes nothing
           // DROP THE CHECK, NOT ONLY THIS LOOP'S HOLD ON IT (XVSTUCK): the page keeps one loaded check (videoOpen's chain), and a
           // worker that died (memory pressure on a phone) or hung keeps failing every look made through it. The next try opens
-          // a fresh one (the files come from Cache Storage).
+          // a fresh one (the files come from Cache Storage). A look that only STALLED leaves the check in stalledCheck: the retry keeps
+          // it if its worker answered since (slow, alive), else drops it then (XVSLOW).
+          if (kind === 'stall' && eng && !opts.engine && chainP && !keptAgain) stalledCheck = { e: eng, p: chainP, n: heard.n };
+          else if (!opts.engine) { stalledCheck = null; keptAgain = false; videoUnload(); }   // a kept check that stalls again is dropped
           eng = null; tierNow = ''; preloaded = false;
-          if (!opts.engine) videoUnload();
           // A picture waiting for its first look stays held through the failure (the can't-check hold covers it): an error is
           // never a look, so it is let go only by a look that works.
           fails++;
