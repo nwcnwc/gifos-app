@@ -881,7 +881,7 @@ function participant(opts) {
     if (closed || (ending && polite)) return Promise.resolve();
     if (!polite) { stopAll(); return Promise.resolve(); }
     ending = true;
-    try { meeting.core.leaveMeeting(); } catch (e) { fail('leave', e); }
+    try { meeting.core.act.leaveMeeting(); } catch (e) { fail('leave', e); }
     try { if (context.GifOS && context.GifOS.debugLogOut) context.GifOS.debugLogOut(); } catch (e) { fail('debuglog', e); }
     const drain = (context.GifOS && context.GifOS.timings && context.GifOS.timings.FAREWELL_DRAIN_MS) || 0;
     return new Promise((res) => { const t = setTimeout(() => { stopAll(); res(); }, drain); if (t.unref) t.unref(); });
