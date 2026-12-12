@@ -1012,7 +1012,7 @@
         powerFacts.battery = { charging: !!b.charging, level: b.level };
         powerUpdate();
         adapt();
-        if (tripped) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stPluggedInButTheBattery', '🔋 Plugged in, but the battery is falling. Sending lighter video.'));
+        if (tripped) (0, /*()*/__C.setStatus)(__G.pure.uiText('stPluggedInButTheBattery', '🔋 Plugged in, but the battery is falling. Sending lighter video.'));
         else if (wasCharging !== powerFacts.battery.charging && !(wasCharging === null && powerFacts.battery.charging)) (0, /*()*/__C.setStatus)(powerFacts.battery.charging ? '🔌 On power — full video quality restored.'
           : '🔋 On battery — sending lighter video to stretch it (' + Math.round(b.level * 100) + '%).');
       };
@@ -1076,7 +1076,7 @@
       if ((0, /*()*/__C.roomPastSection)()) return true;
       for (const [pid, st] of __C.statusOf) {
         if (pid === __C.myId || __C.model.members.state(pid) === 'gone') continue;
-        if ((0, /*()*/__C.seatDark)(st) || (0, /*()*/__C.forcedCamOff)(pid) || (typeof __C.shareBlocked === 'function' && (0, /*()*/__C.shareBlocked)(pid))) continue;
+        if (__G.pure.seatDark(st) || (0, /*()*/__C.forcedCamOff)(pid) || (typeof __C.shareBlocked === 'function' && (0, /*()*/__C.shareBlocked)(pid))) continue;
         return true;
       }
       return false;
@@ -1113,7 +1113,7 @@
       setParked(idle);
       if (idle) {
         try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stPhoneLooksParkedLettingThe', '😴 Phone looks parked — letting the screen rest. Tap for full quality.'));
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stPhoneLooksParkedLettingThe', '😴 Phone looks parked — letting the screen rest. Tap for full quality.'));
       } else keepAwake();
     }, 10000);
     // (No orientation listener, deliberately — nothing here reacts to rotation.
@@ -1505,7 +1505,7 @@
         if (reason !== 'flip') return false;
         camFacing = 'user';
         camGrabbing = false;
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCamPickFailed', 'That camera could not be opened. Your camera did not change.'));
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stCamPickFailed', 'That camera could not be opened. Your camera did not change.'));
         regrabCamera('flipBack');
         return true;
       };
@@ -1516,7 +1516,7 @@
           if (flip && !s.getVideoTracks()[0] && reason === 'flip') { for (const t of s.getTracks()) { try { t.stop(); } catch (e) {} } flipFailed(); return; }
           camGrabbing = false;
           const nv = s.getVideoTracks()[0], na = s.getAudioTracks()[0];
-          if (picked && nv) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCamOnNamed', 'Camera on: {name}').replace('{name}', camLabelOf(nv)));
+          if (picked && nv) (0, /*()*/__C.setStatus)(__G.pure.uiText('stCamOnNamed', 'Camera on: {name}').replace('{name}', camLabelOf(nv)));
           // fresh tracks come back live — restore the user's actual choices
           if (nv) nv.enabled = !__C.myStatus.camOff;
           if (na) na.enabled = !__C.myStatus.muted;
@@ -1547,7 +1547,7 @@
           camGrabbing = false;
           if (death) (0, /*()*/__C.planMeasured)('camBack', 'fail');
           // A picked camera that would not open: back to the one that worked.
-          if (picked) { camDeviceId = camPickPrev; (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCamPickFailed', 'That camera could not be opened. Your camera did not change.')); }
+          if (picked) { camDeviceId = camPickPrev; (0, /*()*/__C.setStatus)(__G.pure.uiText('stCamPickFailed', 'That camera could not be opened. Your camera did not change.')); }
           camReport();
         });
     }
@@ -1792,8 +1792,8 @@
         micInputs = micInputsOf(list);
         const ins = __C.IS_ANDROID ? devRowsOf(list, 'audioinput') : [];
         const loud = ins.find((r) => r.label === 'Speakerphone'), ear = ins.find((r) => r.label === 'Headset earpiece');
-        const routes = loud && ear ? [Object.assign({}, loud, { route: 'speaker', label: (0, /*()*/__C.uiText)('spkRouteLoud', 'Speaker') }),
-          Object.assign({}, ear, { route: 'earpiece', label: (0, /*()*/__C.uiText)('spkRouteEar', 'Earpiece (hold to ear)') })] : [];
+        const routes = loud && ear ? [Object.assign({}, loud, { route: 'speaker', label: __G.pure.uiText('spkRouteLoud', 'Speaker') }),
+          Object.assign({}, ear, { route: 'earpiece', label: __G.pure.uiText('spkRouteEar', 'Earpiece (hold to ear)') })] : [];
         if (micDeviceId && !micInputs.some((m) => m.id === micDeviceId) && !routes.some((m) => m.id === micDeviceId)) micDeviceId = '';
         noteCams(list);
         spkOutputs = devRowsOf(list, 'audiooutput');
@@ -2061,7 +2061,7 @@
         else if (tapped) { if (!__C.myStatus.muted) setMicOn(na, true); }   // muted again while it opened: it is let go below
         else if (unmute && !na.enabled) setMicOn(na, true);
         else if (unmute) (0, /*()*/__C.kickStageMic)(na);
-        if (unmute === true && !locked) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicOnNamed', 'Mic on: {name}').replace('{name}', micLabelOf(na)));
+        if (unmute === true && !locked) (0, /*()*/__C.setStatus)(__G.pure.uiText('stMicOnNamed', 'Mic on: {name}').replace('{name}', micLabelOf(na)));
       }).catch(() => {
         // mic re-grab refused — keep the current mode. A pick that could not
         // be opened says so, and the mic that was working stays: the pick is
@@ -2076,7 +2076,7 @@
         else if (micDeviceId && !(held && held.readyState === 'live' && !isQuietMic(held))) { micDeviceId = ''; retry = true; }
         if (retry) return;
         if (tapped && isQuietMic(__C.localStream && __C.localStream.getAudioTracks()[0])) { __C.myStatus.muted = true; (0, /*()*/__C.planMeasured)('controls'); }   // the unmute did not open a mic: muted, as the person sees
-        if (unmute) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.'));
+        if (unmute) (0, /*()*/__C.setStatus)(__G.pure.uiText('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.'));
       })
         .finally(() => {
           micGrabbing = false;
@@ -6042,7 +6042,7 @@
           if (shareRecoverMode) { shareAsk(); return; }
           const denied = err && (err.name === 'NotAllowedError' || err.name === 'AbortError');
           if (denied) (0, /*()*/__C.sayState)('shareCancelled');
-          else (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('shareFailed', 'Couldn’t share the screen ({err}).').replace('{err}', (err && err.name) || 'error'));
+          else (0, /*()*/__C.setStatus)(__G.pure.uiText('shareFailed', 'Couldn’t share the screen ({err}).').replace('{err}', (err && err.name) || 'error'));
         });
     }
     // A STREAM THE SURFACE MADE ITSELF as this seat's screen share (Remote Control's home computer shares its own captured
@@ -6083,7 +6083,7 @@
       // and it does not tell the page anything except this event. Without
       // it the room keeps a frozen last frame of a share that ended, the
       // sharer's camera never comes back, and the only cure is a reload.
-      vt.onended = () => stopScreenShare((0, /*()*/__C.uiText)('shareEndedByBrowser', 'the browser ended the share'));
+      vt.onended = () => stopScreenShare(__G.pure.uiText('shareEndedByBrowser', 'the browser ended the share'));
       refreshOutbound();   // republish: self-view, row-mates, the stg: feed
       showLocalScreen();   // the slide, now — the mosaic sweep can be seconds later
       if (!__C.model.me.screenSteppedUp()) (0, /*()*/__C.broadcastStatus)(); // setStage already told the room
@@ -6106,8 +6106,8 @@
       (0, /*()*/__C.refreshAllTiles)();
       if (!(0, /*()*/__C.screenSharers)().length) paintStageStrip(null);
       (0, /*()*/__C.setStatus)(why
-        ? (0, /*()*/__C.uiText)('shareStoppedWhy', 'Screen share stopped — {why}.').replace('{why}', why)
-        : (0, /*()*/__C.uiText)('shareStopped', 'Screen share stopped.'));
+        ? __G.pure.uiText('shareStoppedWhy', 'Screen share stopped — {why}.').replace('{why}', why)
+        : __G.pure.uiText('shareStopped', 'Screen share stopped.'));
     }
     // The stage element is a second <video>. Headless camera failure hides
     // the self tile (tileNote), and refreshOutbound never puts that display
@@ -6192,7 +6192,7 @@
         if (!r.v) throw new Error('no picture');
       } catch (e) {
         if (__C.rbNow === r) { (0, /*()*/__C.planMeasured)('rb', null); (0, /*()*/__C.rbDrop)(r); }
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stThatVideoCanTBe', 'That video can’t be played here. Pick another file.'), 8000);
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stThatVideoCanTBe', 'That video can’t be played here. Pick another file.'), 8000);
         return { err: 'unplayable', text: 'That video can’t be played here.' };
       }
       // From the ended screen (Q72): lift the hold the Leave left, without
@@ -6232,7 +6232,7 @@
       if (!r.steppedUp) (0, /*()*/__C.broadcastStatus)();
       (0, /*()*/__C.refreshAllTiles)();
       (0, /*()*/__C.planMeasured)('rb', r);
-      (0, /*()*/__C.setStatus)('Rebroadcasting ' + (r.last ? 'the last ' + (0, /*()*/__C.rbNoun)() : r.title) + '. Viewers see Prerecorded.', 6000);
+      (0, /*()*/__C.setStatus)('Rebroadcasting ' + (r.last ? 'the last ' + __G.pure.rbNoun() : r.title) + '. Viewers see Prerecorded.', 6000);
       if (typeof window.__gifosMeetEmit === 'function') { try { window.__gifosMeetEmit({ type: 'rebroadcast', state: 'started', title: r.title || '', pos: vid.currentTime || 0, dur: vid.duration || 0 }); } catch (e) {} }
       return { ok: true, dur: vid.duration || 0, pos: vid.currentTime || 0 };
     }
@@ -7147,7 +7147,7 @@
           }
         } else {
           setMicMode('voice'); // leader and followers alike
-          (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stTheSongEnded', '🎵 The song ended.'));
+          (0, /*()*/__C.setStatus)(__G.pure.uiText('stTheSongEnded', '🎵 The song ended.'));
         }
         (0, /*()*/__C.planMeasured)('sing', on); // the core holds the song's preset mix (feature the leader; the room sings around you; the faders repaint) and the Song pill lights (and stays tappable for its leader)
         applyGrid(); // retune the tiers now, not on the next tick
@@ -7366,7 +7366,7 @@
     }
     function wspStart(id) {
       if (wspCaps.has(id)) return true;
-      if (__C.model.cc.engine() !== 'local' && !(0, /*()*/__C.whisperReady)()) { if (id === 'me') (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stWhisperCaptionsNeedTheOffline', 'Whisper captions need the Offline Captions app — open Settings → Captions to install it. Browser captions are on meanwhile.'), 10000); return false; }
+      if (__C.model.cc.engine() !== 'local' && !(0, /*()*/__C.whisperReady)()) { if (id === 'me') (0, /*()*/__C.setStatus)(__G.pure.uiText('stWhisperCaptionsNeedTheOffline', 'Whisper captions need the Offline Captions app — open Settings → Captions to install it. Browser captions are on meanwhile.'), 10000); return false; }
       if (!(0, /*()*/__C.ensureAc)()) return false;
       let src = null, own = false, stageSid = null;
       const stg = wspStageStream(id);
@@ -7421,7 +7421,7 @@
     function wspSpotWanted(id) {
       const T = __C.capTrust;
       if (!T || !(0, /*()*/__C.capCover)().covered(id)) return false;
-      const st = __C.statusOf.get(id) || {}, lang = (0, /*()*/__C.trLangOf)(st.lang || st.dl), now = Date.now();
+      const st = __C.statusOf.get(id) || {}, lang = __G.pure.trLangOf(st.lang || st.dl), now = Date.now();
       let r = wspSpot.get(id);
       if (!r) { r = { n: 0, lang, at: 0, recheck: false }; wspSpot.set(id, r); }
       else if (r.lang !== lang) { r.n = 0; r.lang = lang; r.recheck = true; }   // a new language: check again, judged or not
@@ -7468,7 +7468,7 @@
     // the transcript over its span. A spot check: taken again later.
     function wspSkip(job) {
       wspQ.dropped++;
-      if (job.id === 'me') { wspMarkBehind(); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); return; }
+      if (job.id === 'me') { wspMarkBehind(); (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); return; }
       wspQ.kinds.skipped++;
       if (job.kind === 'spot') { const r = wspSpot.get(job.id); if (r && r.n > 0) r.n--; return; }
       if (job.id !== 'fold') (0, /*()*/__C.capCover)().gap(job.id, job.at, job.end || job.at);
@@ -7556,7 +7556,7 @@
         if (typeof wspAged === 'function' && wspAged(wspQ.items[i], now)) {
           const old = wspQ.items.splice(i, 1)[0];
           if (typeof wspSkip === 'function') wspSkip(old);
-          else { wspQ.dropped++; if (typeof wspMarkBehind === 'function') wspMarkBehind(); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); }
+          else { wspQ.dropped++; if (typeof wspMarkBehind === 'function') wspMarkBehind(); (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); }
         }
       }
       const cap = WSP_BACKLOG + 2 * Math.max(0, wspCaps.size - 1);
@@ -7567,7 +7567,7 @@
         if (i >= 0) {
           const old = wspQ.items.splice(i, 1)[0];
           if (typeof wspSkip === 'function') wspSkip(old);
-          else { wspQ.dropped++; if (typeof wspMarkBehind === 'function') wspMarkBehind(); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); }
+          else { wspQ.dropped++; if (typeof wspMarkBehind === 'function') wspMarkBehind(); (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000); }
         }
       }
       // A clip at a rate no microphone runs at (8 to 192 kHz) would be
@@ -7612,7 +7612,7 @@
           }
         } catch (e) {}
         (0, /*()*/__C.planMeasured)('ccGone', true);   // the core drops the Whisper choice
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stWhisperAppMissingBrowserCaptions', 'Whisper app missing — browser captions on'), 10000);
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stWhisperAppMissingBrowserCaptions', 'Whisper app missing — browser captions on'), 10000);
       }
       try { stopWhisper(); } catch (e) {}
       try { syncSpeech(); } catch (e) {}
@@ -7634,9 +7634,9 @@
       const hasSr = hasWindow && (window.SpeechRecognition || window.webkitSpeechRecognition);
       try { if (typeof __C.updateTile === 'function') (0, /*()*/__C.updateTile)('me'); } catch (e) {}
       try { if (typeof __C.broadcastStatus === 'function') (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
-      if (hasWindow && !hasSr) { (0, /*()*/__C.setStatus)(pausedMsg || (0, /*()*/__C.uiText)('stCaptionsPaused', 'Captions paused'), 10000); return; }
+      if (hasWindow && !hasSr) { (0, /*()*/__C.setStatus)(pausedMsg || __G.pure.uiText('stCaptionsPaused', 'Captions paused'), 10000); return; }
       try { syncSpeech(); } catch (e) {}
-      (0, /*()*/__C.setStatus)(msg || (0, /*()*/__C.uiText)('stWhisperCaptionsStalledBrowserCaptions', 'Whisper captions stalled — browser captions are on.'), 10000);
+      (0, /*()*/__C.setStatus)(msg || __G.pure.uiText('stWhisperCaptionsStalledBrowserCaptions', 'Whisper captions stalled — browser captions are on.'), 10000);
     }
     // Unload the speech-to-text provider: a clip it is still working on, or a
     // model it is still loading, stops now instead of finishing for nobody.
@@ -7785,7 +7785,7 @@
         if (job.id === 'me' || wspQ.items.some((j) => j.id === 'me')) {
           if (typeof wspMarkBehind === 'function') wspMarkBehind();
           else wspQ.behind = true;
-          (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000);
+          (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsBehindSkippingOldAudio', 'Captions behind, skipping old audio'), 8000);
         }
       }, softMs);
       let hardTimer = null, loadWatch = null;
@@ -7851,11 +7851,11 @@
           // speaker's own words; otherwise it is a translation (tl), and the
           // language Whisper found is the speaker's, not the line's.
           const translated = task === 'translate';
-          const own = !translated || (0, /*()*/__C.trLangOf)(rl) === 'en';
+          const own = !translated || __G.pure.trLangOf(rl) === 'en';
           const ll = translated ? 'en' : rl, lf = own && found, how = own ? '' : 'tl';
           if (job.id === 'me') {
             if (job.lo || (translated && !own)) (0, /*()*/__C.addTranscriptLine)(text, job.at, null, null, 'mic', 'en', false, end, 'lo', { eng: wEng, inp: 'track' }); // my words in English, for this page only
-            else if (!__C.trEnOn || local || (0, /*()*/__C.trLangOf)(rl) === 'en') (0, /*()*/__C.addTranscriptLine)(text, job.at, null, null, 'mic', ll, lf, end, '', { eng: wEng, inp: 'track' }); // the on-device engine cannot translate: one line, in the language heard
+            else if (!__C.trEnOn || local || __G.pure.trLangOf(rl) === 'en') (0, /*()*/__C.addTranscriptLine)(text, job.at, null, null, 'mic', ll, lf, end, '', { eng: wEng, inp: 'track' }); // the on-device engine cannot translate: one line, in the language heard
             else {
               // My own words go to the room in my language; this page shows
               // them in English: the same clip once more, told the language
@@ -7887,9 +7887,9 @@
         // is offline): browser captions take over for this meeting. The choice
         // stays Whisper, so picking it again, or the next meeting, tries again.
         if (/could not be downloaded|Asset not available|download failed/i.test(msg)) {
-          wspFailWhy = (0, /*()*/__C.uiText)('wspErrModel', 'its model could not be downloaded');
-          wspStallGiveUp((0, /*()*/__C.uiText)('stWhisperModelFailedBrowserCaptions', 'Whisper couldn’t load its model — browser captions are on.'),
-            (0, /*()*/__C.uiText)('stWhisperModelFailedPaused', 'Whisper couldn’t load its model — captions paused.'));
+          wspFailWhy = __G.pure.uiText('wspErrModel', 'its model could not be downloaded');
+          wspStallGiveUp(__G.pure.uiText('stWhisperModelFailedBrowserCaptions', 'Whisper couldn’t load its model — browser captions are on.'),
+            __G.pure.uiText('stWhisperModelFailedPaused', 'Whisper couldn’t load its model — captions paused.'));
           return;
         }
         (0, /*()*/__C.setStatus)('Whisper captions failed: ' + msg.slice(0, 160), 10000);
@@ -7990,13 +7990,13 @@
       whisperInstalling = GifOS.providers.install(WHISPER_APP_ID, (t, f) => note(t, f)).then((p) => {
         if (!GifOS.providers.assigned('stt')) GifOS.providers.assign('stt', p);
         (0, /*()*/__C.lsSet)(WHISPER_SEED_KEY, 'done');
-        if (say) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOfflineCaptionsWhisperIsInstalled', '✅ Offline Captions (Whisper) is installed and ready — the model itself downloads once from ' + GifOS.env.host + ' the first time captions run.'), 10000);
+        if (say) (0, /*()*/__C.setStatus)(__G.pure.uiText('stOfflineCaptionsWhisperIsInstalled', '✅ Offline Captions (Whisper) is installed and ready — the model itself downloads once from ' + GifOS.env.host + ' the first time captions run.'), 10000);
         return p;
       }).catch((e) => {
         const msg = (e && e.message) || String(e);
         note('⚠ ' + msg); (0, /*()*/__C.lsSet)(WHISPER_SEED_KEY, 'tried:' + Date.now());
         // A fetch that never reached the server says "Failed to fetch": name it.
-        st.err = /failed to fetch|networkerror|load failed|network/i.test(msg) ? (0, /*()*/__C.uiText)('wspErrNetwork', 'network error, check the connection') : msg.slice(0, 160);
+        st.err = /failed to fetch|networkerror|load failed|network/i.test(msg) ? __G.pure.uiText('wspErrNetwork', 'network error, check the connection') : msg.slice(0, 160);
         if (say) (0, /*()*/__C.setStatus)('Could not install Whisper captions: ' + msg.slice(0, 160), 10000);
         throw e;
       }).then((p) => { whisperInstalling = null; ccSay(); syncSpeech(); return p; }, (e) => { whisperInstalling = null; ccSay(); throw e; });
@@ -8070,7 +8070,7 @@
       if (!__C.model.cc.supported()) return { k: 'unsupported' };
       if (whisperInstalling) return { k: 'installing', frac: wspInst.frac };
       if (!(0, /*()*/__C.whisperReady)()) return wspInst.err ? { k: 'failed', at: 'install', why: wspInst.err } : { k: 'missing' };
-      if (wspPaused) return { k: 'failed', at: 'run', why: wspFailWhy || (0, /*()*/__C.uiText)('wspErrStalled', 'it fell behind the call') };
+      if (wspPaused) return { k: 'failed', at: 'run', why: wspFailWhy || __G.pure.uiText('wspErrStalled', 'it fell behind the call') };
       const b = wspCaps.size && !wspQ.answered && window.GifOS && GifOS.providerBusy ? GifOS.providerBusy.state : null;
       if (b) return { k: 'downloading', frac: b.frac };
       return { k: 'ready' };
@@ -8364,8 +8364,8 @@
     // [wrong language?]: my engine listened in langTag, the speaker said (or
     // their device says) another language.
     function ccEarLangNote(pid, langTag) {
-      const st = __C.statusOf.get(pid); const l = st && (0, /*()*/__C.trLangOf)(st.lang || st.dl);
-      return l && langTag && l !== (0, /*()*/__C.trLangOf)(langTag) ? 'lang' : '';
+      const st = __C.statusOf.get(pid); const l = st && __G.pure.trLangOf(st.lang || st.dl);
+      return l && langTag && l !== __G.pure.trLangOf(langTag) ? 'lang' : '';
     }
     // [hard to hear]: the engine's own confidence, where it gives one, under
     // CC_HARD_CONF (0 = off: see timings for the measured numbers).
@@ -8377,7 +8377,7 @@
       if (__C.model.cc.engine() === 'local') return false;
       if (speechGaveUp) return false;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stThisBrowserCannotWriteDown', 'This browser cannot write down what people say.')); return false; }
+      if (!SR) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stThisBrowserCannotWriteDown', 'This browser cannot write down what people say.')); return false; }
       speechFails = 0;
       try {
         speech = new SR();
@@ -8388,7 +8388,7 @@
         speech.continuous = true;
         speech.interimResults = false;
         speech.lang = speechLangFor();
-        rec.langTag = (0, /*()*/__C.trLangOf)(speech.lang);
+        rec.langTag = __G.pure.trLangOf(speech.lang);
         rec.eng = typeof phoneCaptions === 'function' && phoneCaptions() ? 'native' : 'browser'; // the Meet app's own engine stands in for the browser's
         speech.onresult = (e) => {
           // A line while I am muted is never mine to send (privacy: muted means
@@ -8469,7 +8469,7 @@
           if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'language-not-supported') {
             stopSpeech();
             speechEngineDown();
-            (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsPaused', 'Captions paused'));
+            (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsPaused', 'Captions paused'));
             return;
           }
           if (e.error === 'network' || e.error === 'audio-capture' || e.error === 'aborted') {
@@ -8480,7 +8480,7 @@
               speechGaveUp = true;
               stopSpeech();
               speechEngineDown();
-              (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsPaused', 'Captions paused'), 15000);
+              (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsPaused', 'Captions paused'), 15000);
               setTimeout(() => { speechGaveUp = false; speechFails = 0; try { syncSpeech(); } catch (err) {} }, 20000);
             }
           }
@@ -8508,7 +8508,7 @@
       if (typeof __C.myStatus !== 'undefined' && __C.myStatus && !wspPaused) __C.myStatus.ccst = 'paused';
       try { if (typeof __C.updateTile === 'function') (0, /*()*/__C.updateTile)('me'); } catch (e) {}
       try { if (typeof __C.broadcastStatus === 'function') (0, /*()*/__C.broadcastStatus)(); } catch (e) {}
-      try { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsPaused', 'Captions paused')); } catch (e) {}
+      try { (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsPaused', 'Captions paused')); } catch (e) {}
     }
     // THE ENGINES FOLLOW THE SETTINGS. "Send my captions" on and unmuted: my
     // own voice is written (Whisper's mic capture, or the browser engine).
@@ -8747,7 +8747,7 @@
       const pct = Math.floor(x * 100);
       if (pct === recLibLast) return;
       recLibLast = pct;
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stLibSaving', 'Saving to My library…') + ' ' + pct + '%');
+      (0, /*()*/__C.setStatus)(__G.pure.uiText('stLibSaving', 'Saving to My library…') + ' ' + pct + '%');
     }
     function recToLibrary(saved) {
       const name = saved.name || __C.model.rec.fileName(recType);
@@ -8758,7 +8758,7 @@
         const href = URL.createObjectURL(blob);
         (0, /*()*/__C.planMeasured)('recdone', { show: 'download', saved: { href, name } });
         recRelease({ href, drop: saved.drop });
-        recLibNote((why ? why + ' ' : '') + (0, /*()*/__C.uiText)('stLibDevice', 'Saved on this device instead.'));
+        recLibNote((why ? why + ' ' : '') + __G.pure.uiText('stLibDevice', 'Saved on this device instead.'));
       };
       (async () => {
         let blob;
@@ -8773,14 +8773,14 @@
         } catch (e) {
           const kept = e && e.uploadId && L.pending().some((p) => p.id === e.uploadId);
           if (kept) {
-            recLibNote((0, /*()*/__C.uiText)('stLibPaused', 'The upload paused. It finishes the next time you open GifOS.'));
+            recLibNote(__G.pure.uiText('stLibPaused', 'The upload paused. It finishes the next time you open GifOS.'));
             if (typeof saved.drop === 'function') { try { await saved.drop(); } catch (x) {} }
           } else onDevice(blob, e && e.message);
           return;
         }
         if (typeof saved.drop === 'function') { try { await saved.drop(); } catch (e) {} }
         if (tr && tr.lines) { try { await L.save(tr.blob, { name: tr.name, type: 'text/plain', kind: 'transcript', of: file.id }); } catch (e) {} }
-        recLibNote((0, /*()*/__C.uiText)('stLibSaved', 'Saved to My library.'));
+        recLibNote(__G.pure.uiText('stLibSaved', 'Saved to My library.'));
         if (typeof window.__gifosLibSaved === 'function') { try { window.__gifosLibSaved(file); } catch (e) {} }
       })();
       return 'library';
@@ -8791,11 +8791,11 @@
     window.addEventListener('load', () => {
       const L = window.GifOS && GifOS.library;
       if (!__C.BC_INTENT || !L || !L.enabled() || !L.pending().length) return;
-      L.resumePending().then((done) => { if (done && done.length) recLibNote((0, /*()*/__C.uiText)('stLibSaved', 'Saved to My library.')); }).catch(() => {});
+      L.resumePending().then((done) => { if (done && done.length) recLibNote(__G.pure.uiText('stLibSaved', 'Saved to My library.')); }).catch(() => {});
     });
     function recDeliver(saved) {
       if (saved && saved.held) return 'held';
-      if (saved && saved.kept) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingKept', 'Recording kept on this device.')); return 'kept'; }
+      if (saved && saved.kept) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stRecordingKept', 'Recording kept on this device.')); return 'kept'; }
       if (!saved) return '';
       // The finished file is reported (planMeasured 'recdone'): the core keeps a broadcast host's own (svc) as what
       // Rebroadcast > Last service plays, and the view shows what comes next (show).
@@ -8810,7 +8810,7 @@
         // A sealed recording does not play in place: it is saved, and opens in Settings > Open an encrypted file.
         show = 'replay';
         how = saved.saved ? 'saved' : 'replay';
-      } else if (saved.saved) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stRecordingSaved', 'Recording saved.')); how = 'saved'; }
+      } else if (saved.saved) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stRecordingSaved', 'Recording saved.')); how = 'saved'; }
       else if (saved.href) how = show = 'download';
       (0, /*()*/__C.planMeasured)('recdone', { svc: true, show, saved });
       if (how === 'download') recRelease(saved);
@@ -8837,7 +8837,7 @@
           recReloadAfterStop = true;
           try {
             if (typeof recDraw === 'function') { try { recDraw(); } catch (e2) {} }
-            (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stSavingYourRecordingThenRejoining', 'Saving your recording, then rejoining the meeting.'));
+            (0, /*()*/__C.setStatus)(__G.pure.uiText('stSavingYourRecordingThenRejoining', 'Saving your recording, then rejoining the meeting.'));
             // onstop reloads after the file is finished. If onstop or the
             // sink's finish never settles, the latch above would make every
             // later freeze wait forever, so the page still reloads by itself.
@@ -8861,7 +8861,7 @@
         return;
       }
       if (src.me) {
-        src.camOff = (0, /*()*/__C.seatDark)(__C.myStatus);
+        src.camOff = __G.pure.seatDark(__C.myStatus);
         src.label = (0, /*()*/__C.myName)() + ' (you)';
         src.video = __C.meTile && __C.meTile.video;
         src.stream = __C.localStream;
@@ -8872,7 +8872,7 @@
       const st = __C.statusOf.get(pid) || {};
       src.blur = (0, /*()*/__C.blurLevelFor)(pid);
       src.mute = !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on);
-      src.camOff = (0, /*()*/__C.seatDark)(st) || !!((0, /*()*/__C.modOf)(pid).cam && (0, /*()*/__C.modOf)(pid).cam.on) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)); // an admin's video-off, and an unpermitted screen claim, hold in the recording too, whatever the sender claims
+      src.camOff = __G.pure.seatDark(st) || !!((0, /*()*/__C.modOf)(pid).cam && (0, /*()*/__C.modOf)(pid).cam.on) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)); // an admin's video-off, and an unpermitted screen claim, hold in the recording too, whatever the sender claims
       if (p) {
         src.label = p.name || '…';
         src.video = p.video;
@@ -8903,11 +8903,11 @@
       }
       const stg = new Set((0, /*()*/__C.stageIds)()), mates = new Set((0, /*()*/__C.rowMates)());
       const g = { stage: [], row: [], stadium: [] };
-      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', video: __C.meTile.video, label: (0, /*()*/__C.myName)() + ' (you)', bus: 'row', blur: 0, stream: __C.localStream, me: true, camOff: (0, /*()*/__C.seatDark)(__C.myStatus) });
+      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', video: __C.meTile.video, label: (0, /*()*/__C.myName)() + ' (you)', bus: 'row', blur: 0, stream: __C.localStream, me: true, camOff: __G.pure.seatDark(__C.myStatus) });
       for (const [pid, p] of __C.peers) {
         const st = __C.statusOf.get(pid) || {};
         const src = { key: pid, video: p.video, label: p.name || '…', blur: (0, /*()*/__C.blurLevelFor)(pid), stream: p.stream || p.video.srcObject,
-          mute: !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on), camOff: (0, /*()*/__C.seatDark)(st) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)) };
+          mute: !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on), camOff: __G.pure.seatDark(st) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)) };
         if (stg.has(pid)) {
           const f = __C.mosIn.get('stg:' + pid);
           if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
@@ -9384,7 +9384,7 @@
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (__C.capClosed) return;   // the meeting has ended for this page (left, or turned away at a full door): ask nothing, say nothing
       if ((0, /*()*/__C.bcWatchingViewer)()) return;
-      if (__C.myStatus.bot) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stABotDoesNotUse', 'A bot does not use a camera or speak.')); return; }
+      if (__C.myStatus.bot) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stABotDoesNotUse', 'A bot does not use a camera or speak.')); return; }
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) { (0, /*()*/__C.enforceBroadcastSeat)(); return; }
       if (lateRefusal(kind)) { (0, /*()*/__C.setStatus)(lateRefusal(kind)); return; }
       if (lateAsk) { if (lateWant) lateWant.add(kind); (0, /*()*/__C.sayState)('stillAsking'); return; }
@@ -9416,7 +9416,7 @@
       }
       const md = navigator.mediaDevices;
       if (!md || !md.getUserMedia) {
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stThisBrowserCanTShare', 'This browser can’t share a camera or microphone here. Open this meeting link in Safari or Chrome — the Invite button copies it.'));
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stThisBrowserCanTShare', 'This browser can’t share a camera or microphone here. Open this meeting link in Safari or Chrome — the Invite button copies it.'));
         return;
       }
       lateAsk = true;
@@ -9440,7 +9440,7 @@
       lateTimer = setTimeout(() => {
         if (gen !== lateGen || !lateAsk) return;
         lateAsk = false;
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stTheBrowserHasNotAnswered', 'The browser has not answered the camera and microphone ask. Check this site\u2019s permissions in the browser settings \u2014 or open this meeting link in Safari or Chrome.'));
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stTheBrowserHasNotAnswered', 'The browser has not answered the camera and microphone ask. Check this site\u2019s permissions in the browser settings \u2014 or open this meeting link in Safari or Chrome.'));
       }, LATE_ASK_MS);
       gumWithMicFallback(md, ask)
         .then(({ stream: s, camErr }) => {
@@ -9535,7 +9535,7 @@
           clearTimeout(lateTimer);
           lateAsk = false;
           if (typeof __C.avEvent === 'function') (0, /*()*/__C.avEvent)(gumRefused(err) ? 'denied' : 'failed', { kind: kind, name: String((err && err.name) || 'error') });
-          if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
+          if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
           // A REFUSED MIC TAP STAYS ASKED. The person who then allows the microphone in the browser's site settings is heard
           // at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), and not after leaving.
           const pm = navigator.permissions;
@@ -9614,7 +9614,7 @@
     function micLabelOf(track) {
       const id = micIdOf(track);
       const m = micInputs.find((x) => x.id === id);
-      return (m && m.label) || (track && track.label) || (0, /*()*/__C.uiText)('micUnnamed', 'Microphone');
+      return (m && m.label) || (track && track.label) || __G.pure.uiText('micUnnamed', 'Microphone');
     }
     yield 3072;
     // THE DEVICE CHOOSER'S FACTS (the core's order 'micRows', act.micChooser): the view draws #micchooser
@@ -9652,7 +9652,7 @@
       const rt = spkOutputs.find((x) => x.id === id && x.route);
       if (rt) {
         micDeviceId = id;
-        (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stSpkNamed', 'Sound now plays on: {name}').replace('{name}', rt.label));
+        (0, /*()*/__C.setStatus)(__G.pure.uiText('stSpkNamed', 'Sound now plays on: {name}').replace('{name}', rt.label));
         const t = __C.localStream && __C.localStream.getAudioTracks()[0];
         if (!t) return;
         // a held microphone (on, or switched off) reopens on the route; a let-go one opens switched off for the earpiece
@@ -9664,9 +9664,9 @@
       const def = speakerChoices().find((x) => spkDefGroup && x.group === spkDefGroup);
       spkDeviceId = (def && def.id === id) ? '' : id;
       const row = spkOutputs.find((x) => x.id === id);
-      const name = (row && row.label) || (0, /*()*/__C.uiText)('spkUnnamed', 'Speaker');
+      const name = (row && row.label) || __G.pure.uiText('spkUnnamed', 'Speaker');
       applySpeaker().then((ok) => {
-        (0, /*()*/__C.setStatus)(ok ? (0, /*()*/__C.uiText)('stSpkNamed', 'Sound now plays on: {name}').replace('{name}', name) : (0, /*()*/__C.uiText)('stSpkPickFailed', 'That speaker could not be used. Sound stays where it was.'));
+        (0, /*()*/__C.setStatus)(ok ? __G.pure.uiText('stSpkNamed', 'Sound now plays on: {name}').replace('{name}', name) : __G.pure.uiText('stSpkPickFailed', 'That speaker could not be used. Sound stays where it was.'));
       });
     }
     function audioCarriers() {
@@ -9756,7 +9756,7 @@
     }
     function camLabelOf(track) {
       const m = camInputs.find((x) => x.id === camIdOf(track));
-      return (m && m.label) || (track && track.label) || (0, /*()*/__C.uiText)('camUnnamed', 'Camera');
+      return (m && m.label) || (track && track.label) || __G.pure.uiText('camUnnamed', 'Camera');
     }
     // A CAMERA ROW (the core's order 'camDevice', act.camDevice: the core has said this seat may): that camera in place of
     // the current one (no camera yet: the first grab asks for this one), turned on with the blur already chosen. True
@@ -10580,7 +10580,7 @@
     }
     return __L.END;
   }
-  var api = { name: "media", run: part, count: 685, exports: {"MOS_GRACE":0,"MOS_SETTLE":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurViewFrac":1,"camLook":1,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"releaseAudio":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageViewNow":0,"startRec":1,"startScreenShare":1,"startWhisper":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"withScrPipe":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"uiText":1,"seatDark":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rbNoun":0,"rowMates":0,"isHeld":1,"botHidden":1,"rosterNames":0,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"trLangOf":0,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"screenSharers":0,"roomSingOn":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0,"stashRecoverMedia":1},"view":{}}, stamp: "d49d42da" };
+  var api = { name: "media", run: part, count: 685, exports: {"MOS_GRACE":0,"MOS_SETTLE":0,"STG_PIC_LIVE_MS":0,"STG_ZERO_MS":0,"WEBKIT_TILE":0,"adapt":1,"adoptClaim":1,"applyBuses":1,"applyGrid":1,"applyRecoverMedia":1,"armAudioKeepAlive":1,"attachFailed":1,"attachLocalTracks":1,"attachTrack":1,"bindClaim":1,"blockLive":1,"blockOf":1,"blockPicture":1,"blurDraw":1,"blurPipe":0,"blurViewFrac":1,"camLook":1,"camPose":1,"camThumb":1,"camTrackForTest":1,"camVideoConstraints":1,"carriedHot":1,"carryEarAc":1,"ccDefGroup":0,"ccMix":0,"ccMixStop":1,"ccMixSync":1,"clk":0,"clockSample":1,"compOf":0,"containerFor":1,"ctScreenTrack":1,"dbgMeterSources":1,"detachTrack":1,"downStreams":0,"dropContainer":1,"dropEndedRemoteTracks":1,"dutyMuteTick":1,"earState":1,"faceLive":1,"facePaint":1,"facesOnScreen":1,"gridApplied":0,"gumRefused":1,"gumWithMicFallback":1,"headLinkUp":1,"headSendsStale":1,"heardStage":1,"hopMs":1,"installWhisper":1,"jobPinned":1,"jobVideoAt":1,"keepAwake":1,"keepMeetingAudio":1,"keyUp":1,"kfEv":1,"kickJob":1,"l14Packs":0,"mainAudioTrack":1,"maybeShowFlip":1,"mediaElCensus":1,"micHold":1,"mixReady":1,"mosFb":0,"mosHeld":1,"mySelfStream":1,"noteAudioDevices":1,"noteReship":1,"onMeetDeviceChange":1,"order":1,"orphaned":1,"overlayTiny":1,"packFor":1,"packLoop":0,"paintStageStrip":1,"parkSender":1,"partStream":1,"peerAudioTracks":1,"picRead":1,"pipeDeny":0,"pipeJobs":0,"playTileVideo":1,"playoutHold":1,"poke":1,"prodPack":0,"producerKey":1,"quietAtDoor":1,"rbStart":1,"reactSing":1,"recNoteStruct":1,"recScopeSources":1,"recSources":1,"reconcileMosaic":1,"refreshOutbound":1,"releaseAudio":1,"repaintRedun":1,"resumeReload":1,"retireMixTracks":1,"roomPack":0,"rowEdge":1,"rowMixHeadArrives":1,"schedClaim":1,"schedReconcile":1,"sdView":0,"sentVideoTrack":1,"shareStream":1,"shipContainers":0,"slotDark":1,"soundHeld":1,"speech":0,"speechProved":0,"speechRunning":1,"stageAudible":1,"stageEar":0,"stageEarFoldPeak":1,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageFeedShows":1,"stageViewNow":0,"startRec":1,"startScreenShare":1,"startWhisper":1,"stgCarry":1,"stgFoNote":1,"stgLost":1,"stgPicBeat":1,"stopBlurPipe":1,"stopScreenShare":1,"stopSpeech":1,"stopWhisper":1,"stripPack":0,"stubDuties":1,"swapPicNote":1,"swapTrack":1,"syncAvatarFeed":1,"syncSpeech":1,"tileHolds":1,"trackQ":0,"tuneCfg":1,"unbindClaim":1,"withScrPipe":1,"wkFwdCopies":0,"wkFwdNeeded":1,"wkQuietBind":1,"wkRemoteTrack":1,"wsp":0,"wspCaps":0,"wspEnqueue":1,"wspModel":1,"wspPaused":0,"wspQ":0,"wspRebind":1,"wspResume":1,"wspStop":1,"wspSync":1,"xvElHeld":1,"xvState":1,"xvSync":1}, needs: {"core":{"leaving":0,"localStream":0,"capClone":1,"WK_H264_BLIND":0,"shareBlocked":0,"turnLinks":0,"turnFacts":0,"myId":0,"rowFaceDark":0,"myName":0,"blurLevelFor":1,"mediaOk":0,"relayVia":0,"displayName":1,"myStatus":0,"stageIds":0,"statusOf":0,"screenStream":0,"sharingScreen":0,"BROADCAST":0,"bcMayPublishAv":1,"rbNow":0,"mayShareScreen":0,"outgoingHeld":0,"bcRole":1,"peers":0,"meTile":0,"camPeer":0,"clog":0,"micPeer":0,"renegotiate":1,"rosterTiles":0,"updateTile":1,"updateStatus":1,"meshSeat":0,"meshNode":0,"roomPastSection":0,"SCALE":0,"powNow":0,"IS_MOBILE":0,"powDials":0,"setStatus":0,"forcedCamOff":0,"vqRung":0,"rung":0,"LADDER":0,"stageCeilingKbps":1,"screenCeilingKbps":1,"stageSenders":0,"auxSenders":0,"lowSenders":0,"net":0,"meterFor":1,"sayState":0,"IS_ANDROID":0,"botParks":1,"visParkSent":0,"dcSend":0,"hasPendingTx":0,"ensureAc":1,"ac":0,"newMeetAudioContext":1,"occPid":0,"pipePeers":1,"preferHwVideo":1,"modOf":1,"stageSeats":0,"digLists":0,"stageHeldAt":0,"stageFeedAt":0,"addAux":0,"isStageJob":0,"auxDrop":1,"stopAuxTx":1,"DEBUG_ON":0,"modBlurOn":0,"meshCoord":0,"speakingOf":0,"subWant":0,"labelFor":0,"iAmWaiting":1,"peerWaits":1,"fitFor":0,"pipeVideo":0,"pipeStg":0,"STAGE_FPS":0,"stageCell":1,"STAGE_MAXW":0,"stageFps":1,"RECOVER_MEDIA_KEY":0,"updateRoomKey":0,"paintOnAir":1,"broadcastStatus":1,"updateMediaSession":1,"setStage":1,"refreshAllTiles":1,"rbLength":1,"rbDrop":1,"bcSeeding":0,"releaseLeaveAsk":1,"rbStop":1,"rowMates":0,"isHeld":1,"botHidden":1,"rosterNames":0,"canStage":0,"lsGet":0,"meters":0,"myVoiceAt":0,"lsSet":0,"ccLocalQ":0,"CC_LANG_KEY":0,"trEnOn":0,"capSend":1,"addTranscriptLine":1,"capEarsOnly":1,"capTrust":0,"capSpotQueue":1,"capPublish":1,"trForget":1,"ccLang":0,"capTraceGate":1,"myVoiceFrom":0,"trLangKnown":1,"myVoiceSinceFinal":0,"ccDevNotice":1,"trEchoHeld":1,"recRoomWord":1,"BC_INTENT":0,"amGloballyMuted":1,"micLockWords":1,"capClosed":0,"bcWatchingViewer":1,"enforceBroadcastSeat":1,"bootGumPending":0,"reactRoomState":1,"camOnWords":1,"statusWords":0,"carryHosts":0,"carryG":0,"meOnStage":1,"shareOnlyStage":1,"seatSelfLeased":0,"mainVideoChoice":1,"outboundPlan":1,"stageFeedVideo":1,"stageVideoChoice":1,"isRedun":0,"screenSharers":0,"roomSingOn":0,"trWrites":1,"idleNow":0,"lastActive":0,"lastQ":0,"MP":0,"pipeEnabled":0,"MPipe":0,"swapPicLast":0,"swapPicHoldAt":0,"swapPicRing":0,"STG_BEAT_STALE_MS":0,"timing":0,"whisperReady":0,"planMeasured":1,"reconcileMain":1,"inboundPlan":1,"owedStream":1,"BC_SEAT":0,"EMBED":0,"clearNoPwMode":1,"mosIn":0,"mosJobs":0,"mosStandby":0,"demand":1,"unshipJob":1,"kfNeed":1,"setJobActive":1,"mosAnn":0,"stgEnded":1,"STG_ROOT2":0,"rowActing":1,"rowHeadPid":1,"claimMos":1,"stgFedBy":1,"stgPath":0,"vpId":0,"stgStale":1,"dropMosIn":1,"dropStandby":1,"roomBeyondRow":1,"iActAsHead":1,"carryIn":1,"shipJob":1,"packIn":1,"mixIn":1,"stgHop":0,"stgDirectSet":1,"reapJobs":1,"avWhy":1,"avEvent":1,"dutyJob":1,"compFps":1,"wspSource":1,"faceLevel":1,"roomViewShown":1,"doorLeaf":0,"stgServed":0,"doorStrip":0,"xvTrip":0,"xvSet":1,"model":0,"dbgRowHead":0,"rowMixVia":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixAsks":1,"rowSdSt":0,"xvOutHeld":1,"xvCantSet":1,"stgBeatAt":1,"STG_PIC_WORD":0,"xvRequired":1,"xvAgentEls":1,"stgPicTab":0,"xvLv":1,"capCover":1,"replaySaid":1,"kickStageMic":1,"trEnSync":1,"rcSealed":0,"recSrcGen":0,"stashRecoverMedia":1},"view":{},"lib":{"pure":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["media"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

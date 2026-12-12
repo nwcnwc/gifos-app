@@ -509,19 +509,19 @@
       // Plain words a volunteer knows (qa-meet-mobile) on a phone; People on
       // every width (the same word the phone already used).
       const words = phone
-        ? { whobtn: (0, /*()*/__C.uiText)('people', 'People'), pwbtn: 'Room password', votebtn: 'Vote on someone' }
-        : { whobtn: (0, /*()*/__C.uiText)('people', 'People'), pwbtn: (0, /*()*/__C.uiText)('password', 'Password'), votebtn: (0, /*()*/__C.uiText)('vote', 'Vote') };
+        ? { whobtn: __G.pure.uiText('people', 'People'), pwbtn: 'Room password', votebtn: 'Vote on someone' }
+        : { whobtn: __G.pure.uiText('people', 'People'), pwbtn: __G.pure.uiText('password', 'Password'), votebtn: __G.pure.uiText('vote', 'Vote') };
       Object.keys(words).forEach((id) => { const el = document.getElementById(id); if (el && el.textContent !== words[id]) el.textContent = words[id]; });
       // Dock words: one set per screen (dockLabelSet). Short on a phone (five
       // buttons in 320px) and on a service window under 1100px; whole words
       // on a wide window where older eyes read them at 16px (qa-meet-desktop).
       const narrowService = __C.model.room.BROADCAST() && window.innerWidth < 1100;
-      const labelSet = (0, /*()*/__C.dockLabelSet)({ short: phone || narrowService, end: (0, /*()*/__C.barKind)() === 'bc-host', t: __C.uiText });
+      const labelSet = (0, /*()*/__C.dockLabelSet)({ short: phone || narrowService, end: (0, /*()*/__C.barKind)() === 'bc-host', t: __G.pure.uiText });
       Object.keys(labelSet).forEach((id) => {
         const el = document.querySelector('#' + id + ' .docklab');
         if (!el) return;
         const inSheet = el.closest && el.closest('#barmore');
-        const word = (inSheet && id === 'sharebtn') ? (0, /*()*/__C.uiText)('shareScreen', 'Share screen') : labelSet[id];
+        const word = (inSheet && id === 'sharebtn') ? __G.pure.uiText('shareScreen', 'Share screen') : labelSet[id];
         if (el.textContent !== word) el.textContent = word;
       });
       try { paintBarIdle(); } catch (e) {}
@@ -554,7 +554,7 @@
       const pill = document.getElementById('onair');
       const say = (id, text) => { const el = document.getElementById(id); if (el && text) el.textContent = text; };
       const bar = document.querySelector('.bar');
-      const english = (typeof __C.uiLang === 'function') ? (0, /*()*/__C.uiLang)() === 'en' : true;
+      const english = (typeof __G.pure.uiLang === 'function') ? __G.pure.uiLang() === 'en' : true;
       // A host ends the service for everyone watching. A viewer only leaves.
       // The room does not cut at once: admin-absence runs a silent grace, then
       // the five-minute countdown in #admcount, then closeRoomNoHost().
@@ -604,8 +604,8 @@
       if (!__C.model.room.BROADCAST()) {
         if (!english) {
           // A German or Spanish device keeps the translated room name (applyChrome).
-          paintAirKind('group', (0, /*()*/__C.uiText)('lobTitle', 'Meeting'));
-          if (bar) bar.setAttribute('aria-label', (0, /*()*/__C.uiText)('lobTitle', 'Meeting'));
+          paintAirKind('group', __G.pure.uiText('lobTitle', 'Meeting'));
+          if (bar) bar.setAttribute('aria-label', __G.pure.uiText('lobTitle', 'Meeting'));
           paintWatchingSeat();
           return;
         }
@@ -839,9 +839,9 @@
     yield 144; // BACKSTOP ONLY: roster-absent AND link-down this long → tile drops. Announced (D2) and probe-confirmed (D5) departures remove the tile event-driven, within a beat (see departSweep/confirmGone).
 
     function applyChrome() {
-      document.documentElement.lang = (0, /*()*/__C.uiLang)();
+      document.documentElement.lang = __G.pure.uiLang();
       document.querySelectorAll('[data-t]').forEach((el) => {
-        const v = (0, /*()*/__C.uiText)(el.getAttribute('data-t'), '');
+        const v = __G.pure.uiText(el.getAttribute('data-t'), '');
         if (!v) return;
         if (/<[a-z]/i.test(v)) el.innerHTML = richHtml(v);
         else if (el.children.length) { // keep an icon: only the words change
@@ -853,21 +853,21 @@
         if (btn && el.classList.contains('dockword')) btn.setAttribute('aria-label', v);
       });
       document.querySelectorAll('[data-ph]').forEach((el) => {
-        const v = (0, /*()*/__C.uiText)(el.getAttribute('data-ph'), '');
+        const v = __G.pure.uiText(el.getAttribute('data-ph'), '');
         if (v) el.setAttribute('placeholder', v);
       });
       document.querySelectorAll('[data-al]').forEach((el) => {
-        const v = (0, /*()*/__C.uiText)(el.getAttribute('data-al'), '');
+        const v = __G.pure.uiText(el.getAttribute('data-al'), '');
         if (v) el.setAttribute('aria-label', v);
       });
       document.querySelectorAll('[data-ti]').forEach((el) => {
-        const v = (0, /*()*/__C.uiText)(el.getAttribute('data-ti'), '');
+        const v = __G.pure.uiText(el.getAttribute('data-ti'), '');
         if (v) el.setAttribute('title', v);
       });
       applyHelp();
     }
     function applyHelp() {
-      const html = (0, /*()*/__C.uiText)('helpMeetBody', '');
+      const html = __G.pure.uiText('helpMeetBody', '');
       const hs = document.querySelector('#help-modal .help-scroll');
       if (html && hs) hs.innerHTML = richHtml(html);
     }
@@ -898,15 +898,15 @@
       bg.setAttribute('aria-labelledby', 'appear-title');
       const viewerJoin = (__C.model.room.BROADCAST()) && !(typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)());
       if (viewerJoin) bg.setAttribute('aria-describedby', 'appear-note');
-      bg.innerHTML = '<div class="name-box appear-box"><h3 id="appear-title">' + (viewerJoin ? 'Watching the broadcast' : (0, /*()*/__C.uiText)('appearTitle', 'This is how you\'ll appear')) + '</h3>' +
+      bg.innerHTML = '<div class="name-box appear-box"><h3 id="appear-title">' + (viewerJoin ? 'Watching the broadcast' : __G.pure.uiText('appearTitle', 'This is how you\'ll appear')) + '</h3>' +
         (viewerJoin ? '<p id="appear-note">You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.</p>' : '') +
         '<div class="appear-face" id="appear-face"></div>' +
         '<div class="appear-name" id="appear-name"></div>' +
         '<input id="nm" data-agent="name-input" name="nickname" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="nickname" aria-label="Your name">' +
-        '<label class="appear-file">' + (0, /*()*/__C.uiText)('changePic', 'Change picture') + '<input id="appear-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden></label>' +
-        '<p class="appear-warn" id="appear-warn">' + (0, /*()*/__C.uiText)('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.') + '</p>' +
-        '<div class="appear-actions"><button id="nmcancel" type="button" class="appear-secondary">' + (0, /*()*/__C.uiText)('appearClear', 'Clear') + '</button>' +
-        '<button id="nmok" data-agent="name-save" type="button" class="appear-primary">' + (0, /*()*/__C.uiText)('appearSave', 'Save') + '</button></div></div>';
+        '<label class="appear-file">' + __G.pure.uiText('changePic', 'Change picture') + '<input id="appear-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden></label>' +
+        '<p class="appear-warn" id="appear-warn">' + __G.pure.uiText('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.') + '</p>' +
+        '<div class="appear-actions"><button id="nmcancel" type="button" class="appear-secondary">' + __G.pure.uiText('appearClear', 'Clear') + '</button>' +
+        '<button id="nmok" data-agent="name-save" type="button" class="appear-primary">' + __G.pure.uiText('appearSave', 'Save') + '</button></div></div>';
       document.body.appendChild(bg);
       const input = bg.querySelector('#nm');
       input.value = seed;
@@ -1044,9 +1044,9 @@
             room: () => GifOS.link.nameOfKey((0, /*()*/__C.roomKey)() || ''),
             roomKey: () => (0, /*()*/__C.roomKey)(),
             sign: (act, extra) => (0, /*()*/__C.admSigned)(act, extra).then((w) => { if (!w) throw new Error('no host key'); return w; }),
-            text: (k, en) => (0, /*()*/__C.uiText)(k, en),
+            text: (k, en) => __G.pure.uiText(k, en),
             hasPassword: () => !!(__C.model && __C.model.door && __C.model.door.hasRoomPw()),
-            lang: () => (0, /*()*/__C.uiLang)(),
+            lang: () => __G.pure.uiLang(),
             // The kind gifos.tv shows, detected here, never asked: a prerecorded video playing (Prerecorded), an agent
             // host seat (Bot), else Live.
             kind: () => (__C.model.room.rbNow() && __C.model.room.rbNow().v ? 'pre' : (__C.model.me.myStatus() && __C.model.me.myStatus().bot ? 'bot' : 'live')),
@@ -1056,7 +1056,7 @@
               const me = __C.model.me.myStatus() || {};
               const lv = (0, /*()*/__C.blurLevelFor)('me', false, false, 'stage') | 0;
               const why = (0, /*()*/__C.tileBlurWhy)('me', me, 'stage');
-              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.amAdmin), why: why ? (0, /*()*/__C.blurWhyWords)(why, 'tile') : (lv > 0 ? (0, /*()*/__C.uiText)('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
+              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.amAdmin), why: why ? (0, /*()*/__C.blurWhyWords)(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
             },
           });
         } catch (e) {}
@@ -1106,11 +1106,11 @@
         const st = b.querySelector('.ai-sw-state');
         if (st) {
           st.setAttribute('data-t', on ? 'imAiSwOn' : 'imAiOff');
-          st.textContent = on ? (0, /*()*/__C.uiText)('imAiSwOn', 'On') : (0, /*()*/__C.uiText)('imAiOff', 'Off');
+          st.textContent = on ? __G.pure.uiText('imAiSwOn', 'On') : __G.pure.uiText('imAiOff', 'Off');
         }
       }
       const note = document.getElementById('ai-assist-note');
-      if (note) note.textContent = on ? (0, /*()*/__C.uiText)('imAiOn', 'Assistant mode is on. Your camera and microphone stay off.') : '';
+      if (note) note.textContent = on ? __G.pure.uiText('imAiOn', 'Assistant mode is on. Your camera and microphone stay off.') : '';
     }
     yield 165;
     {
@@ -1170,15 +1170,15 @@
         toggle.setAttribute('aria-label', 'More');
         toggle.title = 'More';
         const word = toggle.querySelector('.docklab');
-        if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+        if (word) word.textContent = __G.pure.uiText('more', 'More');
       }
     }
     yield 225;
     function showHeldScreen() {
       __C.model.door.meetWait().waiting(true);
       const h = document.querySelector('#waitdoor h1'), p = document.querySelector('#waitdoor p');
-      if (h) h.textContent = (0, /*()*/__C.statusWords)('waitingHost') || (0, /*()*/__C.uiText)('waitingForTheHost', 'Waiting for the host');
-      if (p) p.textContent = (0, /*()*/__C.uiText)('youLlJoinWhen', 'You\u2019ll join when the host lets you in. This meeting can\u2019t see or hear you yet.');
+      if (h) h.textContent = (0, /*()*/__C.statusWords)('waitingHost') || __G.pure.uiText('waitingForTheHost', 'Waiting for the host');
+      if (p) p.textContent = __G.pure.uiText('youLlJoinWhen', 'You\u2019ll join when the host lets you in. This meeting can\u2019t see or hear you yet.');
       (0, /*()*/__C.sayState)('waitingHost');
     }
     yield 227;
@@ -1198,7 +1198,7 @@
       const el = document.getElementById('still');
       if (!el) return;
       if (!(0, /*()*/__C.liveInCall)()) { el.classList.remove('on'); return; }
-      const word = (0, /*()*/__C.uiText)('stillHere', 'Still in the call');
+      const word = __G.pure.uiText('stillHere', 'Still in the call');
       if (el.textContent !== word) el.textContent = word;
       el.classList.add('on');
       clearTimeout(stillTimer);
@@ -1214,7 +1214,7 @@
         mark.className = 'awaymark';
         t.tile.appendChild(mark);
       }
-      const w = word || (0, /*()*/__C.uiText)('away', 'Away');
+      const w = word || __G.pure.uiText('away', 'Away');
       if (mark.textContent !== w) mark.textContent = w;
     }
     // The blur note (tileBlurWhy): a face its sender wants clear, kept soft by
@@ -1286,7 +1286,7 @@
       // before this event fired — see the flush-order note at the clock.
       const wallGap = Date.now() - __C.model.roster.hbLastAt();
       const monoNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : (__C.model.roster.hbLastMono() + wallGap);
-      if ((__C.model.roster.frozeGap() || (0, /*()*/__C.frozeThisBeat)(wallGap, monoNow - __C.model.roster.hbLastMono(), __C.model.roster.peers().size)) && __C.model.roster.peers().size) { __C.act.resumeReload(); return; }
+      if ((__C.model.roster.frozeGap() || __G.pure.frozeThisBeat(wallGap, monoNow - __C.model.roster.hbLastMono(), __C.model.roster.peers().size)) && __C.model.roster.peers().size) { __C.act.resumeReload(); return; }
       (0, /*()*/__C.reactRoomState)();
       // Android freezes <video> elements consuming canvas-capture streams
       // while the tab is hidden — the TRACK stays live (others keep seeing
@@ -1394,8 +1394,8 @@
       } catch (e) { return false; }
     }
     function pipCardModel() {
-      const words = { you: (0, /*()*/__C.uiText)('you', 'you'), on: (0, /*()*/__C.uiText)('micOn', 'Mic on'), off: (0, /*()*/__C.uiText)('micOff', 'Mic off'), more: (0, /*()*/__C.uiText)('more', 'more') };
-      const room = String(document.title || '').replace(/\s*\u2014\s*GifOS\s*$/, '') || (0, /*()*/__C.uiText)('meeting', 'Meeting');
+      const words = { you: __G.pure.uiText('you', 'you'), on: __G.pure.uiText('micOn', 'Mic on'), off: __G.pure.uiText('micOff', 'Mic off'), more: __G.pure.uiText('more', 'more') };
+      const room = String(document.title || '').replace(/\s*\u2014\s*GifOS\s*$/, '') || __G.pure.uiText('meeting', 'Meeting');
       const me = { name: String((0, /*()*/__C.myName)() || ''), you: 1, muted: __C.model.me.myStatus().muted ? 1 : 0, talk: __C.model.roster.speakingOf().get('me') ? 1 : 0 };
       const talk = [], rest = [];
       let total = 1;
@@ -1416,7 +1416,7 @@
       const sig = JSON.stringify(m);
       if (!force && sig === c.sig) return false;
       c.sig = sig;
-      for (const p of [m.me].concat(m.others)) p.initial = (0, /*()*/__C.nameInitial)(p.name);
+      for (const p of [m.me].concat(m.others)) p.initial = __G.pure.nameInitial(p.name);
       m.w = __C.PIP_CARD_W; m.h = __C.PIP_CARD_H; m.rows = __C.PIP_CARD_ROWS;
       const r = __C.act.sink(c.video, { role: 'float', id: 'card', people: m, force: true });
       return !!(r && r.ok);
@@ -1566,7 +1566,7 @@
       if (!docPip) return;
       const micBtn = document.getElementById('mic');
       const muted = !micBtn || micBtn.classList.contains('off');
-      docPip.mic.textContent = muted ? (0, /*()*/__C.uiText)('unmute', 'Unmute') : (0, /*()*/__C.uiText)('mute', 'Mute');
+      docPip.mic.textContent = muted ? __G.pure.uiText('unmute', 'Unmute') : __G.pure.uiText('mute', 'Mute');
       docPip.mic.classList.toggle('off', muted);
       docPip.mic.disabled = !micBtn || micBtn.disabled || micBtn.getAttribute('aria-disabled') === 'true' || micBtn.style.display === 'none';
     }
@@ -1584,7 +1584,7 @@
         if (src) { const pr = docPip.video.play(); if (pr && pr.catch) pr.catch(() => {}); }
         if (f && f.id === 'piplens') { try { pipFloatEl(R); } catch (e) {} }   // the lens paints on now that a float shows it
       }
-      docPip.name.textContent = R ? R.label : (0, /*()*/__C.uiText)('nothingToFloatShort', 'Nobody on screen yet');
+      docPip.name.textContent = R ? R.label : __G.pure.uiText('nothingToFloatShort', 'Nobody on screen yet');
       docPip.root.classList.toggle('empty', !src);
       docPipPaint();
     }
@@ -1634,7 +1634,7 @@
       const row = d.createElement('div'); row.className = 'row';
       const mic = d.createElement('button'); mic.type = 'button'; mic.id = 'pf-mic';
       const leave = d.createElement('button'); leave.type = 'button'; leave.className = 'leave'; leave.id = 'pf-leave';
-      leave.textContent = (0, /*()*/__C.uiText)('leave', 'Leave');
+      leave.textContent = __G.pure.uiText('leave', 'Leave');
       mic.onclick = () => { const b = document.getElementById('mic'); if (b && !b.disabled) micCtl.tap(); docPipPaint(); };   // no chooser: it would open in the meeting page, out of sight
       // A broadcast asks before leaving: that question is in the meeting
       // page, so the float closes to show it.
@@ -1737,7 +1737,7 @@
         top.title = btn.title; top.setAttribute('aria-label', btn.getAttribute('aria-label'));
         const ic = btn.querySelector('svg').cloneNode(true);
         ic.setAttribute('width', '16'); ic.setAttribute('height', '16'); ic.setAttribute('aria-hidden', 'true'); ic.style.cssText = 'flex:none;margin-right:5px';
-        const word = document.createElement('span'); word.setAttribute('data-t', 'float'); word.textContent = (0, /*()*/__C.uiText)('float', 'Float');
+        const word = document.createElement('span'); word.setAttribute('data-t', 'float'); word.textContent = __G.pure.uiText('float', 'Float');
         top.append(ic, word);
         top.onclick = () => { btn.click(); };
         full.parentNode.insertBefore(top, full);
@@ -1832,7 +1832,7 @@
         pipReturn('visible');
         if (pipHintArmed) {
           pipHintDone = true;
-          (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('floatHint', 'Before you switch apps, tap More › Float.'), 9000);
+          (0, /*()*/__C.setStatus)(__G.pure.uiText('floatHint', 'Before you switch apps, tap More › Float.'), 9000);
         }
         pipHintArmed = false;
       }
@@ -2181,18 +2181,18 @@
         // peer still carries the receiver blur level.
         const label = (0, /*()*/__C.displayName)(pid);
         const blocked = (0, /*()*/__C.forcedCamOff)(pid) || (typeof __C.shareBlocked === 'function' && (0, /*()*/__C.shareBlocked)(pid));
-        const dark = !pipReady(p.video) || (0, /*()*/__C.seatDark)(__C.model.roster.statusOf().get(pid)) || blocked;
+        const dark = !pipReady(p.video) || __G.pure.seatDark(__C.model.roster.statusOf().get(pid)) || blocked;
         if (dark) out.push({ key: 'peer:' + pid, label: label, v: null, dark: true, pic: picOf(pid, p), face: { id: pid, where: 'row', pic: 'avatar' } });
         else out.push({ key: 'peer:' + pid, label: label, v: p.video, face: { id: pid, where: 'row', pic: 'cam' }, fit: (0, /*()*/__C.sharingScreen)(pid) ? 'contain' : 'cover' });
       }
       const sd = stadiumEl.querySelector('[data-row="sd"] video');
-      if (pipReady(sd)) out.push({ key: 'sd', label: (0, /*()*/__C.uiText)('setStadium', 'The stadium'), v: sd, fit: 'contain', face: { pic: 'stadium' } });
+      if (pipReady(sd)) out.push({ key: 'sd', label: __G.pure.uiText('setStadium', 'The stadium'), v: sd, fit: 'contain', face: { pic: 'stadium' } });
       // My tile shows my screen only when I share from the Stage; a share from the Row keeps my camera there.
       // With my camera off it is my card (my picture, or my initial).
       if (__C.model.me.meTile()) {
-        const you = (0, /*()*/__C.uiText)('lobPreviewName', 'You');
-        if (!(0, /*()*/__C.seatDark)(__C.model.me.myStatus()) && pipReady(__C.model.me.meTile().video)) out.push({ key: 'me', label: you, v: __C.model.me.meTile().video, face: { id: 'me', where: 'row', pic: 'cam' }, fit: (__C.model.me.myStatus().scr && !(0, /*()*/__C.shareOnlyStage)('me')) ? 'contain' : 'cover' });
-        else out.push({ key: 'me', label: you, v: null, dark: true, pic: picOf('me'), face: { id: 'me', where: 'row', pic: 'avatar' }, initial: (() => { try { return (0, /*()*/__C.nameInitial)((0, /*()*/__C.myName)()); } catch (e) { return ''; } })() });
+        const you = __G.pure.uiText('lobPreviewName', 'You');
+        if (!__G.pure.seatDark(__C.model.me.myStatus()) && pipReady(__C.model.me.meTile().video)) out.push({ key: 'me', label: you, v: __C.model.me.meTile().video, face: { id: 'me', where: 'row', pic: 'cam' }, fit: (__C.model.me.myStatus().scr && !(0, /*()*/__C.shareOnlyStage)('me')) ? 'contain' : 'cover' });
+        else out.push({ key: 'me', label: you, v: null, dark: true, pic: picOf('me'), face: { id: 'me', where: 'row', pic: 'avatar' }, initial: (() => { try { return __G.pure.nameInitial((0, /*()*/__C.myName)()); } catch (e) { return ''; } })() });
       }
       return out;
     }
@@ -2309,8 +2309,8 @@
       if (!broadcastFs && !auto) {
         auto = document.createElement('div');
         auto.className = 'fsthumb fsauto'; auto.dataset.key = 'auto';
-        auto.innerHTML = '<span class="fsautoglyph"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 6.5c1 .9 1.5 2 1.5 3.2s-.5 2.3-1.5 3.2M19.5 4c1.7 1.5 2.5 3.5 2.5 5.7s-.8 4.2-2.5 5.7"/></svg></span><span class="fslbl">' + (0, /*()*/__C.uiText)('viewFollow', 'Follow the speaker') + '</span>';
-        asButton(auto, (0, /*()*/__C.uiText)('viewFollow', 'Follow the speaker'), () => { fsSel = 'auto'; fsAutoPid = null; fsAutoKey = null; fsFollow = null; fsRefresh(); fsFollowChanged(); });
+        auto.innerHTML = '<span class="fsautoglyph"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 6.5c1 .9 1.5 2 1.5 3.2s-.5 2.3-1.5 3.2M19.5 4c1.7 1.5 2.5 3.5 2.5 5.7s-.8 4.2-2.5 5.7"/></svg></span><span class="fslbl">' + __G.pure.uiText('viewFollow', 'Follow the speaker') + '</span>';
+        asButton(auto, __G.pure.uiText('viewFollow', 'Follow the speaker'), () => { fsSel = 'auto'; fsAutoPid = null; fsAutoKey = null; fsFollow = null; fsRefresh(); fsFollowChanged(); });
       }
       const keep = new Set(broadcastFs ? [] : ['auto']);
       const place = (th, pos) => { if (fsstrip.children[pos] !== th) fsstrip.insertBefore(th, fsstrip.children[pos] || null); };
@@ -2471,7 +2471,7 @@
       const fb = document.getElementById('appfull');
       if (!fb || fb.dataset.fsMode !== 'inpage') return;
       const on = fsview.classList.contains('on');
-      const word = on ? (0, /*()*/__C.uiText)('leaveFullScreen', 'Leave full screen') : (0, /*()*/__C.uiText)('fullScreen', 'Full screen');
+      const word = on ? __G.pure.uiText('leaveFullScreen', 'Leave full screen') : __G.pure.uiText('fullScreen', 'Full screen');
       if (window.GifOS && GifOS.fullscreen && GifOS.fullscreen.glyph) fb.innerHTML = GifOS.fullscreen.glyph(on);
       fb.title = word;
       fb.setAttribute('aria-label', word);
@@ -2693,13 +2693,13 @@
       if (!isMe) {
         tile.tabIndex = 0;
         tile.setAttribute('role', 'group');
-        tile.setAttribute('aria-label', (name || (0, /*()*/__C.uiText)('rosterPerson', 'Participant')) + '. ' + (0, /*()*/__C.uiText)('tileControls', 'Controls for this person.'));
+        tile.setAttribute('aria-label', (name || __G.pure.uiText('rosterPerson', 'Participant')) + '. ' + __G.pure.uiText('tileControls', 'Controls for this person.'));
       }
       const video = document.createElement('video');
       video.autoplay = true; video.playsInline = true;
       if (isMe) video.muted = true;
       const avatar = document.createElement('div');
-      avatar.className = 'avatar'; avatar.textContent = (0, /*()*/__C.nameInitial)(name);
+      avatar.className = 'avatar'; avatar.textContent = __G.pure.nameInitial(name);
       const label = document.createElement('span');
       label.className = 'name'; label.textContent = name || '…';
       const chips = document.createElement('div');
@@ -2795,7 +2795,7 @@
           MV.paintShade(t.tile, sid);
           MV.paintShade(t.avatar, sid);
           const url = MV.avatarUrl(st, isMe ? null : t) || '';
-          MV.paintAvatar(t.avatar, url, t.avatar.textContent || (0, /*()*/__C.nameInitial)(isMe ? (0, /*()*/__C.myName)() : (0, /*()*/__C.displayName)(id)));
+          MV.paintAvatar(t.avatar, url, t.avatar.textContent || __G.pure.nameInitial(isMe ? (0, /*()*/__C.myName)() : (0, /*()*/__C.displayName)(id)));
         } catch (e) {}
       }
       function chrome() {
@@ -2815,7 +2815,7 @@
             } else {
               mark.title = '';
               mark.innerHTML = __C.model.consts.AI_SPARK_SVG();
-              mark.appendChild(document.createTextNode(nm === 'notes' ? (0, /*()*/__C.uiText)('botTakingNotes', 'bot \u00b7 taking notes') : (0, /*()*/__C.uiText)('botNotesAsk', 'bot \u00b7 asks to take notes')));
+              mark.appendChild(document.createTextNode(nm === 'notes' ? __G.pure.uiText('botTakingNotes', 'bot \u00b7 taking notes') : __G.pure.uiText('botNotesAsk', 'bot \u00b7 asks to take notes')));
             }
           }
         } else {
@@ -2831,7 +2831,7 @@
             bubble.innerHTML = '<i></i><i></i><i></i>';
             tile.appendChild(bubble);
           }
-          const thinking = (0, /*()*/__C.uiText)('botThinking', 'Thinking…');
+          const thinking = __G.pure.uiText('botThinking', 'Thinking…');
           if (bubble.getAttribute('aria-label') !== thinking) { bubble.setAttribute('aria-label', thinking); bubble.title = thinking; }
         } else if (bubble && bubble.remove) bubble.remove();
         let box = tile.querySelector(':scope > .blurbox');
@@ -2857,7 +2857,7 @@
         let on = false, by = '', offer = '';
         try { const m = (0, /*()*/__C.modOf)(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = (0, /*()*/__C.blurOffer)(id); } catch (e) {}
         // One wording for this control everywhere: the menu says the same.
-        const words = (0, /*()*/__C.hostWords)('blur', on);
+        const words = __G.pure.hostWords('blur', on);
         // Two lines on a phone's 64px square ("Blur" / "for all"); whole words on a wide window.
         const label = phoneLayout() ? words.replace(/ /g, '\n') : words;
         box.className = offer ? 'blurbox on' : 'blurbox';
@@ -3222,7 +3222,7 @@
             const sharing = id === __C.model.me.myId() ? !!__C.model.me.myStatus().scr : (typeof __C.sharingScreen === 'function' && !!(0, /*()*/__C.sharingScreen)(id));
             held = stagersFace.indexOf(id) >= 0 && !sharing;
           } catch (e3) { held = false; }
-          faces.push({ id: id, name: name, initials: held ? '' : (0, /*()*/__C.nameInitial)(name), off: off || held, avatar: held ? '' : avatar, shade: (0, /*()*/__C.shadeKey)(id), held: held });
+          faces.push({ id: id, name: name, initials: held ? '' : __G.pure.nameInitial(name), off: off || held, avatar: held ? '' : avatar, shade: (0, /*()*/__C.shadeKey)(id), held: held });
         }
         // A camera on the Stage is not a stadium face here. Nothing is sent
         // back. When this browser's picture already has one cell per person
@@ -3367,7 +3367,7 @@
           gallery: window.__meetGallery || 'fit', float: window.__meetView === 'drag', now: Date.now(),
           content: ctTile ? contentOpts(phone) : null,
           // Scroll only: the Row and the Stadium carry a label (S7). The words are display text; the code keeps row and stadium.
-          heads: window.__meetGallery === 'scroll' ? { row: (0, /*()*/__C.uiText)('zoneRowHead', 'Direct connections'), stad: (0, /*()*/__C.uiText)('zoneStadHead', 'Stadium connections') } : null,
+          heads: window.__meetGallery === 'scroll' ? { row: __G.pure.uiText('zoneRowHead', 'Direct connections'), stad: __G.pure.uiText('zoneStadHead', 'Stadium connections') } : null,
           onSettle: () => { try { layout(); } catch (e) {} },
         });
         // The local Stadium view paints the columns this layout just chose.
@@ -3432,12 +3432,12 @@
         if (ic && ic.dataset.view !== m) { ic.innerHTML = VIEW_ICONS[m] || VIEW_ICONS.fit; ic.dataset.view = m; }
         if (wd) wd.textContent = (0, /*()*/__C.viewWord)(m);
         fitbtn.dataset.view = m;
-        fitbtn.setAttribute('aria-label', (0, /*()*/__C.uiText)('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m));
-        fitbtn.title = (0, /*()*/__C.uiText)('viewPickTip', 'Change the view (Alt+F)');
+        fitbtn.setAttribute('aria-label', __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m));
+        fitbtn.title = __G.pure.uiText('viewPickTip', 'Change the view (Alt+F)');
       }
       // More's View row says the view it opens on.
       const vmb = document.getElementById('viewmorebtn');
-      if (vmb) vmb.textContent = (0, /*()*/__C.uiText)('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m);
+      if (vmb) vmb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m);
       if (viewpick) {
         const bc = document.body.classList.contains('broadcast');
         // The Stage radio comes after Focus, made here like its siblings (the page's markup stays as it is).
@@ -3459,14 +3459,14 @@
           b.setAttribute('aria-checked', k === m ? 'true' : 'false');
           b.tabIndex = k === m ? 0 : -1;
         }
-        viewpick.setAttribute('aria-label', (0, /*()*/__C.uiText)('viewPick', 'View'));
+        viewpick.setAttribute('aria-label', __G.pure.uiText('viewPick', 'View'));
       }
       if (vpFollow) {
         vpFollow.hidden = m !== 'focus';
         const on = fsview.classList.contains('on') ? fsSel === 'auto' : (!__C.VMODE || __C.VMODE.loadFollow(__C.model.apps.viewStore()));
         vpFollow.setAttribute('aria-checked', on ? 'true' : 'false');
         const wd = vpFollow.querySelector('.vp-word');
-        if (wd) wd.textContent = (0, /*()*/__C.uiText)('viewFollow', 'Follow the speaker');
+        if (wd) wd.textContent = __G.pure.uiText('viewFollow', 'Follow the speaker');
       }
     }
     yield 602;
@@ -3505,8 +3505,8 @@
         const vb = document.createElement('button');
         vb.type = 'button'; vb.id = 'viewmorebtn';
         vb.setAttribute('aria-haspopup', 'dialog'); vb.setAttribute('aria-controls', 'viewpick');
-        vb.title = (0, /*()*/__C.uiText)('viewPickTip', 'Change the view (Alt+F)');
-        vb.textContent = (0, /*()*/__C.uiText)('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(window.__meetView || 'fit');
+        vb.title = __G.pure.uiText('viewPickTip', 'Change the view (Alt+F)');
+        vb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(window.__meetView || 'fit');
         vb.addEventListener('click', () => { requestAnimationFrame(() => { if (viewpick && viewpick.hidden) openPick(); }); });
         ag.after(vb);
       }
@@ -3552,7 +3552,7 @@
     const presentbtn = document.getElementById('presentbtn');
     if (presentbtn) {
       const pw = presentbtn.querySelector('.vb-word');
-      if (pw) pw.textContent = (0, /*()*/__C.uiText)('viewPresent', 'Present');
+      if (pw) pw.textContent = __G.pure.uiText('viewPresent', 'Present');
       presentbtn.addEventListener('click', () => {
         (0, /*()*/__C.setView)('drag', 'present');
         const de = document.documentElement;
@@ -3638,7 +3638,7 @@
       const ab = document.getElementById('agendabtn');
       if (!ab) return;
       const show = (0, /*()*/__C.ctAgHidden)() && !!(__C.CT.ag && __C.CT.ag.items.length);
-      const word = show ? (0, /*()*/__C.ctText)('agShow', 'Show agenda') : (0, /*()*/__C.ctText)('agendaBtn', 'Agenda');
+      const word = show ? __G.pure.ctText('agShow', 'Show agenda') : __G.pure.ctText('agendaBtn', 'Agenda');
       if (ab.textContent !== word) ab.textContent = word;
     }
     yield 633;
@@ -3719,17 +3719,17 @@
       try { const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid); pauseNote(p, held, held ? (0, /*()*/__C.shareFirewallWords)(it.name) : ''); } catch (e) {}
       const cap = p.querySelector('.ct-cap');
       if (cap) {
-        const want = (0, /*()*/__C.ctLabel)(it);
+        const want = __G.pure.ctLabel(it);
         let lb = cap.querySelector('.ct-capnm');
         if (!lb) { lb = document.createElement('span'); lb.className = 'ct-capnm'; cap.appendChild(lb); }
         if (lb.textContent !== want) lb.textContent = want;
         let stop = cap.querySelector('.ct-stop');
         if (it.mine && !stop) {
           stop = document.createElement('button'); stop.type = 'button'; stop.className = 'ct-stop';
-          stop.addEventListener('click', () => { try { __C.act.share(false, (0, /*()*/__C.ctText)('ctStopShare', 'Stop sharing')); } catch (e) {} });
+          stop.addEventListener('click', () => { try { __C.act.share(false, __G.pure.ctText('ctStopShare', 'Stop sharing')); } catch (e) {} });
           cap.appendChild(stop);
         } else if (!it.mine && stop) stop.remove();
-        if (stop) stop.textContent = (0, /*()*/__C.ctText)('ctStopShare', 'Stop sharing');
+        if (stop) stop.textContent = __G.pure.ctText('ctStopShare', 'Stop sharing');
       }
     }
 
@@ -3762,7 +3762,7 @@
         have.delete(it.key);
         if (ctv.tabs.children[pos] !== b) ctv.tabs.insertBefore(b, ctv.tabs.children[pos] || null);
         pos++;
-        const label = it.kind === 'faces' ? svFacesWord() : (0, /*()*/__C.ctLabel)(it);
+        const label = it.kind === 'faces' ? svFacesWord() : __G.pure.ctLabel(it);
         const nm = b.querySelector('.ct-tabnm');
         if (nm.textContent !== label) nm.textContent = label;
         const sel = sv ? it.key === sv.show : plan.show.indexOf(it.key) >= 0 && (plan.show.length === 1 || st.all);
@@ -3771,7 +3771,7 @@
         b.tabIndex = (sv ? it.key === sv.show : it.key === st.sel) ? 0 : -1;
         const dot = it.kind !== 'faces' && !on && MC.badged(st, it.key);
         b.classList.toggle('changed', dot);
-        b.setAttribute('aria-label', dot ? (0, /*()*/__C.ctText)('ctChanged', '{tab}, changed', { tab: label }) : label);
+        b.setAttribute('aria-label', dot ? __G.pure.ctText('ctChanged', '{tab}, changed', { tab: label }) : label);
         b.dataset.sel = sel ? '1' : '0';
         const tm = b.querySelector('.ct-tabtime');
         const t = it.kind === 'agenda' ? (0, /*()*/__C.ctAgendaShortTime)() : '';
@@ -3782,15 +3782,15 @@
       // Tools: bring everyone, see everything, faces (phone), presentation view.
       const selIt = (sv && sv.show === FACES) ? null : (__C.CT.items.find((i) => i.key === st.sel) || null);
       const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: (0, /*()*/__C.hasAdminRoom)(), isAdmin: !!__C.amAdmin, agendaEditor: (0, /*()*/__C.ctCanEditAgenda)() }));
-      ctTool('bring', mayBring && !st.all, CT_ICONS.bring, (0, /*()*/__C.ctText)('ctBring', 'Bring everyone here'), (0, /*()*/__C.ctText)('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => (0, /*()*/__C.ctBring)(st.sel));
-      ctTool('all', __C.CT.items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? (0, /*()*/__C.ctText)('ctTabs', 'One at a time') : (0, /*()*/__C.ctText)('ctSeeAll', 'See everything'), st.all ? (0, /*()*/__C.ctText)('ctTabsTip', 'Show one tab at a time') : (0, /*()*/__C.ctText)('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; (0, /*()*/__C.ctNote)('all', { on: st.all }); GifOS.meetContent.sync(st, __C.CT.items); try { layout(); } catch (e) {} });
-      ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? (0, /*()*/__C.ctText)('ctShowFaces', 'Show faces') : (0, /*()*/__C.ctText)('ctHideFaces', 'Hide faces'), '', () => {
+      ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => (0, /*()*/__C.ctBring)(st.sel));
+      ctTool('all', __C.CT.items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; (0, /*()*/__C.ctNote)('all', { on: st.all }); GifOS.meetContent.sync(st, __C.CT.items); try { layout(); } catch (e) {} });
+      ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? __G.pure.ctText('ctShowFaces', 'Show faces') : __G.pure.ctText('ctHideFaces', 'Hide faces'), '', () => {
         ctv.facesHidden = !ctv.facesHidden;
         try { localStorage.setItem('meet.content.v1.faces', ctv.facesHidden ? 'off' : 'on'); } catch (e) {}
         (0, /*()*/__C.ctNote)('faces', { hidden: ctv.facesHidden });
         try { layout(); } catch (e) {}
       }, ctv.facesHidden);
-      ctTool('present', !sv, CT_ICONS.present, (0, /*()*/__C.ctText)('ctPresent', 'Presentation view'), (0, /*()*/__C.ctText)('ctPresentTip', 'Fill the screen with this tab and the speaker in the corner (double-click works too)'), () => ctPresent(true, 'button'));
+      ctTool('present', !sv, CT_ICONS.present, __G.pure.ctText('ctPresent', 'Presentation view'), __G.pure.ctText('ctPresentTip', 'Fill the screen with this tab and the speaker in the corner (double-click works too)'), () => ctPresent(true, 'button'));
     }
     function ctTool(id, show, icon, word, tip, act, pressed) {
       let b = ctv.tools.querySelector('[data-tool="' + id + '"]');
@@ -3933,7 +3933,7 @@
             pv.addEventListener('click', () => { GifOS.meetContent.select(__C.CT.st, key); ctPresent(true, 'pane'); });
             p.appendChild(pv);
           }
-          pv.setAttribute('aria-label', (0, /*()*/__C.ctText)('ctPresent', 'Presentation view')); pv.title = (0, /*()*/__C.ctText)('ctPresent', 'Presentation view');
+          pv.setAttribute('aria-label', __G.pure.ctText('ctPresent', 'Presentation view')); pv.title = __G.pure.ctText('ctPresent', 'Presentation view');
           pv.hidden = false;
         } else if (pv) pv.hidden = true;
         if (it.kind === 'screen') ctPaintScreen(p, it);
@@ -3958,7 +3958,7 @@
       if (appShown) ctPinApp();
       if (plan.tabs) ctPaintBar(plan);
       ctv.exit.hidden = !ctv.present;
-      if (ctv.present) { ctv.exit.setAttribute('aria-label', (0, /*()*/__C.ctText)('ctExitPresent', 'Exit presentation view')); ctv.exit.title = (0, /*()*/__C.ctText)('ctExitPresent', 'Exit presentation view'); }
+      if (ctv.present) { ctv.exit.setAttribute('aria-label', __G.pure.ctText('ctExitPresent', 'Exit presentation view')); ctv.exit.title = __G.pure.ctText('ctExitPresent', 'Exit presentation view'); }
       const sig = view + '|' + plan.show.join(',') + '|' + Math.round(box.w) + 'x' + Math.round(box.h) + '|' + (__C.CT.st.all ? 'all' : 'one');
       if (sig !== ctv.lastSig) { ctv.lastSig = sig; (0, /*()*/__C.ctNote)('place', { view: view, show: plan.show.slice(), tabs: !!plan.tabs, box: [Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h)] }); }
       (0, /*()*/__C.ctAgendaTickArm)();
@@ -4051,7 +4051,7 @@
       if (c.timed) {
         fill.style.width = Math.round(c.frac * 100) + '%';
         now.classList.toggle('over', c.over > 0);
-        left.textContent = c.over > 0 ? (0, /*()*/__C.ctText)('agOver', '{t} over', { t: MA.mmss(c.over) }) : (0, /*()*/__C.ctText)('agLeft', '{t} left', { t: MA.mmss(c.left) });
+        left.textContent = c.over > 0 ? __G.pure.ctText('agOver', '{t} over', { t: MA.mmss(c.over) }) : __G.pure.ctText('agLeft', '{t} left', { t: MA.mmss(c.left) });
       } else {
         now.classList.remove('over');
         left.textContent = MA.mmss(c.ms);
@@ -4070,7 +4070,7 @@
     function svOn() { return window.__meetView === 'stage'; }
     // The gallery pass names the Stage's own pictures it drew (per-person Stage views, or the Stage strip).
     function svFaces(list) { svSt().faces = list; }
-    function svFacesWord() { return (0, /*()*/__C.uiText)('svFaces', 'Faces'); }
+    function svFacesWord() { return __G.pure.uiText('svFaces', 'Faces'); }
     // People on the Stage who are pictures here: a screen sharer's picture is the screen's own tab. A broadcast's
     // Stage is one picture (its strip), whoever is on it.
     function svFacesN() {
@@ -4244,7 +4244,7 @@
         const at = n >= MA.MAX_T;
         count.classList.toggle('at', at);
         warn.hidden = !at;
-        if (at) warn.textContent = (0, /*()*/__C.ctText)('agAtLimit', '120 characters is the most an item can hold.');
+        if (at) warn.textContent = __G.pure.ctText('agAtLimit', '120 characters is the most an item can hold.');
       };
       t.addEventListener('beforeinput', (e) => {
         const data = e.data || '';
@@ -4276,33 +4276,33 @@
       const isOwner = !!(__C.CT.ag && __C.CT.ag.owner === __C.model.me.myId() && __C.CT.ag.items.length);
       const mayHand = MA.canHand(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId()));
       if (!may && __C.CT.agEdit) __C.act.agendaEdit(false);
-      const sig = [MA.body(a), may ? 1 : 0, __C.CT.agEdit ? 1 : 0, mayHand ? 1 : 0, (0, /*()*/__C.uiLang)(), mayHand ? __C.model.members.ids().join(',') : ''].join('|');
+      const sig = [MA.body(a), may ? 1 : 0, __C.CT.agEdit ? 1 : 0, mayHand ? 1 : 0, __G.pure.uiLang(), mayHand ? __C.model.members.ids().join(',') : ''].join('|');
       if (p._sig === sig) { ctPaintAgendaClock(p); return; }
       p._sig = sig;
       const keepPv = p.querySelector(':scope > .ct-pview');
       p.textContent = '';
       if (keepPv) p.appendChild(keepPv);
       const head = document.createElement('div'); head.className = 'ag-head';
-      const h = document.createElement('h3'); h.className = 'ag-title'; h.textContent = (0, /*()*/__C.ctText)('ctAgenda', 'Agenda');
+      const h = document.createElement('h3'); h.className = 'ag-title'; h.textContent = __G.pure.ctText('ctAgenda', 'Agenda');
       head.appendChild(h);
       if (a.items.length) {
         const pos = document.createElement('span'); pos.className = 'ag-pos';
         const tot = MA.totalMin(a);
-        pos.textContent = (a.cur >= 0 ? (0, /*()*/__C.ctText)('agPos', '{i} of {n}', { i: a.cur + 1, n: a.items.length }) : (0, /*()*/__C.ctText)('agNotStarted', 'Not started')) + (tot ? ' · ' + (0, /*()*/__C.ctText)('agTotal', '{n} min in all', { n: tot }) : '');
+        pos.textContent = (a.cur >= 0 ? __G.pure.ctText('agPos', '{i} of {n}', { i: a.cur + 1, n: a.items.length }) : __G.pure.ctText('agNotStarted', 'Not started')) + (tot ? ' · ' + __G.pure.ctText('agTotal', '{n} min in all', { n: tot }) : '');
         head.appendChild(pos);
       }
       const tools = document.createElement('div'); tools.className = 'ag-tools';
       // Open-floor rooms: anyone but its owner may stop it for everyone, as with a shared app (the owner's own Stop is in Edit).
       // Stop for everyone is a room-wide act, so it sits under the list, away from Hide (this screen only).
       let stopAll = null;
-      if (a.items.length && !__C.CT.agEdit && !isOwner && MA.canStop(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId())) && !(0, /*()*/__C.hasAdminRoom)()) stopAll = ctAgBtn('ag-btn ag-stopall', (0, /*()*/__C.ctText)('agStopAll', 'Stop for everyone'), () => { (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) (0, /*()*/__C.setStatus)((0, /*()*/__C.ctText)('agYouStopped', 'You stopped the agenda for everyone.')); }); }, (0, /*()*/__C.ctText)('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
-      if (a.items.length && !__C.CT.agEdit) tools.appendChild(ctAgBtn('ag-btn ag-hide', (0, /*()*/__C.ctText)('agHide', 'Hide agenda'), () => (0, /*()*/__C.ctAgendaHide)(true), (0, /*()*/__C.ctText)('agHideTip', 'Hide the agenda on your screen only. Nothing is deleted, and everyone else still sees it.')));
+      if (a.items.length && !__C.CT.agEdit && !isOwner && MA.canStop(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId())) && !(0, /*()*/__C.hasAdminRoom)()) stopAll = ctAgBtn('ag-btn ag-stopall', __G.pure.ctText('agStopAll', 'Stop for everyone'), () => { (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) (0, /*()*/__C.setStatus)(__G.pure.ctText('agYouStopped', 'You stopped the agenda for everyone.')); }); }, __G.pure.ctText('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
+      if (a.items.length && !__C.CT.agEdit) tools.appendChild(ctAgBtn('ag-btn ag-hide', __G.pure.ctText('agHide', 'Hide agenda'), () => (0, /*()*/__C.ctAgendaHide)(true), __G.pure.ctText('agHideTip', 'Hide the agenda on your screen only. Nothing is deleted, and everyone else still sees it.')));
       if (may && a.items.length && !__C.CT.agEdit) {
-        if (a.cur > 0) tools.appendChild(ctAgBtn('ag-btn ag-back', (0, /*()*/__C.ctText)('agBack', 'Back'), () => (0, /*()*/__C.ctAgendaPublish)(MA.prev(__C.CT.ag, __C.model.me.myId()), 'back')));
+        if (a.cur > 0) tools.appendChild(ctAgBtn('ag-btn ag-back', __G.pure.ctText('agBack', 'Back'), () => (0, /*()*/__C.ctAgendaPublish)(MA.prev(__C.CT.ag, __C.model.me.myId()), 'back')));
         const last = a.cur >= a.items.length - 1;
-        if (!last || a.cur < 0) tools.appendChild(ctAgBtn('ag-btn ag-next', a.cur < 0 ? (0, /*()*/__C.ctText)('agStart', 'Start') : (0, /*()*/__C.ctText)('agNext', 'Next'), () => (0, /*()*/__C.ctAgendaPublish)(MA.next(__C.CT.ag, __C.model.me.myId()), 'next')));
+        if (!last || a.cur < 0) tools.appendChild(ctAgBtn('ag-btn ag-next', a.cur < 0 ? __G.pure.ctText('agStart', 'Start') : __G.pure.ctText('agNext', 'Next'), () => (0, /*()*/__C.ctAgendaPublish)(MA.next(__C.CT.ag, __C.model.me.myId()), 'next')));
       }
-      if (may) tools.appendChild(ctAgBtn('ag-btn ag-edit', __C.CT.agEdit ? (0, /*()*/__C.ctText)('agDone', 'Done') : (0, /*()*/__C.ctText)('agEdit', 'Edit'), () => {
+      if (may) tools.appendChild(ctAgBtn('ag-btn ag-edit', __C.CT.agEdit ? __G.pure.ctText('agDone', 'Done') : __G.pure.ctText('agEdit', 'Edit'), () => {
         const on = !__C.CT.agEdit;
         __C.act.agendaEdit(on, !on && !(__C.CT.ag && __C.CT.ag.items.length) ? false : null);
         (0, /*()*/__C.ctNote)('agenda-edit', { on: __C.CT.agEdit });
@@ -4320,25 +4320,25 @@
         if (i === a.cur) { li.classList.add('cur'); li.setAttribute('aria-current', 'step'); }
         else if (a.cur >= 0 && i < a.cur) li.classList.add('done');
         if (__C.CT.agEdit) {
-          const words = ctAgWords((0, /*()*/__C.ctText)('agItemTitle', 'Item {n} title', { n: i + 1 }), it.t);
+          const words = ctAgWords(__G.pure.ctText('agItemTitle', 'Item {n} title', { n: i + 1 }), it.t);
           const t = words.t;
           const mn = document.createElement('input'); mn.type = 'number'; mn.className = 'ag-in-min'; mn.min = '0'; mn.max = String(MA.MAX_MIN); mn.value = it.min ? String(it.min) : '';
-          mn.placeholder = (0, /*()*/__C.ctText)('agMinPh', 'min'); mn.setAttribute('aria-label', (0, /*()*/__C.ctText)('agItemMinutes', 'Item {n} minutes', { n: i + 1 }));
+          mn.placeholder = __G.pure.ctText('agMinPh', 'min'); mn.setAttribute('aria-label', __G.pure.ctText('agItemMinutes', 'Item {n} minutes', { n: i + 1 }));
           const commit = () => { if (t.value.trim() !== it.t || (+mn.value || 0) !== it.min) (0, /*()*/__C.ctAgendaPublish)(MA.edit(__C.CT.ag, __C.model.me.myId(), it.id, t.value, +mn.value || 0), 'edit'); };
           t.addEventListener('change', commit); mn.addEventListener('change', commit);
           li.appendChild(t); li.appendChild(words.count); li.appendChild(mn); li.appendChild(words.warn);
-          const up = ctAgBtn('ag-mini', '↑', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, -1), 'move'), (0, /*()*/__C.ctText)('agMoveUp', 'Move up'));
-          const dn = ctAgBtn('ag-mini', '↓', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, 1), 'move'), (0, /*()*/__C.ctText)('agMoveDown', 'Move down'));
-          const rm = ctAgBtn('ag-mini', '✕', () => (0, /*()*/__C.ctAgendaPublish)(MA.remove(__C.CT.ag, __C.model.me.myId(), it.id), 'remove'), (0, /*()*/__C.ctText)('agRemove', 'Remove'));
+          const up = ctAgBtn('ag-mini', '↑', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, -1), 'move'), __G.pure.ctText('agMoveUp', 'Move up'));
+          const dn = ctAgBtn('ag-mini', '↓', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, 1), 'move'), __G.pure.ctText('agMoveDown', 'Move down'));
+          const rm = ctAgBtn('ag-mini', '✕', () => (0, /*()*/__C.ctAgendaPublish)(MA.remove(__C.CT.ag, __C.model.me.myId(), it.id), 'remove'), __G.pure.ctText('agRemove', 'Remove'));
           for (const b of [up, dn, rm]) b.setAttribute('aria-label', b.title);
           li.appendChild(up); li.appendChild(dn); li.appendChild(rm);
         } else {
           const t = document.createElement('span'); t.className = 'ag-t'; t.textContent = it.t;
           li.appendChild(t);
-          if (it.min) { const mn = document.createElement('span'); mn.className = 'ag-min'; mn.textContent = (0, /*()*/__C.ctText)('agMin', '{n} min', { n: it.min }); li.appendChild(mn); }
+          if (it.min) { const mn = document.createElement('span'); mn.className = 'ag-min'; mn.textContent = __G.pure.ctText('agMin', '{n} min', { n: it.min }); li.appendChild(mn); }
           if (may) {
             li.tabIndex = 0;
-            li.title = (0, /*()*/__C.ctText)('agGoTip', 'Make this the current item');
+            li.title = __G.pure.ctText('agGoTip', 'Make this the current item');
             const go = () => { if (i !== __C.CT.ag.cur) (0, /*()*/__C.ctAgendaPublish)(MA.go(__C.CT.ag, __C.model.me.myId(), i), 'go'); };
             li.addEventListener('click', go);
             li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
@@ -4349,16 +4349,16 @@
       p.appendChild(list);
       if (stopAll) p.appendChild(stopAll);
       if (!a.items.length && !__C.CT.agEdit) {
-        const e = document.createElement('p'); e.className = 'ag-empty'; e.textContent = (0, /*()*/__C.ctText)('agNoItems', 'No items yet.'); p.appendChild(e);
+        const e = document.createElement('p'); e.className = 'ag-empty'; e.textContent = __G.pure.ctText('agNoItems', 'No items yet.'); p.appendChild(e);
       }
       if (__C.CT.agEdit) {
         const add = document.createElement('form'); add.className = 'ag-add';
-        const words = ctAgWords((0, /*()*/__C.ctText)('agNewTitle', 'New item title'), '');
+        const words = ctAgWords(__G.pure.ctText('agNewTitle', 'New item title'), '');
         const t = words.t;
-        t.placeholder = (0, /*()*/__C.ctText)('agItemPh', 'What is this item?');
-        const mn = document.createElement('input'); mn.type = 'number'; mn.className = 'ag-in-min'; mn.min = '0'; mn.max = String(MA.MAX_MIN); mn.placeholder = (0, /*()*/__C.ctText)('agMinPh', 'min');
-        mn.setAttribute('aria-label', (0, /*()*/__C.ctText)('agNewMinutes', 'New item minutes'));
-        const b = document.createElement('button'); b.type = 'submit'; b.className = 'ag-btn'; b.textContent = (0, /*()*/__C.ctText)('agAddItem', 'Add item');
+        t.placeholder = __G.pure.ctText('agItemPh', 'What is this item?');
+        const mn = document.createElement('input'); mn.type = 'number'; mn.className = 'ag-in-min'; mn.min = '0'; mn.max = String(MA.MAX_MIN); mn.placeholder = __G.pure.ctText('agMinPh', 'min');
+        mn.setAttribute('aria-label', __G.pure.ctText('agNewMinutes', 'New item minutes'));
+        const b = document.createElement('button'); b.type = 'submit'; b.className = 'ag-btn'; b.textContent = __G.pure.ctText('agAddItem', 'Add item');
         add.appendChild(t); add.appendChild(words.count); add.appendChild(mn); add.appendChild(b); add.appendChild(words.warn);
         add.addEventListener('submit', (e) => {
           e.preventDefault();
@@ -4371,7 +4371,7 @@
         p.appendChild(add);
         if (mayHand) {
           const who = document.createElement('div'); who.className = 'ag-who';
-          const lb = document.createElement('div'); lb.className = 'ag-wholb'; lb.textContent = (0, /*()*/__C.ctText)('agWhoEdits', 'Who else can edit');
+          const lb = document.createElement('div'); lb.className = 'ag-wholb'; lb.textContent = __G.pure.ctText('agWhoEdits', 'Who else can edit');
           who.appendChild(lb);
           const row = document.createElement('div'); row.className = 'ag-chips';
           const ids = Array.from(new Set(__C.model.members.ids())).filter((x) => x && x !== __C.model.me.myId()).slice(0, 24);
@@ -4385,7 +4385,7 @@
           p.appendChild(who);
         }
         if (__C.CT.ag && __C.CT.ag.items.length && (isOwner || ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin))) {
-          p.appendChild(ctAgBtn('ag-btn ag-stop', (0, /*()*/__C.ctText)('agStop', 'Stop sharing the agenda'), () => { __C.act.agendaEdit(false); (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'clear'); }));
+          p.appendChild(ctAgBtn('ag-btn ag-stop', __G.pure.ctText('agStop', 'Stop sharing the agenda'), () => { __C.act.agendaEdit(false); (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'clear'); }));
         }
       }
       if (!may) {
@@ -4398,7 +4398,7 @@
       if (!ctInit()) return;
       if ((0, /*()*/__C.ctAgHidden)()) (0, /*()*/__C.ctAgendaHide)(false);   // the button is Show agenda while it is hidden
       if (__C.CT.ag && __C.CT.ag.items.length) { (0, /*()*/__C.ctRefresh)(); (0, /*()*/__C.ctSelect)('agenda', 'button'); return; }
-      if (!(0, /*()*/__C.ctCanEditAgenda)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.hasAdminRoom)() ? (0, /*()*/__C.ctText)('agHostOnlyTip', 'Only the host can share an agenda in this room.') : (0, /*()*/__C.ctAgendaWhoText)()); return; }
+      if (!(0, /*()*/__C.ctCanEditAgenda)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.hasAdminRoom)() ? __G.pure.ctText('agHostOnlyTip', 'Only the host can share an agenda in this room.') : (0, /*()*/__C.ctAgendaWhoText)()); return; }
       __C.act.agendaEdit(true, true);
       (0, /*()*/__C.ctRefresh)();
       (0, /*()*/__C.ctSelect)('agenda', 'start');
@@ -4478,9 +4478,9 @@
     yield 708;
     function twName(el, id) {
       if (el.id === 'stadwhole' && id) return (0, /*()*/__C.displayName)(id) || id;
-      if (el.id === 'bc-ident') { const n = document.getElementById('bc-ident-name'); return (n && n.textContent) || (0, /*()*/__C.uiText)('stageLabel', 'On stage'); }
-      if (el.classList.contains('rowtile')) { const lb = el.querySelector('.rlabel'); return (lb && lb.textContent) || (0, /*()*/__C.uiText)('stageLabel', 'On stage'); }
-      if (el.classList.contains('me')) { try { return (0, /*()*/__C.myName)() + ' ' + (0, /*()*/__C.uiText)('youParen', '(you)'); } catch (e) { return 'You'; } }
+      if (el.id === 'bc-ident') { const n = document.getElementById('bc-ident-name'); return (n && n.textContent) || __G.pure.uiText('stageLabel', 'On stage'); }
+      if (el.classList.contains('rowtile')) { const lb = el.querySelector('.rlabel'); return (lb && lb.textContent) || __G.pure.uiText('stageLabel', 'On stage'); }
+      if (el.classList.contains('me')) { try { return (0, /*()*/__C.myName)() + ' ' + __G.pure.uiText('youParen', '(you)'); } catch (e) { return 'You'; } }
       const nm = el.querySelector('.name');
       return (nm && nm.textContent) || (id && (0, /*()*/__C.displayName)(id)) || '';
     }
@@ -4688,7 +4688,7 @@
         const face = document.createElement('div'); face.className = 'tw-face';
         const av = el.querySelector('.avatar');
         if (av) { const c = av.cloneNode(true); c.removeAttribute('style'); c.className = 'tw-face-av'; face.appendChild(c); }
-        else if (id && el.id === 'stadwhole') { const c = document.createElement('div'); c.className = 'tw-face-av'; try { c.textContent = (0, /*()*/__C.nameInitial)(twName(el, id)); } catch (e) {} face.appendChild(c); }
+        else if (id && el.id === 'stadwhole') { const c = document.createElement('div'); c.className = 'tw-face-av'; try { c.textContent = __G.pure.nameInitial(twName(el, id)); } catch (e) {} face.appendChild(c); }
         win.appendChild(face);
       }
       const side = win.querySelector('.tw-side');
@@ -4700,9 +4700,9 @@
         const mic = document.getElementById('mic'), cam = document.getElementById('cam');
         if (mic) row.appendChild(twButton(__C.model.me.myStatus().muted ? 'Unmute' : 'Mute', !__C.model.me.myStatus().muted, () => { mic.click(); closeTileWin(); }));
         if (cam) row.appendChild(twButton(__C.model.me.myStatus().camOff ? 'Cam on' : 'Cam off', !__C.model.me.myStatus().camOff, () => { cam.click(); closeTileWin(); }));
-        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
+        if (__C.model.me.myStatus().scr) row.appendChild(twButton(__G.pure.uiText('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
       } else if (isStage) {
-        if (__C.model.me.myStatus().scr) row.appendChild(twButton((0, /*()*/__C.uiText)('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
+        if (__C.model.me.myStatus().scr) row.appendChild(twButton(__G.pure.uiText('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
         else if ((0, /*()*/__C.meOnStage)()) {
           const sb = document.getElementById('stagebtn');
           if (sb) row.appendChild(twButton('Step off the stage', false, () => { sb.click(); closeTileWin(); }));
@@ -4738,7 +4738,7 @@
         const who = on.map((x) => ({ x, b: (0, /*()*/__C.twCaptionsButton)(x, true) })).filter((r) => r.b);
         if (who.length) {
           const cs = document.createElement('div'); cs.className = 'tw-sec tw-stagecap';
-          const cl = document.createElement('b'); cl.textContent = (0, /*()*/__C.uiText)('twStageCaptions', 'Captions on stage'); cs.appendChild(cl);
+          const cl = document.createElement('b'); cl.textContent = __G.pure.uiText('twStageCaptions', 'Captions on stage'); cs.appendChild(cl);
           for (const r of who) {
             const line = document.createElement('div'); line.className = 'tw-cap';
             const nm = document.createElement('span'); nm.className = 'tw-cap-name'; nm.textContent = (0, /*()*/__C.displayName)(r.x) || r.x;
@@ -4841,7 +4841,7 @@
       if (!el.isConnected || strip) { closeTileWin(); return; }
       const win = document.getElementById('tilewin');
       if (!win || win.hidden) return;
-      const word = (0, /*()*/__C.uiText)('stopShare', 'Stop sharing');
+      const word = __G.pure.uiText('stopShare', 'Stop sharing');
       let stale = false;
       win.querySelectorAll('button').forEach((b) => { if ((b.textContent || '').trim() === word) stale = true; });
       if (stale) twFill(win, el);
@@ -4998,7 +4998,7 @@
       const more = document.createElement('button');
       more.type = 'button'; more.id = 'topmore'; more.className = 'topmore';
       more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
-      more.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More')); more.title = (0, /*()*/__C.uiText)('more', 'More');
+      more.setAttribute('aria-label', __G.pure.uiText('more', 'More')); more.title = __G.pure.uiText('more', 'More');
       more.textContent = '\u22ef';
       head.appendChild(more);
       const menu = document.createElement('div');
@@ -5087,7 +5087,7 @@
       x.font = '800 168px system-ui, sans-serif';
       x.textAlign = 'center';
       x.textBaseline = 'middle';
-      x.fillText((0, /*()*/__C.nameInitial)(name), w / 2, h / 2);
+      x.fillText(__G.pure.nameInitial(name), w / 2, h / 2);
     }
     yield 887;
     function paintBcQuiet(bq) {
@@ -5226,8 +5226,8 @@
       el.classList.toggle('on', on);
       const h = el.querySelector('h3');
       const p = el.querySelector('p');
-      if (h) h.textContent = (0, /*()*/__C.uiText)('waitSelf', 'The host will let you in');
-      if (p) p.textContent = (0, /*()*/__C.uiText)('waitSelfNote', 'You can see this meeting when someone admits you.');
+      if (h) h.textContent = __G.pure.uiText('waitSelf', 'The host will let you in');
+      if (p) p.textContent = __G.pure.uiText('waitSelfNote', 'You can see this meeting when someone admits you.');
     }
     yield 926;
     let renameEditId = null;
@@ -5241,11 +5241,11 @@
       const rows = all.filter((r) => !q || String(r.name).toLowerCase().indexOf(q) >= 0);
       const title = document.getElementById('roster-title');
       const allN = all.length + (all.more || 0);   // the named rows and the far people the fold only counts
-      if (title) title.textContent = allN + ' ' + (allN === 1 ? (0, /*()*/__C.uiText)('rosterPersonOne', 'person') : (0, /*()*/__C.uiText)('rosterPeople', 'people'));
+      if (title) title.textContent = allN + ' ' + (allN === 1 ? __G.pure.uiText('rosterPersonOne', 'person') : __G.pure.uiText('rosterPeople', 'people'));
       const close = document.getElementById('roster-close');
-      if (close) close.textContent = (0, /*()*/__C.uiText)('rosterClose', 'Close');
+      if (close) close.textContent = __G.pure.uiText('rosterClose', 'Close');
       if (find) {
-        const ph = (0, /*()*/__C.uiText)('rosterFind', 'Find a name');
+        const ph = __G.pure.uiText('rosterFind', 'Find a name');
         if (find.getAttribute('placeholder') !== ph) find.setAttribute('placeholder', ph);
       }
       const host = document.getElementById('roster-host');
@@ -5254,13 +5254,13 @@
         host.textContent = '';
         if ((0, /*()*/__C.mayHost)()) {
           const lab = document.createElement('span');
-          lab.textContent = (0, /*()*/__C.uiText)('waitRoom', 'Waiting room');
+          lab.textContent = __G.pure.uiText('waitRoom', 'Waiting room');
           const tog = document.createElement('button');
           tog.type = 'button';
           tog.id = 'roster-wait-toggle';
           const on = !!(0, /*()*/__C.waitingSince)();
           tog.className = on ? 'on' : '';
-          tog.textContent = on ? (0, /*()*/__C.uiText)('waitOn', 'On') : (0, /*()*/__C.uiText)('waitOff', 'Off');
+          tog.textContent = on ? __G.pure.uiText('waitOn', 'On') : __G.pure.uiText('waitOff', 'Off');
           tog.setAttribute('aria-pressed', on ? 'true' : 'false');
           tog.onclick = () => (0, /*()*/__C.setWaitingRoom)(!(0, /*()*/__C.waitingSince)());
           host.appendChild(lab);
@@ -5275,13 +5275,13 @@
           head.className = 'roster-waithead';
           head.id = 'roster-wait-head';
           const waiting = (0, /*()*/__C.waitingRows)().filter((r) => !q || String(r.name).toLowerCase().indexOf(q) >= 0);
-          head.textContent = (0, /*()*/__C.uiText)('waitHeading', 'Waiting');
+          head.textContent = __G.pure.uiText('waitHeading', 'Waiting');
           waitlist.appendChild(head);
           if (!waiting.length) {
             const empty = document.createElement('div');
             empty.className = 'roster-empty';
             empty.id = 'roster-wait-empty';
-            empty.textContent = (0, /*()*/__C.uiText)('nobodyWaiting', 'No one is waiting');
+            empty.textContent = __G.pure.uiText('nobodyWaiting', 'No one is waiting');
             waitlist.appendChild(empty);
           }
           for (const w of waiting) {
@@ -5294,8 +5294,8 @@
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'admitbtn';
-            b.textContent = (0, /*()*/__C.uiText)('admit', 'Admit');
-            b.setAttribute('aria-label', (0, /*()*/__C.uiText)('admit', 'Admit') + ' ' + w.name);
+            b.textContent = __G.pure.uiText('admit', 'Admit');
+            b.setAttribute('aria-label', __G.pure.uiText('admit', 'Admit') + ' ' + w.name);
             b.onclick = () => __C.act.admitGuest(w.id);
             row.appendChild(nm);
             row.appendChild(b);
@@ -5311,18 +5311,18 @@
         row.className = 'roster-row';
         const nm = document.createElement('span');
         nm.className = 'nm';
-        nm.textContent = r.name + (r.me ? ' (' + (0, /*()*/__C.uiText)('you', 'you') + ')' : '');
+        nm.textContent = r.name + (r.me ? ' (' + __G.pure.uiText('you', 'you') + ')' : '');
         row.appendChild(nm);
         // The voluntary bot declaration the seat made (the same bit the phone list tags): a plain label, nothing more.
-        if (r.bot) { const bt = document.createElement('span'); bt.className = 'bot-tag'; bt.textContent = (0, /*()*/__C.uiText)('peopleBot', 'bot'); row.appendChild(bt); }
+        if (r.bot) { const bt = document.createElement('span'); bt.className = 'bot-tag'; bt.textContent = __G.pure.uiText('peopleBot', 'bot'); row.appendChild(bt); }
         const flags = [];
-        if (r.stage) flags.push((0, /*()*/__C.uiText)('onAir', 'On air'));
-        if (r.hand) flags.push((0, /*()*/__C.uiText)('hand', 'Hand'));
-        if (r.roomMute) flags.push((0, /*()*/__C.uiText)('forEveryone', 'For all'));
-        else if (r.muted) flags.push((0, /*()*/__C.uiText)('muted', 'Muted'));
-        if (r.camOff) flags.push((0, /*()*/__C.uiText)('camOffChip', 'Camera off'));
-        if (r.reconnecting) flags.push((0, /*()*/__C.uiText)('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
-        if (!r.me && !(0, /*()*/__C.hasAdminRoom)() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push((0, /*()*/__C.uiText)('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
+        if (r.stage) flags.push(__G.pure.uiText('onAir', 'On air'));
+        if (r.hand) flags.push(__G.pure.uiText('hand', 'Hand'));
+        if (r.roomMute) flags.push(__G.pure.uiText('forEveryone', 'For all'));
+        else if (r.muted) flags.push(__G.pure.uiText('muted', 'Muted'));
+        if (r.camOff) flags.push(__G.pure.uiText('camOffChip', 'Camera off'));
+        if (r.reconnecting) flags.push(__G.pure.uiText('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
+        if (!r.me && !(0, /*()*/__C.hasAdminRoom)() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -5335,7 +5335,7 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'mutebtn' + (r.roomMute ? ' on' : '');
-          const words = (0, /*()*/__C.hostWords)('mute', r.roomMute);
+          const words = __G.pure.hostWords('mute', r.roomMute);
           b.textContent = words;
           b.setAttribute('aria-label', words + ': ' + r.name);
           b.onclick = () => {
@@ -5355,9 +5355,9 @@
               const reset = document.createElement('button');
               reset.type = 'button';
               reset.className = 'renamebtn';
-              reset.textContent = (0, /*()*/__C.uiText)('resetName', 'Reset name');
-              reset.title = (0, /*()*/__C.uiText)('resetNameTip', 'Show this person as Guest for everyone here. Everyone sees that you did it.');   // the roster says who (nameResetBy)
-              reset.setAttribute('aria-label', (0, /*()*/__C.uiText)('resetName', 'Reset name') + ' ' + r.name);
+              reset.textContent = __G.pure.uiText('resetName', 'Reset name');
+              reset.title = __G.pure.uiText('resetNameTip', 'Show this person as Guest for everyone here. Everyone sees that you did it.');   // the roster says who (nameResetBy)
+              reset.setAttribute('aria-label', __G.pure.uiText('resetName', 'Reset name') + ' ' + r.name);
               reset.onclick = () => { __C.act.renameGuest(r.id, __C.model.consts.RENAME_RESET()); };
               acts.appendChild(reset);
             }
@@ -5365,11 +5365,11 @@
             const input = document.createElement('input');
             input.className = 'renamebox';
             input.value = r.name;
-            input.setAttribute('aria-label', (0, /*()*/__C.uiText)('rename', 'Rename') + ' ' + r.name);
+            input.setAttribute('aria-label', __G.pure.uiText('rename', 'Rename') + ' ' + r.name);
             const save = document.createElement('button');
             save.type = 'button';
             save.className = 'renamesave';
-            save.textContent = (0, /*()*/__C.uiText)('saveName', 'Save');
+            save.textContent = __G.pure.uiText('saveName', 'Save');
             const commit = () => { renameEditId = null; __C.act.renameGuest(r.id, input.value); };
             save.onclick = commit;
             input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
@@ -5379,14 +5379,14 @@
             const ren = document.createElement('button');
             ren.type = 'button';
             ren.className = 'renamebtn';
-            ren.textContent = (0, /*()*/__C.uiText)('rename', 'Rename');
-            ren.setAttribute('aria-label', (0, /*()*/__C.uiText)('rename', 'Rename') + ' ' + r.name);
+            ren.textContent = __G.pure.uiText('rename', 'Rename');
+            ren.setAttribute('aria-label', __G.pure.uiText('rename', 'Rename') + ' ' + r.name);
             ren.onclick = () => { renameEditId = r.id; paintRoster(); const box = document.querySelector('.renamebox'); if (box) { try { box.focus(); box.select(); } catch (e) {} } };
             const spot = document.createElement('button');
             spot.type = 'button';
             spot.className = 'spotbtn' + ((0, /*()*/__C.hostSpot)(r.id) ? ' on' : '');
-            spot.textContent = (0, /*()*/__C.hostSpot)(r.id) ? (0, /*()*/__C.uiText)('inView', 'In view') : (0, /*()*/__C.uiText)('spotlight', 'Spotlight');
-            spot.setAttribute('aria-label', ((0, /*()*/__C.hostSpot)(r.id) ? (0, /*()*/__C.uiText)('inView', 'In view') : (0, /*()*/__C.uiText)('spotlight', 'Spotlight')) + ' ' + r.name);
+            spot.textContent = (0, /*()*/__C.hostSpot)(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight');
+            spot.setAttribute('aria-label', ((0, /*()*/__C.hostSpot)(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight')) + ' ' + r.name);
             spot.onclick = () => __C.act.spotlightGuest(r.id, !(0, /*()*/__C.hostSpot)(r.id));
             acts.appendChild(ren);
             acts.appendChild(spot);
@@ -5401,7 +5401,7 @@
         row.id = 'roster-more';
         const nm = document.createElement('span');
         nm.className = 'nm';
-        nm.textContent = (0, /*()*/__C.uiText)('rosterAndMore', 'and {n} more').replace('{n}', String(all.more));
+        nm.textContent = __G.pure.uiText('rosterAndMore', 'and {n} more').replace('{n}', String(all.more));
         row.appendChild(nm);
         list.appendChild(row);
       }
@@ -5538,7 +5538,7 @@
         let bel = p.tile.querySelector(':scope > .tpause-busy');
         if (busy && !bel) {
           bel = document.createElement('div'); bel.className = 'tpause tpause-busy'; bel.setAttribute('role', 'note');
-          const t = document.createElement('span'); t.textContent = (0, /*()*/__C.uiText)('turnBusy', 'Video is paused: the connection is busy. It comes back by itself.'); bel.appendChild(t);
+          const t = document.createElement('span'); t.textContent = __G.pure.uiText('turnBusy', 'Video is paused: the connection is busy. It comes back by itself.'); bel.appendChild(t);
           p.tile.appendChild(bel);
         } else if (!busy && bel) bel.remove();
         // the note says WHY video is held, naming only a network the page knows (meet-turn netWhy) and the person by name
@@ -5583,7 +5583,7 @@
         // Subscribe is offered on every paused tile.
         if (window.GifOS && GifOS.rights && GifOS.rights.offer) {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tpause-sub';
-          b.textContent = (0, /*()*/__C.uiText)('turnSubscribeLink', 'Subscribe');
+          b.textContent = __G.pure.uiText('turnSubscribeLink', 'Subscribe');
           b.addEventListener('click', async (e) => {
             e.stopPropagation(); b.disabled = true;
             try {
@@ -5594,7 +5594,7 @@
           el.appendChild(b);
           // or the four-hour pass: $1 once through PayPal, Unlimited for the next 4 hours (never a subscription)
           const b4 = document.createElement('button'); b4.type = 'button'; b4.className = 'tpause-pass';
-          b4.textContent = (0, /*()*/__C.uiText)('turnPass4hLink', 'or $1 for 4 hours');
+          b4.textContent = __G.pure.uiText('turnPass4hLink', 'or $1 for 4 hours');
           b4.addEventListener('click', async (e) => {
             e.stopPropagation(); b4.disabled = true; b.disabled = true;
             try {
@@ -5736,7 +5736,7 @@
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
       const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
-      if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? (0, /*()*/__C.uiText)('capYou', 'You have taken charge of this meeting') : (0, /*()*/__C.uiText)('capNote', 'Someone has taken charge of this meeting'); }
+      if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
     }
     { const b = document.getElementById('capbtn'); if (b) b.onclick = () => (0, /*()*/__C.capTry)(); }
@@ -5752,15 +5752,15 @@
       // ban management. Creating an admin room lives in Invite. A plain room has
       // no admin and never can, so there's nothing for this button to do there.
       ab.style.display = __C.model.me.av() ? '' : 'none';   // sign-in to a room with a verifier (a captor is admin by its capture)
-      ab.textContent = __C.amAdmin ? (0, /*()*/__C.uiText)('admBtn', 'Host') : (0, /*()*/__C.uiText)('admSignIn', 'Host password');
-      ab.title = __C.amAdmin ? (0, /*()*/__C.uiText)('admTipOn', 'Host controls: room password, chat and waiting room')
-        : (0, /*()*/__C.uiText)('admTipOff', 'This room has a host — enter the host password to get the host controls');
+      ab.textContent = __C.amAdmin ? __G.pure.uiText('admBtn', 'Host') : __G.pure.uiText('admSignIn', 'Host password');
+      ab.title = __C.amAdmin ? __G.pure.uiText('admTipOn', 'Host controls: room password, chat and waiting room')
+        : __G.pure.uiText('admTipOff', 'This room has a host — enter the host password to get the host controls');
       const pwb = document.getElementById('pwbtn');
       const pwLocked = hasAdmin && !__C.amAdmin;   // a captured open room too: its admin's
       pwb.disabled = pwLocked;
       pwb.title = pwLocked
-        ? (0, /*()*/__C.uiText)('pwTipAdmin', 'This room\'s password is managed by its host (or by whoever took charge of it)')
-        : (0, /*()*/__C.uiText)('pwTip', 'Lock this room with a password');
+        ? __G.pure.uiText('pwTipAdmin', 'This room\'s password is managed by its host (or by whoever took charge of it)')
+        : __G.pure.uiText('pwTip', 'Lock this room with a password');
       // Vote-off only exists where there is no admin to ban bad actors.
       document.body.classList.toggle('canvote', !hasAdmin);
       if (typeof updateMuteAllBtn === 'function') updateMuteAllBtn();
@@ -5782,7 +5782,7 @@
     // L29.4 (the core's lgLeave leaves and knocks again): the line that says why, on while it rejoins.
     let lgNoteEl = null;
     function lgNote(on) {
-      if (on && !lgNoteEl) { lgNoteEl = document.createElement('div'); lgNoteEl.id = 'massbanner'; lgNoteEl.setAttribute('role', 'status'); lgNoteEl.textContent = (0, /*()*/__C.uiText)('deviceOverload', 'Your device couldn’t keep up with the meeting, so it is joining again.'); document.body.appendChild(lgNoteEl); }
+      if (on && !lgNoteEl) { lgNoteEl = document.createElement('div'); lgNoteEl.id = 'massbanner'; lgNoteEl.setAttribute('role', 'status'); lgNoteEl.textContent = __G.pure.uiText('deviceOverload', 'Your device couldn’t keep up with the meeting, so it is joining again.'); document.body.appendChild(lgNoteEl); }
       else if (!on && lgNoteEl) { lgNoteEl.remove(); lgNoteEl = null; }
     }
     // A picture that stops says so, never a silent frozen tile. A Stage strip or Stadium that had frames and has shown none
@@ -5803,7 +5803,7 @@
         if (document.hidden) st.at = now;   // a hidden tab presents nothing, so its count says nothing
         const stalled = st.had && now - st.at >= STALL_MS && !el.querySelector('.sharelabel');
         let note = el.querySelector('.stallnote');
-        if (stalled && !note) { note = document.createElement('div'); note.className = 'stallnote'; note.setAttribute('role', 'status'); note.textContent = (0, /*()*/__C.uiText)('mediaReconnecting', '⟳ Reconnecting…'); el.appendChild(note); if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('media-stall on ' + el.dataset.row); }
+        if (stalled && !note) { note = document.createElement('div'); note.className = 'stallnote'; note.setAttribute('role', 'status'); note.textContent = __G.pure.uiText('mediaReconnecting', '⟳ Reconnecting…'); el.appendChild(note); if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('media-stall on ' + el.dataset.row); }
         else if (!stalled && note) { note.remove(); if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('media-stall off ' + el.dataset.row); }
         if (stalled) n++;
       }
@@ -5816,7 +5816,7 @@
       const on = massMany && Date.now() - massBannerAt < BANNER_HOLD;
       if (on === !!massBannerEl) return;
       if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('mass-banner ' + (on ? 'on' : 'off'));
-      if (on) { massBannerEl = document.createElement('div'); massBannerEl.id = 'massbanner'; massBannerEl.setAttribute('role', 'status'); massBannerEl.setAttribute('aria-live', 'polite'); massBannerEl.textContent = (0, /*()*/__C.uiText)('massLeaveBanner', 'Many people just left. Reconnecting the meeting, expect a short delay.'); document.body.appendChild(massBannerEl); }
+      if (on) { massBannerEl = document.createElement('div'); massBannerEl.id = 'massbanner'; massBannerEl.setAttribute('role', 'status'); massBannerEl.setAttribute('aria-live', 'polite'); massBannerEl.textContent = __G.pure.uiText('massLeaveBanner', 'Many people just left. Reconnecting the meeting, expect a short delay.'); document.body.appendChild(massBannerEl); }
       else { massBannerEl.remove(); massBannerEl = null; }
     }
     yield 1595;
@@ -5826,7 +5826,7 @@
       const on = (0, /*()*/__C.islandApart)();
       if (on === !!islandNoteEl) return;
       if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('island-note ' + (on ? 'on' : 'off'));
-      if (on) { islandNoteEl = document.createElement('div'); islandNoteEl.id = 'islandnote'; islandNoteEl.setAttribute('role', 'status'); islandNoteEl.textContent = (0, /*()*/__C.uiText)('islandLabel', "Some people in this meeting can’t reach you yet, so you may not see or hear everyone. This fixes itself as soon as they can."); document.body.appendChild(islandNoteEl); }
+      if (on) { islandNoteEl = document.createElement('div'); islandNoteEl.id = 'islandnote'; islandNoteEl.setAttribute('role', 'status'); islandNoteEl.textContent = __G.pure.uiText('islandLabel', "Some people in this meeting can’t reach you yet, so you may not see or hear everyone. This fixes itself as soon as they can."); document.body.appendChild(islandNoteEl); }
       else { islandNoteEl.remove(); islandNoteEl = null; }
     }
     const handqEl = document.getElementById('handq');
@@ -5841,7 +5841,7 @@
       const ids = (0, /*()*/__C.stageIds)().filter((id) => id && id !== __C.model.me.myId());
       if (!ids.length) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const html = '<div class="bc-hands-h">On stage</div>' + ids.map((id) => {
-        return '<div class="bc-seat" data-id="' + (0, /*()*/__C.esc)(id) + '"><span class="bc-seat-name">' + (0, /*()*/__C.esc)((0, /*()*/__C.displayName)(id)) + '</span>'
+        return '<div class="bc-seat" data-id="' + __G.pure.esc(id) + '"><span class="bc-seat-name">' + __G.pure.esc((0, /*()*/__C.displayName)(id)) + '</span>'
           + (0, /*()*/__C.bcActButtons)(id, { demote: true, mute: true, blur: true, ban: true }) + '</div>';
       }).join('');
       if (el.innerHTML !== html) el.innerHTML = html;
@@ -5861,19 +5861,19 @@
       if (__C.model.room.BROADCAST()) {
         const rows = q.slice(0, 8).map((e) => {
           const actions = (__C.amAdmin && e.i !== __C.model.me.myId()) ? (0, /*()*/__C.bcActButtons)(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
-          return '<div class="bc-hand" data-id="' + (0, /*()*/__C.esc)(e.i) + '"><span class="hq" data-id="' + (0, /*()*/__C.esc)(e.i) + '">' + (0, /*()*/__C.esc)(e.n) + '</span>' + actions + '</div>';
+          return '<div class="bc-hand" data-id="' + __G.pure.esc(e.i) + '"><span class="hq" data-id="' + __G.pure.esc(e.i) + '">' + __G.pure.esc(e.n) + '</span>' + actions + '</div>';
         }).join('');
         html = !q.length ? ''
           : '<div class="bc-hands-h">Raised hands (' + tot + ')' + (stageFull ? ' · stage full' : '') + '</div>' + rows
             + (tot > shown ? '<div class="bc-hands-h">+' + (tot - shown) + '</div>' : '');
       } else {
-        const seg = (e, i) => '<span class="hq" data-id="' + (0, /*()*/__C.esc)(e.i) + '">'
-          + (i === 0 ? '<b>' + (0, /*()*/__C.esc)(e.n) + '</b>' : (0, /*()*/__C.esc)(e.n)) + '</span>';
+        const seg = (e, i) => '<span class="hq" data-id="' + __G.pure.esc(e.i) + '">'
+          + (i === 0 ? '<b>' + __G.pure.esc(e.n) + '</b>' : __G.pure.esc(e.n)) + '</span>';
         // The full stage is a fact about the queue, said once after the count.
         // "Hands up", not "waiting": the waiting room is people not yet in.
         html = !q.length ? ''
-          : '✋ ' + tot + ' ' + (tot === 1 ? (0, /*()*/__C.uiText)('handUpOne', 'hand up') : (0, /*()*/__C.uiText)('handUpMany', 'hands up'))
-            + (stageFull ? ' (' + (0, /*()*/__C.uiText)('stageFull', 'stage full') + ')' : '') + ': ' + q.slice(0, 8).map(seg).join(', ') + (tot > shown ? ', +' + (tot - shown) : '');
+          : '✋ ' + tot + ' ' + (tot === 1 ? __G.pure.uiText('handUpOne', 'hand up') : __G.pure.uiText('handUpMany', 'hands up'))
+            + (stageFull ? ' (' + __G.pure.uiText('stageFull', 'stage full') + ')' : '') + ': ' + q.slice(0, 8).map(seg).join(', ') + (tot > shown ? ', +' + (tot - shown) : '');
       }
       if (html === handqHtml) return;
       handqHtml = html;
@@ -6023,8 +6023,8 @@
       }
       if (!el) return;
       const word = on === 'fail'
-        ? (0, /*()*/__C.uiText)('camFail', 'Camera didn’t come back. Tap Camera.')
-        : (0, /*()*/__C.uiText)('camBack', 'Camera stopped — bringing it back');
+        ? __G.pure.uiText('camFail', 'Camera didn’t come back. Tap Camera.')
+        : __G.pure.uiText('camBack', 'Camera stopped — bringing it back');
       if (el.textContent !== word) el.textContent = word;
     }
     yield 1675;
@@ -6062,7 +6062,7 @@
         forkChoices.appendChild(btn);
       });
       forkModal.style.display = 'flex';
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stThisLinkReachesMoreThan', 'This link reaches more than one room — pick one.'));
+      (0, /*()*/__C.setStatus)(__G.pure.uiText('stThisLinkReachesMoreThan', 'This link reaches more than one room — pick one.'));
     }
     yield 1679;
 
@@ -6087,7 +6087,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       if (inp.id) b.id = 'pweye-' + inp.id;
-      b.title = (0, /*()*/__C.uiText)('pwShow', 'Show password'); b.setAttribute('aria-label', b.title);
+      b.title = __G.pure.uiText('pwShow', 'Show password'); b.setAttribute('aria-label', b.title);
       b.style.cssText = 'position:absolute;right:0;top:0;width:48px;height:48px;min-width:48px;min-height:48px;background:none;border:none;padding:0;margin:0;color:#3a3a3f;cursor:pointer;line-height:0;display:inline-flex;align-items:center;justify-content:center';
       inp.style.minHeight = '48px';
       inp.style.paddingRight = '52px';
@@ -6096,7 +6096,7 @@
         const show = inp.type === 'password';
         inp.type = show ? 'text' : 'password';
         b.querySelector('.slash').style.display = show ? '' : 'none';
-        b.title = show ? (0, /*()*/__C.uiText)('pwHide', 'Hide password') : (0, /*()*/__C.uiText)('pwShow', 'Show password');
+        b.title = show ? __G.pure.uiText('pwHide', 'Hide password') : __G.pure.uiText('pwShow', 'Show password');
         b.setAttribute('aria-label', b.title);
       };
       wrap.appendChild(b);
@@ -6105,7 +6105,7 @@
       if (!inp) return;
       inp.type = 'password';
       const b = inp.id && document.getElementById('pweye-' + inp.id);
-      if (b) { b.querySelector('.slash').style.display = 'none'; b.title = (0, /*()*/__C.uiText)('pwShow', 'Show password'); b.setAttribute('aria-label', b.title); }
+      if (b) { b.querySelector('.slash').style.display = 'none'; b.title = __G.pure.uiText('pwShow', 'Show password'); b.setAttribute('aria-label', b.title); }
     }
     for (const i of document.querySelectorAll('input[type=password]')) pwEye(i);
     document.addEventListener('focusin', (e) => {
@@ -6119,30 +6119,30 @@
     yield 1691;
     function showPwModal(locked, why) {
       const service = __C.model.room.BROADCAST();
-      document.getElementById('pw-title').textContent = service ? (0, /*()*/__C.uiText)('pwTitle', 'Room password') : (locked ? (0, /*()*/__C.uiText)('pwTitleLocked', 'This room is locked') : (0, /*()*/__C.uiText)('pwTitle', 'Room password'));
+      document.getElementById('pw-title').textContent = service ? __G.pure.uiText('pwTitle', 'Room password') : (locked ? __G.pure.uiText('pwTitleLocked', 'This room is locked') : __G.pure.uiText('pwTitle', 'Room password'));
       document.getElementById('pw-hint').textContent = service
         ? (locked
           ? 'Enter the room password to see the stage clearly.'
           : 'Optional. People can still watch, and the stage stays blurred until it is set.')
-        : why === 'banned' ? (0, /*()*/__C.uiText)('pwHintBanned', 'They are out, and this is the room\'s new password. Everyone still here already has it. Anyone joining later needs it, so copy it and send it to them yourself. To let a banned person back in, tell them this password.')
+        : why === 'banned' ? __G.pure.uiText('pwHintBanned', 'They are out, and this is the room\'s new password. Everyone still here already has it. Anyone joining later needs it, so copy it and send it to them yourself. To let a banned person back in, tell them this password.')
         : (locked
           ? (why === 'changed'
-            ? (0, /*()*/__C.uiText)('pwHintChanged', 'The host changed the room password. Enter the new password to rejoin the meeting.')
-            : (0, /*()*/__C.uiText)('pwHintLocked', 'Enter the room password to join the meeting.'))
+            ? __G.pure.uiText('pwHintChanged', 'The host changed the room password. Enter the new password to rejoin the meeting.')
+            : __G.pure.uiText('pwHintLocked', 'Enter the room password to join the meeting.'))
           : !!__C.model.me.av()
-            ? (0, /*()*/__C.uiText)('pwHintAdmin', 'Only the host can set or change it. When it is set or changed, everyone else here must enter it to rejoin. Leave empty to remove the lock.')
-            : (0, /*()*/__C.uiText)('pwHint', 'Anyone in the meeting can set or change it. It reaches everyone here instantly, and new joiners must enter it. Leave empty to remove the lock.'));
+            ? __G.pure.uiText('pwHintAdmin', 'Only the host can set or change it. When it is set or changed, everyone else here must enter it to rejoin. Leave empty to remove the lock.')
+            : __G.pure.uiText('pwHint', 'Anyone in the meeting can set or change it. It reaches everyone here instantly, and new joiners must enter it. Leave empty to remove the lock.'));
       document.getElementById('pw-cur-row').style.display = locked ? 'none' : 'flex';
       document.getElementById('pw-cur').value = __C.act.roomPwReveal();   // shown to its holder, never kept here
       pwEyeHide(document.getElementById('pw-cur')); // every open starts hidden — the eye reveals on demand
       pwEyeHide(document.getElementById('pw-new'));
       if (why === 'banned') { const cur = document.getElementById('pw-cur'), eye = document.getElementById('pweye-pw-cur'); if (eye) eye.click(); else cur.type = 'text'; }   // the admin needs to read it: nobody told them yet
       const inp = document.getElementById('pw-new');
-      inp.value = ''; inp.placeholder = locked ? (0, /*()*/__C.uiText)('pwWord', 'Password') : (0, /*()*/__C.uiText)('pwNew', 'New password');
-      document.getElementById('pw-save').textContent = locked ? (0, /*()*/__C.uiText)('join', 'Join') : (0, /*()*/__C.uiText)('pwSave', 'Save');
+      inp.value = ''; inp.placeholder = locked ? __G.pure.uiText('pwWord', 'Password') : __G.pure.uiText('pwNew', 'New password');
+      document.getElementById('pw-save').textContent = locked ? __G.pure.uiText('join', 'Join') : __G.pure.uiText('pwSave', 'Save');
       const cancel = document.getElementById('pw-cancel');
       cancel.style.display = '';
-      cancel.textContent = locked ? (0, /*()*/__C.uiText)('pwLeave', 'Leave') : (0, /*()*/__C.uiText)('pwClose', 'Close');
+      cancel.textContent = locked ? __G.pure.uiText('pwLeave', 'Leave') : __G.pure.uiText('pwClose', 'Close');
       pwModal.dataset.mode = locked ? 'join' : 'manage';
       pwModal.style.display = 'flex';
       if (locked && __C.act.lobbyPwJoin()) { pwModal.style.display = 'none'; return; }   // the lobby's password answers the door once (the core knocks with it)
@@ -6151,7 +6151,7 @@
     document.getElementById('pwbtn').onclick = () => showPwModal(false);
     document.getElementById('waitbtn').onclick = () => {
       if (!(0, /*()*/__C.hasAdminRoom)()) return;
-      if (!__C.amAdmin) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnlyAnAdminCanTurn', 'Only a host can turn the waiting room on.')); return; }
+      if (!__C.amAdmin) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stOnlyAnAdminCanTurn', 'Only a host can turn the waiting room on.')); return; }
       __C.model.door.meetWait().hold(!__C.holdDoor);
     };
     document.getElementById('waitdoor-leave').onclick = () => { location.href = __C.model.consts.MEET_PATH(); };
@@ -6224,11 +6224,11 @@
         setup.style.display = 'none'; panel.style.display = '';
         paintChatOptions();
         paintHostPw();
-        document.getElementById('adm-hint').textContent = (0, /*()*/__C.uiText)('admHintOn', 'You are a host of this room. Hosts can lock the room with a room password (the key to clear video), mute or blur someone for everyone, and ban people. Anyone who knows the host password can open Host and use it too.');
+        document.getElementById('adm-hint').textContent = __G.pure.uiText('admHintOn', 'You are a host of this room. Hosts can lock the room with a room password (the key to clear video), mute or blur someone for everyone, and ban people. Anyone who knows the host password can open Host and use it too.');
       } else {
         setup.style.display = ''; panel.style.display = 'none';
-        btn.textContent = (0, /*()*/__C.uiText)('admEnable', 'Use host password');
-        document.getElementById('adm-hint').textContent = (0, /*()*/__C.uiText)('admHintOff', 'This room has a host. If you know the host password, enter it here to get the host controls. This device keeps only the host key made from it, never the password.');
+        btn.textContent = __G.pure.uiText('admEnable', 'Use host password');
+        document.getElementById('adm-hint').textContent = __G.pure.uiText('admHintOff', 'This room has a host. If you know the host password, enter it here to get the host controls. This device keeps only the host key made from it, never the password.');
       }
       admModal.style.display = 'flex';
     }
@@ -6251,7 +6251,7 @@
     // besides Copy is "I saved it": no -close/-cancel id, so the page-wide
     // Escape and outside-tap handler (modalDismissBtn) cannot close it.
     function buildHostPwOnce() {
-      const t = (k, en) => (0, /*()*/__C.uiText)(k, en);
+      const t = (k, en) => __G.pure.uiText(k, en);
       const el = (tag, attrs, text) => { const e = document.createElement(tag); for (const k of Object.keys(attrs)) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
       const box = el('div', { class: 'name-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hpw-once-h', id: 'hpw-once', style: 'display:none' });
       const inner = el('div', { class: 'name-box', style: 'max-width:420px;text-align:left' });
@@ -6277,9 +6277,9 @@
       if (!box || !val || !ok || !pw) return Promise.resolve();
       val.value = pw;
       if (copy) {
-        copy.textContent = (0, /*()*/__C.uiText)('admHpwCopy', 'Copy');
+        copy.textContent = __G.pure.uiText('admHpwCopy', 'Copy');
         copy.onclick = () => {
-          const done = () => { copy.textContent = (0, /*()*/__C.uiText)('admHpwCopied', 'Copied'); };
+          const done = () => { copy.textContent = __G.pure.uiText('admHpwCopied', 'Copied'); };
           const fallback = () => { try { val.select(); if (document.execCommand('copy')) done(); } catch (e) {} };
           try { navigator.clipboard.writeText(val.value).then(done, fallback); } catch (e) { fallback(); }
         };
@@ -6304,20 +6304,20 @@
       const btn = document.getElementById('adm-enable');
       const hint = document.getElementById('adm-hint');
       btn.disabled = true;
-      btn.textContent = (0, /*()*/__C.uiText)('admChecking', 'Checking…');
+      btn.textContent = __G.pure.uiText('admChecking', 'Checking…');
       (0, /*()*/__C.sayState)('adminChecking');
       // The core derives the host key from it, checks it against this room's verifier and keeps it (act.hostSignIn).
       const r = await __C.act.hostSignIn(v);
       if (r && r.err) {
         btn.disabled = false;
-        btn.textContent = (0, /*()*/__C.uiText)('admEnable', 'Use host password');
-        hint.textContent = (0, /*()*/__C.uiText)('admCheckFail', 'Could not check the password ({err}).').split('{err}').join(r.err);
+        btn.textContent = __G.pure.uiText('admEnable', 'Use host password');
+        hint.textContent = __G.pure.uiText('admCheckFail', 'Could not check the password ({err}).').split('{err}').join(r.err);
         return;
       }
       if (!(r && r.ok)) {
         btn.disabled = false;
-        btn.textContent = (0, /*()*/__C.uiText)('admEnable', 'Use host password');
-        hint.textContent = (0, /*()*/__C.uiText)('admWrong', 'Wrong host password.');
+        btn.textContent = __G.pure.uiText('admEnable', 'Use host password');
+        hint.textContent = __G.pure.uiText('admWrong', 'Wrong host password.');
         (0, /*()*/__C.sayState)('adminWrong');
         return;
       }
@@ -6355,7 +6355,7 @@
         }
         if (rows.more > 0) {   // the people counted without a name here: the list adds up to the header
           const row = document.createElement('div'); row.className = 'brow';
-          const nm = document.createElement('span'); nm.className = 'who-name'; nm.textContent = (0, /*()*/__C.uiText)('rosterAndMore', 'and {n} more').replace('{n}', String(rows.more));
+          const nm = document.createElement('span'); nm.className = 'who-name'; nm.textContent = __G.pure.uiText('rosterAndMore', 'and {n} more').replace('{n}', String(rows.more));
           row.appendChild(nm); list.appendChild(row);
         }
         whoModal.style.display = 'flex';
@@ -6378,8 +6378,8 @@
         if (g.title) {
           const h = document.createElement('div'); h.className = 'who-h'; h.dataset.group = g.k;
           h.style.cssText = 'margin-top:.7rem;font-weight:700;font-size:16px;line-height:1.3';
-          h.textContent = (0, /*()*/__C.uiText)(g.titleKey, g.title) + ' (' + inG.length + ')';
-          if (g.note) { const n = document.createElement('div'); n.style.cssText = 'font-weight:500;font-size:15px;line-height:1.35;color:#3a3a3f'; n.textContent = (0, /*()*/__C.uiText)(g.noteKey, g.note); h.appendChild(n); }
+          h.textContent = __G.pure.uiText(g.titleKey, g.title) + ' (' + inG.length + ')';
+          if (g.note) { const n = document.createElement('div'); n.style.cssText = 'font-weight:500;font-size:15px;line-height:1.35;color:#3a3a3f'; n.textContent = __G.pure.uiText(g.noteKey, g.note); h.appendChild(n); }
           list.appendChild(h);
         }
         for (const r of inG) {
@@ -6426,7 +6426,7 @@
             const mods = document.createElement('div');
             mods.className = 'bc-mods';
             const b = document.createElement('button');
-            b.type = 'button'; b.dataset.bcMod = 'ban'; b.dataset.pid = r.pid; b.textContent = (0, /*()*/__C.uiText)('admBan', 'Ban');
+            b.type = 'button'; b.dataset.bcMod = 'ban'; b.dataset.pid = r.pid; b.textContent = __G.pure.uiText('admBan', 'Ban');
             mods.appendChild(b); row.appendChild(mods);
           }
           list.appendChild(row);
@@ -6468,8 +6468,8 @@
       // has-app is also true there; it must not replace the room's story.
       // A solo app (no room yet) is just the app: it says "app" until Invite makes the room.
       const appRoom = (__C.ROOM.kind === 'app' && !__C.ROOM.solo) || document.body.classList.contains('app-room');
-      el.title = appRoom ? ((0, /*()*/__C.uiLang)() === 'en' ? 'How this app room works' : (0, /*()*/__C.uiText)('appHelpTitle', 'How this app room works'))
-        : document.body.classList.contains('has-app') ? (0, /*()*/__C.uiText)('appHelpTip', 'How this app works')
+      el.title = appRoom ? (__G.pure.uiLang() === 'en' ? 'How this app room works' : __G.pure.uiText('appHelpTitle', 'How this app room works'))
+        : document.body.classList.contains('has-app') ? __G.pure.uiText('appHelpTip', 'How this app works')
         : __C.model.room.BROADCAST() ? 'How this broadcast works' : 'How this meeting works';
     }
     document.getElementById('help-close').onclick = () => { helpModal.style.display = 'none'; };
@@ -6532,13 +6532,13 @@
           + '</ul>'
           + '<p>Underneath it is the same thing as a GifOS Meeting: everything goes straight between the people here, no accounts, no limit on how many.</p>';
       }
-      if ((0, /*()*/__C.uiLang)() === 'en') return;
+      if (__G.pure.uiLang() === 'en') return;
       if (__C.model.room.BROADCAST()) {
-        h3.textContent = (0, /*()*/__C.uiText)('bcHelpTitle', 'How this broadcast works');
-        hs.innerHTML = richHtml((0, /*()*/__C.uiText)('helpBcBody', hs.innerHTML));
+        h3.textContent = __G.pure.uiText('bcHelpTitle', 'How this broadcast works');
+        hs.innerHTML = richHtml(__G.pure.uiText('helpBcBody', hs.innerHTML));
       } else if (__C.ROOM.kind === 'app') {
-        h3.textContent = (0, /*()*/__C.uiText)('appHelpTitle', 'How this app room works');
-        hs.innerHTML = richHtml((0, /*()*/__C.uiText)('helpAppBody', hs.innerHTML));
+        h3.textContent = __G.pure.uiText('appHelpTitle', 'How this app room works');
+        hs.innerHTML = richHtml(__G.pure.uiText('helpAppBody', hs.innerHTML));
       }
     }
     yield 1736;
@@ -6603,7 +6603,7 @@
       if (!pv) return;
       pv.dataset.cam = __C.model.me.joinAv().cam ? 'on' : 'off';
       pv.dataset.mic = __C.model.me.joinAv().mic ? 'on' : 'off';
-      const word = (el, key, en) => { if (!el) return; el.setAttribute('data-t', key); el.textContent = (0, /*()*/__C.uiText)(key, en); };
+      const word = (el, key, en) => { if (!el) return; el.setAttribute('data-t', key); el.textContent = __G.pure.uiText(key, en); };
       const btn = (id, on, onKey, onEn, offKey, offEn) => {
         const b = document.getElementById(id);
         if (!b) return;
@@ -6611,7 +6611,7 @@
         word(b.querySelector('.lob-avtxt'), on ? onKey : offKey, on ? onEn : offEn);
       };
       let lvl = 2;
-      try { lvl = (0, /*()*/__C.blurLevel)(__C.model.me.myStatus().blur); } catch (e) {}
+      try { lvl = __G.pure.blurLevel(__C.model.me.myStatus().blur); } catch (e) {}
       if (__C.model.me.joinAv().cam) {
         const onSpec = lvl === 2 ? ['camMaxBlur', 'Max blur'] : lvl === 1 ? ['camMinBlur', 'Min blur'] : ['lobCamOn', 'Camera on'];
         btn('lob-cam', true, onSpec[0], onSpec[1], 'camOffChip', 'Camera off');
@@ -6685,8 +6685,8 @@
       const cur = (GifOS.store.identity().name) || '';
       const bg = document.createElement('div'); bg.className = 'name-modal';
       bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
-      bg.innerHTML = '<div class="name-box"><h3>' + (0, /*()*/__C.uiText)('screenNameTitle', 'Your screen name') + '</h3><p>' + (0, /*()*/__C.uiText)('screenNameNote', 'Other people in the meeting see this.') + '</p>' +
-        '<input id="nm2" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="off"><button id="nm2cancel" type="button">' + (0, /*()*/__C.uiText)('lobCancel', 'Cancel') + '</button><button id="nm2ok">' + (0, /*()*/__C.uiText)('save', 'Save') + '</button></div>';
+      bg.innerHTML = '<div class="name-box"><h3>' + __G.pure.uiText('screenNameTitle', 'Your screen name') + '</h3><p>' + __G.pure.uiText('screenNameNote', 'Other people in the meeting see this.') + '</p>' +
+        '<input id="nm2" maxlength="' + GifOS.link.NAME_MAX + '" autocomplete="off"><button id="nm2cancel" type="button">' + __G.pure.uiText('lobCancel', 'Cancel') + '</button><button id="nm2ok">' + __G.pure.uiText('save', 'Save') + '</button></div>';
       document.body.appendChild(bg);
       const input = bg.querySelector('#nm2'); input.value = cur; input.focus();
       const done = () => { const v = input.value.trim(); if (v) GifOS.store.setName(v); bg.remove(); if (typeof paintLobbyAppear === 'function') paintLobbyAppear(); if (after) after(); };
@@ -6721,19 +6721,19 @@
         if (note) {
           if (which === 'lob-join-btn') {
             note.setAttribute('data-t', 'lobJoinSub');
-            note.textContent = (0, /*()*/__C.uiText)('lobJoinSub', 'Paste a link or type a room name.');
+            note.textContent = __G.pure.uiText('lobJoinSub', 'Paste a link or type a room name.');
           } else if (which === 'lob-admin-btn') {
             note.setAttribute('data-t', 'lobAdminSub');
-            note.textContent = (0, /*()*/__C.uiText)('lobAdminSub', 'You control everything in the meeting.');
+            note.textContent = __G.pure.uiText('lobAdminSub', 'You control everything in the meeting.');
           } else if (which === 'lob-open-seg') {
             note.setAttribute('data-t', 'lobStartSub');
-            note.textContent = (0, /*()*/__C.uiText)('lobStartSub', 'Majority rules: vote people off the stage or out of the meeting.');
+            note.textContent = __G.pure.uiText('lobStartSub', 'Majority rules: vote people off the stage or out of the meeting.');
           } else if (which === 'lob-rooms-seg') {
             note.setAttribute('data-t', 'lobRoomsSub');
-            note.textContent = (0, /*()*/__C.uiText)('lobRoomsSub', 'Rooms that are yours on this device.');
+            note.textContent = __G.pure.uiText('lobRoomsSub', 'Rooms that are yours on this device.');
           } else if (which === 'lob-contacts-seg') {
             note.setAttribute('data-t', 'lobContactsSub');
-            note.textContent = (0, /*()*/__C.uiText)('lobContactsSub', 'People you can call. A call rings in your private room with them.');
+            note.textContent = __G.pure.uiText('lobContactsSub', 'People you can call. A call rings in your private room with them.');
           }
         }
         const adminErr = document.getElementById('lob-admin-err');
@@ -6745,13 +6745,13 @@
         if (goBtn && !__C.model.consts.BC_INTENT()) {
           if (which === 'lob-join-btn') {
             goBtn.setAttribute('data-t', 'join');
-            goBtn.textContent = (0, /*()*/__C.uiText)('join', 'Join');
+            goBtn.textContent = __G.pure.uiText('join', 'Join');
           } else if (which === 'lob-admin-btn') {
             goBtn.setAttribute('data-t', 'lobAdminGo');
-            goBtn.textContent = (0, /*()*/__C.uiText)('lobAdminGo', 'Start');
+            goBtn.textContent = __G.pure.uiText('lobAdminGo', 'Start');
           } else if (which === 'lob-open-seg') {
             goBtn.setAttribute('data-t', 'lobOpenGo');
-            goBtn.textContent = (0, /*()*/__C.uiText)('lobOpenGo', 'Open');
+            goBtn.textContent = __G.pure.uiText('lobOpenGo', 'Open');
           }
         }
         if (which === 'lob-admin-btn') {
@@ -6866,17 +6866,17 @@
           bcLater = true;
           when.hidden = false;
           if (!at.value) at.value = bcNextHour();
-          document.getElementById('lob-bc-sched').textContent = (0, /*()*/__C.uiText)('bcGoNowShort', 'Go live now');
+          document.getElementById('lob-bc-sched').textContent = __G.pure.uiText('bcGoNowShort', 'Go live now');
           go.setAttribute('data-t', 'bcSchedule');
-          go.textContent = (0, /*()*/__C.uiText)('bcSchedule', 'Schedule');
+          go.textContent = __G.pure.uiText('bcSchedule', 'Schedule');
           lob.classList.add('bc-later');
           return;
         }
         bcLater = false;
         when.hidden = true;
-        document.getElementById('lob-bc-sched').textContent = (0, /*()*/__C.uiText)('bcSchedule', 'Schedule');
+        document.getElementById('lob-bc-sched').textContent = __G.pure.uiText('bcSchedule', 'Schedule');
         go.setAttribute('data-t', 'bcGoLive');
-        go.textContent = (0, /*()*/__C.uiText)('bcGoLive', 'Go live');
+        go.textContent = __G.pure.uiText('bcGoLive', 'Go live');
         lob.classList.remove('bc-later');
       };
       let goLiveBlurPick = null;
@@ -6888,12 +6888,12 @@
         if (__C.model.consts.BC_INTENT() && !GifOS.link.roomName(rawName)) rawName = 'broadcast';
         const chosen = (0, /*()*/__C.slugRoom)(rawName, '');
         const pass = (document.getElementById('lob-admin-pass').value || '').trim();
-        if (!chosen) { err.textContent = (0, /*()*/__C.uiText)('needName', 'Give your room a name.'); return; }
-        if (!pass) { err.textContent = (0, /*()*/__C.uiText)('needPass', 'A host password is required.'); document.getElementById('lob-admin-pass').focus(); return; }
+        if (!chosen) { err.textContent = __G.pure.uiText('needName', 'Give your room a name.'); return; }
+        if (!pass) { err.textContent = __G.pure.uiText('needPass', 'A host password is required.'); document.getElementById('lob-admin-pass').focus(); return; }
         let atSecs = '';
         if (__C.model.consts.BC_INTENT() && bcLater) {
           const ms = new Date(document.getElementById('lob-bc-at').value || '').getTime();
-          if (!Number.isFinite(ms) || ms < Date.now()) { err.textContent = (0, /*()*/__C.uiText)('bcNeedTime', 'Pick a start time that is still ahead.'); return; }
+          if (!Number.isFinite(ms) || ms < Date.now()) { err.textContent = __G.pure.uiText('bcNeedTime', 'Pick a start time that is still ahead.'); return; }
           atSecs = String(Math.floor(ms / 1000));
         }
         const go = document.getElementById('lob-go');
@@ -6903,7 +6903,7 @@
         if (__C.model.consts.BC_INTENT() && !atSecs && goLiveBlurPick == null) {
           if (camCtl.isOpen()) { camCtl.dismiss(); return; }
           camCtl.open(go, (level) => {
-            goLiveBlurPick = (0, /*()*/__C.blurLevel)(level);
+            goLiveBlurPick = __G.pure.blurLevel(level);
             try { (0, /*()*/__C.setPersonalBlur)(level); } catch (e) {}
             try { __C.act.joinAv({ cam: true }); paintLobbyAv(); } catch (e) {}
             setLobbyCam(true);
@@ -6914,7 +6914,7 @@
         const picked = goLiveBlurPick;
         goLiveBlurPick = null;
         go.dataset.label = go.textContent;
-        go.disabled = true; go.textContent = (0, /*()*/__C.uiText)('creating', 'Creating…');
+        go.disabled = true; go.textContent = __G.pure.uiText('creating', 'Creating…');
         try {
           // The core makes the room (act.mintHostedRoom): the host key from the name and host password, kept on this
           // device with the host password, and the optional ROOM password pre-seeded so the host's §LOCK re-assert locks
@@ -6925,7 +6925,7 @@
           // Go live now is the deliberate tap: the stream boots with the
           // camera on. A scheduled one (and the host link opened later)
           // lands off air, with the start time riding the link.
-          if (__C.model.consts.BC_INTENT() && !atSecs) { try { sessionStorage.setItem('gifos_bc_golive_' + chosen + '.' + V, 'b' + (0, /*()*/__C.blurLevel)(picked)); } catch (e) {} }
+          if (__C.model.consts.BC_INTENT() && !atSecs) { try { sessionStorage.setItem('gifos_bc_golive_' + chosen + '.' + V, 'b' + __G.pure.blurLevel(picked)); } catch (e) {} }
           if (atSecs) { try { localStorage.setItem('gifos_bcat_' + chosen + '.' + V, atSecs); } catch (e) {} }
           const bc = __C.model.consts.BC_INTENT();
           await showHostPwOnce(pass);   // shown once, never stored: save it now or it is gone
@@ -6955,7 +6955,7 @@
       const doJoin = () => {
         const err = document.getElementById('lob-join-err');
         const p = (0, /*()*/__C.parseMeetInput)(document.getElementById('lob-join-in').value);
-        if (!p) { err.textContent = (0, /*()*/__C.uiText)('badLink', 'Couldn’t read that — paste a meeting link or its id.'); return; }
+        if (!p) { err.textContent = __G.pure.uiText('badLink', 'Couldn’t read that — paste a meeting link or its id.'); return; }
         { const f = document.getElementById('lob-join-pass'); __C.act.lobbyPw('join', p.room, p.av || '', f && f.value); if (f) f.value = ''; }
         // A broadcast link (its page is /cast or cast.html) opens on the broadcast page; anything else on this one.
         const h = '#' + GifOS.link.hash({ room: p.room, v: p.av, rest: { relay: p.relay } });
@@ -7006,11 +7006,11 @@
       // whose address is the link. A blank room password leaves the link open. Schedule is later.
       // The host password is minted and kept on this device; More shows it.
       if (__C.model.consts.BC_INTENT()) {
-        document.querySelector('#lobby h1').textContent = (0, /*()*/__C.uiText)('bcTitle', 'Broadcast');
+        document.querySelector('#lobby h1').textContent = __G.pure.uiText('bcTitle', 'Broadcast');
         const quiet = document.getElementById('lob-quiet');
         if (quiet) {
           quiet.setAttribute('data-t', 'bcLobbyQuiet');
-          quiet.textContent = (0, /*()*/__C.uiText)('bcLobbyQuiet', 'Name your broadcast, then go live.');
+          quiet.textContent = __G.pure.uiText('bcLobbyQuiet', 'Name your broadcast, then go live.');
         }
         document.getElementById('lob-admin-btn').style.display = 'none';
         const openPanel = document.getElementById('lob-open-panel');
@@ -7023,22 +7023,22 @@
         const segNote = document.getElementById('lob-seg-note');
         if (segNote) segNote.hidden = true;
         const nm = document.getElementById('lob-admin-name');
-        nm.placeholder = (0, /*()*/__C.uiText)('bcNamePh', 'Name (optional)');
+        nm.placeholder = __G.pure.uiText('bcNamePh', 'Name (optional)');
         const passNote = document.getElementById('lob-guest-pass-note');
         if (passNote) {
           passNote.setAttribute('data-t', 'bcRoomPwNote');
-          passNote.textContent = (0, /*()*/__C.uiText)('bcRoomPwNote', 'Leave blank and anyone with the link can watch.');
+          passNote.textContent = __G.pure.uiText('bcRoomPwNote', 'Leave blank and anyone with the link can watch.');
         }
         const goLive = document.getElementById('lob-go');
         if (goLive) {
           goLive.setAttribute('data-t', 'bcGoLive');
-          goLive.textContent = (0, /*()*/__C.uiText)('bcGoLive', 'Go live');
+          goLive.textContent = __G.pure.uiText('bcGoLive', 'Go live');
         }
         document.getElementById('lob-bc').hidden = false;
         document.getElementById('lob-bc-sched').hidden = false;
         const watch = document.getElementById('lob-join-btn');
-        watch.textContent = (0, /*()*/__C.uiText)('bcWatchLink', 'Watch a link');
-        document.getElementById('lob-empty').textContent = (0, /*()*/__C.uiText)('bcLobbyEmpty', 'Broadcasts you start or watch show up here.');
+        watch.textContent = __G.pure.uiText('bcWatchLink', 'Watch a link');
+        document.getElementById('lob-empty').textContent = __G.pure.uiText('bcLobbyEmpty', 'Broadcasts you start or watch show up here.');
         const watchNote = document.getElementById('lob-watch-note');
         if (watchNote) { watchNote.hidden = false; watchNote.textContent = BC_WATCH_COPY; }
         // More on the picture opens Watch and the host password (Q49).
@@ -7140,7 +7140,7 @@
       const el = document.getElementById('appmissing');
       el.querySelector('h1').textContent = title;
       el.querySelector('p').textContent = body;
-      el.querySelector('a').textContent = (0, /*()*/__C.uiText)('appMissingHome', 'Go to Home Screen');
+      el.querySelector('a').textContent = __G.pure.uiText('appMissingHome', 'Go to Home Screen');
       el.hidden = false;
       document.body.classList.add('app-missing');
       document.title = title + ' — GifOS';
@@ -7161,7 +7161,7 @@
     // start a fresh one. The choice goes to go(owned, fresh).
     function openShareLiveModal(nm, saved, go) {
       const bg = document.createElement('div'); bg.className = 'name-modal';
-      bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + (0, /*()*/__C.esc)(nm) + ' live</h3>' +
+      bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.pure.esc(nm) + ' live</h3>' +
         '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
@@ -7241,10 +7241,10 @@
           : 'invTip';
       if (tip === 'invTip' || tip === 'barInviteTip') {
         btn.setAttribute('data-ti', tip);
-        const words = (0, /*()*/__C.uiText)(tip, tip === 'invTip' ? 'Friends join you live with one link' : 'Share this app live — friends join with one link');
+        const words = __G.pure.uiText(tip, tip === 'invTip' ? 'Friends join you live with one link' : 'Share this app live — friends join with one link');
         if (words) btn.title = words;
       } else btn.title = tip;
-      const label = (0, /*()*/__C.uiText)('invite', 'Invite');
+      const label = __G.pure.uiText('invite', 'Invite');
       if (show && btn.textContent !== label && !btn.dataset.copied) btn.textContent = label;
     }
     // Header chrome from the foreground app's manifest. Meet's page wears
@@ -7382,7 +7382,7 @@
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
       chatBtn.classList.toggle('on', open);
       // The word stays Chat; the unread count is the badge (paintChatCount).
-      const label = (0, /*()*/__C.uiText)('chat', 'Chat');
+      const label = __G.pure.uiText('chat', 'Chat');
       const word = chatBtn.querySelector('.docklab');
       if (word && word.textContent !== label) word.textContent = label;
       try { paintChatCount(); } catch (e) {}
@@ -7432,7 +7432,7 @@
       // Sideways, Find steps aside while the keyboard is up. The title is
       // still on screen, so it says the log is cut down.
       const title = document.getElementById('paneltitle');
-      if (title && !transcriptShown()) title.textContent = text ? 'Lines with “' + text + '”' : (__C.model.room.BROADCAST() ? 'Broadcast chat' : (0, /*()*/__C.uiText)('chatTitle', 'Meeting chat'));
+      if (title && !transcriptShown()) title.textContent = text ? 'Lines with “' + text + '”' : (__C.model.room.BROADCAST() ? 'Broadcast chat' : __G.pure.uiText('chatTitle', 'Meeting chat'));
     }
     function renderChat() {
       if (!chatPanelOpen() || transcriptShown()) return;
@@ -7448,16 +7448,16 @@
         const allowLinks = (0, /*()*/__C.linksAllowed)(m.byId);
         const showReact = (0, /*()*/__C.viewerMayReact)();
         const body = (allowLinks && m.link)
-          ? (0, /*()*/__C.withMentions)(m.text, true) + ' <a href="' + (0, /*()*/__C.esc)(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
+          ? (0, /*()*/__C.withMentions)(m.text, true) + ' <a href="' + __G.pure.esc(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
           : (0, /*()*/__C.withMentions)(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
-        const del = __C.amAdmin ? '<button class="row-del" data-cdel="' + (0, /*()*/__C.esc)(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        const del = __C.amAdmin ? '<button class="row-del" data-cdel="' + __G.pure.esc(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         const when = __C.model.chat.when(m.at);
-        const stamp = when ? '<small class="cwhen">' + (0, /*()*/__C.esc)(when) + '</small>' : '';
-        const who = '<span class="cwho"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(m.byId) || '') : '') + (0, /*()*/__C.esc)(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
+        const stamp = when ? '<small class="cwhen">' + __G.pure.esc(when) + '</small>' : '';
+        const who = '<span class="cwho"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(m.byId) || '') : '') + __G.pure.esc(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
         const quote = (m.reply && m.reply.text)
-          ? '<blockquote class="cquote"><b>' + (0, /*()*/__C.esc)(m.reply.by || '') + '</b><span>' + (0, /*()*/__C.esc)(m.reply.text) + '</span></blockquote>'
+          ? '<blockquote class="cquote"><b>' + __G.pure.esc(m.reply.by || '') + '</b><span>' + __G.pure.esc(m.reply.text) + '</span></blockquote>'
           : '';
         const attr = String(m.id).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const replyBtn = '<button type="button" class="creply" data-reply="' + attr + '">Reply</button>';
@@ -7467,14 +7467,14 @@
           ? '<div class="cchips">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => {
             const who = per.get(e);
             const mineR = who.has(__C.model.me.myId());
-            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + (0, /*()*/__C.esc)((0, /*()*/__C.reactorNames)(who)) + '">' + e + '<span>' + who.size + '</span></button>';
+            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + __G.pure.esc((0, /*()*/__C.reactorNames)(who)) + '">' + e + '<span>' + who.size + '</span></button>';
           }).join('') + '</div>'
           : '';
         // Your own line takes a reaction too ("👍 if Tuesday works").
         const reactBtn = showReact ? '<button type="button" class="creact" data-react-open="' + attr + '" aria-expanded="' + (__C.reactOpen === m.id) + '">React</button>' : '';
         const open = __C.lineOpen === m.id || __C.reactOpen === m.id;
         const whoR = open && per && per.size
-          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + (0, /*()*/__C.esc)((0, /*()*/__C.reactorNames)(per.get(e))) + '</span>').join('') + '</div>'
+          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.pure.esc((0, /*()*/__C.reactorNames)(per.get(e))) + '</span>').join('') + '</div>'
           : '';
         const acts = open ? '<div class="cacts">' + replyBtn + reactBtn + ownDel + '</div>' : '';
         const picks = showReact && __C.reactOpen === m.id
@@ -7486,9 +7486,9 @@
       if (q && !ms.length) html = '<div class="cempty" id="chatnomatch">No matches</div>';
       else if (co && !q) {
         const line = co.by
-          ? (0, /*()*/__C.uiText)('chatWasOffBy', 'Chat was turned off by {name}.').split('{name}').join((0, /*()*/__C.esc)(co.by))
-          : (0, /*()*/__C.uiText)('chatWasOff', 'Chat was turned off.');
-        const tail = __C.amAdmin ? '' : (' ' + (0, /*()*/__C.uiText)('chatHostOnly', 'Only the host can post.'));
+          ? __G.pure.uiText('chatWasOffBy', 'Chat was turned off by {name}.').split('{name}').join(__G.pure.esc(co.by))
+          : __G.pure.uiText('chatWasOff', 'Chat was turned off.');
+        const tail = __C.amAdmin ? '' : (' ' + __G.pure.uiText('chatHostOnly', 'Only the host can post.'));
         html += '<div class="cmsg" style="opacity:.65"><b>🔇</b>' + line + tail + '</div>';
       }
       paintChatFind();
@@ -7525,8 +7525,8 @@
       }
       const praying = !!pb && !pb.hidden && pb.getAttribute('aria-pressed') === 'true';
       // Short enough to read whole in the box beside Send.
-      inp.placeholder = locked ? (0, /*()*/__C.uiText)('chatOff', 'Chat is off for now')
-        : (off ? (0, /*()*/__C.uiText)('chatOffHost', 'Chat is off for guests') : (praying ? 'Prayer request…' : (0, /*()*/__C.uiText)('chatPlaceholder', 'Message everyone…')));
+      inp.placeholder = locked ? __G.pure.uiText('chatOff', 'Chat is off for now')
+        : (off ? __G.pure.uiText('chatOffHost', 'Chat is off for guests') : (praying ? 'Prayer request…' : __G.pure.uiText('chatPlaceholder', 'Message everyone…')));
       document.querySelector('#chatform button[type="submit"]').disabled = locked;
       const attach = document.getElementById('cattach');
       if (attach) {
@@ -7538,8 +7538,8 @@
       document.body.classList.toggle('qa-chat-off', (0, /*()*/__C.hasAdminRoom)() && __C.model.room.BROADCAST() && !__C.model.chat.qaOn());
       const b = document.getElementById('chatmod');
       b.style.display = ((0, /*()*/__C.hasAdminRoom)() && __C.amAdmin) ? '' : 'none';
-      b.textContent = off ? (0, /*()*/__C.uiText)('chatModOn', 'Turn chat on') : (0, /*()*/__C.uiText)('chatModOff', 'Turn chat off');
-      b.title = off ? (0, /*()*/__C.uiText)('chatModTipOn', 'Let everyone post in chat again') : (0, /*()*/__C.uiText)('chatModTipOff', 'Silence the chat for everyone but you');
+      b.textContent = off ? __G.pure.uiText('chatModOn', 'Turn chat on') : __G.pure.uiText('chatModOff', 'Turn chat off');
+      b.title = off ? __G.pure.uiText('chatModTipOn', 'Let everyone post in chat again') : __G.pure.uiText('chatModTipOff', 'Silence the chat for everyone but you');
       paintChatOptions();
     }
     // Room admin → Chat options: the room's chat switches in one place.
@@ -7551,8 +7551,8 @@
       g.checked = !__C.model.chat.off();
       document.getElementById('adm-chat-pray').checked = (0, /*()*/__C.prayOn)();
       document.getElementById('adm-chat-files-sub').textContent = __C.model.door.hasRoomPw()
-        ? (0, /*()*/__C.uiText)('admChatFilesOn', 'Allowed: this room has a password.')
-        : (0, /*()*/__C.uiText)('admChatFilesOff', 'Only once the room has a password.');
+        ? __G.pure.uiText('admChatFilesOn', 'Allowed: this room has a password.')
+        : __G.pure.uiText('admChatFilesOff', 'Only once the room has a password.');
       document.getElementById('adm-chat-pw').disabled = !__C.amAdmin;
       const gf = document.getElementById('adm-chat-gfile');
       if (gf) { gf.checked = (0, /*()*/__C.modStarOn)('gfile', false); gf.disabled = !__C.model.door.hasRoomPw(); }
@@ -7604,10 +7604,10 @@
       let offNow = false; try { offNow = !(0, /*()*/__C.modStarOn)('xblk', true) && (sw.mine || (0, /*()*/__C.xvHostOff)()); } catch (e) { offNow = false; }
       xb.checked = !pw || listed || !offNow;
       xb.disabled = !pw || listed || (xb.checked && !permit);
-      if (sub) sub.textContent = !pw ? (0, /*()*/__C.uiText)('admXblkNoPw', 'Always on in a room with no password. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
-        : listed ? (0, /*()*/__C.uiText)('admXblkListed', 'Always on while this room is listed on GifOS.tv. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
-        : !permit && xb.checked ? (0, /*()*/__C.uiText)('admXblkPaid', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Paid plans can turn this off.')
-        : (0, /*()*/__C.uiText)('admXblkSub', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Nothing is sent to GifOS or anyone else. Each person also has their own setting for the video they receive.');
+      if (sub) sub.textContent = !pw ? __G.pure.uiText('admXblkNoPw', 'Always on in a room with no password. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
+        : listed ? __G.pure.uiText('admXblkListed', 'Always on while this room is listed on GifOS.tv. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
+        : !permit && xb.checked ? __G.pure.uiText('admXblkPaid', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Paid plans can turn this off.')
+        : __G.pure.uiText('admXblkSub', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Nothing is sent to GifOS or anyone else. Each person also has their own setting for the video they receive.');
     }
     document.getElementById('adm-xblk').onchange = (e) => { if (!(0, /*()*/__C.xvHostSet)(!!e.target.checked)) e.target.checked = true; paintExplicitOption(); };
     // "Block explicit content in video I receive" (Settings, this device only; XBLOCK2): the viewer's own check of the
@@ -7619,8 +7619,8 @@
       if (!after || document.getElementById('set-xv-in')) return;
       const row = document.createElement('div'); row.className = 'set-row set-wide'; row.id = 'set-xv-in'; row.dataset.scope = 'device';
       row.innerHTML = '<label class="rec-opt"><input type="checkbox" id="xv-in" role="switch" checked><span><b></b><small id="xv-in-help"></small></span></label>';
-      const h = row.querySelector('b'); h.textContent = (0, /*()*/__C.uiText)('setXvIn', 'Block explicit content in video I receive') + ' ';
-      const sm = document.createElement('small'); sm.textContent = (0, /*()*/__C.uiText)('setScopeDevice', 'This device only'); sm.setAttribute('data-t', 'setScopeDevice'); h.appendChild(sm);
+      const h = row.querySelector('b'); h.textContent = __G.pure.uiText('setXvIn', 'Block explicit content in video I receive') + ' ';
+      const sm = document.createElement('small'); sm.textContent = __G.pure.uiText('setScopeDevice', 'This device only'); sm.setAttribute('data-t', 'setScopeDevice'); h.appendChild(sm);
       after.insertAdjacentElement('afterend', row);
       const cb = row.querySelector('#xv-in');
       cb.onchange = () => { if (!(0, /*()*/__C.xvInSet)(!!cb.checked)) cb.checked = true; paintXvIn(); };
@@ -7634,8 +7634,8 @@
       cb.disabled = cb.checked && !permit;
       if (cb.parentNode) cb.parentNode.classList.toggle('is-locked', cb.disabled);
       if (help) help.textContent = permit
-        ? (0, /*()*/__C.uiText)('setXvInHelpPaid', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host\u2019s setting.')
-        : (0, /*()*/__C.uiText)('setXvInHelp', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.');
+        ? __G.pure.uiText('setXvInHelpPaid', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host\u2019s setting.')
+        : __G.pure.uiText('setXvInHelp', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.');
     }
     document.getElementById('adm-ai-notes').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'ain', e.target.value === 'off' || e.target.value === 'ask' ? e.target.value : 'allowed'); paintAiNotesAdmin(); };
     document.getElementById('chatlog').addEventListener('scroll', () => {
@@ -7727,11 +7727,11 @@
         const mine = (f.byId && f.byId === __C.model.me.myId()) || (!f.byId && f.by === (0, /*()*/__C.myName)());
         // The button follows the receive rule (fdelAllowed): an open room takes
         // anyone's unpin (attributed); an admin room takes the owner's or an admin's.
-        const unpin = (!(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin || mine) ? '<button class="row-del" data-del="' + (0, /*()*/__C.esc)(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
-        return '<div class="cfile" data-f="' + (0, /*()*/__C.esc)(f.id) + '"><span class="nm">' + (0, /*()*/__C.esc)(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + (0, /*()*/__C.esc)(f.by || '?') + '</small>'
-          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + (0, /*()*/__C.esc)(__C.model.room.blurredWord()) + '</small>'
+        const unpin = (!(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin || mine) ? '<button class="row-del" data-del="' + __G.pure.esc(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        return '<div class="cfile" data-f="' + __G.pure.esc(f.id) + '"><span class="nm">' + __G.pure.esc(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + __G.pure.esc(f.by || '?') + '</small>'
+          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + __G.pure.esc(__C.model.room.blurredWord()) + '</small>'
             : (f.xg === 'wait' || f.xg === 'error') ? '<small>' + (f.xg === 'wait' ? 'checking…' : 'held') + '</small>'
-            : f.bytes ? '<button data-dl="' + (0, /*()*/__C.esc)(f.id) + '">⬇</button>' : '<small>receiving…</small>')
+            : f.bytes ? '<button data-dl="' + __G.pure.esc(f.id) + '">⬇</button>' : '<small>receiving…</small>')
           + unpin + '</div>';
       }).join('');
     }
@@ -7804,12 +7804,12 @@
     yield 1959;
     document.getElementById('chatform').addEventListener('submit', (e) => {
       e.preventDefault();
-      if (__C.model.chat.off() && !__C.amAdmin) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stTheHostHasTurnedChat', 'The host has turned chat off.')); return; }
+      if (__C.model.chat.off() && !__C.amAdmin) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stTheHostHasTurnedChat', 'The host has turned chat off.')); return; }
       const inp = document.getElementById('chat-in');
       const text = inp.value.trim();
       if (!text) return;
       const prayBtn = document.getElementById('pray');
-      const m = { id: (0, /*()*/__C.uid)('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text };
+      const m = { id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text };
       if ((0, /*()*/__C.prayOn)() && prayBtn && prayBtn.getAttribute('aria-pressed') === 'true') m.prayer = 1;
       if (pendingReply) m.reply = { id: pendingReply.id, by: pendingReply.by, text: pendingReply.text };
       if (!__C.act.postChat(m)) return;   // slow mode already holds as many lines as it keeps: this one stays in the box
@@ -7849,16 +7849,16 @@
     })();
     document.getElementById('cattach').onclick = () => {
       if (!(0, /*()*/__C.mayPinFiles)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.hasAdminRoom)() ? 'Guests cannot send files in this room.' : 'Files are not allowed in this meeting.'); return; }
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.'), 9000);   // UPLOADIP: the truth, as the picker opens
+      (0, /*()*/__C.setStatus)(__G.pure.uiText('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.'), 9000);   // UPLOADIP: the truth, as the picker opens
       document.getElementById('cfile-in').click();
     };
     document.getElementById('cfile-in').addEventListener('change', (e) => {
-      if (!(0, /*()*/__C.mayPinFiles)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stFilesAreNotAllowedHere', 'Files are not allowed here.')); e.target.value = ''; return; }
+      if (!(0, /*()*/__C.mayPinFiles)()) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stFilesAreNotAllowedHere', 'Files are not allowed here.')); e.target.value = ''; return; }
       for (const file of e.target.files) {
         if (file.size > __C.model.consts.MAX_FILE()) { (0, /*()*/__C.setStatus)(file.name + ' is over the 25 MB pin limit.'); continue; }
         const reader = new FileReader();
         reader.onload = async () => {
-          const f = { id: (0, /*()*/__C.uid)('f'), name: file.name, size: file.size, mime: file.type, by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), bytes: new Uint8Array(reader.result) };
+          const f = { id: __G.pure.uid('f'), name: file.name, size: file.size, mime: file.type, by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), bytes: new Uint8Array(reader.result) };
           // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves.
           const held = __C.model.room.fileGuard(f);
           if (held) {
@@ -7936,10 +7936,10 @@
         if (barEl && toggle && !barEl.classList.contains('collapsed')) {
           barEl.classList.add('collapsed');
           toggle.setAttribute('aria-expanded', 'false');
-          toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
-          toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+          toggle.setAttribute('aria-label', __G.pure.uiText('more', 'More'));
+          toggle.title = __G.pure.uiText('more', 'More');
           const word = toggle.querySelector('.docklab');
-          if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+          if (word) word.textContent = __G.pure.uiText('more', 'More');
         }
       }
     };
@@ -8036,9 +8036,9 @@
       const qs = __C.model.chat.qaList();
       list.innerHTML = qs.length ? qs.map((q) => {
         const on = q.id === shown;
-        return '<div class="qrow' + (on ? ' shown' : '') + '" data-q="' + (0, /*()*/__C.esc)(q.id) + '">'
+        return '<div class="qrow' + (on ? ' shown' : '') + '" data-q="' + __G.pure.esc(q.id) + '">'
           + '<button type="button" class="qvote" aria-pressed="' + (q.mine ? 'true' : 'false') + '" aria-label="Vote for this question, ' + q.votes + ' votes" title="Vote this up">▲ <span>' + q.votes + '</span></button>'
-          + '<div class="qbody"><p>' + (0, /*()*/__C.esc)(q.text) + '</p><small>' + (0, /*()*/__C.esc)(q.by) + (on ? ' · on the picture' : '') + '</small></div>'
+          + '<div class="qbody"><p>' + __G.pure.esc(q.text) + '</p><small>' + __G.pure.esc(q.by) + (on ? ' · on the picture' : '') + '</small></div>'
           + (__C.amAdmin ? '<button type="button" class="qshow" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + (on ? 'Take it off the picture' : 'Put it on every viewer\'s picture') + '">' + (on ? 'Hide' : 'Show') + '</button>'
             + '<button type="button" class="row-del qdel" title="Remove this question for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '')
           + '</div>';
@@ -8063,7 +8063,7 @@
       const inp = document.getElementById('qa-in');
       const text = inp.value.trim().slice(0, 280);
       if (!text) return;
-      __C.act.qaSend({ id: (0, /*()*/__C.uid)('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text, q: 1 });
+      __C.act.qaSend({ id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text, q: 1 });
       inp.value = '';
     });
     document.getElementById('qa-list').addEventListener('click', (e) => {
@@ -8071,14 +8071,14 @@
       const qid = row.getAttribute('data-q');
       if (e.target.closest('.qvote')) {
         const q = __C.model.chat.qaList().find((x) => x.id === qid); if (!q) return;
-        const v = { id: (0, /*()*/__C.uid)('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qv: qid };
+        const v = { id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qv: qid };
         if (q.mine) v.qx = 1;
         __C.act.qaSend(v);
       } else if (e.target.closest('.qshow') && __C.amAdmin) {
         const next = __C.model.chat.qaShownId() === qid ? '' : qid;
         (0, /*()*/__C.admSigned)('qshow', { qid: next }).then((w) => {
           if (!w) return;
-          const m = { id: (0, /*()*/__C.uid)('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qs: next, w };
+          const m = { id: __G.pure.uid('m'), by: (0, /*()*/__C.myName)(), byId: __C.model.me.myId(), at: Date.now(), text: '', qs: next, w };
           __C.act.qaSend(m);
         });
       } else if (e.target.closest('.qdel') && __C.amAdmin && !__C.model.chat.tombs().has(qid)) {
@@ -8123,7 +8123,7 @@
       if (!el) {
         el = document.createElement('div'); el.className = 'rowtile'; el.dataset.row = 'sd';
         const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.setAttribute('playsinline', '');
-        const lb = document.createElement('div'); lb.className = 'rlabel'; lb.textContent = (0, /*()*/__C.uiText)('setStadium', 'The stadium');
+        const lb = document.createElement('div'); lb.className = 'rlabel'; lb.textContent = __G.pure.uiText('setStadium', 'The stadium');
         el.appendChild(v); el.appendChild(lb); stadiumEl.appendChild(el);
         try { turnPaint(); } catch (e) {}   // a new strip takes the paused note at once (TURN.11)
       }
@@ -8280,8 +8280,8 @@
       shareBtn.title = (__C.model.room.BROADCAST())
         ? (on ? 'You are sharing your screen on the stage. Tap to stop.' : 'Show the stage a window, a tab, or your desktop.')
         : (on
-          ? (0, /*()*/__C.uiText)('shareTipOn', 'You are sharing your screen with the meeting — tap to stop')
-          : (0, /*()*/__C.uiText)('shareTip', 'Show the whole room a window, a tab or your desktop. (To share a GifOS app, use Run app — everyone runs it themselves.)'));
+          ? __G.pure.uiText('shareTipOn', 'You are sharing your screen with the meeting — tap to stop')
+          : __G.pure.uiText('shareTip', 'Show the whole room a window, a tab or your desktop. (To share a GifOS app, use Run app — everyone runs it themselves.)'));
       // FEATURE DETECTION, NEVER A UA CHECK (the preflight's rule). Where the
       // browser has no getDisplayMedia the control is hidden (STEERING 2105).
       // A greyed button whose only explanation was a clipped banner read as
@@ -8293,13 +8293,13 @@
       const shareDocked = !!(shareBtn.parentElement && shareBtn.parentElement.classList && shareBtn.parentElement.classList.contains('bar'));
       const shareRoleOff = !!(__C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() !== 'host');
       let shareWhy = '';
-      if (!can) shareWhy = (0, /*()*/__C.uiText)('shareNoGdm', 'This browser cannot share a screen.');
+      if (!can) shareWhy = __G.pure.uiText('shareNoGdm', 'This browser cannot share a screen.');
       else if (document.body.classList.contains('app-room')) shareWhy = 'Screen share is off while an app has the room.';
       else if (shareRoleOff) shareWhy = 'Only the host shares to the stage.';
-      else if (!on && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId())) shareWhy = (0, /*()*/__C.uiText)('shareNotAllowed', 'The host has not allowed you to share yet.');
+      else if (!on && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId())) shareWhy = __G.pure.uiText('shareNotAllowed', 'The host has not allowed you to share yet.');
       // Several people may share at once (Nathan 2026-11-11): each screen is a
       // tab of the content area. Only a full stage stops one more.
-      else if (!on && !__C.model.me.myStatus().stg && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) shareWhy = (0, /*()*/__C.uiText)('shareStageFull', 'The stage is full. Someone has to step down first.');
+      else if (!on && !__C.model.me.myStatus().stg && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) shareWhy = __G.pure.uiText('shareStageFull', 'The stage is full. Someone has to step down first.');
       shareBtn.style.display = (!shareDocked && (!can || shareRoleOff)) ? 'none' : '';
       if (typeof __C.idleDock === 'function') (0, /*()*/__C.idleDock)(shareBtn, shareDocked ? shareWhy : '');
       // A screen on the Stage wants height. This does not rebuild the layout —
@@ -8329,10 +8329,10 @@
       if (barEl && toggle && !barEl.classList.contains('collapsed')) {
         barEl.classList.add('collapsed');
         toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
-        toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+        toggle.setAttribute('aria-label', __G.pure.uiText('more', 'More'));
+        toggle.title = __G.pure.uiText('more', 'More');
         const word = toggle.querySelector('.dockword');
-        if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+        if (word) word.textContent = __G.pure.uiText('more', 'More');
       }
     }
     yield 2530;
@@ -8424,7 +8424,7 @@
       bg.setAttribute('aria-label', 'Rebroadcast');
       bg.innerHTML = '<div class="rb-card"><p class="rb-title">Rebroadcast</p>' +
         '<p class="rb-why">Plays a video into the broadcast for everyone watching. Viewers see Prerecorded and can’t skip or save it.</p>' +
-        (__C.model.room.bcLastService() ? '<button type="button" id="rb-last">Last ' + (0, /*()*/__C.rbNoun)() + '</button>' : '') +
+        (__C.model.room.bcLastService() ? '<button type="button" id="rb-last">Last ' + __G.pure.rbNoun() + '</button>' : '') +
         '<label id="rb-file-btn">Choose a video<input type="file" id="rb-file" accept="video/*"></label>' +
         '<button type="button" id="rb-cancel">Cancel</button></div>';
       document.body.appendChild(bg);
@@ -8432,7 +8432,7 @@
       bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
       bg.querySelector('#rb-cancel').onclick = close;
       const last = bg.querySelector('#rb-last');
-      if (last) last.onclick = () => { close(); __C.act.rebroadcast({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true }); };
+      if (last) last.onclick = () => { close(); __C.act.rebroadcast({ blob: __C.model.room.bcLastService().blob, title: 'Last ' + __G.pure.rbNoun(), last: true }); };
       const file = bg.querySelector('#rb-file');
       file.onchange = () => {
         const f = file.files && file.files[0];
@@ -8460,11 +8460,11 @@
       const runnable = (typeof __C.canIRunApp === 'function') ? (0, /*()*/__C.canIRunApp)() : false;
       note.className = running ? 'share-note running' : 'share-note';
       note.innerHTML = running
-        ? '<b>🧩 ' + (0, /*()*/__C.esc)(running.name || (0, /*()*/__C.uiText)('anApp', 'An app')) + (0, /*()*/__C.uiText)('shareRunning', ' is already running in this meeting.</b> Everyone here runs it on their own device and stays in sync — you do <b>not</b> need to share your screen to show it.')
-        : (0, /*()*/__C.uiText)('shareAppNote', '<b>🧩 Sharing a GifOS app? Use “Run app” instead.</b> A pinned app runs on everyone’s own device off a small shared data stream — crisp, interactive, readable on a phone. A screen share is a <i>video of your window</i>: one-way, one resolution, and much heavier to send.');
+        ? '<b>🧩 ' + __G.pure.esc(running.name || __G.pure.uiText('anApp', 'An app')) + __G.pure.uiText('shareRunning', ' is already running in this meeting.</b> Everyone here runs it on their own device and stays in sync — you do <b>not</b> need to share your screen to show it.')
+        : __G.pure.uiText('shareAppNote', '<b>🧩 Sharing a GifOS app? Use “Run app” instead.</b> A pinned app runs on everyone’s own device off a small shared data stream — crisp, interactive, readable on a phone. A screen share is a <i>video of your window</i>: one-way, one resolution, and much heavier to send.');
       const go = document.getElementById('share-runapp');
       go.style.display = (runnable && !__C.ROOM.appPinned) ? '' : 'none';
-      go.textContent = running ? (0, /*()*/__C.uiText)('showMeApp', 'Show me the app') : (0, /*()*/__C.uiText)('runAppInstead', 'Run app instead');
+      go.textContent = running ? __G.pure.uiText('showMeApp', 'Show me the app') : __G.pure.uiText('runAppInstead', 'Run app instead');
       // THE REFUSAL LIVES IN THE SHEET. A guest who may not share used to get
       // the picker button, then a 4s grey line in the bar — which she missed,
       // twice, while the sheet had already closed. The sheet itself now says
@@ -8501,7 +8501,7 @@
       document.getElementById('share-runapp').onclick = () => {
         closeShareSheet();
         const want = (typeof __C.findSharedApp === 'function') ? (0, /*()*/__C.findSharedApp)() : null;
-        if (want && __C.appHiddenSid === want.s) { if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
+        if (want && __C.appHiddenSid === want.s) { if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)(__G.pure.uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
         if (want) { (0, /*()*/__C.setStatus)('🧩 ' + (want.name || 'The app') + ' is running here — it is on your screen already.'); return; }
         openAppPicker();
       };
@@ -8524,15 +8524,15 @@
       let saved = ''; try { saved = __C.model.net.DLOG().readSetting(localStorage); } catch (e) {}
       const rec = !!(__C.model.net.dlogRec() && __C.model.net.dlogRec().live());
       if (sw) sw.checked = rec || saved === 'on';
-      if (st) st.textContent = rec ? (saved === 'on' ? (0, /*()*/__C.uiText)('setDbgRec', 'Recording on this page.') : (0, /*()*/__C.uiText)('setDbgUrl', 'Recording on this page, because its link turned debug on.'))
-        : (saved === 'on' ? (0, /*()*/__C.uiText)('setDbgNext', 'Recording starts the next time a meeting page opens.') : '');
+      if (st) st.textContent = rec ? (saved === 'on' ? __G.pure.uiText('setDbgRec', 'Recording on this page.') : __G.pure.uiText('setDbgUrl', 'Recording on this page, because its link turned debug on.'))
+        : (saved === 'on' ? __G.pure.uiText('setDbgNext', 'Recording starts the next time a meeting page opens.') : '');
       const s = (0, /*()*/__C.dlogStoreGet)();
       if (!s) { if (sz) sz.textContent = ''; return; }
       s.bytes().then((b) => {
-        if (sz) sz.textContent = (0, /*()*/__C.uiText)('setDbgSize', 'Debug log: {size}').split('{size}').join(__C.model.net.DLOG().fmtSize(b));
+        if (sz) sz.textContent = __G.pure.uiText('setDbgSize', 'Debug log: {size}').split('{size}').join(__C.model.net.DLOG().fmtSize(b));
         if (ex) ex.disabled = !(b > 0);
         const cl = document.getElementById('dbglog-clear'); if (cl) cl.disabled = !(b > 0);
-      }).catch(() => { if (sz) sz.textContent = (0, /*()*/__C.uiText)('setDbgSize', 'Debug log: {size}').split('{size}').join('?'); });
+      }).catch(() => { if (sz) sz.textContent = __G.pure.uiText('setDbgSize', 'Debug log: {size}').split('{size}').join('?'); });
     }
     {
       const sw = document.getElementById('dbglog-on');
@@ -8558,7 +8558,7 @@
           document.body.appendChild(a); a.click();
           // release the file's memory once the browser has taken the download
           setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 60000);
-        } catch (e) { if (st) st.textContent = (0, /*()*/__C.uiText)('setDbgExportFail', 'Could not export the debug log.'); }
+        } catch (e) { if (st) st.textContent = __G.pure.uiText('setDbgExportFail', 'Could not export the debug log.'); }
         ex.disabled = false;
         paintDebugLog();
       });
@@ -8576,16 +8576,16 @@
       // group, the switch and hands picked files over. A seal an organization's credential requires keeps the switch on.
       const AR = GifOS.atRest, bots = document.getElementById('set-g-bots');
       if (AR && bots && !document.getElementById('set-g-files')) {
-        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const T = (k, d) => __G.pure.uiText(k, d);
         const grp = document.createElement('section');
         grp.className = 'set-group'; grp.id = 'set-g-files';
         grp.innerHTML = '<h4></h4><div class="set-row set-wide" data-scope="device"><label class="rec-opt"><input type="checkbox" id="atrest-on" role="switch"><span><b></b><small></small></span></label><p class="set-help" id="atrest-state" role="status"></p></div>'
           + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p></div></div>';
-        const dev = ' <small class="set-scope">' + (0, /*()*/__C.esc)(T('setScopeDevice', 'This device only')) + '</small>';
+        const dev = ' <small class="set-scope">' + __G.pure.esc(T('setScopeDevice', 'This device only')) + '</small>';
         grp.querySelector('h4').textContent = T('setGroupFiles', 'Saved files');
-        grp.querySelector('label b').innerHTML = (0, /*()*/__C.esc)(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
+        grp.querySelector('label b').innerHTML = __G.pure.esc(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
         grp.querySelector('label > span > small').textContent = T('setAtRestHelp', 'Recordings, transcripts, screenshot zips and the list of who was here are saved as encrypted .gifosseal files. A file browser, a backup or anyone who finds the file sees only scrambled bytes. They open here, on a device that holds your Me & My Contacts or your plan or pass file. Keep a copy of that file: without it these files cannot be opened.');
-        grp.querySelector('.atr-open').innerHTML = (0, /*()*/__C.esc)(T('setAtRestOpen', 'Open an encrypted file')) + dev;
+        grp.querySelector('.atr-open').innerHTML = __G.pure.esc(T('setAtRestOpen', 'Open an encrypted file')) + dev;
         grp.querySelector('.atr-keyl').textContent = T('setAtRestKey', 'Organization recovery key (for your organization\u2019s records officer):');
         grp.querySelector('#atrest-file').setAttribute('aria-label', T('setAtRestOpen', 'Open an encrypted file'));
         grp.querySelector('#atrest-key').setAttribute('aria-label', T('setAtRestKeyAl', 'Organization recovery key'));
@@ -8632,7 +8632,7 @@
       const ccNote = document.getElementById('ccall-note');
       if (ccNote) ccNote.textContent = __C.model.room.BROADCAST()
         ? 'In a broadcast only this host\u2019s device writes captions. Viewers and stage guests do not.'
-        : (0, /*()*/__C.uiText)('ccallNoteDev', 'Hosts only — every device starts writing down the voices it hears. Anyone can tap CC to opt out.');
+        : __G.pure.uiText('ccallNoteDev', 'Hosts only — every device starts writing down the voices it hears. Anyone can tap CC to opt out.');
       paintCcView();   // the host's order button says what is true
       paintXvIn(); (0, /*()*/__C.xvPermitRefresh)().then(() => paintXvIn(), () => {});
       setModal.style.display = 'flex';
@@ -8712,8 +8712,8 @@
         const blocked = sing && !mine;
         btn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
         btn.title = blocked
-          ? (0, /*()*/__C.uiText)('setSongWait', '{name} is leading; wait for the song to end.').replace('{name}', __C.model.stage.singLeader())
-          : (0, /*()*/__C.uiText)('setSongTip', SONG_PILL_TITLE);
+          ? __G.pure.uiText('setSongWait', '{name} is leading; wait for the song to end.').replace('{name}', __C.model.stage.singLeader())
+          : __G.pure.uiText('setSongTip', SONG_PILL_TITLE);
       }
     }
     yield 2675;
@@ -8765,11 +8765,11 @@
       const log = document.getElementById('trlog');
       const lines = (0, /*()*/__C.trBlocks)();
       const mine = (0, /*()*/__C.trLang)();
-      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(l.byId) || '') : '') + (0, /*()*/__C.esc)(l.by) + '</b>' + (0, /*()*/__C.esc)((0, /*()*/__C.trNote)(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + (0, /*()*/__C.esc)(l.lang) + '</small>' : '') + '</div>';
+      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc((0, /*()*/__C.trNote)(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
       const all = shotsInline(lines);
       const html = all.length
         ? all.map(row).join('')
-        : '<small data-t="trEmpty" style="color:#667">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
+        : '<small data-t="trEmpty" style="color:#667">' + __G.pure.esc(__G.pure.uiText('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
       (0, /*()*/__C.paintLog)(log, html);
     }
     // SCREEN SHOTS IN THE TRANSCRIPT: this device's own screenshots of the screens it is shown (the media plane takes them,
@@ -8779,15 +8779,15 @@
     // act.shots(on)).
     function shotWords(s) {
       const time = __C.model.chat.when(s.at);
-      return s.mine ? (0, /*()*/__C.uiText)('trShotMine', '\u{1F4F7} Your screen, {time}').replace('{time}', time)
-        : (0, /*()*/__C.uiText)('trShotOf', '\u{1F4F7} {name}\'s screen, {time}').replace('{name}', s.name || '?').replace('{time}', time);
+      return s.mine ? __G.pure.uiText('trShotMine', '\u{1F4F7} Your screen, {time}').replace('{time}', time)
+        : __G.pure.uiText('trShotOf', '\u{1F4F7} {name}\'s screen, {time}').replace('{name}', s.name || '?').replace('{time}', time);
     }
     function shotWho(s) {
-      return s.mine ? (0, /*()*/__C.uiText)('trShotWhoMine', 'Your screen') : (0, /*()*/__C.uiText)('trShotWho', '{name}\'s screen').replace('{name}', s.name || '?');
+      return s.mine ? __G.pure.uiText('trShotWhoMine', 'Your screen') : __G.pure.uiText('trShotWho', '{name}\'s screen').replace('{name}', s.name || '?');
     }
     function shotRow(s) {
       const w = shotWords(s);
-      return '<div class="trline trshot"><b>' + (0, /*()*/__C.esc)(w) + '</b><img data-shot="' + (0, /*()*/__C.esc)(s.id) + '" src="' + (0, /*()*/__C.esc)(s.url) + '" width="' + s.w + '" height="' + s.h + '" alt="' + (0, /*()*/__C.esc)(w) + '" loading="lazy"></div>';
+      return '<div class="trline trshot"><b>' + __G.pure.esc(w) + '</b><img data-shot="' + __G.pure.esc(s.id) + '" src="' + __G.pure.esc(s.url) + '" width="' + s.w + '" height="' + s.h + '" alt="' + __G.pure.esc(w) + '" loading="lazy"></div>';
     }
     function shotsInline(lines) {
       let shots = [];
@@ -8808,19 +8808,19 @@
       c.dataset.voice = v;
       c.innerHTML = '<div class="capcard-t dlg-head"></div><div class="capcard-body dlg-body"><div class="capcard-n"></div><div class="capcard-ex"></div><div class="capcard-w"></div><div class="capcard-h"></div></div><div class="capcard-b dlg-actions"></div>';
       c.querySelector('.capcard-t').textContent = title;
-      c.querySelector('.capcard-w').textContent = (0, /*()*/__C.uiText)('capWhich', 'Which is right?');
+      c.querySelector('.capcard-w').textContent = __G.pure.uiText('capWhich', 'Which is right?');
       c.querySelector('.capcard-n').textContent = note || '';
       const exEl = c.querySelector('.capcard-ex');
       if (ex && (ex.theirs || ex.ours)) {
-        const heardBy = !ex.by || ex.by === __C.model.me.myId() ? (0, /*()*/__C.uiText)('capExMine', 'This device heard') : (0, /*()*/__C.uiText)('capExTheirs', '{name}\'s device heard').replace('{name}', (0, /*()*/__C.capName)(ex.by));
-        for (const [cls, lab, txt] of [['theirs', (0, /*()*/__C.uiText)('capExSaid', '{name}\'s captions said').replace('{name}', (0, /*()*/__C.capName)(v)), ex.theirs], ['ours', heardBy, ex.ours]]) {
+        const heardBy = !ex.by || ex.by === __C.model.me.myId() ? __G.pure.uiText('capExMine', 'This device heard') : __G.pure.uiText('capExTheirs', '{name}\'s device heard').replace('{name}', (0, /*()*/__C.capName)(ex.by));
+        for (const [cls, lab, txt] of [['theirs', __G.pure.uiText('capExSaid', '{name}\'s captions said').replace('{name}', (0, /*()*/__C.capName)(v)), ex.theirs], ['ours', heardBy, ex.ours]]) {
           const q = document.createElement('div'); q.className = 'capcard-q capcard-q-' + cls;
           const l = document.createElement('b'); l.textContent = lab;
           const t = document.createElement('span'); t.textContent = '\u201c' + (txt || '\u2026') + '\u201d';
           q.appendChild(l); q.appendChild(t); exEl.appendChild(q);
         }
       }
-      c.querySelector('.capcard-h').textContent = (0, /*()*/__C.uiText)('capLater', 'You can change this any time: tap {name}\'s tile or face, then Captions.').replace('{name}', (0, /*()*/__C.capName)(v));
+      c.querySelector('.capcard-h').textContent = __G.pure.uiText('capLater', 'You can change this any time: tap {name}\'s tile or face, then Captions.').replace('{name}', (0, /*()*/__C.capName)(v));
       const b = c.querySelector('.capcard-b');
       for (const r of rows) {
         const x = document.createElement('button'); x.type = 'button'; x.textContent = r.t; x.dataset.src = r.src;
@@ -8828,7 +8828,7 @@
         x.onclick = () => { c.hidden = true; (0, /*()*/__C.capPick)(v, r.src); };
         b.appendChild(x);
       }
-      const done = document.createElement('button'); done.type = 'button'; done.className = 'capcard-x'; done.textContent = (0, /*()*/__C.uiText)('capClose', 'Close');
+      const done = document.createElement('button'); done.type = 'button'; done.className = 'capcard-x'; done.textContent = __G.pure.uiText('capClose', 'Close');
       done.onclick = () => { c.hidden = true; };
       b.appendChild(done);
       c.hidden = false;
@@ -8843,11 +8843,11 @@
       const ear = ex && ex.by && ex.by !== __C.model.me.myId() ? (0, /*()*/__C.capName)(ex.by) : (info && info.by && info.by !== 'me' && info.by !== __C.model.me.myId() ? (0, /*()*/__C.capName)(info.by) : '');
       let title;
       if (info || __C.model.chat.capTrust().stateOf(v, v) === 'distrusted') {
-        title = ear ? (0, /*()*/__C.uiText)('capWarnEarPlain', '{name}\'s captions don\'t match what {ear}\'s device hears. Which should you see?').replace('{name}', name).replace('{ear}', ear)
-          : (0, /*()*/__C.uiText)('capWarnPlain', '{name}\'s captions don\'t match what your device hears. Which should you see?').replace('{name}', name);
-      } else title = (0, /*()*/__C.uiText)('capSrcTitle', 'Captions for {name}').replace('{name}', name);
+        title = ear ? __G.pure.uiText('capWarnEarPlain', '{name}\'s captions don\'t match what {ear}\'s device hears. Which should you see?').replace('{name}', name).replace('{ear}', ear)
+          : __G.pure.uiText('capWarnPlain', '{name}\'s captions don\'t match what your device hears. Which should you see?').replace('{name}', name);
+      } else title = __G.pure.uiText('capSrcTitle', 'Captions for {name}').replace('{name}', name);
       const rows = (0, /*()*/__C.capRows)(v);
-      if (!info) rows.push({ src: 'flag', t: (0, /*()*/__C.uiText)('capFlag', 'These captions are wrong') });
+      if (!info) rows.push({ src: 'flag', t: __G.pure.uiText('capFlag', 'These captions are wrong') });
       if (info && __C.clog) (0, /*()*/__C.clog)('captrust warn', String(v).slice(0, 6), info.why, String(__C.model.chat.capTrust().choice(v).show).slice(0, 6));
       const other = document.getElementById(info ? 'capsrc' : 'capwarn'); if (other) other.hidden = true;
       capCard(info ? 'capwarn' : 'capsrc', v, title, (0, /*()*/__C.capNowNote)(v), rows, ex);
@@ -8864,7 +8864,7 @@
       const sel = document.getElementById('cclang'); if (!sel) return;
       let saved = ''; try { saved = localStorage.getItem(__C.model.consts.CC_LANG_KEY()) || ''; } catch (e) {}
       sel.innerHTML = __C.model.consts.CC_LANGS().map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
-      if (saved && !__C.model.consts.CC_LANGS().some(([v]) => v === saved)) sel.insertAdjacentHTML('beforeend', '<option value="' + (0, /*()*/__C.esc)(saved) + '">' + (0, /*()*/__C.esc)(saved) + '</option>');
+      if (saved && !__C.model.consts.CC_LANGS().some(([v]) => v === saved)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.pure.esc(saved) + '">' + __G.pure.esc(saved) + '</option>');
       sel.value = saved;
       sel.onchange = () => ccLangSet(sel.value);
     })();
@@ -8874,12 +8874,12 @@
       v = String(v || '');
       const sel = document.getElementById('cclang');
       if (sel && sel.value !== v) {
-        if (v && !__C.model.consts.CC_LANGS().some(([x]) => x === v)) sel.insertAdjacentHTML('beforeend', '<option value="' + (0, /*()*/__C.esc)(v) + '">' + (0, /*()*/__C.esc)(v) + '</option>');
+        if (v && !__C.model.consts.CC_LANGS().some(([x]) => x === v)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.pure.esc(v) + '">' + __G.pure.esc(v) + '</option>');
         sel.value = v;
       }
       __C.act.cc({ lang: v });   // stored, and the engine restarts in it
       (0, /*()*/__C.capPublish)();
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', (0, /*()*/__C.ccLangLabel)()));
+      (0, /*()*/__C.setStatus)(__G.pure.uiText('stCaptionsNowListenFor', 'Captions now listen for {lang}.').replace('{lang}', (0, /*()*/__C.ccLangLabel)()));
       try { capLangAsk(); } catch (e) {}
     }
     yield 2770;
@@ -8893,14 +8893,14 @@
       if (!c) { c = document.createElement('div'); c.id = 'caplang'; c.className = 'capcard dlg-box'; c.setAttribute('role', 'dialog'); document.body.appendChild(c); }
       c.dataset.lang = s.lang;
       c.innerHTML = '<div class="capcard-t dlg-head"></div><div class="capcard-body dlg-body"><div class="capcard-h"></div></div><div class="capcard-b dlg-actions"></div>';
-      c.querySelector('.capcard-t').textContent = (0, /*()*/__C.uiText)('capLangAsk', 'Others hear you speaking {heard}, but your captions listen for {mine}. Switch your captions to {heard}?').split('{heard}').join(heard).split('{mine}').join(mine);
-      c.querySelector('.capcard-h').textContent = (0, /*()*/__C.uiText)('capLangLater', 'You can change this any time: Settings, then Captions language.');
+      c.querySelector('.capcard-t').textContent = __G.pure.uiText('capLangAsk', 'Others hear you speaking {heard}, but your captions listen for {mine}. Switch your captions to {heard}?').split('{heard}').join(heard).split('{mine}').join(mine);
+      c.querySelector('.capcard-h').textContent = __G.pure.uiText('capLangLater', 'You can change this any time: Settings, then Captions language.');
       const b = c.querySelector('.capcard-b');
       const btn = (src, t, fn) => { const x = document.createElement('button'); x.type = 'button'; x.dataset.src = src; x.textContent = t; x.onclick = () => { c.hidden = true; fn(); }; b.appendChild(x); };
-      btn('switch', (0, /*()*/__C.uiText)('capLangSwitch', 'Switch to {heard}').split('{heard}').join(heard), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang switch', s.lang); ccLangSet((0, /*()*/__C.capLangTag)(s.lang)); });
-      btn('keep', (0, /*()*/__C.uiText)('capLangKeep', 'Keep {mine}').split('{mine}').join(mine), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang keep', s.lang); __C.model.chat.capLang().keep(s.lang); });
+      btn('switch', __G.pure.uiText('capLangSwitch', 'Switch to {heard}').split('{heard}').join(heard), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang switch', s.lang); ccLangSet((0, /*()*/__C.capLangTag)(s.lang)); });
+      btn('keep', __G.pure.uiText('capLangKeep', 'Keep {mine}').split('{mine}').join(mine), () => { if (__C.clog) (0, /*()*/__C.clog)('caplang keep', s.lang); __C.model.chat.capLang().keep(s.lang); });
       c.hidden = false;
-      if (__C.clog) (0, /*()*/__C.clog)('caplang ask', s.lang, s.n, s.need, (0, /*()*/__C.trLangOf)((0, /*()*/__C.capLangMine)()));
+      if (__C.clog) (0, /*()*/__C.clog)('caplang ask', s.lang, s.n, s.need, __G.pure.trLangOf((0, /*()*/__C.capLangMine)()));
     }
     yield 2772;
     function paintCcLocal() {
@@ -8908,10 +8908,10 @@
       const blocked = (0, /*()*/__C.ccLocalBlocked)();
       let t;
       if (blocked) t = '⚠ ' + blocked;
-      else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + (0, /*()*/__C.uiText)('setCcLocalReady', 'Ready. The speech model is on this phone.');
-      else if (__C.model.chat.ccLocal().state === 'loading' && __C.model.chat.ccLocal().phase === 'queued') t = __C.model.chat.ccLocal().why === 'link' ? (0, /*()*/__C.uiText)('setCcLocalWaitLink', 'Waiting for a faster connection: the {mb} MB speech model downloads once the call has room for it.').replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total))) : (0, /*()*/__C.uiText)('setCcLocalWaitSound', 'Waiting for the call’s sound to settle, then the speech model downloads.');
-      else if (__C.model.chat.ccLocal().state === 'loading') t = __C.model.chat.ccLocal().cached ? (0, /*()*/__C.uiText)('setCcLocalStarting', 'Starting the speech model…') : (0, /*()*/__C.uiText)('setCcLocalLoading', 'Downloading the speech model: {pct}% of {mb} MB, once.').replace('{pct}', String(__C.model.chat.ccLocal().total ? Math.floor(100 * __C.model.chat.ccLocal().loaded / __C.model.chat.ccLocal().total) : 0)).replace('{mb}', String((0, /*()*/__C.ccMB)(__C.model.chat.ccLocal().total)));
-      else t = (0, /*()*/__C.uiText)('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
+      else if (__C.model.chat.ccLocal().state === 'ready') t = '✅ ' + __G.pure.uiText('setCcLocalReady', 'Ready. The speech model is on this phone.');
+      else if (__C.model.chat.ccLocal().state === 'loading' && __C.model.chat.ccLocal().phase === 'queued') t = __C.model.chat.ccLocal().why === 'link' ? __G.pure.uiText('setCcLocalWaitLink', 'Waiting for a faster connection: the {mb} MB speech model downloads once the call has room for it.').replace('{mb}', String(__G.pure.ccMB(__C.model.chat.ccLocal().total))) : __G.pure.uiText('setCcLocalWaitSound', 'Waiting for the call’s sound to settle, then the speech model downloads.');
+      else if (__C.model.chat.ccLocal().state === 'loading') t = __C.model.chat.ccLocal().cached ? __G.pure.uiText('setCcLocalStarting', 'Starting the speech model…') : __G.pure.uiText('setCcLocalLoading', 'Downloading the speech model: {pct}% of {mb} MB, once.').replace('{pct}', String(__C.model.chat.ccLocal().total ? Math.floor(100 * __C.model.chat.ccLocal().loaded / __C.model.chat.ccLocal().total) : 0)).replace('{mb}', String(__G.pure.ccMB(__C.model.chat.ccLocal().total)));
+      else t = __G.pure.uiText('setCcLocalIdle', 'The speech model downloads once from ' + GifOS.env.host + ' the first time your microphone is on, and stays on this phone.');
       if (el.textContent !== t) el.textContent = t;
     }
     yield 2856;
@@ -8919,8 +8919,8 @@
       const row = document.querySelector('input[name="ccengine"][value="browser"]');
       const lab = row && row.closest('label'); if (!lab) return;
       const b = lab.querySelector('b'), sm = lab.querySelector('small');
-      if (b) { b.removeAttribute('data-t'); b.textContent = (0, /*()*/__C.uiText)('setCcPhone', 'On this phone'); }
-      if (sm) { sm.removeAttribute('data-t'); sm.textContent = (0, /*()*/__C.uiText)('setCcPhoneHelp', 'Captions are made on this phone. No voice is ever sent to any server: only the caption text goes to the meeting. The first time a language is used, the phone may download its speech model once.'); }
+      if (b) { b.removeAttribute('data-t'); b.textContent = __G.pure.uiText('setCcPhone', 'On this phone'); }
+      if (sm) { sm.removeAttribute('data-t'); sm.textContent = __G.pure.uiText('setCcPhoneHelp', 'Captions are made on this phone. No voice is ever sent to any server: only the caption text goes to the meeting. The first time a language is used, the phone may download its speech model once.'); }
       for (const id of ['ccwhisper-st', 'ccwhisper-weak', 'ccwhisper', 'cctranslate-row', 'cctranslate-no', 'cctranslate-need', 'ccears-row']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
       const w = document.querySelector('input[name="ccengine"][value="whisper"]'), wl = w && w.closest('label'); if (wl) wl.style.display = 'none';
     }
@@ -8949,12 +8949,12 @@
         if (allowed) { weak.style.display = 'none'; weak.innerHTML = ''; }
         else {
           weak.style.display = '';
-          const where = __C.model.cc.cap('weak') === 'phone' ? (0, /*()*/__C.uiText)('setCcWeakPhone', 'a phone') : __C.model.cc.cap('weak') === 'cores' ? (0, /*()*/__C.uiText)('setCcWeakCores', 'a device with this few processor cores') : (0, /*()*/__C.uiText)('setCcWeakMem', 'a device with this little memory');
-          weak.innerHTML = '<span style="color:#ffd23c">⚠ ' + (0, /*()*/__C.uiText)('setCcWeak', 'Not offered on {where}.').replace('{where}', where)
-            + '</span> ' + (0, /*()*/__C.uiText)('setCcWeakWhy', 'Whisper runs on the processor: it slows the call for you and everyone you talk to, and it drains the battery. Browser captions stay instant.')
-            + ' <button id="ccwhisper-anyway" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + (0, /*()*/__C.uiText)('setCcAnyway', 'Use Whisper anyway') + '</button>';
+          const where = __C.model.cc.cap('weak') === 'phone' ? __G.pure.uiText('setCcWeakPhone', 'a phone') : __C.model.cc.cap('weak') === 'cores' ? __G.pure.uiText('setCcWeakCores', 'a device with this few processor cores') : __G.pure.uiText('setCcWeakMem', 'a device with this little memory');
+          weak.innerHTML = '<span style="color:#ffd23c">⚠ ' + __G.pure.uiText('setCcWeak', 'Not offered on {where}.').replace('{where}', where)
+            + '</span> ' + __G.pure.uiText('setCcWeakWhy', 'Whisper runs on the processor: it slows the call for you and everyone you talk to, and it drains the battery. Browser captions stay instant.')
+            + ' <button id="ccwhisper-anyway" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + __G.pure.uiText('setCcAnyway', 'Use Whisper anyway') + '</button>';
           document.getElementById('ccwhisper-anyway').onclick = () => {
-            (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stWhisperIsOnByYour', 'Whisper is on by your choice. If the call gets slow, pick Browser captions in Settings → Captions; Whisper also steps back by itself.'), 12000);
+            (0, /*()*/__C.setStatus)(__G.pure.uiText('stWhisperIsOnByYour', 'Whisper is on by your choice. If the call gets slow, pick Browser captions in Settings → Captions; Whisper also steps back by itself.'), 12000);
             __C.act.cc({ anyway: true, engine: 'whisper' });
             paintCcState();
           };
@@ -8963,16 +8963,16 @@
       if (!on) return;
       const a = (0, /*()*/__C.whisperReady)() ? GifOS.providers.assigned('stt') : null;
       if (a) {
-        state.innerHTML = '✅ ' + (0, /*()*/__C.uiText)('setCcReady', 'Ready:') + ' <b>' + (0, /*()*/__C.esc)(a.appName || 'your speech-to-text app') + '</b> ' + (0, /*()*/__C.uiText)('setCcReadyTail', 'answers on this device.')
-          + (__C.model.consts.IS_MOBILE() ? ' <span style="color:#ffd23c">' + (0, /*()*/__C.uiText)('setCcPhoneSlow', 'On a phone a sentence can take 5 to 10 seconds to appear, and it uses battery.') + '</span>' : '');
+        state.innerHTML = '✅ ' + __G.pure.uiText('setCcReady', 'Ready:') + ' <b>' + __G.pure.esc(a.appName || 'your speech-to-text app') + '</b> ' + __G.pure.uiText('setCcReadyTail', 'answers on this device.')
+          + (__C.model.consts.IS_MOBILE() ? ' <span style="color:#ffd23c">' + __G.pure.uiText('setCcPhoneSlow', 'On a phone a sentence can take 5 to 10 seconds to appear, and it uses battery.') + '</span>' : '');
         return;
       }
       // A failed install offers Retry on the status line above; one button, not two.
       const cc = __C.model.media.cc() || {};   // the media plane's caption state (planMeasured 'cc')
       const failed = !cc.installing && !!cc.err;
-      state.innerHTML = (0, /*()*/__C.uiText)('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
-        + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (cc.installing ? ' disabled' : '') + '>' + (0, /*()*/__C.uiText)('setCcInstall', 'Install it now') + '</button> ')
-        + '<span id="ccwhisper-prog">' + (cc.installing ? (0, /*()*/__C.esc)(cc.note || '') : '') + '</span> <a href="/store#app=' + (cc.app || 'offline-stt-whisper') + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + (0, /*()*/__C.uiText)('setCcStore', 'or from the App Store') + '</a>';
+      state.innerHTML = __G.pure.uiText('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
+        + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (cc.installing ? ' disabled' : '') + '>' + __G.pure.uiText('setCcInstall', 'Install it now') + '</button> ')
+        + '<span id="ccwhisper-prog">' + (cc.installing ? __G.pure.esc(cc.note || '') : '') + '</span> <a href="/store#app=' + (cc.app || 'offline-stt-whisper') + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + __G.pure.uiText('setCcStore', 'or from the App Store') + '</a>';
       const ib = document.getElementById('ccwhisper-install');
       if (ib) ib.onclick = () => { __C.act.ccInstall().catch(() => {}); paintCcState(); };
       __C.act.ccLook();
@@ -8994,12 +8994,12 @@
     }
     yield 2863;
     function wspStateText(s) {
-      if (s.k === 'unsupported') return (0, /*()*/__C.uiText)('wspStUnsupported', 'Whisper: not supported on this browser');
-      if (s.k === 'installing') return (0, /*()*/__C.uiText)('wspStInstalling', 'Whisper: installing…') + (s.frac != null ? ' (' + Math.round(s.frac * 100) + '%)' : '');
-      if (s.k === 'downloading') return s.frac != null ? (0, /*()*/__C.uiText)('wspStDownloading', 'Whisper: downloading model ({n}%)').replace('{n}', Math.round(s.frac * 100)) : (0, /*()*/__C.uiText)('wspStLoading', 'Whisper: downloading model…');
-      if (s.k === 'ready') return (0, /*()*/__C.uiText)('wspStReady', 'Whisper: ready');
-      if (s.k === 'failed') return (s.at === 'install' ? (0, /*()*/__C.uiText)('wspStInstallFailed', 'Whisper: install failed: {why}') : (0, /*()*/__C.uiText)('wspStStopped', 'Whisper stopped: {why}')).replace('{why}', s.why);
-      return (0, /*()*/__C.uiText)('wspStMissing', 'Whisper not installed');
+      if (s.k === 'unsupported') return __G.pure.uiText('wspStUnsupported', 'Whisper: not supported on this browser');
+      if (s.k === 'installing') return __G.pure.uiText('wspStInstalling', 'Whisper: installing…') + (s.frac != null ? ' (' + Math.round(s.frac * 100) + '%)' : '');
+      if (s.k === 'downloading') return s.frac != null ? __G.pure.uiText('wspStDownloading', 'Whisper: downloading model ({n}%)').replace('{n}', Math.round(s.frac * 100)) : __G.pure.uiText('wspStLoading', 'Whisper: downloading model…');
+      if (s.k === 'ready') return __G.pure.uiText('wspStReady', 'Whisper: ready');
+      if (s.k === 'failed') return (s.at === 'install' ? __G.pure.uiText('wspStInstallFailed', 'Whisper: install failed: {why}') : __G.pure.uiText('wspStStopped', 'Whisper stopped: {why}')).replace('{why}', s.why);
+      return __G.pure.uiText('wspStMissing', 'Whisper not installed');
     }
     yield 2865;
     const wspWorking = (k) => k === 'ready' || k === 'downloading';
@@ -9018,11 +9018,11 @@
       if (el) {
         el.style.display = chosen ? '' : 'none';
         el.dataset.st = s.k;
-        const now = run === 'browser' ? (0, /*()*/__C.uiText)('wspRunBrowser', 'Browser captions are running now.') : run === 'none' ? (0, /*()*/__C.uiText)('wspRunNone', 'No captions are running from this device.') : '';
-        el.innerHTML = chosen ? '<b>' + (0, /*()*/__C.esc)(label) + '</b>'
-          + (retry ? ' <button id="ccwhisper-retry" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('wspRetry', 'Retry')) + '</button>' : '')
-          + (s.k === 'installing' && cc.note ? ' <small>' + (0, /*()*/__C.esc)(cc.note) + '</small>' : '')
-          + (now ? ' ' + (0, /*()*/__C.esc)(now) : '') : '';
+        const now = run === 'browser' ? __G.pure.uiText('wspRunBrowser', 'Browser captions are running now.') : run === 'none' ? __G.pure.uiText('wspRunNone', 'No captions are running from this device.') : '';
+        el.innerHTML = chosen ? '<b>' + __G.pure.esc(label) + '</b>'
+          + (retry ? ' <button id="ccwhisper-retry" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + __G.pure.esc(__G.pure.uiText('wspRetry', 'Retry')) + '</button>' : '')
+          + (s.k === 'installing' && cc.note ? ' <small>' + __G.pure.esc(cc.note) + '</small>' : '')
+          + (now ? ' ' + __G.pure.esc(now) : '') : '';
         const rb = document.getElementById('ccwhisper-retry'); if (rb) rb.onclick = () => __C.act.ccRetry();
       }
       // The meeting's own place: the captions mark in the header. It shows only
@@ -9031,7 +9031,7 @@
       const tx = document.getElementById('txwsp');
       if (tx) {
         tx.dataset.st = s.k;
-        tx.textContent = chosen ? ' · ' + label + (run === 'browser' ? (0, /*()*/__C.uiText)('wspRunBrowserShort', ', browser captions on') : run === 'none' ? (0, /*()*/__C.uiText)('wspRunNoneShort', ', no captions from you') : '') : '';
+        tx.textContent = chosen ? ' · ' + label + (run === 'browser' ? __G.pure.uiText('wspRunBrowserShort', ', browser captions on') : run === 'none' ? __G.pure.uiText('wspRunNoneShort', ', no captions from you') : '') : '';
       }
     }
     // The page boots in steps, and the captions engines it reads are declared
@@ -9084,7 +9084,7 @@
         if (tr.checked && !__C.model.cc.supported()) { paintTrEnBox(); return; }
         const wr = radios.find((r) => r.value === 'whisper');
         const pick = tr.checked && __C.model.cc.engine() !== 'whisper' && wr;
-        if (pick) { wr.checked = true; if (__C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000); }
+        if (pick) { wr.checked = true; if (__C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)(__G.pure.uiText('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000); }
         __C.act.cc(pick ? { translate: tr.checked, engine: 'whisper' } : { translate: tr.checked });   // ticking it picks Whisper, one tap
         paintCcState();
       };
@@ -9099,7 +9099,7 @@
       for (const r of radios) r.onchange = () => {
         if (!r.checked) return;
         if (r.value === 'whisper' && !__C.model.cc.allowed()) { paintCcState(); return; } // only the explicit override turns it on here
-        if (r.value === 'whisper' && __C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000);
+        if (r.value === 'whisper' && __C.model.consts.IS_MOBILE()) (0, /*()*/__C.setStatus)(__G.pure.uiText('stOnAPhoneWhisperRuns', 'On a phone, Whisper runs on the processor: a sentence can take 5 to 10 seconds to appear, and it uses battery. Browser captions stay instant.'), 12000);
         // Picking Browser is the way back while a model is loading or answering: the capture stops and the provider unloads,
         // same as the meeting chip. A deliberate re-pick of Whisper retries a stalled one and forgets why it last stopped.
         __C.act.cc({ engine: r.value === 'whisper' ? 'whisper' : 'browser' });
@@ -9107,7 +9107,7 @@
       };
       paintCcState();
       document.getElementById('setbtn').addEventListener('click', () => { paintCcState(); paintTranscriptControls(); });
-      document.getElementById('ccwsp-use').onclick = () => { __C.act.cc({ engine: 'browser', say: (0, /*()*/__C.uiText)('stBrowserCaptionsOnWhisperOff', 'Browser captions are on. Whisper is off on this device.') }); paintWspChip(); };
+      document.getElementById('ccwsp-use').onclick = () => { __C.act.cc({ engine: 'browser', say: __G.pure.uiText('stBrowserCaptionsOnWhisperOff', 'Browser captions are on. Whisper is off on this device.') }); paintWspChip(); };
       document.getElementById('ccwsp-x').onclick = () => {
         wspChip.gone = true;
         try { sessionStorage.setItem('gifos_wsp_chip_gone', wspChipRoom()); } catch (e) {}
@@ -9119,7 +9119,7 @@
     function paintTxMark() {
       const el = document.getElementById('txmark'); if (!el) return;
       const why = (0, /*()*/__C.txMarkWhy)();
-      const words = why === 'sending' ? (0, /*()*/__C.uiText)('sendingCaptions', 'Sending captions') : why === 'paused' ? (0, /*()*/__C.uiText)('stCaptionsPaused', 'Captions paused') : why === 'receiving' ? (0, /*()*/__C.uiText)('receivingCaptions', 'Receiving captions') : '';
+      const words = why === 'sending' ? __G.pure.uiText('sendingCaptions', 'Sending captions') : why === 'paused' ? __G.pure.uiText('stCaptionsPaused', 'Captions paused') : why === 'receiving' ? __G.pure.uiText('receivingCaptions', 'Receiving captions') : '';
       const want = why ? '' : 'none';
       if (el.style.display !== want) el.style.display = want;
       if (el.dataset.why !== why) {
@@ -9141,16 +9141,16 @@
     }
     function wireTranscriptControls() {
       const send = document.getElementById('ccsend');
-      if (send) send.onchange = () => { (0, /*()*/__C.setCapSend)(send.checked); (0, /*()*/__C.setStatus)(send.checked ? (0, /*()*/__C.uiText)('stSendingCaptionsOn', 'Sending your captions to the meeting.') : (0, /*()*/__C.uiText)('stSendingCaptionsOff', 'Your captions are off. The others may still write you down.'), 6000); };
+      if (send) send.onchange = () => { (0, /*()*/__C.setCapSend)(send.checked); (0, /*()*/__C.setStatus)(send.checked ? __G.pure.uiText('stSendingCaptionsOn', 'Sending your captions to the meeting.') : __G.pure.uiText('stSendingCaptionsOff', 'Your captions are off. The others may still write you down.'), 6000); };
       for (const r of document.querySelectorAll('input[name="trmode"]')) r.onchange = () => {
         if (!r.checked) return;
         (0, /*()*/__C.setTrMode)(r.value === 'off' ? '' : r.value);
-        (0, /*()*/__C.setStatus)(r.value === 'share' ? (0, /*()*/__C.uiText)('stTranscriptShare', 'You keep a transcript and share the voices you write down with the room.') : r.value === 'keep' ? (0, /*()*/__C.uiText)('stTranscriptKeep', 'You keep a transcript on this device.') : (0, /*()*/__C.uiText)('stTranscriptOff', 'No transcript is kept on this device.'), 6000);
+        (0, /*()*/__C.setStatus)(r.value === 'share' ? __G.pure.uiText('stTranscriptShare', 'You keep a transcript and share the voices you write down with the room.') : r.value === 'keep' ? __G.pure.uiText('stTranscriptKeep', 'You keep a transcript on this device.') : __G.pure.uiText('stTranscriptOff', 'No transcript is kept on this device.'), 6000);
       };
       const shots = document.getElementById('trshots');
       if (shots) shots.onchange = () => {
         __C.act.shots(shots.checked);
-        (0, /*()*/__C.setStatus)(shots.checked ? (0, /*()*/__C.uiText)('stTrShotsOn', 'Your transcript keeps a screenshot of each new screen that is shared.') : (0, /*()*/__C.uiText)('stTrShotsOff', 'No screenshots of shared screens are taken.'), 6000);
+        (0, /*()*/__C.setStatus)(shots.checked ? __G.pure.uiText('stTrShotsOn', 'Your transcript keeps a screenshot of each new screen that is shared.') : __G.pure.uiText('stTrShotsOff', 'No screenshots of shared screens are taken.'), 6000);
       };
       paintTranscriptControls();
       try { GifOS.viewKit.shotsTap(__C, shotWords); } catch (e) {}   // a tap on a screenshot opens it full size (a surface without the view kit: none)
@@ -9161,7 +9161,7 @@
     function paintCcView() {
       const on = !!__C.model.chat.ccShow();
       const all = document.getElementById('ccall'), m = __C.model.cc.all();   // the host's room-wide order (act.ccAll)
-      if (all) all.textContent = (0, /*()*/__C.uiText)(m ? 'setCcAllOn' : 'setCcAllOff', 'Captions for everyone: ' + (m ? 'on' : 'off'));
+      if (all) all.textContent = __G.pure.uiText(m ? 'setCcAllOn' : 'setCcAllOff', 'Captions for everyone: ' + (m ? 'on' : 'off'));
       const ccBtn = document.getElementById('ccbtn');
       const ccDock = document.getElementById('ccdock');
       if (ccBtn) {
@@ -9204,17 +9204,17 @@
       b.type = 'button'; b.id = 'replaybtn'; b.className = 'iconbtn';
       b.setAttribute('aria-keyshortcuts', 'Alt+Z'); b.setAttribute('aria-pressed', 'false');
       b.dataset.al = 'replay'; b.dataset.ti = 'replayTip';
-      b.setAttribute('aria-label', (0, /*()*/__C.uiText)('replay', 'Replay'));
-      b.title = (0, /*()*/__C.uiText)('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
+      b.setAttribute('aria-label', __G.pure.uiText('replay', 'Replay'));
+      b.title = __G.pure.uiText('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
       b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor" stroke="none"/></svg><span class="docklab dockword" data-t="replay"></span>';
-      b.querySelector('.docklab').textContent = (0, /*()*/__C.uiText)('replay', 'Replay');
+      b.querySelector('.docklab').textContent = __G.pure.uiText('replay', 'Replay');
       b.onclick = (e) => { try { e.preventDefault(); } catch (x) {} paintReplay(__C.act.replay()); };
       cc.after(b);
       const row = document.getElementById('dockrow'), after = row && row.querySelector('[data-dock="stagebtn"]');
       if (row) {
         const p = document.createElement('button');
         p.type = 'button'; p.className = 'dockmore'; p.dataset.dock = 'replaybtn'; p.dataset.t = 'replay'; p.hidden = true;
-        p.textContent = (0, /*()*/__C.uiText)('replay', 'Replay');
+        p.textContent = __G.pure.uiText('replay', 'Replay');
         if (after) after.after(p); else row.appendChild(p);
       }
       // More > Meeting carries it too, beside Captions: a phone's dock has no room for it (its five buttons are fixed)
@@ -9222,7 +9222,7 @@
       if (ccb) {
         const m = document.createElement('button');
         m.type = 'button'; m.id = 'replaymore'; m.dataset.t = 'replay'; m.dataset.ti = 'replayTip'; m.setAttribute('aria-pressed', 'false');
-        m.textContent = (0, /*()*/__C.uiText)('replay', 'Replay'); m.title = b.title;
+        m.textContent = __G.pure.uiText('replay', 'Replay'); m.title = b.title;
         m.onclick = () => paintReplay(__C.act.replay());
         ccb.after(m);
       }
@@ -9255,24 +9255,24 @@
       const V = rpViewState(), was = V.st && V.st.state;
       V.st = st || null;
       const playing = !!(st && st.state === 'playing');
-      const word = playing ? (0, /*()*/__C.uiText)('replayLive', 'Live') : (0, /*()*/__C.uiText)('replay', 'Replay');
+      const word = playing ? __G.pure.uiText('replayLive', 'Live') : __G.pure.uiText('replay', 'Replay');
       if (replayBtn) {
         replayBtn.classList.toggle('on', playing);
         replayBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
         replayBtn.setAttribute('aria-label', word);
-        replayBtn.title = playing ? (0, /*()*/__C.uiText)('replayLiveTip', 'Back to the live meeting now') : (0, /*()*/__C.uiText)('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
+        replayBtn.title = playing ? __G.pure.uiText('replayLiveTip', 'Back to the live meeting now') : __G.pure.uiText('replayTip', 'Hear the last 10 seconds again, faster, then back to live. Only on this device: nothing is sent or kept.');
         const lab = replayBtn.querySelector('.docklab'); if (lab) lab.textContent = word;
       }
       const more = document.getElementById('replaymore');
       if (more) { more.textContent = word; more.classList.toggle('on', playing); more.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
-      if (st && st.short) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
+      if (st && st.short) (0, /*()*/__C.setStatus)(__G.pure.uiText('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
       const pill = document.getElementById('replaypill');
       const count = () => {
         const now = __C.model.replay.state();
         if (V.st && V.st.state === 'playing' && !(now && now.state === 'playing' && now.startedAt === V.st.startedAt)) { paintReplay(now); return; }   // it ended (by itself, a tap, an error)
         if (!pill || !V.st || V.st.state !== 'playing') return;
         const n = Math.max(0, Math.ceil((V.st.endsAt - Date.now()) / 1000));
-        pill.textContent = (0, /*()*/__C.uiText)('replayPill', 'Replaying the last {s} s. Live in {n} s').replace('{s}', String(Math.round(V.st.windowMs / 1000))).replace('{n}', String(n));
+        pill.textContent = __G.pure.uiText('replayPill', 'Replaying the last {s} s. Live in {n} s').replace('{s}', String(Math.round(V.st.windowMs / 1000))).replace('{n}', String(n));
       };
       if (playing && was !== 'playing') {
         if (pill) pill.hidden = false;
@@ -9443,7 +9443,7 @@
           vid.removeAttribute('src');
           try { vid.load(); } catch (e) {}
           bg.remove();
-          __C.act.rebroadcast({ blob: blob, title: 'Last ' + (0, /*()*/__C.rbNoun)(), last: true, saved: saved });
+          __C.act.rebroadcast({ blob: blob, title: 'Last ' + __G.pure.rbNoun(), last: true, saved: saved });
         };
       }
       bg.querySelector('#rec-replay-close').onclick = () => {
@@ -9499,20 +9499,20 @@
         const p = document.createElement('p');
         p.className = 'rec-upsell';
         p.style.cssText = 'margin:.4rem 0 0;font-size:13px;color:var(--c-gray)';
-        p.textContent = (0, /*()*/__C.uiText)('recLibUpsell', 'Streamer subscribers can save recordings to their GifOS library.');
+        p.textContent = __G.pure.uiText('recLibUpsell', 'Streamer subscribers can save recordings to their GifOS library.');
         slot.appendChild(p);
         return;
       }
       const lab = document.createElement('label');
       lab.className = 'rec-opt';
       lab.innerHTML = '<input type="checkbox" id="rec-tolib" checked><span><b></b><small></small></span>';
-      lab.querySelector('b').textContent = (0, /*()*/__C.uiText)('recToLib', 'Save to my GifOS library');
-      lab.querySelector('small').textContent = (0, /*()*/__C.uiText)('recToLibHelp', 'Encrypted in this browser and uploaded to your library when the recording stops, with the transcript. Only you can open it, unless you share it.');
+      lab.querySelector('b').textContent = __G.pure.uiText('recToLib', 'Save to my GifOS library');
+      lab.querySelector('small').textContent = __G.pure.uiText('recToLibHelp', 'Encrypted in this browser and uploaded to your library when the recording stops, with the transcript. Only you can open it, unless you share it.');
       slot.appendChild(lab);
       const note = bg.querySelector('.rec-note');
       const devText = note ? note.textContent : '';
       const box = lab.querySelector('input');
-      const paint = () => { if (note) note.textContent = box.checked ? (0, /*()*/__C.uiText)('recNoteLib', 'Saved to your GifOS library. Everyone here will see that this meeting is being recorded.') : devText; };
+      const paint = () => { if (note) note.textContent = box.checked ? __G.pure.uiText('recNoteLib', 'Saved to your GifOS library. Everyone here will see that this meeting is being recorded.') : devText; };
       box.addEventListener('change', paint);
       paint();
     }
@@ -9576,7 +9576,7 @@
         ? 'Just the front — the reader or speaker, verbatim. One clean feed.'
         : 'Nobody is on the stage yet.';
       const opt = (val, name, ttl, sub) => '<label class="rec-opt"><input type="radio" name="' + name + '" value="' + val + '"' + (val === scopeDefault ? ' checked' : '') + '> <span><b>' + ttl + '</b><small>' + sub + '</small></span></label>';
-      const qDef = (0, /*()*/__C.recDefaultQuality)(__C.model.consts.IS_MOBILE());
+      const qDef = __G.pure.recDefaultQuality(__C.model.consts.IS_MOBILE());
       const qRadio = (val, label) => '<label class="rec-opt inline"><input type="radio" name="rec-q" value="' + val + '"' + (qDef === val ? ' checked' : '') + '> ' + label + '</label>';
       const scopeLine = (v) => v === 'stage' ? 'This records the stage.'
         : v === 'row' ? 'This records you and the people with you.'
@@ -9613,7 +9613,7 @@
       // setting. A required seal is on and fixed; with no key on this device it cannot be picked (Settings starts one).
       const AR = typeof GifOS !== 'undefined' ? GifOS.atRest : null, encRow = bg.querySelector('#rec-enc-row'), enc = bg.querySelector('#rec-enc');
       const encHelp = () => {
-        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const T = (k, d) => __G.pure.uiText(k, d);
         const h = bg.querySelector('#rec-enc-row small'), w = encRow._w;
         let t = T('recEncHelp', 'Saved as an encrypted .gifosseal file. Open it in Settings > Open an encrypted file.');
         if (w && w.required) t = T('recEncReq', 'Required by your organization: this recording is saved encrypted.');
@@ -9622,7 +9622,7 @@
         h.textContent = t;
       };
       if (AR && encRow) {
-        const T = (k, d) => (0, /*()*/__C.uiText)(k, d);
+        const T = (k, d) => __G.pure.uiText(k, d);
         encRow.querySelector('b').textContent = T('recEnc', 'Save this recording encrypted');
         encRow.hidden = false;
         enc.addEventListener('change', encHelp);
@@ -9690,7 +9690,7 @@
         const was = shown;
         shown = on; at = from;
         clearInterval(tick); tick = 0;
-        if (!on) { recBtn.classList.remove('on'); recBtn.textContent = (0, /*()*/__C.uiText)('record', 'Record'); return; }
+        if (!on) { recBtn.classList.remove('on'); recBtn.textContent = __G.pure.uiText('record', 'Record'); return; }
         if (!was) recBtn.classList.add('on');
         if (!from) return;   // a stop that a new start replaces: the clock stands until that start
         const clock = () => { const sec = ((Date.now() - from) / 1000) | 0; recBtn.textContent = 'Stop ' + ((sec / 60) | 0) + ':' + ('0' + sec % 60).slice(-2); };
@@ -10792,7 +10792,7 @@
       micBtn.classList.toggle('off', muted);
       micBtn.classList.toggle('locked', micLocked);
       micBtn.setAttribute('aria-pressed', muted ? 'false' : 'true');
-      const micWord = micLocked ? (0, /*()*/__C.uiText)('micHeld', 'Muted') : (muted ? (0, /*()*/__C.uiText)('unmute', 'Unmute') : (0, /*()*/__C.uiText)('mute', 'Mute'));
+      const micWord = micLocked ? __G.pure.uiText('micHeld', 'Muted') : (muted ? __G.pure.uiText('unmute', 'Unmute') : __G.pure.uiText('mute', 'Mute'));
       micBtn.setAttribute('aria-label', micWord);
       // The dock word stays the screen's ("Mic"); the action is aria-label and title, the state is the colour.
       micBtn.title = micLocked
@@ -10809,7 +10809,7 @@
       // the green they picked.
       camBtn.classList.toggle('off', __C.model.me.myStatus().camOff);
       camBtn.classList.remove('cam-max', 'cam-min');
-      const lvl = (0, /*()*/__C.blurLevel)(__C.model.me.myStatus().blur);
+      const lvl = __G.pure.blurLevel(__C.model.me.myStatus().blur);
       if (!__C.model.me.myStatus().camOff && lvl === 2) camBtn.classList.add('cam-max');
       if (!__C.model.me.myStatus().camOff && lvl === 1) camBtn.classList.add('cam-min');
       // The dock word stays the screen's (Video/Camera); the blur choice is the colour, aria-label and title.
@@ -10817,8 +10817,8 @@
       camBtn.setAttribute('aria-pressed', __C.model.me.myStatus().camOff ? 'false' : 'true');
       camBtn.setAttribute('aria-expanded', choosing ? 'true' : 'false');
       camBtn.setAttribute('aria-label', __C.model.me.myStatus().camOff
-        ? (choosing ? (0, /*()*/__C.uiText)('camChooseAria', 'Choose how you appear') : 'Start video')
-        : (lvl === 2 ? (0, /*()*/__C.uiText)('camMaxBlur', 'Max blur') : lvl === 1 ? (0, /*()*/__C.uiText)('camMinBlur', 'Min blur') : 'Stop video'));
+        ? (choosing ? __G.pure.uiText('camChooseAria', 'Choose how you appear') : 'Start video')
+        : (lvl === 2 ? __G.pure.uiText('camMaxBlur', 'Max blur') : lvl === 1 ? __G.pure.uiText('camMinBlur', 'Min blur') : 'Stop video'));
       camBtn.title = __C.model.me.myStatus().camOff ? 'Camera off — tap to choose Max blur, Min blur, or No blur. Shortcut: Alt+V' : 'Camera on — tap to turn off. Shortcut: Alt+V';
       paintShare();
       try { paintBarIdle(); } catch (e) {}
@@ -10840,7 +10840,7 @@
         // Report is in the More menu (beside License), never on this bar: only the viewer's own Blur is here.
         try { GifOS.viewKit.clearReportButton(__C, moreRow('room'), 'reportbtn', '', (cat, ref, notice) => (0, /*()*/__C.reportClearHost)(cat, ref, notice)); } catch (e) {}
         if (!st.mode || !st.pic) { if (bar) bar.remove(); return; }   // no picture on the Stage to blur: no Blur button
-        const T = (k, en) => (0, /*()*/__C.uiText)(k, en);
+        const T = (k, en) => __G.pure.uiText(k, en);
         // Blur sits inside the picture it clears (the Stage, else the largest face tile), at its top right and below the
         // top bar's measured bottom (--headh), so it never lands on a top-bar control.
         const host = clearBlurHost();
@@ -11105,12 +11105,12 @@
       if ((0, /*()*/__C.heldNoteSeen)()) return false;
       const setPw = why === 'nopw' && canSetRoomPw();
       const todo = why === 'nopw'
-        ? (setPw ? (0, /*()*/__C.uiText)('blurWhyDoSetPw', 'Set a room password to lift this.')
-          : (0, /*()*/__C.uiText)('blurWhyDoAskAdmin', 'Ask the meeting host to set the room password, which will require everyone to re-enter the meeting with that password.'))
-        : why === 'guests' ? (0, /*()*/__C.uiText)('blurWhyDoGuests', 'Ask the meeting host to lift it.')
-        : why === 'forall' ? (0, /*()*/__C.uiText)('blurWhyDoForAll', 'Ask the person who blurred you to lift it.')
-        : why === 'ready' ? (0, /*()*/__C.uiText)('blurWhyDoReady', 'Everyone here needs their camera on with No blur or a background effect.')
-        : (0, /*()*/__C.uiText)('blurWhyDoNoAdmin', 'It clears when a host joins.');
+        ? (setPw ? __G.pure.uiText('blurWhyDoSetPw', 'Set a room password to lift this.')
+          : __G.pure.uiText('blurWhyDoAskAdmin', 'Ask the meeting host to set the room password, which will require everyone to re-enter the meeting with that password.'))
+        : why === 'guests' ? __G.pure.uiText('blurWhyDoGuests', 'Ask the meeting host to lift it.')
+        : why === 'forall' ? __G.pure.uiText('blurWhyDoForAll', 'Ask the person who blurred you to lift it.')
+        : why === 'ready' ? __G.pure.uiText('blurWhyDoReady', 'Everyone here needs their camera on with No blur or a background effect.')
+        : __G.pure.uiText('blurWhyDoNoAdmin', 'It clears when a host joins.');
       document.getElementById('blurwhy-text').textContent = (0, /*()*/__C.blurWhyWords)(why, 'says');
       document.getElementById('blurwhy-do').textContent = todo;
       const pwBtn = document.getElementById('blurwhy-pw');
@@ -11204,7 +11204,7 @@
       if (!__C.amAdmin) return;
       const on = __C.model.admin.guestsBlocked();
       blurAllBtn.classList.toggle('on', on);
-      blurAllBtn.textContent = on ? (0, /*()*/__C.uiText)('unblurGuests', 'Unblur guests') : (0, /*()*/__C.uiText)('blurGuests', 'Blur guests');
+      blurAllBtn.textContent = on ? __G.pure.uiText('unblurGuests', 'Unblur guests') : __G.pure.uiText('blurGuests', 'Blur guests');
     }
     blurAllBtn.onclick = () => {
       if (!__C.amAdmin) return;
@@ -11222,7 +11222,7 @@
       if (!__C.amAdmin) return;
       const on = __C.model.admin.guestsCamOff();
       camAllBtn.classList.toggle('on', on);
-      camAllBtn.textContent = on ? (0, /*()*/__C.uiText)('videoOn', 'Turn video on') : (0, /*()*/__C.uiText)('videoOff', 'Turn video off');
+      camAllBtn.textContent = on ? __G.pure.uiText('videoOn', 'Turn video on') : __G.pure.uiText('videoOff', 'Turn video off');
     }
     camAllBtn.onclick = () => {
       if (!__C.amAdmin) return;
@@ -11241,7 +11241,7 @@
       if (!__C.amAdmin) return;
       const on = __C.model.admin.guestsMuted();
       muteAllBtn.classList.toggle('on', on);
-      muteAllBtn.textContent = on ? (0, /*()*/__C.uiText)('unmuteGuests', 'Unmute guests') : (0, /*()*/__C.uiText)('muteGuests', 'Mute guests');
+      muteAllBtn.textContent = on ? __G.pure.uiText('unmuteGuests', 'Unmute guests') : __G.pure.uiText('muteGuests', 'Mute guests');
     }
     muteAllBtn.onclick = () => {
       if (!__C.amAdmin) return;
@@ -11262,7 +11262,7 @@
       if (!__C.amAdmin) return;
       const on = __C.model.admin.guestsMayShare();
       shareAllBtn.classList.toggle('on', on);
-      shareAllBtn.textContent = on ? (0, /*()*/__C.uiText)('stopShares', 'Stop guest shares') : (0, /*()*/__C.uiText)('allowShare', 'Allow screen share');
+      shareAllBtn.textContent = on ? __G.pure.uiText('stopShares', 'Stop guest shares') : __G.pure.uiText('allowShare', 'Allow screen share');
     }
     if (shareAllBtn) shareAllBtn.onclick = () => {
       if (!__C.amAdmin) return;
@@ -11284,10 +11284,10 @@
         if (barEl && toggle && !barEl.classList.contains('collapsed')) {
           barEl.classList.add('collapsed');
           toggle.setAttribute('aria-expanded', 'false');
-          toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
-          toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+          toggle.setAttribute('aria-label', __G.pure.uiText('more', 'More'));
+          toggle.title = __G.pure.uiText('more', 'More');
           const word = toggle.querySelector('.dockword');
-          if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+          if (word) word.textContent = __G.pure.uiText('more', 'More');
         }
       }
       const b = document.getElementById('votebanner');
@@ -11300,7 +11300,7 @@
           : m === 'down'
             ? 'Tap the ✕ on a stage panel to vote them OFF — at {n} votes they step down. Tap again to withdraw.'
             : 'Tap the ✕ to vote someone OUT of the room — a majority removes them. Tap again to withdraw.';
-        document.getElementById('votebanner-text').textContent = (0, /*()*/__C.uiText)(bannerKey, bannerEn).replace('{n}', String(need));
+        document.getElementById('votebanner-text').textContent = __G.pure.uiText(bannerKey, bannerEn).replace('{n}', String(need));
       }
       (0, /*()*/__C.refreshAllTiles)();
       paintStageVoteTargets();
@@ -11517,11 +11517,11 @@
       // copy: a room you run is a meeting idea, so an app does not offer it.
       const isApp = __C.ROOM.kind === 'app' || document.body.classList.contains('app-room');
       document.querySelector('#inv-modal h3').textContent =
-        isApp ? (0, /*()*/__C.uiText)('invTitleApp', 'Share this app') : __C.model.room.BROADCAST() ? 'Share this broadcast' : (0, /*()*/__C.uiText)('invTitle', 'Share this meeting');
+        isApp ? __G.pure.uiText('invTitleApp', 'Share this app') : __C.model.room.BROADCAST() ? 'Share this broadcast' : __G.pure.uiText('invTitle', 'Share this meeting');
       // Close is the dialog's action: it stays on screen below the body, outside its scroll.
-      document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invClose', 'Close')) + '</button>';
+      document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invClose', 'Close')) + '</button>';
       if (isApp) {
-        body.innerHTML = '<p>' + (0, /*()*/__C.uiText)('invApp', 'Send this link. They join you live inside this app.') + '</p>' + (0, /*()*/__C.linkRowHtml)();
+        body.innerHTML = '<p>' + __G.pure.uiText('invApp', 'Send this link. They join you live inside this app.') + '</p>' + (0, /*()*/__C.linkRowHtml)();
       } else if ((0, /*()*/__C.hasAdminRoom)() || __C.model.room.BROADCAST()) {
         // The link never carries the host password. Say that only to a reader
         // who holds the key. An open room has no verifier and no host password,
@@ -11543,37 +11543,37 @@
         }
         const line = !roomAv
           ? (__C.model.room.BROADCAST()
-            ? (0, /*()*/__C.uiText)('invBcWatch', 'Send this link. People who open it are watching.')
-            : (0, /*()*/__C.uiText)('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.'))
+            ? __G.pure.uiText('invBcWatch', 'Send this link. People who open it are watching.')
+            : __G.pure.uiText('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.'))
           : __C.model.room.BROADCAST()
             ? (holdsKey
-              ? (0, /*()*/__C.uiText)('invBcHost', 'Send this link. People who open it are watching. The host password stays with you.')
+              ? __G.pure.uiText('invBcHost', 'Send this link. People who open it are watching. The host password stays with you.')
               : doorHolds
-                ? (0, /*()*/__C.uiText)('invBcWait', 'Send this link. People who open it are watching. The host admits them.')
-                : (0, /*()*/__C.uiText)('invBcWatch', 'Send this link. People who open it are watching.'))
+                ? __G.pure.uiText('invBcWait', 'Send this link. People who open it are watching. The host admits them.')
+                : __G.pure.uiText('invBcWatch', 'Send this link. People who open it are watching.'))
             : (holdsKey
-              ? (0, /*()*/__C.uiText)('invAdmHost', 'Send this link. People who open it can join this private meeting. The host password stays with you.')
+              ? __G.pure.uiText('invAdmHost', 'Send this link. People who open it can join this private meeting. The host password stays with you.')
               : doorHolds
-                ? (0, /*()*/__C.uiText)('invAdmWait', 'Send this link. People who open it can ask to join this private meeting. The host admits them.')
-                : (0, /*()*/__C.uiText)('invAdmJoin', 'Send this link. People who open it can join this private meeting.'));
+                ? __G.pure.uiText('invAdmWait', 'Send this link. People who open it can ask to join this private meeting. The host admits them.')
+                : __G.pure.uiText('invAdmJoin', 'Send this link. People who open it can join this private meeting.'));
         body.innerHTML = '<p>' + line + '</p>' + (0, /*()*/__C.linkRowHtml)();
       } else {
         body.innerHTML =
-          '<p>' + (0, /*()*/__C.uiText)('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.') + '</p>' +
+          '<p>' + __G.pure.uiText('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.') + '</p>' +
           (0, /*()*/__C.linkRowHtml)() +
-          '<button id="inv-mkadm" type="button" class="inv-more">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invMk', 'Host a private meeting')) + '</button>' +
+          '<button id="inv-mkadm" type="button" class="inv-more">' + __G.pure.esc(__G.pure.uiText('invMk', 'Host a private meeting')) + '</button>' +
           '<div id="inv-adm-open" style="display:none">' +
             '<p>This makes a new room that you run. Name it, then set a host password only you know.</p>' +
             (others
-              ? '<p>' + (0, /*()*/__C.uiText)('invWarnHere', 'The {n} people here stay in this room. Leave the box ticked to drop the new link in chat so they can follow.').replace('{n}', others) + '</p>'
-              : '<p>' + (0, /*()*/__C.uiText)('invWarnSolo', 'You will switch to it now.') + '</p>') +
-            '<input id="inv-adm-room" maxlength="64" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + (0, /*()*/__C.esc)(__C.model.room.room()) + '">' +
+              ? '<p>' + __G.pure.uiText('invWarnHere', 'The {n} people here stay in this room. Leave the box ticked to drop the new link in chat so they can follow.').replace('{n}', others) + '</p>'
+              : '<p>' + __G.pure.uiText('invWarnSolo', 'You will switch to it now.') + '</p>') +
+            '<input id="inv-adm-room" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + __G.pure.esc(__C.model.room.room()) + '">' +
             '<label class="lob-pwlab"><b>Host password</b><small>Only you. People who join do not need it.</small></label>' +
-            '<input id="inv-adm-pass" type="password" maxlength="64" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invAdminPh', 'Host password')) + '" autocomplete="new-password">' +
+            '<input id="inv-adm-pass" type="password" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invAdminPh', 'Host password')) + '" autocomplete="new-password">' +
             '<label class="lob-pwlab"><b>Room password</b><small>Optional.</small></label>' +
-            '<input id="inv-adm-guest" type="password" maxlength="64" placeholder="' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invGuestPh', 'Room password (optional)')) + '" autocomplete="new-password">' +
+            '<input id="inv-adm-guest" type="password" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invGuestPh', 'Room password (optional)')) + '" autocomplete="new-password">' +
             (others ? '<label class="inv-check"><input type="checkbox" id="inv-adm-post" checked><span>Drop the new link in chat so they can follow.</span></label>' : '') +
-            '<div class="appear-actions"><button id="inv-adm-back" type="button" class="appear-secondary">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invBack', 'Back')) + '</button><button id="inv-adm-go" type="button" class="appear-primary">' + (0, /*()*/__C.esc)((0, /*()*/__C.uiText)('invGo', 'Create and switch')) + '</button></div>' +
+            '<div class="appear-actions"><button id="inv-adm-back" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invBack', 'Back')) + '</button><button id="inv-adm-go" type="button" class="appear-primary">' + __G.pure.esc(__G.pure.uiText('invGo', 'Create and switch')) + '</button></div>' +
           '</div>';
       }
       const copyBtn = document.getElementById('inv-copy');
@@ -11716,7 +11716,7 @@
           } catch (e) { return false; }
         }
         let last = null;
-        const say = (k, en) => { try { return (0, /*()*/__C.uiText)(k, en); } catch (e) { return en; } };
+        const say = (k, en) => { try { return __G.pure.uiText(k, en); } catch (e) { return en; } };
         const clock = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
         function lines(socketed) {
           const S = GifOS.sub;
@@ -11829,7 +11829,7 @@
     function paintBcWhen() {
       const lbl = document.getElementById('bcwhen-lbl');
       const at = (0, /*()*/__C.bcStartAt)();
-      if (lbl) lbl.textContent = at ? 'Starts ' + (0, /*()*/__C.bcWhenWords)(at, Date.now()) : 'Start time';
+      if (lbl) lbl.textContent = at ? 'Starts ' + __G.pure.bcWhenWords(at, Date.now()) : 'Start time';
       if (bcWhenIn && at && document.activeElement !== bcWhenIn) {
         const d = new Date(at), z = (n) => String(n).padStart(2, '0');
         bcWhenIn.value = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
@@ -12015,10 +12015,10 @@
       if (barEl && toggle && !barEl.classList.contains('collapsed')) {
         barEl.classList.add('collapsed');
         toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-label', (0, /*()*/__C.uiText)('more', 'More'));
-        toggle.title = (0, /*()*/__C.uiText)('more', 'More');
+        toggle.setAttribute('aria-label', __G.pure.uiText('more', 'More'));
+        toggle.title = __G.pure.uiText('more', 'More');
         const word = toggle.querySelector('.dockword');
-        if (word) word.textContent = (0, /*()*/__C.uiText)('more', 'More');
+        if (word) word.textContent = __G.pure.uiText('more', 'More');
       }
     }
     // The runtime calls window.__gifosPermissions on every app mount (host or
@@ -12157,8 +12157,8 @@
     function paintTalkBtn() {
       const b = document.getElementById('appaudio');
       const on = roomAudioOn();
-      b.textContent = on ? (0, /*()*/__C.uiText)('barTalkOn', 'Talk: on') : (0, /*()*/__C.uiText)('barTalkOff', 'Talk: off');
-      b.title = (0, /*()*/__C.uiText)('barTalkTip', 'Talk with the people in this app — when on, everyone here gets their own mic control (host only)');
+      b.textContent = on ? __G.pure.uiText('barTalkOn', 'Talk: on') : __G.pure.uiText('barTalkOff', 'Talk: off');
+      b.title = __G.pure.uiText('barTalkTip', 'Talk with the people in this app — when on, everyone here gets their own mic control (host only)');
       b.classList.toggle('on', on);
     }
     function applyRoomAudio() {
@@ -12166,14 +12166,14 @@
       const was = document.body.classList.contains('audio-on');
       document.body.classList.toggle('audio-on', on);
       if (!on) __C.act.roomTalkOff();   // the host turned the room quiet: the core takes my mic with it
-      if (was !== on) { refreshAudioBtn(); if (!on) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('barTalkHostOff', 'The app host turned Talk off.')); }
+      if (was !== on) { refreshAudioBtn(); if (!on) (0, /*()*/__C.setStatus)(__G.pure.uiText('barTalkHostOff', 'The app host turned Talk off.')); }
     }
     document.getElementById('appaudio').onclick = () => {
       if (__C.appMode !== 'host' || !__C.model.me.myStatus().app) return;
       __C.model.me.myStatus().app.audio = !__C.model.me.myStatus().app.audio;
       (0, /*()*/__C.broadcastStatus)();
       applyRoomAudio(); refreshAudioBtn();
-      (0, /*()*/__C.setStatus)(__C.model.me.myStatus().app.audio ? (0, /*()*/__C.uiText)('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : (0, /*()*/__C.uiText)('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
+      (0, /*()*/__C.setStatus)(__C.model.me.myStatus().app.audio ? __G.pure.uiText('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : __G.pure.uiText('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
     };
     function refreshStealBtn() {
       document.getElementById('appsteal').style.display = (__C.ROOM.kind === 'app' && __C.appMode === 'client') ? '' : 'none';
@@ -12210,7 +12210,7 @@
           // (the Stage view places the app itself, as one of its tabs: it never hands the app the glass)
           fill: 'app-full', fillIf: () => document.body.classList.contains('has-app') && window.__meetView !== 'stage', words: true,
           on: () => FS.active() === document.documentElement && !fsQuiet(),   // the quiet full screen still offers Full screen (the filmstrip)
-          enterLabel: (0, /*()*/__C.uiText)('fullScreen', 'Full screen'), exitLabel: (0, /*()*/__C.uiText)('leaveFullScreen', 'Leave full screen') });
+          enterLabel: __G.pure.uiText('fullScreen', 'Full screen'), exitLabel: __G.pure.uiText('leaveFullScreen', 'Leave full screen') });
         // An app bar is nine buttons: the glyph comes back while an app is up.
         if (repaint && window.MutationObserver && document.body) {
           try { new MutationObserver(() => { try { repaint(); } catch (err) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
@@ -12239,14 +12239,14 @@
       const orig = Array.from(abar.children);
       const more = document.createElement('button');
       more.type = 'button'; more.id = 'appmore'; more.textContent = '⋯';
-      more.title = (0, /*()*/__C.uiText)('more', 'More'); more.setAttribute('aria-label', more.title);
+      more.title = __G.pure.uiText('more', 'More'); more.setAttribute('aria-label', more.title);
       more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
       const menu = document.createElement('div');
       menu.id = 'appmenu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
       // A phone's app covers the meeting's top row, view button and all: the folded bar carries its own view button.
       const view = document.createElement('button');
       view.type = 'button'; view.id = 'appview'; view.className = 'appview';
-      view.title = (0, /*()*/__C.uiText)('viewPickTip', 'Change the view (Alt+F)'); view.setAttribute('aria-label', (0, /*()*/__C.uiText)('viewPick', 'View'));
+      view.title = __G.pure.uiText('viewPickTip', 'Change the view (Alt+F)'); view.setAttribute('aria-label', __G.pure.uiText('viewPick', 'View'));
       view.setAttribute('aria-haspopup', 'dialog'); view.setAttribute('aria-controls', 'viewpick');
       view.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>';
       view.addEventListener('click', (e) => { e.stopPropagation(); const fb = document.getElementById('fitbtn'); if (fb) fb.click(); });
@@ -12296,7 +12296,7 @@
         a.href = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         a.download = (document.getElementById('appname').textContent || 'app') + '-snapshot.gif';
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }).catch((e) => (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('barSaveFail', 'Could not save: {err}').split('{err}').join(e && e.message || e)));
+      }).catch((e) => (0, /*()*/__C.setStatus)(__G.pure.uiText('barSaveFail', 'Could not save: {err}').split('{err}').join(e && e.message || e)));
       if (__C.model.apps.soloCtl() && __C.ROOM.solo) __C.model.apps.soloCtl().save();
       else if (__C.appHostCtl) __C.appHostCtl.save();
       else if (__C.appClientCtl && __C.appClientCtl.snapshot) {
@@ -12329,20 +12329,20 @@
       // their eyes already are — morph it, hold it, restore it.
       const go = (data, btn) => {
         [d1, d2, d3].forEach((x) => { x.disabled = true; });
-        btn.textContent = (0, /*()*/__C.uiText)('stealBusy', 'Stealing…');
+        btn.textContent = __G.pure.uiText('stealBusy', 'Stealing…');
         __C.appClientCtl.stealToDesktop({ data })
           .then(() => {
             fold();
-            b.textContent = (0, /*()*/__C.uiText)('stealDone', '🥷 Stolen ✓');
+            b.textContent = __G.pure.uiText('stealDone', '🥷 Stolen ✓');
             b.disabled = true;
             (0, /*()*/__C.setStatus)(data === 'none'
-              ? (0, /*()*/__C.uiText)('stealNone', '🥷 Yours now — a clean copy in your desktop’s Stolen Apps, none of the room’s data.')
+              ? __G.pure.uiText('stealNone', '🥷 Yours now — a clean copy in your desktop’s Stolen Apps, none of the room’s data.')
               : data === 'connect'
-                ? (0, /*()*/__C.uiText)('stealConnect', '🥷 Yours now — the room as it stood when you joined, in your Stolen Apps.')
-                : (0, /*()*/__C.uiText)('stealAll', '🥷 Yours now — saved to your desktop’s Stolen Apps, data and all.'));
+                ? __G.pure.uiText('stealConnect', '🥷 Yours now — the room as it stood when you joined, in your Stolen Apps.')
+                : __G.pure.uiText('stealAll', '🥷 Yours now — saved to your desktop’s Stolen Apps, data and all.'));
             setTimeout(() => { b.textContent = label; b.disabled = false; }, GifOS.timings.APP_STEAL_DONE_MS);
           })
-          .catch((e) => { fold(); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stealFail', 'Could not steal: {err}').split('{err}').join(e && e.message || e)); });
+          .catch((e) => { fold(); (0, /*()*/__C.setStatus)(__G.pure.uiText('stealFail', 'Could not steal: {err}').split('{err}').join(e && e.message || e)); });
       };
       const mk = (txt, title, data) => {
         const x = document.createElement('button');
@@ -12354,9 +12354,9 @@
       b.style.display = 'none';
       // Insertion order: reversed, since each lands at b.nextSibling —
       // reads left-to-right as: + data · as I joined · app only.
-      const d3 = mk((0, /*()*/__C.uiText)('stealApp', 'without data'), (0, /*()*/__C.uiText)('stealAppTip', 'A clean copy — the app alone, none of the room’s data'), 'none');
-      const d2 = mk((0, /*()*/__C.uiText)('stealJoined', 'as I joined'), (0, /*()*/__C.uiText)('stealJoinedTip', 'The app and the room as it stood when you came in'), 'connect');
-      const d1 = mk((0, /*()*/__C.uiText)('stealData', 'with data'), (0, /*()*/__C.uiText)('stealDataTip', 'The app and everything in it right now'), 'current');
+      const d3 = mk(__G.pure.uiText('stealApp', 'without data'), __G.pure.uiText('stealAppTip', 'A clean copy — the app alone, none of the room’s data'), 'none');
+      const d2 = mk(__G.pure.uiText('stealJoined', 'as I joined'), __G.pure.uiText('stealJoinedTip', 'The app and the room as it stood when you came in'), 'connect');
+      const d1 = mk(__G.pure.uiText('stealData', 'with data'), __G.pure.uiText('stealDataTip', 'The app and everything in it right now'), 'current');
     };
     yield 3318;
     function clearAppView(why) {
@@ -12382,13 +12382,13 @@
       const isMine = !!(__C.model.me.myStatus().app && __C.appKey === __C.model.me.myStatus().app.s);
       const btn = document.getElementById('appbtn');
       if (want && want.s === __C.appHiddenSid && !isMine) {
-        btn.textContent = (0, /*()*/__C.uiText)('showApp', 'Show app');
-        btn.title = (0, /*()*/__C.uiText)('appHidden', 'An app is shared here ({name}) — you hid it. Tap to bring it back.').replace('{name}', want.name || 'App');
+        btn.textContent = __G.pure.uiText('showApp', 'Show app');
+        btn.title = __G.pure.uiText('appHidden', 'An app is shared here ({name}) — you hid it. Tap to bring it back.').replace('{name}', want.name || 'App');
       } else {
-        btn.textContent = (0, /*()*/__C.uiText)('runApp', 'Run app');
+        btn.textContent = __G.pure.uiText('runApp', 'Run app');
         btn.title = (0, /*()*/__C.canIRunApp)()
-          ? (0, /*()*/__C.uiText)('appTip', 'Run an app inside this meeting. Most stay in sync. One that turns multiplayer off stays on the host\'s screen.')
-          : (0, /*()*/__C.uiText)('appDeniedTip', 'Only this room\u2019s hosts — or people they allow — can run an app here').replace(/^🛡\s*/, '');
+          ? __G.pure.uiText('appTip', 'Run an app inside this meeting. Most stay in sync. One that turns multiplayer off stays on the host\'s screen.')
+          : __G.pure.uiText('appDeniedTip', 'Only this room\u2019s hosts — or people they allow — can run an app here').replace(/^🛡\s*/, '');
       }
       const hideB = document.getElementById('apphide');
       hideB.style.display = (__C.appKey && __C.appMode !== 'watch' && !isMine) ? '' : 'none';
@@ -12400,51 +12400,51 @@
       if (repB && !repB.onclick) repB.onclick = () => { const m = __C.act.appReport(); if (m) location.href = m; };
       if (blkB && !blkB.onclick) blkB.onclick = () => {
         const r = __C.act.appBlock();
-        if (r) (0, /*()*/__C.setStatus)(r.blocked ? (0, /*()*/__C.uiText)('appBlockedStatus', '🧩 App blocked on this device. It won’t show or run here again.')
-          : (0, /*()*/__C.uiText)('appBlockedSession', '🧩 App hidden for this meeting. This app’s sharer runs an older GifOS, so it can’t be blocked for good.'));
+        if (r) (0, /*()*/__C.setStatus)(r.blocked ? __G.pure.uiText('appBlockedStatus', '🧩 App blocked on this device. It won’t show or run here again.')
+          : __G.pure.uiText('appBlockedSession', '🧩 App hidden for this meeting. This app’s sharer runs an older GifOS, so it can’t be blocked for good.'));
       };
       const stopB = document.getElementById('appstop');
       stopB.style.display = (isMine || !(0, /*()*/__C.hasAdminRoom)() || __C.amAdmin) ? '' : 'none';
-      stopB.textContent = isMine ? (0, /*()*/__C.uiText)('stopApp', 'Stop app') : (0, /*()*/__C.uiText)('stopAppAll', 'Stop for everyone');
-      stopB.title = isMine ? (0, /*()*/__C.uiText)('stopAppTip', 'Stop sharing this app with the meeting')
-        : ((0, /*()*/__C.hasAdminRoom)() ? (0, /*()*/__C.uiText)('stopAppTipAdmin', 'Host: stop this app for the whole room')
-          : (0, /*()*/__C.uiText)('stopAppTipRoom', 'Stop this app for the whole room — everyone sees it was you, and the sharer can re-share'));
+      stopB.textContent = isMine ? __G.pure.uiText('stopApp', 'Stop app') : __G.pure.uiText('stopAppAll', 'Stop for everyone');
+      stopB.title = isMine ? __G.pure.uiText('stopAppTip', 'Stop sharing this app with the meeting')
+        : ((0, /*()*/__C.hasAdminRoom)() ? __G.pure.uiText('stopAppTipAdmin', 'Host: stop this app for the whole room')
+          : __G.pure.uiText('stopAppTipRoom', 'Stop this app for the whole room — everyone sees it was you, and the sharer can re-share'));
       // ONE RUNTIME: in an app-PINNED room the app cannot be unmounted, hidden
       // or swapped — the room's whole identity is this app (docs/one-runtime.md).
       if (__C.ROOM.appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
       const leadB = document.getElementById('applead');
       leadB.style.display = (isMine && __C.appLeadable) ? '' : 'none';
-      leadB.textContent = __C.appLeadOn ? (0, /*()*/__C.uiText)('barLeading', '👑 Leading') : (0, /*()*/__C.uiText)('barCommunal', 'Communal');
+      leadB.textContent = __C.appLeadOn ? __G.pure.uiText('barLeading', '👑 Leading') : __G.pure.uiText('barCommunal', 'Communal');
       leadB.title = __C.appLeadOn
-        ? (0, /*()*/__C.uiText)('barLeadingTip', 'You lead this app — only your page-turns move the room. Tap for communal control.')
-        : (0, /*()*/__C.uiText)('barCommunalTip', 'Communal — anyone here can drive the shared app\u2019s controls. Tap to lead.');
+        ? __G.pure.uiText('barLeadingTip', 'You lead this app — only your page-turns move the room. Tap for communal control.')
+        : __G.pure.uiText('barCommunalTip', 'Communal — anyone here can drive the shared app\u2019s controls. Tap to lead.');
     }
     document.getElementById('appbtn').onclick = () => {
       const want = (0, /*()*/__C.findSharedApp)();
       if (want && want.s === __C.appHiddenSid && (!__C.model.me.myStatus().app || __C.model.me.myStatus().app.s !== want.s)) {
-        if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appBlockedRun', '🧩 You blocked this app on this device.')); return; // Show app (un-hide); a blocked app stays off
+        if (__C.act.appShow() === false) (0, /*()*/__C.setStatus)(__G.pure.uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; // Show app (un-hide); a blocked app stays off
       }
       if (__C.model.me.myStatus().app) { (0, /*()*/__C.stopApp)(); return; } // toggle my own share off
-      if (!(0, /*()*/__C.canIRunApp)()) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
+      if (!(0, /*()*/__C.canIRunApp)()) { (0, /*()*/__C.setStatus)(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
       openAppPicker();
     };
     document.getElementById('appstop').onclick = () => {
       if (__C.model.me.myStatus().app && __C.appKey === __C.model.me.myStatus().app.s) { (0, /*()*/__C.stopApp)(); return; }
       const want = (0, /*()*/__C.findSharedApp)();
       if (!want) return;
-      if ((0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin) { (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
+      if ((0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
       (0, /*()*/__C.stopRoomApp)(want);
     };
     document.getElementById('apphide').onclick = () => {
       if (!__C.act.appHide()) return;
-      (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('barHideStatus', '🧩 App hidden on your screen only — the meeting still shares it. \u201CShow app\u201D brings it back.'));
+      (0, /*()*/__C.setStatus)(__G.pure.uiText('barHideStatus', '🧩 App hidden on your screen only — the meeting still shares it. \u201CShow app\u201D brings it back.'));
       (0, /*()*/__C.reconcileApp)();
     };
     document.getElementById('applead').onclick = () => {
       if (__C.act.appLead() === null) return;
       updateAppButtons((0, /*()*/__C.findSharedApp)());
-      (0, /*()*/__C.setStatus)(__C.appLeadOn ? (0, /*()*/__C.uiText)('barLeadingStatus', '🧩 You lead the app — only your changes to its shared controls stick.')
-        : (0, /*()*/__C.uiText)('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
+      (0, /*()*/__C.setStatus)(__C.appLeadOn ? __G.pure.uiText('barLeadingStatus', '🧩 You lead the app — only your changes to its shared controls stick.')
+        : __G.pure.uiText('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
     };
     document.getElementById('app-cancel').onclick = () => { document.getElementById('app-modal').style.display = 'none'; };
     yield 3340;
@@ -12454,11 +12454,11 @@
       const el = document.createElement('div');
       el.id = 'appstage-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
       el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
-      const name = ((typeof __C.findSharedApp === 'function' && (0, /*()*/__C.findSharedApp)()) || {}).name || (0, /*()*/__C.uiText)('appStageThisApp', 'This app');
+      const name = ((typeof __C.findSharedApp === 'function' && (0, /*()*/__C.findSharedApp)()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
       const t = document.createElement('span'); t.style.cssText = 'flex:1 1 220px';
-      t.textContent = (0, /*()*/__C.uiText)('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
+      t.textContent = __G.pure.uiText('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
       const btn = (label, primary) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:8px 16px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;' + (primary ? 'background:var(--c-white);color:var(--c-ink)' : 'background:transparent;color:var(--c-paper)'); return b; };
-      const ok = btn((0, /*()*/__C.uiText)('appStageOk', 'OK'), true), no = btn((0, /*()*/__C.uiText)('appStageNo', 'Not me'), false);
+      const ok = btn(__G.pure.uiText('appStageOk', 'OK'), true), no = btn(__G.pure.uiText('appStageNo', 'Not me'), false);
       ok.id = 'appstage-ok'; no.id = 'appstage-no';
       ok.onclick = () => { appStageAskClose(); __C.act.appConsent(true); };
       no.onclick = () => { appStageAskClose(); __C.act.appConsent(false); };
@@ -12466,7 +12466,7 @@
       document.body.appendChild(el);
     }
     yield 3347;
-    window.appStagePlanForTest = __C.appStagePlan;
+    window.appStagePlanForTest = __G.pure.appStagePlan;
     yield 3349;
     // ---- run a GIF app that isn't on this computer (file or link) ----
     function showAddErr(msg) { const el = document.getElementById('app-add-err'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
@@ -12486,9 +12486,9 @@
     yield 3360;
     async function runChoice(c, say) {
       if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; (0, /*()*/__C.runApp)(c.fileId, c.name); return true; }
-      say((0, /*()*/__C.uiText)('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
+      say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
       let r; try { r = await (0, /*()*/__C.installRunApp)(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
-      if (!r || r.error) { say((0, /*()*/__C.uiText)('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
+      if (!r || r.error) { say(__G.pure.uiText('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
       document.getElementById('app-modal').style.display = 'none';
       (0, /*()*/__C.runApp)(r.fileId, r.name);
       return true;
@@ -12496,11 +12496,11 @@
     document.getElementById('app-file').onclick = () => document.getElementById('app-file-input').click();
     document.getElementById('app-file-input').onchange = async (e) => {
       const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-      try { await importAndRunGif(new Uint8Array(await f.arrayBuffer()), f.name); } catch (err) { showAddErr((0, /*()*/__C.uiText)('appReadFail', 'Could not read that file.')); }
+      try { await importAndRunGif(new Uint8Array(await f.arrayBuffer()), f.name); } catch (err) { showAddErr(__G.pure.uiText('appReadFail', 'Could not read that file.')); }
     };
     document.getElementById('app-url-go').onclick = async () => {
       const raw = (document.getElementById('app-url').value || '').trim();
-      if (!raw) { showAddErr((0, /*()*/__C.uiText)('appNeedLink', 'Paste a GIF link first.')); return; }
+      if (!raw) { showAddErr(__G.pure.uiText('appNeedLink', 'Paste a GIF link first.')); return; }
       const go = document.getElementById('app-url-go'); go.disabled = true; const was = go.textContent; go.textContent = '…'; showAddErr('');
       try {
         const run = (0, /*()*/__C.runLinkTarget)(raw);
@@ -12523,7 +12523,7 @@
       const modal = document.getElementById('app-modal');
       const list = document.getElementById('app-list');
       showAddErr(''); const urlIn = document.getElementById('app-url'); if (urlIn) urlIn.value = '';
-      list.innerHTML = '<small style="color:#667">' + (0, /*()*/__C.uiText)('appLoading', 'Loading your apps…') + '</small>';
+      list.innerHTML = '<small style="color:#667">' + __G.pure.uiText('appLoading', 'Loading your apps…') + '</small>';
       modal.style.display = 'flex';
       let files = [];
       try { files = await GifOS.store.allFileMeta(); } catch (e) {} // names and flags — never the bytes of every app to fill a list
@@ -12537,11 +12537,11 @@
       list.textContent = '';
       const choices = (0, /*()*/__C.runChoices)(apps);
       const row = document.createElement('div'); row.className = 'app-pickrow';
-      const sel = document.createElement('select'); sel.id = 'app-pick'; sel.setAttribute('aria-label', (0, /*()*/__C.uiText)('appPickAria', 'App to run'));
+      const sel = document.createElement('select'); sel.id = 'app-pick'; sel.setAttribute('aria-label', __G.pure.uiText('appPickAria', 'App to run'));
       choices.forEach((c, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = c.name; o.dataset.name = c.name; if (c.install) o.dataset.install = '1'; sel.appendChild(o); });
-      const go = document.createElement('button'); go.type = 'button'; go.id = 'app-pick-go'; go.textContent = (0, /*()*/__C.uiText)('appSheetRun', 'Run');
+      const go = document.createElement('button'); go.type = 'button'; go.id = 'app-pick-go'; go.textContent = __G.pure.uiText('appSheetRun', 'Run');
       const note = document.createElement('small'); note.id = 'app-pick-note'; note.className = 'app-pick-note';
-      const noteFor = () => { const c = choices[+sel.value]; note.textContent = c && c.install ? (0, /*()*/__C.uiText)('appPickMissing', 'Not on this device yet. Run puts it here first, then starts it.') : ''; note.classList.remove('bad'); };
+      const noteFor = () => { const c = choices[+sel.value]; note.textContent = c && c.install ? __G.pure.uiText('appPickMissing', 'Not on this device yet. Run puts it here first, then starts it.') : ''; note.classList.remove('bad'); };
       sel.addEventListener('change', noteFor);
       go.addEventListener('click', async () => {
         const c = choices[+sel.value]; if (!c) return;
@@ -12564,14 +12564,14 @@
         quick.appendChild(b);
       });
       const allLb = document.createElement('small'); allLb.className = 'app-pick-all';
-      allLb.textContent = (0, /*()*/__C.uiText)('appPickAll', 'Or pick from all your apps:');
+      allLb.textContent = __G.pure.uiText('appPickAll', 'Or pick from all your apps:');
       // A device with no apps beyond the meeting apps has nothing more to pick: the dropdown stays in the page, hidden.
       if (choices.length <= nDef) { allLb.style.display = 'none'; row.style.display = 'none'; }
       list.appendChild(quick); list.appendChild(allLb); list.appendChild(row); list.appendChild(note);
       // The not-on-this-device note speaks of the dropdown's pick, so it waits for one (the quick buttons say "Getting…").
       // More apps: the App Store, in a new tab (the meeting stays open; Run app lists what it adds).
       const more = document.createElement('a'); more.className = 'app-empty-link app-empty-store'; more.href = '/store'; more.target = '_blank'; more.rel = 'noopener';
-      more.textContent = (0, /*()*/__C.uiText)('appEmptyStore', 'Find more apps in the App Store'); list.appendChild(more);
+      more.textContent = __G.pure.uiText('appEmptyStore', 'Find more apps in the App Store'); list.appendChild(more);
     }
     yield 3377;
 
@@ -12595,7 +12595,7 @@
           n++;
           const li = document.createElement('li');
           li.textContent = (__C.model.roster.rosterNames()[pid] || (__C.model.roster.peers().get(pid) || {}).name || '…') + ' ';
-          const b = document.createElement('button'); b.type = 'button'; b.textContent = (0, /*()*/__C.uiText)('admAiAllow', 'Allow notes');
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = __G.pure.uiText('admAiAllow', 'Allow notes');
           b.onclick = () => { (0, /*()*/__C.setMod)(pid, 'ain', true); paintAiNotesAdmin(); };
           li.appendChild(b); ul.appendChild(li);
         }
@@ -12607,7 +12607,7 @@
     // The bot's own view (#botview): its state, the transcript and the chat.
     function paintBotView(st) {
       const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ name: l.by || '', text: l.text || '' }));
-      GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __C.uiText);
+      GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
     yield 3411;
     // The agent contract over the page's postMessage (a host page or extension talks to it); a host with no page has none.
@@ -12623,7 +12623,7 @@
       if (on && !__C.model.consts.AGENT_FORCED()) {
         let seen = false;
         try { seen = sessionStorage.getItem('gifos_bot_seen') === '1'; sessionStorage.setItem('gifos_bot_seen', '1'); } catch (e) {}
-        if (!seen) (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('botFirstNote', 'This view is for AI assistants. Tap Back to normal view to return.'));
+        if (!seen) (0, /*()*/__C.setStatus)(__G.pure.uiText('botFirstNote', 'This view is for AI assistants. Tap Back to normal view to return.'));
       }
       try { if (pipAimed) { pipAimed.autoPictureInPicture = false; pipAimed = null; } } catch (e) {}
       try { (0, /*()*/__C.sendVisPark)(); } catch (e) {}
@@ -12642,7 +12642,7 @@
         // bytes (base64); with none, the words go to chat and the status says so, never silently.
         const tts = window.gifosAgentVoice;
         if (typeof tts === 'function' && __C.model.apps.agentCore()) Promise.resolve(tts(text)).then((wav) => __C.model.apps.agentCore().api.say(text, { wav: wav }));
-        else { (0, /*()*/__C.agentChat)(text); (0, /*()*/__C.setStatus)((0, /*()*/__C.uiText)('botNoVoice', 'No voice on this page, so it went to chat.')); }
+        else { (0, /*()*/__C.agentChat)(text); (0, /*()*/__C.setStatus)(__G.pure.uiText('botNoVoice', 'No voice on this page, so it went to chat.')); }
       });
       if (chatF) chatF.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -13011,13 +13011,13 @@
         let p = __C.model.roster.peers().get(id);
         if (!p) {
           const tile = makeTile(id, name, false);
-          p = { id, pc: null, neg: (0, /*()*/__C.newNeg)(), tile: tile.tile, video: tile.video, label: tile.label, avatar: tile.avatar, chips: tile.chips, cap: tile.cap, modbar: tile.modbar, voteBtn: tile.voteBtn,
+          p = { id, pc: null, neg: __G.pure.newNeg(), tile: tile.tile, video: tile.video, label: tile.label, avatar: tile.avatar, chips: tile.chips, cap: tile.cap, modbar: tile.modbar, voteBtn: tile.voteBtn,
             name, headless: false, connected: true, pendingIce: [], absentSince: 0, lastKick: 0, lastHeard: Date.now(), bornAt: Date.now(), incoming: [], neverUp: false, stream: null };
           v.fixtureForTest({ seat: { id, p } });
         }
         p.name = name;
         if (p.label) p.label.textContent = name;
-        if (p.avatar) p.avatar.textContent = (0, /*()*/__C.nameInitial)(name);
+        if (p.avatar) p.avatar.textContent = __G.pure.nameInitial(name);
         v.fixtureForTest({ seat: { id, name, st: { muted: true, camOff: opts.camOff !== false, blur: opts.blur == null ? 0 : (opts.blur | 0), at: Date.now(), rx: Date.now(), scr: 0 } } });
         if (opts.useWire) {
           const canvas = document.createElement('canvas');
@@ -13108,12 +13108,12 @@
         const R = L.R;
         const f = { role: 'float', id: 'lens', auto: true, run: pipLensDoc(L) };
         if (!R) f.none = true;
-        else if (R.card) f.card = { initial: (0, /*()*/__C.nameInitial)(R.card) || '?', name: R.card };
+        else if (R.card) f.card = { initial: __G.pure.nameInitial(R.card) || '?', name: R.card };
         else if (R.app) {
           // The shared app is no video: its frame is asked for one picture of the app's own drawing at PIP_APP_FPS
           // (runtime 'pipframe'); an app that draws no canvas (eight asks unanswered) floats its name card.
           const b = pipAppBmp.bmp, stale = 8 * Math.round(1000 / GifOS.timings.PIP_APP_FPS);
-          if (!b || Date.now() - pipAppBmp.at > stale) f.card = { initial: (0, /*()*/__C.nameInitial)(R.label) || '?', name: R.label, sub: (0, /*()*/__C.uiText)('pipApp', 'App share') };
+          if (!b || Date.now() - pipAppBmp.at > stale) f.card = { initial: __G.pure.nameInitial(R.label) || '?', name: R.label, sub: __G.pure.uiText('pipApp', 'App share') };
           else f.app = b;
         } else {
           f.key = R.key; f.face = pipFace(R);
@@ -13170,8 +13170,8 @@
     function paintPipOrder() {
       const ol = document.getElementById('piporder');
       if (!ol) return;
-      const words = { app: (0, /*()*/__C.uiText)('pipApp', 'App share'), screen: (0, /*()*/__C.uiText)('pipScreen', 'Screen share'), stage: (0, /*()*/__C.uiText)('pipStage', 'Stage faces') };
-      const up = (0, /*()*/__C.uiText)('pipUp', 'Move up'), down = (0, /*()*/__C.uiText)('pipDown', 'Move down');
+      const words = { app: __G.pure.uiText('pipApp', 'App share'), screen: __G.pure.uiText('pipScreen', 'Screen share'), stage: __G.pure.uiText('pipStage', 'Stage faces') };
+      const up = __G.pure.uiText('pipUp', 'Move up'), down = __G.pure.uiText('pipDown', 'Move down');
       const list = GifOS.meetViewMode.loadPip(localStorage);
       ol.textContent = '';
       list.forEach((it, i) => {
@@ -13190,18 +13190,18 @@
         ol.appendChild(li);
       });
       const last = document.createElement('li'); last.className = 'pip-last';
-      last.textContent = (0, /*()*/__C.uiText)('pipSpeaker', 'Then: follow the speaker (always)');
+      last.textContent = __G.pure.uiText('pipSpeaker', 'Then: follow the speaker (always)');
       ol.appendChild(last);
     }
     (() => {
       const after = document.getElementById('set-stage-video');
       if (!after || document.getElementById('set-pip')) return;
       const row = document.createElement('div'); row.className = 'set-sec set-row'; row.id = 'set-pip';
-      const h = document.createElement('b'); h.textContent = (0, /*()*/__C.uiText)('setPip', 'Floating window shows');
+      const h = document.createElement('b'); h.textContent = __G.pure.uiText('setPip', 'Floating window shows');
       const ctl = document.createElement('div'); ctl.className = 'set-ctl';
       const ol = document.createElement('ol'); ol.id = 'piporder'; ol.className = 'piporder';
       const help = document.createElement('p'); help.className = 'set-help';
-      help.textContent = (0, /*()*/__C.uiText)('setPipHelp', 'When you leave the meeting\u2019s tab, the floating window shows the first of these that is live. Follow the speaker is always last.');
+      help.textContent = __G.pure.uiText('setPipHelp', 'When you leave the meeting\u2019s tab, the floating window shows the first of these that is live. Follow the speaker is always last.');
       ctl.appendChild(ol); ctl.appendChild(help); row.appendChild(h); row.appendChild(ctl);
       after.insertAdjacentElement('afterend', row);
       ol.addEventListener('change', (e) => {
@@ -13255,12 +13255,12 @@
       try { t = (0, /*()*/__C.pipTarget)({ stadium: pipReady(sd) }); } catch (e) { t = null; }
       if (!t) return null;
       const nm = (pid) => String((0, /*()*/__C.displayName)(pid) || '');
-      if (t.kind === 'app') return { t, key: 'app', app: true, label: t.name || (0, /*()*/__C.uiText)('pipApp', 'App share') };
+      if (t.kind === 'app') return { t, key: 'app', app: true, label: t.name || __G.pure.uiText('pipApp', 'App share') };
       if (t.kind === 'screen') return { t, key: 'scr:' + t.pid + ':' + t.track.id, track: t.track, label: t.name };
       if (t.kind === 'stage') {
-        for (const v of stagefeedEl.querySelectorAll('.rowtile video')) if (pipReady(v) && !v.classList.contains('stageface')) return { t, key: 'stage', v, label: (0, /*()*/__C.uiText)('pipStage', 'Stage') };
+        for (const v of stagefeedEl.querySelectorAll('.rowtile video')) if (pipReady(v) && !v.classList.contains('stageface')) return { t, key: 'stage', v, label: __G.pure.uiText('pipStage', 'Stage') };
         const id = t.ids[0], p = __C.model.roster.peers().get(id);
-        if (p && pipReady(p.video) && !(0, /*()*/__C.seatDark)(__C.model.roster.statusOf().get(id))) return { t, key: 'peer:' + id, v: p.video, label: nm(id) };
+        if (p && pipReady(p.video) && !__G.pure.seatDark(__C.model.roster.statusOf().get(id))) return { t, key: 'peer:' + id, v: p.video, label: nm(id) };
         return { t, key: 'card:' + id, card: nm(id), label: nm(id) };
       }
       if (t.kind === 'speaker') {
@@ -13269,16 +13269,16 @@
         if (!t.dark && p && pipReady(p.video)) return { t, key: 'peer:' + t.pid, v: p.video, label: nm(t.pid) };
         return { t, key: 'card:' + t.pid, card: nm(t.pid), label: nm(t.pid) };
       }
-      if (t.kind === 'stadium') return pipReady(sd) ? { t, key: 'stadium', v: sd, label: (0, /*()*/__C.uiText)('setStadium', 'The stadium') } : null;
+      if (t.kind === 'stadium') return pipReady(sd) ? { t, key: 'stadium', v: sd, label: __G.pure.uiText('setStadium', 'The stadium') } : null;
       const mt = __C.model.me.meTile();
-      if (t.kind === 'me' && mt && pipReady(mt.video)) return { t, key: 'me', v: mt.video, label: (0, /*()*/__C.uiText)('you', 'You') };
+      if (t.kind === 'me' && mt && pipReady(mt.video)) return { t, key: 'me', v: mt.video, label: __G.pure.uiText('you', 'You') };
       return null;
     }
     // The picture element of the target, where it has one (the parking of hidden mates and the test hooks read it).
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 804, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"capSourceOpen":1,"closeFsView":1,"ctAgendaOpen":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPresent":1,"dbgMeterShow":1,"enterPip":1,"inviteLinkForModal":1,"loadScriptOnce":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"phoneLayout":1,"pipSource":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"twButton":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 804, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"capSourceOpen":1,"closeFsView":1,"ctAgendaOpen":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPresent":1,"dbgMeterShow":1,"enterPip":1,"inviteLinkForModal":1,"loadScriptOnce":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"phoneLayout":1,"pipSource":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"twButton":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"dockLabelSet":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

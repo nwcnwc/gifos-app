@@ -210,7 +210,7 @@
   // Report is NOT on the main control row (Nathan 2026-11-26: a crowd would press it): it lives in the embed's info
   // panel and the meeting's More menu (clearReportButton), behind a confirm sheet that points to the police / NCMEC and
   // sends GifOS only the host's credential id. One report per device per room, kept here (local).
-  function say(C, k, en) { try { return C.uiText(k, en); } catch (e) { return en; } }
+  function say(C, k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } }
   function reportKey() { return 'gifos.clearrep:' + location.pathname + location.hash; }
   function reportedHere() { try { return localStorage.getItem(reportKey()) === '1'; } catch (e) { return !!reportedHere.mem; } }
   function markReported() { reportedHere.mem = true; try { localStorage.setItem(reportKey(), '1'); } catch (e) {} }
@@ -547,7 +547,7 @@
         else { var q = C.model.roster.peers().get(w.pid); if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; } }
       } catch (e) {}
       var name = nameOf(C, w.pid); try { if (!name && C.displayName) name = String(C.displayName(w.pid) || ''); } catch (e) {}
-      var ini = ''; try { ini = C.nameInitial ? String(C.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
+      var ini = ''; try { ini = GifOS.pure.nameInitial ? String(GifOS.pure.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
       el.dataset.pid = String(w.pid);
       el.style.left = Math.round(w.x) + 'px'; el.style.top = Math.round(w.y) + 'px';
       // The whole cell: no pack burns a name, so there is no band to leave showing; the names go above the card
@@ -913,7 +913,7 @@
   // -> { click, tap, isOpen, close }
   function micControls(C, btn, opts) {
     opts = opts || {};
-    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var T = function (k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } };
     var holdT = 0, held = false;
     function box() { return document.getElementById('micchooser'); }
     function isOpen() { var el = box(); return !!(el && !el.hidden); }
@@ -1049,7 +1049,7 @@
   var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
   function camControls(C, btn, opts) {
     opts = opts || {};
-    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var T = function (k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } };
     var then = null, anchorEl = null;
     function box() { return document.getElementById('camchooser'); }
     function isOpen() { var el = box(); return !!(el && !el.hidden); }
@@ -1123,7 +1123,7 @@
       anchorEl = anchor || btn;
       el.dataset.anchor = (anchorEl && anchorEl.id) || 'cam';
       el.setAttribute('aria-label', T('camChooseAria', 'Choose how you appear'));
-      var wish = C.blurLevel(C.model.me.myStatus().blur);
+      var wish = GifOS.pure.blurLevel(C.model.me.myStatus().blur);
       Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) { b.setAttribute('aria-checked', String(+b.dataset.camBlur === wish)); });
       fillCamDevices(rows());
       if (GifOS.meetBgfx) GifOS.meetBgfx.fillPicker(el, T);
