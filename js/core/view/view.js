@@ -251,7 +251,7 @@
       try { __C.model.stage.ids().forEach((id) => up.add(id)); } catch (e) {}
       try { __C.model.door.adminsNow().forEach((id) => up.add(id)); } catch (e) {}
       try {
-        if ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin')) up.add(__C.model.me.myId() || 'me');
+        if ((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin')) up.add(__C.model.me.myId() || 'me');
       } catch (e) {}
       return Math.max(0, (0, /*()*/__C.roomHeadCount)() - up.size);
     }
@@ -308,7 +308,7 @@
       let mine = false, onStage = false, host = false;
       try { mine = !!(typeof __C.model.me.myStatus() !== 'undefined' && __C.model.me.myStatus() && __C.model.me.myStatus().rec); } catch (e) {}
       try { onStage = typeof __C.model.me.myStatus() !== 'undefined' && !!__C.model.me.myStatus().stg; } catch (e) {}
-      try { host = (typeof __C.bcHostStored === 'function' && !!(0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin'); } catch (e) {}
+      try { host = (!!__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin'); } catch (e) {}
       const service = __C.model.room.BROADCAST();
       const hostOrdered = !!(order && (__C.model.door.amAdmin() || order.byId === __C.model.me.myId()));
       const ask = !mine && !hostOrdered && (!service || (onStage && !host));
@@ -409,7 +409,7 @@
     }
     yield 53;
     function paintWatchingSeat() {
-      document.body.classList.toggle('bc-watching', (0, /*()*/__C.bcWatchingViewer)());
+      document.body.classList.toggle('bc-watching', __C.model.bc.bcWatchingViewer());
     }
     // A phone dock holds Video, Mic, React, More and Leave (qa-meet-mobile):
     // the desktop's Invite, Chat and Share move into the More rows there, and
@@ -489,7 +489,7 @@
       let watching = false;
       if (__C.model.room.BROADCAST()) {
         let pub = (0, /*()*/__C.barKind)() === 'bc-host';
-        try { pub = (0, /*()*/__C.bcMayPublishAv)(); } catch (e) {}
+        try { pub = __C.model.bc.bcMayPublishAv(); } catch (e) {}
         watching = !pub;
       }
       const why = watching ? 'You are watching. The host can invite you on stage.' : '';
@@ -757,7 +757,7 @@
       const appStop = document.getElementById('appstop');
       if (appStop && appStop.title.indexOf('meeting') !== -1) appStop.title = 'Stop sharing this app with the broadcast';
       if (bar) bar.setAttribute('aria-label', 'Broadcast controls');
-      const host = (0, /*()*/__C.bcHostStored)() || document.body.classList.contains('amadmin');
+      const host = __C.model.bc.bcHostStored() || document.body.classList.contains('amadmin');
       // A viewer is known at boot; their Camera and Mic stay in their slots, grayed (paintBarIdle).
       if (!host) document.body.classList.add('notadmin');
       paintLeave(host ? 'end' : 'watch');
@@ -779,11 +779,11 @@
       paintWatchingSeat();
     }
     yield 80; // setCamLiveForTest: a camera the test says is sending
-    if (__C.model.room.BROADCAST()) document.body.classList.add((0, /*()*/__C.bcHostStored)() ? 'bc-host' : 'bc-viewer');
+    if (__C.model.room.BROADCAST()) document.body.classList.add(__C.model.bc.bcHostStored() ? 'bc-host' : 'bc-viewer');
     yield 87;
     function paintBroadcastRole() {
       if (!__C.model.room.BROADCAST()) return;
-      const role = (0, /*()*/__C.bcRole)();
+      const role = __C.model.bc.bcRole();
       document.body.classList.toggle('bc-viewer', role === 'viewer');
       document.body.classList.toggle('bc-stage', role === 'stage');
       document.body.classList.toggle('bc-host', role === 'host');
@@ -950,7 +950,7 @@
       bg.id = 'appear-modal';
       bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
       bg.setAttribute('aria-labelledby', 'appear-title');
-      const viewerJoin = (__C.model.room.BROADCAST()) && !(typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)());
+      const viewerJoin = (__C.model.room.BROADCAST()) && !(__C.model.bc.bcHostStored());
       if (viewerJoin) bg.setAttribute('aria-describedby', 'appear-note');
       bg.innerHTML = '<div class="name-box appear-box"><h3 id="appear-title">' + (viewerJoin ? 'Watching the broadcast' : __G.pure.uiText('appearTitle', 'This is how you\'ll appear')) + '</h3>' +
         (viewerJoin ? '<p id="appear-note">You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.</p>' : '') +
@@ -1030,7 +1030,7 @@
       const joining = sd.why === 'joining';
       const alone = kind === 'alone';
       const linkDown = sd.link === '1' || sd.back === '1' || !!sd.why || reachDown;
-      const host = typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)();
+      const host = __C.model.bc.bcHostStored();
       const picture = __C.model.me.myStatus() && !__C.model.me.myStatus().camOff;
       // A rebroadcast is never LIVE (Q77): the host's own, or one on the
       // stage this viewer is watching.
@@ -1039,7 +1039,7 @@
       // to get in (live .57 /cast, Nathan 11-27). The host's lamp follows her picture and her link, as before.
       let js = '';
       try { if (!host) js = __C.model.me.joinState().state; } catch (e) { js = 'connecting'; }   // asked before the meeting has set it: not in yet
-      const pre = host ? !!(__C.model.room.rbNow() && __C.model.room.rbNow().v) : (js ? js === 'watching' : (!joining && !alone)) && (0, /*()*/__C.bcPreInRoom)();
+      const pre = host ? !!(__C.model.room.rbNow() && __C.model.room.rbNow().v) : (js ? js === 'watching' : (!joining && !alone)) && __C.model.bc.bcPreInRoom();
       let state, label, aria;
       if (pre) { state = 'pre'; label = 'PRERECORDED'; aria = 'Prerecorded, not live'; }
       else if (host && picture && linkDown) { state = 'reconnecting'; label = 'RECONNECTING'; aria = 'Reconnecting'; }
@@ -1083,7 +1083,7 @@
     function paintStreamLink() {
       const card = document.getElementById('bc-link');
       if (!card) return;
-      const host = __C.model.room.BROADCAST() && typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)();
+      const host = __C.model.room.BROADCAST() && __C.model.bc.bcHostStored();
       const onAir = __C.model.me.myStatus() && __C.model.me.myStatus().camOff === false;
       const url = (typeof shareUrl !== 'undefined' && shareUrl && shareUrl.value) || '';
       const show = !!(host && url);
@@ -1864,7 +1864,7 @@
         if (aim) pipCardDrop();
         else if (__C.model.me.meTile() && !docPipOk() && pipCardEnsure()) { pipCardPaint(false); aim = pipCard.video; }
       } catch (e) {}
-      if (typeof __C.botViewOn !== 'undefined' && __C.botViewOn) aim = null;   // the bot view draws no tile, so nothing floats by itself
+      if (__C.model.bc.botViewOn()) aim = null;   // the bot view draws no tile, so nothing floats by itself
       if (aim === pipAimed) return;
       try { if (pipAimed) pipAimed.autoPictureInPicture = false; } catch (e) {}
       try { if (aim) aim.autoPictureInPicture = true; } catch (e) {}
@@ -2647,7 +2647,7 @@
       const el = document.getElementById('stagemod');
       if (!el) return;
       const broadcast = __C.model.room.BROADCAST();
-      const host = broadcast && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin'));
+      const host = broadcast && ((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin'));
       const blocked = document.body.classList.contains('admroom') && document.body.classList.contains('notadmin');
       const ids = (!broadcast || !host || blocked) ? [] : (0, /*()*/__C.stageModList)();
       if (!ids.length) {
@@ -2706,7 +2706,7 @@
       const el = document.getElementById('handraise');
       if (!el) return;
       const broadcast = __C.model.room.BROADCAST();
-      const host = broadcast && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin'));
+      const host = broadcast && ((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin'));
       const watching = document.body.classList.contains('bc-watching');
       const rows = (!broadcast || !host || watching) ? [] : __C.model.hands.rows();
       if (!rows.length) {
@@ -5525,7 +5525,7 @@
       try { on = typeof __C.model.me.myStatus() !== 'undefined' && !!__C.model.me.myStatus().stg; } catch (e) { on = false; }
       if (on) { line.textContent = 'You are on stage. Your camera is off.'; return; }
       // An ended service has one sentence, the plate. The overlay stays off.
-      if (typeof __C.bcEndedInRoom === 'function' && (0, /*()*/__C.bcEndedInRoom)()) {
+      if (__C.model.bc.bcEndedInRoom()) {
         line.textContent = 'The stage is clear.';
         return;
       }
@@ -5551,7 +5551,7 @@
       // Heard means the host is known (a hosted room's first status from
       // them can land before their host proof, when they are not yet on the
       // stage), or in an open room anyone's status. The host knows its stage.
-      const meHost = (typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin');
+      const meHost = (__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin');
       const heard = meHost || (__C.model.door.hasAdminRoom() ? __C.model.door.admins().some((id) => id !== __C.model.me.myId()) : Array.from(__C.model.roster.statusOf().keys()).some((id) => id !== __C.model.me.myId()));
       const wait = __C.model.room.roomJoinedAt() ? __C.model.room.roomJoinedAt() + STAGE_HEAR_MS - Date.now() : 1;
       if (!heard && wait > 0) {
@@ -6067,7 +6067,7 @@
       if (act) {
         e.preventDefault();
         e.stopPropagation();
-        (0, /*()*/__C.applyBcAct)(act.dataset.pid, act.dataset.bcAct);
+        __C.act.bcAct(act.dataset.pid, act.dataset.bcAct);
         return;
       }
       const el = e.target.closest('.hq');
@@ -6082,7 +6082,7 @@
       if (!act) return;
       e.preventDefault();
       e.stopPropagation();
-      (0, /*()*/__C.applyBcAct)(act.dataset.pid, act.dataset.bcAct);
+      __C.act.bcAct(act.dataset.pid, act.dataset.bcAct);
     });
     yield 1602;
     // The flip button, once the plane says the camera flip applies (model.media.devices().flip: it stays once shown).
@@ -7298,7 +7298,7 @@
       else if (!document.body.classList.contains('app-room')) {
         const kind = (statusEl && statusEl.dataset && statusEl.dataset.kind) || '';
         const hostHere = __C.model.room.BROADCAST()
-          && (((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin')));
+          && (((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin')));
         const hostAlone = !!(hostHere && kind === 'alone');
         const phoneAlone = kind === 'alone' && phoneLayout();
         // A meeting keeps Invite while an app is shared. Hiding it here
@@ -8298,7 +8298,7 @@
       }
       // A broadcast viewer's hand asks the host for the stage (confirmed design).
       let ask = false;
-      try { ask = __C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() === 'viewer'; } catch (e) { ask = false; }
+      try { ask = __C.model.room.BROADCAST() && __C.model.bc.bcRole() === 'viewer'; } catch (e) { ask = false; }
       if (ask) handBtn.title = 'Ask the host to invite you on stage';
       else if (!up) handBtn.title = 'Raise your hand — raised hands float to the top';
       const rh = document.getElementById('react-hand');
@@ -8325,7 +8325,7 @@
       const seated = claimed && __C.model.stage.ids().includes(__C.model.me.myId());
       const on = (__C.model.room.BROADCAST()) ? claimed : seated;
       stageBtn.classList.toggle('on', on);
-      const hostHere = (__C.model.room.BROADCAST()) && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || __C.model.door.amAdmin());
+      const hostHere = (__C.model.room.BROADCAST()) && ((__C.model.bc.bcHostStored()) || __C.model.door.amAdmin());
       // Stage keeps the slot barPlan gave it and the word dockLabelSet gave
       // it. A seat change only colours it, re-labels it for a screen reader,
       // and grays it when it cannot be used (Nathan 2026-11-09).
@@ -8347,7 +8347,7 @@
       // the old way; a broadcast viewer must not inherit it.
       if (__C.model.room.BROADCAST()) {
         paintBroadcastRole();
-        if ((0, /*()*/__C.bcRole)() === 'viewer') (0, /*()*/__C.enforceBroadcastSeat)();
+        if (__C.model.bc.bcRole() === 'viewer') __C.act.stale('bcSeat');
         try { paintBroadcastSeats(); } catch (e) {}
       } else document.body.classList.toggle('stage-granted', __C.model.stage.mayStep());
       try { paintWatchingSeat(); } catch (e) {}
@@ -8355,7 +8355,7 @@
     }
     yield 2479;
     stageBtn.onclick = () => {
-      if ((0, /*()*/__C.bcWatchingViewer)()) return;
+      if (__C.model.bc.bcWatchingViewer()) return;
       if (__C.model.me.myStatus().stg) {
         __C.act.stepDown();   // the core remembers a declined vote-up and leaves the Stage
         return;
@@ -8388,7 +8388,7 @@
       // grayed in place and the tooltip says why (Nathan 2026-11-09). In
       // More it stays out of the way for a browser or a role that cannot share.
       const shareDocked = !!(shareBtn.parentElement && shareBtn.parentElement.classList && shareBtn.parentElement.classList.contains('bar'));
-      const shareRoleOff = !!(__C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() !== 'host');
+      const shareRoleOff = !!(__C.model.room.BROADCAST() && __C.model.bc.bcRole() !== 'host');
       let shareWhy = '';
       if (!can) shareWhy = __G.pure.uiText('shareNoGdm', 'This browser cannot share a screen.');
       else if (document.body.classList.contains('app-room')) shareWhy = 'Screen share is off while an app has the room.';
@@ -8434,7 +8434,7 @@
     }
     yield 2506;
     if (shareBtn) shareBtn.onclick = () => {
-      if (__C.model.room.BROADCAST() && (0, /*()*/__C.bcRole)() !== 'host') return;
+      if (__C.model.room.BROADCAST() && __C.model.bc.bcRole() !== 'host') return;
       if (__C.model.me.myStatus().scr) { __C.act.share(false); return; }
       if (!(__C.model.media.share() || {}).can) {
         const app = document.getElementById('appbtn');
@@ -8508,8 +8508,8 @@
         bar.setAttribute('aria-label', 'Rebroadcast');
         bar.innerHTML = '<p id="rb-now-txt"></p><button type="button" id="rb-pause">Pause</button><button type="button" id="rb-stop">Stop</button>';
         document.body.appendChild(bar);
-        bar.querySelector('#rb-pause').onclick = __C.rbToggle;
-        bar.querySelector('#rb-stop').onclick = () => (0, /*()*/__C.rbStop)();
+        bar.querySelector('#rb-pause').onclick = () => __C.act.rbToggle();
+        bar.querySelector('#rb-stop').onclick = () => __C.act.rbStop();
         // The host's rebroadcast controls are a popover of the dock, placed from where the bar is (and again when their
         // own size changes): the floating bar never sits on Pause or Stop.
         if (window.ResizeObserver) new ResizeObserver(() => { try { placeDockPopovers(); } catch (e) {} }).observe(bar);
@@ -8550,7 +8550,7 @@
     if (rbBtn) rbBtn.onclick = () => {
       const bt = document.getElementById('bartoggle');
       if (bt && bt.getAttribute('aria-expanded') === 'true') bt.click();
-      if (__C.model.room.rbNow()) { (0, /*()*/__C.rbStop)(); return; }
+      if (__C.model.room.rbNow()) { __C.act.rbStop(); return; }
       openRbSheet();
     };
     // THE SHEET THAT PREFERS THE APP PIN. It is not a nag screen: it is the
@@ -9541,7 +9541,7 @@
       // The host plays it into the room again (Q77). The sheet comes back
       // when the rebroadcast stops, so Save and Close still wait here.
       const rbB = bg.querySelector('#rec-replay-rebroadcast');
-      if (__C.model.room.BROADCAST() && (0, /*()*/__C.bcHostStored)()) {
+      if (__C.model.room.BROADCAST() && __C.model.bc.bcHostStored()) {
         rbB.hidden = false;
         rbB.onclick = () => {
           const blob = fetch(saved.href).then((r) => r.blob());
@@ -11015,7 +11015,7 @@
       const mic = document.getElementById('avmic');
       const cam = document.getElementById('avcam');
       if (!bar || !mic || !cam) return;
-      const watching = __C.model.room.BROADCAST() && !((0, /*()*/__C.bcHostStored)() || document.body.classList.contains('amadmin'));
+      const watching = __C.model.room.BROADCAST() && !(__C.model.bc.bcHostStored() || document.body.classList.contains('amadmin'));
       let muted = false, camOff = false, locked = false;
       try {
         if (!watching && typeof __C.model.me.myStatus() !== 'undefined' && __C.model.me.myStatus()) {
@@ -11685,7 +11685,7 @@
         const roomAv = (typeof __C.model.me.av() === 'undefined') ? null : __C.model.me.av();
         const holdsKey = document.body.classList.contains('amadmin')
           || (typeof __C.model.door.amAdmin() !== 'undefined' && !!__C.model.door.amAdmin())
-          || (typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)());
+          || (__C.model.bc.bcHostStored());
         let doorHolds = false;
         if (roomAv) {
           try {
@@ -11958,7 +11958,7 @@
       if (!a) return;
       a.hidden = !show;
       if (!show) return;
-      const at = (0, /*()*/__C.bcStartAt)(), link = (0, /*()*/__C.viewerShareUrl)();
+      const at = __C.model.bc.bcStartAt(), link = (0, /*()*/__C.viewerShareUrl)();
       if (bcCalFor === at + link) return;
       bcCalFor = at + link;
       const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -11982,7 +11982,7 @@
     const bcWhenIn = document.getElementById('bcwhen');
     function paintBcWhen() {
       const lbl = document.getElementById('bcwhen-lbl');
-      const at = (0, /*()*/__C.bcStartAt)();
+      const at = __C.model.bc.bcStartAt();
       if (lbl) lbl.textContent = at ? 'Starts ' + __G.pure.bcWhenWords(at, Date.now()) : 'Start time';
       if (bcWhenIn && at && document.activeElement !== bcWhenIn) {
         const d = new Date(at), z = (n) => String(n).padStart(2, '0');
@@ -12806,7 +12806,7 @@
         let moved = false;
         for (const [pid, p] of __C.model.roster.peers()) {
           if (!p.tile) continue;
-          const hide = (0, /*()*/__C.botHidden)(pid);
+          const hide = __C.model.bc.botHidden(pid);
           if (hide && p.tile.style.display !== 'none') { p.tile.style.display = 'none'; p.tile.dataset.bothide = '1'; moved = true; }
           else if (!hide && p.tile.dataset.bothide) { delete p.tile.dataset.bothide; p.tile.style.display = ''; moved = true; }
         }
@@ -13431,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"ROOM":0,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"mayShareScreen":0,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

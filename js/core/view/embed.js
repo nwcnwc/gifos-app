@@ -229,7 +229,7 @@
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
       if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
       var pre = false;
-      try { pre = picture && !!C.bcPreInRoom(); } catch (e) {}
+      try { pre = picture && !!C.model.bc.bcPreInRoom(); } catch (e) {}
       // The core's off-air line can trail the picture by a beat (the host's stage seat is signed a little after its first frame):
       // a picture that is playing outranks the plain "has not started" line, a schedule line (starts at / about to start) stands.
       var qtext = quiet.text;
