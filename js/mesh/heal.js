@@ -1208,15 +1208,31 @@
       if (!this.f.fabricDoors() || this.state !== 1) return false;
       const tgt = this.gateway; if (tgt < 0) return false;
       if (this.lastReach >= this.retryAt || this.entryTerm()) return false;
-      if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; this.l53Asked.push(tgt); }   // the stall counts from the tick I saw this round (retryAt may be backdated to hurry a retry)
-      if (TICK - this.l53HedgeAt < K.FHOP_DOOR_STALL) return false;
+      if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; this.l53Empty.length = 0; this.l53Asked.push(tgt); }   // the stall counts from the tick I saw this round (retryAt may be backdated to hurry a retry)
+      const emptied = (x) => this.l53Empty.includes(x);   // L53.2
+      let allEmpty = this.l53Empty.length > 0; for (const a of this.l53Asked) if (!emptied(a)) { allEmpty = false; break; }
+      if (!allEmpty && TICK - this.l53HedgeAt < K.FHOP_DOOR_STALL) return false;   // L53.2: every greeter I asked this round answered "no room yet": nothing to wait for
       const asked = (x) => this.l53Asked.includes(x);
-      for (const a of this.l53Asked) if (this.f.fabricLinkOpen(id, a)) return false;
+      for (const a of this.l53Asked) if (!emptied(a) && this.f.fabricLinkOpen(id, a)) return false;   // (L53.2: an open door whose answer was empty promises nothing now)
       let x = -1;   // (never a channel I hold open: before its answer a joiner's open channels prove nobody)
       if (this.greetersAt >= 0 && TICK - this.greetersAt <= K.RELAY_TTL) { const n = this.lastGreeters.length; let at = 0; for (let q = 0; q < n; q++) if (this.lastGreeters[q] === tgt) at = q; for (let q = 1; q <= n && x < 0; q++) { const g = this.lastGreeters[(at + q) % n]; if (g >= 0 && g !== id && !asked(g)) x = g; } }
       if (x < 0) return false;
       this.l53HedgeAt = TICK; this.l53Asked.push(x); this.trace('L53-HEDGE', id, null, 'to=%d beside=%d st=%d', x, tgt, this.state);
       this.entNote(x); this.l16Ask.push(x); const w = newMsg('WHOHOME'); w.from = id; w.ttl = K.WHOHOME_HOPS; this.emit(x, w); return true;
+    },
+    // C++: mesh_heal.inc:Seat::l532Empty
+    // L53.2 "NO ROOM YET" IS THAT DOOR'S ANSWER: THE ASK GOES ON TO THE NEXT GREETER AT ONCE. The door's list names a person who
+    // stands between two places (just re-queued) as readily as one who sits. Their answer is empty: they have no room to hand out
+    // and will answer when they sit (L16.16). An empty answer from a greeter I asked this round counts as that door's stall: the
+    // same ask goes to the next greeter in the list's order, at once while every greeter I asked has answered so, bounded by the
+    // list. The first answer that names a seat is my entry and the other doors close (l16Gateway).
+    l532Empty(g, rnd) {
+      const TICK = this.TICK, id = this.id;
+      if (!this.f.fabricDoors() || g < 0 || g === id || !this.l16Ask.includes(g)) return;   // an answer to an ask of this round only
+      if (!rnd) { this.l53Asked.length = 0; this.l53Empty.length = 0; if (this.gateway >= 0) this.l53Asked.push(this.gateway); this.l53HedgeAt = TICK; }
+      this.l53HedgeFor = this.retryAt;   // the hedge round goes on under the hurried retry clock
+      if (!this.l53Asked.includes(g)) this.l53Asked.push(g);
+      if (!this.l53Empty.includes(g)) { this.l53Empty.push(g); this.trace('L53.2-EMPTY', id, null, 'from=%d asked=%zu', g, this.l53Asked.length); }
     },
     l14Uplink() {
       this.l14PcWatch();

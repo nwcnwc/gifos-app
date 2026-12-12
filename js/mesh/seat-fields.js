@@ -863,6 +863,7 @@
     ["l53HedgeAt", "i32"],   // int = -1  (line 2013)
     ["l53HedgeFor", "i32"],   // int = -1  (line 2013)
     ["l53Asked", "[i32]"],   // vector<int>  (line 2013)
+    ["l53Empty", "[i32]"],   // vector<int>  (line 2013)
     ["l13MergTr", "bool"],   // bool = false  (line 2014)
     ["l13DownCrash", "[i8]"],   // vector<char>  (line 2015)
     ["l13AnchorCrashAt", "i32"],   // int = -1000  (line 2015)
