@@ -648,12 +648,15 @@
       if (!roomTerm(this, 1) || up < 0) return;
       for (const [x, [name, at]] of this.l828Ring) if (name >= 0 && this.ringOlder(name + 1, this.lineAtOf(x), up, ep) && this.TICK - at <= K.RELAY_TTL) { up = name + 1; ep = this.lineAtOf(x); }   // L8.52: lower = older
       for (const [r, v] of this.c7Vouch) { if (r < 0) continue; let ve = -1; { const x = this.c7VouchEp.get(r); if (x !== undefined) ve = x[0]; } if (!this.ringOlder(r + 1, ve, up, ep)) continue; for (const at of v.values()) if (this.TICK - at <= K.RELAY_TTL) { up = r + 1; ep = ve; break; } }
-      this.l851Up = up; this.l851Ep = ep; this.l851At = this.TICK;
+      this.l851Up = up; this.l851Ep = ep; this.l851At = this.TICK; this.stayHeardAt = this.TICK;
     },
 
+    // C++: mesh_island.inc:Seat::stayGone   [L8.5.11: the ring that stays has been silent to me for two rounds: it is gone for me]
+    stayGone() { return this.stayHeardAt >= 0 && this.TICK - this.stayHeardAt >= K.ENT_ANS_HOLD; },
     // C++: mesh_island.inc:Seat::l851Moves   [true: this HOME or chair is from a ring that moves too]
     l851Moves(m) {
       if (!roomTerm(this, 1) || this.l851Up < 0 || this.TICK - this.l851At >= K.RELAY_TTL || m.c7Min < 0 || this.ringOlder(m.c7Min, m.lineAt, this.l851Up, this.l851Ep)) return false;
+      if (this.stayGone()) { this.trace('L8.5.11-GONE', this.id, null, 'from=%d owner=%d ring=%d up=%d silent=%d', m.from, m.owner, m.c7Min, this.l851Up, this.TICK - this.stayHeardAt); return false; }
       this.trace('L8.5.1-REFUSE', this.id, null, 'from=%d owner=%d ring=%d up=%d', m.from, m.owner, m.c7Min, this.l851Up); return true;
     },
 

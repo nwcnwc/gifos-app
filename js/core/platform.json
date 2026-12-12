@@ -16,6 +16,7 @@
    "__G",
    "__L",
    "atob",
+   "blurLevel",
    "btoa",
    "clearInterval",
    "clearTimeout",

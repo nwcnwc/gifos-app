@@ -117,6 +117,10 @@
     // C++: mesh_roomterm.inc:Seat::entNote
     entNote(g) { if (g < 0 || g === this.id || this.entAsk.has(g)) return; if (this.entAsk.size > 32) this.entAsk.clear(); this.entAsk.set(g, this.TICK); },
 
+    // C++: mesh_roomterm.inc:Seat::l8478In
+    // L8.47.8: the meeting held me, or a seated seat answered me, within two silent rounds: my empty HOME says so, and only then (or from a lower id) does it hold a founding
+    l8478In() { return (this.entAnsAt >= 0 && this.TICK - this.entAnsAt < K.ENT_ANS_HOLD) || (this.leftAt >= 0 && this.TICK - this.leftAt < K.ENT_ANS_HOLD); },
+
     // C++: mesh_roomterm.inc:Seat::entCheck
     entCheck() {
       if (this.entIsl || this.l8471() || !(this.state === 0 || this.state === 1) || this.lastGreeters.length === 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;

@@ -938,6 +938,7 @@
     ["c7At", "i32"],   // int = -1000000  (line 2042)
     ["l851Up", "i32"],   // int = -1  (line 2042)
     ["l851At", "i32"],   // int = -1000000  (line 2042)
+    ["stayHeardAt", "i32"],   // int = -1  (line 2042)
     ["searchAt", "i32"],   // int = -1  (line 2042)
     ["l815N", "i32"],   // int = 0  (line 2042)
     ["l815At", "[i32;8]"],   // int[8] = {}  (line 2042)
@@ -1549,6 +1550,7 @@
     c7At: -1000000,
     l851Up: -1,
     l851At: -1000000,
+    stayHeardAt: -1,
     searchAt: -1,
     l815N: 0,
     l917Ck: 0,
