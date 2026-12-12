@@ -140,7 +140,7 @@
       this.lastAck = TICK; this.lastPhone = TICK - 8;   // L7.6 (I10); L10.9: every seat's first beat from a new cell goes on the next tick
       if (owner >= 0) { const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(owner, m); }
       else { const adm = this.ppAdmitter(c); if (adm >= 0 && adm !== id) { this.ppAskAt = TICK; const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(adm, m); } }   // PP
-      if (c.pc === 0) { const nx = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); if (!(e3WasS1 && this.s1CheckAt >= 0 && this.s1CheckAt < nx)) this.s1CheckAt = nx; this.emitRelay(this.genKey); }   /* E3.M: a move within Section 1 keeps the audit clock that was running */   // E3
+      if (c.pc === 0) { const nx = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); if (!(e3WasS1 && this.s1CheckAt >= 0 && this.s1CheckAt < nx)) this.s1CheckAt = nx; else if (this.s1CheckAt < TICK + Math.trunc(K.E3_PERIOD / 2)) this.s1CheckAt = TICK + Math.trunc(K.E3_PERIOD / 2);   /* E3.M.1: never inside the settle time of the new cell */ this.emitRelay(this.genKey); }   /* E3.M: a move within Section 1 keeps the audit clock that was running */   // E3
       this.announce(nbrs); this.f.wake(id);
       if (this.w.onTake) this.w.onTake(this, c);   // page adapter seam (the pre-signed goodbye), outside the proof
     },
