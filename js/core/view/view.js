@@ -1228,7 +1228,7 @@
     function showHeldScreen() {
       __C.model.door.meetWait().waiting(true);
       const h = document.querySelector('#waitdoor h1'), p = document.querySelector('#waitdoor p');
-      if (h) h.textContent = (0, /*()*/__C.statusWords)('waitingHost') || __G.pure.uiText('waitingForTheHost', 'Waiting for the host');
+      if (h) h.textContent = (__G.meetStatus ? __G.meetStatus.words('waitingHost', undefined, __G.pure.uiText) : '') || __G.pure.uiText('waitingForTheHost', 'Waiting for the host');
       if (p) p.textContent = __G.pure.uiText('youLlJoinWhen', 'You\u2019ll join when the host lets you in. This meeting can\u2019t see or hear you yet.');
       (0, /*()*/__C.sayState)('waitingHost');
     }
@@ -3503,7 +3503,7 @@
       const m = window.__meetView;
       const scroll = m === 'scroll';
       document.body.classList.toggle('gallery-scroll', scroll);
-      for (const k of (__C.VMODE ? __C.VMODE.VIEWS : ['scroll', 'fit', 'drag', 'focus', 'stage'])) document.body.classList.toggle('view-' + k, m === k);
+      for (const k of (__G.meetViewMode ? __G.meetViewMode.VIEWS : ['scroll', 'fit', 'drag', 'focus', 'stage'])) document.body.classList.toggle('view-' + k, m === k);
       if (m !== 'stage') svLeft();
       if (!scroll) {
         const feed = document.getElementById('feed');
@@ -3545,7 +3545,7 @@
       }
       if (vpFollow) {
         vpFollow.hidden = m !== 'focus';
-        const on = fsview.classList.contains('on') ? fsSel === 'auto' : (!__C.VMODE || __C.VMODE.loadFollow(__C.model.apps.viewStore()));
+        const on = fsview.classList.contains('on') ? fsSel === 'auto' : (!__G.meetViewMode || __G.meetViewMode.loadFollow(__C.model.apps.viewStore()));
         vpFollow.setAttribute('aria-checked', on ? 'true' : 'false');
         const wd = vpFollow.querySelector('.vp-word');
         if (wd) wd.textContent = __G.pure.uiText('viewFollow', 'Follow the speaker');
@@ -3645,7 +3645,7 @@
     }
     if (vpFollow) vpFollow.addEventListener('click', () => {
       const on = vpFollow.getAttribute('aria-checked') !== 'true';
-      if (__C.VMODE) __C.VMODE.saveFollow(__C.model.apps.viewStore(), on);
+      if (__G.meetViewMode) __G.meetViewMode.saveFollow(__C.model.apps.viewStore(), on);
       if (fsview.classList.contains('on') && __C.fsInline) {
         if (on) { fsSel = 'auto'; fsAutoPid = null; fsAutoKey = null; fsFollow = null; }
         else fsSel = fsmain.dataset.key || null; // pin whoever is on the big view now
@@ -5614,7 +5614,7 @@
         } else if (!busy && bel) bel.remove();
         // the note says WHY video is held, naming only a network the page knows (meet-turn netWhy) and the person by name
         let say;
-        if (show) { const nm = ((__C.model.roster.peers().get(pid) || {}).name || __C.model.roster.rosterNames()[pid] || '').trim(); const tl = __C.model.room.turnLinks(); const why = tl && tl.netWhy ? tl.netWhy(pid) : ''; say = (0, /*()*/__C.statusWords)(why === 'mine' ? 'videoPausedRelayMine' : why === 'far' && nm ? 'videoPausedRelayFar' : 'videoPausedRelay', { name: nm }); }
+        if (show) { const nm = ((__C.model.roster.peers().get(pid) || {}).name || __C.model.roster.rosterNames()[pid] || '').trim(); const tl = __C.model.room.turnLinks(); const why = tl && tl.netWhy ? tl.netWhy(pid) : ''; say = (__G.meetStatus ? __G.meetStatus.words(why === 'mine' ? 'videoPausedRelayMine' : why === 'far' && nm ? 'videoPausedRelayFar' : 'videoPausedRelay', { name: nm }, __G.pure.uiText) : ''); }
         pauseNote(p.tile, show, say);
         if ((p.tile.dataset.tpHeld === '1') !== show) { p.tile.dataset.tpHeld = show ? '1' : ''; try { (0, /*()*/__C.updateTile)(pid); } catch (e) {} }   // the face card follows the hold (syncAvatarFeed)
       }
@@ -5653,7 +5653,7 @@
         // the next paint finds the link carrying video and takes the note away.
         el = document.createElement('div'); el.className = 'tpause'; el.setAttribute('role', 'note');
         const t = document.createElement('span'); t.className = 'tpause-say';
-        const said = say || (0, /*()*/__C.statusWords)('videoPausedRelay');
+        const said = say || (__G.meetStatus ? __G.meetStatus.words('videoPausedRelay', undefined, __G.pure.uiText) : '');
         if (say) el.dataset.say = say;
         t.textContent = said; el.appendChild(t);
         // Subscribe is offered on every paused tile.
@@ -5810,7 +5810,7 @@
     const PW_GRANT_HOLD_MS = GifOS.timings.PW_GRANT_HOLD_MS;
     function capPaint() {
       const b = document.getElementById('capbtn'), n = document.getElementById('capnote');
-      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && (0, /*()*/__C.subsOn)() && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
+      const show = !__C.model.me.av() && !(0, /*()*/__C.capOn)() && !!(__G.sub && __G.rights && __G.rights.proofFor) && __C.model.room.license().capture;   // the plan here can take charge; taking it is the core's need (capTry)
       if (b) { b.style.display = show ? '' : 'none'; b.disabled = __C.model.chat.capBusy(); }
       if (n) { n.style.display = (0, /*()*/__C.capOn)() ? '' : 'none'; n.textContent = __C.amAdmin ? __G.pure.uiText('capYou', 'You have taken charge of this meeting') : __G.pure.uiText('capNote', 'Someone has taken charge of this meeting'); }
       try { applyAdminUi(); } catch (e) {}
@@ -6835,7 +6835,7 @@
         let code = (0, /*()*/__C.shortCode)();
         const named = document.getElementById('lob-open-name');
         const raw = named ? (named.value || '') : '';
-        { const chosen = (0, /*()*/__C.slugRoom)(raw, ''); if (chosen) code = chosen; }
+        { const chosen = (__G.link.roomName(String(raw || '')) || ''); if (chosen) code = chosen; }
         { const f = document.getElementById('lob-open-pass'); __C.act.lobbyPw('open', code, '', f && f.value); if (f) f.value = ''; }
         enterMeeting('#' + GifOS.link.hash({ room: code }));
       };
@@ -6953,7 +6953,7 @@
         // A broadcast's name is optional: a blank one is "broadcast" (the
         // host key makes the room its own). A call still needs a name.
         if (__C.model.consts.BC_INTENT() && !GifOS.link.roomName(rawName)) rawName = 'broadcast';
-        const chosen = (0, /*()*/__C.slugRoom)(rawName, '');
+        const chosen = (__G.link.roomName(String(rawName || '')) || '');
         const pass = (document.getElementById('lob-admin-pass').value || '').trim();
         if (!chosen) { err.textContent = __G.pure.uiText('needName', 'Give your room a name.'); return; }
         if (!pass) { err.textContent = __G.pure.uiText('needPass', 'A host password is required.'); document.getElementById('lob-admin-pass').focus(); return; }
@@ -7021,7 +7021,9 @@
       }
       const doJoin = () => {
         const err = document.getElementById('lob-join-err');
-        const p = (0, /*()*/__C.parseMeetInput)(document.getElementById('lob-join-in').value);
+        // the link library reads what was pasted (any link form, or a bare "room" / "room/verifier"); about:srcdoc's origin is "null"
+        const r = __G.link.parseInput(document.getElementById('lob-join-in').value, location.origin && location.origin !== 'null' ? location.origin : undefined);
+        const p = r && { room: r.room, av: r.v, relay: __G.link.extra(r, 'relay'), bc: r.cast && !!r.v };   // cast is a skin on an admin room
         if (!p) { err.textContent = __G.pure.uiText('badLink', 'Couldn’t read that — paste a meeting link or its id.'); return; }
         { const f = document.getElementById('lob-join-pass'); __C.act.lobbyPw('join', p.room, p.av || '', f && f.value); if (f) f.value = ''; }
         // A broadcast link (its page is /cast or cast.html) opens on the broadcast page; anything else on this one.
@@ -9048,7 +9050,7 @@
         }
       }
       if (!on) return;
-      const a = (0, /*()*/__C.whisperReady)() ? GifOS.providers.assigned('stt') : null;
+      const a = !!(__G.providers && __G.providers.assigned('stt')) ? GifOS.providers.assigned('stt') : null;
       if (a) {
         state.innerHTML = '✅ ' + __G.pure.uiText('setCcReady', 'Ready:') + ' <b>' + __G.pure.esc(a.appName || 'your speech-to-text app') + '</b> ' + __G.pure.uiText('setCcReadyTail', 'answers on this device.')
           + (__C.model.consts.IS_MOBILE() ? ' <span style="color:#ffd23c">' + __G.pure.uiText('setCcPhoneSlow', 'On a phone a sentence can take 5 to 10 seconds to appear, and it uses battery.') + '</span>' : '');
@@ -9077,7 +9079,7 @@
       // Whisper can run here but is not installed: the box stays live (ticking
       // it picks Whisper) and says that nothing is translated until it is.
       const need = document.getElementById('cctranslate-need');
-      if (need) need.style.display = ok && !(0, /*()*/__C.whisperReady)() ? '' : 'none';
+      if (need) need.style.display = ok && !!!(__G.providers && __G.providers.assigned('stt')) ? '' : 'none';
     }
     yield 2836;
     function wspStateText(s) {
@@ -9222,7 +9224,7 @@
       for (const r of document.querySelectorAll('input[name="trmode"]')) r.checked = (r.value || '') === (mode || 'off') || (r.value === 'off' && !mode);
       const can = document.getElementById('ccsend-can');
       if (can) {
-        const ok = __C.model.consts.CC_ON_PHONE() ? !__C.model.chat.ccLocalQ().blocked() : (!__C.model.cc.cap('noSpeech') || (__C.model.cc.engine() === 'whisper' && (0, /*()*/__C.whisperReady)()));
+        const ok = __C.model.consts.CC_ON_PHONE() ? !__C.model.chat.ccLocalQ().blocked() : (!__C.model.cc.cap('noSpeech') || (__C.model.cc.engine() === 'whisper' && !!(__G.providers && __G.providers.assigned('stt'))));
         can.style.display = ok ? 'none' : '';
       }
     }
@@ -9420,10 +9422,10 @@
         // captions: the CC buttons and the host's order (changed('cc')), the plane's caption state (the chip and status on
         // every report, the Settings panel when what it shows changed), its 2 s beat (the captions mark, an open source card)
         ['cc', paintCcView], ['media.cc', paintWspChip], ['media.cc', () => {
-          const c = __C.model.media.cc() || {}, sig = [(c.wsp || {}).k, c.installing, c.err, __C.model.cc.engine(), __C.model.cc.allowed(), (0, /*()*/__C.whisperReady)()].join('|');
+          const c = __C.model.media.cc() || {}, sig = [(c.wsp || {}).k, c.installing, c.err, __C.model.cc.engine(), __C.model.cc.allowed(), !!(__G.providers && __G.providers.assigned('stt'))].join('|');
           if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
         }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile],
-        ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) (0, /*()*/__C.onChanged)(topic, fn);
+        ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) __L.bus.on(topic, fn);
       GifOS.viewKit.careLines(__C);
       // THE AREAS media plays into: the Stage strip and the Stadium are declared to the core once (act.sink), and the media
       // plane finds them there (model.media.sinks), never in the view's own names
@@ -9784,10 +9786,10 @@
         clock();
         tick = setInterval(clock, 1000);
       };
-      (0, /*()*/__C.onChanged)('media.rec', () => { const m = __C.model.media.rec(); if (!m) return; paintRecBtn(m); paintRoomTrust(); });
+      __L.bus.on('media.rec', () => { const m = __C.model.media.rec(); if (!m) return; paintRecBtn(m); paintRoomTrust(); });
       let warned = 0;
-      (0, /*()*/__C.onChanged)('recWarn', () => { const g = __C.model.rec.warn(); if (g !== warned) { warned = g; recWarnSheet(); } });
-      (0, /*()*/__C.onChanged)('media.recdone', () => {
+      __L.bus.on('recWarn', () => { const g = __C.model.rec.warn(); if (g !== warned) { warned = g; recWarnSheet(); } });
+      __L.bus.on('media.recdone', () => {
         const d = __C.model.media.recdone();
         if (!d || d === seen) return;
         seen = d;
@@ -11755,7 +11757,7 @@
       if (go) go.onclick = async () => {
         const name = (document.getElementById('inv-adm-room').value || '');
         const pass = (document.getElementById('inv-adm-pass').value || '').trim();
-        const chosen = (0, /*()*/__C.slugRoom)(name, __C.model.room.room());
+        const chosen = (__G.link.roomName(String(name || '')) || __C.model.room.room() || '');
         if (!chosen) { document.getElementById('inv-adm-room').focus(); return; }
         if (!pass) { document.getElementById('inv-adm-pass').focus(); return; }
         const post = !!(document.getElementById('inv-adm-post') && document.getElementById('inv-adm-post').checked);
@@ -11925,7 +11927,7 @@
           document.body.appendChild(m);
         }
         // the relay's word as the core heard it (joined.acl, the answer to a License ask): the core says changed('license')
-        (0, /*()*/__C.onChanged)('license', () => heard(__C.model.room.aclSaid()));
+        __L.bus.on('license', () => heard(__C.model.room.aclSaid()));
         return { hosted: hosted, heard: heard, open: open, words: licenseWords, age: licenseAge, acl: licenseAcl, show: licenseShow, plan: planLines };
       })();
     }
@@ -13412,7 +13414,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 821, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 821, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
