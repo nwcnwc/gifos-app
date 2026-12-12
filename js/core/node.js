@@ -764,15 +764,6 @@ function participant(opts) {
     const f = function () { vcount('view.' + fn + '()'); const r = {}; for (const k of fields) r[k] = GifOS.core.placeholder('view.' + fn + '().' + k, vcount); return r; };
     Object.defineProperty(viewNames, fn, { get: () => f, enumerable: true, configurable: true });
   }
-  // What a host with no screen has for apps: the app runtime's client with no app frame (it takes part through the
-  // app's data and gifos.room). The app-owner library is already loaded (files.json "apps"): the core reads it as a library.
-  const APP_VIEW = {
-    appRuntimeClient: (params) => GifOS.runtime.bootClientBus(null, params, null, {}),
-  };
-  for (const [fn, f] of Object.entries(APP_VIEW)) {
-    if (!Object.prototype.hasOwnProperty.call(viewNames, fn) || !GifOS.runtime || !GifOS.runtime.bootClientBus) continue;
-    Object.defineProperty(viewNames, fn, { get: () => f, enumerable: true, configurable: true });
-  }
   const headlessView = { name: 'view', stamp: corePart.stamp, needs: {}, run: function* (L) { Object.defineProperties(L.view, Object.getOwnPropertyDescriptors(viewNames)); return L.END; } };
   const meeting = GifOS.core.link({ core: corePart, view: headlessView });
   // THE PLANE'S GAPS. The core is linked with no media part; the Node plane (below) then puts in every name it carries.

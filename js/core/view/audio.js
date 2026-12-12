@@ -291,8 +291,6 @@
     fn('showLoadRefusal', function (msg) { notice(T('stLoadIncompleteTitle', 'This page did not finish loading'), String(msg || ''), false); });
 
     // ---- the app runtime ------------------------------------------------------------------------------------------
-    fn('appRuntimeBoot', function (fileId, withStatus, launch) { return GifOS.runtime.boot(appMountEl, fileId, withStatus ? statusEl : null, launch); });
-    fn('appRuntimeClient', function (params) { return GifOS.runtime.bootClientBus(appMountEl, params, null, {}); });
     fn('paintSoloApp', function (on) {
       if (on) body.classList.add('solo-app');
       else { body.classList.remove('solo-app'); document.documentElement.classList.remove('solo-app'); }
@@ -882,6 +880,7 @@
       names: names,
       setup: function () {
         C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+        C.act.sink(appMountEl, { role: 'app', id: 'mount', status: statusEl });   // the meeting's app runtime mounts an app here
         C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
         paintBar(); paintWho();
         K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
