@@ -12818,7 +12818,7 @@
       if (!dbgMeterPaint) dbgMeterPaint = setInterval(() => { const k = __C.model.net.meterKit(); if (dbgMeterPanel && k) GifOS.meetMeters.paint(dbgMeterPanel, k.read()); }, 1000);
       return true;
     }
-    yield 3470;
+    yield 3471;
     function viewTestHooks(v) {
       // the content area's test door (the core's window.__meetContentDo) gets the view's half: present, the agenda, the faces
       if (window.__meetContentDo) Object.assign(window.__meetContentDo, { present: (on) => ctPresent(!!on, 'test'), agendaOpen: () => ctAgendaOpen(), faces: (hidden) => ctFaces(hidden) });

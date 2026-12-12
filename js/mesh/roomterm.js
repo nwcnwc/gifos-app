@@ -142,6 +142,14 @@
     // JOIN.2: my first ask at door 0 stood one direct verdict (FHOP_RELAY_ASK) with no frame back from anybody: my page
     // probes the meeting's other doors (the relay's door list, plain dials; no Worker call, never a new number).
     subStall() {
+      // TURN.5.6 A CUT LEAVER ASKS ON ITS OWN VERDICTS. I left by TURN.5.3: my dial of the seat I hung from was ANSWERED and found no path. The door-s
+      // list names the room I left; my dial of each listed greeter goes out with my first ask, and when every one of them is answered with no path
+      // (the one I left on already is) there is no door round left to learn from: SUB.2-s ask opens now, beside the rounds (once per entry, subEarly).
+      // A greeter that does not answer (crashed, frozen) or one a path opens to keeps the ordinary entry: L8.47 and JOIN.1 as before.
+      if (this.cutLeftAt >= 0 && this.sr === 0 && (this.state === 0 || this.state === 1) && !this.subEarly && this.ref13 < 0 && this.f.fabricTurnOn() && this.greetersAt >= this.cutLeftAt && this.lastGreeters.length) {
+        let all = true, other = false; for (const g of this.lastGreeters) { if (g < 0 || g === this.id) continue; if (g !== this.cutSaw) other = true; if (this.f.fabricCutProbe(this.id, g) !== 2) { all = false; break; } }
+        if (all && (!other || this.TICK - this.cutLeftAt >= K.FHOP_RELAY_ASK)) { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'cut=%d listed=%zu', (this.TICK | 0) - this.cutLeftAt, this.lastGreeters.length); }
+      }
       if (this.sr !== 0 || !(this.state === 0 || this.state === 1) || this.entAsk.size === 0) return;   // (SUB.13.6: the probe runs with a referral too: no Worker ask, never a new number; subTick reads its verdict)
       let first = -1; for (const at of this.entAsk.values()) if (first < 0 || at < first) first = at;
       if (this.TICK - first < K.FHOP_RELAY_ASK || this.entAnsAt >= first || this.lastReach >= first) return;
