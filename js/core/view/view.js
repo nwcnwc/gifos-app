@@ -8,7 +8,7 @@
 (function (root) {
   var GifOS = root.GifOS = root.GifOS || {};
   function* part(__L) {
-    var __C = __L.core, __M = __L.media, __V = __L.view;
+    var __C = __L.core, __M = __L.media, __V = __L.view, __G = __L.lib;
     Object.defineProperties(__L.view, {
       "appRuntimeBoot": { get: function () { return appRuntimeBoot; }, enumerable: true, configurable: true },
       "appRuntimeClient": { get: function () { return appRuntimeClient; }, enumerable: true, configurable: true },

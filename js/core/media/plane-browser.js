@@ -8,7 +8,7 @@
 (function (root) {
   var GifOS = root.GifOS = root.GifOS || {};
   function* part(__L) {
-    var __C = __L.core, __M = __L.media, __V = __L.view;
+    var __C = __L.core, __M = __L.media, __V = __L.view, __G = __L.lib;
     Object.defineProperties(__L.media, {
       "MOS_GRACE": { get: function () { return MOS_GRACE; }, enumerable: true, configurable: true },
       "MOS_SETTLE": { get: function () { return MOS_SETTLE; }, enumerable: true, configurable: true },
