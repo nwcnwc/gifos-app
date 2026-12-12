@@ -282,7 +282,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     background: none; border: 1px solid var(--border, #2a2a3f); color: var(--muted, #8a8aa8); }
   #timingrow button.on { border-color: var(--accent, #7b5cff); color: var(--text, #e0e0f0); background: rgba(123,92,255,.14); }
   /* App-in-meeting: the app takes the Stage seat a shared screen takes
-     (meet-views lays out #appseat and the pane is pinned on it): the whole
+     (core/view/views lays out #appseat and the pane is pinned on it): the whole
      left side sideways, the top band upright, the people beside or under it.
      Without the comfy layout the faces fall back to a filmstrip under it. */
   #apppane { display: none; flex-direction: column; flex: 1; min-height: 0; }
@@ -2592,7 +2592,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     position: absolute; z-index: 4; pointer-events: none; background: rgba(12,14,18,.72);
     color: var(--c-paper); font-size: 12px; font-weight: 700; letter-spacing: .04em;
     padding: 3px 8px; border-radius: var(--r-pill); white-space: nowrap; }
-  /* The face under "↓2" keeps its name out of the hint's corner (meet-views). */
+  /* The face under "↓2" keeps its name out of the hint's corner (core/view/views). */
   body.comfy .tile.by-hint .name { max-width: calc(100% - 14px - var(--hintw, 40px)) !important;
     white-space: normal; overflow-wrap: anywhere; }
   body.comfy .tile[data-tier="bot"] { z-index: 5; border-radius: var(--r-md); overflow: hidden; }
@@ -2604,7 +2604,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   /* No fixed fade above the dock. That strip stayed on the screen while
      Scroll moved, so it crossed a stage picture that fills the tile. The ↓N
      hint already marks more people below. */
-  /* Desktop gallery: a gutter between faces (meet-views.js) and soft corners. */
+  /* Desktop gallery: a gutter between faces (core/view/views.js) and soft corners. */
   body.comfy.has-peers:not(.app-full):not(.broadcast):not(.app-room):not(.solo-app) .tile[data-gutter="1"] { border-radius: var(--r-sm); overflow: hidden; }
   /* Gallery keeps the stage strip playing (PiP can aim it) but off the mosaic.
      A stage mode adds .show-stage and places that strip itself. */

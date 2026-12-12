@@ -11,5 +11,5 @@
 (function (root) {
   'use strict';
   var GifOS = root.GifOS = root.GifOS || {};
-  GifOS.viewSurface = { name: 'cast', page: 'cast.html', rows: true };   // rows: this surface draws the Rows' comfy tiles (js/meet-views.js)
+  GifOS.viewSurface = { name: 'cast', page: 'cast.html', rows: true };   // rows: this surface draws the Rows' comfy tiles (js/core/view/views.js)
 })(typeof window !== 'undefined' ? window : globalThis);

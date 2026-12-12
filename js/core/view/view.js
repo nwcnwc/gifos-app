@@ -2779,7 +2779,7 @@
       el.appendChild(b);
     }
     yield 568;
-    // A row tile's face and chrome, after the core wrote its label and chips. Camera-off art (js/meet-views.js): an avatar URL
+    // A row tile's face and chrome, after the core wrote its label and chips. Camera-off art (js/core/view/views.js): an avatar URL
     // when one is already on the status or peer, otherwise the initials the core painted; a dark seat (dark: the core's
     // verdict) wears its shade and its art. Then the chrome: the bot badge, the thinking bubble, the local blur box.
     function paintTileChrome(t, id, isMe, st, dark) {
@@ -4452,7 +4452,7 @@
     yield 703;
     function applyViewerCrops() {
       document.querySelectorAll('#feed .tile[data-comfy="1"]').forEach((t) => { try { (0, /*()*/__C.applyViewerCrop)(t); } catch (e) {} });
-      // pinch / two-finger pan / double-tap = the Open window's crop, in place (meet-views pinch; one crop per tile)
+      // pinch / two-finger pan / double-tap = the Open window's crop, in place (core/view/views pinch; one crop per tile)
       try {
         const P = GifOS.meetViews.pinch;
         P.install({
@@ -10494,7 +10494,7 @@
           wakeOnClick = true;
           return;
         }
-        // A tile of the Drag view is grabbed by the first touch (the drag handler of js/meet-views.js listens for this very
+        // A tile of the Drag view is grabbed by the first touch (the drag handler of js/core/view/views.js listens for this very
         // pointerdown): the touch wakes the chrome and the drag still starts, so no tile needs a second try.
         if (t && t.closest && document.body.classList.contains('view-drag') && t.closest('[data-float]:not(.fl-rz)')) {
           wakeOnClick = true;
