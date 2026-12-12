@@ -221,7 +221,7 @@
         var playing = !!(st && st.state === 'playing');
         b.textContent = playing ? T('replayLive', 'Live') + ' ' + Math.max(0, Math.ceil((st.endsAt - Date.now()) / 1000)) : T('replay', 'Replay');
         b.setAttribute('aria-pressed', playing ? 'true' : 'false');
-        if (st && st.short) C.setStatus(T('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
+        if (st && st.short) C.act.say(T('replayShort', 'Nothing to replay yet: Replay keeps the last 10 seconds you heard.'), 4000);
         if (playing && !was) { clearInterval(tick); tick = setInterval(function () { var now = C.model.replay.state(); paint(now && now.state === 'playing' && now.startedAt === st.startedAt ? st : now); }, GifOS.timings.REPLAY10_PAINT_MS); }
         if (!playing) { clearInterval(tick); tick = 0; }
       };
@@ -361,7 +361,7 @@
       refreshStealBtn(); refreshAudioBtn(); paintBar(); paintHelpTip();
     });
     fn('clearAppView', function (why) {
-      try { C.appEv('clear', { why: why || 'unstated' }); } catch (e) {}
+      try { C.act.trace('app', 'clear', { why: why || 'unstated' }); } catch (e) {}
       C.act.appUnmounted();   // the core stops the mount and drops its handles, mode and key (same intent as view.js)
       try { delete root.__appClientCtl; } catch (e) {}
       refreshStealBtn();
@@ -387,7 +387,7 @@
       if (st.app && C.appKey === st.app.s) { C.stopApp(); return; }
       var want = C.findSharedApp();
       if (!want) return;
-      if (C.hasAdminRoom() && !C.amAdmin) { C.setStatus(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
+      if (C.hasAdminRoom() && !C.amAdmin) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
       C.stopRoomApp(want);
     };
     $('apphide').onclick = function () {
@@ -415,7 +415,7 @@
         var tr = C.model.me.localStream().getAudioTracks()[0];
         if (tr && tr.enabled) { tr.enabled = false; me().muted = true; names.paintControls(); C.broadcastStatus(); }
       }
-      if (was !== on) { refreshAudioBtn(); if (!on) C.setStatus(T('barTalkHostOff', 'The app host turned Talk off.')); }
+      if (was !== on) { refreshAudioBtn(); if (!on) C.act.say(T('barTalkHostOff', 'The app host turned Talk off.')); }
       paintBar();
     });
     $('appaudio').onclick = function () {
@@ -447,7 +447,7 @@
         a.href = savedUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         a.download = ($('appname').textContent || 'app') + '-snapshot.gif';
         a.click();
-      }).catch(function (e) { C.setStatus(T('barSaveFail', 'Could not save: {err}').split('{err}').join(e && e.message || e)); });
+      }).catch(function (e) { C.act.say(T('barSaveFail', 'Could not save: {err}').split('{err}').join(e && e.message || e)); });
     };
     // Steal is two wants (the game and its scoreboard, or the game alone): the first press asks which, on the button
     // itself; the confirmation stays where the finger is.
@@ -464,11 +464,11 @@
         C.appClientCtl.stealToDesktop({ data: data }).then(function () {
           fold();
           b.textContent = T('stealDone', '🥷 Stolen ✓'); b.disabled = true;
-          C.setStatus(data === 'none' ? T('stealNone', '🥷 Yours now — a clean copy in your desktop’s Stolen Apps, none of the room’s data.')
+          C.act.say(data === 'none' ? T('stealNone', '🥷 Yours now — a clean copy in your desktop’s Stolen Apps, none of the room’s data.')
             : data === 'connect' ? T('stealConnect', '🥷 Yours now — the room as it stood when you joined, in your Stolen Apps.')
               : T('stealAll', '🥷 Yours now — saved to your desktop’s Stolen Apps, data and all.'));
           setTimeout(function () { b.textContent = label; b.disabled = false; }, GifOS.timings.APP_STEAL_DONE_MS);
-        }).catch(function (e) { fold(); C.setStatus(T('stealFail', 'Could not steal: {err}').split('{err}').join(e && e.message || e)); });
+        }).catch(function (e) { fold(); C.act.say(T('stealFail', 'Could not steal: {err}').split('{err}').join(e && e.message || e)); });
       };
       var mk = function (txt, title, data) {
         var x = document.createElement('button');

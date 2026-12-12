@@ -9946,7 +9946,7 @@
       if (!(window.GifOS && GifOS.pose)) return undefined;   // the helper is still arriving (a deferred script)
       return GifOS.pose.look(t);
     }
-    yield 3521;
+    yield 3523;
     // One still: the rect r of element v, 160 px wide, blurred to lv, as { w, h, t: 'jpeg', d } (or null). s keeps the canvases.
     function stillDraw(s, v, r, lv) {
       const W = 160, H = Math.max(8, Math.min(320, Math.round(W * r.sh / r.sw)));
