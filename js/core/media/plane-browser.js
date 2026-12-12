@@ -2169,7 +2169,13 @@
       if (pid && pid !== __C.myId && typeof __C.mediaOk === 'function' && (0, /*()*/__C.mediaOk)(pid) === false) return;
       try { video.muted = true; } catch (e) {}
       if (WEBKIT_TILE) { wkPlayTile(video, stream); return; }
-      if (video.srcObject !== stream) video.srcObject = stream;
+      // A DEVICE THAT PLAYS NO SOUND BINDS NO VOICE (CAMERA WATCH playout hold). The tile is muted and its sound lives in the
+      // companion, but a muted element bound to a stream that carries a mic still runs the frame's audio output (silence
+      // rendered, ~1% of a core per parked room on a Monitor wall). While held the tile binds the stream's picture, as every
+      // WebKit tile does (wkPicOf: it follows the live camera track); tileHolds() and busVolume read either bind.
+      const want = playHeld ? wkPicOf(stream) : stream;
+      if (want !== stream) { video._wrapOf = stream; video._pic = want; }
+      if (video.srcObject !== want) video.srcObject = want;
       const pr = video.play(); if (pr && pr.catch) pr.catch(() => {});
     }
     // A WEBKIT TILE IS A PICTURE BOUND WHILE NOTHING FLOWS (Safari and the
@@ -9952,7 +9958,11 @@
     function playoutHold(on) {
       let n = 0;
       for (const [, p] of __C.peers) for (const t of peerAudioTracks(p)) if (t && t.enabled === !!on) { t.enabled = !on; n++; }
-      if (playHeld !== !!on) { playHeld = !!on; try { applyBuses(); } catch (e) {} }
+      const was = playHeld; playHeld = !!on;
+      // every tile this seat shows binds what playTileVideo binds now: the picture while held (no voice), the whole stream
+      // again when listening (a camera's new track gets a fresh picture on the next look)
+      if (!WEBKIT_TILE) for (const [, p] of __C.peers) if (p && p.video && p.stream && tileHolds(p.video, p.stream) && p.video.srcObject !== (playHeld ? wkPicOf(p.stream) : p.stream)) playTileVideo(p.video, p.stream);
+      if (was !== playHeld) { try { applyBuses(); } catch (e) {} }
       return n;
     }
     // CAMERA WATCH: where the person in my own camera's picture is, found on this device (js/meet-pose.js reads my camera
