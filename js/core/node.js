@@ -748,13 +748,10 @@ function participant(opts) {
   // The view this host stands in for: the page in its address is the view (a broadcast page -> 'cast'), told to the
   // core through its interface as the broadcast page's own surface does (js/core/view/cast.js), never by the address.
   if (!GifOS.viewSurface && linkOf(site).read(location.pathname, '', location.hash).cast) GifOS.viewSurface = { name: 'cast', page: 'cast.html' };
-  // THE HEADLESS VIEW: a view part of this host's own, in place of the page's. Every name the core asks of the view
-  // is the linker's counted stand-in (a function does nothing and returns undefined).
+  // NO VIEW: the core asks no view anything (it says what changed on the paint bus, and a host with no screen has no
+  // painter), so this host links the core alone; the Node plane (below) puts in the media names.
   const corePart = GifOS.coreParts.core;
-  const viewCounts = new Map();
-  const viewNames = GifOS.core.standIn('view', (corePart.needs && corePart.needs.view) || {}, viewCounts, true);
-  const headlessView = { name: 'view', stamp: corePart.stamp, needs: {}, run: function* (L) { Object.defineProperties(L.view, Object.getOwnPropertyDescriptors(viewNames)); return L.END; } };
-  const meeting = GifOS.core.link({ core: corePart, view: headlessView });
+  const meeting = GifOS.core.link({ core: corePart });
   // THE PLANE'S GAPS. The core is linked with no media part; the Node plane (below) then puts in every name it carries.
   // A media function it does not carry falls back to this: one the core only acts through (MEDIA_ACTS, above) is a
   // counted no-op; one whose answer the core reads is ABSENT: a call site that guards it (typeof __M.x === 'function')
@@ -904,7 +901,7 @@ function participant(opts) {
     },
     audioStats: () => (audio ? audio.stats() : null),
     hooks: () => context.__gifosVideo,
-    standIns: () => meeting.standIns().concat(Array.from(viewCounts)).sort((a, b) => b[1] - a[1]),
+    standIns: () => meeting.standIns().sort((a, b) => b[1] - a[1]),
     pageUses: () => Array.from(pageCounts).sort((a, b) => b[1] - a[1]),
     hostShims: () => Array.from(hostCounts).sort((a, b) => b[1] - a[1]),
     errors: () => errors.slice(),
