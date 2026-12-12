@@ -230,7 +230,15 @@
         if (!t && x && x.kind === 'video' && x.readyState !== 'ended') t = x;
         if (!t) return none;
         let frames = frameCount(t);
-        if (claim) { const b = bound.get(x); if (!b || b.track !== t) return none; frames -= b.base; }
+        if (claim) {
+          let b = bound.get(x);
+          // A PRIMARY claim has its element from the claim on (the browser mints it at the claim); the Core binds it once, before its stream
+          // may carry a video track, and never again for the same stream. So the primary's first read with a track binds it. A parked
+          // standby is bound only by bindClaim (the wake) and reads 0 until then.
+          if ((!b || b.track !== t) && C.mosIn) { for (const v of C.mosIn.values()) if (v === x) { b = { track: t, base: frameCount(t) }; bound.set(x, b); break; } }
+          if (!b || b.track !== t) return none;
+          frames -= b.base;
+        }
         if (!(frames > 0)) return none;
         let w = 1, h = 1;
         try { const z = typeof t.gifosSize === 'function' ? t.gifosSize() : null; if (z && z.w > 0 && z.h > 0) { w = z.w | 0; h = z.h | 0; } } catch (e) {}
