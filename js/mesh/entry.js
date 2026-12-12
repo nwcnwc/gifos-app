@@ -44,6 +44,7 @@
     // C++: mesh_seat.inc:Seat::take
     // nbrs is filled in place (the C++ vector<KV>& is the caller's).
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
+      const e3WasS1 = this.hasCoord && this.state === 3 && this.coord.pc === 0;   // E3.M (below)
       if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
       this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
@@ -139,7 +140,7 @@
       this.lastAck = TICK; this.lastPhone = TICK - 8;   // L7.6 (I10); L10.9: every seat's first beat from a new cell goes on the next tick
       if (owner >= 0) { const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(owner, m); }
       else { const adm = this.ppAdmitter(c); if (adm >= 0 && adm !== id) { this.ppAskAt = TICK; const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(adm, m); } }   // PP
-      if (c.pc === 0) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); this.emitRelay(this.genKey); }   // E3
+      if (c.pc === 0) { const nx = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); if (!(e3WasS1 && this.s1CheckAt >= 0 && this.s1CheckAt < nx)) this.s1CheckAt = nx; else if (this.s1CheckAt < TICK + Math.trunc(K.E3_PERIOD / 2)) this.s1CheckAt = TICK + Math.trunc(K.E3_PERIOD / 2);   /* E3.M.1: never inside the settle time of the new cell */ this.emitRelay(this.genKey); }   /* E3.M: a move within Section 1 keeps the audit clock that was running */   // E3
       this.announce(nbrs); this.f.wake(id);
       if (this.w.onTake) this.w.onTake(this, c);   // page adapter seam (the pre-signed goodbye), outside the proof
     },
@@ -257,7 +258,7 @@
       if (!this.hasCoord || mm.ttl <= 0) { if (descOn(this)) this.f.descEnd(4, 200 - mm.ttl); this.trace('NOROOM', id, this.hasCoord ? this.coord : null, 'nc=%d why=ttl-or-unseated', mm.nc); const m = newMsg('NOROOM'); m.gwc = mm.gwc; m.id = id; m.nd = (this.hasCoord ? pcDepth(this.coord.pc) : 0) & 0xff; this.emit(mm.nc, m); return; }
       this.courtNc = mm.nc; if (!this.courtIgnore) this.courtSkipped = false;   // L3.14
       if (this.l31Pend.length) { for (const p of this.l31Pend) if (p.nc === mm.nc) { this.findAck(mm); return; } }   // L31.4
-      for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) { this.emit(mm.nc, msg.clone(e.pl)); return; }   // FINDACK
+      for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) { const o = this.occGet(ek); if (o >= 0 && o !== mm.nc && o !== id) { this.trace('L31.7.2-VOID', id, unckey(ek), 'nc=%d holder=%d', mm.nc, o); this.sitting.delete(ek); break; }   /* L31.7.2: another seat holds that chair in my view: the vouch is void and the re-ask is served afresh */ this.emit(mm.nc, msg.clone(e.pl)); return; }   // FINDACK
       if (mm.tag !== 1 && mm.nc >= 0 && mm.nc !== id && this.hasCoord && this.state === 3 && this.coord.pc === 0) {   // L7.15: a vouch my assigner handed me with my row (SITXFER) is mine to honour, and I hold no PLACE of it to send again: the seeker it names is placed in that chair by me
         let hc = null;
         for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t !== 'PLACE' && ckPc(ek) === 0 && this.TICK - e.at <= K.SIT_TTL && (this.occGet(ek) < 0 || this.occGet(ek) === mm.nc)) { hc = unckey(ek); break; }
@@ -373,6 +374,7 @@
           const cell = { pc: 0, r: t, i: j }; const k = ckey(cell);
           // Soft / real occupant reserved. Phantom occ is free for rejoin.
           if (this.l31On() && this.l31Held(k, mm.nc)) continue;   // L31.4
+          if (this.rcHandHeld(k)) { const rh = this.rcHanded.get(k); if (!(rh !== undefined && rh[0] === mm.nc)) continue; }   // L3.10.10.3: nor does my door seat a seeker in a cell I handed back to its returner
           if (this.cellReserved(k) && !this.l13MateGone(k)) {
             if (this.l13('L13.36') || this.l33MateArm(k) || this.l33ColArm(k)) this.l13Knock(k);   // L13.36
             continue;
@@ -601,9 +603,10 @@
       if (!this.hasCoord || this.state !== 3 || m.id < 0 || m.id === id || !cellOk(m.ck) || !this.ownedLinkCell(m.ck)) return;
       const c = unckey(m.ck); const p = this.pinned.get(m.id); const ok = p !== undefined && p === m.tok;
       const cur = this.occGet(m.ck); const held = cur === m.id; const mm = this.memo.get(m.ck);
-      const remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let vouched = false; if (remembered) { const sv = this.sitting.get(m.ck); vouched = sv !== undefined && sv.joiner >= 0 && sv.joiner !== m.id; if (vouched) remembered = false; }   // L3.10.10.2: a cell I vouched to a seeker is not handed back: my vouch is my word that it is taken
       if (m.knock) { const rk = this.relMark.get(m.id); if (!ok || !held || rk === undefined || TICK - rk > K.LEASE_T - 4 * K.RC_WAIT - 10) return; }   // L3.11.5: a knock's proof is answered only by the reload hand-back (tag 2)
-      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : (cur >= 0 ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && cur >= 0) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
+      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : ((cur >= 0 || vouched) ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && (cur >= 0 || vouched)) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
       this.rcHanded.set(m.ck, [m.id, TICK]);   // L3.10.4
       this.rcHandAt.set(m.ck, TICK);   // L3.10.10: I pull no other seat into it while the returner holds my hand-back (heal.js, the home pull)
       const nbrs = []; const ol = ownedLinks(c); const n = ol.length; for (let i = 0; i < n; i++) { const x = this.occGet(ckey(ol[i])); if (x >= 0 && x !== m.id) nbrs.push({ k: ckey(ol[i]), v: x }); }

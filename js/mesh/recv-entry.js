@@ -111,6 +111,7 @@
       const TICK = this.TICK, id = this.id;
       if (!this.hasCoord) { if (m.from >= 0 && m.from !== id) { if (this.whAsk.size >= 8 && !this.whAsk.has(m.from)) this.whAsk.clear(); this.whAsk.set(m.from, TICK | 0); } /* L16.16 */ const h = newMsg('HOME'); h.hold = this.l8478In() ? 1 : 0;   /* L8.47.8: the one word of an empty HOME: I am on a way in */ this.emit(m.from, h); return; }
       if (m.ttl <= 0) return;
+      if (m.via >= 0 && m.asker >= 0 && m.asker !== id) m.from = m.asker;   // L16.16.2: a forwarded ask names its asker in a field no hop rewrites
       if (m.via < 0 && m.from >= 0 && m.from !== id) { const r = this.f.fabricSeatNumber(id); if (r > 0 && !this.f.fabricPcRelayed(id, m.from) && this.f.fabricSeatPeers(id).indexOf(m.from) < 0) {   /* (a TURN seat whose seat link I hold is answered as ever: I am its holder; so is an ask over a relayed pc: a pair whose only path is TURN is no subroom of two) */   // SUB.13.6 THE WALK OUT: a TURN seat admits nobody: a direct ask gets a referral ("TURN seat, number r"); the knocker's "you alone" (tag 13, my number) takes it back (C++: onWhoHome)
         if (m.tag === 13) { if (m.hold === r) { this.trace('SUB.13.6-TAKEN', id, this.coord, 'from=%d r=%d', m.from, r); this.refAsk.set(m.from, TICK | 0); this.f.fabricSub13Alone(id, m.from); }   /* (its door stays: it enters my new door over it) */ return; }   // (a stale number: nothing)
         if (this.refAsk.size >= 8 && !this.refAsk.has(m.from)) this.refAsk.clear(); this.refAsk.set(m.from, TICK | 0);   // its door is not idle for ISLAND_WAIT (l16Doors)
@@ -123,7 +124,7 @@
         if (!this.l31Door(m, h)) this.emit(m.from, h);
         return;
       }
-      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
+      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.asker = m.from;   /* L16.16.2 */ w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
       if (this.coord.i !== 0) { if (fwd(this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })))) return; } else { if (fwd(this.ownerId())) return; }
       if (this.l13On()) {   // L13: my way up is gone: the ask goes to a home seat I name
         let best = -1;
@@ -159,7 +160,7 @@
       if (this.state === 1 && this.oldCell && this.rcTries < 2 && !(this.rcPendAt >= 0) && m.roster.length && (this.rcTries > 0 || ((this.rcRtN = 0), (this.rcRtAt = -1), true)) && this.tryReclaim(m.roster, m.from)) { this.rcGreeter = m.from; this.rcTries++; this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; this.retryAt = TICK; return; }   // L3.10
       if (this.state === 1 && this.oldCell && (this.rcPendAt >= 0 || this.rcRound2) && m.roster.length) { this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; return; }   // L3.10.6
       if (this.state === 1) {
-        if (noCell) { this.retryAt = TICK - 10; return; }
+        if (noCell) { const rnd = (this.l53HedgeFor === this.retryAt); this.retryAt = TICK - 10; this.l532Empty(m.from, rnd); return; }
         this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: a plain greeter opened: an ordinary joiner
         if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
         if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'home'); if (m.lineF) this.lineFork = true; }
@@ -239,7 +240,7 @@
       const id = this.id, lv = this.w.lv;
       if (this.l44Answer(m)) this.state = 2;   // L44.6: the answer to my own FIND, after an early re-ask sent me back to the door
       if (this.state === 2 && m.l31 === 7) return;   // L31.4: a withdrawal is no placement: the seeker has already moved on, and it names no neighbours
-      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); return; }   // L31.7: a placement I declined while seated is no answer to this search
+      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); if (m.nc === id && m.owner >= 0 && m.owner !== id) { const p = newMsg('SITPONG'); p.ck = ckey(m.coord); p.id = id; p.tag = 2; this.emit(m.owner, p); this.l711Reask('spent'); }   /* L31.7.2: the decline is said and my search asks again */ return; }   // L31.7: a placement I declined while seated is no answer to this search
       if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
       if (this.state === 2 && this.l851Moves(m)) return;   // L8.5.1
       if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer'); return; }

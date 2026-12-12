@@ -648,6 +648,7 @@
 
     // C++: mesh_seat.inc:Seat::requeue
     requeue(why = '') {
+      if (this.hasCoord && this.myPlacer >= 0 && this.myPlacer !== this.id && this.ppAt >= 0) this.l317Decline({ coord: this.coord, owner: this.myPlacer, ppAt: this.ppAt });   // L31.7.1: the placement I leave is spent: no copy of it is taken later
       const TICK = this.TICK, lv = this.w.lv, id = this.id;
       const cut53 = why === 'TURN.5.3-cut';   // TURN.5.3: my goodbye says so, and the seats that hang from me follow
       if (this.line === this.id && !this.l850Seated && this.hasCoord && ckey(this.coord) === 0) this.lastPubAt = -1;   // D7.x.2: a founder of one that leaves its cell has no old report to drain
