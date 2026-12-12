@@ -158,6 +158,31 @@
       return true;
     },
 
+    // PAIR.4: the lone seat with a seeker at its door asks the door once. A seated Section-1 seat that hears no rook peer and
+    // holds a door list older than RELAY_TTL (or none) knocks the door once (E3.A audit knock, at most one per RELAY_TTL) when a
+    // door is open or dialling at it, or when a plain newcomer's WHOHOME comes; that WHOHOME waits for the list (FHOP_RELAY_ASK).
+    // C++: mesh_instant.inc:Seat::pair4Need
+    pair4Need() { return this.f.fabricDoors() && this.hasCoord && this.state === 3 && this.coord.pc === 0 && !this.hearRook() && (this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL); },
+    // C++: mesh_instant.inc:Seat::pair4Out
+    pair4Out() { return this.pair4At >= 0 && this.TICK - this.pair4At < K.FHOP_RELAY_ASK && this.greetersAt < this.pair4At; },
+    // C++: mesh_instant.inc:Seat::pair4Ask
+    pair4Ask(why) { if (this.pair4At >= 0 && this.TICK - this.pair4At <= K.RELAY_TTL) return; this.pair4At = this.TICK | 0; this.trace('PAIR.4-ASK', this.id, this.coord, 'why=%s doors=%d greetersAt=%d', why, this.f.fabricMyDoors(this.id), this.greetersAt); this.emitRelay(this.genKey); },
+    // C++: mesh_instant.inc:Seat::pair4Tick
+    pair4Tick() { if (this.f.fabricMyDoors(this.id) > 0 && this.pair4Need()) this.pair4Ask('door'); if (this.pair4Held.length && !this.pair4Out()) this.pair4Serve(); },
+    // C++: mesh_instant.inc:Seat::pair4Hold
+    pair4Hold(m) {
+      if (!m.l31 || m.knock || m.via >= 0 || m.from < 0 || m.from === this.id || !this.pair4Need()) return false;
+      if (!this.pair4Out()) { if (this.pair4At >= 0 && this.TICK - this.pair4At <= K.RELAY_TTL) return false; this.pair4Ask('whohome'); }
+      for (const h of this.pair4Held) if (h.from === m.from) return true;
+      if (this.pair4Held.length >= 8) return false;
+      this.pair4Held.push(msg.clone(m)); this.trace('PAIR.4-HOLD', this.id, this.coord, 'from=%d', m.from); this.f.wake(this.id); return true;
+    },
+    // C++: mesh_instant.inc:Seat::pair4Serve
+    pair4Serve() {
+      const hs = this.pair4Held; this.pair4Held = []; if (!this.hasCoord || this.state !== 3) return;
+      for (const w of hs) { this.trace('PAIR.4-SERVE', this.id, this.coord, 'from=%d greetersAt=%d', w.from, this.greetersAt); this.onWhoHome(w); }
+    },
+
     // C++: mesh_instant.inc:Seat::l31TakeDoor
     l31TakeDoor(m) {
       if (this.hasCoord || m.nc !== this.id || m.owner < 0 || m.owner !== m.from || m.roster.length === 0) return false;

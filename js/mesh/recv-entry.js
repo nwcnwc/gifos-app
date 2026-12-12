@@ -117,6 +117,7 @@
         if (this.refAsk.size >= 8 && !this.refAsk.has(m.from)) this.refAsk.clear(); this.refAsk.set(m.from, TICK | 0);   // its door is not idle for ISLAND_WAIT (l16Doors)
         const h = newMsg('HOME'); h.id = id; h.tag = 13; h.hold = r; this.f.sub13Na(2); this.trace('SUB.13.6-REFER', id, this.coord, 'to=%d r=%d', m.from, r); this.emit(m.from, h); return; } }
       if (this.coord.pc === 0 || this.doorCallOn()) {   // FHOP.8: a friend called to the door answers there as a greeter
+        if (this.pair4Hold(m)) return;   // PAIR.4: a lone seat with a stale list holds the ask for the list it asked for
         const h = newMsg('HOME'); h.roster = this.s1Roster(); h.id = id; h.gkey = this.genKey;
         h.askGap = this.doorAskAt < 0 ? 1000000 : (TICK - this.doorAskAt) | 0; this.doorAskAt = TICK | 0;   // one clock for the whole door, read before this answer moves it
         if (m.knock) { h.knock = true; this.f.fabricDialJoin(id, m.from); h.mass = this.l13On() && this.l13Mass(); }   // L13.25

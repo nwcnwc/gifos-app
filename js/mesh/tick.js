@@ -275,6 +275,7 @@
       if (this.anyRookLive(this.backAt >= 0 ? this.backAt : -1)) { this.rookSeenAt = TICK; this.rookEver = true; }
       else if (this.f.fabricSeatLinked(id)) this.rookSeenAt = TICK;   // SUB.13.3: a TURN seat hears its rook neighbours through its holder: while its seat link is up it is no split-off fragment   // fragment detector
       if (this.rivalId >= 0) this.loneAsk();
+      this.pair4Tick();   // PAIR.4 (instant.js)
       if (this.movedClaimId >= 0) {
         if (TICK - this.movedClaimAt > 60 || this.state !== 3 || !this.hasCoord) this.movedClaimId = -1;
         else {
