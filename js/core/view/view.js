@@ -40,7 +40,7 @@
     }
     yield 22;
     function paintVq() {
-      for (const b of document.querySelectorAll('#vqrow button')) b.classList.toggle('sel', (b.dataset.vq || '') === __C.vqManual);
+      for (const b of document.querySelectorAll('#vqrow button')) b.classList.toggle('sel', (b.dataset.vq || '') === __C.model.me.vqManual());
     }
     yield 34;
     const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
@@ -5200,7 +5200,7 @@
     function paintPeopleIfOpen() {
       const rEl = document.getElementById('roster');
       if (rEl && rEl.classList.contains('open')) {
-        const all = (0, /*()*/__C.rosterRows)();
+        const all = __C.model.roster.rosterRows();
         const sig = all.map((x) => x.id + '\t' + x.name + '\t' + (x.muted ? 1 : 0) + (x.camOff ? 1 : 0) + (x.hand ? 1 : 0) + (x.bot ? 1 : 0)).join('\n') + '\n' + (all.more || 0);
         if (sig !== paintPeopleIfOpen.sig) { paintPeopleIfOpen.sig = sig; __C.act.stale('roster'); }
       } else paintPeopleIfOpen.sig = null;
@@ -5322,7 +5322,7 @@
       if (!el) return;
       const find = document.getElementById('roster-find');
       const q = (find && find.value || '').trim().toLowerCase();
-      const all = (0, /*()*/__C.rosterRows)();
+      const all = __C.model.roster.rosterRows();
       const rows = all.filter((r) => !q || String(r.name).toLowerCase().indexOf(q) >= 0);
       const title = document.getElementById('roster-title');
       const allN = all.length + (all.more || 0);   // the named rows and the far people the fold only counts
@@ -5940,7 +5940,7 @@
     function showWhoIfOpen() { if (whoModal && whoModal.style.display === 'flex') showWhoModal(); }
     yield 1582;
     function renderHandq() {
-      (0, /*()*/__C.learnFoldedNames)();
+      __C.act.learnFoldedNames();
       try { paintRaisedHands(); } catch (e) {}
       const q = __C.model.hands.queue();
       handqEl.classList.toggle('on', q.length > 0);
@@ -6285,7 +6285,7 @@
         if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
           const n = __C.model.room.files().size;
           if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
-          (0, /*()*/__C.purgeAllFiles)(true);
+          __C.act.purgeFiles(true);
         }
         (0, /*()*/__C.pwSetRoom)(v);
         pwModal.style.display = 'none';
@@ -6420,7 +6420,7 @@
       const opening = whoModal.style.display !== 'flex';
       const list = document.getElementById('who-list');
       list.innerHTML = '';
-      const rows = (0, /*()*/__C.whoRows)();
+      const rows = __C.model.roster.whoRows();
       if (phoneLayout() && !__C.model.room.BROADCAST()) {
         // A phone opens People as a list of names and what each one is doing
         // (qa-meet-mobile). The address list stays on a wide screen, where the
@@ -6431,7 +6431,7 @@
           const row = document.createElement('div'); row.className = 'brow';
           const nm = document.createElement('span'); nm.className = 'who-name'; nm.textContent = r.name; // whoRows already marks the own row "(you)"
           const state = document.createElement('span'); state.className = 'who-state';
-          try { state.textContent = (0, /*()*/__C.whoFaceState)(r); } catch (e) { state.textContent = ''; }
+          try { state.textContent = __C.model.roster.whoFaceState(r); } catch (e) { state.textContent = ''; }
           row.appendChild(nm); row.appendChild(state); list.appendChild(row);
         }
         if (rows.more > 0) {   // the people counted without a name here: the list adds up to the header
@@ -6440,7 +6440,7 @@
           row.appendChild(nm); list.appendChild(row);
         }
         whoModal.style.display = 'flex';
-        if (opening) (0, /*()*/__C.whoObserve)().then(() => whoRepaint());
+        if (opening) __C.act.whoObserve().then(() => whoRepaint());
         return;
       }
       const bcHere = (r) => !r.me && r.here && !r.ejected;
@@ -6475,7 +6475,7 @@
             nm.appendChild(img);
           }
           const ip = document.createElement('span'); ip.style.color = '#889'; ip.style.textAlign = 'right';
-          (0, /*()*/__C.whoAddrLines)(r).forEach((t, i) => {
+          __C.model.roster.whoAddrLines(r).forEach((t, i) => {
             if (i) ip.appendChild(document.createElement('br'));
             if (r.forged && !i) { const w = document.createElement('b'); w.className = 'who-forged'; w.style.color = '#e5484d'; w.textContent = t; ip.appendChild(w); }
             else ip.appendChild(document.createTextNode(t));
@@ -6514,7 +6514,7 @@
         }
       };
       whoModal.style.display = 'flex';
-      if (opening) (0, /*()*/__C.whoObserve)().then(() => whoRepaint()); // what my links see right now, not 15 s ago
+      if (opening) __C.act.whoObserve().then(() => whoRepaint()); // what my links see right now, not 15 s ago
     }
     function whoRepaint() { if (whoModal.style.display === 'flex') showWhoModal(); }   // the core asks after a change
     document.getElementById('who-list').addEventListener('click', (e) => {
@@ -6627,9 +6627,9 @@
     document.getElementById('who-dl').onclick = async () => {
       const careNo = GifOS.care ? GifOS.care.allow('export', 'people') : null;   // CARE: only roles that save
       if (careNo) return __C.act.say(careNo);
-      try { await (0, /*()*/__C.whoObserve)(); } catch (e) {}
+      try { await __C.act.whoObserve(); } catch (e) {}
       const stamp = new Date().toISOString();
-      let blob = new Blob([(0, /*()*/__C.whoFileText)()], { type: 'text/plain' });
+      let blob = new Blob([__C.model.roster.whoFileText()], { type: 'text/plain' });
       let name = 'gifos-meeting-' + __C.model.room.room() + '-' + stamp.replace(/[:.]/g, '-') + '.txt';
       // The list of who was here is saved encrypted too when encrypted saving is on (js/gifos-atrest.js).
       if (GifOS.atRest) {
@@ -6661,9 +6661,9 @@
       // you are looking at can NEVER show the other one's links, whatever ends up
       // in storage.
       const mine = (e) => e && e.url && __G.link.isCast(e.url, __G.env.origin) === __C.model.consts.CAST_SURFACE();
-      const marks = (0, /*()*/__C.loadList)(__C.model.consts.MEET_MARKS()).filter(mine);
+      const marks = __C.model.room.loadList(__C.model.consts.MEET_MARKS()).filter(mine);
       const markSet = new Set(marks.map((m) => m.url));
-      const recents = (0, /*()*/__C.loadList)(__C.model.consts.MEET_HIST()).filter((e) => mine(e) && !markSet.has(e.url));
+      const recents = __C.model.room.loadList(__C.model.consts.MEET_HIST()).filter((e) => mine(e) && !markSet.has(e.url));
       const html = marks.map((m) => (0, /*()*/__C.lobRow)(m, true)).join('') + recents.map((e) => (0, /*()*/__C.lobRow)(e, false)).join('');
       document.getElementById('lob-list').innerHTML = html;
       document.getElementById('lob-empty').style.display = html ? 'none' : '';
@@ -6846,7 +6846,7 @@
         }
       };
       const doOpen = () => {
-        let code = (0, /*()*/__C.shortCode)();
+        let code = __C.model.room.shortCode();
         const named = document.getElementById('lob-open-name');
         const raw = named ? (named.value || '') : '';
         { const chosen = (__G.link.roomName(String(raw || '')) || ''); if (chosen) code = chosen; }
@@ -7058,13 +7058,13 @@
       document.getElementById('lob-guest-pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('lob-go').click(); });
       document.getElementById('lob-list').addEventListener('click', (e) => {
         const star = e.target.closest('[data-star]');
-        if (star) { e.stopPropagation(); (0, /*()*/__C.toggleBookmark)(star.getAttribute('data-star')); return; }
+        if (star) { e.stopPropagation(); __C.act.toggleBookmark(star.getAttribute('data-star')); return; }
         const del = e.target.closest('[data-del]');
         if (del) {
           e.stopPropagation();
           const url = del.getAttribute('data-del');
-          (0, /*()*/__C.saveList)(__C.model.consts.MEET_HIST(), (0, /*()*/__C.loadList)(__C.model.consts.MEET_HIST()).filter((x) => !x || x.url !== url));
-          (0, /*()*/__C.saveList)(__C.model.consts.MEET_MARKS(), (0, /*()*/__C.loadList)(__C.model.consts.MEET_MARKS()).filter((x) => !x || x.url !== url));
+          __C.act.saveList(__C.model.consts.MEET_HIST(), __C.model.room.loadList(__C.model.consts.MEET_HIST()).filter((x) => !x || x.url !== url));
+          __C.act.saveList(__C.model.consts.MEET_MARKS(), __C.model.room.loadList(__C.model.consts.MEET_MARKS()).filter((x) => !x || x.url !== url));
           renderLobbyList();
           return;
         }
@@ -7428,26 +7428,26 @@
       const lob = document.getElementById('lobby');
       const inCall = !(lob && lob.classList.contains('show'));
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
-      const show = inCall && (__C.unread > 0 || !!__C.reactAlert) && !open;
+      const show = inCall && (__C.model.chat.unread() > 0 || !!__C.model.chat.reactAlert()) && !open;
       const mention = !!(mentionAlert && !open);
       if (preview) preview.classList.toggle('mention', mention);
-      if (preview) preview.classList.toggle('reacted', !mention && !!__C.reactAlert && !open);
+      if (preview) preview.classList.toggle('reacted', !mention && !!__C.model.chat.reactAlert() && !open);
       if (mention) {
         if (by) by.textContent = mentionAlert.by + ' mentioned you';
         if (txt) txt.textContent = mentionAlert.text;
         if (preview) preview.setAttribute('aria-label', mentionAlert.by + ' mentioned you. ' + mentionAlert.text + '. Open chat.');
-      } else if (__C.reactAlert && !open) {
-        if (by) by.textContent = __C.reactAlert.e + ' ' + __C.reactAlert.short;
-        if (txt) txt.textContent = __C.reactAlert.text;
-        if (preview) preview.setAttribute('aria-label', __C.reactAlert.by + ' reacted ' + __C.reactAlert.e + ' to ' + __C.reactAlert.text + '. Open chat.');
+      } else if (__C.model.chat.reactAlert() && !open) {
+        if (by) by.textContent = __C.model.chat.reactAlert().e + ' ' + __C.model.chat.reactAlert().short;
+        if (txt) txt.textContent = __C.model.chat.reactAlert().text;
+        if (preview) preview.setAttribute('aria-label', __C.model.chat.reactAlert().by + ' reacted ' + __C.model.chat.reactAlert().e + ' to ' + __C.model.chat.reactAlert().text + '. Open chat.');
       } else {
         if (by) by.textContent = lastChatLine ? lastChatLine.by : '';
         if (txt) txt.textContent = lastChatLine ? lastChatLine.text : '';
         if (preview && lastChatLine) preview.setAttribute('aria-label', lastChatLine.by + ' said ' + lastChatLine.text + '. Open chat.');
       }
-      b.textContent = __C.unread > 99 ? '99+' : String(Math.max(0, __C.unread));
-      b.setAttribute('aria-label', 'Chat, ' + __C.unread + (__C.unread === 1 ? ' new message' : ' new messages'));
-      b.hidden = !show || __C.unread < 1;
+      b.textContent = __C.model.chat.unread() > 99 ? '99+' : String(Math.max(0, __C.model.chat.unread()));
+      b.setAttribute('aria-label', 'Chat, ' + __C.model.chat.unread() + (__C.model.chat.unread() === 1 ? ' new message' : ' new messages'));
+      b.hidden = !show || __C.model.chat.unread() < 1;
       note.hidden = !show;
       const key = (note.hidden ? '0' : '1') + ':' + note.offsetWidth + ':' + note.offsetHeight;
       if (key !== paintChatBadge.key) {
@@ -7480,7 +7480,20 @@
       try { paintChatCount(); } catch (e) {}
     }
     const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? (n / 1024 | 0) + ' KB' : n + ' B';
-    yield 1889;
+    yield 1887;
+
+    function logNearBottom(log) {
+      if (!log) return true;
+      return log.scrollHeight - log.clientHeight - log.scrollTop <= 40;
+    }
+    function paintLog(log, html) {
+      if (!log) return;
+      const stick = logNearBottom(log);
+      const prev = log.scrollTop;
+      log.innerHTML = html;
+      log.scrollTop = stick ? log.scrollHeight : prev;
+      if (log.id === 'chatlog') paintChatNew(stick);
+    }
     // A reader who scrolled up stays there. The log used to jump to the bottom
     // on every line. A hidden panel is not rebuilt; opening it paints once.
     function paintChatNew(stick) {
@@ -7543,8 +7556,8 @@
         ? all.filter((m) => (String(m.text || '') + ' ' + String(m.by || '')).toLowerCase().indexOf(q) >= 0)
         : all).slice(-200);
       let html = ms.map((m) => {
-        const allowLinks = (0, /*()*/__C.linksAllowed)(m.byId);
-        const showReact = (0, /*()*/__C.viewerMayReact)();
+        const allowLinks = __C.model.chat.linksAllowed(m.byId);
+        const showReact = __C.model.chat.viewerMayReact();
         const body = (allowLinks && m.link)
           ? (0, /*()*/__C.withMentions)(m.text, true) + ' <a href="' + __G.pure.esc(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
           : (0, /*()*/__C.withMentions)(m.text, allowLinks);
@@ -7565,14 +7578,14 @@
           ? '<div class="cchips">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => {
             const who = per.get(e);
             const mineR = who.has(__C.model.me.myId());
-            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + __G.pure.esc((0, /*()*/__C.reactorNames)(who)) + '">' + e + '<span>' + who.size + '</span></button>';
+            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + __G.pure.esc(__C.model.chat.reactorNames(who)) + '">' + e + '<span>' + who.size + '</span></button>';
           }).join('') + '</div>'
           : '';
         // Your own line takes a reaction too ("👍 if Tuesday works").
         const reactBtn = showReact ? '<button type="button" class="creact" data-react-open="' + attr + '" aria-expanded="' + (reactOpen === m.id) + '">React</button>' : '';
         const open = lineOpen === m.id || reactOpen === m.id;
         const whoR = open && per && per.size
-          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.pure.esc((0, /*()*/__C.reactorNames)(per.get(e))) + '</span>').join('') + '</div>'
+          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.pure.esc(__C.model.chat.reactorNames(per.get(e))) + '</span>').join('') + '</div>'
           : '';
         const acts = open ? '<div class="cacts">' + replyBtn + reactBtn + ownDel + '</div>' : '';
         const picks = showReact && reactOpen === m.id
@@ -7590,7 +7603,7 @@
         html += '<div class="cmsg" style="opacity:.65"><b>🔇</b>' + line + tail + '</div>';
       }
       paintChatFind();
-      (0, /*()*/__C.paintLog)(log, html);
+      paintLog(log, html);
       // A tapped last line grows by its buttons; keep them in the log.
       if (lineOpen) {
         const el = Array.from(log.querySelectorAll('.cmsg[data-line]')).find((x) => x.getAttribute('data-line') === lineOpen);
@@ -7622,7 +7635,7 @@
       inp.disabled = locked;
       const pb = document.getElementById('pray');
       if (pb) {
-        pb.hidden = !(0, /*()*/__C.prayOn)();
+        pb.hidden = !__C.model.chat.prayOn();
         if (pb.hidden) pb.setAttribute('aria-pressed', 'false');
       }
       const praying = !!pb && !pb.hidden && pb.getAttribute('aria-pressed') === 'true';
@@ -7651,23 +7664,23 @@
       if (sec) sec.hidden = !__C.model.door.hasAdminRoom();
       if (!g || !__C.model.door.hasAdminRoom()) return;
       g.checked = !__C.model.chat.off();
-      document.getElementById('adm-chat-pray').checked = (0, /*()*/__C.prayOn)();
+      document.getElementById('adm-chat-pray').checked = __C.model.chat.prayOn();
       document.getElementById('adm-chat-files-sub').textContent = __C.model.door.hasRoomPw()
         ? __G.pure.uiText('admChatFilesOn', 'Allowed: this room has a password.')
         : __G.pure.uiText('admChatFilesOff', 'Only once the room has a password.');
       document.getElementById('adm-chat-pw').disabled = !__C.model.door.amAdmin();
       const gf = document.getElementById('adm-chat-gfile');
-      if (gf) { gf.checked = (0, /*()*/__C.modStarOn)('gfile', false); gf.disabled = !__C.model.door.hasRoomPw(); }
+      if (gf) { gf.checked = __C.model.chat.modStarOn('gfile', false); gf.disabled = !__C.model.door.hasRoomPw(); }
       const gr = document.getElementById('adm-chat-greact');
       if (gr) gr.checked = __C.model.chat.mayReact();
       const qa = document.getElementById('adm-chat-qa');
       if (qa) qa.checked = __C.model.chat.qaOn();
       const hi = document.getElementById('adm-chat-chist');
-      if (hi) hi.checked = (0, /*()*/__C.lateJoinerSeesHistory)();
+      if (hi) hi.checked = __C.model.chat.lateJoinerSeesHistory();
       const sl = document.getElementById('adm-chat-slow');
-      if (sl) sl.checked = (0, /*()*/__C.slowModeOn)();
+      if (sl) sl.checked = __C.model.chat.slowModeOn();
       const lk = document.getElementById('adm-chat-clink');
-      if (lk) lk.checked = (0, /*()*/__C.chatLinksOn)();
+      if (lk) lk.checked = __C.model.chat.chatLinksOn();
       try { paintAiNotesAdmin(); } catch (e) {}
       try { paintExplicitOption(); } catch (e) {}
     }
@@ -7703,7 +7716,7 @@
       const pw = !!__C.model.door.hasRoomPw();
       const listed = !!(GifOS.tvPublish && typeof GifOS.tvPublish.listedHere === 'function' && GifOS.tvPublish.listedHere());
       const sw = __C.model.blur.xvSwitches(), permit = !!sw.permit;
-      let offNow = false; try { offNow = !(0, /*()*/__C.modStarOn)('xblk', true) && (sw.mine || __C.model.blur.xvHostOff()); } catch (e) { offNow = false; }
+      let offNow = false; try { offNow = !__C.model.chat.modStarOn('xblk', true) && (sw.mine || __C.model.blur.xvHostOff()); } catch (e) { offNow = false; }
       xb.checked = !pw || listed || !offNow;
       xb.disabled = !pw || listed || (xb.checked && !permit);
       if (sub) sub.textContent = !pw ? __G.pure.uiText('admXblkNoPw', 'Always on in a room with no password. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
@@ -7742,7 +7755,7 @@
     document.getElementById('adm-ai-notes').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'ain', e.target.value === 'off' || e.target.value === 'ask' ? e.target.value : 'allowed'); paintAiNotesAdmin(); };
     document.getElementById('chatlog').addEventListener('scroll', () => {
       const log = document.getElementById('chatlog');
-      if ((0, /*()*/__C.logNearBottom)(log)) paintChatNew(true);
+      if (logNearBottom(log)) paintChatNew(true);
     });
     document.getElementById('chatlog').addEventListener('keydown', (e) => {
       if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches || !e.target.matches('.cmsg[data-line]')) return;
@@ -7781,12 +7794,12 @@
         const id = rTap.getAttribute('data-react-id');
         const em = rTap.getAttribute('data-react-pick') || rTap.getAttribute('data-react-chip');
         if (!id || !__C.model.chat.lines().has(id)) return;
-        if (!(0, /*()*/__C.viewerMayReact)()) return;
+        if (!__C.model.chat.viewerMayReact()) return;
         const per = __C.model.chat.reacts().get(id);
         const on = !(per && per.get(em) && per.get(em).has(__C.model.me.myId()));
         reactOpen = null;
         lineOpen = null;
-        if ((0, /*()*/__C.takeReact)(id, em, __C.model.me.myId(), on)) (0, /*()*/__C.sendAll)({ k: 'creact', id: id, e: em, on: on, by: __C.model.me.myId() });
+        if (__C.act.takeReact(id, em, __C.model.me.myId(), on)) (0, /*()*/__C.sendAll)({ k: 'creact', id: id, e: em, on: on, by: __C.model.me.myId() });
         renderChat();
         return;
       }
@@ -7795,7 +7808,7 @@
         const id = ownDel.getAttribute('data-own-del');
         const src = id ? __C.model.chat.lines().get(id) : null;
         if (!src || src.byId !== __C.model.me.myId()) return;
-        if ((0, /*()*/__C.applyOwnDelete)(id, __C.model.me.myId())) {
+        if (__C.act.deleteOwn(id, __C.model.me.myId())) {
           (0, /*()*/__C.sendAll)({ k: 'cdel', id: id, own: __C.model.me.myId() });
           renderChat();
         }
@@ -7812,7 +7825,7 @@
       if (!__C.model.door.amAdmin() || __C.model.chat.tombs().has(id)) return;
       (0, /*()*/__C.admSigned)('cdel', { id }).then((w) => {
         if (!w) return;
-        (0, /*()*/__C.applyCdel)(id, w);
+        __C.act.chatDelete(id, w);
         (0, /*()*/__C.sendAll)({ k: 'cdel', id, w });
         renderChat();
       });
@@ -7854,7 +7867,7 @@
         if (__C.model.door.hasAdminRoom() && !(__C.model.door.amAdmin() || mine)) return; // the same rule as the button and fdelAllowed
         const emit = (w) => {
           const t = { by: __C.model.me.myName(), at: Date.now() };
-          (0, /*()*/__C.takeTomb)(del, t);
+          __C.act.chatTomb(del, t);
           const msg = { k: 'fdel', id: del, by: t.by, at: t.at };
           if (w) msg.w = w;
           (0, /*()*/__C.sendAll)(msg);
@@ -7912,7 +7925,7 @@
       if (!text) return;
       const prayBtn = document.getElementById('pray');
       const m = { id: __G.pure.uid('m'), by: __C.model.me.myName(), byId: __C.model.me.myId(), at: Date.now(), text };
-      if ((0, /*()*/__C.prayOn)() && prayBtn && prayBtn.getAttribute('aria-pressed') === 'true') m.prayer = 1;
+      if (__C.model.chat.prayOn() && prayBtn && prayBtn.getAttribute('aria-pressed') === 'true') m.prayer = 1;
       if (pendingReply) m.reply = { id: pendingReply.id, by: pendingReply.by, text: pendingReply.text };
       if (!__C.act.postChat(m)) return;   // slow mode already holds as many lines as it keeps: this one stays in the box
       inp.value = '';
@@ -7950,12 +7963,12 @@
       });
     })();
     document.getElementById('cattach').onclick = () => {
-      if (!(0, /*()*/__C.mayPinFiles)()) { __C.act.say(__C.model.door.hasAdminRoom() ? 'Guests cannot send files in this room.' : 'Files are not allowed in this meeting.'); return; }
+      if (!__C.model.chat.mayPinFiles()) { __C.act.say(__C.model.door.hasAdminRoom() ? 'Guests cannot send files in this room.' : 'Files are not allowed in this meeting.'); return; }
       __C.act.say(__G.pure.uiText('p2pUploadWarn', 'Sexually explicit and illegal images are blocked. Sharing illegal images is a crime.'), 9000);   // UPLOADIP: the truth, as the picker opens
       document.getElementById('cfile-in').click();
     };
     document.getElementById('cfile-in').addEventListener('change', (e) => {
-      if (!(0, /*()*/__C.mayPinFiles)()) { __C.act.say(__G.pure.uiText('stFilesAreNotAllowedHere', 'Files are not allowed here.')); e.target.value = ''; return; }
+      if (!__C.model.chat.mayPinFiles()) { __C.act.say(__G.pure.uiText('stFilesAreNotAllowedHere', 'Files are not allowed here.')); e.target.value = ''; return; }
       for (const file of e.target.files) {
         if (file.size > __C.model.consts.MAX_FILE()) { __C.act.say(file.name + ' is over the 25 MB pin limit.'); continue; }
         const reader = new FileReader();
@@ -7979,10 +7992,10 @@
       // The badge rides the dock button; in More (a phone) the count is #chatbadge.
       const docked = !!(chatBtn.parentElement && chatBtn.parentElement.classList.contains('bar'));
       if (n) {
-        if (__C.unread > 0 && docked) { n.hidden = false; n.textContent = __C.unread > 9 ? '9+' : String(__C.unread); }
+        if (__C.model.chat.unread() > 0 && docked) { n.hidden = false; n.textContent = __C.model.chat.unread() > 9 ? '9+' : String(__C.model.chat.unread()); }
         else { n.hidden = true; n.textContent = ''; }
       }
-      chatBtn.setAttribute('aria-label', __C.unread ? 'Chat, ' + __C.unread + ' new' : 'Chat');
+      chatBtn.setAttribute('aria-label', __C.model.chat.unread() ? 'Chat, ' + __C.model.chat.unread() + ' new' : 'Chat');
     }
     const prayBtn = document.getElementById('pray');
     if (prayBtn) prayBtn.onclick = () => {
@@ -8012,7 +8025,7 @@
           const lg = document.getElementById(id);
           if (!lg) continue;
           keep.observe(lg);
-          lg.addEventListener('scroll', () => { lg._atNewest = (0, /*()*/__C.logNearBottom)(lg); }, { passive: true });
+          lg.addEventListener('scroll', () => { lg._atNewest = logNearBottom(lg); }, { passive: true });
         }
       } catch (e) {}
     }
@@ -8186,7 +8199,7 @@
       } else if (e.target.closest('.qdel') && __C.model.door.amAdmin() && !__C.model.chat.tombs().has(qid)) {
         (0, /*()*/__C.admSigned)('cdel', { id: qid }).then((w) => {
           if (!w) return;
-          (0, /*()*/__C.applyCdel)(qid, w);
+          __C.act.chatDelete(qid, w);
           (0, /*()*/__C.sendAll)({ k: 'cdel', id: qid, w });
         });
       }
@@ -8796,7 +8809,7 @@
     setModal.addEventListener('click', (e) => { if (e.target === setModal) setModal.style.display = 'none'; });
     document.getElementById('vqrow').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-vq]'); if (!b) return;
-      (0, /*()*/__C.setVq)(b.dataset.vq || '');
+      __C.act.setVq(b.dataset.vq || '');
     });
     for (const bus of ['stage', 'row', 'stadium']) {
       const inp = document.getElementById('mix-' + bus);
@@ -8881,7 +8894,7 @@
       const html = all.length
         ? all.map(row).join('')
         : '<small data-t="trEmpty" style="color:#667">' + __G.pure.esc(__G.pure.uiText('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
-      (0, /*()*/__C.paintLog)(log, html);
+      paintLog(log, html);
     }
     // SCREEN SHOTS IN THE TRANSCRIPT: this device's own screenshots of the screens it is shown (the media plane takes them,
     // js/core/media/shots.js, by the core's rules: shotsNow, shotShares), placed among the lines at the time each change
@@ -10855,7 +10868,7 @@
         if (__C.model.room.BROADCAST()) {
           flashReactBurst(document.querySelector('.tile.me'), label);
           flashReactBurst(document.getElementById('bc-react'), label);
-          (0, /*()*/__C.sendAudienceReact)(label);
+          __C.act.audienceReact(label);
         } else __C.act.faceReact(label);
       });
     })();
@@ -10903,7 +10916,7 @@
 
     function paintControls() {
       // mic — one labeled control. The word is the action. There is no header Unmute pill.
-      const muted = __C.model.me.myStatus().muted, micLocked = (0, /*()*/__C.amGloballyMuted)();
+      const muted = __C.model.me.myStatus().muted, micLocked = __C.model.me.amGloballyMuted();
       micBtn.classList.toggle('off', muted);
       micBtn.classList.toggle('locked', micLocked);
       micBtn.setAttribute('aria-pressed', muted ? 'false' : 'true');
@@ -10911,7 +10924,7 @@
       micBtn.setAttribute('aria-label', micWord);
       // The dock word stays the screen's ("Mic"); the action is aria-label and title, the state is the colour.
       micBtn.title = micLocked
-        ? (__C.model.door.modOf('me').mute.wait ? (0, /*()*/__C.micLockWords)() : 'Muted for all' + (__C.model.door.modOf('me').mute.by ? ' by ' + __C.model.door.modOf('me').mute.by : '') + ' — someone else has to lift it')
+        ? (__C.model.door.modOf('me').mute.wait ? __C.model.me.micLockWords() : 'Muted for all' + (__C.model.door.modOf('me').mute.by ? ' by ' + __C.model.door.modOf('me').mute.by : '') + ' — someone else has to lift it')
         : (muted ? 'You are muted — tap to speak. Shortcut: Alt+A' : 'Your mic is on — tap to mute. Shortcut: Alt+A');
       if (unmuteBtn) {
         const lob = document.getElementById('lobby');
@@ -11026,7 +11039,7 @@
         if (!watching && typeof __C.model.me.myStatus() !== 'undefined' && __C.model.me.myStatus()) {
           muted = !!__C.model.me.myStatus().muted;
           camOff = !!__C.model.me.myStatus().camOff;
-          if (typeof __C.amGloballyMuted === 'function' && (0, /*()*/__C.amGloballyMuted)()) { muted = true; locked = true; }
+          if (__C.model.me.amGloballyMuted()) { muted = true; locked = true; }
         }
       } catch (e) {}
       mic.hidden = !muted;
@@ -13432,7 +13445,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 829, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"pipCardReady":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"clog":0,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"hostBotStop":1},"media":{},"lib":{"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 831, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"pipCardReady":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"clog":0,"bcActButtons":1,"pwSetRoom":1,"pwBan":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"DEBUG_ON":0,"withMentions":1,"avatarChip":1,"sendAll":1,"admSigned":1,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"leaveSeededService":1,"releaseLeaveAsk":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"hostBotStop":1},"media":{},"lib":{"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

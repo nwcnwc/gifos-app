@@ -116,7 +116,7 @@
     // the mic: viewKit.micControls wires micBtn (a tap is act.mic, a press-and-hold the chooser); the view paints what the core says
     fn('paintControls', function () {
       var muted = !!me().muted, locked = false;
-      try { locked = !!C.amGloballyMuted(); } catch (e) {}
+      try { locked = !!C.model.me.amGloballyMuted(); } catch (e) {}
       micBtn.classList.toggle('off', muted);
       micBtn.classList.toggle('locked', locked);
       micBtn.setAttribute('aria-pressed', muted ? 'false' : 'true');

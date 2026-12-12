@@ -504,7 +504,7 @@
       var t = box.children[i];
       if (!t) { t = document.createElement('span'); t.className = 'stgname'; box.appendChild(t); }
       var nm = nameOf(C, want[i]);
-      try { if (!nm && C.displayName) nm = String(C.model.roster.displayName(want[i]) || ''); } catch (e) {}
+      try { if (!nm) nm = String(C.model.roster.displayName(want[i]) || ''); } catch (e) {}
       if (t.textContent !== nm) t.textContent = nm;
       t.hidden = !nm;
       t.style.left = Math.round(ox + i * cw) + 'px';
@@ -546,7 +546,7 @@
         if (isMe) { var a = GifOS.store && GifOS.store.identity().avatar; if (a) { url = a.url || ''; hash = a.hash || ''; } }
         else { var q = C.model.roster.peers().get(w.pid); if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; } }
       } catch (e) {}
-      var name = nameOf(C, w.pid); try { if (!name && C.displayName) name = String(C.model.roster.displayName(w.pid) || ''); } catch (e) {}
+      var name = nameOf(C, w.pid); try { if (!name) name = String(C.model.roster.displayName(w.pid) || ''); } catch (e) {}
       var ini = ''; try { ini = GifOS.pure.nameInitial ? String(GifOS.pure.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
       el.dataset.pid = String(w.pid);
       el.style.left = Math.round(w.x) + 'px'; el.style.top = Math.round(w.y) + 'px';
@@ -581,7 +581,7 @@
   var CELL_NAME_MIN_PX = 48;
   function cellName(C, pid) {
     var nm = '';
-    try { nm = String((C.displayName ? C.model.roster.displayName(pid) : nameOf(C, pid)) || ''); } catch (e) { nm = ''; }
+    try { nm = String(C.model.roster.displayName(pid) || ''); } catch (e) { nm = ''; }
     if (nm && nm !== '\u2026') return nm;
     try {
       var mn = C.model && C.model.net && C.model.net.meshNode ? C.model.net.meshNode() : null;

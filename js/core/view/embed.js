@@ -983,7 +983,7 @@
     }
 
     // ---- REACTIONS: the meeting's audience reactions, sent the same way. Shown while the host lets guests react.
-    function reactShows() { var ok = false; try { ok = !!C.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && roomHosted() && ok; }
+    function reactShows() { var ok = false; try { ok = !!C.model.chat.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && roomHosted() && ok; }
     var reactSig = '';
     function paintReactBtn() {
       var b = $('emb-react');
@@ -1006,7 +1006,7 @@
     }
     function sendReact(e, from) {
       if (!reactShows()) return;
-      try { C.sendAudienceReact(e); } catch (x) { return; }
+      try { C.act.audienceReact(e); } catch (x) { return; }
       var fly = document.createElement('span'); fly.className = 'emb-react-fly'; fly.textContent = e; fly.setAttribute('aria-hidden', 'true');
       var r = from.getBoundingClientRect();
       fly.style.left = Math.round(r.left + r.width / 2) + 'px'; fly.style.top = Math.round(r.top) + 'px';
