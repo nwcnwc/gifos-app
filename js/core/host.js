@@ -139,7 +139,8 @@
       if (now !== false) fn();
       return [topic];
     };
-    L.bus = Object.freeze({ on, say: (topic, ...a) => { for (const fn of topics.get(topic) || []) { try { fn(...a); } catch (e) {} } } });
+    // say() answers whether any painter is subscribed to the topic (true / false only: a painter's return never travels).
+    L.bus = Object.freeze({ on, say: (topic, ...a) => { const fns = topics.get(topic) || []; for (const fn of fns) { try { fn(...a); } catch (e) {} } return fns.length > 0; } });
     let ran = false, ended = false;
     function run() {
       if (ran) throw new Error('GifOS core: a meeting runs once');
