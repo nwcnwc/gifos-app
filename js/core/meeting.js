@@ -839,7 +839,7 @@
     // (mainVideoChoice), a camera pick steps me up first (stageCamPick), and every step down turns the camera off (setStage).
     // It is a rule about my own picture: what I receive and forward for others is the same on every surface.
     // The surface is the host's fact, handed through the seam table (js/core/view/meet.js, cast.js, audio.js and the Node host
-    // set it). SURFACE_ROWS: this surface draws the Rows' comfy tiles (meet.html and cast.html say rows: js/meet-views.js).
+    // set it). SURFACE_ROWS: this surface draws the Rows' comfy tiles (meet.html and cast.html say rows: js/core/view/views.js).
     const SURFACE = (__G.viewSurface || {}).name || '', SURFACE_ROWS = !!(__G.viewSurface || {}).rows;
     const BC_INTENT = !!(EMBED && !EMBED.bad) || SURFACE === 'cast',
       STAGE_CAM_ONLY = SURFACE === 'app';
@@ -12448,7 +12448,7 @@
     // ever HIDE a peer I can positively classify as non-row-mate from its occ
     // coord; a peer whose coord I don't yet know stays visible (don't hide the
     // unclassifiable — a not-yet-synced row-mate must not blink out).
-    // A room the comfy layout draws (meet-views comfyAllowed's rule, from the meeting's own facts): not a broadcast,
+    // A room the comfy layout draws (core/view/views comfyAllowed's rule, from the meeting's own facts): not a broadcast,
     // not an app room, not a solo app (the page's body.broadcast / app-room / solo-app).
     function comfyRoom() { return !BROADCAST && !appRoomOn && !soloAppOn; }
     // gridMate: a seat whose face my grid holds by the row rule: a row-mate (same section + row), or a seat whose cell I
