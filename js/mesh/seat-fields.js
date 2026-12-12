@@ -1044,6 +1044,9 @@
     ["walkedFrom", "i32"],   // int = -1  (line 2068)
     ["doorWalk", "<i32>"],   // OSet<int>  (line 2068)
     ["cutHalf", "<i32>"],   // OSet<int>  (line 2068)
+    ["cutBareAt", "i32"],   // int = -1  (line 2068)
+    ["cutLeftAt", "i32"],   // int = -1  (line 2068)
+    ["cutSaw", "i32"],   // int = -1  (line 2068)
     ["cutBy", "i32"],   // int = -1  (line 2068)
     ["cutRx", "i64"],   // long long = -1  (line 2068)
     ["cutSatAt", "i32"],   // int = -1  (line 2068)
@@ -1626,6 +1629,9 @@
     c7TowardEp: -1,
     goAt: -1,
     walkedFrom: -1,
+    cutBareAt: -1,
+    cutLeftAt: -1,
+    cutSaw: -1,
     cutBy: -1,
     cutRx: -1,
     cutSatAt: -1,

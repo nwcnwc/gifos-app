@@ -33,6 +33,7 @@
  *   fabricLinkOpen       A2     my end reads OPEN
  *   fabricOpenPeers      A2     the seats on my open links
  *   fabricPcLate         A1     L7.11.1: my dc to x reads open and my pc to it is not `connected` (o.fhop.pcOn(pid), the page's own p.connected)
+ *   fabricBare           A1     TURN.5.5: o.fhop.conns() is empty (my own pcs: each closed, or disconnected past FH_DISC)
  *   fabricLinkState      A2     my end's view
  *   fabricMyDoors        A2     my door count
  *   fabricMyKnocks       A2     my knock count
@@ -350,6 +351,8 @@
     }
     // C++: mesh_fhop.inc:fabricPcLate   (L7.11.1: the dc reads open, the pc `disconnected`: a late keeper is handed no knocker)
     function fabricPcLate(a, x) { if (!fh || !fh.pcOn || a !== me || x < 0 || x === me) return false; if (F.fabricLinkState(a, x) !== LS_OPEN) return false; const p = ID.pid(x); return !!p && !fh.pcOn(p); }
+    // C++: mesh_turn.inc:fabricBare   (TURN.5.5: myConns() is empty: my own transports states, never a fact about a peer)
+    function fabricBare(a) { return !!fh && a === me && fh.conns().length === 0; }
     // C++: mesh_fhop.inc:fhopFriendFor
     function fhopFriendFor(a, x) { if (!fh || a !== me || x < 0) return false; const p = ID.pid(x); return !!p && !!fh.friendFor(p); }
     // FHOP.8 door-call (C++: mesh_fhop.inc fhDoorCall, fhDoorDue; the law text: docs/healing-laws.md). The page face (o.fhop)
@@ -613,7 +616,7 @@
     const OWN = {
       fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
       fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
-      fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
+      fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate, fabricBare,
       fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
       // SUB.13.6 the walk out (the referral, "you alone", my seat leaves for its own number: meet-turn walkOutStep)

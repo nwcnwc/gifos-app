@@ -250,8 +250,14 @@
         if (it !== undefined && it.at >= 0 && it.by >= 0) { if (it.by === this.id) return false; h = it.by; rx = it.rx; }
         else if (this.cutBy >= 0 && this.cutBy !== this.id && this.occGet(0) < 0 && this.LT() - this.cutRx <= K.DIG_TTL) { h = this.cutBy; rx = this.cutRx; }   // TURN.5.3.1: ...or my own death verdict took it sooner (silence is a crash or a cut: the same dial tells them apart, on the same clock)
         else return false;
-        if (this.cutAge(rx) <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;   // TURN.5.3.7: aged on my own clock from my seat
+        // TURN.5.5 A SEAT NONE OF WHOSE PCS CARRIES WAITS FOR NO REPORT. The age of the root report is "no chain of links reaches me": a seat whose
+        // own pcs all read closed or disconnected has no link for a chain to end on, so the report clock has nothing left to say. Its re-dial of the
+        // seat it hangs from went out as its pcs went down: one dial verdict (FHOP_RELAY_ASK) later that verdict is the cut, or a path.
+        if (this.f.fabricBare(this.id)) { if (this.cutBareAt < 0) this.cutBareAt = this.TICK | 0; } else this.cutBareAt = -1;
+        const bare = this.cutBareAt >= 0 && this.TICK - this.cutBareAt >= K.FHOP_RELAY_ASK && this.TICK - this.cutSatAt >= K.FHOP_RELAY_ASK;
+        if (!bare && this.cutAge(rx) <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;   // TURN.5.3.7: aged on my own clock from my seat
         if (this.f.fabricCutProbe(this.id, h) !== 2) return false;
+        this.cutSaw = h; if (bare) this.trace('TURN.5.5-BARE', this.id, this.coord, 'root=%d bare=%d', h, (this.TICK | 0) - this.cutBareAt);
         this.trace('TURN.5.3-CUT', this.id, this.coord, 'root=%d age=%lld', h, this.cutAge(rx)); return true;
       }
       if (this.rootDig.at < 0 || this.cutAge(this.rootDig.rx) <= K.DIG_TTL) return false;
@@ -280,8 +286,9 @@
     // door's list is read without them (the Section-1 seats whose reports are on time in my table, and the seat whose word I follow).
     cutLeave(said) {
       this.cutHalf.clear(); if (said >= 0) this.cutHalf.add(said);
-      if (this.coord.pc === 0) for (const d of this.s1tab.values()) { if (d.at >= 0 && d.by >= 0 && d.by !== this.id && this.LT() - d.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) this.cutHalf.add(d.by); }
-      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.requeue('TURN.5.3-cut');   // (the goodbye goes by the door, D6c.4)
+      const bare = this.cutBareAt >= 0 && said < 0;   /* TURN.5.5: no pc of mine carried: nobody reached me, so I have no half (a report on time in my table is older than my pcs going down) */
+      if (this.coord.pc === 0 && !bare) for (const d of this.s1tab.values()) { if (d.at >= 0 && d.by >= 0 && d.by !== this.id && this.LT() - d.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) this.cutHalf.add(d.by); }
+      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.cutLeftAt = this.TICK | 0; this.cutBareAt = -1; if (said >= 0) this.cutSaw = -1; this.subEarly = false; this.requeue('TURN.5.3-cut');   /* TURN.5.6: this entry is a cut leaver-s: its ask may open on its own verdicts */   // (the goodbye goes by the door, D6c.4)
       if (this.line >= 0) { this.trace('LINEAGE', this.id, null, 'from=%d to=-1 why=cut', this.line); this.line = -1; this.mergeTick = -1; }   // TURN.5.3.3: I left that room: no frame of mine is its door moving (SUB.1 b), and none of its seats' frames moves mine
     },
     // C++: mesh_island.inc:Seat::pipeBeat
