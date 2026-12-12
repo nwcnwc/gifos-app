@@ -224,7 +224,7 @@
       // Still at the door (no seat yet) the host's signed state has not been heard, which says nothing about the room: the core's
       // answer stays Connecting until the way in is done (a TURN-only viewer waits here longest: hotel Wi-Fi, 0.9.28.30 field).
       var know = verdict();
-      var full = false; try { full = !picture && !!C.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
+      var full = false; try { full = !picture && !!C.model.door.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
       if (picture) know = 'room';   // a picture is playing: nothing to wait on
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
       if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
@@ -517,7 +517,7 @@
     function handTap() {
       if (!joined()) return;
       C.myStatus.hand = C.myStatus.hand ? null : Date.now();
-      try { C.broadcastStatus(); } catch (e) {}
+      try { C.act.sendStatus(); } catch (e) {}
       paint();
     }
     var pplSig = '';
@@ -906,7 +906,7 @@
       if (!n) return;
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
-      try { C.broadcastStatus(); } catch (e) {}   // the room learns the name with this seat's next status
+      try { C.act.sendStatus(); } catch (e) {}   // the room learns the name with this seat's next status
       showNameCard(false);
       sendChat();
     }
@@ -1251,7 +1251,7 @@
       tried = true;
       $('emb-pw').value = '';
       $('emb-card').hidden = true;
-      C.joinWithPw(pw);
+      C.act.joinWithPw(pw);
       paint();
     };
     if (controls.has('volume')) {
@@ -1289,20 +1289,20 @@
       row.hidden = false;
       var dbgUrl = '';
       // The embed's record is a small ring: the newest few sessions, a few MB. Set before the recorder's first batch.
-      try { var D0 = C.model.net.DLOG(), s0 = C.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS, surface: 'embed' }); } catch (e) {}
+      try { var D0 = C.model.net.DLOG(), s0 = C.model.net.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS, surface: 'embed' }); } catch (e) {}
       var clr = $('emb-debug-clear'), cfm = $('emb-debug-confirm');
       var askClear = function (on) { if (cfm) cfm.hidden = !on; if (clr) clr.hidden = !!on; };
       if (clr) clr.onclick = function () { askClear(true); };
       if ($('emb-debug-no')) $('emb-debug-no').onclick = function () { askClear(false); };
       if ($('emb-debug-yes')) $('emb-debug-yes').onclick = function () {
         askClear(false);
-        var st = null; try { st = C.dlogStoreGet(); } catch (e) {}
+        var st = null; try { st = C.model.net.dlogStoreGet(); } catch (e) {}
         Promise.resolve(st && st.clear()).then(function () { note.textContent = ' ' + tr('dbgCleared', 'Cleared.'); }, function () { note.textContent = ' ' + tr('dbgFail', 'Could not export the debug log.'); });
       };
       var SECRET = /"([A-Za-z0-9_.-]*(?:pass|pw|secret|cred|token|auth|private|seed|apikey|roomkey|hostkey)[A-Za-z0-9_.-]*)"\s*:\s*"(?:[^"\\]|\\.)*"/gi;
       btn.onclick = function () {
         var D = null, store = null;
-        try { D = C.model.net.DLOG(); store = C.dlogStoreGet(); } catch (e) {}
+        try { D = C.model.net.DLOG(); store = C.model.net.dlogStoreGet(); } catch (e) {}
         if (!D || !store) { note.textContent = ' ' + tr('dbgNone', 'No debug log on this device.'); return; }
         btn.disabled = true; note.textContent = '';
         Promise.resolve().then(function () { try { if (C.model.net.dlogRec() && C.model.net.dlogRec().live()) return C.model.net.dlogRec().flush(true); } catch (e) {} })

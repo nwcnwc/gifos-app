@@ -295,7 +295,7 @@
       let seen = false;
       try { seen = sessionStorage.getItem('gifos_rec_seen') === seenVal; } catch (e) {}
       if (seen) { if (existing) existing.remove(); return; }
-      if ((0, /*()*/__C.leftDialogUp)()) { if (existing) existing.remove(); return; }
+      if (__C.model.door.leftDialogUp()) { if (existing) existing.remove(); return; }
       if (existing) {
         // The recorder's name can land after their status.
         const t = existing.querySelector('#rec-notice-title');
@@ -339,7 +339,7 @@
       const botP = bg.querySelector('#rec-notice-bot');
       if (botP) botP.textContent = 'The host\'s bot, ' + order.bot + ', records each speaker in this ' + (__C.model.room.BROADCAST() ? 'broadcast' : 'meeting') + ' to make a transcript.';
       const stopBot = bg.querySelector('#rec-notice-stop');
-      if (stopBot) stopBot.onclick = () => { bg.remove(); (0, /*()*/__C.hostBotStop)(); };
+      if (stopBot) stopBot.onclick = () => { bg.remove(); __C.act.hostBotStop(); };
       const leave = bg.querySelector('#rec-notice-leave');
       if (leave) leave.onclick = () => {
         bg.remove();
@@ -376,7 +376,7 @@
         bg.querySelector('#hostbot-card-title').textContent = (res.name || 'Your hosted bot') + ' could not join';
         bg.querySelector('#hostbot-card-why').textContent = 'Your hosted bot could not join: ' + (HOSTED_WHY[res.word] || 'the hosted bot service said no (' + String(res.word || 'unknown') + ')') + '.' +
           (Number.isFinite(res.retryIn) ? ' Trying again in ' + res.retryIn + ' s.' : '');
-        bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); (0, /*()*/__C.hostBotStop)(); };
+        bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); __C.act.hostBotStop(); };
         bg.querySelector('#hostbot-card-go').onclick = () => { bg.remove(); };
         document.body.appendChild(bg);
       }
@@ -394,8 +394,8 @@
         '<button id="hostbot-card-no" type="button" class="appear-secondary">Not this time</button>' +
         '<button id="hostbot-card-go" type="button" class="appear-primary">Start</button></div></div>';
       bg.querySelector('#hostbot-card-title').textContent = (res.name || 'Your meeting bot') + ' is set to transcribe meetings you host';
-      bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); (0, /*()*/__C.hostBotStop)(); };
-      bg.querySelector('#hostbot-card-go').onclick = () => { bg.remove(); if (!res.open || !res.open()) (0, /*()*/__C.hostBotStop)(); };
+      bg.querySelector('#hostbot-card-no').onclick = () => { bg.remove(); __C.act.hostBotStop(); };
+      bg.querySelector('#hostbot-card-go').onclick = () => { bg.remove(); if (!res.open || !res.open()) __C.act.hostBotStop(); };
       document.body.appendChild(bg);
     }
     function paintAirKind(cls, text) {
@@ -488,7 +488,7 @@
       const b = document.body.classList;
       let watching = false;
       if (__C.model.room.BROADCAST()) {
-        let pub = (0, /*()*/__C.barKind)() === 'bc-host';
+        let pub = __C.model.me.barKind() === 'bc-host';
         try { pub = __C.model.bc.bcMayPublishAv(); } catch (e) {}
         watching = !pub;
       }
@@ -504,7 +504,7 @@
       const toggle = document.getElementById('bartoggle');
       if (!bar || !more || !toggle) return;
       const phone = phoneLayout();
-      const kind = (0, /*()*/__C.barKind)();
+      const kind = __C.model.me.barKind();
       const narrowKey = __C.model.room.BROADCAST() && window.innerWidth < 1100;
       const key = kind + '|' + (phone ? 'phone' : 'wide') + '|' + (narrowKey ? 'narrow' : 'full');
       if (!bar.dataset.idleGuard) {
@@ -567,7 +567,7 @@
       // buttons in 320px) and on a service window under 1100px; whole words
       // on a wide window where older eyes read them at 16px (qa-meet-desktop).
       const narrowService = __C.model.room.BROADCAST() && window.innerWidth < 1100;
-      const labelSet = dockLabelSet({ short: phone || narrowService, end: (0, /*()*/__C.barKind)() === 'bc-host', t: __G.pure.uiText });
+      const labelSet = dockLabelSet({ short: phone || narrowService, end: __C.model.me.barKind() === 'bc-host', t: __G.pure.uiText });
       Object.keys(labelSet).forEach((id) => {
         const el = document.querySelector('#' + id + ' .docklab');
         if (!el) return;
@@ -617,7 +617,7 @@
         const end = mode === 'end';
         // The "left" dialog on screen keeps its words: a door that turned this person away ("This meeting is full")
         // wrote them, and this paint runs again on every admin-state change.
-        const leftShown = (0, /*()*/__C.leftDialogUp)();
+        const leftShown = __C.model.door.leftDialogUp();
         const sayLeft = (id, text) => { if (!leftShown) say(id, text); };
         if (leave) {
           if (end) {
@@ -987,7 +987,7 @@
       if (!fixName() && GifOS.care && typeof GifOS.care.onChange === 'function') unfix = GifOS.care.onChange(() => { if (!bg.isConnected || fixName()) { if (unfix) unfix(); unfix = null; } });
       bg.querySelector('#appear-file').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
-        (0, /*()*/__C.applyAvatarFile)(file).then(() => paint());
+        __C.act.applyAvatarFile(file).then(() => paint());
       });
       input.focus();
       {
@@ -996,7 +996,7 @@
           GifOS.store.setName(passName() || input.value.trim());
           try { sessionStorage.setItem('gifos_appear_ok', '1'); sessionStorage.setItem('gifos_appeared', '1'); } catch (e) {}
           bg.remove();
-          try { __C.act.stale('tiles'); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__C.pushLeaf)(); } catch (e) {}
+          try { __C.act.stale('tiles'); __C.act.sendStatus(); __C.act.pushLeaf(); } catch (e) {}
         };
         bg.querySelector('#nmok').onclick = save;
         // Clear blanks the name and the picture, then closes (qa-meet-desktop).
@@ -1008,7 +1008,7 @@
           paint();
           try { sessionStorage.setItem('gifos_appear_ok', '1'); sessionStorage.setItem('gifos_appeared', '1'); } catch (e) {}
           bg.remove();
-          try { __C.act.stale('tiles'); (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__C.pushLeaf)(); } catch (e) {}
+          try { __C.act.stale('tiles'); __C.act.sendStatus(); __C.act.pushLeaf(); } catch (e) {}
         };
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
       }
@@ -1095,8 +1095,8 @@
         try {
           GifOS.tvPublish.paint({
             show: () => !!(show && __C.model.door.amAdmin() && __C.model.door.hasAdminRoom()),
-            room: () => GifOS.link.nameOfKey((0, /*()*/__C.roomKey)() || ''),
-            roomKey: () => (0, /*()*/__C.roomKey)(),
+            room: () => GifOS.link.nameOfKey(__C.model.room.roomKey() || ''),
+            roomKey: () => __C.model.room.roomKey(),
             sign: (act, extra) => (0, /*()*/__C.admSigned)(act, extra).then((w) => { if (!w) throw new Error('no host key'); return w; }),
             text: (k, en) => __G.pure.uiText(k, en),
             hasPassword: () => !!(__C.model && __C.model.door && __C.model.door.hasRoomPw()),
@@ -1169,7 +1169,7 @@
     yield 163;
     {
       const b = document.getElementById('ai-assist');
-      if (b) b.addEventListener('click', () => (0, /*()*/__C.becomeAssistant)(b.getAttribute('aria-checked') !== 'true'));
+      if (b) b.addEventListener('click', () => __C.act.becomeAssistant(b.getAttribute('aria-checked') !== 'true'));
       let on0 = false;
       try { on0 = sessionStorage.getItem('gifos_bot') === '1'; } catch (e) {}
       if (on0) paintAssistant(true);   // a bot=1 page shows the lobby switch On
@@ -1854,7 +1854,7 @@
         const up = document.pictureInPictureElement || Array.from(document.querySelectorAll('video')).find((x) => x.webkitPresentationMode === 'picture-in-picture');
         if (up && up.id !== 'piplens' && up.id !== 'pipcard' && pipLevel({ v: up }) > 0) exitPip('blur-rose');
       } catch (e) {}
-      (0, /*()*/__C.sendVisPark)(); // hidden-viewer dormancy re-aims with the float (and catches mates that connected while hidden)
+      __C.act.sendVisPark(); // hidden-viewer dormancy re-aims with the float (and catches mates that connected while hidden)
       docPipAim();
       // No picture and no document float: keep the meeting card ready (one
       // frame on change, no clock) so the next ask can open it at once.
@@ -1897,7 +1897,7 @@
         }
         pipHintArmed = false;
       }
-      (0, /*()*/__C.sendVisPark)();
+      __C.act.sendVisPark();
     });
     document.addEventListener('fullscreenchange', () => { if (!pageFull()) awayFull(false); });
     // On a phone a float is for when you are away. A touch on the meeting
@@ -2036,7 +2036,7 @@
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
       el.style.display = '';
-      if (left <= 0) (0, /*()*/__C.closeRoomNoHost)();
+      if (left <= 0) __C.act.closeRoomNoHost();
     }
     yield 467;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
@@ -2046,7 +2046,7 @@
       try { __C.act.updating(); } catch (e) {}   // the core writes the resume note (joined, a share up; never a device)
       // The update is a wait like any join: its steps carry across the reload (js/meet-progress.js flow 'update').
       let upStep = '';
-      try { if (typeof __C.progressStart === 'function' && (0, /*()*/__C.progressStart)('update')) { (0, /*()*/__C.progressTick)(); const w = (0, /*()*/__C.progressWords)(); if (w) upStep = w.head + ' '; } } catch (e) {}
+      try { if (__C.act.progressStart('update')) { __C.act.progressTick(); const w = __C.model.me.progressWords(); if (w) upStep = w.head + ' '; } } catch (e) {}
       try { __C.act.say(upStep + (target.emergency ? 'An important GifOS update is out. ' : '') + 'Updating to GifOS v' + target.latest + ' — you stay in this meeting.', 0, 'note', 'progress'); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
     }
@@ -2655,7 +2655,7 @@
       const broadcast = __C.model.room.BROADCAST();
       const host = broadcast && ((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin'));
       const blocked = document.body.classList.contains('admroom') && document.body.classList.contains('notadmin');
-      const ids = (!broadcast || !host || blocked) ? [] : (0, /*()*/__C.stageModList)();
+      const ids = (!broadcast || !host || blocked) ? [] : __C.model.stage.stageModList();
       if (!ids.length) {
         el.classList.remove('on');
         el.hidden = true;
@@ -2940,7 +2940,7 @@
             if (e.preventDefault) e.preventDefault();
             try {
               const cur = __C.model.door.modOf(id).blur;
-              (0, /*()*/__C.setMod)(id, 'blur', !(cur && cur.on));
+              __C.act.moderate(id, 'blur', !(cur && cur.on));
             } catch (err) {}
           });
           tile.appendChild(box);
@@ -3611,7 +3611,7 @@
       viewpick.addEventListener('click', (e) => {
         const b = e.target && e.target.closest && e.target.closest('.vp-mode');
         if (!b) return;
-        (0, /*()*/__C.setView)(b.dataset.view, 'pick');
+        __C.act.setView(b.dataset.view, 'pick');
         viewpick.dataset.picked = '1';
         // The Stage view takes the screen in the same tap (a browser asks for the tap's own gesture).
         if (b.dataset.view === 'stage' && window.__meetView === 'stage') svFullscreen();
@@ -3650,7 +3650,7 @@
       const pw = presentbtn.querySelector('.vb-word');
       if (pw) pw.textContent = __G.pure.uiText('viewPresent', 'Present');
       presentbtn.addEventListener('click', () => {
-        (0, /*()*/__C.setView)('drag', 'present');
+        __C.act.setView('drag', 'present');
         const de = document.documentElement;
         const full = !!(document.fullscreenElement || document.webkitFullscreenElement);
         const turn = () => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
@@ -3668,7 +3668,7 @@
       paintFit();
     });
     // An app or a broadcast that starts or stops while Focus is chosen.
-    try { new MutationObserver(() => { try { (0, /*()*/__C.syncFocus)(); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+    try { new MutationObserver(() => { try { __C.act.stale('focus'); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
     yield 610;
     const CT_ICONS = {
       present: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><rect x="14" y="11" width="5.5" height="4.5" rx="1"/><path d="M8 21h8"/></svg>',
@@ -4541,7 +4541,7 @@
       try {
         const P = GifOS.meetViews.pinch;
         P.install({
-          cropOf: (key) => (0, /*()*/__C.viewerCropOf)(key),
+          cropOf: (key) => __C.model.roster.viewerCropOf(key),
           setCrop: (key, c) => __C.act.viewerCrop(key, c),
           applySquare: (h) => (0, /*()*/__C.applyViewerCrop)(h),
           closeWin: () => { if (tileWin.el) closeTileWin(); },
@@ -4650,7 +4650,7 @@
       const zoom = sec.querySelector('input');
       zoom.setAttribute('aria-label', 'Zoom');
       pv.muted = true; pv.srcObject = stream; const pr = pv.play(); if (pr && pr.catch) pr.catch(() => {});
-      let crop = Object.assign({ x: 0.5, y: 0.5, s: 1 }, isMe ? (window.__senderCrop.get() || {}) : ((0, /*()*/__C.viewerCropOf)(P.key(el)) || {}));
+      let crop = Object.assign({ x: 0.5, y: 0.5, s: 1 }, isMe ? (window.__senderCrop.get() || {}) : (__C.model.roster.viewerCropOf(P.key(el)) || {}));
       let pushT = 0;
       const push = () => {
         if (isMe) {
@@ -4765,7 +4765,7 @@
         if (/recording/i.test(t)) t = 'recording';
         if (t) { const sp = document.createElement('span'); sp.textContent = t; info.appendChild(sp); }
       });
-      if ((isMe || isStage) && (0, /*()*/__C.meOnStage)() && !__C.model.me.myStatus().scr) twStageFrameSection(win);
+      if ((isMe || isStage) && __C.model.stage.meOnStage() && !__C.model.me.myStatus().scr) twStageFrameSection(win);
       else if (isMe || el.dataset.tier === 'row' || (GifOS.meetViews.pinch.key(el) && el.querySelector(':scope > video'))) twCropSection(win, el, isMe);
       if (!isStage && !win.querySelector('.tw-pad')) {
         // No live picture to show (camera off, or a Stadium face): the
@@ -4788,7 +4788,7 @@
         if (__C.model.me.myStatus().scr) row.appendChild(twButton(__G.pure.uiText('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
       } else if (isStage) {
         if (__C.model.me.myStatus().scr) row.appendChild(twButton(__G.pure.uiText('stopShare', 'Stop sharing'), false, () => { try { __C.act.share(false); } catch (e) {} closeTileWin(); }, 'danger'));
-        else if ((0, /*()*/__C.meOnStage)()) {
+        else if (__C.model.stage.meOnStage()) {
           const sb = document.getElementById('stagebtn');
           if (sb) row.appendChild(twButton('Step off the stage', false, () => { sb.click(); closeTileWin(); }));
         }
@@ -5347,7 +5347,7 @@
           tog.className = on ? 'on' : '';
           tog.textContent = on ? __G.pure.uiText('waitOn', 'On') : __G.pure.uiText('waitOff', 'Off');
           tog.setAttribute('aria-pressed', on ? 'true' : 'false');
-          tog.onclick = () => (0, /*()*/__C.setWaitingRoom)(!__C.model.door.waitingSince());
+          tog.onclick = () => __C.act.setWaitingRoom(!__C.model.door.waitingSince());
           host.appendChild(lab);
           host.appendChild(tog);
         }
@@ -5407,7 +5407,7 @@
         else if (r.muted) flags.push(__G.pure.uiText('muted', 'Muted'));
         if (r.camOff) flags.push(__G.pure.uiText('camOffChip', 'Camera off'));
         if (r.reconnecting) flags.push(__G.pure.uiText('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
-        if (!r.me && !__C.model.door.hasAdminRoom() && (0, /*()*/__C.hostRename)(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
+        if (!r.me && !__C.model.door.hasAdminRoom() && __C.act.hostRename(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -5426,7 +5426,7 @@
           b.onclick = () => {
             let on = false;
             try { const cur = __C.model.door.modOf(r.id).mute; on = !(cur && cur.on); } catch (e) { on = true; }
-            (0, /*()*/__C.setMod)(r.id, 'mute', on);
+            __C.act.moderate(r.id, 'mute', on);
             paintRoster();
           };
           row.appendChild(b);
@@ -5436,7 +5436,7 @@
           acts.className = 'acts';
           if (!__C.model.door.hasAdminRoom()) {
             // An open-floor room: a name can only be reset to the neutral default, and nobody is spotlit.
-            if ((0, /*()*/__C.hostRename)(r.id) !== __C.model.consts.RENAME_RESET()) {
+            if (__C.act.hostRename(r.id) !== __C.model.consts.RENAME_RESET()) {
               const reset = document.createElement('button');
               reset.type = 'button';
               reset.className = 'renamebtn';
@@ -5469,10 +5469,10 @@
             ren.onclick = () => { renameEditId = r.id; paintRoster(); const box = document.querySelector('.renamebox'); if (box) { try { box.focus(); box.select(); } catch (e) {} } };
             const spot = document.createElement('button');
             spot.type = 'button';
-            spot.className = 'spotbtn' + ((0, /*()*/__C.hostSpot)(r.id) ? ' on' : '');
-            spot.textContent = (0, /*()*/__C.hostSpot)(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight');
-            spot.setAttribute('aria-label', ((0, /*()*/__C.hostSpot)(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight')) + ' ' + r.name);
-            spot.onclick = () => __C.act.spotlightGuest(r.id, !(0, /*()*/__C.hostSpot)(r.id));
+            spot.className = 'spotbtn' + (__C.act.hostSpot(r.id) ? ' on' : '');
+            spot.textContent = __C.act.hostSpot(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight');
+            spot.setAttribute('aria-label', (__C.act.hostSpot(r.id) ? __G.pure.uiText('inView', 'In view') : __G.pure.uiText('spotlight', 'Spotlight')) + ' ' + r.name);
+            spot.onclick = () => __C.act.spotlightGuest(r.id, !__C.act.hostSpot(r.id));
             acts.appendChild(ren);
             acts.appendChild(spot);
           }
@@ -6080,7 +6080,7 @@
       if (!el || !__C.model.door.hasAdminRoom() || !__C.model.door.amAdmin()) return;
       const id = el.dataset.id;
       if (!id || id === __C.model.me.myId()) return;
-      (0, /*()*/__C.setMod)(id, 'app', true);
+      __C.act.moderate(id, 'app', true);
     });
     const bcSeatsEl = document.getElementById('bc-seats');
     if (bcSeatsEl) bcSeatsEl.addEventListener('click', (e) => {
@@ -6261,7 +6261,7 @@
       if (pwModal.dataset.mode === 'join') {
         if (!v) return;
         pwModal.style.display = 'none';
-        (0, /*()*/__C.joinWithPw)(v);   // the core knocks again with it (embed.html's card calls the same)
+        __C.act.joinWithPw(v);   // the core knocks again with it (embed.html's card calls the same)
       } else {
         // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames
         // under a key the room lacks, and a seated page holds a door's password frame until it is a member, so neither
@@ -6287,7 +6287,7 @@
           if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
           __C.act.purgeFiles(true);
         }
-        (0, /*()*/__C.pwSetRoom)(v);
+        __C.act.pwSetRoom(v);
         pwModal.style.display = 'none';
       }
     };
@@ -6407,7 +6407,7 @@
       admModal.style.display = 'none';
       __C.act.sayState('adminSignedIn');
       applyAdminUi();
-      (0, /*()*/__C.broadcastStatus)(); // the next signed heartbeat announces my adminship to every peer
+      __C.act.sendStatus(); // the next signed heartbeat announces my adminship to every peer
     };
 
     // ---- who is on this meeting (names + addresses) -------------------------------
@@ -6525,12 +6525,12 @@
       const act = b.dataset.bcMod;
       if (!id) return;
       if (act === 'ban') {
-        (0, /*()*/__C.pwBan)(id);
+        __C.act.pwBan(id);
         return;
       }
-      if (act === 'stage') (0, /*()*/__C.setMod)(id, 'app', !(__C.model.door.modOf(id).app && __C.model.door.modOf(id).app.on));
-      else if (act === 'mute') (0, /*()*/__C.setMod)(id, 'mute', !(__C.model.door.modOf(id).mute && __C.model.door.modOf(id).mute.on));
-      else if (act === 'blur') (0, /*()*/__C.setMod)(id, 'blur', !(__C.model.door.modOf(id).blur && __C.model.door.modOf(id).blur.on));
+      if (act === 'stage') __C.act.moderate(id, 'app', !(__C.model.door.modOf(id).app && __C.model.door.modOf(id).app.on));
+      else if (act === 'mute') __C.act.moderate(id, 'mute', !(__C.model.door.modOf(id).mute && __C.model.door.modOf(id).mute.on));
+      else if (act === 'blur') __C.act.moderate(id, 'blur', !(__C.model.door.modOf(id).blur && __C.model.door.modOf(id).blur.on));
       else return;
       showWhoModal();
     });
@@ -6741,7 +6741,7 @@
     }
     yield 1747;
     function enterMeeting(hashOrUrl) {
-      if (document.getElementById('lobby').classList.contains('show')) (0, /*()*/__C.stashJoinAv)();
+      if (document.getElementById('lobby').classList.contains('show')) __C.act.stashJoinAv();
       stopLobbyPreview();
       try {
         const typed = document.getElementById('lob-name-in');
@@ -7030,7 +7030,7 @@
         faceBtn.onclick = () => faceFile.click();
         faceFile.addEventListener('change', () => {
           const file = faceFile.files && faceFile.files[0];
-          (0, /*()*/__C.applyAvatarFile)(file).then(() => paintLobbyAppear());
+          __C.act.applyAvatarFile(file).then(() => paintLobbyAppear());
         });
       }
       const doJoin = () => {
@@ -7281,7 +7281,7 @@
       const inv = document.getElementById('appinvite');
       const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && __C.model.net.seated()
         && !__C.model.room.BROADCAST() && !__C.model.apps.ROOM().solo && __C.model.apps.ROOM().kind !== 'app' && !document.body.classList.contains('app-room')
-        && !!inv && inv.style.display !== 'none' && !(0, /*()*/__C.leftDialogUp)();
+        && !!inv && inv.style.display !== 'none' && !__C.model.door.leftDialogUp();
       if (card.hidden === on) card.hidden = !on;
     }
     (function () {
@@ -7685,27 +7685,27 @@
       try { paintExplicitOption(); } catch (e) {}
     }
     document.getElementById('chatmod').onclick = () => {
-      (0, /*()*/__C.setMod)('*', 'chat', !__C.model.chat.off());
+      __C.act.moderate('*', 'chat', !__C.model.chat.off());
       paintChatGate(); renderChat();
     };
     document.getElementById('adm-chat-guests').onchange = (e) => {
-      (0, /*()*/__C.setMod)('*', 'chat', !e.target.checked);
+      __C.act.moderate('*', 'chat', !e.target.checked);
       paintChatGate(); renderChat();
     };
     document.getElementById('adm-chat-pray').onchange = (e) => {
-      (0, /*()*/__C.setMod)('*', 'pray', !!e.target.checked);
+      __C.act.moderate('*', 'pray', !!e.target.checked);
       paintChatGate();
     };
     document.getElementById('adm-chat-pw').onclick = () => {
       document.getElementById('adm-modal').style.display = 'none';
       document.getElementById('pwbtn').click();
     };
-    document.getElementById('adm-chat-gfile').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'gfile', !!e.target.checked); paintChatGate(); };
-    document.getElementById('adm-chat-greact').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'greact', !!e.target.checked); paintChatGate(); renderChat(); };
-    document.getElementById('adm-chat-qa').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'qa', !!e.target.checked); paintChatGate(); };
-    document.getElementById('adm-chat-chist').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'chist', !!e.target.checked); };
-    document.getElementById('adm-chat-slow').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'slow', !!e.target.checked); };
-    document.getElementById('adm-chat-clink').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'clink', !!e.target.checked); renderChat(); };
+    document.getElementById('adm-chat-gfile').onchange = (e) => { __C.act.moderate('*', 'gfile', !!e.target.checked); paintChatGate(); };
+    document.getElementById('adm-chat-greact').onchange = (e) => { __C.act.moderate('*', 'greact', !!e.target.checked); paintChatGate(); renderChat(); };
+    document.getElementById('adm-chat-qa').onchange = (e) => { __C.act.moderate('*', 'qa', !!e.target.checked); paintChatGate(); };
+    document.getElementById('adm-chat-chist').onchange = (e) => { __C.act.moderate('*', 'chist', !!e.target.checked); };
+    document.getElementById('adm-chat-slow').onchange = (e) => { __C.act.moderate('*', 'slow', !!e.target.checked); };
+    document.getElementById('adm-chat-clink').onchange = (e) => { __C.act.moderate('*', 'clink', !!e.target.checked); renderChat(); };
     // "Block explicit content" (Host settings): the check of what people here SEND (XBLOCK2, Nathan 2026-12-04). A host's
     // choice only in a hosted room with a password that is not listed on gifos.tv, and only a host whose own plan carries
     // explicitBlockOff may turn it off (the host may be a child): for anyone else the box stays on and says why. The box
@@ -7752,7 +7752,7 @@
         ? __G.pure.uiText('setXvInHelpPaid', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Your plan lets you turn it off. It changes only what you see: what you send follows the host\u2019s setting.')
         : __G.pure.uiText('setXvInHelp', 'Checks the video you receive, on this device, and blurs sexually explicit pictures. Nothing is sent anywhere. Paid plans can turn this off.');
     }
-    document.getElementById('adm-ai-notes').onchange = (e) => { (0, /*()*/__C.setMod)('*', 'ain', e.target.value === 'off' || e.target.value === 'ask' ? e.target.value : 'allowed'); paintAiNotesAdmin(); };
+    document.getElementById('adm-ai-notes').onchange = (e) => { __C.act.moderate('*', 'ain', e.target.value === 'off' || e.target.value === 'ask' ? e.target.value : 'allowed'); paintAiNotesAdmin(); };
     document.getElementById('chatlog').addEventListener('scroll', () => {
       const log = document.getElementById('chatlog');
       if (logNearBottom(log)) paintChatNew(true);
@@ -8348,7 +8348,7 @@
       // it. A seat change only colours it, re-labels it for a screen reader,
       // and grays it when it cannot be used (Nathan 2026-11-09).
       const dockedNow = stageBtn.parentElement && stageBtn.parentElement.classList.contains('bar');
-      const mayStage = !!(!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || hostHere || (__C.model.door.modOf(__C.model.me.myId()).app && __C.model.door.modOf(__C.model.me.myId()).app.on) || (0, /*()*/__C.stageGrantLive)(__C.model.me.myId()) || __C.model.me.myStatus().stg);
+      const mayStage = !!(!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || hostHere || (__C.model.door.modOf(__C.model.me.myId()).app && __C.model.door.modOf(__C.model.me.myId()).app.on) || __C.model.stage.stageGrantLive(__C.model.me.myId()) || __C.model.me.myStatus().stg);
       if (dockedNow) {
         stageBtn.setAttribute('aria-label', on ? 'Step off the stage' : 'Step on the stage');
         stageBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -8380,7 +8380,7 @@
       }
       if (!__C.model.stage.mayStep()) { __C.act.sayState('stageNotAllowed'); return; }
       if (__C.model.stage.ids().length >= __C.model.consts.SCALE().C) { __C.act.sayState('stageFull', { n: __C.model.consts.SCALE().C }); return; }
-      (0, /*()*/__C.setStage)(true);
+      __C.act.setStage(true);
     };
     yield 2482;
     const shareBtn = document.getElementById('sharebtn');
@@ -8639,7 +8639,7 @@
       }, true);
     })();
     yield 2608;
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') (0, /*()*/__C.dlogOut)(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') __G.debugLogOut(); });
     function paintDebugLog() {
       const sw = document.getElementById('dbglog-on'), st = document.getElementById('dbglog-state');
       const sz = document.getElementById('dbglog-size'), ex = document.getElementById('dbglog-export');
@@ -8650,7 +8650,7 @@
       if (sw) sw.checked = rec || saved === 'on';
       if (st) st.textContent = rec ? (saved === 'on' ? __G.pure.uiText('setDbgRec', 'Recording on this page.') : __G.pure.uiText('setDbgUrl', 'Recording on this page, because its link turned debug on.'))
         : (saved === 'on' ? __G.pure.uiText('setDbgNext', 'Recording starts the next time a meeting page opens.') : '');
-      const s = (0, /*()*/__C.dlogStoreGet)();
+      const s = __C.model.net.dlogStoreGet();
       if (!s) { if (sz) sz.textContent = ''; return; }
       s.bytes().then((b) => {
         if (sz) sz.textContent = __G.pure.uiText('setDbgSize', 'Debug log: {size}').split('{size}').join(__C.model.net.DLOG().fmtSize(b));
@@ -8662,13 +8662,13 @@
       const sw = document.getElementById('dbglog-on');
       if (sw) sw.addEventListener('change', () => {
         if (!__C.model.net.DLOG()) return;
-        if (sw.checked) { __C.model.net.DLOG().saveSetting(localStorage, true); (0, /*()*/__C.dlogRecStart)(); if (__C.model.net.dlogRec()) __C.model.net.dlogRec().flush(true); }
+        if (sw.checked) { __C.model.net.DLOG().saveSetting(localStorage, true); __C.act.dlogRecStart(); if (__C.model.net.dlogRec()) __C.model.net.dlogRec().flush(true); }
         else { __C.model.net.DLOG().turnOff(window); if (__C.model.net.dlogRec()) { __C.model.net.dlogRec().flush(true); __C.model.net.dlogRec().stop(); } }
         paintDebugLog();
       });
       const ex = document.getElementById('dbglog-export');
       if (ex) ex.addEventListener('click', async () => {
-        const s = (0, /*()*/__C.dlogStoreGet)(); if (!s || !__C.model.net.DLOG()) return;
+        const s = __C.model.net.dlogStoreGet(); if (!s || !__C.model.net.DLOG()) return;
         const st = document.getElementById('dbglog-state');
         ex.disabled = true;
         try {
@@ -8693,7 +8693,7 @@
       const yes = document.getElementById('dbglog-clear-yes');
       if (yes) yes.addEventListener('click', async () => {
         ask(false);
-        const s = (0, /*()*/__C.dlogStoreGet)(); if (s) { try { await s.clear(); } catch (e) {} }
+        const s = __C.model.net.dlogStoreGet(); if (s) { try { await s.clear(); } catch (e) {} }
         paintDebugLog();
       });
       // ---- Settings > Saved files: encrypted saving. js/gifos-atrest.js holds the keys and the format; this paints the
@@ -8767,7 +8767,7 @@
     // into the name box was "Password1" for the whole call with no way out.
     document.getElementById('set-rename').onclick = () => renameFlow(() => {
       const nc = document.getElementById('set-name-cur'); if (nc) nc.textContent = __C.model.me.myName();
-      try { __C.act.stale('tiles'); (0, /*()*/__C.broadcastStatus)(); if (typeof __C.pushLeaf === 'function') (0, /*()*/__C.pushLeaf)(); } catch (e) {}
+      try { __C.act.stale('tiles'); __C.act.sendStatus(); __C.act.pushLeaf(); } catch (e) {}
     });
     function paintMyAvatarPreview() {
       const img = document.getElementById('set-avatar-preview');
@@ -8801,8 +8801,8 @@
       try { paintLobbyAppear(); } catch (e) {}
       const nc = document.getElementById('set-name-cur'); if (nc) nc.textContent = __C.model.me.myName();
       try { __C.act.stale('tiles'); } catch (e) {}
-      try { if (__C.model.me.myId()) { (0, /*()*/__C.broadcastStatus)(); (0, /*()*/__C.pushLeaf)(); } } catch (e) {}
-      try { for (const p of __C.model.roster.peers().values()) (0, /*()*/__C.sendAvatarTo)(p); } catch (e) {}
+      try { if (__C.model.me.myId()) { __C.act.sendStatus(); __C.act.pushLeaf(); } } catch (e) {}
+      try { for (const p of __C.model.roster.peers().values()) __C.act.sendAvatarTo(p); } catch (e) {}
       try { paintBroadcastIdent(); } catch (e) {}
     });
     document.getElementById('set-close').onclick = () => { setModal.style.display = 'none'; };
@@ -9577,7 +9577,7 @@
         try { vid.load(); } catch (e) {}
         bg.remove();
         __C.act.recDone(saved);
-        if (saved && saved.seed) (0, /*()*/__C.leaveSeededService)();
+        if (saved && saved.seed) __C.act.leaveSeededService();
       };
       const play = vid.play();
       if (play && play.catch) play.catch(() => {});
@@ -9604,7 +9604,7 @@
         try { __C.act.backOnAir(); } catch (e) {}
         __C.act.rebroadcast({ blob: fetch(saved.href).then((r) => r.blob()), title: 'Last ' + noun, last: true });
       };
-      bg.querySelector('#se-leave').onclick = () => { bg.remove(); __C.act.recDone(saved); (0, /*()*/__C.leaveSeededService)(); };
+      bg.querySelector('#se-leave').onclick = () => { bg.remove(); __C.act.recDone(saved); __C.act.leaveSeededService(); };
     }
     yield 2944;
     // The Record sheet's library choice: Streamer gets the box (on by
@@ -11187,7 +11187,7 @@
       });
       // The OS hang-up is the Leave button: a recording in flight is flushed
       // and handed over first, and the page stays on the card for it.
-      wire('hangup', () => { if (!(0, /*()*/__C.leaveMeeting)()) location.replace(homeHref()); });
+      wire('hangup', () => { if (!__C.act.leaveMeeting()) location.replace(homeHref()); });
       // Chrome auto-enters picture-in-picture for call sites that handle this —
       // flip away and the stage follows you as a floating tile. MUST route
       // through enterPip(): registering a second handler here used to CLOBBER
@@ -11337,7 +11337,7 @@
     blurAllBtn.onclick = () => {
       if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsBlocked(); // flip: block all, or unblock all
-      (0, /*()*/__C.setMod)('*', 'blur', on);       // one entry, one flood, whatever the room's size
+      __C.act.moderate('*', 'blur', on);       // one entry, one flood, whatever the room's size
       updateBlurAllBtn();
       __C.act.say(on ? 'Blurred every guest.' : 'Unblurred every guest.');
     };
@@ -11355,7 +11355,7 @@
     camAllBtn.onclick = () => {
       if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsCamOff(); // flip: video off for all, or allow all
-      (0, /*()*/__C.setMod)('*', 'cam', on);        // one entry, one flood, whatever the room's size
+      __C.act.moderate('*', 'cam', on);        // one entry, one flood, whatever the room's size
       updateCamAllBtn();
       __C.act.say(on ? 'Turned every guest\'s video off.' : 'Guests may turn their video back on.');
     };
@@ -11374,7 +11374,7 @@
     muteAllBtn.onclick = () => {
       if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsMuted();
-      (0, /*()*/__C.setMod)('*', 'mute', on);       // one entry, one flood, whatever the room's size
+      __C.act.moderate('*', 'mute', on);       // one entry, one flood, whatever the room's size
       updateMuteAllBtn();
       __C.act.say(on ? 'Muted every guest.' : 'Guests may unmute again.');
     };
@@ -11395,7 +11395,7 @@
     if (shareAllBtn) shareAllBtn.onclick = () => {
       if (!__C.model.door.amAdmin()) return;
       const on = !__C.model.admin.guestsMayShare();
-      (0, /*()*/__C.setMod)('*', 'share', on);
+      __C.act.moderate('*', 'share', on);
       updateShareAllBtn();
       __C.act.say(on ? 'Guests may share their screen.' : 'Guests can no longer share their screen.');
     };
@@ -11802,7 +11802,7 @@
         invModal.style.display = 'none';
         try {
           await showHostPwOnce(pass);   // shown once, never stored: save it now or it is gone
-          await (0, /*()*/__C.createAdminRoom)(chosen, pass, post, guest);
+          await __C.act.createAdminRoom(chosen, pass, post, guest);
         } catch (err) {
           go.disabled = false; go.textContent = 'Create and switch';
           invModal.style.display = 'flex';
@@ -12038,16 +12038,16 @@
     // still asks: you are live, and Stay puts the microphone back.
     if (leaveBtn) leaveBtn.onclick = () => {
       if (__C.model.room.BROADCAST()) {
-        try { (0, /*()*/__C.holdLeaveAsk)(); } catch (e) {}
+        try { __C.act.holdLeaveAsk(); } catch (e) {}
         if (leaveAsk) leaveAsk.style.display = 'flex';
         return;
       }
-      (0, /*()*/__C.leaveMeeting)();
+      __C.act.leaveMeeting();
     };
     const leaveCancel = document.getElementById('leave-cancel');
-    if (leaveCancel) leaveCancel.onclick = () => { if (leaveAsk) leaveAsk.style.display = 'none'; try { (0, /*()*/__C.releaseLeaveAsk)(); } catch (e) {} };
+    if (leaveCancel) leaveCancel.onclick = () => { if (leaveAsk) leaveAsk.style.display = 'none'; try { __C.act.releaseLeaveAsk(); } catch (e) {} };
     const leaveGo = document.getElementById('leave-go');
-    if (leaveGo) leaveGo.onclick = () => { if (leaveAsk) leaveAsk.style.display = 'none'; (0, /*()*/__C.leaveMeeting)(); };
+    if (leaveGo) leaveGo.onclick = () => { if (leaveAsk) leaveAsk.style.display = 'none'; __C.act.leaveMeeting(); };
     yield 3221;
     function shortcutBlocked() {
       for (const el of document.querySelectorAll('.name-modal')) {
@@ -12107,12 +12107,12 @@
     document.addEventListener('keydown', (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey) return;
       if (e.key === '?' || (e.shiftKey && !e.altKey && e.code === 'Slash')) {
-        if ((0, /*()*/__C.shortcutTyping)(e)) return;
+        if (__C.model.me.shortcutTyping(e)) return;
         e.preventDefault();
         toggleShortcutSheet();
         return;
       }
-      if (!e.altKey && !e.shiftKey && e.code === 'KeyF' && !(0, /*()*/__C.shortcutTyping)(e) && !shortcutBlocked()) {
+      if (!e.altKey && !e.shiftKey && e.code === 'KeyF' && !__C.model.me.shortcutTyping(e) && !shortcutBlocked()) {
         // Full screen, as Zoom and YouTube give it a key; F again closes.
         // It is the OS header's button, so it is the same key in every app.
         const lob = document.getElementById('lobby');
@@ -12122,7 +12122,7 @@
         fb.click();
         return;
       }
-      if (!e.altKey || e.shiftKey || (0, /*()*/__C.shortcutTyping)(e) || shortcutBlocked()) return;
+      if (!e.altKey || e.shiftKey || __C.model.me.shortcutTyping(e) || shortcutBlocked()) return;
       const id = SHORTCUT_IDS[e.code];
       if (!id) return;
       const btn = shortcutTarget(id);
@@ -12343,7 +12343,7 @@
     document.getElementById('appaudio').onclick = () => {
       if (__C.model.apps.appMode() !== 'host' || !__C.model.me.myStatus().app) return;
       __C.model.me.myStatus().app.audio = !__C.model.me.myStatus().app.audio;
-      (0, /*()*/__C.broadcastStatus)();
+      __C.act.sendStatus();
       applyRoomAudio(); refreshAudioBtn();
       __C.act.say(__C.model.me.myStatus().app.audio ? __G.pure.uiText('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : __G.pure.uiText('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
     };
@@ -12761,7 +12761,7 @@
           const li = document.createElement('li');
           li.textContent = (__C.model.roster.rosterNames()[pid] || (__C.model.roster.peers().get(pid) || {}).name || '…') + ' ';
           const b = document.createElement('button'); b.type = 'button'; b.textContent = __G.pure.uiText('admAiAllow', 'Allow notes');
-          b.onclick = () => { (0, /*()*/__C.setMod)(pid, 'ain', true); paintAiNotesAdmin(); };
+          b.onclick = () => { __C.act.moderate(pid, 'ain', true); paintAiNotesAdmin(); };
           li.appendChild(b); ul.appendChild(li);
         }
       }
@@ -12791,13 +12791,13 @@
         if (!seen) __C.act.say(__G.pure.uiText('botFirstNote', 'This view is for AI assistants. Tap Back to normal view to return.'));
       }
       try { if (pipAimed) { pipAimed.autoPictureInPicture = false; pipAimed = null; } } catch (e) {}
-      try { (0, /*()*/__C.sendVisPark)(); } catch (e) {}
+      try { __C.act.sendVisPark(); } catch (e) {}
     }
     yield 3389;
     (function wireBotView() {
       const back = document.getElementById('bot-back');
       let hideBotsT = null;   // the Hide bots repaint tick (the view's own clock)
-      if (back) back.onclick = () => (0, /*()*/__C.backToNormalView)();
+      if (back) back.onclick = () => __C.act.backToNormalView();
       const sayF = document.getElementById('bot-say-form'), chatF = document.getElementById('bot-chat-form');
       if (sayF) sayF.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -12807,17 +12807,17 @@
         // bytes (base64); with none, the words go to chat and the status says so, never silently.
         const tts = window.gifosAgentVoice;
         if (typeof tts === 'function' && __C.model.apps.agentCore()) Promise.resolve(tts(text)).then((wav) => __C.model.apps.agentCore().api.say(text, { wav: wav }));
-        else { (0, /*()*/__C.agentChat)(text); __C.act.say(__G.pure.uiText('botNoVoice', 'No voice on this page, so it went to chat.')); }
+        else { __C.act.agentChat(text); __C.act.say(__G.pure.uiText('botNoVoice', 'No voice on this page, so it went to chat.')); }
       });
       if (chatF) chatF.addEventListener('submit', (e) => {
         e.preventDefault();
-        const inp = document.getElementById('bot-chat-in'); const r = (0, /*()*/__C.agentChat)(inp.value);
+        const inp = document.getElementById('bot-chat-in'); const r = __C.act.agentChat(inp.value);
         if (r.ok) inp.value = ''; else __C.act.say(r.error);
       });
       const hand = document.getElementById('bot-hand');
       if (hand) hand.onclick = () => __C.act.raiseHand(!__C.model.me.myStatus().hand);
       const lv = document.getElementById('bot-leave');
-      if (lv) lv.onclick = () => { try { (0, /*()*/__C.leaveMeeting)(); } catch (e) {} };
+      if (lv) lv.onclick = () => { try { __C.act.leaveMeeting(); } catch (e) {} };
       // HIDE BOTS (Settings, this device only): bot tiles off the grid, their own voices muted.
       const hb = document.getElementById('hidebots');
       const applyHideBots = () => {
@@ -13039,7 +13039,7 @@
         v.fixtureForTest({ amAdmin: true });
         document.body.classList.remove('notadmin');
         v.fixtureForTest({ myAdmin: true, myStatus: { camOff: true } });
-        try { (0, /*()*/__C.setStage)(true); } catch (e) { v.fixtureForTest({ myStatus: { stg: Date.now() } }); }
+        try { __C.act.setStage(true); } catch (e) { v.fixtureForTest({ myStatus: { stg: Date.now() } }); }
         __C.act.stale('onAir');
         return { ok: !!__C.model.me.myStatus().stg };
       },
@@ -13195,8 +13195,8 @@
           p.stream = stream;
           p._wireHold = { canvas, stream, track };
         }
-        if (opts.perTileBlur) (0, /*()*/__C.setMod)(id, 'blur', true);
-        if (opts.blurAll) (0, /*()*/__C.setMod)('*', 'blur', true);
+        if (opts.perTileBlur) __C.act.moderate(id, 'blur', true);
+        if (opts.blurAll) __C.act.moderate('*', 'blur', true);
         __C.act.stale('tile', id);
         const mod = __C.model.door.modOf(id);
         return { id, blur: __C.model.blur.levelFor(id), blocked: !!(mod.blur && mod.blur.on) };
@@ -13445,7 +13445,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 831, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"pipCardReady":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"clog":0,"bcActButtons":1,"pwSetRoom":1,"pwBan":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"DEBUG_ON":0,"withMentions":1,"avatarChip":1,"sendAll":1,"admSigned":1,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"leaveSeededService":1,"releaseLeaveAsk":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"hostBotStop":1},"media":{},"lib":{"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 831, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"pipCardReady":1,"wireModbar":1,"paintModbarButtons":1,"stageFeedVideo":1,"ctAspect":1,"applyViewerCrop":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"clog":0,"bcActButtons":1,"lobRow":1,"mintHostKey":1,"DEBUG_ON":0,"withMentions":1,"avatarChip":1,"sendAll":1,"admSigned":1,"model":0,"act":0},"media":{},"lib":{"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

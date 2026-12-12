@@ -280,7 +280,7 @@
           var pw = i.value.trim();
           if (!pw) return;
           i.value = ''; $('anote').style.display = 'none';
-          C.joinWithPw(pw);
+          C.act.joinWithPw(pw);
         };
       }
       f.hidden = false;
@@ -413,7 +413,7 @@
       body.classList.toggle('audio-on', on);
       if (!on && C.model.me.localStream()) {
         var tr = C.model.me.localStream().getAudioTracks()[0];
-        if (tr && tr.enabled) { tr.enabled = false; me().muted = true; names.paintControls(); C.broadcastStatus(); }
+        if (tr && tr.enabled) { tr.enabled = false; me().muted = true; names.paintControls(); C.act.sendStatus(); }
       }
       if (was !== on) { refreshAudioBtn(); if (!on) C.act.say(T('barTalkHostOff', 'The app host turned Talk off.')); }
       paintBar();
@@ -421,7 +421,7 @@
     $('appaudio').onclick = function () {
       if (C.model.apps.appMode() !== 'host' || !me().app) return;
       me().app.audio = !me().app.audio;
-      C.broadcastStatus();
+      C.act.sendStatus();
       names.applyRoomAudio(); refreshAudioBtn();
     };
     function refreshStealBtn() { $('appsteal').style.display = (C.model.apps.ROOM().kind === 'app' && C.model.apps.appMode() === 'client') ? '' : 'none'; }
@@ -853,7 +853,7 @@
     $('anote-full').onclick = function (e) { e.preventDefault(); location.href = fullHref(); };
     $('anote-close').onclick = function () { $('anote').style.display = 'none'; };
     $('awho-btn').onclick = function () { var w = $('awho'); w.hidden = !w.hidden; $('awho-btn').setAttribute('aria-expanded', w.hidden ? 'false' : 'true'); };
-    $('leavebtn').onclick = function () { C.leaveMeeting(); };
+    $('leavebtn').onclick = function () { C.act.leaveMeeting(); };
     $('left-rejoin').onclick = function () { location.reload(); };
     $('left-close').onclick = function () { location.href = C.homeHref(); };
 

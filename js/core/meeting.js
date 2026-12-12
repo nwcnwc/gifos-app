@@ -35,23 +35,18 @@
       "addTranscriptLine": { get: function () { return addTranscriptLine; }, enumerable: true, configurable: true },
       "admSigned": { get: function () { return admSigned; }, enumerable: true, configurable: true },
       "adminsNow": { get: function () { return adminsNow; }, enumerable: true, configurable: true },
-      "agentChat": { get: function () { return agentChat; }, enumerable: true, configurable: true },
       "amGloballyMuted": { get: function () { return amGloballyMuted; }, enumerable: true, configurable: true },
-      "applyAvatarFile": { get: function () { return applyAvatarFile; }, enumerable: true, configurable: true },
       "applyViewerCrop": { get: function () { return applyViewerCrop; }, enumerable: true, configurable: true },
       "auxDrop": { get: function () { return auxDrop; }, enumerable: true, configurable: true },
       "auxSenders": { get: function () { return auxSenders; }, enumerable: true, configurable: true },
       "avEvent": { get: function () { return avEvent; }, enumerable: true, configurable: true },
       "avWhy": { get: function () { return avWhy; }, enumerable: true, configurable: true },
       "avatarChip": { get: function () { return avatarChip; }, enumerable: true, configurable: true },
-      "backToNormalView": { get: function () { return backToNormalView; }, enumerable: true, configurable: true },
-      "barKind": { get: function () { return barKind; }, enumerable: true, configurable: true },
       "bcActButtons": { get: function () { return bcActButtons; }, enumerable: true, configurable: true },
       "bcMayPublishAv": { get: function () { return bcMayPublishAv; }, enumerable: true, configurable: true },
       "bcRole": { get: function () { return bcRole; }, enumerable: true, configurable: true },
       "bcSeeding": { get: function () { return bcSeeding; }, set: function (v) { bcSeeding = v; }, enumerable: true, configurable: true },
       "bcWatchingViewer": { get: function () { return bcWatchingViewer; }, enumerable: true, configurable: true },
-      "becomeAssistant": { get: function () { return becomeAssistant; }, enumerable: true, configurable: true },
       "blurLevelFor": { get: function () { return blurLevelFor; }, enumerable: true, configurable: true },
       "bootGumPending": { get: function () { return bootGumPending; }, set: function (v) { bootGumPending = v; }, enumerable: true, configurable: true },
       "botHidden": { get: function () { return botHidden; }, enumerable: true, configurable: true },
@@ -79,18 +74,13 @@
       "claimMos": { get: function () { return claimMos; }, enumerable: true, configurable: true },
       "clearNoPwMode": { get: function () { return clearNoPwMode; }, enumerable: true, configurable: true },
       "clog": { get: function () { return clog; }, enumerable: true, configurable: true },
-      "closeRoomNoHost": { get: function () { return closeRoomNoHost; }, enumerable: true, configurable: true },
       "compFps": { get: function () { return compFps; }, enumerable: true, configurable: true },
-      "createAdminRoom": { get: function () { return createAdminRoom; }, enumerable: true, configurable: true },
       "ctAspect": { get: function () { return ctAspect; }, enumerable: true, configurable: true },
       "dbgRowHead": { get: function () { return dbgRowHead; }, enumerable: true, configurable: true },
       "dcSend": { get: function () { return dcSend; }, enumerable: true, configurable: true },
       "demand": { get: function () { return demand; }, enumerable: true, configurable: true },
       "digLists": { get: function () { return digLists; }, enumerable: true, configurable: true },
       "displayName": { get: function () { return displayName; }, enumerable: true, configurable: true },
-      "dlogOut": { get: function () { return dlogOut; }, enumerable: true, configurable: true },
-      "dlogRecStart": { get: function () { return dlogRecStart; }, enumerable: true, configurable: true },
-      "dlogStoreGet": { get: function () { return dlogStoreGet; }, enumerable: true, configurable: true },
       "doorLeaf": { get: function () { return doorLeaf; }, enumerable: true, configurable: true },
       "doorStrip": { get: function () { return doorStrip; }, enumerable: true, configurable: true },
       "dropMosIn": { get: function () { return dropMosIn; }, enumerable: true, configurable: true },
@@ -105,10 +95,6 @@
       "fitFor": { get: function () { return fitFor; }, enumerable: true, configurable: true },
       "forcedCamOff": { get: function () { return forcedCamOff; }, enumerable: true, configurable: true },
       "hasPendingTx": { get: function () { return hasPendingTx; }, enumerable: true, configurable: true },
-      "holdLeaveAsk": { get: function () { return holdLeaveAsk; }, enumerable: true, configurable: true },
-      "hostBotStop": { get: function () { return hostBotStop; }, enumerable: true, configurable: true },
-      "hostRename": { get: function () { return hostRename; }, enumerable: true, configurable: true },
-      "hostSpot": { get: function () { return hostSpot; }, enumerable: true, configurable: true },
       "iActAsHead": { get: function () { return iActAsHead; }, enumerable: true, configurable: true },
       "iAmWaiting": { get: function () { return iAmWaiting; }, enumerable: true, configurable: true },
       "idleNow": { get: function () { return idleNow; }, set: function (v) { idleNow = v; }, enumerable: true, configurable: true },
@@ -116,16 +102,12 @@
       "isHeld": { get: function () { return isHeld; }, enumerable: true, configurable: true },
       "isRedun": { get: function () { return isRedun; }, enumerable: true, configurable: true },
       "isStageJob": { get: function () { return isStageJob; }, enumerable: true, configurable: true },
-      "joinWithPw": { get: function () { return joinWithPw; }, enumerable: true, configurable: true },
       "kfNeed": { get: function () { return kfNeed; }, enumerable: true, configurable: true },
       "kickStageMic": { get: function () { return kickStageMic; }, enumerable: true, configurable: true },
       "labelFor": { get: function () { return labelFor; }, enumerable: true, configurable: true },
       "lastActive": { get: function () { return lastActive; }, set: function (v) { lastActive = v; }, enumerable: true, configurable: true },
       "lastQ": { get: function () { return lastQ; }, set: function (v) { lastQ = v; }, enumerable: true, configurable: true },
-      "leaveMeeting": { get: function () { return leaveMeeting; }, enumerable: true, configurable: true },
-      "leaveSeededService": { get: function () { return leaveSeededService; }, enumerable: true, configurable: true },
       "leaving": { get: function () { return leaving; }, set: function (v) { leaving = v; }, enumerable: true, configurable: true },
-      "leftDialogUp": { get: function () { return leftDialogUp; }, enumerable: true, configurable: true },
       "lobRow": { get: function () { return lobRow; }, enumerable: true, configurable: true },
       "localStream": { get: function () { return localStream; }, set: function (v) { localStream = v; }, enumerable: true, configurable: true },
       "lowSenders": { get: function () { return lowSenders; }, enumerable: true, configurable: true },
@@ -180,12 +162,6 @@
       "powDials": { get: function () { return powDials; }, set: function (v) { powDials = v; }, enumerable: true, configurable: true },
       "powNow": { get: function () { return powNow; }, set: function (v) { powNow = v; }, enumerable: true, configurable: true },
       "preferHwVideo": { get: function () { return preferHwVideo; }, enumerable: true, configurable: true },
-      "progressStart": { get: function () { return progressStart; }, enumerable: true, configurable: true },
-      "progressTick": { get: function () { return progressTick; }, enumerable: true, configurable: true },
-      "progressWords": { get: function () { return progressWords; }, enumerable: true, configurable: true },
-      "pushLeaf": { get: function () { return pushLeaf; }, enumerable: true, configurable: true },
-      "pwBan": { get: function () { return pwBan; }, enumerable: true, configurable: true },
-      "pwSetRoom": { get: function () { return pwSetRoom; }, enumerable: true, configurable: true },
       "rbDrop": { get: function () { return rbDrop; }, enumerable: true, configurable: true },
       "rbLength": { get: function () { return rbLength; }, enumerable: true, configurable: true },
       "rbNow": { get: function () { return rbNow; }, set: function (v) { rbNow = v; }, enumerable: true, configurable: true },
@@ -202,7 +178,6 @@
       "renegotiate": { get: function () { return renegotiate; }, enumerable: true, configurable: true },
       "replaySaid": { get: function () { return replaySaid; }, enumerable: true, configurable: true },
       "roomBeyondRow": { get: function () { return roomBeyondRow; }, enumerable: true, configurable: true },
-      "roomKey": { get: function () { return roomKey; }, enumerable: true, configurable: true },
       "roomPastSection": { get: function () { return roomPastSection; }, enumerable: true, configurable: true },
       "roomSingOn": { get: function () { return roomSingOn; }, enumerable: true, configurable: true },
       "roomViewShown": { get: function () { return roomViewShown; }, enumerable: true, configurable: true },
@@ -224,33 +199,24 @@
       "screenStream": { get: function () { return screenStream; }, set: function (v) { screenStream = v; }, enumerable: true, configurable: true },
       "seatSelfLeased": { get: function () { return seatSelfLeased; }, enumerable: true, configurable: true },
       "sendAll": { get: function () { return sendAll; }, enumerable: true, configurable: true },
-      "sendAvatarTo": { get: function () { return sendAvatarTo; }, enumerable: true, configurable: true },
-      "sendVisPark": { get: function () { return sendVisPark; }, enumerable: true, configurable: true },
       "setJobActive": { get: function () { return setJobActive; }, enumerable: true, configurable: true },
-      "setMod": { get: function () { return setMod; }, enumerable: true, configurable: true },
       "setStage": { get: function () { return setStage; }, enumerable: true, configurable: true },
       "setStatus": { get: function () { return setStatus; }, enumerable: true, configurable: true },
-      "setView": { get: function () { return setView; }, enumerable: true, configurable: true },
-      "setWaitingRoom": { get: function () { return setWaitingRoom; }, enumerable: true, configurable: true },
       "shareBlocked": { get: function () { return shareBlocked; }, enumerable: true, configurable: true },
       "shareOnlyStage": { get: function () { return shareOnlyStage; }, enumerable: true, configurable: true },
       "sharingScreen": { get: function () { return sharingScreen; }, enumerable: true, configurable: true },
       "shipJob": { get: function () { return shipJob; }, enumerable: true, configurable: true },
-      "shortcutTyping": { get: function () { return shortcutTyping; }, enumerable: true, configurable: true },
       "speakingOf": { get: function () { return speakingOf; }, enumerable: true, configurable: true },
       "stageCeilingKbps": { get: function () { return stageCeilingKbps; }, enumerable: true, configurable: true },
       "stageCell": { get: function () { return stageCell; }, enumerable: true, configurable: true },
       "stageFeedAt": { get: function () { return stageFeedAt; }, enumerable: true, configurable: true },
       "stageFeedVideo": { get: function () { return stageFeedVideo; }, enumerable: true, configurable: true },
       "stageFps": { get: function () { return stageFps; }, enumerable: true, configurable: true },
-      "stageGrantLive": { get: function () { return stageGrantLive; }, enumerable: true, configurable: true },
       "stageHeldAt": { get: function () { return stageHeldAt; }, enumerable: true, configurable: true },
       "stageIds": { get: function () { return stageIds; }, enumerable: true, configurable: true },
-      "stageModList": { get: function () { return stageModList; }, enumerable: true, configurable: true },
       "stageSeats": { get: function () { return stageSeats; }, enumerable: true, configurable: true },
       "stageSenders": { get: function () { return stageSenders; }, enumerable: true, configurable: true },
       "stageVideoChoice": { get: function () { return stageVideoChoice; }, enumerable: true, configurable: true },
-      "stashJoinAv": { get: function () { return stashJoinAv; }, enumerable: true, configurable: true },
       "stashRecoverMedia": { get: function () { return stashRecoverMedia; }, enumerable: true, configurable: true },
       "statusOf": { get: function () { return statusOf; }, enumerable: true, configurable: true },
       "statusWords": { get: function () { return statusWords; }, enumerable: true, configurable: true },
@@ -268,7 +234,6 @@
       "swapPicHoldAt": { get: function () { return swapPicHoldAt; }, enumerable: true, configurable: true },
       "swapPicLast": { get: function () { return swapPicLast; }, enumerable: true, configurable: true },
       "swapPicRing": { get: function () { return swapPicRing; }, enumerable: true, configurable: true },
-      "syncFocus": { get: function () { return syncFocus; }, enumerable: true, configurable: true },
       "timing": { get: function () { return timing; }, set: function (v) { timing = v; }, enumerable: true, configurable: true },
       "trEchoHeld": { get: function () { return trEchoHeld; }, enumerable: true, configurable: true },
       "trEnOn": { get: function () { return trEnOn; }, set: function (v) { trEnOn = v; }, enumerable: true, configurable: true },
@@ -285,7 +250,6 @@
       "updateRoomKey": { get: function () { return updateRoomKey; }, enumerable: true, configurable: true },
       "updateStatus": { get: function () { return updateStatus; }, enumerable: true, configurable: true },
       "updateTile": { get: function () { return updateTile; }, enumerable: true, configurable: true },
-      "viewerCropOf": { get: function () { return viewerCropOf; }, enumerable: true, configurable: true },
       "visParkSent": { get: function () { return visParkSent; }, enumerable: true, configurable: true },
       "vpId": { get: function () { return vpId; }, enumerable: true, configurable: true },
       "vqRung": { get: function () { return vqRung; }, enumerable: true, configurable: true },
@@ -311,15 +275,15 @@
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), warn: () => recWarnGen, fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
-      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName(), stageClaimOf: (id) => stageClaimOf(id) })),
-      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => stageFrameVal, stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack, myName: () => myName(), liveInCall: () => liveInCall(), inMeetingNow: () => inMeetingNow(), vqManual: () => vqManual, amGloballyMuted: () => amGloballyMuted(), micLockWords: () => micLockWords() })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel(), capClosed: () => capClosed, loadList: (key) => loadList(key), shortCode: () => shortCode() })),
+      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName(), stageClaimOf: (id) => stageClaimOf(id), stageModList: () => stageModList(), stageGrantLive: (id) => stageGrantLive(id), meOnStage: () => meOnStage() })),
+      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => stageFrameVal, stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack, myName: () => myName(), liveInCall: () => liveInCall(), inMeetingNow: () => inMeetingNow(), vqManual: () => vqManual, amGloballyMuted: () => amGloballyMuted(), micLockWords: () => micLockWords(), barKind: () => barKind(), shortcutTyping: (e) => shortcutTyping(e), progressWords: (run, xOver) => progressWords(run, xOver) })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel(), capClosed: () => capClosed, loadList: (key) => loadList(key), shortCode: () => shortCode(), roomKey: () => roomKey() })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
-      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText() })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline })),
+      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key) })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
@@ -330,7 +294,7 @@
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk, watched: () => (typeof camWatch === 'object' && camWatch ? camWatch.watched() : []) })),
       apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore, ROOM: () => ROOM, appKey: () => appKey, appMode: () => appMode, appClientCtl: () => appClientCtl, appHostCtl: () => appHostCtl, appHiddenSid: () => appHiddenSid, appLeadOn: () => appLeadOn, appLeadable: () => appLeadable, appStageConsent: () => appStageConsent, findSharedApp: () => findSharedApp(), canIRunApp: () => canIRunApp(), currentAppHelpMd: () => currentAppHelpMd(), currentAppCredits: () => currentAppCredits(), runLinkTarget: (raw) => runLinkTarget(raw), runChoices: (apps) => runChoices(apps) })),
-      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells) })),
+      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells), dlogStoreGet: () => dlogStoreGet() })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
       rc: Object.freeze(watched('rc', { seats: () => rcSeats(), linked: (pid) => rcLinked(pid), isHost: (pid) => rcIsHost(pid), tracks: (pid) => rcTracks(pid), buffered: (pid) => rcBuffered(pid) })),
       content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
@@ -381,6 +345,34 @@
       postChat: (m) => postChat(m),
       setVoteMode: (m) => { voteMode = m; },
       surface: (f) => surfaceFacts(f),
+      pushLeaf: () => pushLeaf(),
+      sendStatus: () => broadcastStatus(),
+      stashJoinAv: () => stashJoinAv(),
+      dlogRecStart: () => dlogRecStart(),
+      agentChat: (text) => agentChat(text),
+      sendAvatarTo: (p) => sendAvatarTo(p),
+      applyAvatarFile: (file) => applyAvatarFile(file),
+      progressTick: () => progressTick(),
+      progressStart: (flow) => progressStart(flow),
+      setView: (m, why) => setView(m, why),
+      sendVisPark: () => sendVisPark(),
+      setStage: (on) => setStage(on),
+      backToNormalView: () => backToNormalView(),
+      releaseLeaveAsk: () => releaseLeaveAsk(),
+      holdLeaveAsk: () => holdLeaveAsk(),
+      leaveSeededService: () => leaveSeededService(),
+      leaveMeeting: () => leaveMeeting(),
+      createAdminRoom: (chosen, pass, postToChat, guestPw) => createAdminRoom(chosen, pass, postToChat, guestPw),
+      closeRoomNoHost: () => closeRoomNoHost(),
+      becomeAssistant: (on) => becomeAssistant(on),
+      hostBotStop: () => hostBotStop(),
+      joinWithPw: (v) => joinWithPw(v),
+      pwBan: (id) => pwBan(id),
+      pwSetRoom: (v, vo) => pwSetRoom(v, vo),
+      setWaitingRoom: (on) => setWaitingRoom(on),
+      hostSpot: (id) => hostSpot(id),
+      hostRename: (pid) => hostRename(pid),
+      moderate: (target, field, on) => setMod(target, field, on),
       setVq: (label) => setVq(label),
       learnFoldedNames: () => learnFoldedNames(),
       whoObserve: (only) => whoObserve(only),
@@ -29610,7 +29602,7 @@
     // THE VIEW SAYS A PICTURE IS OUT OF DATE (THINZERO A4): after something only the screen saw (a tap, a resize, a pane
     // that opened), the view asks the core to work one of its pictures out again, by a word from this fixed list (the
     // agent contract's routes.stale): the tiles, one tile (id), the status line, the broadcast air and on-air marks, the
-    // roster, the room's clear agreement, the page header, the OS media controls, the broadcast seat, the shared app. A word not on the list is refused: this
+    // roster, the room's clear agreement, the page header, the OS media controls, the broadcast seat, the shared app, the Focus view. A word not on the list is refused: this
     // is no door to call any core function.
     function staleAct(what, id) {
       switch (what) {
@@ -29625,6 +29617,7 @@
         case 'mediaSession': updateMediaSession(); break;
         case 'bcSeat': enforceBroadcastSeat(); break;
         case 'app': reconcileApp(); break;
+        case 'focus': syncFocus(); break;
         default: throw new Error('stale: not a picture: ' + what);
       }
     }
@@ -29640,7 +29633,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2027, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admSigned":1,"adminsNow":0,"agentChat":1,"amGloballyMuted":1,"applyAvatarFile":1,"applyViewerCrop":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"barKind":1,"bcActButtons":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"becomeAssistant":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"createAdminRoom":1,"ctAspect":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"holdLeaveAsk":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lobRow":1,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintModbarButtons":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipCardReady":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"pushLeaf":1,"pwBan":1,"pwSetRoom":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"sendAll":1,"sendAvatarTo":1,"sendVisPark":1,"setJobActive":1,"setMod":1,"setStage":1,"setStatus":0,"setView":1,"setWaitingRoom":1,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"shortcutTyping":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewerCropOf":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"twButton":1,"atPwPrompt":1,"makeTile":1,"appRuntimeBoot":1,"sgaAppOwner":1,"openBlurWhy":1,"appRuntimeClient":1,"newCanvas":1},"lib":{"after":0,"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2027, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admSigned":1,"adminsNow":0,"amGloballyMuted":1,"applyViewerCrop":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"bcActButtons":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"ctAspect":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"lobRow":1,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintModbarButtons":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipCardReady":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"sendAll":1,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"twButton":1,"atPwPrompt":1,"makeTile":1,"appRuntimeBoot":1,"sgaAppOwner":1,"openBlurWhy":1,"appRuntimeClient":1,"newCanvas":1},"lib":{"after":0,"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
