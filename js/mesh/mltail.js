@@ -126,6 +126,18 @@
       this.childHeadAt = -100000; { const it = this.sitting.get(dk); if (it !== undefined && it.joiner === x) this.sitting.delete(dk); }
       const dc = down(this.coord); this.trace('L33-CHILDGONE', this.id, dc, 'joiner=%d held=%zu', x, this.held.length); this.f.wake(this.id);
     },
+
+    // C++: mesh_mltail.inc:Seat::l3312Unneeded
+    // L33.12.1 THE SEEKER I VOUCHED CALLS OUR CHANNEL UNNEEDED: IT SITS ELSEWHERE. A seated person who names no link to me asks to
+    // close the channel I opened to place them. Someone taking the place I vouched would need that channel, so the vouch ends now
+    // (and a hold for their child row with it, L33.12), not three asks later when they hang up.
+    l3312Unneeded(x) {
+      if (!this.hasCoord || this.state !== 3 || x < 0 || x !== this.l33ChildNc) return;
+      const k = ckey(down(this.coord)); const s = this.sitting.get(k);   // my child row's head only: that seat is linked to me, its owner
+      if (s === undefined || s.joiner !== x || s.assigner !== this.id || s.pl.t !== 'PLACE' || s.pl.tag === 1 || s.at >= this.TICK || this.occGet(k) === x) return;
+      this.trace('L33.12.1-UNNEEDED', this.id, unckey(k), 'joiner=%d held=%zu', x, this.held.length);
+      this.l33ChildGone(x); const s2 = this.sitting.get(k); if (s2 !== undefined && s2.joiner === x) this.sitting.delete(k); this.f.wake(this.id);
+    },
   });
   GifOS.meshMltail = Object.freeze({ NONE_KEY });
   if (isNode) module.exports = GifOS.meshMltail;
