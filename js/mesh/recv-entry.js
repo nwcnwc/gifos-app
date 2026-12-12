@@ -276,11 +276,15 @@
       if ((this.state === 1 || this.state === 2) && m.nc === id && this.oldCell) {
         if (m.tag === 1 && m.ck === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d beside', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // the hole's mover already holds my old cell
         if (m.tag === 2 && ckey(m.coord) === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d reload', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // L3.11
+        if (ckey(m.coord) === this.oldCell - 1 && m.owner >= 0 && m.hold === 1) this.rcGot.add(m.owner);
         if (ckey(m.coord) === this.oldCell - 1 && this.rcPendAt < 0) {
           this.rcPend = msg.clone(m); this.rcPendAt = TICK; this.rcPendWait = K.RC_WAIT;
           { const dk = ckey(down(m.coord)); for (const kv of m.nbrs) if (kv.k === dk && kv.v >= 0) { this.rcPendWait = 2 * K.RC_WAIT; this.trace('RECLAIM-HOLD', id, m.coord, 'heir=%d wait=%d', kv.v, this.rcPendWait); break; } }   // L3.10.6 (I10)
           this.f.wake(id);
         }   // L3.10.4: wait RC_WAIT ticks for the cell's own occupant (a mover) to say it healed it; else take it
+        // L3.10.4.1: every neighbour the hand-back names has handed the cell back as free (hold = 1): no mover is left to wait for
+        if (ckey(m.coord) === this.oldCell - 1 && this.rcPendAt >= 0 && this.rcPendWait === K.RC_WAIT) { let all = true; for (const kv of this.rcPend.nbrs) if (kv.v >= 0 && kv.v !== id && !this.rcGot.has(kv.v)) { all = false; break; }
+          if (all) { this.rcPendWait = 0; this.trace('L3.10.4.1-ALL', id, this.rcPend.coord, 'handed=%zu', this.rcGot.size); this.f.wake(id); } }
       }
     },
 

@@ -91,6 +91,7 @@
     // a door's own fields (sim startDial), at either end: o = the outside bits, a = the dialler
     function doorInit(L, a, b, o) {
       L.outside = o; if (!o) return;
+      L.dOpenAt = L.state === LK_OPEN ? T() : -1;   // L16.3.4: a door's life runs from ITS open. A pc that is already open when it becomes a door (the far page answered my re-dial as unseated: a reload) is a door from now; left as it was, the stamp of the pair's last door (the first join, minutes old) read as a life already spent: DOOR-LIMIT why=life at age 0, then L16_COOL refused the returner's every knock (a call of two after a freeze: 44-52 s to re-enter, 6 of 8 runs)
       L.dBorn = L.dProg = T(); L.dAsked = L.dHomed = L.dHomedE = L.dGw = L.dSat = false; L.dHoAt = -1; L.dWait = -1; L.dOwed = false; L.dWaitAtFind = -1; L.dOwedAt = -1; L.dHeard = 0; L.dPlaced = 0; L.dIn = !(o & (1 << lEnd(a, b)));
       if (o !== 3) { const g = (o & (1 << lEnd(a, b))) ? b : a; L.dG = g; doorCount(g, L.dIn, +1); }
     }

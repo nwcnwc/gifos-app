@@ -409,6 +409,7 @@
     ["rcTries", "i32"],   // int = 0  (line 1221)
     ["rcPendAt", "i64"],   // long long = -1  (line 1221)
     ["rcPendWait", "i32"],   // int = 20  (line 1221)
+    ["rcGot", "<i32>"],   // OSet<int>  (line 1221)
     ["rcRound2", "bool"],   // bool = false  (line 1221)
     ["rcRound2At", "i32"],   // int = -1  (line 1221)
     ["rcPend", "Msg"],   // Msg  (line 1221)
