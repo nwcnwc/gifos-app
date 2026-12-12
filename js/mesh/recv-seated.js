@@ -121,7 +121,8 @@
         }
         return;
       }
-      if (!this.l25Stand(m.id) && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id && !prov && !(ppn && m.pp === this.occGet(m.ck)) && !this.l2521First(m, sure)) {
+      let l1653 = false; if (this.f.fabricDoors() && ckPc(m.ck) === 0 && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id) l1653 = !!this.l165Have(m.ck, m.id) && !!this.l165Have(m.ck, this.occGet(m.ck));   // L16.5.3: I hold both claimants' placements: L16.5 orders them below, L25's hold is no second order
+      if (!l1653 && !this.l25Stand(m.id) && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id && !prov && !(ppn && m.pp === this.occGet(m.ck)) && !this.l2521First(m, sure)) {
         const la = this.lkAt.get(m.ck); const bi = this.byeId.get(m.ck);
         if (la !== undefined && TICK - la <= K.L25_BEAT && (!this.translost.has(m.ck) || this.heldRedial(m.ck, this.occGet(m.ck), K.L25_BEAT)) /* L25.24: a channel I read lost carries no beats */ && !(this.byeAt.has(m.ck) && bi !== undefined && bi === this.occGet(m.ck))) {
           lv.L25_TWICE++;
@@ -434,6 +435,7 @@
           this.l2513Asked(m); const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; c.sig = true; c.sigAt = TICK;
           { const back = m.asker >= 0 && m.asker !== id && m.from >= 0 && m.from !== m.asker; this.l40DrawPut(back ? m.asker : m.from, back ? m.from : -1); }   // L40.6: my lot, ahead of my answer and the way the question came: open if the asker is bound
           if (this.ppCk === ckey(this.coord)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; }
+          if (this.f.fabricDoors() && this.rmBornAt >= 0) c.born = this.rmBornAt;   // L8.11.2: every confirm carries my claim's birth
           if (this.mpK > 0 && this.mpCk === ckey(this.coord)) { c.mpK = this.mpK; c.mpBy = this.mpBy; c.mpAt = this.mpAt; c.mpL = this.mpL; c.mpOld = this.mpOld; }
           if (LINKMODEL && !(m.asker >= 0 && m.asker !== id && m.from >= 0 && m.from !== m.asker)) this.f.fabricCallFrame(id, m.from, c);
           else if (m.asker >= 0 && m.from >= 0) { c.via = m.asker; if (LINKMODEL) { this.f.fabricCallFrame(id, m.from, c); this.trace('L25.18-BACK', id, this.coord, 'asker=%d by=%d', m.asker, m.from); } else this.emit(m.from, c); }   // L25.18: a question that was passed on is answered the way it came
@@ -441,7 +443,7 @@
         return;
       }
       if (this.evil) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; this.emit(m.from, c); return; }
-      if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; if (this.f.fabricDoors() && this.ppCk === ckey(this.coord) && this.otherRing(m.from)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; } /* my placement, to a seat of another founding */ this.emit(m.from, c); }
+      if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; if (this.f.fabricDoors() && this.ppCk === ckey(this.coord)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; } /* L8.11.1, L8.11.2: my placement, to any seat that asks */ if (this.f.fabricDoors() && this.rmBornAt >= 0) c.born = this.rmBornAt; /* L8.11.2: and my claim's birth */ this.emit(m.from, c); }
     },
 
     // C++: mesh_seat.inc:Seat::onConfirm
@@ -470,8 +472,9 @@
       {
         const oa = this.lineAtOf(m.id); const l852 = this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.lineAt >= 0 && oa >= 0 && oa !== this.lineAt && this.lineOf(m.id) >= 0 && this.lineOf(m.id) !== this.line;   // L8.52.2 (mesh_ring.inc): between two foundings of different age the seat of the older room stands
         if (l852 && this.lineAt < oa) { this.trace('L8.52-STAND', id, this.coord, 'rival=%d mine=%d theirs=%d', m.id, this.lineAt, oa); return; }
-        if (!l852 && this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.otherRing(m.id) && !(m.pp >= 0 && m.ppL >= 0 && l165Earlier(m.ppL, m.pp, m.id, this.ppL, this.pp, id))) { this.trace('L8.11.1-STAND', id, this.coord, 'rival=%d', m.id); return; }   // across foundings the earlier placement wins against a confirm too
+        if (!l852 && this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && !(m.pp >= 0 && m.ppL >= 0 && l165Earlier(m.ppL, m.pp, m.id, this.ppL, this.pp, id))) { this.trace('L8.11.1-STAND', id, this.coord, 'rival=%d', m.id); return; }   // the earlier placement wins against a confirm too; L8.11.2: in every room, not only across foundings
       }
+      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && !(this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord)) && this.l167Stand(m.id, m.born)) { this.trace('L8.11.2-STAND', id, this.coord, 'rival=%d rivalBorn=%lld born=%lld', m.id, m.born, this.rmBornAt); return; }   // L8.11.2: a seat that holds no placement for its cell stands on the earlier claim (L16.7's order)
       if (roomTerm(this, 1) && m.c7Min >= 0 && m.c7Min !== this.ringName() && this.ringOlder(m.c7Min, m.lineAt, this.ringName(), this.lineAt)) return;   // L8.11
       if (this.moving) { this.rbWhy = 'confirm-lower'; this.rollbackMove(); } else this.requeue('CONFIRM-lower-id');
     },
