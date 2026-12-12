@@ -111,6 +111,7 @@
       const TICK = this.TICK, id = this.id;
       if (!this.hasCoord) { if (m.from >= 0 && m.from !== id) { if (this.whAsk.size >= 8 && !this.whAsk.has(m.from)) this.whAsk.clear(); this.whAsk.set(m.from, TICK | 0); } /* L16.16 */ const h = newMsg('HOME'); h.hold = this.l8478In() ? 1 : 0;   /* L8.47.8: the one word of an empty HOME: I am on a way in */ this.emit(m.from, h); return; }
       if (m.ttl <= 0) return;
+      if (m.via >= 0 && m.asker >= 0 && m.asker !== id) m.from = m.asker;   // L16.16.2: a forwarded ask names its asker in a field no hop rewrites
       if (m.via < 0 && m.from >= 0 && m.from !== id) { const r = this.f.fabricSeatNumber(id); if (r > 0 && !this.f.fabricPcRelayed(id, m.from) && this.f.fabricSeatPeers(id).indexOf(m.from) < 0) {   /* (a TURN seat whose seat link I hold is answered as ever: I am its holder; so is an ask over a relayed pc: a pair whose only path is TURN is no subroom of two) */   // SUB.13.6 THE WALK OUT: a TURN seat admits nobody: a direct ask gets a referral ("TURN seat, number r"); the knocker's "you alone" (tag 13, my number) takes it back (C++: onWhoHome)
         if (m.tag === 13) { if (m.hold === r) { this.trace('SUB.13.6-TAKEN', id, this.coord, 'from=%d r=%d', m.from, r); this.refAsk.set(m.from, TICK | 0); this.f.fabricSub13Alone(id, m.from); }   /* (its door stays: it enters my new door over it) */ return; }   // (a stale number: nothing)
         if (this.refAsk.size >= 8 && !this.refAsk.has(m.from)) this.refAsk.clear(); this.refAsk.set(m.from, TICK | 0);   // its door is not idle for ISLAND_WAIT (l16Doors)
@@ -123,7 +124,7 @@
         if (!this.l31Door(m, h)) this.emit(m.from, h);
         return;
       }
-      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
+      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.asker = m.from;   /* L16.16.2 */ w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
       if (this.coord.i !== 0) { if (fwd(this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })))) return; } else { if (fwd(this.ownerId())) return; }
       if (this.l13On()) {   // L13: my way up is gone: the ask goes to a home seat I name
         let best = -1;
