@@ -8199,10 +8199,12 @@
     }
     function ccMixDrop(id) {
       const i = ccMix.ins.get(id); if (!i) return;
-      // ccMix.last stays: who spoke last is a fact about the burst, not the mix. A voice
-      // that leaves the mix mid-burst (its own page now captions it) still said those
-      // finals, and forgetting it threw them away. A doubled line beats a lost one.
-      ccMix.ins.delete(id); ccMix.talk.delete(id);
+      // ccMix.last and ccMix.talk stay: who spoke last, and who talked since the last line, are facts
+      // about the burst, not the mix. A voice that leaves the mix mid-sentence (its own page now
+      // captions it) still said the final the engine hands over next: with its talk erased, that final
+      // fell to the previous speaker and doubled under the wrong name. A doubled line beats a lost one,
+      // and its own name lets the merge fold it. ccMixSpeaker clears the tally at every line.
+      ccMix.ins.delete(id);
       try { i.node.disconnect(i.an); } catch (e) {}
       try { i.node.disconnect(i.g); } catch (e) {}
       try { i.g.disconnect(); } catch (e) {}
