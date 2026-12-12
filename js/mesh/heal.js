@@ -765,7 +765,14 @@
 
     // C++: mesh_heal.inc:Seat::moveEvidence
     moveEvidence(m) {
-      if (m.t === 'PONG') return m.tag !== 7 && this.linkIs(m, m.id >= 0 ? m.id : m.lk);
+      if (m.t === 'PONG') {
+        const a = m.id >= 0 ? m.id : m.lk; if (m.tag === 7 || !this.linkIs(m, a)) return false;
+        // T1.5: a PONG from the neighbourhood I left is no acceptance of the cell I took (the answer to a phone made from my old cell,
+        // still in flight when I moved): it counts only if its author also sits on a link of my new cell
+        let old = (a === this.oldOwnerId); if (!old) for (const x of this.oldNbrIds) if (x === a) { old = true; break; } if (!old) return true;
+        for (const c of ownedLinks(this.coord)) if (this.occGet(ckey(c)) === a) return true;
+        return false;
+      }
       if (m.t === 'PHONE') return this.linkIs(m, m.id) && m.tock === ckey(this.coord);
       if (m.t === 'HELLO' || m.t === 'CLAIM') {
         if (m.l9s) return false; const c = unck(m.ck); const ol = ownedLinks(this.coord); const n = ol.length;
