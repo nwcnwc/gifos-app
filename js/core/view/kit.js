@@ -220,7 +220,7 @@
     try { var u = new URL(document.referrer || ''); if (/^https?:$/.test(u.protocol)) return u.origin + u.pathname; } catch (e) {}
     return '';
   }
-  function clearReport(C, send) {   // send: the core's reportClearHost (default C.reportClearHost)
+  function clearReport(C, send) {   // send: the core's reportClearHost (default C.act.reportClearHost)
     var m = document.getElementById('clearnopw-report');
     if (m) m.remove();
     m = document.createElement('div');
@@ -287,7 +287,7 @@
         if (!notice.work || !notice.where || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notice.email) || !notice.name || !notice.good || !notice.accurate) { cpNeed.hidden = false; return; }
       }
       tell.disabled = true;
-      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
+      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.act.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
         if (r === 'sent' && cat !== 'copyright') markReported();   // a copyright notice is deliberate: it never locks the sheet
         p2.textContent = r === 'sent' ? say(C, 'clearRepSent', 'Sent. Thank you.') : say(C, 'clearRepFailed', 'Could not send. Please try again later.');
         tell.disabled = r === 'sent';
@@ -305,7 +305,7 @@
   function clearReportButton(C, parent, id, cls, send) {
     if (!parent) return null;
     var st = { mode: '' };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var b = document.getElementById(id);
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
@@ -324,13 +324,13 @@
   function clearButtons(C, bar, cls, before) {
     if (!bar) return;
     var st = { mode: '', tapped: false };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var ids = ['clear-tap', 'clear-reblur'], els = {};
     ids.forEach(function (id) {
       var b = document.getElementById(id);
       if (!b) {
         b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
-        b.onclick = id === 'clear-tap' ? function () { try { C.tapUnblur(); } catch (e) {} } : function () { try { C.blurAgain(); } catch (e) {} };
+        b.onclick = id === 'clear-tap' ? function () { try { C.act.tapUnblur(); } catch (e) {} } : function () { try { C.act.blurAgain(); } catch (e) {} };
         if (before && before.parentNode === bar) bar.insertBefore(b, before); else bar.appendChild(b);
       }
       els[id] = b;
@@ -431,7 +431,7 @@
       C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the plane plays the strip here, at the Stage's blur
       // NAME THE SHARE: a composited strip carries no attribution of its own (a shared screen's pixels say nothing of whose
       // window it is); the label says it, from gossip, the same on every device.
-      var me = C.model.me.myId(), shr = C.screenSharers();
+      var me = C.model.me.myId(), shr = C.model.share.screenSharers();
       var lbEl = el.querySelector('.rlabel');
       if (lbEl) {
         var guest = say(C, 'aGuest', 'A guest'), join = say(C, 'nameJoin', ' & ');

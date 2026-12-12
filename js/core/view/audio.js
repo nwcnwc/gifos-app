@@ -384,11 +384,11 @@
     });
     $('appstop').onclick = function () {
       var st = me();
-      if (st.app && C.model.apps.appKey() === st.app.s) { C.act.stopApp()(); return; }
+      if (st.app && C.model.apps.appKey() === st.app.s) { C.act.stopApp(); return; }
       var want = C.model.apps.findSharedApp();
       if (!want) return;
       if (C.model.door.hasAdminRoom() && !C.model.door.amAdmin()) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
-      C.act.stopRoomApp()(want);
+      C.act.stopRoomApp(want);
     };
     $('apphide').onclick = function () {
       C.act.appHide();
@@ -702,7 +702,7 @@
       fn('foldBarForApp', soon);
       soon();
     })();
-    if (GifOS.perms) GifOS.perms.attach($('appperms'), { onLeave: function () { C.act.stopApp()(); }, skipCaps: function () { return C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
+    if (GifOS.perms) GifOS.perms.attach($('appperms'), { onLeave: function () { C.act.stopApp(); }, skipCaps: function () { return C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
     // An app may ask to put you on the Stage; this page has none, so it asks nothing and the core keeps you off it.
     fn('appStageAsk', function () {});
     fn('appStageAskClose', function () {});
@@ -744,7 +744,7 @@
     var shareLink = '';
     fn('paintShareUrl', function (link) { shareLink = String(link || ''); $('share-url').value = shareLink; });
     fn('inviteLinkForModal', function () {
-      if (C.model.apps.ROOM().kind !== 'app' && !body.classList.contains('app-room')) { try { var v = C.viewerShareUrl(); if (v) return v; } catch (e) {} }
+      if (C.model.apps.ROOM().kind !== 'app' && !body.classList.contains('app-room')) { try { var v = C.model.share.viewerShareUrl(); if (v) return v; } catch (e) {} }
       return shareLink;
     });
     function showInvite() {
@@ -765,7 +765,7 @@
     $('appinvite').onclick = function () {
       if (C.model.apps.ROOM().solo) {
         var P = root.GifOSPreflight;
-        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(function () { C.act.inviteFromSolo()(); }); else C.act.inviteFromSolo()();
+        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(function () { C.act.inviteFromSolo(); }); else C.act.inviteFromSolo();
         return;
       }
       showInvite();

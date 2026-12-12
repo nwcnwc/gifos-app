@@ -1108,9 +1108,9 @@
             // soon: the hold ends by itself (the clear picture's first look finishes, the host's own key is adopted), so a thumbnail may wait for it.
             stagePic: () => {
               const me = __C.model.me.myStatus() || {};
-              const lv = (0, /*()*/__C.blurLevelFor)('me', false, false, 'stage') | 0;
-              const why = (0, /*()*/__C.tileBlurWhy)('me', me, 'stage');
-              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.model.door.amAdmin()), why: why ? (0, /*()*/__C.blurWhyWords)(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
+              const lv = __C.model.blur.blurLevelFor('me', false, false, 'stage') | 0;
+              const why = __C.model.blur.tileBlurWhy('me', me, 'stage');
+              return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.model.door.amAdmin()), why: why ? __C.model.blur.whyWords(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
             },
           });
         } catch (e) {}
@@ -1291,14 +1291,14 @@
         el.className = 'blurwhy';
         t.tile.appendChild(el);
       }
-      const words = (0, /*()*/__C.blurWhyWords)(why, 'tile');
+      const words = __C.model.blur.whyWords(why, 'tile');
       if (el.textContent !== words) el.textContent = words;
       if (el.dataset.why !== why) el.dataset.why = why;
       // "Tap to unblur" is the viewer's own button (a no-password room whose host's signed plan allows it).
       if (why === 'tap') {
         if (el.getAttribute('role') !== 'button') { el.setAttribute('role', 'button'); el.tabIndex = 0; }
-        el.onclick = (e) => { e.stopPropagation(); (0, /*()*/__C.tapUnblur)(); };
-        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (0, /*()*/__C.tapUnblur)(); } };
+        el.onclick = (e) => { e.stopPropagation(); __C.act.tapUnblur(); };
+        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); __C.act.tapUnblur(); } };
       } else if (el.getAttribute('role') === 'button') { el.removeAttribute('role'); el.removeAttribute('tabindex'); el.onclick = null; el.onkeydown = null; }
     }
     // The Stage's composite is one picture of every stager: it carries the note when every
@@ -1307,7 +1307,7 @@
     // reasons, or one clear face, and the faces' own tiles say it instead.
     function paintStageBlurWhy() {
       const ids = __C.model.stage.ids();
-      const reasons = ids.map((pid) => (pid === __C.model.me.myId() ? (0, /*()*/__C.tileBlurWhy)('me', __C.model.me.myStatus(), 'stage') : (0, /*()*/__C.tileBlurWhy)(pid, __C.model.roster.statusOf().get(pid), 'stage')));
+      const reasons = ids.map((pid) => (pid === __C.model.me.myId() ? __C.model.blur.tileBlurWhy('me', __C.model.me.myStatus(), 'stage') : __C.model.blur.tileBlurWhy(pid, __C.model.roster.statusOf().get(pid), 'stage')));
       const why = reasons.length && reasons.every((r) => r && r === reasons[0]) ? reasons[0] : '';
       for (const el of document.querySelectorAll('#stagefeed > .rowtile')) paintBlurWhy({ tile: el }, why);
       // The strip's own blur: the core's one Stage decision (blurLevelFor 'stage'), the same the embed applies.
@@ -1319,7 +1319,7 @@
       } catch (e) {}
       // A stager's own Stage view (ensureStageView: one picture per person) says that person's reason.
       const views = (typeof applyComfy !== 'undefined' && applyComfy.views) || null;
-      if (views) for (const [pid, el] of views) { paintBlurWhy({ tile: el }, pid === __C.model.me.myId() ? (0, /*()*/__C.tileBlurWhy)('me', __C.model.me.myStatus(), 'stage') : (0, /*()*/__C.tileBlurWhy)(pid, __C.model.roster.statusOf().get(pid), 'stage')); if (typeof ensureStageView.paintBlur === 'function') ensureStageView.paintBlur(el, pid); }
+      if (views) for (const [pid, el] of views) { paintBlurWhy({ tile: el }, pid === __C.model.me.myId() ? __C.model.blur.tileBlurWhy('me', __C.model.me.myStatus(), 'stage') : __C.model.blur.tileBlurWhy(pid, __C.model.roster.statusOf().get(pid), 'stage')); if (typeof ensureStageView.paintBlur === 'function') ensureStageView.paintBlur(el, pid); }
     }
     const stillBtn = document.getElementById('still');
     if (stillBtn) stillBtn.onclick = () => { stillBtn.classList.remove('on'); clearTimeout(stillTimer); };
@@ -1918,7 +1918,13 @@
       if (document.pictureInPictureElement
         || Array.from(document.querySelectorAll('video')).some((v) => v.webkitPresentationMode === 'picture-in-picture')) exitPip();
     }, true);
-    yield 384;
+    yield 381;
+    const AUTO_FS_OFF_KEY = 'gifos_autofs_off';
+    let autoFsOff = (() => { try { return sessionStorage.getItem(AUTO_FS_OFF_KEY) === '1'; } catch (e) { return false; } })();
+    function setAutoFsOff(on) {
+      autoFsOff = !!on;
+      try { if (on) sessionStorage.setItem(AUTO_FS_OFF_KEY, '1'); else sessionStorage.removeItem(AUTO_FS_OFF_KEY); } catch (e) {}
+    }
     // DID THE PERSON DO THIS? A trusted event, or one Remote Control dispatched for the person's own proven phone
     // (GifOS.remoteCtl.byPerson: the one check). Never an event a page script made up.
     function byPerson(e) { return !!(e && (e.isTrusted === true || (GifOS.remoteCtl && GifOS.remoteCtl.byPerson(e)))); }
@@ -1926,7 +1932,7 @@
     // Never under a float: the float means the person is on the way out, and
     // full screen would hide the system bars they leave by.
     function autoFsWanted() {
-      if (!__C.model.consts.IS_ANDROID() || !__C.model.consts.IS_MOBILE() || __C.autoFsOff || __C.model.apps.ROOM().solo || __C.model.me.leaving() || pageFull() || pipFloating()) return false;
+      if (!__C.model.consts.IS_ANDROID() || !__C.model.consts.IS_MOBILE() || autoFsOff || __C.model.apps.ROOM().solo || __C.model.me.leaving() || pageFull() || pipFloating()) return false;
       if (__C.model.me.mediaAskPending() > 0) return false;
       const FS = window.GifOS && GifOS.fullscreen;
       return !!(FS && FS.supported());
@@ -1942,7 +1948,7 @@
         // menu relays the choice with click(), which is never isTrusted).
         if ((byPerson(e) || fb.__byPerson === true) && fsQuiet()) { e.preventDefault(); e.stopPropagation(); openFsView('auto'); return; }
         fsStripAsk = !pageFull() && fsStripOk();   // a deliberate full screen brings the filmstrip with it
-        (0, /*()*/__C.setAutoFsOff)(pageFull()); return;   // a tap that leaves full screen turns this off; one that enters turns it back on
+        setAutoFsOff(pageFull()); return;   // a tap that leaves full screen turns this off; one that enters turns it back on
       }
       if (!byPerson(e) || !autoFsWanted()) return;
       if (t && t.closest && t.closest(AUTO_FS_SKIP)) return;
@@ -2244,7 +2250,7 @@
         // content area, and WebKit never starts a hidden video: a live,
         // unmuted feed counts, and the view's own big video plays it.
         if (!pipReady(v) && !fsFeedLive(v)) continue;
-        if (!stageFit) stageFit = (__C.model.room.BROADCAST() || (0, /*()*/__C.screenSharers)().length || __C.model.stage.ids().length !== 1) ? 'contain' : 'cover';
+        if (!stageFit) stageFit = (__C.model.room.BROADCAST() || __C.model.share.screenSharers().length || __C.model.stage.ids().length !== 1) ? 'contain' : 'cover';
         out.push({ key: 'stage:' + ((v.closest('.rowtile') || {}).dataset || {}).row, label: 'On stage', v, fit: stageFit, face: { pic: 'strip' } });   // the strip's one Stage decision (STAGEBLUR)
       }
       if (__C.model.room.BROADCAST()) return out;
@@ -2266,10 +2272,10 @@
         // painted. Its picture wears the same blur as the tile's avatar. A live
         // peer still carries the receiver blur level.
         const label = __C.model.roster.displayName(pid);
-        const blocked = (0, /*()*/__C.forcedCamOff)(pid) || (typeof __C.shareBlocked === 'function' && (0, /*()*/__C.shareBlocked)(pid));
+        const blocked = __C.model.blur.forcedCamOff(pid) || (__C.model.share.shareBlocked(pid));
         const dark = !pipReady(p.video) || __G.pure.seatDark(__C.model.roster.statusOf().get(pid)) || blocked;
         if (dark) out.push({ key: 'peer:' + pid, label: label, v: null, dark: true, pic: picOf(pid, p), face: { id: pid, where: 'row', pic: 'avatar' } });
-        else out.push({ key: 'peer:' + pid, label: label, v: p.video, face: { id: pid, where: 'row', pic: 'cam' }, fit: (0, /*()*/__C.sharingScreen)(pid) ? 'contain' : 'cover' });
+        else out.push({ key: 'peer:' + pid, label: label, v: p.video, face: { id: pid, where: 'row', pic: 'cam' }, fit: __C.model.share.sharingScreen(pid) ? 'contain' : 'cover' });
       }
       const sd = stadiumEl.querySelector('[data-row="sd"] video');
       if (pipReady(sd)) out.push({ key: 'sd', label: __G.pure.uiText('setStadium', 'The stadium'), v: sd, fit: 'contain', face: { pic: 'stadium' } });
@@ -2277,7 +2283,7 @@
       // With my camera off it is my card (my picture, or my initial).
       if (__C.model.me.meTile()) {
         const you = __G.pure.uiText('lobPreviewName', 'You');
-        if (!__G.pure.seatDark(__C.model.me.myStatus()) && pipReady(__C.model.me.meTile().video)) out.push({ key: 'me', label: you, v: __C.model.me.meTile().video, face: { id: 'me', where: 'row', pic: 'cam' }, fit: (__C.model.me.myStatus().scr && !(0, /*()*/__C.shareOnlyStage)('me')) ? 'contain' : 'cover' });
+        if (!__G.pure.seatDark(__C.model.me.myStatus()) && pipReady(__C.model.me.meTile().video)) out.push({ key: 'me', label: you, v: __C.model.me.meTile().video, face: { id: 'me', where: 'row', pic: 'cam' }, fit: (__C.model.me.myStatus().scr && !__C.model.share.shareOnlyStage('me')) ? 'contain' : 'cover' });
         else out.push({ key: 'me', label: you, v: null, dark: true, pic: picOf('me'), face: { id: 'me', where: 'row', pic: 'avatar' }, initial: (() => { try { return __G.pure.nameInitial(__C.model.me.myName()); } catch (e) { return ''; } })() });
       }
       return out;
@@ -2545,7 +2551,7 @@
       fsOverlay = false;
       if (document.fullscreenElement === fsview) { fsOwnExit = true; document.exitFullscreen().then(refocus, () => { fsOwnExit = false; refocus(); }); }
       else if (overlay && document.fullscreenElement === document.documentElement) {
-        if (__C.model.consts.IS_ANDROID()) (0, /*()*/__C.setAutoFsOff)(true);   // leaving here is the person's choice, as with the Full screen button
+        if (__C.model.consts.IS_ANDROID()) setAutoFsOff(true);   // leaving here is the person's choice, as with the Full screen button
         fsOwnExit = true; document.exitFullscreen().then(refocus, () => { fsOwnExit = false; refocus(); });
       }
       else refocus();
@@ -2875,7 +2881,7 @@
       }
       try { chrome(); } catch (e) {}
       if (dark && t && t.avatar && MV && MV.paintShade) {
-        const sid = (0, /*()*/__C.shadeKey)(isMe ? 'me' : id);
+        const sid = __C.model.blur.shadeKey(isMe ? 'me' : id);
         try {
           MV.paintShade(t.tile, sid);
           MV.paintShade(t.avatar, sid);
@@ -2920,7 +2926,7 @@
           if (bubble.getAttribute('aria-label') !== thinking) { bubble.setAttribute('aria-label', thinking); bubble.title = thinking; }
         } else if (bubble && bubble.remove) bubble.remove();
         let box = tile.querySelector(':scope > .blurbox');
-        const power = !isMe && (0, /*()*/__C.localBlurPower)();
+        const power = !isMe && __C.model.blur.localBlurPower();
         if (!power) {
           if (box && box.remove) box.remove();
           return;
@@ -2940,7 +2946,7 @@
           tile.appendChild(box);
         }
         let on = false, by = '', offer = '';
-        try { const m = __C.model.door.modOf(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = (0, /*()*/__C.blurOffer)(id); } catch (e) {}
+        try { const m = __C.model.door.modOf(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = __C.model.blur.blurOffer(id); } catch (e) {}
         // One wording for this control everywhere: the menu says the same.
         const words = __G.pure.hostWords('blur', on);
         // Two lines on a phone's 64px square ("Blur" / "for all"); whole words on a wide window.
@@ -3089,7 +3095,7 @@
       let label = '';
       try { label = __C.model.roster.displayName(id) || ''; } catch (e) {}
       if (nm && nm.textContent !== label) nm.textContent = label;
-      try { paintBlurWhy({ tile: el }, id === __C.model.me.myId() ? (0, /*()*/__C.tileBlurWhy)('me', __C.model.me.myStatus(), 'stage') : (0, /*()*/__C.tileBlurWhy)(id, __C.model.roster.statusOf().get(id), 'stage')); } catch (e) {}
+      try { paintBlurWhy({ tile: el }, id === __C.model.me.myId() ? __C.model.blur.tileBlurWhy('me', __C.model.me.myStatus(), 'stage') : __C.model.blur.tileBlurWhy(id, __C.model.roster.statusOf().get(id), 'stage')); } catch (e) {}
       paintStageViewBlur(el, id);
       return el;
     }
@@ -3122,7 +3128,7 @@
         const stg = __C.model.stage.ids();
         if (__C.model.me.meTile() && __C.model.me.meTile().tile && __C.model.me.meTile().tile.style.display !== 'none') {
           const selfPin = !!(window.__meetSwapSelf || (window.__meetSelf && window.__meetSelf.onStage));
-          tiles.push({ id: 'me', el: __C.model.me.meTile().tile, tier: __C.model.me.myStatus().bot ? 'bot' : 'row', me: true, bot: !!__C.model.me.myStatus().bot, shade: (0, /*()*/__C.shadeKey)('me'),
+          tiles.push({ id: 'me', el: __C.model.me.meTile().tile, tier: __C.model.me.myStatus().bot ? 'bot' : 'row', me: true, bot: !!__C.model.me.myStatus().bot, shade: __C.model.blur.shadeKey('me'),
             hand: !!__C.model.me.myStatus().hand, handOrd: __C.model.me.myStatus().hand || 0,
             // A self-view pin can place your tile on your own stage. It is not room membership.
             stage: selfPin,
@@ -3135,18 +3141,18 @@
           const st = __C.model.roster.statusOf().get(pid) || {};
           const si = stg.indexOf(pid);
           const bot = !!st.bot;
-          tiles.push({ id: pid, el: p.tile, tier: bot ? 'bot' : 'row', bot: bot, shade: (0, /*()*/__C.shadeKey)(pid),
+          tiles.push({ id: pid, el: p.tile, tier: bot ? 'bot' : 'row', bot: bot, shade: __C.model.blur.shadeKey(pid),
             hand: !!st.hand, handOrd: st.hand || 0,
             stage: si >= 0, stageOrd: Math.max(0, si),
             // A sharer's screen is the Stage (the sgs strip below); their face stays in the Row.
-            shareFace: !bot && (() => { try { return !!(0, /*()*/__C.sharingScreen)(pid); } catch (e) { return false; } })(),
+            shareFace: !bot && (() => { try { return !!__C.model.share.sharingScreen(pid); } catch (e) { return false; } })(),
             speaker: !bot && !!(__C.model.roster.speakingOf() && __C.model.roster.speakingOf().get && __C.model.roster.speakingOf().get(pid)), pz: 'peer:' + pid });
         }
         // A held face is on the grid too: it takes a slot of its own in the pack, or it keeps the box of the pass before
         // and the next face is drawn over it (two names in one slot).
         if (typeof __C.model.roster.rosterTiles() === 'object' && __C.model.roster.rosterTiles()) for (const [pid, el] of __C.model.roster.rosterTiles()) {
           if (!el || !el.parentNode || tiles.some((x) => x.id === pid)) continue;
-          tiles.push({ id: pid, el: el, tier: 'row', bot: false, shade: (0, /*()*/__C.shadeKey)(pid), hand: false, handOrd: 0, stage: false, stageOrd: 0, shareFace: false, speaker: false, pz: 'peer:' + pid });
+          tiles.push({ id: pid, el: el, tier: 'row', bot: false, shade: __C.model.blur.shadeKey(pid), hand: false, handOrd: 0, stage: false, stageOrd: 0, shareFace: false, speaker: false, pz: 'peer:' + pid });
         }
         for (const t of tiles) if (t.shareFace) t.stage = false;
         // Pin (the tile window) puts that person on my Stage only.
@@ -3162,7 +3168,7 @@
         let stagersNow = [];
         try { stagersNow = __C.model.stage.ids(); } catch (e) {}
         let sharersNow = [];
-        try { sharersNow = (0, /*()*/__C.screenSharers)(); } catch (e) {}
+        try { sharersNow = __C.model.share.screenSharers(); } catch (e) {}
         const screenOn = !!(sgsOn && sharersNow.length);
         // People on stage, in stage order, excluding whoever is sharing
         // (their camera stays in the row; the screen is the share).
@@ -3218,7 +3224,7 @@
             if (focusId && src.id === focusId) continue;
             keepViews.add(src.id);
             const el = ensureStageView(feed, src.id, src.track);
-            views.push({ id: 'stg:' + src.id, el: el, tier: 'row', stage: true, kind: 'person', aspect: src.aspect, shade: (0, /*()*/__C.shadeKey)(src.id), pz: 'stage:' + src.id });
+            views.push({ id: 'stg:' + src.id, el: el, tier: 'row', stage: true, kind: 'person', aspect: src.aspect, shade: __C.model.blur.shadeKey(src.id), pz: 'stage:' + src.id });
           }
           for (let i = 0; i < views.length; i++) tiles.push(views[i]);
           for (let i = 0; i < row.length; i++) tiles.push(row[i]);
@@ -3308,10 +3314,10 @@
           // share whose camera is not on stage is unchanged.
           let held = false;
           try {
-            const sharing = id === __C.model.me.myId() ? !!__C.model.me.myStatus().scr : (typeof __C.sharingScreen === 'function' && !!(0, /*()*/__C.sharingScreen)(id));
+            const sharing = id === __C.model.me.myId() ? !!__C.model.me.myStatus().scr : (!!__C.model.share.sharingScreen(id));
             held = stagersFace.indexOf(id) >= 0 && !sharing;
           } catch (e3) { held = false; }
-          faces.push({ id: id, name: name, initials: held ? '' : __G.pure.nameInitial(name), off: off || held, avatar: held ? '' : avatar, shade: (0, /*()*/__C.shadeKey)(id), held: held });
+          faces.push({ id: id, name: name, initials: held ? '' : __G.pure.nameInitial(name), off: off || held, avatar: held ? '' : avatar, shade: __C.model.blur.shadeKey(id), held: held });
         }
         // A camera on the Stage is not a stadium face here. Nothing is sent
         // back. When this browser's picture already has one cell per person
@@ -3402,7 +3408,7 @@
           for (const id of far) {
             let name = '…';
             try { if (id) name = __C.model.roster.displayName(id) || name; } catch (e) {}
-            shownFaces.push({ id: id, name: name, initials: '', off: false, avatar: '', shade: (0, /*()*/__C.shadeKey)(id || 'stad'), held: false });
+            shownFaces.push({ id: id, name: name, initials: '', off: false, avatar: '', shade: __C.model.blur.shadeKey(id || 'stad'), held: false });
           }
           if (far.length && nPic > 0) pictureCells = nPic;
         }
@@ -3448,7 +3454,7 @@
         window.__comfyLast = MV.apply({
           feed: feed, tiles: tiles, faces: shownFaces, video: meta.video, srcW: meta.w, srcH: meta.h, cols: cols, cellN: cellOf ? meta.n : 0, ids: meta.ids, cellOf: cellOf, skipCells: skipCells, pictureCells: pictureCells,
           holdMs: holdMs, floor: floor,
-          vw: window.innerWidth, vh: window.innerHeight, phone: phone, selfId: (0, /*()*/__C.shadeKey)('me'),
+          vw: window.innerWidth, vh: window.innerHeight, phone: phone, selfId: __C.model.blur.shadeKey('me'),
           pill: document.body.classList.contains('has-pill'), bottom: 0, holdBottom: 0, top: 0,
           mode: window.__meetViewMode || 'gallery',
           swapSelf: !!(window.__meetSwapSelf || (window.__meetSelf && window.__meetSelf.onStage)),
@@ -4157,7 +4163,7 @@
       try { stg = __C.model.stage.ids() || []; } catch (e) { stg = []; }
       if (document.body.classList.contains('broadcast')) return stg.length;
       let shr = [];
-      try { shr = (0, /*()*/__C.screenSharers)() || []; } catch (e) { shr = []; }
+      try { shr = __C.model.share.screenSharers() || []; } catch (e) { shr = []; }
       return stg.filter((id) => shr.indexOf(id) < 0).length;
     }
     function svTabs() {
@@ -6859,7 +6865,7 @@
       if (lobCam) lobCam.onclick = () => {
         if (__C.model.me.joinAv().cam) { setLobbyCam(false); return; }
         camCtl.open(lobCam, (level) => {
-          try { (0, /*()*/__C.setPersonalBlur)(level); } catch (e) {}
+          try { __C.act.setPersonalBlur(level); } catch (e) {}
           setLobbyCam(true);
         });
       };
@@ -6979,7 +6985,7 @@
           if (camCtl.isOpen()) { camCtl.dismiss(); return; }
           camCtl.open(go, (level) => {
             goLiveBlurPick = __G.pure.blurLevel(level);
-            try { (0, /*()*/__C.setPersonalBlur)(level); } catch (e) {}
+            try { __C.act.setPersonalBlur(level); } catch (e) {}
             try { __C.act.joinAv({ cam: true }); paintLobbyAv(); } catch (e) {}
             setLobbyCam(true);
             go.click();
@@ -7697,8 +7703,8 @@
       if (!xb) return;
       const pw = !!__C.model.door.hasRoomPw();
       const listed = !!(GifOS.tvPublish && typeof GifOS.tvPublish.listedHere === 'function' && GifOS.tvPublish.listedHere());
-      const sw = (0, /*()*/__C.xvSwitches)(), permit = !!sw.permit;
-      let offNow = false; try { offNow = !(0, /*()*/__C.modStarOn)('xblk', true) && (sw.mine || (0, /*()*/__C.xvHostOff)()); } catch (e) { offNow = false; }
+      const sw = __C.model.blur.xvSwitches(), permit = !!sw.permit;
+      let offNow = false; try { offNow = !(0, /*()*/__C.modStarOn)('xblk', true) && (sw.mine || __C.model.blur.xvHostOff()); } catch (e) { offNow = false; }
       xb.checked = !pw || listed || !offNow;
       xb.disabled = !pw || listed || (xb.checked && !permit);
       if (sub) sub.textContent = !pw ? __G.pure.uiText('admXblkNoPw', 'Always on in a room with no password. Only a host with a paid plan can turn it off, in a private meeting that has a room password and isn\u2019t listed on GifOS.tv.')
@@ -7706,7 +7712,7 @@
         : !permit && xb.checked ? __G.pure.uiText('admXblkPaid', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Paid plans can turn this off.')
         : __G.pure.uiText('admXblkSub', 'Checks the video people here send and blurs sexually explicit pictures, on their own devices. Nothing is sent to GifOS or anyone else. Each person also has their own setting for the video they receive.');
     }
-    document.getElementById('adm-xblk').onchange = (e) => { if (!(0, /*()*/__C.xvHostSet)(!!e.target.checked)) e.target.checked = true; paintExplicitOption(); };
+    document.getElementById('adm-xblk').onchange = (e) => { if (!__C.act.xvHostSet(!!e.target.checked)) e.target.checked = true; paintExplicitOption(); };
     // "Block explicit content in video I receive" (Settings, this device only; XBLOCK2): the viewer's own check of the
     // video they are shown, on by default in every room whatever the host chose. Only a holder of explicitBlockOff (every
     // paid plan) may turn it off; for anyone else it shows on and locked, with the reason. It never changes what they send.
@@ -7720,14 +7726,14 @@
       const sm = document.createElement('small'); sm.textContent = __G.pure.uiText('setScopeDevice', 'This device only'); sm.setAttribute('data-t', 'setScopeDevice'); h.appendChild(sm);
       after.insertAdjacentElement('afterend', row);
       const cb = row.querySelector('#xv-in');
-      cb.onchange = () => { if (!(0, /*()*/__C.xvInSet)(!!cb.checked)) cb.checked = true; paintXvIn(); };
+      cb.onchange = () => { if (!__C.act.xvInSet(!!cb.checked)) cb.checked = true; paintXvIn(); };
     })();
     function paintXvIn() {
       try { paintExplicitOption(); } catch (e) {}
       const cb = document.getElementById('xv-in'), help = document.getElementById('xv-in-help');
       if (!cb) return;
-      const permit = !!(0, /*()*/__C.xvSwitches)().permit;
-      cb.checked = !!(0, /*()*/__C.xvInOn)();
+      const permit = !!__C.model.blur.xvSwitches().permit;
+      cb.checked = !!__C.model.blur.xvInOn();
       cb.disabled = cb.checked && !permit;
       if (cb.parentNode) cb.parentNode.classList.toggle('is-locked', cb.disabled);
       if (help) help.textContent = permit
@@ -8393,7 +8399,7 @@
       if (!can) shareWhy = __G.pure.uiText('shareNoGdm', 'This browser cannot share a screen.');
       else if (document.body.classList.contains('app-room')) shareWhy = 'Screen share is off while an app has the room.';
       else if (shareRoleOff) shareWhy = 'Only the host shares to the stage.';
-      else if (!on && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId())) shareWhy = __G.pure.uiText('shareNotAllowed', 'The host has not allowed you to share yet.');
+      else if (!on && !__C.model.share.mayShareScreen(__C.model.me.myId())) shareWhy = __G.pure.uiText('shareNotAllowed', 'The host has not allowed you to share yet.');
       // Several people may share at once (Nathan 2026-11-11): each screen is a
       // tab of the content area. Only a full stage stops one more.
       else if (!on && !__C.model.me.myStatus().stg && __C.model.stage.ids().length >= __C.model.consts.SCALE().C) shareWhy = __G.pure.uiText('shareStageFull', 'The stage is full. Someone has to step down first.');
@@ -8401,9 +8407,9 @@
       if (typeof idleDock === 'function') idleDock(shareBtn, shareDocked ? shareWhy : '');
       // A screen on the Stage wants height. This does not rebuild the layout —
       // it lets the strip grow the way the broadcast skin already does.
-      document.body.classList.toggle('screen-on', (0, /*()*/__C.screenSharers)().length > 0);
+      document.body.classList.toggle('screen-on', __C.model.share.screenSharers().length > 0);
       // A broadcast viewer has no share button until an admin allows them.
-      document.body.classList.toggle('share-granted', (0, /*()*/__C.mayShareScreen)(__C.model.me.myId()));
+      document.body.classList.toggle('share-granted', __C.model.share.mayShareScreen(__C.model.me.myId()));
     }
     yield 2497;
     // THE SHARE AS THE PLANE REPORTED IT (model.media.share, on changed('media.share')): the Share again prompt each time
@@ -8575,7 +8581,7 @@
       // the picker button, then a 4s grey line in the bar — which she missed,
       // twice, while the sheet had already closed. The sheet itself now says
       // no, says who can fix it, and does not offer a picker that will refuse.
-      const blocked = !__C.model.me.myStatus().scr && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId());
+      const blocked = !__C.model.me.myStatus().scr && !__C.model.share.mayShareScreen(__C.model.me.myId());
       document.getElementById('share-go').style.display = blocked ? 'none' : '';
       document.getElementById('share-denied').style.display = blocked ? '' : 'none';
       // From a key, focus goes back to Share, or to More when Share sits
@@ -8740,7 +8746,7 @@
         ? 'In a broadcast only this host\u2019s device writes captions. Viewers and stage guests do not.'
         : __G.pure.uiText('ccallNoteDev', 'Hosts only — every device starts writing down the voices it hears. Anyone can tap CC to opt out.');
       paintCcView();   // the host's order button says what is true
-      paintXvIn(); (0, /*()*/__C.xvPermitRefresh)().then(() => paintXvIn(), () => {});
+      paintXvIn(); __C.act.xvPermitRefresh().then(() => paintXvIn(), () => {});
       setModal.style.display = 'flex';
     };
     const adjustStageBtn = document.getElementById('adjust-stage');
@@ -10941,14 +10947,14 @@
       // the More menu. Report asks first, points to the police / NCMEC and never takes content; it sends only the host's
       // credential id (reportClearHost), once per device per room.
       function paintClearNoPw() {
-        const st = (0, /*()*/__C.clearNoPwState)();
+        const st = __C.model.blur.clearNoPwState();
         // Composite pictures (rows, the stadium, the Stage strip) carry many faces in one stream, so they are veiled
         // whole at the sender's Max: the Stage until this viewer taps, rows and the stadium until a tap under the full item.
         document.body.classList.toggle('cnp-veil-stage', !!st.mode && !st.tapped);
         document.body.classList.toggle('cnp-veil-rows', !!st.mode && !(st.mode === 'all' && st.tapped));
         let bar = document.getElementById('clearnopw-bar');
         // Report is in the More menu (beside License), never on this bar: only the viewer's own Blur is here.
-        try { GifOS.viewKit.clearReportButton(__C, moreRow('room'), 'reportbtn', '', (cat, ref, notice) => (0, /*()*/__C.reportClearHost)(cat, ref, notice)); } catch (e) {}
+        try { GifOS.viewKit.clearReportButton(__C, moreRow('room'), 'reportbtn', '', (cat, ref, notice) => __C.act.reportClearHost(cat, ref, notice)); } catch (e) {}
         if (!st.mode || !st.pic) { if (bar) bar.remove(); return; }   // no picture on the Stage to blur: no Blur button
         const T = (k, en) => __G.pure.uiText(k, en);
         // Blur sits inside the picture it clears (the Stage, else the largest face tile), at its top right and below the
@@ -10959,8 +10965,8 @@
           bar = document.createElement('div');
           bar.id = 'clearnopw-bar';
           bar.innerHTML = '<button type="button" id="clearnopw-unblur"></button><button type="button" id="clearnopw-reblur"></button>';
-          bar.querySelector('#clearnopw-reblur').onclick = (e) => { e.stopPropagation(); (0, /*()*/__C.blurAgain)(); };
-          bar.querySelector('#clearnopw-unblur').onclick = (e) => { e.stopPropagation(); (0, /*()*/__C.tapUnblur)(); };
+          bar.querySelector('#clearnopw-reblur').onclick = (e) => { e.stopPropagation(); __C.act.blurAgain(); };
+          bar.querySelector('#clearnopw-unblur').onclick = (e) => { e.stopPropagation(); __C.act.tapUnblur(); };
         }
         if (bar.parentNode !== host) host.appendChild(bar);
         if (!paintClearNoPw.onResize) {
@@ -11212,7 +11218,7 @@
       if (lob && lob.classList.contains('show')) return false;
       if (__C.model.room.capClosed()) return false;   // the meeting closed its capture (left, or turned away): no blur note over its end card
       if (!m || !BLUR_WHY_ASK[why]) return false;
-      if ((0, /*()*/__C.heldNoteSeen)()) return false;
+      if (__C.model.blur.heldNoteSeen()) return false;
       const setPw = why === 'nopw' && canSetRoomPw();
       const todo = why === 'nopw'
         ? (setPw ? __G.pure.uiText('blurWhyDoSetPw', 'Set a room password to lift this.')
@@ -11221,13 +11227,13 @@
         : why === 'forall' ? __G.pure.uiText('blurWhyDoForAll', 'Ask the person who blurred you to lift it.')
         : why === 'ready' ? __G.pure.uiText('blurWhyDoReady', 'Everyone here needs their camera on with No blur or a background effect.')
         : __G.pure.uiText('blurWhyDoNoAdmin', 'It clears when a host joins.');
-      document.getElementById('blurwhy-text').textContent = (0, /*()*/__C.blurWhyWords)(why, 'says');
+      document.getElementById('blurwhy-text').textContent = __C.model.blur.whyWords(why, 'says');
       document.getElementById('blurwhy-do').textContent = todo;
       const pwBtn = document.getElementById('blurwhy-pw');
       pwBtn.style.display = setPw ? '' : 'none';
       m.dataset.why = why;
       m.style.display = 'flex';
-      (0, /*()*/__C.markHeldNote)();
+      __C.act.markHeldNote();
       const first = setPw ? pwBtn : document.getElementById('blurwhy-ok');
       try { first.focus(); } catch (e) {}
       return true;
@@ -11238,14 +11244,14 @@
       if (!__C.model.me.myStatus() || __C.model.me.myStatus().blur !== 0) return;
       if (__C.model.me.myStatus().bot && __C.model.me.myStatus().camOff) return;   // an assistant with no camera shows no face: nothing is held
       let hold = '';
-      try { hold = (0, /*()*/__C.blurHold)('me', undefined, undefined, false, true); } catch (e) { return; }
+      try { hold = __C.model.blur.blurHold('me', undefined, undefined, false, true); } catch (e) { return; }
       // A dialog still up for a reason that no longer holds (HOSTHEREDLG: "until a host is here" while the host's signed claim had
       // landed a moment after the pick) is taken down at once, and its once-per-room mark with it: the person never read a true
       // word, and a later real hold may still say its own.
       const up = document.getElementById('blurwhy-modal');
       if (up && up.style.display === 'flex' && up.dataset.why && up.dataset.why !== hold) {
         up.style.display = 'none';
-        (0, /*()*/__C.markHeldNote)(true);
+        __C.act.markHeldNote(true);
       }
       if (!hold) return;
       openBlurWhy(hold);
@@ -11657,7 +11663,7 @@
     function inviteLinkForModal() {
       const isApp = __C.model.apps.ROOM().kind === 'app' || document.body.classList.contains('app-room');
       if (!isApp) {
-        const v = (0, /*()*/__C.viewerShareUrl)();
+        const v = __C.model.share.viewerShareUrl();
         if (v) return v;
       }
       return (shareUrl && shareUrl.value) || '';
@@ -11958,7 +11964,7 @@
       if (!a) return;
       a.hidden = !show;
       if (!show) return;
-      const at = __C.model.bc.bcStartAt(), link = (0, /*()*/__C.viewerShareUrl)();
+      const at = __C.model.bc.bcStartAt(), link = __C.model.share.viewerShareUrl();
       if (bcCalFor === at + link) return;
       bcCalFor = at + link;
       const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -12867,7 +12873,7 @@
       stageFacesForTest: (f) => {
         const host = stagefeedEl && stagefeedEl.querySelector('[data-row="sgs"]');
         const out = { view: f ? f.view : null, stagers: __C.model.stage.ids().slice(), screenSid: null, faces: [] };
-        for (const id of out.stagers) if ((0, /*()*/__C.sharingScreen)(id)) { out.screenSid = out.screenSid ? 'many' : id; }
+        for (const id of out.stagers) if (__C.model.share.sharingScreen(id)) { out.screenSid = out.screenSid ? 'many' : id; }
         // Same 24x24 mean the overlay uses. A pack tile is the raw track, so it is not cropped.
         const lumaOf = (v, cell) => {
           try {
@@ -13185,7 +13191,7 @@
         if (opts.blurAll) (0, /*()*/__C.setMod)('*', 'blur', true);
         __C.act.stale('tile', id);
         const mod = __C.model.door.modOf(id);
-        return { id, blur: (0, /*()*/__C.blurLevelFor)(id), blocked: !!(mod.blur && mod.blur.on) };
+        return { id, blur: __C.model.blur.blurLevelFor(id), blocked: !!(mod.blur && mod.blur.on) };
       },
       });
     }
@@ -13431,7 +13437,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"mayShareScreen":0,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 829, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

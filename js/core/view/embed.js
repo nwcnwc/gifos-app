@@ -142,8 +142,8 @@
       if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
       if (volZero()) { var back = lastVol > 0 ? lastVol : 1; applyVol(back, true); var sl = $('emb-m-volume') && $('emb-m-volume').querySelector('input'); if (sl) sl.value = String(back); }
       var cst = { mode: '', tapped: false, offer: false };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
-      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
+      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.act.tapUnblur(); } catch (e) {} }
       paint();
     }
     // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
@@ -151,7 +151,7 @@
     fn('xvShowsVideo', function () { return true; });
     function clearOffered() {
       var cst = { mode: '', tapped: false, offer: false };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
       return !!cst.mode && !cst.tapped && cst.offer !== false;
     }
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
@@ -258,7 +258,7 @@
       // Second prompt, after the unmute one (never both): sound is on, the Stage is blurred and this viewer may unblur it
       // (offer is false while a host's blur order wins).
       var cst = { mode: '', tapped: false, offer: false, pic: '' };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
       $('emb-unblur').hidden = !(heard && st !== 'off' && !!cst.mode && !!cst.pic && !cst.tapped && cst.offer !== false);
       var mw = heard ? tr('mute', 'Mute') : tr('unmute', 'Unmute');
       if ($('emb-mute').textContent !== mw) { $('emb-mute').textContent = mw; $('emb-mute').setAttribute('aria-pressed', heard ? 'false' : 'true'); }
@@ -306,7 +306,7 @@
     // 'checking' (the strip's own first look). A camera-off stager has no picture (its card is drawn crisp): nothing to say.
     var XV_WHY = ['unsafe', 'cantcheck', 'checking'];
     function whyOf(pid) {
-      try { return C.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
+      try { return C.model.blur.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
     }
     function stageWhy() {
       var me = '', ids = [], sof = null, i;
@@ -322,7 +322,7 @@
     }
     // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
     function whyWords(why) {
-      var en = String(C.blurWhyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
+      var en = String(C.model.blur.whyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
       var pct = / \d+%$/.exec(en);
       return tr('why.' + why, pct ? en.slice(0, pct.index) : en) + (pct ? pct[0] : '');
     }
@@ -338,8 +338,8 @@
       if (el.dataset.why !== why) el.dataset.why = why;
       if (why === 'tap') {
         if (el.getAttribute('role') !== 'button') { el.setAttribute('role', 'button'); el.tabIndex = 0; }
-        el.onclick = function (e) { e.stopPropagation(); try { C.tapUnblur(); } catch (x) {} };
-        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.tapUnblur(); } catch (x) {} } };
+        el.onclick = function (e) { e.stopPropagation(); try { C.act.tapUnblur(); } catch (x) {} };
+        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.act.tapUnblur(); } catch (x) {} } };
       } else if (el.getAttribute('role') === 'button') { el.setAttribute('role', 'status'); el.removeAttribute('tabindex'); el.onclick = null; el.onkeydown = null; }
     }
     // The Stage strip and a share filling the player: each picture's note while the picture plays blurred here (its level is
@@ -510,7 +510,7 @@
       var stg = []; try { stg = C.stageIds() || []; } catch (e) { stg = []; }
       for (var i = 0; i < box.children.length; i++) {
         var t = box.children[i], id = t.dataset.peer, staged = false;
-        if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.sharingScreen(id)) staged = false; } catch (e) {} }
+        if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.model.share.sharingScreen(id)) staged = false; } catch (e) {} }
         if (t.classList.contains('emb-staged') !== staged) t.classList.toggle('emb-staged', staged);
       }
     }
@@ -609,7 +609,7 @@
       var cur = items.filter(function (it) { return it.key === sel; })[0] || null;
       paintPane(cur);
     }
-    function pick(key) { try { C.act.contentSelect()(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
+    function pick(key) { try { C.act.contentSelect(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
     function paintPane(it) {
       var vid = $('emb-share-video'), box = $('emb-share-box');
       if (!it) { try { C.act.unsink(vid); } catch (e) {} vid.hidden = true; box.hidden = true; return; }
