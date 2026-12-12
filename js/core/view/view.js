@@ -1108,7 +1108,7 @@
             // soon: the hold ends by itself (the clear picture's first look finishes, the host's own key is adopted), so a thumbnail may wait for it.
             stagePic: () => {
               const me = __C.model.me.myStatus() || {};
-              const lv = __C.model.blur.blurLevelFor('me', false, false, 'stage') | 0;
+              const lv = __C.model.blur.levelFor('me', false, false, 'stage') | 0;
               const why = __C.model.blur.tileBlurWhy('me', me, 'stage');
               return { blurred: lv > 0, soon: why === 'checking' || (why === 'noadmin' && !!__C.model.door.amAdmin()), why: why ? __C.model.blur.whyWords(why, 'tile') : (lv > 0 ? __G.pure.uiText('tvStageOwnBlur', 'Your own video is set to blur.') : '') };
             },
@@ -2946,7 +2946,7 @@
           tile.appendChild(box);
         }
         let on = false, by = '', offer = '';
-        try { const m = __C.model.door.modOf(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = __C.model.blur.blurOffer(id); } catch (e) {}
+        try { const m = __C.model.door.modOf(id).blur; on = !!(m && m.on); by = (m && m.by) || ''; offer = __C.model.blur.offer(id); } catch (e) {}
         // One wording for this control everywhere: the menu says the same.
         const words = __G.pure.hostWords('blur', on);
         // Two lines on a phone's 64px square ("Blur" / "for all"); whole words on a wide window.
@@ -11256,7 +11256,7 @@
       if (!__C.model.me.myStatus() || __C.model.me.myStatus().blur !== 0) return;
       if (__C.model.me.myStatus().bot && __C.model.me.myStatus().camOff) return;   // an assistant with no camera shows no face: nothing is held
       let hold = '';
-      try { hold = __C.model.blur.blurHold('me', undefined, undefined, false, true); } catch (e) { return; }
+      try { hold = __C.model.blur.hold('me', undefined, undefined, false, true); } catch (e) { return; }
       // A dialog still up for a reason that no longer holds (HOSTHEREDLG: "until a host is here" while the host's signed claim had
       // landed a moment after the pick) is taken down at once, and its once-per-room mark with it: the person never read a true
       // word, and a later real hold may still say its own.
@@ -13199,7 +13199,7 @@
         if (opts.blurAll) (0, /*()*/__C.setMod)('*', 'blur', true);
         __C.act.stale('tile', id);
         const mod = __C.model.door.modOf(id);
-        return { id, blur: __C.model.blur.blurLevelFor(id), blocked: !!(mod.blur && mod.blur.on) };
+        return { id, blur: __C.model.blur.levelFor(id), blocked: !!(mod.blur && mod.blur.on) };
       },
       });
     }
