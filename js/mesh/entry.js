@@ -374,6 +374,7 @@
           const cell = { pc: 0, r: t, i: j }; const k = ckey(cell);
           // Soft / real occupant reserved. Phantom occ is free for rejoin.
           if (this.l31On() && this.l31Held(k, mm.nc)) continue;   // L31.4
+          if (this.rcHandHeld(k)) { const rh = this.rcHanded.get(k); if (!(rh !== undefined && rh[0] === mm.nc)) continue; }   // L3.10.10.3: nor does my door seat a seeker in a cell I handed back to its returner
           if (this.cellReserved(k) && !this.l13MateGone(k)) {
             if (this.l13('L13.36') || this.l33MateArm(k) || this.l33ColArm(k)) this.l13Knock(k);   // L13.36
             continue;
