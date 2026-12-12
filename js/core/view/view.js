@@ -699,7 +699,7 @@
         // An app room keeps its own Help (applyRoomHelp); only a meeting is a small group.
         const nameLead = document.getElementById('set-name-lead');
         if (nameLead) nameLead.textContent = 'What everyone sees on your tile:';
-        const helpH = __C.ROOM.kind === 'app' ? null : document.querySelector('#help-modal h3');
+        const helpH = __C.model.apps.ROOM().kind === 'app' ? null : document.querySelector('#help-modal h3');
         if (helpH) helpH.textContent = 'How this meeting works';
         paintWatchingSeat();
         return;
@@ -1926,7 +1926,7 @@
     // Never under a float: the float means the person is on the way out, and
     // full screen would hide the system bars they leave by.
     function autoFsWanted() {
-      if (!__C.model.consts.IS_ANDROID() || !__C.model.consts.IS_MOBILE() || __C.autoFsOff || __C.ROOM.solo || __C.model.me.leaving() || pageFull() || pipFloating()) return false;
+      if (!__C.model.consts.IS_ANDROID() || !__C.model.consts.IS_MOBILE() || __C.autoFsOff || __C.model.apps.ROOM().solo || __C.model.me.leaving() || pageFull() || pipFloating()) return false;
       if (__C.model.me.mediaAskPending() > 0) return false;
       const FS = window.GifOS && GifOS.fullscreen;
       return !!(FS && FS.supported());
@@ -5783,8 +5783,8 @@
     let appWaitEl = null, appWaitSince = 0;
     setInterval(() => {
       const kill = () => { appWaitSince = 0; if (appWaitEl) { appWaitEl.remove(); appWaitEl = null; } };
-      if (!__C.ROOM.appPinned || __C.ROOM.solo || !__C.model.room.sessId()) return kill();
-      if (document.body.classList.contains('has-app') || __C.appKey || __C.model.me.myStatus().app
+      if (!__C.model.apps.ROOM().appPinned || __C.model.apps.ROOM().solo || !__C.model.room.sessId()) return kill();
+      if (document.body.classList.contains('has-app') || __C.model.apps.appKey() || __C.model.me.myStatus().app
         || document.body.classList.contains('call-on')) return kill();
       const now = Date.now();
       if (!appWaitSince) { appWaitSince = now; return; }
@@ -6542,7 +6542,7 @@
       // An app room keeps its own Help line after the app is on screen.
       // has-app is also true there; it must not replace the room's story.
       // A solo app (no room yet) is just the app: it says "app" until Invite makes the room.
-      const appRoom = (__C.ROOM.kind === 'app' && !__C.ROOM.solo) || document.body.classList.contains('app-room');
+      const appRoom = (__C.model.apps.ROOM().kind === 'app' && !__C.model.apps.ROOM().solo) || document.body.classList.contains('app-room');
       el.title = appRoom ? (__G.pure.uiLang() === 'en' ? 'How this app room works' : __G.pure.uiText('appHelpTitle', 'How this app room works'))
         : document.body.classList.contains('has-app') ? __G.pure.uiText('appHelpTip', 'How this app works')
         : __C.model.room.BROADCAST() ? 'How this broadcast works' : 'How this meeting works';
@@ -6557,7 +6557,7 @@
       paintHelpTip();
       // Two columns fit the meeting list. A broadcast or app story is longer
       // and keeps the vertical scroller; columns there spill sideways.
-      hs.classList.toggle('help-meet', !__C.model.room.BROADCAST() && __C.ROOM.kind !== 'app');
+      hs.classList.toggle('help-meet', !__C.model.room.BROADCAST() && __C.model.apps.ROOM().kind !== 'app');
       if (__C.model.room.BROADCAST()) {
         h3.textContent = 'How this broadcast works';
         hs.innerHTML =
@@ -6585,7 +6585,7 @@
           + '</ul>'
           + '<h4>Explicit content is blocked</h4><p>GifOS pages check video on the device and blur sexually explicit pictures. Nothing is sent to GifOS or anyone else. There are two settings, both on: the host’s <b>Block explicit content</b> covers the video people here send, and your own <b>Block explicit content in video I receive</b> (Settings) covers what you see. Only someone with a paid plan can turn either off: a host only in a private meeting that has a room password and isn’t listed on GifOS.tv, and you only for your own view.</p>'
           + '<p>Underneath it is the same thing as a GifOS Meeting: everything goes straight between the people here, no accounts, no company keeping your video.</p>';
-      } else if (__C.ROOM.kind === 'app') {
+      } else if (__C.model.apps.ROOM().kind === 'app') {
         h3.textContent = 'How this app room works';
         hs.innerHTML =
           '<p class="help-lead">This room exists around a <b>shared app</b>: everyone here sees and uses the <b>same live app together</b> — moves, edits and state flow between every phone directly.</p>'
@@ -6611,7 +6611,7 @@
       if (__C.model.room.BROADCAST()) {
         h3.textContent = __G.pure.uiText('bcHelpTitle', 'How this broadcast works');
         hs.innerHTML = richHtml(__G.pure.uiText('helpBcBody', hs.innerHTML));
-      } else if (__C.ROOM.kind === 'app') {
+      } else if (__C.model.apps.ROOM().kind === 'app') {
         h3.textContent = __G.pure.uiText('appHelpTitle', 'How this app room works');
         hs.innerHTML = richHtml(__G.pure.uiText('helpAppBody', hs.innerHTML));
       }
@@ -7275,7 +7275,7 @@
       const inv = document.getElementById('appinvite');
       const seat = (0, /*()*/__C.meshSeat)();
       const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && !!(seat && seat.state === 3)
-        && !__C.model.room.BROADCAST() && !__C.ROOM.solo && __C.ROOM.kind !== 'app' && !document.body.classList.contains('app-room')
+        && !__C.model.room.BROADCAST() && !__C.model.apps.ROOM().solo && __C.model.apps.ROOM().kind !== 'app' && !document.body.classList.contains('app-room')
         && !!inv && inv.style.display !== 'none' && !(0, /*()*/__C.leftDialogUp)();
       if (card.hidden === on) card.hidden = !on;
     }
@@ -7293,8 +7293,8 @@
       const btn = document.getElementById('appinvite');
       if (!btn) return;
       let show = false;
-      if (__C.ROOM.solo) show = __C.model.chat.soloShare() === true;
-      else if (__C.ROOM.kind === 'app' && __C.ROOM.founder) show = true;
+      if (__C.model.apps.ROOM().solo) show = __C.model.chat.soloShare() === true;
+      else if (__C.model.apps.ROOM().kind === 'app' && __C.model.apps.ROOM().founder) show = true;
       else if (!document.body.classList.contains('app-room')) {
         const kind = (statusEl && statusEl.dataset && statusEl.dataset.kind) || '';
         const hostHere = __C.model.room.BROADCAST()
@@ -7311,7 +7311,7 @@
         if (show && __C.model.door.iAmWaiting()) show = false;
       }
       btn.style.display = show ? '' : 'none';
-      const tip = (__C.ROOM.kind === 'app' || document.body.classList.contains('app-room'))
+      const tip = (__C.model.apps.ROOM().kind === 'app' || document.body.classList.contains('app-room'))
         ? 'barInviteTip'
         : (__C.model.room.BROADCAST())
           ? 'Invite someone to this broadcast — one link'
@@ -7337,14 +7337,14 @@
     }
     yield 1789;
     document.getElementById('appinvite').onclick = () => {
-      if (__C.ROOM.solo) {
+      if (__C.model.apps.ROOM().solo) {
         // THE deferred preflight gate (see the top of this file): a solo app
         // never saw the too-old wall at load, so the Share-live button — the
         // solo entry's first and only network act — is where a browser that
         // cannot meet finds out, over a still-working app.
         const P = window.GifOSPreflight;
-        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(__C.inviteFromSolo);
-        else (0, /*()*/__C.inviteFromSolo)();
+        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(() => __C.act.inviteFromSolo());
+        else __C.act.inviteFromSolo();
         return;
       }
       // App room, a meeting (alone or with people), and an app inside a
@@ -7354,8 +7354,8 @@
       showInviteModal();
     };
     function paintAppGifFromLane() {
-      if (!appGifUrl && __C.appClientCtl && __C.appClientCtl.gifBytes) {
-        try { const b = __C.appClientCtl.gifBytes(); if (b) setAppGif(b, document.getElementById('appname').textContent); } catch (e) {}
+      if (!appGifUrl && __C.model.apps.appClientCtl() && __C.model.apps.appClientCtl().gifBytes) {
+        try { const b = __C.model.apps.appClientCtl().gifBytes(); if (b) setAppGif(b, document.getElementById('appname').textContent); } catch (e) {}
       }
     }
     function paintCallOn() { document.body.classList.add('call-on'); }
@@ -8562,14 +8562,14 @@
     function openShareSheet() {
       const modal = document.getElementById('share-modal');
       const note = document.getElementById('share-appnote');
-      const running = (typeof __C.findSharedApp === 'function') ? (0, /*()*/__C.findSharedApp)() : null;
-      const runnable = (typeof __C.canIRunApp === 'function') ? (0, /*()*/__C.canIRunApp)() : false;
+      const running = __C.model.apps.findSharedApp();
+      const runnable = __C.model.apps.canIRunApp();
       note.className = running ? 'share-note running' : 'share-note';
       note.innerHTML = running
         ? '<b>🧩 ' + __G.pure.esc(running.name || __G.pure.uiText('anApp', 'An app')) + __G.pure.uiText('shareRunning', ' is already running in this meeting.</b> Everyone here runs it on their own device and stays in sync — you do <b>not</b> need to share your screen to show it.')
         : __G.pure.uiText('shareAppNote', '<b>🧩 Sharing a GifOS app? Use “Run app” instead.</b> A pinned app runs on everyone’s own device off a small shared data stream — crisp, interactive, readable on a phone. A screen share is a <i>video of your window</i>: one-way, one resolution, and much heavier to send.');
       const go = document.getElementById('share-runapp');
-      go.style.display = (runnable && !__C.ROOM.appPinned) ? '' : 'none';
+      go.style.display = (runnable && !__C.model.apps.ROOM().appPinned) ? '' : 'none';
       go.textContent = running ? __G.pure.uiText('showMeApp', 'Show me the app') : __G.pure.uiText('runAppInstead', 'Run app instead');
       // THE REFUSAL LIVES IN THE SHEET. A guest who may not share used to get
       // the picker button, then a 4s grey line in the bar — which she missed,
@@ -8606,8 +8606,8 @@
       if (again) again.onclick = () => { __C.act.shareAgain(); };   // the plane ends its recover wait; its report hides the prompt
       document.getElementById('share-runapp').onclick = () => {
         closeShareSheet();
-        const want = (typeof __C.findSharedApp === 'function') ? (0, /*()*/__C.findSharedApp)() : null;
-        if (want && __C.appHiddenSid === want.s) { if (__C.act.appShow() === false) __C.act.say(__G.pure.uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
+        const want = __C.model.apps.findSharedApp();
+        if (want && __C.model.apps.appHiddenSid() === want.s) { if (__C.act.appShow() === false) __C.act.say(__G.pure.uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; }
         if (want) { __C.act.say('🧩 ' + (want.name || 'The app') + ' is running here — it is on your screen already.'); return; }
         openAppPicker();
       };
@@ -9669,7 +9669,7 @@
     function showRecOptions() {
       if ((__C.model.media.rec() || {}).starting) return;
       if (document.getElementById('rec-options')) return;
-      const hasApp = (0, /*()*/__C.findSharedApp)() && !!(__C.model.media.share() || {}).can;   // this tab can be captured (the plane's share report)
+      const hasApp = __C.model.apps.findSharedApp() && !!(__C.model.media.share() || {}).can;   // this tab can be captured (the plane's share report)
       const bg = document.createElement('div'); bg.className = 'name-modal'; bg.id = 'rec-options';
       // Stage when someone is on it. Otherwise the widest scope that still
       // has people: the stadium needs "everything", a row records the row,
@@ -11655,7 +11655,7 @@
     // A meeting shares the viewer link (password stays off it). An app room
     // shares the room link it already holds.
     function inviteLinkForModal() {
-      const isApp = __C.ROOM.kind === 'app' || document.body.classList.contains('app-room');
+      const isApp = __C.model.apps.ROOM().kind === 'app' || document.body.classList.contains('app-room');
       if (!isApp) {
         const v = (0, /*()*/__C.viewerShareUrl)();
         if (v) return v;
@@ -11669,7 +11669,7 @@
       const ppl = others > 1 ? 'people' : 'person';
       // Same copy modal everywhere you can mint a link. An APP room gets its own
       // copy: a room you run is a meeting idea, so an app does not offer it.
-      const isApp = __C.ROOM.kind === 'app' || document.body.classList.contains('app-room');
+      const isApp = __C.model.apps.ROOM().kind === 'app' || document.body.classList.contains('app-room');
       document.querySelector('#inv-modal h3').textContent =
         isApp ? __G.pure.uiText('invTitleApp', 'Share this app') : __C.model.room.BROADCAST() ? 'Share this broadcast' : __G.pure.uiText('invTitle', 'Share this meeting');
       // Close is the dialog's action: it stays on screen below the body, outside its scroll.
@@ -12180,7 +12180,7 @@
     // a meeting gets the SAME acknowledgement + per-app opt-out panel it gets in
     // its own tab — including when you JOIN a meeting where someone shares an app.
     // Closing a REQUIRED-setup gate here stops the shared app rather than the tab.
-    if (window.GifOS && GifOS.perms) GifOS.perms.attach(document.getElementById('appperms'), { onLeave: function () { (0, /*()*/__C.stopApp)(); }, skipCaps: function () { return __C.appMode === 'client' ? ['stage'] : []; } });
+    if (window.GifOS && GifOS.perms) GifOS.perms.attach(document.getElementById('appperms'), { onLeave: function () { __C.act.stopApp(); }, skipCaps: function () { return __C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
     yield 3250;
     // Also driven by the app-room beat below, so a copy that STOPS (the holder
     // left mid-transfer) stops claiming to be in progress.
@@ -12188,7 +12188,7 @@
     const appCopyBar = { fid: null, shown: 0 };
     function appCopyPaint() {
       const el = document.getElementById('appcopy');
-      const done = !appMountEl || appMountEl.querySelector('iframe') || __C.appMode !== 'client';
+      const done = !appMountEl || appMountEl.querySelector('iframe') || __C.model.apps.appMode() !== 'client';
       const big = __C.act.appCopyPainted(!!done);   // the biggest stream still coming, or null
       if (!big) { if (el) el.remove(); appCopyBar.fid = null; appCopyBar.shown = 0; return; }
       if (big.fid !== appCopyBar.fid) { appCopyBar.fid = big.fid; appCopyBar.shown = 0; }
@@ -12278,11 +12278,11 @@
       paintHelpTip();
       // ONE RUNTIME: app-PINNED rooms never show unmount affordances — the room
       // IS the app (belt for updateAppButtons' braces; that runs on beats).
-      if (__C.ROOM.appPinned) { document.getElementById('appstop').style.display = 'none'; document.getElementById('apphide').style.display = 'none'; }
+      if (__C.model.apps.ROOM().appPinned) { document.getElementById('appstop').style.display = 'none'; document.getElementById('apphide').style.display = 'none'; }
       // Data-ownership chrome (migrated from run.html): Save for every app
       // posture in an app context; Steal for guests (your own copy is already
       // yours when you're the owner).
-      if (__C.ROOM.kind === 'app') document.getElementById('appsave').style.display = '';
+      if (__C.model.apps.ROOM().kind === 'app') document.getElementById('appsave').style.display = '';
       refreshStealBtn();
       refreshAudioBtn();
     }
@@ -12304,7 +12304,7 @@
       // Only once the host's ad EXISTS: the switch is a flag on that ad, and
       // appMode turns 'host' a beat before the ad is minted — a tap in that
       // window would be silently lost. The mint below refreshes right away.
-      const show = __C.ROOM.kind === 'app' && !__C.ROOM.solo && document.body.classList.contains('app-room') && __C.appMode === 'host' && !!__C.model.me.myStatus().app;
+      const show = __C.model.apps.ROOM().kind === 'app' && !__C.model.apps.ROOM().solo && document.body.classList.contains('app-room') && __C.model.apps.appMode() === 'host' && !!__C.model.me.myStatus().app;
       b.style.display = show ? '' : 'none';
       paintTalkBtn();
     }
@@ -12323,21 +12323,21 @@
       if (was !== on) { refreshAudioBtn(); if (!on) __C.act.say(__G.pure.uiText('barTalkHostOff', 'The app host turned Talk off.')); }
     }
     document.getElementById('appaudio').onclick = () => {
-      if (__C.appMode !== 'host' || !__C.model.me.myStatus().app) return;
+      if (__C.model.apps.appMode() !== 'host' || !__C.model.me.myStatus().app) return;
       __C.model.me.myStatus().app.audio = !__C.model.me.myStatus().app.audio;
       (0, /*()*/__C.broadcastStatus)();
       applyRoomAudio(); refreshAudioBtn();
       __C.act.say(__C.model.me.myStatus().app.audio ? __G.pure.uiText('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : __G.pure.uiText('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
     };
     function refreshStealBtn() {
-      document.getElementById('appsteal').style.display = (__C.ROOM.kind === 'app' && __C.appMode === 'client') ? '' : 'none';
+      document.getElementById('appsteal').style.display = (__C.model.apps.ROOM().kind === 'app' && __C.model.apps.appMode() === 'client') ? '' : 'none';
     }
     yield 3270;
     function openAppHelp() {
-      if (!(__C.model.apps.soloCtl() || __C.appHostCtl || __C.appClientCtl) && !__C.ROOM.solo) { openMeetHelp(); return; }
+      if (!(__C.model.apps.soloCtl() || __C.model.apps.appHostCtl() || __C.model.apps.appClientCtl()) && !__C.model.apps.ROOM().solo) { openMeetHelp(); return; }
       const H = window.GifOS && GifOS.help;
       const ctxName = (document.getElementById('appname').textContent || '').trim();
-      const md = (H && H.withOsFooter) ? H.withOsFooter((0, /*()*/__C.currentAppHelpMd)(), (0, /*()*/__C.currentAppCredits)(), { from: 'app Help window', name: ctxName }) : ((0, /*()*/__C.currentAppHelpMd)() || '');
+      const md = (H && H.withOsFooter) ? H.withOsFooter(__C.model.apps.currentAppHelpMd(), __C.model.apps.currentAppCredits(), { from: 'app Help window', name: ctxName }) : (__C.model.apps.currentAppHelpMd() || '');
       const parsed = (H && H.parse) ? H.parse(md) : { title: '', html: '' };
       const titleEl = document.getElementById('apphelp-title');
       const bodyEl = document.getElementById('apphelp-body');
@@ -12451,14 +12451,14 @@
         a.download = (document.getElementById('appname').textContent || 'app') + '-snapshot.gif';
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       }).catch((e) => __C.act.say(__G.pure.uiText('barSaveFail', 'Could not save: {err}').split('{err}').join(e && e.message || e)));
-      if (__C.model.apps.soloCtl() && __C.ROOM.solo) __C.model.apps.soloCtl().save();
-      else if (__C.appHostCtl) __C.appHostCtl.save();
-      else if (__C.appClientCtl && __C.appClientCtl.snapshot) {
+      if (__C.model.apps.soloCtl() && __C.model.apps.ROOM().solo) __C.model.apps.soloCtl().save();
+      else if (__C.model.apps.appHostCtl()) __C.model.apps.appHostCtl().save();
+      else if (__C.model.apps.appClientCtl() && __C.model.apps.appClientCtl().snapshot) {
         // the room's shared data, or a clean copy: the same two-choice sheet as every download
-        let st = null; try { st = __C.appClientCtl.mirrorState && __C.appClientCtl.mirrorState(); } catch (e) {}
+        let st = null; try { st = __C.model.apps.appClientCtl().mirrorState && __C.model.apps.appClientCtl().mirrorState(); } catch (e) {}
         const has = !!(st && st.collections && Object.keys(st.collections).length);
         (has && GifOS.lock && GifOS.lock.showSheet ? GifOS.lock.showSheet('exportData', document.getElementById('appname').textContent || 'App') : Promise.resolve('ok'))
-          .then((act) => { if (act !== 'cancel') dl(__C.appClientCtl.snapshot(act === 'alt' ? { clean: true } : undefined)); });
+          .then((act) => { if (act !== 'cancel') dl(__C.model.apps.appClientCtl().snapshot(act === 'alt' ? { clean: true } : undefined)); });
       }
     };
     // Steal is TWO different wants — take the game AND the scoreboard, or
@@ -12466,7 +12466,7 @@
     // finger already is: the button splits into the two choices, and Esc-like
     // second thoughts (clicking anything else) fold it back.
     document.getElementById('appsteal').onclick = () => {
-      if (!(__C.appClientCtl && __C.appClientCtl.stealToDesktop)) return;
+      if (!(__C.model.apps.appClientCtl() && __C.model.apps.appClientCtl().stealToDesktop)) return;
       const b = document.getElementById('appsteal');
       if (b.dataset.armed) return;
       b.dataset.armed = '1';
@@ -12484,7 +12484,7 @@
       const go = (data, btn) => {
         [d1, d2, d3].forEach((x) => { x.disabled = true; });
         btn.textContent = __G.pure.uiText('stealBusy', 'Stealing…');
-        __C.appClientCtl.stealToDesktop({ data })
+        __C.model.apps.appClientCtl().stealToDesktop({ data })
           .then(() => {
             fold();
             b.textContent = __G.pure.uiText('stealDone', '🥷 Stolen ✓');
@@ -12533,24 +12533,24 @@
     function paintAppWho(text) { document.getElementById('appwho').textContent = text; }
     // Keep the app buttons honest about what a tap will do.
     function updateAppButtons(want) {
-      const isMine = !!(__C.model.me.myStatus().app && __C.appKey === __C.model.me.myStatus().app.s);
+      const isMine = !!(__C.model.me.myStatus().app && __C.model.apps.appKey() === __C.model.me.myStatus().app.s);
       const btn = document.getElementById('appbtn');
-      if (want && want.s === __C.appHiddenSid && !isMine) {
+      if (want && want.s === __C.model.apps.appHiddenSid() && !isMine) {
         btn.textContent = __G.pure.uiText('showApp', 'Show app');
         btn.title = __G.pure.uiText('appHidden', 'An app is shared here ({name}) — you hid it. Tap to bring it back.').replace('{name}', want.name || 'App');
       } else {
         btn.textContent = __G.pure.uiText('runApp', 'Run app');
-        btn.title = (0, /*()*/__C.canIRunApp)()
+        btn.title = __C.model.apps.canIRunApp()
           ? __G.pure.uiText('appTip', 'Run an app inside this meeting. Most stay in sync. One that turns multiplayer off stays on the host\'s screen.')
           : __G.pure.uiText('appDeniedTip', 'Only this room\u2019s hosts — or people they allow — can run an app here').replace(/^🛡\s*/, '');
       }
       const hideB = document.getElementById('apphide');
-      hideB.style.display = (__C.appKey && __C.appMode !== 'watch' && !isMine) ? '' : 'none';
+      hideB.style.display = (__C.model.apps.appKey() && __C.model.apps.appMode() !== 'watch' && !isMine) ? '' : 'none';
       // Report / Block: another person's app on my screen (an app I share myself I can stop). Report opens the person's
       // own mail app with a mail to GifOS support the Core writes (the app's name, appId and SHA-256; never the room);
       // Block has the Core keep this app's GIF off this device for good.
       const repB = document.getElementById('appreport'), blkB = document.getElementById('appblock');
-      for (const b of [repB, blkB]) if (b) b.style.display = (__C.appKey && !isMine) ? '' : 'none';
+      for (const b of [repB, blkB]) if (b) b.style.display = (__C.model.apps.appKey() && !isMine) ? '' : 'none';
       if (repB && !repB.onclick) repB.onclick = () => { const m = __C.act.appReport(); if (m) location.href = m; };
       if (blkB && !blkB.onclick) blkB.onclick = () => {
         const r = __C.act.appBlock();
@@ -12565,50 +12565,50 @@
           : __G.pure.uiText('stopAppTipRoom', 'Stop this app for the whole room — everyone sees it was you, and the sharer can re-share'));
       // ONE RUNTIME: in an app-PINNED room the app cannot be unmounted, hidden
       // or swapped — the room's whole identity is this app (docs/one-runtime.md).
-      if (__C.ROOM.appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
+      if (__C.model.apps.ROOM().appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
       const leadB = document.getElementById('applead');
-      leadB.style.display = (isMine && __C.appLeadable) ? '' : 'none';
-      leadB.textContent = __C.appLeadOn ? __G.pure.uiText('barLeading', '👑 Leading') : __G.pure.uiText('barCommunal', 'Communal');
-      leadB.title = __C.appLeadOn
+      leadB.style.display = (isMine && __C.model.apps.appLeadable()) ? '' : 'none';
+      leadB.textContent = __C.model.apps.appLeadOn() ? __G.pure.uiText('barLeading', '👑 Leading') : __G.pure.uiText('barCommunal', 'Communal');
+      leadB.title = __C.model.apps.appLeadOn()
         ? __G.pure.uiText('barLeadingTip', 'You lead this app — only your page-turns move the room. Tap for communal control.')
         : __G.pure.uiText('barCommunalTip', 'Communal — anyone here can drive the shared app\u2019s controls. Tap to lead.');
     }
     document.getElementById('appbtn').onclick = () => {
-      const want = (0, /*()*/__C.findSharedApp)();
-      if (want && want.s === __C.appHiddenSid && (!__C.model.me.myStatus().app || __C.model.me.myStatus().app.s !== want.s)) {
+      const want = __C.model.apps.findSharedApp();
+      if (want && want.s === __C.model.apps.appHiddenSid() && (!__C.model.me.myStatus().app || __C.model.me.myStatus().app.s !== want.s)) {
         if (__C.act.appShow() === false) __C.act.say(__G.pure.uiText('appBlockedRun', '🧩 You blocked this app on this device.')); return; // Show app (un-hide); a blocked app stays off
       }
-      if (__C.model.me.myStatus().app) { (0, /*()*/__C.stopApp)(); return; } // toggle my own share off
-      if (!(0, /*()*/__C.canIRunApp)()) { __C.act.say(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
+      if (__C.model.me.myStatus().app) { __C.act.stopApp(); return; } // toggle my own share off
+      if (!__C.model.apps.canIRunApp()) { __C.act.say(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
       openAppPicker();
     };
     document.getElementById('appstop').onclick = () => {
-      if (__C.model.me.myStatus().app && __C.appKey === __C.model.me.myStatus().app.s) { (0, /*()*/__C.stopApp)(); return; }
-      const want = (0, /*()*/__C.findSharedApp)();
+      if (__C.model.me.myStatus().app && __C.model.apps.appKey() === __C.model.me.myStatus().app.s) { __C.act.stopApp(); return; }
+      const want = __C.model.apps.findSharedApp();
       if (!want) return;
       if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyThisRoomSAdmins2', '🛡 Only this room\u2019s hosts can stop the shared app.')); return; }
-      (0, /*()*/__C.stopRoomApp)(want);
+      __C.act.stopRoomApp(want);
     };
     document.getElementById('apphide').onclick = () => {
       if (!__C.act.appHide()) return;
       __C.act.say(__G.pure.uiText('barHideStatus', '🧩 App hidden on your screen only — the meeting still shares it. \u201CShow app\u201D brings it back.'));
-      (0, /*()*/__C.reconcileApp)();
+      __C.act.stale('app');
     };
     document.getElementById('applead').onclick = () => {
       if (__C.act.appLead() === null) return;
-      updateAppButtons((0, /*()*/__C.findSharedApp)());
-      __C.act.say(__C.appLeadOn ? __G.pure.uiText('barLeadingStatus', '🧩 You lead the app — only your changes to its shared controls stick.')
+      updateAppButtons(__C.model.apps.findSharedApp());
+      __C.act.say(__C.model.apps.appLeadOn() ? __G.pure.uiText('barLeadingStatus', '🧩 You lead the app — only your changes to its shared controls stick.')
         : __G.pure.uiText('barCommunalStatus', '🧩 Communal control — anyone here can drive the shared app.'));
     };
     document.getElementById('app-cancel').onclick = () => { document.getElementById('app-modal').style.display = 'none'; };
     yield 3311;
     function appStageAskClose() { const el = document.getElementById('appstage-ask'); if (el) el.remove(); }
     function appStageAsk() {
-      if (__C.appStageConsent !== null || document.getElementById('appstage-ask')) return;
+      if (__C.model.apps.appStageConsent() !== null || document.getElementById('appstage-ask')) return;
       const el = document.createElement('div');
       el.id = 'appstage-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
       el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,520px);background:var(--c-scrim);color:var(--c-paper);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font:15px/1.35 system-ui,sans-serif';
-      const name = ((typeof __C.findSharedApp === 'function' && (0, /*()*/__C.findSharedApp)()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
+      const name = ((__C.model.apps.findSharedApp()) || {}).name || __G.pure.uiText('appStageThisApp', 'This app');
       const t = document.createElement('span'); t.style.cssText = 'flex:1 1 220px';
       t.textContent = __G.pure.uiText('appStageAsk', '{app} may put you on stage when it’s your turn.').split('{app}').join(name);
       const btn = (label, primary) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:8px 16px;border-radius:var(--r-pill);border:1px solid var(--c-gray);font:inherit;font-weight:700;cursor:pointer;' + (primary ? 'background:var(--c-white);color:var(--c-ink)' : 'background:transparent;color:var(--c-paper)'); return b; };
@@ -12627,19 +12627,19 @@
     yield 3324;
     async function importAndRunGif(bytes, rawName) {
       showAddErr('');
-      const r = await (0, /*()*/__C.importGif)(bytes, rawName);
+      const r = await __C.act.importGif(bytes, rawName);
       if (r.error) { showAddErr(r.error); return; }
       document.getElementById('app-modal').style.display = 'none';
-      (0, /*()*/__C.runApp)(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name);
     }
     yield 3331;
     async function runChoice(c, say) {
-      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; (0, /*()*/__C.runApp)(c.fileId, c.name); return true; }
+      if (c.fileId) { document.getElementById('app-modal').style.display = 'none'; __C.act.runApp(c.fileId, c.name); return true; }
       say(__G.pure.uiText('appInstalling', 'Getting {name}…').split('{name}').join(c.name));
-      let r; try { r = await (0, /*()*/__C.installRunApp)(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
+      let r; try { r = await __C.act.installRunApp(c.install); } catch (e) { r = { error: String(e && e.message || e) }; }
       if (!r || r.error) { say(__G.pure.uiText('appInstallFail', 'Couldn’t get {name}. Check the connection and try again.').split('{name}').join(c.name), true); return false; }
       document.getElementById('app-modal').style.display = 'none';
-      (0, /*()*/__C.runApp)(r.fileId, r.name);
+      __C.act.runApp(r.fileId, r.name);
       return true;
     }
     document.getElementById('app-file').onclick = () => document.getElementById('app-file-input').click();
@@ -12652,7 +12652,7 @@
       if (!raw) { showAddErr(__G.pure.uiText('appNeedLink', 'Paste a GIF link first.')); return; }
       const go = document.getElementById('app-url-go'); go.disabled = true; const was = go.textContent; go.textContent = '…'; showAddErr('');
       try {
-        const run = (0, /*()*/__C.runLinkTarget)(raw);
+        const run = __C.model.apps.runLinkTarget(raw);
         if (run && run.slug) {
           // the app named by an official run link: the copy already on this device, else the same install the picker does
           let files = []; try { files = await GifOS.store.allFileMeta(); } catch (e) {}
@@ -12660,8 +12660,8 @@
           const def = __C.model.consts.RUN_DEFAULTS().find((d) => d.appId === run.slug);
           if (have || def) { await runChoice(have ? { name: (have.name || run.slug).replace(/\.gif$/i, ''), fileId: have.id } : { name: def.name, install: def }, (w, bad) => showAddErr(bad ? w : '')); return; }
         }
-        let r = await (0, /*()*/__C.fetchGifFromUrl)(run ? run.url : raw);
-        if (r.error && run && run.official && run.official !== run.url) r = await (0, /*()*/__C.fetchGifFromUrl)(run.official);
+        let r = await __C.act.fetchGif(run ? run.url : raw);
+        if (r.error && run && run.official && run.official !== run.url) r = await __C.act.fetchGif(run.official);
         if (r.error) { showAddErr(r.error); return; }
         await importAndRunGif(r.bytes, r.name);
       }
@@ -12684,7 +12684,7 @@
       const apps = (files || []).filter((f) => f.isApp && !SYSTEM_APPS[f.appId]);
       // S5: a dropdown of real apps, the defaults first, on every device (a fresh one too); Run installs a missing one, then runs it.
       list.textContent = '';
-      const choices = (0, /*()*/__C.runChoices)(apps);
+      const choices = __C.model.apps.runChoices(apps);
       const row = document.createElement('div'); row.className = 'app-pickrow';
       const sel = document.createElement('select'); sel.id = 'app-pick'; sel.setAttribute('aria-label', __G.pure.uiText('appPickAria', 'App to run'));
       choices.forEach((c, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = c.name; o.dataset.name = c.name; if (c.install) o.dataset.install = '1'; sel.appendChild(o); });
@@ -13042,7 +13042,7 @@
         __C.act.surface({ appPaneOn: true });
         document.body.classList.add('has-app');
         if (talkOn) {
-          (0, /*()*/__C.armAppRoomTick)();
+          __C.act.appRoomTick();
           __C.act.surface({ appRoomOn: true });
           document.body.classList.add('app-room');
           v.fixtureForTest({ appMode: 'host' });
@@ -13075,7 +13075,7 @@
         return { invite: read('appinvite'), lead: read('applead'), full: read('appfull'), status: document.getElementById('status').textContent };
       },
       stealChoicesForTest: () => {
-        if (!__C.appClientCtl) v.fixtureForTest({ appClientCtl: { stealToDesktop: () => new Promise(() => {}) } });
+        if (!__C.model.apps.appClientCtl()) v.fixtureForTest({ appClientCtl: { stealToDesktop: () => new Promise(() => {}) } });
         const b = document.getElementById('appsteal');
         b.style.display = '';
         if (b.dataset.armed) delete b.dataset.armed;
@@ -13431,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"ROOM":0,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"mayShareScreen":0,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"mayShareScreen":0,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

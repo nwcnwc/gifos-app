@@ -165,7 +165,7 @@
       var fb = $('stage-full'); if (fb && fb.hidden !== !v) fb.hidden = !v;
       try { K.stageNames(C, M); } catch (e) {}
       // the camera button: shown to a person who may take the Stage (or is on it); the core decides who may
-      var camOn = !st.camOff, show = !!(C.ROOM && C.ROOM.kind !== 'app') && (mine || stageMay());
+      var camOn = !st.camOff, show = !!(C.model.apps.ROOM() && C.model.apps.ROOM().kind !== 'app') && (mine || stageMay());
       if (camBtn.hidden !== !show) camBtn.hidden = !show;
       camBtn.classList.toggle('on', camOn); camBtn.classList.toggle('off', !camOn);
       setAttr(camBtn, 'aria-pressed', camOn ? 'true' : 'false');
@@ -346,8 +346,8 @@
     }
     fn('setAppGif', setAppGif);
     fn('paintAppGifFromLane', function () {
-      if (!appGifUrl && C.appClientCtl && C.appClientCtl.gifBytes) {
-        try { var b = C.appClientCtl.gifBytes(); if (b) setAppGif(b, $('appname').textContent); } catch (e) {}
+      if (!appGifUrl && C.model.apps.appClientCtl() && C.model.apps.appClientCtl().gifBytes) {
+        try { var b = C.model.apps.appClientCtl().gifBytes(); if (b) setAppGif(b, $('appname').textContent); } catch (e) {}
       }
     });
     fn('showAppPane', function (name, who) {
@@ -356,8 +356,8 @@
       $('appname').textContent = name || 'App';
       $('appwho').textContent = who || '';
       paintInviteSlot();
-      if (C.ROOM.appPinned) { $('appstop').style.display = 'none'; $('apphide').style.display = 'none'; }
-      if (C.ROOM.kind === 'app') $('appsave').style.display = '';
+      if (C.model.apps.ROOM().appPinned) { $('appstop').style.display = 'none'; $('apphide').style.display = 'none'; }
+      if (C.model.apps.ROOM().kind === 'app') $('appsave').style.display = '';
       refreshStealBtn(); refreshAudioBtn(); paintBar(); paintHelpTip();
     });
     fn('clearAppView', function (why) {
@@ -372,23 +372,23 @@
       paintBar(); paintHelpTip();
     });
     fn('updateAppButtons', function () {
-      var st = me(), isMine = !!(st.app && C.appKey === st.app.s);
+      var st = me(), isMine = !!(st.app && C.model.apps.appKey() === st.app.s);
       var hideB = $('apphide'), stopB = $('appstop'), leadB = $('applead');
-      hideB.style.display = (C.appKey && C.appMode !== 'watch' && !isMine) ? '' : 'none';
+      hideB.style.display = (C.model.apps.appKey() && C.model.apps.appMode() !== 'watch' && !isMine) ? '' : 'none';
       var admin = false; try { admin = !!C.model.door.hasAdminRoom(); } catch (e) {}
       stopB.style.display = (isMine || !admin || C.model.door.amAdmin()) ? '' : 'none';
       stopB.textContent = isMine ? T('stopApp', 'Stop app') : T('stopAppAll', 'Stop for everyone');
-      if (C.ROOM.appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
-      leadB.style.display = (isMine && C.appLeadable) ? '' : 'none';
-      leadB.textContent = C.appLeadOn ? T('barLeading', '👑 Leading') : T('barCommunal', 'Communal');
+      if (C.model.apps.ROOM().appPinned) { stopB.style.display = 'none'; hideB.style.display = 'none'; }
+      leadB.style.display = (isMine && C.model.apps.appLeadable()) ? '' : 'none';
+      leadB.textContent = C.model.apps.appLeadOn() ? T('barLeading', '👑 Leading') : T('barCommunal', 'Communal');
     });
     $('appstop').onclick = function () {
       var st = me();
-      if (st.app && C.appKey === st.app.s) { C.stopApp(); return; }
-      var want = C.findSharedApp();
+      if (st.app && C.model.apps.appKey() === st.app.s) { C.act.stopApp()(); return; }
+      var want = C.model.apps.findSharedApp();
       if (!want) return;
       if (C.model.door.hasAdminRoom() && !C.model.door.amAdmin()) { C.act.say(T('stOnlyThisRoomSAdmins2', '🛡 Only this room’s hosts can stop the shared app.')); return; }
-      C.stopRoomApp(want);
+      C.act.stopRoomApp()(want);
     };
     $('apphide').onclick = function () {
       C.act.appHide();
@@ -401,7 +401,7 @@
     fn('roomAudioOn', roomAudioOn);
     function refreshAudioBtn() {
       var b = $('appaudio');
-      var show = C.ROOM.kind === 'app' && !C.ROOM.solo && body.classList.contains('app-room') && C.appMode === 'host' && !!me().app;
+      var show = C.model.apps.ROOM().kind === 'app' && !C.model.apps.ROOM().solo && body.classList.contains('app-room') && C.model.apps.appMode() === 'host' && !!me().app;
       b.style.display = show ? '' : 'none';
       var on = roomAudioOn();
       b.textContent = on ? T('barTalkOn', 'Talk: on') : T('barTalkOff', 'Talk: off');
@@ -419,26 +419,26 @@
       paintBar();
     });
     $('appaudio').onclick = function () {
-      if (C.appMode !== 'host' || !me().app) return;
+      if (C.model.apps.appMode() !== 'host' || !me().app) return;
       me().app.audio = !me().app.audio;
       C.broadcastStatus();
       names.applyRoomAudio(); refreshAudioBtn();
     };
-    function refreshStealBtn() { $('appsteal').style.display = (C.ROOM.kind === 'app' && C.appMode === 'client') ? '' : 'none'; }
+    function refreshStealBtn() { $('appsteal').style.display = (C.model.apps.ROOM().kind === 'app' && C.model.apps.appMode() === 'client') ? '' : 'none'; }
     var savedUrl = '';
     // Save with the room's shared data, or a clean copy: the same two-choice sheet as every download. Nothing
     // shared yet = nothing to choose.
     function askDataChoice() {
-      var st = null; try { st = C.appClientCtl.mirrorState && C.appClientCtl.mirrorState(); } catch (e) {}
+      var st = null; try { st = C.model.apps.appClientCtl().mirrorState && C.model.apps.appClientCtl().mirrorState(); } catch (e) {}
       var has = !!(st && st.collections && Object.keys(st.collections).length);
       return (has && GifOS.lock && GifOS.lock.showSheet) ? GifOS.lock.showSheet('exportData', $('appname').textContent || 'App') : Promise.resolve('ok');
     }
     $('appsave').onclick = function () {
-      if (C.model.apps.soloCtl() && C.ROOM.solo) C.model.apps.soloCtl().save();
-      else if (C.appHostCtl) C.appHostCtl.save();
-      else if (C.appClientCtl && C.appClientCtl.snapshot) askDataChoice().then(function (act) {
+      if (C.model.apps.soloCtl() && C.model.apps.ROOM().solo) C.model.apps.soloCtl().save();
+      else if (C.model.apps.appHostCtl()) C.model.apps.appHostCtl().save();
+      else if (C.model.apps.appClientCtl() && C.model.apps.appClientCtl().snapshot) askDataChoice().then(function (act) {
         if (act === 'cancel') return null;
-        return C.appClientCtl.snapshot(act === 'alt' ? { clean: true } : undefined);
+        return C.model.apps.appClientCtl().snapshot(act === 'alt' ? { clean: true } : undefined);
       }).then(function (bytes) {
         if (!bytes) return;
         // one snapshot link at a time: the previous one is let go when the next is made
@@ -452,7 +452,7 @@
     // Steal is two wants (the game and its scoreboard, or the game alone): the first press asks which, on the button
     // itself; the confirmation stays where the finger is.
     $('appsteal').onclick = function () {
-      if (!(C.appClientCtl && C.appClientCtl.stealToDesktop)) return;
+      if (!(C.model.apps.appClientCtl() && C.model.apps.appClientCtl().stealToDesktop)) return;
       var b = $('appsteal');
       if (b.dataset.armed) return;
       b.dataset.armed = '1';
@@ -461,7 +461,7 @@
       var go = function (data, btn) {
         picks.forEach(function (x) { x.disabled = true; });
         btn.textContent = T('stealBusy', 'Stealing…');
-        C.appClientCtl.stealToDesktop({ data: data }).then(function () {
+        C.model.apps.appClientCtl().stealToDesktop({ data: data }).then(function () {
           fold();
           b.textContent = T('stealDone', '🥷 Stolen ✓'); b.disabled = true;
           C.act.say(data === 'none' ? T('stealNone', '🥷 Yours now — a clean copy in your desktop’s Stolen Apps, none of the room’s data.')
@@ -487,7 +487,7 @@
     function openAppHelp() {
       var Hl = GifOS.help;
       var name = ($('appname').textContent || '').trim();
-      var md = (Hl && Hl.withOsFooter) ? Hl.withOsFooter(C.currentAppHelpMd(), C.currentAppCredits(), { from: 'app Help window', name: name }) : (C.currentAppHelpMd() || '');
+      var md = (Hl && Hl.withOsFooter) ? Hl.withOsFooter(C.model.apps.currentAppHelpMd(), C.model.apps.currentAppCredits(), { from: 'app Help window', name: name }) : (C.model.apps.currentAppHelpMd() || '');
       var parsed = (Hl && Hl.parse) ? Hl.parse(md) : { title: '', html: '' };
       $('apphelp-title').textContent = parsed.title || name || 'Help';
       var bodyEl = $('apphelp-body');
@@ -495,21 +495,21 @@
       if (!bodyEl.innerHTML) bodyEl.textContent = md;
       $('apphelp-modal').style.display = 'flex';
     }
-    $('apphelp').onclick = function () { if (!(C.model.apps.soloCtl() || C.appHostCtl || C.appClientCtl) && !C.ROOM.solo) $('help-modal').style.display = 'flex'; else openAppHelp(); };
+    $('apphelp').onclick = function () { if (!(C.model.apps.soloCtl() || C.model.apps.appHostCtl() || C.model.apps.appClientCtl()) && !C.model.apps.ROOM().solo) $('help-modal').style.display = 'flex'; else openAppHelp(); };
     $('help-close').onclick = function () { $('help-modal').style.display = 'none'; };
     // The room's own explainer (the meeting page's applyRoomHelp, app room): this page's room is an app room or an
     // app-first meeting, voice only, and its view has no chat.
     // Help's line says what this page is: an app room keeps its room story after the app is up; a solo app is the app.
     function paintHelpTip() {
       var el = $('apphelp'); if (!el) return;
-      var appRoom = (C.ROOM.kind === 'app' && !C.ROOM.solo) || body.classList.contains('app-room');
+      var appRoom = (C.model.apps.ROOM().kind === 'app' && !C.model.apps.ROOM().solo) || body.classList.contains('app-room');
       el.title = appRoom ? T('appHelpTitle', 'How this app room works') : hasApp() ? T('appHelpTip', 'How this app works') : T('helpTitle', 'How this meeting works');
     }
     fn('paintHelpTip', paintHelpTip);
     fn('applyRoomHelp', function () {
       paintHelpTip();
       var h3 = document.querySelector('#help-modal h3'), hs = document.querySelector('#help-modal .help-scroll');
-      if (C.ROOM.kind === 'app') {
+      if (C.model.apps.ROOM().kind === 'app') {
         h3.textContent = T('appHelpTitle', 'How this app room works');
         hs.innerHTML = '<p class="help-lead">This room exists around a <b>shared app</b>: everyone here sees and uses the <b>same live app together</b> — moves, edits and state flow between every phone directly.</p>'
           + '<h4>The app is the show</h4><ul class="help-list">'
@@ -558,8 +558,8 @@
     function appWaitTick() {
       var kill = function () { appWaitSince = 0; if (appWaitEl) { appWaitEl.remove(); appWaitEl = null; } };
       if (refused) return kill();
-      if (!C.ROOM.appPinned || C.ROOM.solo || !C.model.room.sessId()) return kill();
-      if (body.classList.contains('has-app') || C.appKey || me().app || body.classList.contains('call-on')) return kill();
+      if (!C.model.apps.ROOM().appPinned || C.model.apps.ROOM().solo || !C.model.room.sessId()) return kill();
+      if (body.classList.contains('has-app') || C.model.apps.appKey() || me().app || body.classList.contains('call-on')) return kill();
       var now = Date.now();
       if (!appWaitSince) { appWaitSince = now; return; }
       if (now - appWaitSince < GifOS.timings.APP_WAIT_SHOW_MS) return;
@@ -702,13 +702,13 @@
       fn('foldBarForApp', soon);
       soon();
     })();
-    if (GifOS.perms) GifOS.perms.attach($('appperms'), { onLeave: function () { C.stopApp(); }, skipCaps: function () { return C.appMode === 'client' ? ['stage'] : []; } });
+    if (GifOS.perms) GifOS.perms.attach($('appperms'), { onLeave: function () { C.act.stopApp()(); }, skipCaps: function () { return C.model.apps.appMode() === 'client' ? ['stage'] : []; } });
     // An app may ask to put you on the Stage; this page has none, so it asks nothing and the core keeps you off it.
     fn('appStageAsk', function () {});
     fn('appStageAskClose', function () {});
     fn('appCopyPaint', function () {
       var el = $('appcopy');
-      var done = appMountEl.querySelector('iframe') || C.appMode !== 'client';
+      var done = appMountEl.querySelector('iframe') || C.model.apps.appMode() !== 'client';
       // the core sweeps a stream that stopped; the largest one still coming is the one shown
       var big = C.act.appCopyPainted(!!done);
       if (!big) { if (el) el.remove(); return; }
@@ -744,7 +744,7 @@
     var shareLink = '';
     fn('paintShareUrl', function (link) { shareLink = String(link || ''); $('share-url').value = shareLink; });
     fn('inviteLinkForModal', function () {
-      if (C.ROOM.kind !== 'app' && !body.classList.contains('app-room')) { try { var v = C.viewerShareUrl(); if (v) return v; } catch (e) {} }
+      if (C.model.apps.ROOM().kind !== 'app' && !body.classList.contains('app-room')) { try { var v = C.viewerShareUrl(); if (v) return v; } catch (e) {} }
       return shareLink;
     });
     function showInvite() {
@@ -753,19 +753,19 @@
       $('inv-modal').style.display = link ? 'flex' : 'none';
     }
     fn('showInviteModal', showInvite);
-    fn('showShareLink', function () { if (C.ROOM.kind === 'app') showInvite(); });
+    fn('showShareLink', function () { if (C.model.apps.ROOM().kind === 'app') showInvite(); });
     function paintInviteSlot() {
       var btn = $('appinvite'), show = false;
-      if (C.ROOM.solo) show = C.model.chat.soloShare() === true;
-      else if (C.ROOM.kind === 'app' && C.ROOM.founder) show = true;
+      if (C.model.apps.ROOM().solo) show = C.model.chat.soloShare() === true;
+      else if (C.model.apps.ROOM().kind === 'app' && C.model.apps.ROOM().founder) show = true;
       else if (!body.classList.contains('app-room')) show = true;
       btn.style.display = show ? '' : 'none';
     }
     fn('paintInviteSlot', paintInviteSlot);
     $('appinvite').onclick = function () {
-      if (C.ROOM.solo) {
+      if (C.model.apps.ROOM().solo) {
         var P = root.GifOSPreflight;
-        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(C.inviteFromSolo); else C.inviteFromSolo();
+        if (P && typeof P.requireMeeting === 'function') P.requireMeeting(function () { C.act.inviteFromSolo()(); }); else C.act.inviteFromSolo()();
         return;
       }
       showInvite();
@@ -823,15 +823,15 @@
     // ---- the audio bar ------------------------------------------------------------------------------------------------
     // It shows while this page is in a meeting: an app-first meeting always, an app room once its call is on or Talk is.
     function inMeeting() {
-      if (C.ROOM.solo) return false;
+      if (C.model.apps.ROOM().solo) return false;
       // an app room's call is the host's Talk switch: with Talk off every mic is quiet and the control folds away
-      if (C.ROOM.kind === 'app') return body.classList.contains('audio-on');
+      if (C.model.apps.ROOM().kind === 'app') return body.classList.contains('audio-on');
       return true;
     }
     function paintBar() {
       var on = inMeeting();
       $('abar').hidden = !on;
-      $('afull').hidden = C.ROOM.kind === 'app';
+      $('afull').hidden = C.model.apps.ROOM().kind === 'app';
       body.classList.toggle('abar-on', on);
       paintAbarH();
     }
