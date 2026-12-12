@@ -22,7 +22,6 @@
       "ctPresent": { get: function () { return ctPresent; }, enumerable: true, configurable: true },
       "dbgMeterShow": { get: function () { return dbgMeterShow; }, enumerable: true, configurable: true },
       "enterPip": { get: function () { return enterPip; }, enumerable: true, configurable: true },
-      "inviteLinkForModal": { get: function () { return inviteLinkForModal; }, enumerable: true, configurable: true },
       "loadScriptOnce": { get: function () { return loadScriptOnce; }, enumerable: true, configurable: true },
       "makeTile": { get: function () { return makeTile; }, enumerable: true, configurable: true },
       "newCanvas": { get: function () { return newCanvas; }, enumerable: true, configurable: true },
@@ -431,7 +430,65 @@
     function moreRow(group) {
       return document.querySelector('#barmore .moregroup[data-group="' + group + '"] > .morerow');
     }
-    yield 62;
+    yield 59;
+    function barPlan(s) {
+      const phone = !!(s && s.phone), kind = s && s.kind;
+      // Every button of the Meeting group, in the sheet's order: seat() appends these after any it does not
+      // name, so a button missing here would lead the group (Agenda came before Hand).
+      const tail = ['ccbtn', 'whobtn', 'trbtn', 'qabtn', 'agendabtn'];
+      if (kind === 'bc-host') {
+        return phone
+          ? { dock: ['cam', 'mic', 'stagebtn', 'reactbtn', 'ccdock', 'sharebtn'], use: ['chatbtn', 'hand'].concat(tail), video: [] }
+          : { dock: ['cam', 'mic', 'stagebtn', 'reactbtn', 'chatbtn', 'ccdock', 'sharebtn'], use: ['hand'].concat(tail), video: [] };
+      }
+      if (kind === 'bc-viewer') {
+        return phone
+          ? { dock: ['cam', 'mic', 'hand', 'stagebtn', 'reactbtn', 'ccdock'], use: ['chatbtn'].concat(tail), video: ['sharebtn'] }
+          : { dock: ['cam', 'mic', 'hand', 'stagebtn', 'reactbtn', 'chatbtn', 'ccdock'], use: tail.slice(), video: ['sharebtn'] };
+      }
+      return phone
+        ? { dock: ['cam', 'mic', 'reactbtn', 'ccdock'], use: ['chatbtn', 'sharebtn', 'hand'].concat(tail), video: [] }
+        : { dock: ['cam', 'mic', 'reactbtn', 'chatbtn', 'ccdock', 'sharebtn'], use: ['hand'].concat(tail), video: [] };
+    }
+    // One label set per screen: whole words where they fit, short words on a
+    // phone or a service window under 1100px. Never a state word.
+    function dockLabelSet(s) {
+      const short = !!(s && s.short);
+      const t = (s && typeof s.t === 'function')
+        ? (k, d) => { let v; try { v = s.t(k, d); } catch (e) {} return (typeof v === 'string' && v) ? v : d; }
+        : (k, d) => d;
+      return {
+        cam: short ? 'Video' : t('cam', 'Camera'),
+        mic: t('micWord', 'Mic'),
+        reactbtn: short ? 'React' : t('react', 'Reactions'),
+        chatbtn: t('chat', 'Chat'),
+        ccdock: 'CC',
+        sharebtn: short ? 'Share' : t('shareScreen', 'Share screen'),
+        stagebtn: t('stage', 'Stage'),
+        hand: t('hand', 'Hand'),
+        bartoggle: t('more', 'More'),
+        leavebtn: (s && s.end) ? 'End' : t('leave', 'Leave'),
+      };
+    }
+    // Gray a dock button in place (why = the tooltip), or bring it back.
+    // aria-disabled, not [disabled]: the tooltip still shows and the slot,
+    // index and box never change. The bar's click guard stops the press.
+    function idleDock(el, why) {
+      if (!el) return;
+      if (el.disabled) el.disabled = false;
+      if (why) {
+        el.classList.add('idle');
+        el.setAttribute('aria-disabled', 'true');
+        el.dataset.idleWhy = why;
+        if (el.title !== why) el.title = why;
+      } else if (el.classList.contains('idle') || el.getAttribute('aria-disabled') === 'true') {
+        const was = el.dataset.idleWhy;
+        el.classList.remove('idle');
+        el.removeAttribute('aria-disabled');
+        delete el.dataset.idleWhy;
+        if (was && el.title === was) el.title = '';
+      }
+    }
     // Camera and Mic for a seat that may not publish; Reactions in an app room.
     function paintBarIdle() {
       const b = document.body.classList;
@@ -442,9 +499,9 @@
         watching = !pub;
       }
       const why = watching ? 'You are watching. The host can invite you on stage.' : '';
-      (0, /*()*/__C.idleDock)(document.getElementById('cam'), why);
-      (0, /*()*/__C.idleDock)(document.getElementById('mic'), why);
-      (0, /*()*/__C.idleDock)(document.getElementById('reactbtn'), b.contains('app-room') ? 'Reactions are off while an app has the room.' : '');
+      idleDock(document.getElementById('cam'), why);
+      idleDock(document.getElementById('mic'), why);
+      idleDock(document.getElementById('reactbtn'), b.contains('app-room') ? 'Reactions are off while an app has the room.' : '');
     }
     let barPlanKey = '';
     function placeDockForWidth() {
@@ -469,7 +526,7 @@
       }
       if (key !== barPlanKey) {
         barPlanKey = key;
-        const plan = (0, /*()*/__C.barPlan)({ phone: phone, kind: kind });
+        const plan = barPlan({ phone: phone, kind: kind });
         const byId = (id) => document.getElementById(id);
         let anchor = toggle;
         for (let i = plan.dock.length - 1; i >= 0; i--) {
@@ -516,7 +573,7 @@
       // buttons in 320px) and on a service window under 1100px; whole words
       // on a wide window where older eyes read them at 16px (qa-meet-desktop).
       const narrowService = __C.model.room.BROADCAST() && window.innerWidth < 1100;
-      const labelSet = (0, /*()*/__C.dockLabelSet)({ short: phone || narrowService, end: (0, /*()*/__C.barKind)() === 'bc-host', t: __G.pure.uiText });
+      const labelSet = dockLabelSet({ short: phone || narrowService, end: (0, /*()*/__C.barKind)() === 'bc-host', t: __G.pure.uiText });
       Object.keys(labelSet).forEach((id) => {
         const el = document.querySelector('#' + id + ' .docklab');
         if (!el) return;
@@ -1385,8 +1442,14 @@
       try { layout(); } catch (e) {}
     }
     yield 340;
-    let pipCard = null;
-    yield 342;
+    let pipCard = null; // { canvas, ctx, stream, track, video, sig, stop }
+    // What a float ask gets when there is or is not a picture (gate2 page-unit meet-float-card).
+    function pipFallback(o) {
+      if (o.hasVideo) return 'video';
+      if (o.docOk && (o.manual || o.byBrowser)) return 'doc';
+      if (o.cardOk) return 'card';
+      return 'none';
+    }
     function pipCardOk() {
       try {
         return !!(document.pictureInPictureEnabled && typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function'
@@ -1497,7 +1560,7 @@
         // No live picture (every camera off): the document window where the
         // browser has one and this ask may open it, else the meeting card.
         // Auto-float on leaving stays quiet when neither can open.
-        const plan = (0, /*()*/__C.pipFallback)({ hasVideo: false, docOk: docPipOk(), manual: !!manual, byBrowser: !!byBrowser, cardOk: pipCardOk() });
+        const plan = pipFallback({ hasVideo: false, docOk: docPipOk(), manual: !!manual, byBrowser: !!byBrowser, cardOk: pipCardOk() });
         pipNote('fallback', { plan });
         if (plan === 'doc') {
           pipManual = !!manual;
@@ -1983,8 +2046,17 @@
       try { (0, /*()*/__C.setStatus)(upStep + (target.emergency ? 'An important GifOS update is out. ' : '') + 'Updating to GifOS v' + target.latest + ' — you stay in this meeting.', 0, 'note', 'progress'); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
     }
-    yield 478;
-    document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', (0, /*()*/__C.homeHref)()); });
+    yield 477;
+    // HOME IS THE PINNED BUILD. A pinned person can be in a meeting on the live
+    // release (the room rule above); the relative index.html would open THIS
+    // build's Home Screen and quietly undo the pin. So Home goes to the pin.
+    // Clean paths ('./', '/versions/<pin>/'): the host 308s index.html to them.
+    function homeHref() {
+      let pin = null; try { pin = localStorage.getItem('gifos_pin'); } catch (e) {}
+      const here = __G.update ? __G.update.running().version : null;
+      return (pin && /^\d+\.\d+\.\d+(\.\d+)?$/.test(pin) && here !== pin) ? '/versions/' + pin + '/' : './';
+    }
+    document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', homeHref()); });
     // The "meeting closed" screen (closeRoomNoHost).
     function showClosedDialog() { const cm = document.getElementById('closed-modal'); if (cm) cm.style.display = 'flex'; }
     yield 482;
@@ -2027,9 +2099,15 @@
     // Shared screens, content and the Stadium stay whole. #fsmain's box is the part shown, centred in the pane, and
     // meet.css crops inside it (cover, 50% 40%). Repainted on every refresh, a pane resize and a picture size change.
     const FS_CROP_MAX = 0.25;
-    yield 516;
+    function fsCropBox(vw, vh, pw, ph, crop) {   // the shown box in pane px for a vw x vh picture, or null
+      if (!(vw > 0 && vh > 0 && pw > 0 && ph > 0)) return null;
+      const cover = Math.max(pw / vw, ph / vh), whole = Math.min(pw / vw, ph / vh);
+      const s = Math.min(cover, whole / (1 - crop));
+      const w = Math.min(pw, vw * s), h = Math.min(ph, vh * s);
+      return { x: (pw - w) / 2, y: (ph - h) / 2, w, h, fill: s >= cover, shown: (w * h) / (vw * s * vh * s) };
+    }
     function fsFitPaint() {
-      const box = fsmain._fit === 'cover' ? (0, /*()*/__C.fsCropBox)(fsmain.videoWidth, fsmain.videoHeight, fsview.clientWidth, fsview.clientHeight, FS_CROP_MAX) : null;
+      const box = fsmain._fit === 'cover' ? fsCropBox(fsmain.videoWidth, fsmain.videoHeight, fsview.clientWidth, fsview.clientHeight, FS_CROP_MAX) : null;
       const px = (n) => n.toFixed(1) + 'px';
       const want = box ? { left: px(box.x), top: px(box.y), width: px(box.w), height: px(box.h), right: 'auto', bottom: 'auto' }
         : { left: '', top: '', width: '', height: '', right: '', bottom: '' };
@@ -2141,7 +2219,16 @@
       return (fsAutoKey && fsAutoKey.indexOf('peer:') === 0 && src.find((s) => s.key === fsAutoKey))
         || src.find((s) => s.key.indexOf('stage:') === 0) || src[0] || null;
     }
-    yield 525;
+    // Follow speaker does not skip a camera-off person: that person is a
+    // name card in the strip (fsSources).
+    // Each source says what it carries: 'cover' is one camera face, 'contain' a shared screen, a service program or a
+    // packed picture of several people. The stage is one face only while one person is on it and nobody shares.
+    // The big view crops a 'cover' source by at most FS_CROP_MAX and shows a 'contain' one whole (fsFitPaint).
+    function fsFeedLive(v) {
+      const st = v && v.srcObject;
+      const t = st && typeof st.getVideoTracks === 'function' ? st.getVideoTracks()[0] : null;
+      return !!(t && t.readyState === 'live' && !t.muted);
+    }
     function fsSources() {
       const out = [];
       // The content region first (content tabs, js/meet-viewmode.js content):
@@ -2157,7 +2244,7 @@
         // The Stage strip is a hidden element now that shares show in the
         // content area, and WebKit never starts a hidden video: a live,
         // unmuted feed counts, and the view's own big video plays it.
-        if (!pipReady(v) && !(0, /*()*/__C.fsFeedLive)(v)) continue;
+        if (!pipReady(v) && !fsFeedLive(v)) continue;
         if (!stageFit) stageFit = (__C.model.room.BROADCAST() || (0, /*()*/__C.screenSharers)().length || (0, /*()*/__C.stageIds)().length !== 1) ? 'contain' : 'cover';
         out.push({ key: 'stage:' + ((v.closest('.rowtile') || {}).dataset || {}).row, label: 'On stage', v, fit: stageFit, face: { pic: 'strip' } });   // the strip's one Stage decision (STAGEBLUR)
       }
@@ -2265,7 +2352,7 @@
           // is bound again with a fresh wrapper of the same tracks, once its
           // tile shows frames (or its feed is live: a hidden Stage strip never
           // starts in WebKit) and it has had a moment, at most every refresh.
-          const unstarted = !!(st && fsmain._from === st && fsmain.srcObject && !fsmain.videoWidth && main.v && (main.v.videoWidth > 0 || (0, /*()*/__C.fsFeedLive)(main.v))
+          const unstarted = !!(st && fsmain._from === st && fsmain.srcObject && !fsmain.videoWidth && main.v && (main.v.videoWidth > 0 || fsFeedLive(main.v))
             && Date.now() - (fsmain._boundAt || 0) >= 1500 && typeof st.getVideoTracks === 'function');
           if (fsmain._from !== st || !fsmain.srcObject || unstarted) {
             fsmain._from = st; fsmain._boundAt = Date.now();
@@ -3403,7 +3490,8 @@
         try { applyViewerCrops(); } catch (e) {}
       } finally { comfyBusy = false; }
     }
-    yield 583;
+    yield 582;
+    const VIEW_WORDS = { scroll: ['viewScroll', 'Scroll'], fit: ['viewFit', 'Fit'], drag: ['viewDrag', 'Drag'], focus: ['viewFocus', 'Focus'], stage: ['viewStage', 'Stage'] };
     // Outline glyphs, one stroke, currentColor: the same family as the bar's icons.
     const VIEW_ICONS = {
       scroll: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="3" y="11" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="6" rx="1.5"/><path d="M9 20.5l3 1.5 3-1.5"/></svg>',
@@ -3416,7 +3504,7 @@
     const fitbtn = document.getElementById('fitbtn');
     const viewpick = document.getElementById('viewpick');
     const vpFollow = document.getElementById('vp-follow');
-    yield 594;
+    function viewWord(m) { const w = VIEW_WORDS[m] || VIEW_WORDS.fit; return __G.pure.uiText(w[0], w[1]); }
     function paintFit() {
       const m = window.__meetView;
       const scroll = m === 'scroll';
@@ -3430,14 +3518,14 @@
       if (fitbtn) {
         const ic = fitbtn.querySelector('.vb-ic'), wd = fitbtn.querySelector('.vb-word');
         if (ic && ic.dataset.view !== m) { ic.innerHTML = VIEW_ICONS[m] || VIEW_ICONS.fit; ic.dataset.view = m; }
-        if (wd) wd.textContent = (0, /*()*/__C.viewWord)(m);
+        if (wd) wd.textContent = viewWord(m);
         fitbtn.dataset.view = m;
-        fitbtn.setAttribute('aria-label', __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m));
+        fitbtn.setAttribute('aria-label', __G.pure.uiText('viewPick', 'View') + ': ' + viewWord(m));
         fitbtn.title = __G.pure.uiText('viewPickTip', 'Change the view (Alt+F)');
       }
       // More's View row says the view it opens on.
       const vmb = document.getElementById('viewmorebtn');
-      if (vmb) vmb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(m);
+      if (vmb) vmb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + viewWord(m);
       if (viewpick) {
         const bc = document.body.classList.contains('broadcast');
         // The Stage radio comes after Focus, made here like its siblings (the page's markup stays as it is).
@@ -3455,7 +3543,7 @@
           b.hidden = k === 'stage' ? !(svSt().avail || m === 'stage') : (bc && k !== 'fit');
           const ic = b.querySelector('.vp-ic'), wd = b.querySelector('.vp-word');
           if (ic && !ic.firstChild) ic.innerHTML = VIEW_ICONS[k] || '';
-          if (wd) wd.textContent = (0, /*()*/__C.viewWord)(k);
+          if (wd) wd.textContent = viewWord(k);
           b.setAttribute('aria-checked', k === m ? 'true' : 'false');
           b.tabIndex = k === m ? 0 : -1;
         }
@@ -3506,7 +3594,7 @@
         vb.type = 'button'; vb.id = 'viewmorebtn';
         vb.setAttribute('aria-haspopup', 'dialog'); vb.setAttribute('aria-controls', 'viewpick');
         vb.title = __G.pure.uiText('viewPickTip', 'Change the view (Alt+F)');
-        vb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + (0, /*()*/__C.viewWord)(window.__meetView || 'fit');
+        vb.textContent = __G.pure.uiText('viewPick', 'View') + ': ' + viewWord(window.__meetView || 'fit');
         vb.addEventListener('click', () => { requestAnimationFrame(() => { if (viewpick && viewpick.hidden) openPick(); }); });
         ag.after(vb);
       }
@@ -3716,7 +3804,7 @@
       // It answers where the picture comes from.
       const src = v ? __C.act.sink(v, { role: 'share', id: it.sid }) : null;
       p.dataset.src = src ? src.from : 'none';
-      try { const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid); pauseNote(p, held, held ? (0, /*()*/__C.shareFirewallWords)(it.name) : ''); } catch (e) {}
+      try { const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid); pauseNote(p, held, held ? shareFirewallWords(it.name) : ''); } catch (e) {}
       const cap = p.querySelector('.ct-cap');
       if (cap) {
         const want = __G.pure.ctLabel(it);
@@ -5555,14 +5643,19 @@
         const whole = document.getElementById('stadwhole'); if (whole) pauseNote(whole, sp); }
       try { ctTurnPaint(facts); } catch (e) {}
     }
-    yield 1175;
+    // S6 (Nathan 2026-11-17): a screen shared by someone whose video reaches me only over the free audio-only TURN link
+    // cannot arrive; its pane says so, with Subscribe, instead of a dark stage with their big initial. The TURN rule is
+    // unchanged: this is only the words on the pane.
+    function shareFirewallWords(name) {
+      return __G.pure.uiText('turnShareFirewall', '{name}’s network firewall lets a screen share through only on a paid subscription. Subscribe to see {name}’s screen.').split('{name}').join(name || '…');
+    }
     function ctTurnPaint(facts) {
       if (typeof __C.CT === 'undefined' || !__C.CT || !__C.CT.items) return;
       for (const it of __C.CT.items) {
         if (it.kind !== 'screen') continue;
         const pane = ctv && ctv.panes.get(it.key); if (!pane) continue;
         const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid, facts);
-        pauseNote(pane, held, held ? (0, /*()*/__C.shareFirewallWords)(it.name) : '');
+        pauseNote(pane, held, held ? shareFirewallWords(it.name) : '');
       }
     }
     // THE PAUSED NOTE on a host: a person's tile (pausedBy), or the Stadium strip that stands for a far room whose pipe
@@ -7316,7 +7409,12 @@
     let mentionAlert = null;
     yield 1866;
     let pendingReply = null;
-    yield 1868;
+    function messageMentionsMe(text) {
+      const name = String((0, /*()*/__C.myName)() || '').trim();
+      if (!name) return false;
+      const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(?:^|\\s)@' + safe + '(?=$|[\\s.,!?;:])', 'i').test(String(text || ''));
+    }
     function paintReply() {
       const bar = document.getElementById('chatreply');
       if (!bar) return;
@@ -7368,7 +7466,7 @@
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
       // A mention of this person stays on the call until they open chat.
       // A later line must not hide it. Naming someone else is an ordinary preview.
-      if (m && !open && m.byId !== __C.model.me.myId() && (0, /*()*/__C.messageMentionsMe)(m.text)) {
+      if (m && !open && m.byId !== __C.model.me.myId() && messageMentionsMe(m.text)) {
         mentionAlert = { by: lastChatLine.by, text: lastChatLine.text };
       }
       if (open) return;
@@ -7400,13 +7498,19 @@
       const w = document.getElementById('trwrap');
       return !!(w && w.classList.contains('show'));
     }
-    yield 1921;
+    yield 1920;
+    function mentionToken(value, caret) {
+      const upto = String(value || '').slice(0, caret);
+      const m = upto.match(/(?:^|\s)@([^\s@]*)$/);
+      if (!m) return null;
+      return { query: m[1].toLowerCase(), start: upto.length - m[1].length - 1 };
+    }
     function paintMentions() {
       const box = document.getElementById('chatmentions');
       const inp = document.getElementById('chat-in');
       if (!box || !inp) return;
       const caret = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-      const tok = (0, /*()*/__C.mentionToken)(inp.value, caret);
+      const tok = mentionToken(inp.value, caret);
       if (!tok) { box.hidden = true; box.textContent = ''; return; }
       const people = __C.model.chat.people().filter((n) => n.toLowerCase().indexOf(tok.query) >= 0).slice(0, 6);
       if (!people.length) { box.hidden = true; box.textContent = ''; return; }
@@ -7839,7 +7943,7 @@
         if (!b || inp.disabled) return;
         const name = b.textContent || '';
         const caret = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-        const tok = (0, /*()*/__C.mentionToken)(inp.value, caret);
+        const tok = mentionToken(inp.value, caret);
         if (!tok || !name) return;
         inp.value = inp.value.slice(0, tok.start) + '@' + name + ' ' + inp.value.slice(caret);
         const pos = tok.start + name.length + 2;
@@ -8239,7 +8343,7 @@
         stageBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         stageBtn.title = on ? 'Step off the stage. The room stops seeing you.' : 'Step onto the stage. The room sees and hears you.';
         stageBtn.style.display = '';
-        if (typeof __C.idleDock === 'function') (0, /*()*/__C.idleDock)(stageBtn, mayStage ? '' : 'Only the host and the people they invite can step on the stage.');
+        if (typeof idleDock === 'function') idleDock(stageBtn, mayStage ? '' : 'Only the host and the people they invite can step on the stage.');
       } else {
         stageBtn.textContent = phoneLayout() ? (on ? 'Step off stage' : 'Step on stage') : (on ? 'Step down' : 'Stage');
         stageBtn.style.display = mayStage ? '' : 'none';
@@ -8301,7 +8405,7 @@
       // tab of the content area. Only a full stage stops one more.
       else if (!on && !__C.model.me.myStatus().stg && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) shareWhy = __G.pure.uiText('shareStageFull', 'The stage is full. Someone has to step down first.');
       shareBtn.style.display = (!shareDocked && (!can || shareRoleOff)) ? 'none' : '';
-      if (typeof __C.idleDock === 'function') (0, /*()*/__C.idleDock)(shareBtn, shareDocked ? shareWhy : '');
+      if (typeof idleDock === 'function') idleDock(shareBtn, shareDocked ? shareWhy : '');
       // A screen on the Stage wants height. This does not rebuild the layout —
       // it lets the strip grow the way the broadcast skin already does.
       document.body.classList.toggle('screen-on', (0, /*()*/__C.screenSharers)().length > 0);
@@ -8377,13 +8481,23 @@
     // re-ships down every relayer (see selfShipMemo). Pause holds the same
     // tracks; the picture just stops changing.
     const rbBtn = document.getElementById('rbbtn');
+    yield 2535;
+    function rbFmt(sec) {
+      const t = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60;
+      return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0');
+    }
+    function rbTitle(name) {
+      const t = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[\s_]+/g, ' ').trim();
+      return (t || 'Video').slice(0, 48);
+    }
     yield 2546;
     function paintRbNow() {
       const r = __C.model.room.rbNow();
       const t = document.getElementById('rb-now-txt');
       if (!r || !t) return;
-      const len = isFinite(r.vid.duration) ? ' / ' + (0, /*()*/__C.rbFmt)(r.vid.duration) : '';
-      const line = 'Prerecorded · ' + r.title + ' · ' + (r.starting ? 'starting…' : (0, /*()*/__C.rbFmt)(r.vid.currentTime) + len);
+      const len = isFinite(r.vid.duration) ? ' / ' + rbFmt(r.vid.duration) : '';
+      const line = 'Prerecorded · ' + r.title + ' · ' + (r.starting ? 'starting…' : rbFmt(r.vid.currentTime) + len);
       if (t.textContent !== line) t.textContent = line;
       const pb = document.getElementById('rb-pause');
       const w = (r.vid.paused && !r.starting) ? 'Resume' : 'Pause';
@@ -8438,7 +8552,7 @@
         const f = file.files && file.files[0];
         if (!f) return;
         close();
-        __C.act.rebroadcast({ blob: f, title: (0, /*()*/__C.rbTitle)(f.name) });
+        __C.act.rebroadcast({ blob: f, title: rbTitle(f.name) });
       };
     }
     if (rbBtn) rbBtn.onclick = () => {
@@ -8478,11 +8592,11 @@
       shareSheetOpener = (document.activeElement && document.activeElement !== document.body) ? document.activeElement
         : (shareShown ? shareBtn : (document.getElementById('bartoggle') || shareBtn));
       modal.style.display = 'flex';
-      const focusEl = document.getElementById((0, /*()*/__C.shareSheetFocusId)(blocked));
+      const focusEl = document.getElementById(shareSheetFocusId(blocked));
       if (focusEl && focusEl.focus) { try { focusEl.focus(); } catch (e) {} }
     }
     let shareSheetOpener = null;
-    yield 2553;
+    function shareSheetFocusId(blocked) { return blocked ? 'share-cancel' : 'share-go'; }
     function closeShareSheet() {
       const modal = document.getElementById('share-modal');
       if (!modal || modal.style.display === 'none') return;
@@ -10688,7 +10802,11 @@
       clearTimeout(audienceReactFade);
       if (soon < Infinity) audienceReactFade = setTimeout(paintAudienceReacts, Math.max(0, soon - now) + 40);
     }
-    yield 3047;
+    yield 3046;
+
+    function focusOf(el) {
+      return el.querySelector('input:not([type="hidden"]), select, textarea, button');
+    }
     (function () {
       const btn = document.getElementById('reactbtn');
       const tray = document.getElementById('reacttray');
@@ -10771,7 +10889,7 @@
             const opener = document.activeElement;
             if (opener && opener !== document.body && !el.contains(opener)) el._opener = opener;
             if (!el.contains(document.activeElement)) {
-              const f = (0, /*()*/__C.focusOf)(el);
+              const f = focusOf(el);
               if (f && f.focus) f.focus();
             }
           } else if (!on && el._dlgOn) {
@@ -11059,7 +11177,7 @@
       });
       // The OS hang-up is the Leave button: a recording in flight is flushed
       // and handed over first, and the page stays on the card for it.
-      wire('hangup', () => { if (!(0, /*()*/__C.leaveMeeting)()) location.replace((0, /*()*/__C.homeHref)()); });
+      wire('hangup', () => { if (!(0, /*()*/__C.leaveMeeting)()) location.replace(homeHref()); });
       // Chrome auto-enters picture-in-picture for call sites that handle this —
       // flip away and the stage follows you as a floating tile. MUST route
       // through enterPip(): registering a second handler here used to CLOBBER
@@ -11341,7 +11459,38 @@
     for (const el of document.querySelectorAll('#vote-modal .voteopt')) {
       el.onclick = () => { closeVoteModal(); setVoteMode(el.dataset.vm); };
     }
-    yield 3167;
+    // One dismiss rule for every .name-modal. Escape and a backdrop tap run
+    // the cancel control when one is visible. A locked-room password join
+    // hides Close, so it stays until Join. A fork pick has no cancel.
+    // Focus returns to the control that opened the dialog.
+    function modalDismissBtn(el) {
+      if (!el) return null;
+      if (el.id === 'pw-modal' && el.dataset.mode === 'join') return null;
+      // Terminal screens: Escape or a stray tap must not navigate away (left-modal's
+      // Close leaves the page) or uncover a meeting that has ended.
+      if (el.id === 'left-modal' || el.id === 'closed-modal') return null;
+      // The No blur explainer is read, then closed with its own buttons.
+      if (el.id === 'blurwhy-modal') return null;
+      const buttons = el.querySelectorAll('button');
+      for (const b of buttons) {
+        if (b.style.display === 'none' || b.disabled) continue;
+        const id = b.id || '';
+        if (/-cancel$|-close$|-done$|-back$|-keep$/.test(id)) return b;
+      }
+      return null;
+    }
+    function modalFocusables(el) {
+      const out = [];
+      for (const n of el.querySelectorAll('button, a[href], input, select, textarea')) {
+        if (n.disabled || n.tabIndex < 0) continue;
+        if ((n.getAttribute('type') || '') === 'hidden') continue;
+        if (n.style.display === 'none') continue;
+        let hidden = false, p = n.parentElement;
+        while (p && p !== el) { if (p.style.display === 'none') { hidden = true; break; } p = p.parentElement; }
+        if (!hidden) out.push(n);
+      }
+      return out;
+    }
     function topNameModal() {
       let top = null;
       for (const el of document.querySelectorAll('.name-modal')) {
@@ -11359,7 +11508,7 @@
         modalOpener = modalOutside;
         modalTracked = top;
         if (!top.contains(document.activeElement)) {
-          const f = (0, /*()*/__C.modalFocusables)(top)[0];
+          const f = modalFocusables(top)[0];
           if (f) { try { f.focus(); } catch (e) {} }
         }
       } else if (!top && modalTracked) {
@@ -11375,7 +11524,7 @@
     document.addEventListener('click', (e) => {
       const top = topNameModal();
       if (top && e.target === top) {
-        const b = (0, /*()*/__C.modalDismissBtn)(top);
+        const b = modalDismissBtn(top);
         if (b) b.click();
       }
       queueMicrotask(syncModalFocus);
@@ -11395,7 +11544,7 @@
           return;
         }
         if (top) {
-          const b = (0, /*()*/__C.modalDismissBtn)(top);
+          const b = modalDismissBtn(top);
           if (b) { e.preventDefault(); b.click(); queueMicrotask(syncModalFocus); }
           return;
         }
@@ -11472,7 +11621,7 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); try { first.focus(); } catch (err) {} }
         return;
       }
-      const nodes = (0, /*()*/__C.modalFocusables)(top);
+      const nodes = modalFocusables(top);
       if (!nodes.length) return;
       const first = nodes[0], last = nodes[nodes.length - 1];
       if (e.shiftKey && (document.activeElement === first || !top.contains(document.activeElement))) {
@@ -11497,7 +11646,20 @@
     // button is now sign-in + bans, and shows only inside an admin room.
     const invModal = document.getElementById('inv-modal');
     let closeInvModal = () => { invModal.style.display = 'none'; };
-    yield 3180;
+    function armCopiedLabel(btn, later) {
+      const copied = __G.pure.uiText('invCopied', 'Copied ✓');
+      const copy = __G.pure.uiText('invCopy', 'Copy');
+      btn.textContent = copied;
+      if (btn.dataset) btn.dataset.copied = '1';
+      later(() => {
+        // Resting label is Copy, the word this button ships with.
+        if (btn.textContent === copied) btn.textContent = copy;
+        if (btn.dataset) delete btn.dataset.copied;
+      }, 2000);
+    }
+    function linkRowHtml() {
+      return '<div class="inv-link"><textarea id="inv-url" readonly rows="1" spellcheck="false">' + __G.pure.esc(inviteLinkForModal()) + '</textarea><div class="inv-btns"><button id="inv-copy" type="button" class="appear-primary">' + __G.pure.esc(__G.pure.uiText('invCopy', 'Copy')) + '</button><button id="inv-share" type="button" class="appear-secondary" style="display:none">' + __G.pure.esc(__G.pure.uiText('invShare', 'Share')) + '</button></div></div>';
+    }
     // A meeting shares the viewer link (password stays off it). An app room
     // shares the room link it already holds.
     function inviteLinkForModal() {
@@ -11521,7 +11683,7 @@
       // Close is the dialog's action: it stays on screen below the body, outside its scroll.
       document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invClose', 'Close')) + '</button>';
       if (isApp) {
-        body.innerHTML = '<p>' + __G.pure.uiText('invApp', 'Send this link. They join you live inside this app.') + '</p>' + (0, /*()*/__C.linkRowHtml)();
+        body.innerHTML = '<p>' + __G.pure.uiText('invApp', 'Send this link. They join you live inside this app.') + '</p>' + linkRowHtml();
       } else if ((0, /*()*/__C.hasAdminRoom)() || __C.model.room.BROADCAST()) {
         // The link never carries the host password. Say that only to a reader
         // who holds the key. An open room has no verifier and no host password,
@@ -11556,11 +11718,11 @@
               : doorHolds
                 ? __G.pure.uiText('invAdmWait', 'Send this link. People who open it can ask to join this private meeting. The host admits them.')
                 : __G.pure.uiText('invAdmJoin', 'Send this link. People who open it can join this private meeting.'));
-        body.innerHTML = '<p>' + line + '</p>' + (0, /*()*/__C.linkRowHtml)();
+        body.innerHTML = '<p>' + line + '</p>' + linkRowHtml();
       } else {
         body.innerHTML =
           '<p>' + __G.pure.uiText('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.') + '</p>' +
-          (0, /*()*/__C.linkRowHtml)() +
+          linkRowHtml() +
           '<button id="inv-mkadm" type="button" class="inv-more">' + __G.pure.esc(__G.pure.uiText('invMk', 'Host a private meeting')) + '</button>' +
           '<div id="inv-adm-open" style="display:none">' +
             '<p>This makes a new room that you run. Name it, then set a host password only you know.</p>' +
@@ -11592,7 +11754,7 @@
         const text = u.value;
         try { document.execCommand('copy'); } catch (e) {}
         if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-        (0, /*()*/__C.armCopiedLabel)(copyBtn, setTimeout);
+        armCopiedLabel(copyBtn, setTimeout);
       };
       const done = document.getElementById('inv-done');
       if (done) done.onclick = () => closeInvModal();
@@ -11970,7 +12132,7 @@
       location.replace(to.href);
       if (samePage) location.reload();
     };
-    const leftClose = document.getElementById('left-close'); if (leftClose) leftClose.onclick = () => { location.href = (0, /*()*/__C.homeHref)(); };
+    const leftClose = document.getElementById('left-close'); if (leftClose) leftClose.onclick = () => { location.href = homeHref(); };
 
     // ================= App-in-meeting =================
     // Any app can run INSIDE the meeting: one participant hosts it through the
@@ -13278,7 +13440,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 804, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"capSourceOpen":1,"closeFsView":1,"ctAgendaOpen":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPresent":1,"dbgMeterShow":1,"enterPip":1,"inviteLinkForModal":1,"loadScriptOnce":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"phoneLayout":1,"pipSource":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"twButton":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"dockLabelSet":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 824, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"capSourceOpen":1,"closeFsView":1,"ctAgendaOpen":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPresent":1,"dbgMeterShow":1,"enterPip":1,"loadScriptOnce":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"phoneLayout":1,"pipSource":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"twButton":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
