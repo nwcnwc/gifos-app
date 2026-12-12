@@ -240,7 +240,7 @@
       const id = this.id, lv = this.w.lv;
       if (this.l44Answer(m)) this.state = 2;   // L44.6: the answer to my own FIND, after an early re-ask sent me back to the door
       if (this.state === 2 && m.l31 === 7) return;   // L31.4: a withdrawal is no placement: the seeker has already moved on, and it names no neighbours
-      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); return; }   // L31.7: a placement I declined while seated is no answer to this search
+      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); if (m.nc === id && m.owner >= 0 && m.owner !== id) { const p = newMsg('SITPONG'); p.ck = ckey(m.coord); p.id = id; p.tag = 2; this.emit(m.owner, p); this.l711Reask('spent'); }   /* L31.7.2: the decline is said and my search asks again */ return; }   // L31.7: a placement I declined while seated is no answer to this search
       if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
       if (this.state === 2 && this.l851Moves(m)) return;   // L8.5.1
       if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer'); return; }

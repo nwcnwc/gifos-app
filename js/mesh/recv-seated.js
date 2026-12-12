@@ -506,7 +506,7 @@
     // C++: mesh_seat.inc:Seat::onSitPing
     onSitPing(m) {
       // V4: my assigner asks whether its vouch for me at m.ck is still live.
-      if (m.id === this.id && !this.hasCoord && this.state === 2 && this.l317DeclinedAt(m.ck, m.from)) return;   // L31.7: a vouch for a placement I declined: silent, so it frees
+      if (m.id === this.id && !this.hasCoord && this.state === 2 && this.l317DeclinedAt(m.ck, m.from)) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 2; this.emit(m.from, p); return; }   // L31.7.2: a seeker says "not that chair"   // L31.7: a vouch for a placement I declined: silent, so it frees
       if (m.id === this.id) {
         if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 1; this.emit(m.from, p); }
         else if (!this.hasCoord && this.state === 2) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 0; this.emit(m.from, p); }
@@ -518,6 +518,7 @@
       const sit = this.sitting.get(m.ck);
       if (sit !== undefined && sit.joiner === m.id) {
         if (m.tag === 1) this.confirmSeated(m.ck, m.id);   // the lost CLAIM, replayed first-hand
+        else if (m.tag === 2) { this.trace('L31.7.2-FREED', this.id, unckey(m.ck), 'nc=%d', m.id); this.l33ChildGone(m.id); const s2 = this.sitting.get(m.ck); if (s2 !== undefined && s2.joiner === m.id) this.sitting.delete(m.ck); this.f.wake(this.id); }   // L31.7.2: the seeker declined this placement for good: the chair is free again
         else { sit.at = this.TICK; sit.pingAt = -1; if (sit.pl.t === 'PLACE') this.emit(m.id, msg.clone(sit.pl)); }   // alive and still seeking: restart the clock, and re-send the PLACE
       }
     },
