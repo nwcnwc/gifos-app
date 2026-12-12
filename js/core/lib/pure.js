@@ -1,0 +1,128 @@
+/*
+ * js/core/lib/pure.js: the words and formats the core, its media plane and its views read the same way (GifOS.pure).
+ * Each part reads it through its seam table as __G.pure.<name>; the view files outside the parts (kit, embed, audio)
+ * read GifOS.pure.<name>. A function here holds no state, names no DOM, page storage, core, model or act, and reads
+ * only its arguments, the language's built-ins, the other functions here and the words library (GifOS.i18n, read when
+ * it is called: a host may load the words after this file). page-guards thin-page check 10 holds that (routes.pure).
+ * Layer: Core.
+ */
+(function (root) {
+  'use strict';
+  const GifOS = root.GifOS = root.GifOS || {};
+  function I18N() { return GifOS.i18n || null; }
+  // PURE-BEGIN
+    function uiLang() { return (I18N() && I18N().ui()) || 'en'; }
+    function uiText(key, en) {
+      if (I18N() && I18N().ui() !== 'en' && I18N().has('meet.' + key)) return I18N().t('meet.' + key);
+      return en || '';
+    }
+    // "today at 6:30 PM", "tomorrow at 9:00 AM", "Sunday at 10:00 AM", or a
+    // date past the coming week. Intl's narrow spaces read as plain spaces.
+    function bcWhenWords(ms, now) {
+      const d = new Date(ms), n = new Date(now);
+      const plain = (x) => x.replace(/[\u202f\u00a0]/g, ' ');
+      const time = plain(I18N() ? I18N().fmt.time(d, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+      const day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const days = Math.round((day0(d) - day0(n)) / 86400000);
+      const day = days === 0 ? 'today' : days === 1 ? 'tomorrow'
+        : days > 1 && days < 7 ? (I18N() ? I18N().fmt.date(d, { weekday: 'long' }) : d.toLocaleDateString(undefined, { weekday: 'long' }))
+        : plain(I18N() ? I18N().fmt.date(d, { weekday: 'short', month: 'short', day: 'numeric' }) : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
+      return day + ' at ' + time;
+    }
+    const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    // IS THIS SEAT DARK? Not the same question as "is its camera off".
+    // Sharing a screen with the camera off is the COMMON case — nobody puts
+    // their face up to show a deck, and join-quiet means the camera is off by
+    // default anyway. Every "is this tile dark" test in this file used to read
+    // camOff alone, which would have hidden the tile, skipped it for
+    // PiP/full-screen and dropped it from the composite at exactly the moment
+    // it carried the thing the room came to look at.
+    const seatDark = (st) => !!(st && st.camOff && !st.scr && !st.rb);         // targetPeerId -> { mute:{on,by,at}, blur:{on,by,at} }
+    const blurLevel = (v) => (v === true ? 2 : Math.max(0, Math.min(2, v | 0)));
+    function frozeThisBeat(wallDelta, monoDelta, peerCount) {
+      // The monotonic gap decides. A frozen renderer (tab freeze, SIGSTOP)
+      // stops this page while the device runs on, so both clocks gap. A
+      // sleeping device stops performance.now() too: a woken phone shows a
+      // wall gap and no monotonic gap. That page is alive with its audio
+      // and peers, so it is not a freeze and must not reload; the wake
+      // probe heals its pairs in place. A wall clock step is not a freeze.
+      return monoDelta > 150000 && peerCount > 0;
+    }
+    // ---- tiles ---------------------------------------------------------------
+    function nameInitial(name) {
+      const ch = Array.from(String(name || ''))[0];
+      return ch ? ch.toUpperCase() : '\u2022';
+    }
+    // A host's per-person controls say "for all", the same words on every
+    // tile, menu, sheet, chip, tooltip and People row (Nathan, 2026-10-16).
+    function hostWords(field, on) {
+      if (field === 'mute') return on ? uiText('unmuteForAll', 'Unmute for all') : uiText('muteForAll', 'Mute for all');
+      return on ? uiText('unblurForAll', 'Unblur for all') : uiText('blurForAll', 'Blur for all');
+    }
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function ctText(key, en, vars) {
+      let s = uiText(key, en);
+      if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
+      return s;
+    }
+    function ctLabel(it) {
+      if (it.kind === 'screen') return it.mine ? ctText('ctYourScreen', 'Your screen') : ctText('ctScreenOf', '{name}’s screen', { name: it.name || '…' });
+      if (it.kind === 'app') return it.name || ctText('ctApp', 'App');
+      return ctText('ctAgenda', 'Agenda');
+    }
+    // ONE RECORD OF ONE PC'S NEGOTIATION, born with the pc and dropped with it, so no mark or timer can reach the next pc.
+    // minting: the offer being made on this pc (createOffer to setLocalDescription), whichever path started it; the pc still
+    // reads 'stable' meanwhile. kind says what the pc is for. What describes the peer (turnSeen, turnLegacy) stays on p.
+    const newNeg = (why, kind) => ({ why: why || '', kind: kind || 'pair', at: Date.now(), minting: null, offerFp: '',
+      glareTimer: null, glareOffer: null, answerIn: false, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
+      turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '' });
+    const rbNoun = () => 'broadcast';
+    const trLangOf = (l) => String(l || '').toLowerCase().split(/[-_]/)[0];
+    const ccMB = (n) => Math.max(1, Math.round((n || 0) / 1e6));
+    // Every source I can record, grouped by BUS. Direct peers + me are live
+    // tiles; folds (compOf) are already consent-baked composites of many people.
+    // A long recording must not live in one array until Stop. The picker
+    // streams to a file the person chose; OPFS is the same idea when the
+    // picker is missing or the click has already been spent. The chunk list
+    // is only the last resort.
+    function recDefaultQuality(isMobile) { return isMobile ? 'low' : 'std'; }
+    // ---- THE "stage" APP CAPABILITY (docs/app-mesh.md "Apps that order the stage") ----
+    // An app that declares capabilities.stage, running in THIS meeting, names
+    // up to two people in stage order (first = on now, second = up next). Each
+    // page acts only for its own person, the way the Stage button does: it
+    // steps itself up when listed and down when no longer listed, but only if
+    // the app put it there (a presenter who was already up stays up), and only
+    // after its person said OK (the starter of the app answered the Abilities
+    // sheet; everyone else answers one line here). In an admin room the person
+    // also needs a stage grant: an admin's page hands the listed people the
+    // STAGE-ONLY grant (mod field 'stg', stageGrantLive), renews it while they
+    // stay listed, and takes back only the grants it gave; an unrenewed grant
+    // lapses on every page. The cap (SCALE.C) and every receiver's stageIds()
+    // filter still decide who is on. The camera is never touched; a person put
+    // on as "now" while muted is asked to unmute, never unmuted.
+    function appStagePlan(c) {
+      const want = (Array.isArray(c.want) ? c.want : [])
+        .filter((id, i, a) => typeof id === 'string' && id && a.indexOf(id) === i && c.inRoom(id)).slice(0, 2);
+      const out = { want, self: null, grant: [], revoke: [], full: false, rank: want.indexOf(c.me) };
+      const mineOn = c.onStage.includes(c.me);
+      if (c.optOut) { if (c.appStaged && mineOn) out.self = 'down'; }
+      else if (out.rank >= 0) {
+        if (!mineOn && !c.declined) {
+          if (!c.canStage(c.me)) out.self = 'wait';
+          else if (c.onStage.length >= c.cap) out.full = true;
+          // "Next" steps up after "now", so the strip reads now, then next.
+          else if (out.rank === 1 && !c.onStage.includes(want[0]) && c.canStage(want[0]) && c.waitedMs < c.nextWait) out.self = 'wait';
+          else out.self = 'up';
+        }
+      } else if (c.appStaged && mineOn) out.self = 'down';
+      if (c.adminRoom && c.admin) {
+        for (const id of want) if (id !== c.me && !c.canStage(id) && !c.granted.includes(id)) out.grant.push(id);
+        for (const id of c.granted) if (!want.includes(id)) out.revoke.push(id);
+        // A grant lapses unless renewed: this page renews the ones it gave while they stay listed.
+        out.renew = c.granted.filter((id) => want.includes(id) && c.renewDue);
+      }
+      return out;
+    }
+  // PURE-END
+  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, esc, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan });
+})(typeof window !== 'undefined' ? window : globalThis);

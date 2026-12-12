@@ -33,7 +33,7 @@
     var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn } });
     var C = H.C, M = H.M, fn = H.fn;
     var body = document.body;
-    var T = function (k, d) { try { return C.uiText(k, d); } catch (e) { return d; } };
+    var T = function (k, d) { try { return GifOS.pure.uiText(k, d); } catch (e) { return d; } };
     var me = function () { try { return C.model.me.myStatus() || {}; } catch (e) { return {}; } };
     var hasApp = function () { return body.classList.contains('has-app'); };
 

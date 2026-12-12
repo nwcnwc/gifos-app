@@ -127,6 +127,19 @@
     const libs = {};
     for (const p of present) { const nd = (parts[p].needs && parts[p].needs.lib) || {}; for (const k of Object.keys(nd)) libs[k] = (libs[k] || 0) | nd[k]; }
     L.lib = seams(libs, counts);
+    // THE PAINT BUS (THINZERO): the core says a topic changed, changed(topic, ...facts), and each view that paints it
+    // subscribed with on(...). It lives in the link, so a part subscribes before any part has run (no step holds it).
+    // on(topic, fn) paints the present state at once (fn()); on(topic, fn, false) and on({ topic: fn, ... }) do not.
+    // say() is synchronous, in subscription order (the paint order of a direct call); a throwing painter stops no other.
+    const topics = new Map();
+    const on = (topic, fn, now) => {
+      if (topic && typeof topic === 'object') { for (const t of Object.keys(topic)) on(t, topic[t], false); return Object.keys(topic); }
+      if (!topics.has(topic)) topics.set(topic, []);
+      topics.get(topic).push(fn);
+      if (now !== false) fn();
+      return [topic];
+    };
+    L.bus = Object.freeze({ on, say: (topic, ...a) => { for (const fn of topics.get(topic) || []) { try { fn(...a); } catch (e) {} } } });
     let ran = false, ended = false;
     function run() {
       if (ran) throw new Error('GifOS core: a meeting runs once');

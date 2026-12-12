@@ -456,7 +456,7 @@
   }
 
   // headH (Scroll only): a label band that tall above the Row and above the
-  // Stadium (S7, Nathan 2026-11-17). meet-views writes the words into it.
+  // Stadium (S7, Nathan 2026-11-17). core/view/views writes the words into it.
   function people(row, stad, box, phone, gallery, gap, avoidLone, stadCount, forceStack, headH) {
     // A Stage keeps the small stadium. One composite with no Stage does not.
     if (stad.length === 1 && !avoidLone) return compositePeople(row, stad, box, phone, gallery, gap, stadCount, forceStack, gallery === 'scroll' ? headH : 0);
@@ -699,7 +699,7 @@
   // floor: beside a share, the share may run down to this y (past box, under
   // the call's buttons, which then wake over it instead of moving it).
   // The Drag view (Nathan 2026-11-11; opts.float): every person tile floats on its own
-  // (float 'p:<id>': moved and resized one by one; meet-views keeps the spot
+  // (float 'p:<id>': moved and resized one by one; core/view/views keeps the spot
   // and size). With content shared, the content takes the whole screen and
   // the people sit as small insets along the right edge (wide) or the bottom
   // (tall), the stage first, in the corner: the presentation view. Without
