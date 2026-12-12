@@ -196,23 +196,41 @@
       for (const s of [p && p.stream].concat((p && p.incoming) || [])) for (const t of (s && s.getAudioTracks ? s.getAudioTracks() : [])) if (out.indexOf(t) < 0) out.push(t);
       return out;
     }
-    // No picture consumer on this plane yet: a claim's element stays empty.
-    function bindClaim(rk, claim) { if (claim) claim.el = null; }
-    function unbindClaim(rk, claim) { if (claim) claim.el = null; }
-    function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    // PICTURE READ (NODEPIC): no element here, so a claim's picture is its video track's arrival. frames = the pictures that
-    // reached this seat on the claim's newest live video track (monotonic while the track stands); w and h are the real size
-    // when the port says it (track.gifosSize() -> { w, h }), else 1 x 1 once a picture arrived ("has a picture" reads true,
-    // the size is unknown), and 0 x 0 x 0 while nothing arrives. Takes a claim ({ stream }), a stream, or a track.
+    // No picture consumer on this plane: a claim's element stays null (the Core paths guarded by an element stay off). What a browser
+    // reads off the element, "a frame was decoded into it since it was bound", is kept here as a count from the BIND: bound.get(claim)
+    // = { track, base } with base = the track's frame count when the claim was bound to that track. The Core calls bindClaim again
+    // and again while el is null, so an entry is made only when the claim has none or its newest live video track changed.
+    const bound = new WeakMap();
+    const newestVideo = (st) => { let t = null; if (st && typeof st.getVideoTracks === 'function') for (const v of st.getVideoTracks()) if (v && v.readyState !== 'ended') t = v; return t; };
+    function bindClaim(rk, claim) {
+      if (!claim) return;
+      claim.el = null;
+      const t = newestVideo(claim.stream), b = bound.get(claim);
+      if (!t) return;
+      if (!b || b.track !== t) bound.set(claim, { track: t, base: frameCount(t) });
+    }
+    function unbindClaim(rk, claim) { if (claim) { claim.el = null; bound.delete(claim); } }
+    // an adopted element keeps its picture: the new claim takes over the old one's count when it rides the same track
+    function adoptClaim(rk, neu, old) {
+      if (!neu) return;
+      neu.el = null;
+      const o = old && bound.get(old), t = newestVideo(neu.stream);
+      if (o && t && o.track === t) bound.set(neu, o); else bindClaim(rk, neu);
+    }
+    // PICTURE READ (NODEPIC), with the element's meaning: a CLAIM's frames are the pictures that reached this seat on its newest live
+    // video track SINCE THE CLAIM WAS BOUND (an unbound claim has no element: 0 x 0 x 0, as a parked standby in a browser); w and h
+    // are the real size when the port says it (track.gifosSize() -> { w, h }), else 1 x 1, and only once a picture arrived since the
+    // bind. A bare stream or track (no claim) reads the track's total arrival.
     function picRead(x) {
       const none = { w: 0, h: 0, frames: 0 };
       try {
-        const st = !x ? null : x.stream && typeof x.stream.getVideoTracks === 'function' ? x.stream : typeof x.getVideoTracks === 'function' ? x : null;
-        let t = null;
-        if (st) for (const v of st.getVideoTracks()) if (v && v.readyState !== 'ended') t = v;
+        const claim = !!(x && x.stream && typeof x.stream.getVideoTracks === 'function');
+        const st = !x ? null : claim ? x.stream : typeof x.getVideoTracks === 'function' ? x : null;
+        let t = newestVideo(st);
         if (!t && x && x.kind === 'video' && x.readyState !== 'ended') t = x;
         if (!t) return none;
-        const frames = frameCount(t);
+        let frames = frameCount(t);
+        if (claim) { const b = bound.get(x); if (!b || b.track !== t) return none; frames -= b.base; }
         if (!(frames > 0)) return none;
         let w = 1, h = 1;
         try { const z = typeof t.gifosSize === 'function' ? t.gifosSize() : null; if (z && z.w > 0 && z.h > 0) { w = z.w | 0; h = z.h | 0; } } catch (e) {}
@@ -1736,7 +1754,7 @@
       for (const [k, f] of C.mosIn) {
         if (!(String(k).indexOf('stg:') === 0 || k === 'sgs') || !f || !f.stream) continue;
         seen.add(k);
-        const a = kindCount(f.stream, 'audio'), v = picRead(f).frames;
+        const a = kindCount(f.stream, 'audio'), vt = newestVideo(f.stream), v = vt ? frameCount(vt) : 0;   // the track's arrival, not the count since a bind
         let s = feedSeen.get(k);
         if (!s || s.sid !== f.stream.id) { s = { sid: f.stream.id, a, v, at: 0 }; feedSeen.set(k, s); continue; }
         if (a > s.a || v > s.v) s.at = now;
