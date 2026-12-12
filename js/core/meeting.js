@@ -25218,6 +25218,7 @@
     }
     function leaveMeeting() {
       leaveAsking = false;   // answered: this is a leave
+      if (subsRefused) { subsReknockClear(); subsRefused = null; subsTurnedAway = false; doorToldAt = 0; leftScreenFull = false; try { __G.rights.door.hide(); } catch (e) {} }   // leaving while waiting at a full door: no knock follows
       // Leave ends a rebroadcast too; the clip must not keep playing behind
       // the ended screen.
       if (rbNow) rbQuit();
@@ -26668,7 +26669,10 @@
       } catch (e) { agenda = null; }
       let app = null;
       for (const p of people) { const st = p.me ? myStatus : statusOf.get(p.id); if (st && st.app && st.app.name) { app = { running: { id: p.id, name: String(st.app.name) }, room: null }; break; } }
-      const left = bannedOut ? 'removed' : doorLeft || (leftDialogUp() ? 'manual' : '');
+      // A seat turned away at a full door still owes knocks (subsRefused): it waits there, it has not left. The full screen
+      // is the left screen marked full, so the screen flag alone is not the meeting's truth; a real leave clears subsRefused.
+      const full = subsRefused ? { limit: subsRefused.limit } : null;
+      const left = bannedOut ? 'removed' : doorLeft || (leftDialogUp() && !full ? 'manual' : '');
       let blurNow = null;
       if (!myStatus.camOff) { blurNow = { level: 2, why: '' }; try { blurNow.level = blurLevelFor('me', false, false, 'stage') | 0; blurNow.why = tileBlurWhy('me', myStatus, 'stage') || (blurNow.level ? 'own' : ''); } catch (e) {} }
       return {
@@ -26676,7 +26680,7 @@
         // 'repick', 'checking', 'cantcheck', 'nopw', ...), 'own' for my own pick, '' when clear. Camera off: null.
         me: Object.assign({}, mine, { hand: !!myStatus.hand, camera: !myStatus.camOff, muted: !!myStatus.muted, blur: blurNow }),
         room: { id: room ? String(room) : '', kind: hasAdminRoom() ? 'admin' : 'open', locked: !!roomPw, aiNotes: aiNotesSetting() },
-        joined: !!mediaJoined && !left, progress: last ? { step: last.x, of: last.y, text: last.text } : null, password: !!pwBlocked || !!(0, /*()*/__V.atPwPrompt)(),   // the door asks for a password: the core's own state (a host with no screen has no prompt)
+        joined: !!mediaJoined && !left, progress: last ? { step: last.x, of: last.y, text: last.text } : null, full: full, password: !!pwBlocked || !!(0, /*()*/__V.atPwPrompt)(),   // the door asks for a password: the core's own state (a host with no screen has no prompt)
         people: people, stage: { ids: stageIds(), mode: hasAdminRoom() ? 'host' : 'open' }, agenda: agenda, app: app, video: agentVideoList(),
         host: { muted: typeof amGloballyMuted === 'function' && amGloballyMuted(), camOff: !!forcedCamOff('me'), removed: !!bannedOut },
         left: left, botView: !!botViewOn, forced: AGENT_FORCED,
