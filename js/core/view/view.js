@@ -6206,16 +6206,7 @@
         } }
         // Clearing the password opens the room — warn that it also deletes any
         // shared files, then purge them for everyone.
-        // A ROOM I CANNOT RE-KEY MUST NOT RE-KEY *ME* (2026-07-29). In an
-        // admin room the relay refuses a non-admin's setpw — correctly — but
-        // this handler used to store the new password and rotate the local
-        // key REGARDLESS, so the refused member sealed everything under a
-        // password nobody else had: unreadable to the room, the room
-        // unreadable to her, her pair dead, and both sides compacted to
-        // their own solo seat. A self-inflicted fork on a REJECTED order.
-        // (Reachable only past the disabled button — the e2e admin suite
-        // does exactly that to prove the relay refuses — but a client must
-        // never eject itself on an order it knows it cannot issue.)
+        // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
         if ((0, /*()*/__C.hasAdminRoom)() && !__C.amAdmin) {
           (0, /*()*/__C.setStatus)(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
           pwModal.style.display = 'none';
