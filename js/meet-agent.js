@@ -7,7 +7,7 @@
  * Every action answers { ok: true, ... } or { ok: false, error: '<a sentence a
  * person can read>' }, as gifos.room does.
  *
- * Events (agent <- page): joined, progress, password, people, speaking, line,
+ * Events (agent <- page): joined, progress, password, full, people, speaking, line,
  * stage, agenda, hand, video, app, host, left, mode, plus port traffic
  * (say.done, audio.in.frame, video.in.frame, port.closed).
  *
@@ -214,6 +214,7 @@
       if (st.joined && !joinedSent) { joinedSent = true; emit('joined', { me: st.me, room: st.room, placement: 'seat' }); }
       if (st.progress && changed('progress', st.progress)) emit('progress', st.progress);
       if (st.password && changed('password', st.password)) emit('password', {});
+      if (st.full) { if (changed('full', st.full)) emit('full', st.full); } else changed('full', null);   // at a full door: waiting for a place, knocks owed; not left
       if (changed('people', st.people)) emit('people', st.people);
       const spk = host.speaking();
       for (const s of spk) if (changed('spk:' + s.id, !!s.on)) { emit('speaking', s); if (s.on && !s.bot && s.id !== st.me.id) bargeIn(); }

@@ -49,7 +49,18 @@
       const c = C.model.me.carryVoice();
       if (live(c)) return c;
       const ls = C.localStream;
-      return (ls && ls.getAudioTracks()[0]) || null;
+      return gateEnabled((ls && ls.getAudioTracks()[0]) || null);
+    }
+    // A MUTED MICROPHONE SENDS NOTHING (NODEPARITY #7): werift ignores a track's `enabled`, so a mic the core or a person switched
+    // off (enabled = false: a self-mute, a group mute, the door) would keep sending whatever the host writes into it. The
+    // track the host handed me is held to its flag where its packets are written: while it is off, nothing is delivered to any
+    // sender (a page's encoder sends silence for the same flag; here the senders send nothing, like DTX).
+    function gateEnabled(t) {
+      if (!t || t._gifosGate || t.remote || typeof t.writeRtp !== 'function') return t;
+      const orig = t.writeRtp;
+      t.writeRtp = function (pkt) { if (t.enabled === false) { t._gifosGated = (t._gifosGated || 0) + 1; return undefined; } return orig.apply(this, arguments); };
+      t._gifosGate = 1;
+      return t;
     }
     // MY MAIN PICTURE, as the core chose it (mainVideoChoice). A camera track the host gave me, unblurred, is sent as is,
     // and so is a rebroadcast's picture (rbStart). Camera off ('card') sends no video: every viewer draws my avatar or
@@ -138,9 +149,11 @@
     function rtpCount(t) {
       if (!t) return 0;
       let c = rtpN.get(t);
-      if (!c) { c = { n: 0 }; rtpN.set(t, c); try { if (t.onReceiveRtp && typeof t.onReceiveRtp.subscribe === 'function') t.onReceiveRtp.subscribe(() => { c.n++; }); } catch (e) {} }
+      if (!c) { c = { n: 0, m: 0 }; rtpN.set(t, c); try { if (t.onReceiveRtp && typeof t.onReceiveRtp.subscribe === 'function') t.onReceiveRtp.subscribe((pkt) => { c.n++; if (pkt && pkt.header && pkt.header.marker) c.m++; }); } catch (e) {} }
       return c.n;
     }
+    // Pictures that arrived on a video track: the RTP marker bit closes a frame (RFC 6184, RFC 7741), so this counts frames, not packets.
+    function frameCount(t) { rtpCount(t); const c = rtpN.get(t); return c ? c.m : 0; }
     // Packets on a job's source track. The receiver's own count is the track's; this is the sender's.
     function countOnto(job, tr) {
       if (!job || !tr) return;
@@ -174,6 +187,8 @@
     const owedT = setInterval(() => {
       try { owedMeasure(); } catch (e) {}
       try { rowAndWatch(); } catch (e) {}
+      try { headArrSample(); } catch (e) {}
+      try { feedSample(); } catch (e) {}
     }, GifOS.timings.OWED_SAMPLE_MS);
     if (owedT && typeof owedT.unref === 'function') owedT.unref();   // a measurement never keeps the host alive
     function peerAudioTracks(p) {
@@ -181,12 +196,55 @@
       for (const s of [p && p.stream].concat((p && p.incoming) || [])) for (const t of (s && s.getAudioTracks ? s.getAudioTracks() : [])) if (out.indexOf(t) < 0) out.push(t);
       return out;
     }
-    // No picture consumer on this plane yet: a claim's element stays empty.
-    function bindClaim(rk, claim) { if (claim) claim.el = null; }
-    function unbindClaim(rk, claim) { if (claim) claim.el = null; }
-    function adoptClaim(rk, neu, old) { if (neu) neu.el = null; }
-    // No screen: no element shows a picture (a claim's element is empty; a tile's is the headless view's stand-in).
-    function picRead(x) { return { w: 0, h: 0, frames: 0 }; }
+    // No picture consumer on this plane: a claim's element stays null (the Core paths guarded by an element stay off). What a browser
+    // reads off the element, "a frame was decoded into it since it was bound", is kept here as a count from the BIND: bound.get(claim)
+    // = { track, base } with base = the track's frame count when the claim was bound to that track. The Core calls bindClaim again
+    // and again while el is null, so an entry is made only when the claim has none or its newest live video track changed.
+    const bound = new WeakMap();
+    const newestVideo = (st) => { let t = null; if (st && typeof st.getVideoTracks === 'function') for (const v of st.getVideoTracks()) if (v && v.readyState !== 'ended') t = v; return t; };
+    function bindClaim(rk, claim) {
+      if (!claim) return;
+      claim.el = null;
+      const t = newestVideo(claim.stream), b = bound.get(claim);
+      if (!t) return;
+      if (!b || b.track !== t) bound.set(claim, { track: t, base: frameCount(t) });
+    }
+    function unbindClaim(rk, claim) { if (claim) { claim.el = null; bound.delete(claim); } }
+    // an adopted element keeps its picture: the new claim takes over the old one's count when it rides the same track
+    function adoptClaim(rk, neu, old) {
+      if (!neu) return;
+      neu.el = null;
+      const o = old && bound.get(old), t = newestVideo(neu.stream);
+      if (o && t && o.track === t) bound.set(neu, o); else bindClaim(rk, neu);
+    }
+    // PICTURE READ (NODEPIC), with the element's meaning: a CLAIM's frames are the pictures that reached this seat on its newest live
+    // video track SINCE THE CLAIM WAS BOUND (an unbound claim has no element: 0 x 0 x 0, as a parked standby in a browser); w and h
+    // are the real size when the port says it (track.gifosSize() -> { w, h }), else 1 x 1, and only once a picture arrived since the
+    // bind. A bare stream or track (no claim) reads the track's total arrival.
+    function picRead(x) {
+      const none = { w: 0, h: 0, frames: 0 };
+      try {
+        const claim = !!(x && x.stream && typeof x.stream.getVideoTracks === 'function');
+        const st = !x ? null : claim ? x.stream : typeof x.getVideoTracks === 'function' ? x : null;
+        let t = newestVideo(st);
+        if (!t && x && x.kind === 'video' && x.readyState !== 'ended') t = x;
+        if (!t) return none;
+        let frames = frameCount(t);
+        if (claim) {
+          let b = bound.get(x);
+          // A PRIMARY claim has its element from the claim on (the browser mints it at the claim); the Core binds it once, before its stream
+          // may carry a video track, and never again for the same stream. So the primary's first read with a track binds it. A parked
+          // standby is bound only by bindClaim (the wake) and reads 0 until then.
+          if ((!b || b.track !== t) && C.mosIn) { for (const v of C.mosIn.values()) if (v === x) { b = { track: t, base: frameCount(t) }; bound.set(x, b); break; } }
+          if (!b || b.track !== t) return none;
+          frames -= b.base;
+        }
+        if (!(frames > 0)) return none;
+        let w = 1, h = 1;
+        try { const z = typeof t.gifosSize === 'function' ? t.gifosSize() : null; if (z && z.w > 0 && z.h > 0) { w = z.w | 0; h = z.h | 0; } } catch (e) {}
+        return { w, h, frames };
+      } catch (e) { return none; }
+    }
     // An edge of my row's acting head (the core's rowActing, which also keeps the fail-back hold). The browser sets the
     // dark rail on the head's copy whenever the edge is not the way back, then re-sweeps. No tiles.
     function rowEdge(why, keep) {
@@ -419,13 +477,7 @@
         }
       }
     }
-    // No tiles: nothing to repaint.
-    function repaintRedun() {}
-    // No tiles: the dark rail records itself on mosFb. Nothing else to note.
-    function swapPicNote() {}
-    function stgFoNote() {}
-    // No row mix: there is no arrival sample.
-    function rowMixHeadArrives() { return -1; }
+    // (repaintRedun, swapPicNote, stgFoNote, rowMixHeadArrives, headLinkUp, headSendsStale: below, after the sweep they re-run.)
     // Mix-minus questions. A throw inside carryIn drops the whole plan, so each answer stays inside its own try.
     // MY MIC AS A FOLD SOURCE. Cached by track identity: a fresh stream id would re-fold every sweep. Waiting
     // still asks iAmWaiting, and answers null until the voice exists.
@@ -1365,6 +1417,7 @@
     }
     // claimMos, then every carry entry, then the reaper, then the duty lever. The browser does this inside reconcileMosaic.
     function sweepJobs() {
+      try { const c = C.meshCoord(); headShipTo = c && c.i !== 0 ? C.rowHeadPid(c) : null; } catch (e) { headShipTo = null; }   // the head this sweep ships my 'sub' and 'sdrow' jobs to (the browser's reconcileMosaic notes it the same way)
       try { C.claimMos(); } catch (e) {}
       const wanted = new Set();
       let plan = [];
@@ -1399,6 +1452,89 @@
     function schedReconcile() {
       if (reconT) return;
       reconT = setTimeout(() => { reconT = 0; sweepJobs(); }, GifOS.timings.TUNNEL_MINT_RETRY_MS);
+    }
+    // A NEW HEAD IN MY ROW (the browser plane's rule): my jobs to my row's head ('sub', 'sdrow') follow rowHeadPid, which stays
+    // on the heir until my seat hears the head cell's new occupant first-hand. Re-ship the moment that target moves (the
+    // core asks each mesh tick: headSendsStale) or the link to the head comes up (headLinkUp), not at the next 2 s sweep.
+    let headShipTo = null;
+    function headSendsStale() { const c = C.meshCoord(); return !!c && c.i !== 0 && C.rowHeadPid(c) !== headShipTo; }
+    function headLinkUp(pid) {
+      const c = C.meshCoord(); if (!c || c.i === 0 || !pid) return;
+      if (pid === C.occPid({ pc: c.pc, r: c.r, i: 0 }) || pid === C.rowHeadPid(c)) schedReconcile();
+    }
+    // A claim swapped outside the sweep (an announce, a track, a departure): what this seat SENDS or HEARS follows the claim
+    // (carryIn re-reads mosIn), so re-ship now, under the browser's position guards: a Stadium view is the head's own
+    // composite (a head, i = 0, keeps its own), a Section-1 seat owns its Stage strip. No tile here, so no paint.
+    function repaintRedun(rk) {
+      const c = C.meshCoord();
+      if (rk === 'sdm') { if (c && c.i === 0) return; schedReconcile(); }
+      else if (rk === 'sgs') { if (c && c.pc === 0) return; schedReconcile(); }
+      else if (String(rk).indexOf('stg:') === 0 || rk === 'sdn' || rk === 'sdx') schedReconcile();
+    }
+    // FAILOVER FORENSICS, read by test hooks: the same bounded log the browser keeps on its window (200), on this global.
+    function stgFoNote(rk, e, via, why) {
+      if (rk.indexOf('stg:') !== 0 && rk !== 'sdm') return;
+      const l = (root.__stgFoLog = root.__stgFoLog || []);
+      l.push({ t: Date.now(), k: rk.slice(4, 12), e, via: via ? String(via).slice(0, 8) : undefined });
+      if (l.length > 200) l.shift();
+      if (C.DEBUG_ON && rk.indexOf('stg:') === 0) swapPicNote(rk, e, why || '');
+    }
+    // What a claim's slot holds as this seat counts it (no element): the sender's id and the arrival counts per kind.
+    function stgPicOf(ent) {
+      if (!ent) return null;
+      const o = { via: String(ent.via || '').slice(0, 8) };
+      try {
+        const st = ent.stream;
+        if (st) {
+          const v = st.getVideoTracks(), a = st.getAudioTracks();
+          o.vt = v.map((x) => [x.readyState, x.muted ? 1 : 0]); o.at = a.map((x) => [x.readyState, x.muted ? 1 : 0]);
+          o.tf = picRead(ent).frames; o.an = kindCount(st, 'audio'); o.noEl = 1;
+        } else o.noEl = 1;
+      } catch (err) { o.err = String(err).slice(0, 40); }
+      return o;
+    }
+    // The swap-picture ring (DEBUG only), the browser's records on the core's ring; the picture facts are arrival counts.
+    function swapPicNote(rk, e, why, follow) {
+      try {
+        if (!C.DEBUG_ON) return;
+        const now = Date.now();
+        if (e === 'want' || e === 'hold') { const hk = e + rk; if (now - (C.swapPicHoldAt.get(hk) || 0) < GifOS.timings.SWAP_PIC_NOTE_HOLD_MS) return; if (C.swapPicHoldAt.size > 64) C.swapPicHoldAt.delete(C.swapPicHoldAt.keys().next().value); C.swapPicHoldAt.set(hk, now); }
+        const fb = mosFb.get(rk) || {};
+        const r = { t: now, k: rk.slice(4, 12), e: e === 'want' ? 'wake' : e, why: String(why || '').slice(0, 90), p: stgPicOf(C.mosIn.get(rk)), s: stgPicOf(C.mosStandby.get(rk)),
+          lb: fb.lastBytes, sb: fb.stdB, fd: fb.stdFdec, d0: fb.d0, dark: fb.dark ? 1 : 0, sus: fb.suspect ? 1 : 0, pd: fb.picDead ? 1 : 0 };
+        { const own = String(rk).slice(4).split('^')[0], st = own === C.myId ? C.myStatus : C.statusOf.get(own); if (st && st.camOff && !C.sharingScreen(own)) r.np = 1; }
+        C.swapPicRing.push(r); if (C.swapPicRing.length > 40) C.swapPicRing.shift();
+        if (e === 'swap' && !follow) for (const ms of [1500, 3000]) { const tm = setTimeout(() => swapPicNote(rk, 'after' + ms, 'swap +' + ms + 'ms', true), ms); if (tm && typeof tm.unref === 'function') tm.unref(); }
+      } catch (err) {}
+    }
+    // THE ROW HEAD'S OWN SOUND (L49): does the row head's copy of the row mix (sdrow:<q>) deliver sound now? As the browser plane
+    // answers with the same value domain: 1 = its audio arrived within the stall window, 0 = its picture arrived and its audio
+    // did not for longer than that, -1 = unknown (no such copy, no audio track, or not yet sampled twice). Arrival is the port's
+    // per-track RTP count; the sample is taken when asked and on the owed clock for each row asked (headArrSample), so the window is real.
+    const headArr = new Map();   // row -> { sid, a, v, aAt, vAt, t0 }
+    function headArrives(q, now) {
+      let head = null;
+      try { head = C.occPid({ pc: 0, r: q, i: 0 }); } catch (e) { head = null; }
+      const pri = C.mosIn.get('sdrow:' + q), std = C.mosStandby.get('sdrow:' + q);
+      const src = pri && pri.via === head ? pri : (std && std.via === head ? std : null);
+      if (!src || !src.stream) { headArr.delete(q); return -1; }
+      const a = kindCount(src.stream, 'audio'), v = kindCount(src.stream, 'video');
+      if (!(a >= 0)) return -1;
+      const sid = src.stream.id;
+      let s = headArr.get(q);
+      if (!s || s.sid !== sid || s.via !== head) { s = { sid, via: head, a: -1, v: -1, aAt: 0, vAt: 0, t0: now }; headArr.set(q, s); }
+      if (s.a >= 0 && a > s.a) s.aAt = now;
+      if (v >= 0 && s.v >= 0 && v > s.v) s.vAt = now;
+      s.a = a; s.v = v;
+      const stall = rowStall();
+      if (s.aAt && now - s.aAt <= stall) return 1;
+      if (s.a >= 0 && s.vAt && now - s.vAt <= stall && now - Math.max(s.aAt, s.t0) > stall) return 0;
+      return -1;
+    }
+    function rowMixHeadArrives(q) { return headArrives(q, Date.now()); }
+    function headArrSample() {   // the owed clock: every row's head copy I hold, so the window the core reads is a measured one
+      const now = Date.now();
+      for (const m of [C.mosIn, C.mosStandby]) for (const k of m.keys()) if (String(k).indexOf('sdrow:') === 0) headArrives(+String(k).slice(6), now);
     }
     let claimT = 0;
     function schedClaim() {
@@ -1559,6 +1695,87 @@
       return out;
     }
     def('earState', earState);
+    // THE EAR PROBES (NODEEAR): the listen-everywhere checks measure every seat's ear. A Node seat's ear is the agent's audio.in,
+    // which sums the tracks the core's agentAudioTracks names (dbgMeterSources lists the same voices) with no limiter. Two taps on
+    // the meeting context read it as a person's would be read, never made up: null when it cannot be known.
+    //   raw  = the decoded level of ONE track as it arrives here (before any mix), over the window;
+    //   fold = the level of the sum of every voice audio.in takes, over the window.
+    const earTaps = new Map();   // track -> { src, proc, sink, ring: [[ms, peak]] }
+    const earSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t && typeof t.unref === 'function') t.unref(); });
+    function peakProc(ac, tp) {
+      const proc = ac.createScriptProcessor(1024, 1, 1), sink = ac.createGain(); sink.gain.value = 0;   // the sink keeps the processor pulled
+      proc.onaudioprocess = (e) => {
+        const f = e.inputBuffer.getChannelData(0); let pk = 0;
+        for (let i = 0; i < f.length; i++) { const a = f[i] < 0 ? -f[i] : f[i]; if (a > pk) pk = a; }
+        tp.ring.push([Date.now(), pk]); if (tp.ring.length > 400) tp.ring.shift();
+      };
+      proc.connect(sink); sink.connect(ac.destination);
+      tp.proc = proc; tp.sink = sink;
+      return proc;
+    }
+    const ringMax = (tp, since) => { let m = 0; for (const [t, p] of tp.ring) if (t >= since && p > m) m = p; return m; };
+    function earTap(track) {
+      let tp = earTaps.get(track);
+      if (tp) return tp;
+      const ac = foldAc(); if (!ac) return null;
+      tp = { src: null, ring: [] };
+      try { tp.src = ac.createMediaStreamSource(new MediaStream([track])); tp.src.connect(peakProc(ac, tp)); } catch (e) { return null; }
+      earTaps.set(track, tp);
+      for (const [t, x] of Array.from(earTaps)) if (t !== track && t.readyState === 'ended') { earTaps.delete(t); try { x.src.disconnect(); x.proc.disconnect(); } catch (e) {} }
+      return tp;
+    }
+    async function stageEarRawPeak(track, ms, f) {
+      void f;
+      if (!track || track.readyState === 'ended') return null;
+      const tp = earTap(track); if (!tp) return null;
+      rtpCount(track);   // arrival counting starts now when it had not
+      const t0 = Date.now();
+      await earSleep(ms);
+      if (!(rtpCount(track) > 0)) return null;   // no packet has come on this track since it was first watched: the level is unknown, not 0
+      return ringMax(tp, t0);
+    }
+    let foldTap = null;   // the sum of the voices audio.in takes
+    function earSources() {
+      const out = [];
+      try { for (const s of dbgMeterSources()) if (s && s.track && s.path !== 'send' && s.path !== 'carry' && out.indexOf(s.track) < 0) out.push(s.track); } catch (e) {}
+      return out;
+    }
+    function foldFollow(ac) {
+      if (!foldTap) { foldTap = { srcs: new Map(), ring: [], mix: ac.createGain() }; peakProc(ac, foldTap); foldTap.mix.connect(foldTap.proc); }
+      const want = earSources();
+      for (const [t, sn] of Array.from(foldTap.srcs)) if (want.indexOf(t) < 0) { foldTap.srcs.delete(t); try { sn.disconnect(); } catch (e) {} }
+      for (const t of want) if (!foldTap.srcs.has(t)) { try { const sn = ac.createMediaStreamSource(new MediaStream([t])); sn.connect(foldTap.mix); foldTap.srcs.set(t, sn); } catch (e) {} }
+    }
+    async function stageEarFoldPeak(ms) {
+      const ac = foldAc(); if (!ac) return null;
+      if (foldTap && foldTap.mix.context !== ac) foldTap = null;
+      foldFollow(ac);
+      const t0 = Date.now();
+      for (let left = ms; left > 0; left -= 100) { await earSleep(Math.min(100, left)); try { foldFollow(ac); } catch (e) {} }
+      return ringMax(foldTap, t0);
+    }
+    // THE STAGE FEED SHOWS (NODEPIC): a Stage feed claim (stg:*, sgs) is held here and its pictures or sound arrived within
+    // STG_PIC_LIVE_MS. Sampled on the owed clock, so the answer is a window and not a single instant.
+    const feedSeen = new Map();   // claim key -> { sid, a, v, at }
+    function feedSample() {
+      const now = Date.now(), seen = new Set();
+      for (const [k, f] of C.mosIn) {
+        if (!(String(k).indexOf('stg:') === 0 || k === 'sgs') || !f || !f.stream) continue;
+        seen.add(k);
+        const a = kindCount(f.stream, 'audio'), vt = newestVideo(f.stream), v = vt ? frameCount(vt) : 0;   // the track's arrival, not the count since a bind
+        let s = feedSeen.get(k);
+        if (!s || s.sid !== f.stream.id) { s = { sid: f.stream.id, a, v, at: 0 }; feedSeen.set(k, s); continue; }
+        if (a > s.a || v > s.v) s.at = now;
+        s.a = a; s.v = v;
+      }
+      for (const k of Array.from(feedSeen.keys())) if (!seen.has(k)) feedSeen.delete(k);
+    }
+    function stageFeedShows() {
+      feedSample();
+      const now = Date.now();
+      for (const s of feedSeen.values()) if (s.at && now - s.at <= M.STG_PIC_LIVE_MS) return true;
+      return false;
+    }
     def('stageAudible', (id) => earState(id).audible);
     def('stageEarLiveTrack', stageEarLiveTrack);
     // THE BOOT'S DEVICE ASK: the host hands a Node seat its tracks and gives it no navigator.mediaDevices, so the boot takes
@@ -1674,7 +1891,55 @@
       } catch (e) {}
     }
     def('retireMixTracks', retireMixTracks);
-    def('adapt', () => {});             // no encoder of my own to tune: forwarded and Opus tracks keep their own rate
+    // THE SEND LADDER (NODEADAPT), as the browser plane's adapt() computes it: the manual pick or the room's rung (link count),
+    // shifted by the power level, capped by my blur, then the tune override. The host encodes my camera (an encoded source or a
+    // canvas it paints), so the plane hands the step to the camera's port through one optional method on the track,
+    // track.gifosTune({ maxBitrate, maxFramerate, scaleDown }); a camera with none keeps its own rate, as before. The rate is the
+    // largest the senders carrying my picture may use (one encode feeds them all: a Stage sender's budget, an aux, or the rung's kbps).
+    // Skip-if-unchanged, so a settled room asks the port nothing.
+    const camTune = { t: null, k: '' };
+    function adapt() {
+      const n = Math.max(2, 1 + C.peers.size);
+      const manual = C.vqRung();
+      let q = manual || C.rung(n);
+      const tune = M.tuneCfg();
+      if (!manual && C.powDials.rungShift) q = C.LADDER[Math.min(C.LADDER.indexOf(q) + C.powDials.rungShift, C.LADDER.length - 1)];
+      const blurLvl = (() => { try { return C.myStatus.camOff ? 0 : (C.blurLevelFor('me') | 0); } catch (e) { return 0; } })();
+      if (blurLvl > 0) { const cap = blurLvl >= 2 ? 8 : 12; if (q.fps > cap) q = Object.assign({}, q, { fps: cap }); }
+      if (tune && !manual) {
+        if (tune.shift) q = C.LADDER[Math.min(C.LADDER.indexOf(q) + (+tune.shift || 0), C.LADDER.length - 1)];
+        if (tune.fps && q.fps > +tune.fps) q = Object.assign({}, q, { fps: +tune.fps });
+        if (tune.kbps && q.kbps > +tune.kbps) q = Object.assign({}, q, { kbps: +tune.kbps });
+      }
+      const cam = sentVideoTrack();
+      if (live(cam) && typeof cam.gifosTune === 'function') {
+        const stageBudget = Math.round(C.stageCeilingKbps() * C.powDials.stageKbps) * 1000;
+        const screenOnStage = C.stageIds().some(C.sharingScreen);
+        const mine = !!(C.myStatus.scr && C.screenStream);
+        const screenBudget = Math.round(C.screenCeilingKbps() * C.powDials.stageKbps) * 1000;
+        let want = 0, fps = q.fps, scale = null;
+        for (const p of C.peers.values()) {
+          const senders = p && p.pc && typeof p.pc.getSenders === 'function' ? p.pc.getSenders() : [];
+          for (const sd of senders) {
+            if (!sd.track || sd.track !== cam) continue;
+            let w = C.stageSenders.has(sd) ? (screenOnStage ? Math.max(stageBudget, screenBudget) : stageBudget) : C.auxSenders.has(sd) ? (tune && tune.aux ? +tune.aux * 1000 : 900000) : (mine ? screenBudget : q.kbps * 1000);
+            const tst = C.turnLinks ? C.turnLinks.videoStep(p.id) : null;
+            if (tst) { w = Math.min(w, tst.maxBitrate); if (tst.fps != null) fps = Math.min(fps, tst.fps); if (tst.scale != null) scale = Math.max(scale || 1, tst.scale); }
+            if (w > want) want = w;
+          }
+        }
+        if (!want) want = q.kbps * 1000;   // nothing carries it yet: the rung's own budget
+        const k = want + '@' + fps + '/' + (scale || 1);
+        if (camTune.t !== cam || camTune.k !== k) {
+          camTune.t = cam; camTune.k = k;
+          try { cam.gifosTune({ maxBitrate: want, maxFramerate: fps, scaleDown: scale || 1 }); } catch (e) {}
+        }
+      }
+      try { C.updateStatus(); } catch (e) {}
+      try { C.planMeasured('rung', q); } catch (e) {}
+      return q;
+    }
+    def('adapt', adapt);
     def('tileHolds', () => false);      // no tiles: no screen holds a stream
     def('stubDuties', stubDuties);
     def('bindClaim', bindClaim);
@@ -1705,6 +1970,11 @@
     def('stgCarry', stgCarry);
     def('stgPicBeat', stgPicBeat);
     def('repaintRedun', repaintRedun);
+    def('headLinkUp', headLinkUp);
+    def('headSendsStale', headSendsStale);
+    def('stageFeedShows', stageFeedShows);
+    def('stageEarRawPeak', stageEarRawPeak);
+    def('stageEarFoldPeak', stageEarFoldPeak);
     def('swapPicNote', swapPicNote);
     def('stgFoNote', stgFoNote);
     def('rowMixHeadArrives', rowMixHeadArrives);
@@ -1728,7 +1998,7 @@
     // The host's setInterval returns a number, so unref runs only when the timer object itself is what came back.
     const sweepT = setInterval(() => { try { M.schedReconcile(); } catch (e) {} }, GifOS.meshLaws.FHOP_SWEEP * GifOS.timings.tickMs);
     if (sweepT && typeof sweepT.unref === 'function') sweepT.unref();
-    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
+    return { folds: foldParts, video: videoPort, names: ['rbStart', 'recScopeSources', 'startRec', 'recSources', 'speechRunning', 'wspModel', 'ctScreenTrack', 'blurViewFrac', 'carryEarAc', 'dbgMeterSources', 'earState', 'stageAudible', 'stageEarLiveTrack', 'gumRefused', 'gumWithMicFallback', 'camVideoConstraints', 'tuneCfg', 'camTrackForTest', 'heardStage', 'poke', 'wkFwdNeeded', 'paintStageStrip', 'mainAudioTrack', 'sentVideoTrack', 'stageVideoTrack', 'refreshOutbound', 'attachLocalTracks', 'dropEndedRemoteTracks', 'peerAudioTracks', 'retireMixTracks', 'adapt', 'tileHolds', 'stubDuties', 'bindClaim', 'unbindClaim', 'adoptClaim', 'picRead', 'rowEdge', 'keyUp', 'producerKey', 'kfEv', 'attachTrack', 'detachTrack', 'parkSender', 'kickJob', 'noteReship', 'dropContainer', 'orphaned', 'attachFailed', 'containerFor', 'jobPinned', 'swapTrack', 'dutyMuteTick', 'schedClaim', 'schedReconcile', 'stgLost', 'mySelfStream', 'jobVideoAt', 'stgCarry', 'repaintRedun', 'headLinkUp', 'headSendsStale', 'stageFeedShows', 'stageEarRawPeak', 'stageEarFoldPeak', 'swapPicNote', 'stgFoNote', 'rowMixHeadArrives', 'partStream', 'slotDark', 'carriedHot', 'hopMs', 'packFor', 'blockOf', 'faceLive', 'blockPicture', 'blockLive', 'overlayTiny', 'mixReady', 'mosHeld', 'downStreams', 'xvSync', 'xvState', 'xvElHeld'] };
   }
 
   GifOS.planeNode = { install };
