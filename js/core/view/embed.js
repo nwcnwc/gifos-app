@@ -584,10 +584,10 @@
       return by ? { on: true, name: nm, by: by, mine: false } : null;
     });
     var shareSig = '';
-    function shareItems() { try { return roomHosted() ? (C.ctRefresh() || []) : []; } catch (e) { return []; } }
+    function shareItems() { try { return roomHosted() ? (C.model.content.ctRefresh() || []) : []; } catch (e) { return []; } }
     function shareLabel(it) { try { return GifOS.pure.ctLabel(it); } catch (e) { return it.kind; } }
     function paintShares() {
-      var items = shareItems(), CT = C.CT;
+      var items = shareItems(), CT = C.model.content.CT();
       var sel = CT && CT.st ? CT.st.sel : null;
       if (items.length && !items.some(function (it) { return it.key === sel; })) { try { GifOS.meetContent.select(CT.st, items[0].key); } catch (e) {} sel = CT.st.sel; }
       var on = items.length > 0;
@@ -609,7 +609,7 @@
       var cur = items.filter(function (it) { return it.key === sel; })[0] || null;
       paintPane(cur);
     }
-    function pick(key) { try { C.ctSelect(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
+    function pick(key) { try { C.act.contentSelect()(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
     function paintPane(it) {
       var vid = $('emb-share-video'), box = $('emb-share-box');
       if (!it) { try { C.act.unsink(vid); } catch (e) {} vid.hidden = true; box.hidden = true; return; }
@@ -625,7 +625,7 @@
       }
       vid.hidden = true; box.hidden = false;
       if (it.kind === 'agenda') {
-        var ag = C.CT && C.CT.ag, list = (ag && ag.items) || [];
+        var ag = C.model.content.CT() && C.model.content.CT().ag, list = (ag && ag.items) || [];
         var html = '<h4>' + K.esc(tr('agenda', 'Agenda')) + '</h4><ol>' + list.map(function (x) {
           var t = K.esc(String((x && (x.title || x.text || x.t)) || ''));
           var m = x && (x.min || x.mins || x.m); return '<li>' + t + (m ? ' <span>' + K.esc(tr('minutes', '{n} min', { n: m | 0 })) + '</span>' : '') + '</li>';

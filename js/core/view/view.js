@@ -3276,7 +3276,7 @@
         const appOn = !!appSeat && document.body.classList.contains('has-app');
         // Screens, the app and the agenda are one content area with tabs
         // (contentTile, below): none of them takes a stage seat.
-        const ctOn = (0, /*()*/__C.contentHas)();
+        const ctOn = __C.model.content.contentHas();
         // A share, or an app in that seat, fills the left side. Show me on
         // stage keeps your tile with the people until that share ends.
         // A people strip does not: those faces are the stage.
@@ -3420,7 +3420,7 @@
         // place too, and the app's own bar carries the view button. A broadcast keeps the row.
         let shortApp = false;
         try {
-          const CT = __C.CT, sel = CT && CT.st && !CT.st.all ? CT.items.find((i) => i.key === CT.st.sel) : null;
+          const CT = __C.model.content.CT(), sel = CT && CT.st && !CT.st.all ? CT.items.find((i) => i.key === CT.st.sel) : null;
           shortApp = phone && vhNow < GifOS.meetContent.SHORT_PHONE_H && appOn && !!sel && sel.kind === 'app' &&
             !(ctv && ctv.present) && !(svOn() && svSt().sel === GifOS.meetViewMode.stage.FACES) && !document.body.classList.contains('broadcast');
         } catch (e) {}
@@ -3672,10 +3672,10 @@
       faces: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="14" width="5.5" height="5.5" rx="1.2"/><rect x="9.25" y="14" width="5.5" height="5.5" rx="1.2"/><rect x="16" y="14" width="5.5" height="5.5" rx="1.2"/><path d="M4 10l8-5 8 5"/></svg>',
       exit: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     };
-    // The content area's DOM half and this screen's own state of it (the core keeps the data half, read as __C.CT).
+    // The content area's DOM half and this screen's own state of it (the core keeps the data half, read as __C.model.content.CT()).
     let ctv = null;
     function ctInit() {
-      if (ctv) return __C.CT;
+      if (ctv) return __C.model.content.CT();
       const feed = document.getElementById('feed');
       if (!feed || !window.GifOS || !GifOS.meetContent || !GifOS.meetAgenda) return null;
       const el = document.createElement('div');
@@ -3697,36 +3697,36 @@
       __C.act.ctStart();
       try { ctv.facesHidden = localStorage.getItem('meet.content.v1.faces') === 'off'; } catch (e) {}
       // Scroll moves the area with the page; the app pane is fixed and follows it.
-      feed.addEventListener('scroll', () => { if (__C.CT && __C.CT.items.length && window.__meetGallery === 'scroll') { try { contentPlace(ctv.phone); ctPinApp(); } catch (e) {} } }, { passive: true });
+      feed.addEventListener('scroll', () => { if (__C.model.content.CT() && __C.model.content.CT().items.length && window.__meetGallery === 'scroll') { try { contentPlace(ctv.phone); ctPinApp(); } catch (e) {} } }, { passive: true });
       document.addEventListener('keydown', (e) => {
-        if (!__C.CT) return;
+        if (!__C.model.content.CT()) return;
         if (e.key === 'Escape' && ctv.present) { e.preventDefault(); ctPresent(false, 'esc'); }
       });
       document.addEventListener('fullscreenchange', () => {
-        if (__C.CT && ctv.present && ctv.presentFs && !document.fullscreenElement) ctPresent(false, 'fs-exit');
+        if (__C.model.content.CT() && ctv.present && ctv.presentFs && !document.fullscreenElement) ctPresent(false, 'fs-exit');
       });
       // Double-click (or double-tap) the content: presentation view, and back.
       body.addEventListener('dblclick', (e) => {
         if (e.target && e.target.closest && e.target.closest('input,button,textarea,select,.ag-list')) return;
         ctPresent(!(ctv.present || (document.getElementById('presentbtn') && window.__meetView === 'drag')), 'dblclick');
       });
-      return __C.CT;
+      return __C.model.content.CT();
     }
     yield 618;
     function ctPaintAgendaBtn() {
       const ab = document.getElementById('agendabtn');
       if (!ab) return;
-      const show = (0, /*()*/__C.ctAgHidden)() && !!(__C.CT.ag && __C.CT.ag.items.length);
+      const show = __C.model.content.ctAgHidden() && !!(__C.model.content.CT().ag && __C.model.content.CT().ag.items.length);
       const word = show ? __G.pure.ctText('agShow', 'Show agenda') : __G.pure.ctText('agendaBtn', 'Agenda');
       if (ab.textContent !== word) ab.textContent = word;
     }
     yield 624;
     function ctFocusOnContent() {
-      return !!(__C.CT && window.__meetView === 'focus' && fsview.classList.contains('on') && fsInlineNow && String(fsmain.dataset.key || '').indexOf('content:') === 0);
+      return !!(__C.model.content.CT() && window.__meetView === 'focus' && fsview.classList.contains('on') && fsInlineNow && String(fsmain.dataset.key || '').indexOf('content:') === 0);
     }
     yield 626;
     function contentTile(phone) {
-      if (!__C.CT || !__C.CT.items.length) { if (__C.CT) { ctv.el.hidden = true; document.body.classList.remove('ct-on', 'ct-app-off', 'ct-present'); } return null; }
+      if (!__C.model.content.CT() || !__C.model.content.CT().items.length) { if (__C.model.content.CT()) { ctv.el.hidden = true; document.body.classList.remove('ct-on', 'ct-app-off', 'ct-present'); } return null; }
       ctv.phone = !!phone;
       // Presentation view, Focus and the Stage view place the area themselves:
       // it takes no share slot in the gallery under them.
@@ -3735,7 +3735,7 @@
       const t = { id: 'stage:content', el: ctv.el, tier: 'row', stage: true, share: true, kind: 'app', fill: true, content: true, pz: 'stage:content' };
       if (scroll) {
         t.stackH = (w, maxH) => {
-          const asp = __C.CT.items.map((it) => (0, /*()*/__C.ctAspect)(it, w, ctv.panes.get(it.key)) || GifOS.meetContent.stackAspect(it, w, window.innerHeight));
+          const asp = __C.model.content.CT().items.map((it) => (0, /*()*/__C.ctAspect)(it, w, ctv.panes.get(it.key)) || GifOS.meetContent.stackAspect(it, w, window.innerHeight));
           return GifOS.meetContent.stack({ x: 0, y: 0, w: w, h: maxH }, asp, 8).h;
         };
       }
@@ -3745,14 +3745,14 @@
       const v = window.__meetView || 'fit';
       // A phone editing the agenda gives it the screen (the faces come back with Done): with the keyboard up, the
       // faces left the form no room and covered Add item.
-      const it0IsAgenda = () => { try { const sel = __C.CT.items.find((i) => i.key === __C.CT.st.sel); return !!sel && sel.kind === 'agenda'; } catch (e) { return false; } };
+      const it0IsAgenda = () => { try { const sel = __C.model.content.CT().items.find((i) => i.key === __C.model.content.CT().st.sel); return !!sel && sel.kind === 'agenda'; } catch (e) { return false; } };
       // Drag is the meeting's own layout (the content takes the screen, the
       // people inset); a phone's Fit is the content full with a face strip.
       // R2: an agenda needs only its list (and the tab row); a screen or an
       // app is sized by its aspect in the zones. The rest goes to the faces.
       let needH = 0, app = false;
       try {
-        const it = __C.CT && __C.CT.st && !__C.CT.st.all ? __C.CT.items.find((i) => i.key === __C.CT.st.sel) : null;
+        const it = __C.model.content.CT() && __C.model.content.CT().st && !__C.model.content.CT().st.all ? __C.model.content.CT().items.find((i) => i.key === __C.model.content.CT().st.sel) : null;
         // The list's own height (ctAspect) at the width it will have: a phone-wide pane wraps more rows.
         const pw = phone ? Math.max(1, window.innerWidth) : 1000;
         if (it && it.kind === 'agenda') needH = Math.round(pw / (0, /*()*/__C.ctAspect)(it, pw, ctv.panes.get(it.key)));
@@ -3760,7 +3760,7 @@
       } catch (e) {}
       // Beside the faces (a wide screen) a list reads well at a column's width; the faces take the rest.
       const needW = needH ? 640 : 0;
-      return { phone: !!phone && v !== 'scroll' && v !== 'drag', hideFaces: !!(__C.CT && (ctv.facesHidden || (__C.CT.agEdit && it0IsAgenda())) && phone), needH: needH > 40 ? needH : 0, needW: needW, app: app };
+      return { phone: !!phone && v !== 'scroll' && v !== 'drag', hideFaces: !!(__C.model.content.CT() && (ctv.facesHidden || (__C.model.content.CT().agEdit && it0IsAgenda())) && phone), needH: needH > 40 ? needH : 0, needW: needW, app: app };
     }
 
     // ---- panes ----
@@ -3815,13 +3815,13 @@
     // ---- the tab bar ----
     function ctPaintBar(plan) {
       const MC = GifOS.meetContent;
-      const st = __C.CT.st;
+      const st = __C.model.content.CT().st;
       const have = new Map();
       for (const b of Array.from(ctv.tabs.children)) have.set(b.dataset.key, b);
       let pos = 0;
       const sv = svOn() ? svSt().plan : null;
       const FACES = GifOS.meetViewMode.stage.FACES;
-      const list = sv ? __C.CT.items.concat(sv.list.some((t) => t.key === FACES) ? [{ key: FACES, kind: 'faces' }] : []) : __C.CT.items;
+      const list = sv ? __C.model.content.CT().items.concat(sv.list.some((t) => t.key === FACES) ? [{ key: FACES, kind: 'faces' }] : []) : __C.model.content.CT().items;
       for (const it of list) {
         let b = have.get(it.key);
         if (!b) {
@@ -3853,16 +3853,16 @@
         b.setAttribute('aria-label', dot ? __G.pure.ctText('ctChanged', '{tab}, changed', { tab: label }) : label);
         b.dataset.sel = sel ? '1' : '0';
         const tm = b.querySelector('.ct-tabtime');
-        const t = it.kind === 'agenda' ? (0, /*()*/__C.ctAgendaShortTime)() : '';
+        const t = it.kind === 'agenda' ? __C.model.content.ctAgendaShortTime() : '';
         if (tm.textContent !== t) tm.textContent = t;
-        tm.classList.toggle('over', it.kind === 'agenda' && (0, /*()*/__C.ctAgendaOver)());
+        tm.classList.toggle('over', it.kind === 'agenda' && __C.model.content.ctAgendaOver());
       }
       for (const b of have.values()) b.remove();
       // Tools: bring everyone, see everything, faces (phone), presentation view.
-      const selIt = (sv && sv.show === FACES) ? null : (__C.CT.items.find((i) => i.key === st.sel) || null);
-      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: __C.model.door.hasAdminRoom(), isAdmin: !!__C.model.door.amAdmin(), agendaEditor: (0, /*()*/__C.ctCanEditAgenda)() }));
-      ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => (0, /*()*/__C.ctBring)(st.sel));
-      ctTool('all', __C.CT.items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; __C.act.trace('content', 'all', { on: st.all }); GifOS.meetContent.sync(st, __C.CT.items); try { layout(); } catch (e) {} });
+      const selIt = (sv && sv.show === FACES) ? null : (__C.model.content.CT().items.find((i) => i.key === st.sel) || null);
+      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: __C.model.door.hasAdminRoom(), isAdmin: !!__C.model.door.amAdmin(), agendaEditor: __C.model.content.ctCanEditAgenda() }));
+      ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => __C.act.contentBring(st.sel));
+      ctTool('all', __C.model.content.CT().items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; __C.act.trace('content', 'all', { on: st.all }); GifOS.meetContent.sync(st, __C.model.content.CT().items); try { layout(); } catch (e) {} });
       ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? __G.pure.ctText('ctShowFaces', 'Show faces') : __G.pure.ctText('ctHideFaces', 'Hide faces'), '', () => {
         ctv.facesHidden = !ctv.facesHidden;
         try { localStorage.setItem('meet.content.v1.faces', ctv.facesHidden ? 'off' : 'on'); } catch (e) {}
@@ -3901,11 +3901,11 @@
       }
     }
     function contentPlace(phone) {
-      if (!__C.CT) return;
+      if (!__C.model.content.CT()) return;
       const MC = GifOS.meetContent;
       const el = ctv.el;
       const body = document.body;
-      if (!__C.CT.items.length) {
+      if (!__C.model.content.CT().items.length) {
         el.hidden = true;
         body.classList.remove('ct-on', 'ct-app-off', 'ct-present', 'ct-tabs');
         for (const p of ctv.panes.values()) { const v = p.querySelector('video'); if (v) __C.act.unsink(v); p.remove(); }
@@ -3914,9 +3914,9 @@
       }
       body.classList.add('ct-on');
       // Panes for the items now; drop the ones whose item ended.
-      const keys = new Set(__C.CT.items.map((i) => i.key));
+      const keys = new Set(__C.model.content.CT().items.map((i) => i.key));
       for (const [k, p] of ctv.panes) if (!keys.has(k)) { const v = p.querySelector('video'); if (v) __C.act.unsink(v); p.remove(); ctv.panes.delete(k); }
-      for (const it of __C.CT.items) ctPane(it);
+      for (const it of __C.model.content.CT().items) ctPane(it);
       // The box: the tile the layout placed, the whole screen in
       // presentation view, or the big view of Focus.
       const feed = document.getElementById('feed');
@@ -3965,9 +3965,9 @@
       const view = sv ? 'stage' : ctv.present ? 'present' : (focusC ? 'focus' : (window.__meetGallery === 'scroll' ? 'scroll' : (window.__meetView || 'fit')));
       let plan;
       if (sv) plan = { tabs: sv.tabs, show: sv.show && sv.show !== GifOS.meetViewMode.stage.FACES ? [sv.show] : [], stack: false };
-      else if (ctv.present) plan = { tabs: false, show: [__C.CT.st.sel || __C.CT.items[0].key], stack: false };
+      else if (ctv.present) plan = { tabs: false, show: [__C.model.content.CT().st.sel || __C.model.content.CT().items[0].key], stack: false };
       else if (focusC) plan = { tabs: false, show: [String(fsmain.dataset.key).slice(8)], stack: false };
-      else plan = MC.plan({ view: view, keys: __C.CT.items.map((i) => i.key), sel: __C.CT.st.sel, all: __C.CT.st.all });
+      else plan = MC.plan({ view: view, keys: __C.model.content.CT().items.map((i) => i.key), sel: __C.model.content.CT().st.sel, all: __C.model.content.CT().st.all });
       ctv.plan = plan;
       body.classList.toggle('ct-tabs', !!plan.tabs);
       ctv.bar.hidden = !plan.tabs;
@@ -3985,7 +3985,7 @@
       ctv.bar.style.top = barTop + 'px';
       const barH = plan.tabs ? barTop + (sv ? sv.bar.h : (phone ? 44 : 48)) : 0;
       const inner = { x: 0, y: barH, w: box.w, h: Math.max(1, box.h - barH) };
-      const shown = plan.show.map((k) => __C.CT.items.find((i) => i.key === k)).filter(Boolean);
+      const shown = plan.show.map((k) => __C.model.content.CT().items.find((i) => i.key === k)).filter(Boolean);
       const asp = shown.map((it) => (0, /*()*/__C.ctAspect)(it, inner.w, ctv.panes.get(it.key)));
       let rects;
       if (plan.stack) rects = MC.stack(inner, asp.map((a, i) => a || MC.stackAspect(shown[i], inner.w, window.innerHeight)), 8).rects;
@@ -3995,7 +3995,7 @@
       const toScreen = (r) => fixed ? { x: box.x + r.x, y: box.y + r.y, w: r.w, h: r.h }
         : { x: fr.left + box.x + r.x - (feed ? feed.scrollLeft : 0), y: fr.top + box.y + r.y - (feed ? feed.scrollTop : 0), w: r.w, h: r.h };
       let appShown = false;
-      for (const it of __C.CT.items) {
+      for (const it of __C.model.content.CT().items) {
         const p = ctv.panes.get(it.key);
         const i = shown.indexOf(it);
         if (i < 0) { p.hidden = true; continue; }
@@ -4009,7 +4009,7 @@
           if (!pv) {
             pv = document.createElement('button'); pv.type = 'button'; pv.className = 'ct-pview'; pv.innerHTML = CT_ICONS.present;
             const key = it.key;
-            pv.addEventListener('click', () => { GifOS.meetContent.select(__C.CT.st, key); ctPresent(true, 'pane'); });
+            pv.addEventListener('click', () => { GifOS.meetContent.select(__C.model.content.CT().st, key); ctPresent(true, 'pane'); });
             p.appendChild(pv);
           }
           pv.setAttribute('aria-label', __G.pure.ctText('ctPresent', 'Presentation view')); pv.title = __G.pure.ctText('ctPresent', 'Presentation view');
@@ -4028,7 +4028,7 @@
         }
       }
       // Screens that are not shown let go of their picture (one sink less).
-      for (const it of __C.CT.items) {
+      for (const it of __C.model.content.CT().items) {
         if (it.kind !== 'screen' || shown.indexOf(it) >= 0) continue;
         const p = ctv.panes.get(it.key); const v = p && p.querySelector('video');
         if (v && v._vt) { v.srcObject = null; v._vt = null; }
@@ -4038,19 +4038,19 @@
       if (plan.tabs) ctPaintBar(plan);
       ctv.exit.hidden = !ctv.present;
       if (ctv.present) { ctv.exit.setAttribute('aria-label', __G.pure.ctText('ctExitPresent', 'Exit presentation view')); ctv.exit.title = __G.pure.ctText('ctExitPresent', 'Exit presentation view'); }
-      const sig = view + '|' + plan.show.join(',') + '|' + Math.round(box.w) + 'x' + Math.round(box.h) + '|' + (__C.CT.st.all ? 'all' : 'one');
+      const sig = view + '|' + plan.show.join(',') + '|' + Math.round(box.w) + 'x' + Math.round(box.h) + '|' + (__C.model.content.CT().st.all ? 'all' : 'one');
       if (sig !== ctv.lastSig) { ctv.lastSig = sig; __C.act.trace('content', 'place', { view: view, show: plan.show.slice(), tabs: !!plan.tabs, box: [Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h)] }); }
-      (0, /*()*/__C.ctAgendaTickArm)();
+      __C.act.agendaTick();
     }
     yield 637;
     // Focus moved on or off a content tab: the area goes back to the gallery,
     // or onto the big view.
     function ctFocusSync() {
-      if (!__C.CT) return;
+      if (!__C.model.content.CT()) return;
       const on = ctFocusOnContent();
       if (on) {
         const k = String(fsmain.dataset.key).slice(8);
-        if (__C.CT.st.sel !== k) GifOS.meetContent.select(__C.CT.st, k);
+        if (__C.model.content.CT().st.sel !== k) GifOS.meetContent.select(__C.model.content.CT().st, k);
         if (!ctv.focusC) { ctv.focusC = true; __C.act.trace('content', 'focus-content', { key: k }); try { layout(); } catch (e) {} }
         else contentPlace(ctv.phone);
       } else if (ctv.focusC) {
@@ -4068,17 +4068,17 @@
       // browser allows). The tab bar's button and a double-click take it.
       const pb = document.getElementById('presentbtn');
       if (pb) {
-        if (on) { __C.act.trace('content', 'present', { on: true, why: why || '', key: __C.CT && __C.CT.st.sel }); pb.click(); }
+        if (on) { __C.act.trace('content', 'present', { on: true, why: why || '', key: __C.model.content.CT() && __C.model.content.CT().st.sel }); pb.click(); }
         else if (window.__meetView === 'drag' && typeof window.__meetSetView === 'function') {
           try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
           window.__meetSetView('fit', 'present-exit');
         }
         return;
       }
-      if (!__C.CT || !__C.CT.items.length) on = false;
-      if (!__C.CT || !!ctv.present === !!on) return;
+      if (!__C.model.content.CT() || !__C.model.content.CT().items.length) on = false;
+      if (!__C.model.content.CT() || !!ctv.present === !!on) return;
       ctv.present = !!on;
-      __C.act.trace('content', 'present', { on: ctv.present, why: why || '', key: __C.CT.st.sel });
+      __C.act.trace('content', 'present', { on: ctv.present, why: why || '', key: __C.model.content.CT().st.sel });
       if (on) {
         // The document holds the screen (never the area itself: the app's pane
         // and the sheets live outside it). A phone turns sideways where the
@@ -4116,7 +4116,7 @@
     function ctFaces(hidden) { if (ctv) { ctv.facesHidden = !!hidden; try { layout(); } catch (e) {} } }
     function ctPaintAgendaClock(p) {
       const MA = GifOS.meetAgenda;
-      const c = (0, /*()*/__C.ctAgendaClock)();
+      const c = __C.model.content.ctAgendaClock();
       const now = p.querySelector('.ag-now');
       if (!now) return;
       now.hidden = !c;
@@ -4165,7 +4165,7 @@
       const bc = body.classList.contains('broadcast');
       if (!bc && !body.classList.contains('comfy')) return [];
       const content = [];
-      if (!bc && __C.CT) for (const it of __C.CT.items) content.push({ key: it.key, kind: it.kind, label: '' });
+      if (!bc && __C.model.content.CT()) for (const it of __C.model.content.CT().items) content.push({ key: it.key, kind: it.kind, label: '' });
       return GifOS.meetViewMode.stage.tabs({ content: content, faces: { n: svFacesN(), label: svFacesWord() } });
     }
     function svPlan() {
@@ -4175,7 +4175,7 @@
       const th = document.getElementById('tophead');
       if (th && th.getClientRects().length) top = Math.max(0, Math.ceil(th.getBoundingClientRect().bottom));
       const phone = window.innerWidth < 600 || window.innerHeight < 500;
-      const cur = __C.CT && __C.CT.st ? __C.CT.st.sel : null;
+      const cur = __C.model.content.CT() && __C.model.content.CT().st ? __C.model.content.CT().st.sel : null;
       const p = GifOS.meetViewMode.stage.plan(list, S.sel, cur, window.innerWidth, window.innerHeight, top, phone ? 44 : 48);
       p.list = list;
       S.plan = p;
@@ -4184,11 +4184,11 @@
     // A tab of the Stage view's strip (a content tab outside it picks the content area's tab as before).
     function svTab(key, why) {
       const FACES = GifOS.meetViewMode.stage.FACES;
-      if (!svOn()) { if (key !== FACES) (0, /*()*/__C.ctSelect)(key, why); return; }
+      if (!svOn()) { if (key !== FACES) __C.act.contentSelect(key, why); return; }
       const S = svSt();
       S.sel = key === FACES ? FACES : null;
       __C.act.trace('content', 'stage-tab', { key: key, why: why || '' });
-      if (key !== FACES) (0, /*()*/__C.ctSelect)(key, why);
+      if (key !== FACES) __C.act.contentSelect(key, why);
       try { layout(); } catch (e) {}
     }
     // The one video the view shows (the full screen a phone that only lets a video go full screen can take).
@@ -4201,7 +4201,7 @@
         const fs = S.faces.filter((f) => f.el && f.el.isConnected);
         return fs.length === 1 ? fs[0].el.querySelector('video') : null;
       }
-      const pane = __C.CT && ctv.panes.get(p.show);
+      const pane = __C.model.content.CT() && ctv.panes.get(p.show);
       return pane ? pane.querySelector('video') : null;
     }
     // Clear to this viewer: no blur class and no filter on the picture or the boxes around it.
@@ -4350,12 +4350,12 @@
     // edit switch change (a clock tick only touches the clock).
     function ctPaintAgenda(p) {
       const MA = GifOS.meetAgenda;
-      const a = __C.CT.ag || MA.empty(__C.model.me.myId());
-      const may = (0, /*()*/__C.ctCanEditAgenda)();
-      const isOwner = !!(__C.CT.ag && __C.CT.ag.owner === __C.model.me.myId() && __C.CT.ag.items.length);
-      const mayHand = MA.canHand(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId()));
-      if (!may && __C.CT.agEdit) __C.act.agendaEdit(false);
-      const sig = [MA.body(a), may ? 1 : 0, __C.CT.agEdit ? 1 : 0, mayHand ? 1 : 0, __G.pure.uiLang(), mayHand ? __C.model.members.ids().join(',') : ''].join('|');
+      const a = __C.model.content.CT().ag || MA.empty(__C.model.me.myId());
+      const may = __C.model.content.ctCanEditAgenda();
+      const isOwner = !!(__C.model.content.CT().ag && __C.model.content.CT().ag.owner === __C.model.me.myId() && __C.model.content.CT().ag.items.length);
+      const mayHand = MA.canHand(__C.model.content.CT().ag, __C.model.me.myId(), __C.model.content.ctAgCtx(__C.model.me.myId()));
+      if (!may && __C.model.content.CT().agEdit) __C.act.agendaEdit(false);
+      const sig = [MA.body(a), may ? 1 : 0, __C.model.content.CT().agEdit ? 1 : 0, mayHand ? 1 : 0, __G.pure.uiLang(), mayHand ? __C.model.members.ids().join(',') : ''].join('|');
       if (p._sig === sig) { ctPaintAgendaClock(p); return; }
       p._sig = sig;
       const keepPv = p.querySelector(':scope > .ct-pview');
@@ -4374,18 +4374,18 @@
       // Open-floor rooms: anyone but its owner may stop it for everyone, as with a shared app (the owner's own Stop is in Edit).
       // Stop for everyone is a room-wide act, so it sits under the list, away from Hide (this screen only).
       let stopAll = null;
-      if (a.items.length && !__C.CT.agEdit && !isOwner && MA.canStop(__C.CT.ag, __C.model.me.myId(), (0, /*()*/__C.ctAgCtx)(__C.model.me.myId())) && !__C.model.door.hasAdminRoom()) stopAll = ctAgBtn('ag-btn ag-stopall', __G.pure.ctText('agStopAll', 'Stop for everyone'), () => { (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) __C.act.say(__G.pure.ctText('agYouStopped', 'You stopped the agenda for everyone.')); }); }, __G.pure.ctText('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
-      if (a.items.length && !__C.CT.agEdit) tools.appendChild(ctAgBtn('ag-btn ag-hide', __G.pure.ctText('agHide', 'Hide agenda'), () => (0, /*()*/__C.ctAgendaHide)(true), __G.pure.ctText('agHideTip', 'Hide the agenda on your screen only. Nothing is deleted, and everyone else still sees it.')));
-      if (may && a.items.length && !__C.CT.agEdit) {
-        if (a.cur > 0) tools.appendChild(ctAgBtn('ag-btn ag-back', __G.pure.ctText('agBack', 'Back'), () => (0, /*()*/__C.ctAgendaPublish)(MA.prev(__C.CT.ag, __C.model.me.myId()), 'back')));
+      if (a.items.length && !__C.model.content.CT().agEdit && !isOwner && MA.canStop(__C.model.content.CT().ag, __C.model.me.myId(), __C.model.content.ctAgCtx(__C.model.me.myId())) && !__C.model.door.hasAdminRoom()) stopAll = ctAgBtn('ag-btn ag-stopall', __G.pure.ctText('agStopAll', 'Stop for everyone'), () => { __C.act.agendaPublish(MA.clear(__C.model.content.CT().ag, __C.model.me.myId()), 'stop-all').then((ok) => { if (ok) __C.act.say(__G.pure.ctText('agYouStopped', 'You stopped the agenda for everyone.')); }); }, __G.pure.ctText('agStopAllTip', 'Take the agenda off everyone\u2019s screen. Everyone sees that you did. Anyone can then share a new one.'));
+      if (a.items.length && !__C.model.content.CT().agEdit) tools.appendChild(ctAgBtn('ag-btn ag-hide', __G.pure.ctText('agHide', 'Hide agenda'), () => __C.act.agendaHide(true), __G.pure.ctText('agHideTip', 'Hide the agenda on your screen only. Nothing is deleted, and everyone else still sees it.')));
+      if (may && a.items.length && !__C.model.content.CT().agEdit) {
+        if (a.cur > 0) tools.appendChild(ctAgBtn('ag-btn ag-back', __G.pure.ctText('agBack', 'Back'), () => __C.act.agendaPublish(MA.prev(__C.model.content.CT().ag, __C.model.me.myId()), 'back')));
         const last = a.cur >= a.items.length - 1;
-        if (!last || a.cur < 0) tools.appendChild(ctAgBtn('ag-btn ag-next', a.cur < 0 ? __G.pure.ctText('agStart', 'Start') : __G.pure.ctText('agNext', 'Next'), () => (0, /*()*/__C.ctAgendaPublish)(MA.next(__C.CT.ag, __C.model.me.myId()), 'next')));
+        if (!last || a.cur < 0) tools.appendChild(ctAgBtn('ag-btn ag-next', a.cur < 0 ? __G.pure.ctText('agStart', 'Start') : __G.pure.ctText('agNext', 'Next'), () => __C.act.agendaPublish(MA.next(__C.model.content.CT().ag, __C.model.me.myId()), 'next')));
       }
-      if (may) tools.appendChild(ctAgBtn('ag-btn ag-edit', __C.CT.agEdit ? __G.pure.ctText('agDone', 'Done') : __G.pure.ctText('agEdit', 'Edit'), () => {
-        const on = !__C.CT.agEdit;
-        __C.act.agendaEdit(on, !on && !(__C.CT.ag && __C.CT.ag.items.length) ? false : null);
-        __C.act.trace('content', 'agenda-edit', { on: __C.CT.agEdit });
-        try { (0, /*()*/__C.ctRefresh)(); layout(); } catch (e) {}
+      if (may) tools.appendChild(ctAgBtn('ag-btn ag-edit', __C.model.content.CT().agEdit ? __G.pure.ctText('agDone', 'Done') : __G.pure.ctText('agEdit', 'Edit'), () => {
+        const on = !__C.model.content.CT().agEdit;
+        __C.act.agendaEdit(on, !on && !(__C.model.content.CT().ag && __C.model.content.CT().ag.items.length) ? false : null);
+        __C.act.trace('content', 'agenda-edit', { on: __C.model.content.CT().agEdit });
+        try { __C.model.content.ctRefresh(); layout(); } catch (e) {}
       }));
       head.appendChild(tools);
       p.appendChild(head);
@@ -4398,17 +4398,17 @@
         const li = document.createElement('li'); li.className = 'ag-item'; li.dataset.id = it.id;
         if (i === a.cur) { li.classList.add('cur'); li.setAttribute('aria-current', 'step'); }
         else if (a.cur >= 0 && i < a.cur) li.classList.add('done');
-        if (__C.CT.agEdit) {
+        if (__C.model.content.CT().agEdit) {
           const words = ctAgWords(__G.pure.ctText('agItemTitle', 'Item {n} title', { n: i + 1 }), it.t);
           const t = words.t;
           const mn = document.createElement('input'); mn.type = 'number'; mn.className = 'ag-in-min'; mn.min = '0'; mn.max = String(MA.MAX_MIN); mn.value = it.min ? String(it.min) : '';
           mn.placeholder = __G.pure.ctText('agMinPh', 'min'); mn.setAttribute('aria-label', __G.pure.ctText('agItemMinutes', 'Item {n} minutes', { n: i + 1 }));
-          const commit = () => { if (t.value.trim() !== it.t || (+mn.value || 0) !== it.min) (0, /*()*/__C.ctAgendaPublish)(MA.edit(__C.CT.ag, __C.model.me.myId(), it.id, t.value, +mn.value || 0), 'edit'); };
+          const commit = () => { if (t.value.trim() !== it.t || (+mn.value || 0) !== it.min) __C.act.agendaPublish(MA.edit(__C.model.content.CT().ag, __C.model.me.myId(), it.id, t.value, +mn.value || 0), 'edit'); };
           t.addEventListener('change', commit); mn.addEventListener('change', commit);
           li.appendChild(t); li.appendChild(words.count); li.appendChild(mn); li.appendChild(words.warn);
-          const up = ctAgBtn('ag-mini', '↑', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, -1), 'move'), __G.pure.ctText('agMoveUp', 'Move up'));
-          const dn = ctAgBtn('ag-mini', '↓', () => (0, /*()*/__C.ctAgendaPublish)(MA.move(__C.CT.ag, __C.model.me.myId(), it.id, 1), 'move'), __G.pure.ctText('agMoveDown', 'Move down'));
-          const rm = ctAgBtn('ag-mini', '✕', () => (0, /*()*/__C.ctAgendaPublish)(MA.remove(__C.CT.ag, __C.model.me.myId(), it.id), 'remove'), __G.pure.ctText('agRemove', 'Remove'));
+          const up = ctAgBtn('ag-mini', '↑', () => __C.act.agendaPublish(MA.move(__C.model.content.CT().ag, __C.model.me.myId(), it.id, -1), 'move'), __G.pure.ctText('agMoveUp', 'Move up'));
+          const dn = ctAgBtn('ag-mini', '↓', () => __C.act.agendaPublish(MA.move(__C.model.content.CT().ag, __C.model.me.myId(), it.id, 1), 'move'), __G.pure.ctText('agMoveDown', 'Move down'));
+          const rm = ctAgBtn('ag-mini', '✕', () => __C.act.agendaPublish(MA.remove(__C.model.content.CT().ag, __C.model.me.myId(), it.id), 'remove'), __G.pure.ctText('agRemove', 'Remove'));
           for (const b of [up, dn, rm]) b.setAttribute('aria-label', b.title);
           li.appendChild(up); li.appendChild(dn); li.appendChild(rm);
         } else {
@@ -4418,7 +4418,7 @@
           if (may) {
             li.tabIndex = 0;
             li.title = __G.pure.ctText('agGoTip', 'Make this the current item');
-            const go = () => { if (i !== __C.CT.ag.cur) (0, /*()*/__C.ctAgendaPublish)(MA.go(__C.CT.ag, __C.model.me.myId(), i), 'go'); };
+            const go = () => { if (i !== __C.model.content.CT().ag.cur) __C.act.agendaPublish(MA.go(__C.model.content.CT().ag, __C.model.me.myId(), i), 'go'); };
             li.addEventListener('click', go);
             li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
           }
@@ -4427,10 +4427,10 @@
       });
       p.appendChild(list);
       if (stopAll) p.appendChild(stopAll);
-      if (!a.items.length && !__C.CT.agEdit) {
+      if (!a.items.length && !__C.model.content.CT().agEdit) {
         const e = document.createElement('p'); e.className = 'ag-empty'; e.textContent = __G.pure.ctText('agNoItems', 'No items yet.'); p.appendChild(e);
       }
-      if (__C.CT.agEdit) {
+      if (__C.model.content.CT().agEdit) {
         const add = document.createElement('form'); add.className = 'ag-add';
         const words = ctAgWords(__G.pure.ctText('agNewTitle', 'New item title'), '');
         const t = words.t;
@@ -4442,7 +4442,7 @@
         add.addEventListener('submit', (e) => {
           e.preventDefault();
           if (!t.value.trim()) return;
-          (0, /*()*/__C.ctAgendaPublish)(MA.add(__C.CT.ag, __C.model.me.myId(), t.value, +mn.value || 0), 'add').then((ok) => {
+          __C.act.agendaPublish(MA.add(__C.model.content.CT().ag, __C.model.me.myId(), t.value, +mn.value || 0), 'add').then((ok) => {
             if (!ok) return;
             const f = ctv.panes.get('agenda'); const nt = f && f.querySelector('.ag-add .ag-in-t'); if (nt) try { nt.focus(); } catch (err) {}
           });
@@ -4455,32 +4455,32 @@
           const row = document.createElement('div'); row.className = 'ag-chips';
           const ids = Array.from(new Set(__C.model.members.ids())).filter((x) => x && x !== __C.model.me.myId()).slice(0, 24);
           for (const pid of ids) {
-            const on = __C.CT.ag.ed.indexOf(pid) >= 0;
-            const c = ctAgBtn('ag-chip', __C.model.roster.displayName(pid), () => (0, /*()*/__C.ctAgendaPublish)(MA.hand(__C.CT.ag, __C.model.me.myId(), pid, !on), on ? 'unhand' : 'hand'));
+            const on = __C.model.content.CT().ag.ed.indexOf(pid) >= 0;
+            const c = ctAgBtn('ag-chip', __C.model.roster.displayName(pid), () => __C.act.agendaPublish(MA.hand(__C.model.content.CT().ag, __C.model.me.myId(), pid, !on), on ? 'unhand' : 'hand'));
             c.setAttribute('aria-pressed', on ? 'true' : 'false');
             row.appendChild(c);
           }
           who.appendChild(row);
           p.appendChild(who);
         }
-        if (__C.CT.ag && __C.CT.ag.items.length && (isOwner || (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()))) {
-          p.appendChild(ctAgBtn('ag-btn ag-stop', __G.pure.ctText('agStop', 'Stop sharing the agenda'), () => { __C.act.agendaEdit(false); (0, /*()*/__C.ctAgendaPublish)(MA.clear(__C.CT.ag, __C.model.me.myId()), 'clear'); }));
+        if (__C.model.content.CT().ag && __C.model.content.CT().ag.items.length && (isOwner || (__C.model.door.hasAdminRoom() && __C.model.door.amAdmin()))) {
+          p.appendChild(ctAgBtn('ag-btn ag-stop', __G.pure.ctText('agStop', 'Stop sharing the agenda'), () => { __C.act.agendaEdit(false); __C.act.agendaPublish(MA.clear(__C.model.content.CT().ag, __C.model.me.myId()), 'clear'); }));
         }
       }
       if (!may) {
-        const n = document.createElement('p'); n.className = 'ag-note'; n.textContent = (0, /*()*/__C.ctAgendaWhoText)(); p.appendChild(n);
+        const n = document.createElement('p'); n.className = 'ag-note'; n.textContent = __C.model.content.ctAgendaWhoText(); p.appendChild(n);
       }
       ctPaintAgendaClock(p);
     }
     // The More sheet's Agenda button: open the agenda (start one if you may).
     function ctAgendaOpen() {
       if (!ctInit()) return;
-      if ((0, /*()*/__C.ctAgHidden)()) (0, /*()*/__C.ctAgendaHide)(false);   // the button is Show agenda while it is hidden
-      if (__C.CT.ag && __C.CT.ag.items.length) { (0, /*()*/__C.ctRefresh)(); (0, /*()*/__C.ctSelect)('agenda', 'button'); return; }
-      if (!(0, /*()*/__C.ctCanEditAgenda)()) { __C.act.say(__C.model.door.hasAdminRoom() ? __G.pure.ctText('agHostOnlyTip', 'Only the host can share an agenda in this room.') : (0, /*()*/__C.ctAgendaWhoText)()); return; }
+      if (__C.model.content.ctAgHidden()) __C.act.agendaHide(false);   // the button is Show agenda while it is hidden
+      if (__C.model.content.CT().ag && __C.model.content.CT().ag.items.length) { __C.model.content.ctRefresh(); __C.act.contentSelect('agenda', 'button'); return; }
+      if (!__C.model.content.ctCanEditAgenda()) { __C.act.say(__C.model.door.hasAdminRoom() ? __G.pure.ctText('agHostOnlyTip', 'Only the host can share an agenda in this room.') : __C.model.content.ctAgendaWhoText()); return; }
       __C.act.agendaEdit(true, true);
-      (0, /*()*/__C.ctRefresh)();
-      (0, /*()*/__C.ctSelect)('agenda', 'start');
+      __C.model.content.ctRefresh();
+      __C.act.contentSelect('agenda', 'start');
       try { layout(); } catch (e) {}
       requestAnimationFrame(() => { const p = ctv.panes.get('agenda'); const t = p && p.querySelector('.ag-add .ag-in-t'); if (t) try { t.focus(); } catch (e) {} });
     }
@@ -4488,11 +4488,11 @@
       const ab = document.getElementById('agendabtn');
       if (ab) ab.addEventListener('click', () => ctAgendaOpen());
       // The content tabs are the meeting's content region: Focus lists them.
-      try { if (window.GifOS && GifOS.meetViewMode && GifOS.meetViewMode.content) GifOS.meetViewMode.content.add(() => (fsInlineNow ? (0, /*()*/__C.ctFocusSources)() : [])); } catch (e) {}
+      try { if (window.GifOS && GifOS.meetViewMode && GifOS.meetViewMode.content) GifOS.meetViewMode.content.add(() => (fsInlineNow ? __C.model.content.ctFocusSources() : [])); } catch (e) {}
     }
     // For the room tests and the debug dump: what the area shows.
     window.__meetContent = () => {
-      if (!__C.CT) return { on: false };
+      if (!__C.model.content.CT()) return { on: false };
       const MC = GifOS.meetContent;
       const r = ctv.el.getBoundingClientRect();
       const panes = {};
@@ -4504,11 +4504,11 @@
       const ap = document.getElementById('apppane');
       const apr = ap ? ap.getBoundingClientRect() : null;
       return {
-        on: __C.CT.items.length > 0, keys: __C.CT.items.map((i) => i.key), sel: __C.CT.st.sel, all: __C.CT.st.all, badges: MC.badges(__C.CT.st),
+        on: __C.model.content.CT().items.length > 0, keys: __C.model.content.CT().items.map((i) => i.key), sel: __C.model.content.CT().st.sel, all: __C.model.content.CT().st.all, badges: MC.badges(__C.model.content.CT().st),
         tabs: !!(ctv.plan && ctv.plan.tabs), show: ctv.plan ? ctv.plan.show.slice() : [], view: window.__meetView || 'fit', present: !!ctv.present,
         facesHidden: !!ctv.facesHidden, box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], hidden: ctv.el.hidden,
         panes: panes, app: apr ? { box: [Math.round(apr.left), Math.round(apr.top), Math.round(apr.width), Math.round(apr.height)], off: document.body.classList.contains('ct-app-off'), vis: getComputedStyle(ap).visibility } : null,
-        agenda: __C.CT.ag ? { v: __C.CT.ag.v, cur: __C.CT.ag.cur, n: __C.CT.ag.items.length, owner: __C.CT.ag.owner, ed: __C.CT.ag.ed.slice(), items: __C.CT.ag.items.map((i) => i.t), clock: (0, /*()*/__C.ctAgendaShortTime)(), canEdit: (0, /*()*/__C.ctCanEditAgenda)() } : (__C.CT.agLocal ? { local: true, canEdit: (0, /*()*/__C.ctCanEditAgenda)() } : null),
+        agenda: __C.model.content.CT().ag ? { v: __C.model.content.CT().ag.v, cur: __C.model.content.CT().ag.cur, n: __C.model.content.CT().ag.items.length, owner: __C.model.content.CT().ag.owner, ed: __C.model.content.CT().ag.ed.slice(), items: __C.model.content.CT().ag.items.map((i) => i.t), clock: __C.model.content.ctAgendaShortTime(), canEdit: __C.model.content.ctCanEditAgenda() } : (__C.model.content.CT().agLocal ? { local: true, canEdit: __C.model.content.ctCanEditAgenda() } : null),
       };
     };
     yield 682;
@@ -5641,8 +5641,8 @@
       return __G.pure.uiText('turnShareFirewall', '{name}’s network firewall lets a screen share through only on a paid subscription. Subscribe to see {name}’s screen.').split('{name}').join(name || '…');
     }
     function ctTurnPaint(facts) {
-      if (typeof __C.CT === 'undefined' || !__C.CT || !__C.CT.items) return;
-      for (const it of __C.CT.items) {
+      if (typeof __C.model.content.CT() === 'undefined' || !__C.model.content.CT() || !__C.model.content.CT().items) return;
+      for (const it of __C.model.content.CT().items) {
         if (it.kind !== 'screen') continue;
         const pane = ctv && ctv.panes.get(it.key); if (!pane) continue;
         const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid, facts);
@@ -13431,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"ROOM":0,"bcRole":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"forcedCamOff":0,"shareBlocked":0,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"shadeKey":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"appKey":0,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
