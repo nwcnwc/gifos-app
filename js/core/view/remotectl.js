@@ -32,7 +32,7 @@
     H.fn('makeTile', function (id, name, isMe) {
       var tile = document.createElement('div'), video = document.createElement('video');
       video.autoplay = true; video.playsInline = true; video.muted = true;
-      return { tile: tile, video: video, label: document.createElement('span'), avatar: document.createElement('div'), chips: document.createElement('div'), cap: document.createElement('div'), modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') };
+      C.act.sink(tile, { role: 'tile', id: id, parts: { tile: tile, video: video, label: document.createElement('span'), avatar: document.createElement('div'), chips: document.createElement('div'), cap: document.createElement('div'), modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') } });   // the meeting keeps it on the person's record
     });
     H.fn('replaceAddress', function () {});   // the session's address is this page's own
     var routes = {

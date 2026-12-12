@@ -8,7 +8,7 @@
  *   viewKit.host(L, opts)   the contract: every name the core and the media plane ask of the view exists. The ones a
  *                           surface has no use for are the linker's counted stand-ins (as the Node host's headless view);
  *                           a view VARIABLE the media plane reads is real (opts.elements, else a detached element);
- *                           a view function whose result the core takes apart returns a record (makeTile).
+ *                           a tile the core says is born (makeTile) is declared back: act.sink(tile, { role: 'tile', id, parts }).
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
@@ -37,9 +37,6 @@
   var GifOS = root.GifOS = root.GifOS || {};
   var own = Object.prototype.hasOwnProperty;
 
-  // a participant's tile and its parts (js/core/node.js VIEW_RECORDS)
-  var RECORDS = { makeTile: ['tile', 'video', 'label', 'avatar', 'chips', 'cap', 'modbar', 'voteBtn'] };
-
   function host(L, opts) {
     opts = opts || {};
     var P = GifOS.coreParts || {};
@@ -61,10 +58,6 @@
       if (needs[n] || own.call(els, n)) return;
       var d = Object.getOwnPropertyDescriptor(names, n);
       if (d && d.get) { try { d.get(); } catch (e) { vr(n, document.createElement(/Btn$/.test(n) ? 'button' : 'div')); } }
-    });
-    Object.keys(RECORDS).forEach(function (n) {
-      if (opts.records && opts.records[n]) { fn(n, opts.records[n]); return; }
-      fn(n, function () { var r = {}; RECORDS[n].forEach(function (k) { r[k] = GifOS.core.placeholder('view.' + n + '().' + k); }); return r; });
     });
     return {
       C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
@@ -1244,5 +1237,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

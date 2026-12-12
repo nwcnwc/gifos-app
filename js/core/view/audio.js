@@ -8,7 +8,7 @@
  * Row or Stadium pictures, no broadcast. This page is the app surface (GifOS.viewSurface 'app'): the core keeps a camera
  * here on the Stage only. The meeting itself is the same signed core and
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
- *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
+ *   - a person is heard through a real element: makeTile builds a hidden tile with a real <video> and declares it to the core, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
  *   - so is the camera button (camBtn: the kit's camera choice, act.cam; the core steps the person onto the Stage at the pick);
@@ -67,7 +67,7 @@
       var rec = { tile: tile, video: video, label: label, avatar: mk('avatar'), chips: mk('chips'), cap: mk('cap'), modbar: mk('modbar'), voteBtn: document.createElement('button') };
       if (!headless) ears.appendChild(tile);
       paintWho();
-      return rec;
+      C.act.sink(tile, { role: 'tile', id: id, parts: rec });   // the meeting keeps it on the person's record
     });
     fn('paintTileOnGrid', function (t) { if (t && !t.isConnected) ears.appendChild(t); });
     // The frozen-picture check judges only a tile someone can see. This view shows no picture (its tiles are hidden; a
@@ -291,8 +291,6 @@
     fn('showLoadRefusal', function (msg) { notice(T('stLoadIncompleteTitle', 'This page did not finish loading'), String(msg || ''), false); });
 
     // ---- the app runtime ------------------------------------------------------------------------------------------
-    fn('appRuntimeBoot', function (fileId, withStatus, launch) { return GifOS.runtime.boot(appMountEl, fileId, withStatus ? statusEl : null, launch); });
-    fn('appRuntimeClient', function (params) { return GifOS.runtime.bootClientBus(appMountEl, params, null, {}); });
     fn('paintSoloApp', function (on) {
       if (on) body.classList.add('solo-app');
       else { body.classList.remove('solo-app'); document.documentElement.classList.remove('solo-app'); }
@@ -716,18 +714,6 @@
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';
     });
-    var scriptOnce = {};
-    fn('loadScriptOnce', function (src) {
-      if (!scriptOnce[src]) scriptOnce[src] = new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = function () { res(); }; el.onerror = function () { delete scriptOnce[src]; rej(new Error('load ' + src)); }; document.head.appendChild(el); });
-      return scriptOnce[src];
-    });
-    var aop = null;   // the app-owner module, loaded once, from this page's js/ folder
-    fn('sgaAppOwner', function () {
-      if (GifOS.appOwner) return Promise.resolve(GifOS.appOwner);
-      if (!aop) aop = names.loadScriptOnce('js/app-owner.js').then(function () { if (GifOS.appOwner) return GifOS.appOwner; throw new Error('app-owner.js empty'); }, function (e) { aop = null; throw e; });
-      return aop;
-    });
-    fn('newCanvas', function () { return document.createElement('canvas'); });
     fn('chatPanelOpen', function () { return false; });
     // the view kit's popovers (the microphone and camera choosers) open above the control they belong to
     fn('placeDockPopover', function (el, anchor) {
@@ -893,6 +879,7 @@
       names: names,
       setup: function () {
         C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
+        C.act.sink(appMountEl, { role: 'app', id: 'mount', status: statusEl });   // the meeting's app runtime mounts an app here
         C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
         paintBar(); paintWho();
         K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
