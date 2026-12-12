@@ -25653,7 +25653,7 @@
     function appMount() { const s = sinks.get('app:mount'); return { el: s ? s.el : null, status: (s && s.facts.status) || null }; }
     // An app needs the page's last scripts (the installer, assets, payments, the camera studio): while they are still on
     // their way (GifOS.after) it opens when they have run. Both answer the runtime's controller.
-    function afterApp(go) { const w = __G.after && __G.after(null, 'app'); return w ? w.then(go) : go(); }
+    function afterApp(go) { const w = __G.after && __G.after(null, 'app'); return w ? w.then(go) : new Promise((res) => res(go())); }   // a refusal is a rejection, never a throw
     // Host an app in the pane (withStatus: the status line takes the runtime's words). Hosting needs a pane to mount in.
     function appRuntimeBoot(fileId, withStatus, launch) {
       return afterApp(() => { const m = appMount(); if (!m.el) throw new Error('no app pane on this host'); return __G.runtime.boot(m.el, fileId, withStatus ? m.status : null, launch); });
