@@ -2069,7 +2069,10 @@
     // once per repaint pass, and it alone records the holds, so they move exactly when they did
     // while one getter did both. A hold is only ever read here (and by stageWhyForTest).
     const stageIds = () => memoPass('stg', stageIdsNow);
-    const stageIdsNow = () => { const r = stageRead(); stageRecord(r); return r.ids; };
+    // A stage set that moved is a claim pass now (deep-rows mosaic): a stager's feed can be announced and live here before
+    // its stage word lands, and claimMos skips a slot whose owner is off the stage; waiting for the 2 s sweep left the slot
+    // announced, live and unasked (no claim, no demand) for up to a sweep at the step-up, and every seat below it with it.
+    const stageIdsNow = () => { const r = stageRead(); stageRecord(r); const sk = r.ids.slice().sort().join(','); if (sk !== stageIdsNow.sk) { stageIdsNow.sk = sk; try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} } return r.ids; };
     const stageSeats = () => stageRead().ids,
     // THE DOOR CARRIES THE ROOM'S SOUND TO ITS KNOCKER (L53). A seated seat ships every Stage feed it holds (the audio-only
     // down copy; full with a screen share) and the strip to the seats that knocked at its door from outside, over the door
