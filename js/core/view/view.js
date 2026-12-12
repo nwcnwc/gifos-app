@@ -824,6 +824,9 @@
     function paintShareUrl(link) { shareUrl.value = link; }
     // The address bar follows the meeting's canonical address (a host with no address bar has none to change).
     function replaceAddress(url) { history.replaceState(null, '', url); }
+    yield 108;
+    // The alone card (paintAloneCard), once closed, stays shut for this tab.
+    let aloneCardShut = (() => { try { return sessionStorage.getItem('gifos_alone_card') === 'shut'; } catch (e) { return false; } })();
     yield 111;
     // A notice on the status line (setStatus's words, its state and whether it stopped someone).
     function paintStatusNotice(m, state, alert) {
@@ -2072,7 +2075,8 @@
     fsname.innerHTML = '<img class="fspic" alt=""><span class="fsinitial"></span><span class="fsnm"></span><span class="fsnote">Camera off</span>';
     fsview.appendChild(fsmain); fsview.appendChild(fsname); fsview.appendChild(fsstrip); fsview.appendChild(fsclose);
     document.body.appendChild(fsview);
-    let fsSel = null, fsTick = null, fsAutoPid = null;
+    // fs*Now: the view's own copy of the screen facts it reports (act.surface fsOpen / fsInline)
+    let fsSel = null, fsTick = null, fsAutoPid = null, fsOpenNow = false, fsInlineNow = false;
     // Cross-row Follow: fsAutoKey is the followed key ('peer:<pid>', or 'sd:<pid>' for a face in my Stadium); fsZoomIds the
     // far talkers the big view zooms to while it shows the Stadium, fsZoomBox their box in Stadium picture pixels.
     let fsAutoKey = null, fsZoomIds = null, fsZoomBox = null;
@@ -2081,7 +2085,7 @@
     yield 506;
     // What the Focus view shows, for the debug dump and the room tests.
     window.__meetFocusState = () => ({
-      view: window.__meetView || 'fit', on: fsview.classList.contains('on'), inline: __C.fsInline,
+      view: window.__meetView || 'fit', on: fsview.classList.contains('on'), inline: fsInlineNow,
       follow: fsSel === 'auto', main: fsmain.dataset.key || '', auto: fsAutoPid || '',
       strip: fsstrip.dataset.set || '', zoom: fsZoomBox ? (fsZoomIds || []).slice() : [], zbox: fsZoomBox ? fsZoomBox.slice() : null,
       far: (0, /*()*/__C.fsFarTalkers)((0, /*()*/__C.fsFarCells)()),
@@ -2196,7 +2200,7 @@
         fsAutoPid = fsAutoKey ? fsAutoKey.slice(fsAutoKey.indexOf(':') + 1) : null;
         if (step.changed) (0, /*()*/__C.viewNote)('follow', { to: fsAutoPid, key: fsAutoKey, talking: talking });
         if (fsFollowT) { clearTimeout(fsFollowT); fsFollowT = 0; }
-        if (step.wakeAt) fsFollowT = setTimeout(() => { fsFollowT = 0; if (fsSel === 'auto' && __C.fsOpen) fsRefresh(); }, Math.max(0, step.wakeAt - Date.now()));
+        if (step.wakeAt) fsFollowT = setTimeout(() => { fsFollowT = 0; if (fsSel === 'auto' && fsOpenNow) fsRefresh(); }, Math.max(0, step.wakeAt - Date.now()));
       } else if (!(fsAutoPid && speakingKey('peer:' + fsAutoPid))) {
         for (const s of src) if (speakingKey(s.key)) { fsAutoPid = s.key.slice(5); break; }
         fsAutoKey = fsAutoPid ? 'peer:' + fsAutoPid : null;
@@ -2482,7 +2486,7 @@
     // view picker's switch shows the same choice.
     function fsFollowTalk() { if (fsSel === 'auto') fsRefresh(); }   // the core heard a new voice
     function fsFollowChanged() {
-      if (!__C.fsInline) return;
+      if (!fsInlineNow) return;
       const on = fsSel === 'auto';
       try { if (window.GifOS && GifOS.meetViewMode) GifOS.meetViewMode.saveFollow(localStorage, on); } catch (e) {}
       if (typeof window.__meetPaintView === 'function') window.__meetPaintView();
@@ -2490,17 +2494,17 @@
     function openFsView(key, inline) {
       fsSel = key || null;
       fsFollow = null;
-      __C.act.surface({ fsInline: !!inline });
-      document.body.classList.toggle('view-focus', __C.fsInline);
-      fsview.classList.add('on'); __C.act.surface({ fsOpen: true });
+      fsInlineNow = !!inline; __C.act.surface({ fsInline: fsInlineNow });
+      document.body.classList.toggle('view-focus', fsInlineNow);
+      fsview.classList.add('on'); fsOpenNow = true; __C.act.surface({ fsOpen: fsOpenNow });
       document.body.classList.add('fsopen');
       fsRefresh();
       if (!fsTick) fsTick = setInterval(fsRefresh, 2000);
       // The document already holds the screen on a phone. Asking again would
       // put this view in the top layer and bury every sheet. The Focus view
       // never asks: it is a view of the meeting, under its controls.
-      const own = !document.fullscreenElement && !__C.fsInline;
-      fsOverlay = !own && !__C.fsInline;
+      const own = !document.fullscreenElement && !fsInlineNow;
+      fsOverlay = !own && !fsInlineNow;
       if (own && fsview.requestFullscreen) {
         fsAskAt = Date.now();
         fsview.requestFullscreen().catch(() => {});
@@ -2513,13 +2517,13 @@
       if (fsFollowT) { clearTimeout(fsFollowT); fsFollowT = 0; }
       fsFollow = null;
       fsZoomIds = null; fsZoomPaint(null);
-      const wasInline = __C.fsInline;
-      __C.act.surface({ fsInline: false });
+      const wasInline = fsInlineNow;
+      fsInlineNow = false; __C.act.surface({ fsInline: fsInlineNow });
       document.body.classList.remove('view-focus');
       // Something other than the view picker closed the Focus view (the
       // in-page Full screen toggle): the meeting goes back to the last view.
       if (wasInline && !fromPicker && typeof window.__meetLeaveFocus === 'function') { try { window.__meetLeaveFocus(); } catch (e) {} }
-      fsview.classList.remove('on'); __C.act.surface({ fsOpen: false });
+      fsview.classList.remove('on'); fsOpenNow = false; __C.act.surface({ fsOpen: fsOpenNow });
       try { ctFocusSync(); } catch (e) {}
       document.body.classList.remove('fsopen');
       fsmain.srcObject = null;
@@ -2949,15 +2953,19 @@
         if (box.title !== tip) box.title = tip;
       }
     }
-    yield 565;
-    function layout() {
+    yield 564;
+
+    // ---- feed ordering: focus feed on top, then raised hands in raise order --
+    let focusId = null;
+    function layout(gone) {
+      if (gone !== undefined && gone === focusId) focusId = null;   // the core said this member left: the pin on them goes too
       __C.act.layoutDone();
       if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
       const stg = __C.model.stage.ids(); // the Stage floats first, in step-up order
       const apply = (id, t) => {
-        const focused = __C.focusId === id;
+        const focused = focusId === id;
         t.tile.classList.toggle('focus', focused);
         const si = stg.indexOf(id === 'me' ? __C.model.me.myId() : id);
         t.tile.classList.toggle('onstage', si >= 0);
@@ -3142,7 +3150,7 @@
         }
         for (const t of tiles) if (t.shareFace) t.stage = false;
         // Pin (the tile window) puts that person on my Stage only.
-        for (const t of tiles) if (__C.focusId && t.id === __C.focusId) t.stage = true;
+        for (const t of tiles) if (focusId && t.id === focusId) t.stage = true;
         // The Stage strip (a shared screen, or the stage composite) at its true aspect.
         const sgs = document.querySelector('#stagefeed [data-row="sgs"]');
         const sgsV = sgs && sgs.querySelector('video');
@@ -3191,7 +3199,7 @@
           for (let i = 0; i < tiles.length; i++) {
             const t = tiles[i];
             const sid = t.me ? __C.model.me.myId() : t.id;
-            const onStrip = !!(sid && packIds.indexOf(sid) >= 0 && !t.shareFace && !(__C.focusId && t.id === __C.focusId));
+            const onStrip = !!(sid && packIds.indexOf(sid) >= 0 && !t.shareFace && !(focusId && t.id === focusId));
             t.seatHeld = onStrip;
             try {
               if (t.el) {
@@ -3207,7 +3215,7 @@
           for (let i = 0; i < packSources.length; i++) {
             const src = packSources[i];
             // A focused row tile is already in the list. Do not draw them twice.
-            if (__C.focusId && src.id === __C.focusId) continue;
+            if (focusId && src.id === focusId) continue;
             keepViews.add(src.id);
             const el = ensureStageView(feed, src.id, src.track);
             views.push({ id: 'stg:' + src.id, el: el, tier: 'row', stage: true, kind: 'person', aspect: src.aspect, shade: (0, /*()*/__C.shadeKey)(src.id), pz: 'stage:' + src.id });
@@ -3229,7 +3237,7 @@
           for (let i = 0; i < tiles.length; i++) {
             const t = tiles[i];
             const sid = t.me ? __C.model.me.myId() : t.id;
-            const onStrip = !!(sid && stagersNow.indexOf(sid) >= 0 && !t.shareFace && !(__C.focusId && t.id === __C.focusId));
+            const onStrip = !!(sid && stagersNow.indexOf(sid) >= 0 && !t.shareFace && !(focusId && t.id === focusId));
             t.seatHeld = onStrip;
             try {
               if (t.el) {
@@ -3646,7 +3654,7 @@
     if (vpFollow) vpFollow.addEventListener('click', () => {
       const on = vpFollow.getAttribute('aria-checked') !== 'true';
       if (__G.meetViewMode) __G.meetViewMode.saveFollow(__C.model.apps.viewStore(), on);
-      if (fsview.classList.contains('on') && __C.fsInline) {
+      if (fsview.classList.contains('on') && fsInlineNow) {
         if (on) { fsSel = 'auto'; fsAutoPid = null; fsAutoKey = null; fsFollow = null; }
         else fsSel = fsmain.dataset.key || null; // pin whoever is on the big view now
         fsRefresh();
@@ -3714,7 +3722,7 @@
     }
     yield 624;
     function ctFocusOnContent() {
-      return !!(__C.CT && window.__meetView === 'focus' && fsview.classList.contains('on') && __C.fsInline && String(fsmain.dataset.key || '').indexOf('content:') === 0);
+      return !!(__C.CT && window.__meetView === 'focus' && fsview.classList.contains('on') && fsInlineNow && String(fsmain.dataset.key || '').indexOf('content:') === 0);
     }
     yield 626;
     function contentTile(phone) {
@@ -4480,7 +4488,7 @@
       const ab = document.getElementById('agendabtn');
       if (ab) ab.addEventListener('click', () => ctAgendaOpen());
       // The content tabs are the meeting's content region: Focus lists them.
-      try { if (window.GifOS && GifOS.meetViewMode && GifOS.meetViewMode.content) GifOS.meetViewMode.content.add(() => (__C.fsInline ? (0, /*()*/__C.ctFocusSources)() : [])); } catch (e) {}
+      try { if (window.GifOS && GifOS.meetViewMode && GifOS.meetViewMode.content) GifOS.meetViewMode.content.add(() => (fsInlineNow ? (0, /*()*/__C.ctFocusSources)() : [])); } catch (e) {}
     }
     // For the room tests and the debug dump: what the area shows.
     window.__meetContent = () => {
@@ -4781,8 +4789,8 @@
       } else if (id) {
         // Pin puts a person's own tile on my Stage. A Stadium face has no tile of its own here, so it offers none.
         const pinnable = el.id !== 'stadwhole' || !!((0, /*()*/__C.twPeer)(id) && (0, /*()*/__C.twPeer)(id).tile && (0, /*()*/__C.twPeer)(id).tile.style.display !== 'none');
-        if (pinnable) row.appendChild(twButton(__C.focusId === id ? 'Unpin' : 'Pin', __C.focusId === id, () => {
-          __C.act.surface({ focusId: __C.focusId === id ? null : id });
+        if (pinnable) row.appendChild(twButton(focusId === id ? 'Unpin' : 'Pin', focusId === id, () => {
+          focusId = focusId === id ? null : id;
           closeTileWin();
           try { layout(); } catch (e) {}
         }));
@@ -7266,7 +7274,7 @@
       if (!card) return;
       const inv = document.getElementById('appinvite');
       const seat = (0, /*()*/__C.meshSeat)();
-      const on = !__C.aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && !!(seat && seat.state === 3)
+      const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && !!(seat && seat.state === 3)
         && !__C.model.room.BROADCAST() && !__C.ROOM.solo && __C.ROOM.kind !== 'app' && !document.body.classList.contains('app-room')
         && !!inv && inv.style.display !== 'none' && !(0, /*()*/__C.leftDialogUp)();
       if (card.hidden === on) card.hidden = !on;
@@ -7276,7 +7284,7 @@
       const x = document.getElementById('alonecard-x');
       if (go) go.onclick = () => { const inv = document.getElementById('appinvite'); if (inv) inv.click(); };
       if (x) x.onclick = () => {
-        __C.act.surface({ aloneCardShut: true });
+        aloneCardShut = true;
         try { sessionStorage.setItem('gifos_alone_card', 'shut'); } catch (e) {}
         paintAloneCard();
       };
@@ -7383,6 +7391,11 @@
     }
     let lastChatLine = null;
     let mentionAlert = null;
+    yield 1834; // line id -> Map(emoji -> Set(byId))
+    let reactOpen = null; // the line whose picker is open
+    // A line's Reply/React/Delete show only once you tap that line, so a
+    // phone shows the conversation instead of a row of buttons per line.
+    let lineOpen = null;
     yield 1842;
     let pendingReply = null;
     function messageMentionsMe(text) {
@@ -7551,13 +7564,13 @@
           }).join('') + '</div>'
           : '';
         // Your own line takes a reaction too ("👍 if Tuesday works").
-        const reactBtn = showReact ? '<button type="button" class="creact" data-react-open="' + attr + '" aria-expanded="' + (__C.reactOpen === m.id) + '">React</button>' : '';
-        const open = __C.lineOpen === m.id || __C.reactOpen === m.id;
+        const reactBtn = showReact ? '<button type="button" class="creact" data-react-open="' + attr + '" aria-expanded="' + (reactOpen === m.id) + '">React</button>' : '';
+        const open = lineOpen === m.id || reactOpen === m.id;
         const whoR = open && per && per.size
           ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.pure.esc((0, /*()*/__C.reactorNames)(per.get(e))) + '</span>').join('') + '</div>'
           : '';
         const acts = open ? '<div class="cacts">' + replyBtn + reactBtn + ownDel + '</div>' : '';
-        const picks = showReact && __C.reactOpen === m.id
+        const picks = showReact && reactOpen === m.id
           ? '<div class="cpicks">' + __C.model.consts.REACTS().map((e) => '<button type="button" class="cpick" data-react-pick="' + e + '" data-react-id="' + attr + '" aria-label="React ' + e + '">' + e + '</button>').join('') + '</div>'
           : '';
         return '<div class="cmsg' + (m.byId === __C.model.me.myId() ? ' mine' : '') + (m.prayer ? ' prayer' : '') + '" data-line="' + attr + '" tabindex="0" aria-expanded="' + open + '" title="Tap for Reply and React">' + who + quote + '<span class="cbody">' + body + '</span>' + chips + whoR + acts + del + picks + '</div>';
@@ -7574,12 +7587,16 @@
       paintChatFind();
       (0, /*()*/__C.paintLog)(log, html);
       // A tapped last line grows by its buttons; keep them in the log.
-      if (__C.lineOpen) {
-        const el = Array.from(log.querySelectorAll('.cmsg[data-line]')).find((x) => x.getAttribute('data-line') === __C.lineOpen);
+      if (lineOpen) {
+        const el = Array.from(log.querySelectorAll('.cmsg[data-line]')).find((x) => x.getAttribute('data-line') === lineOpen);
         if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
       }
     }
-    yield 1902;
+    function toggleLine(id) {
+      lineOpen = lineOpen === id ? null : id;
+      if (reactOpen && reactOpen !== lineOpen) reactOpen = null;
+      renderChat();
+    }
     (function () {
       const q = document.getElementById('chatq');
       const clear = document.getElementById('chatqclear');
@@ -7726,7 +7743,7 @@
       if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches || !e.target.matches('.cmsg[data-line]')) return;
       e.preventDefault();
       const id = e.target.getAttribute('data-line');
-      (0, /*()*/__C.toggleLine)(id);
+      toggleLine(id);
       const el = Array.from(document.querySelectorAll('#chatlog .cmsg[data-line]')).find((x) => x.getAttribute('data-line') === id);
       if (el) try { el.focus(); } catch (err) {}
     });
@@ -7750,7 +7767,7 @@
       const rOpen = e.target.closest('[data-react-open]');
       if (rOpen) {
         const id = rOpen.getAttribute('data-react-open');
-        __C.act.surface({ reactOpen: __C.reactOpen === id ? null : id });
+        reactOpen = reactOpen === id ? null : id;
         renderChat();
         return;
       }
@@ -7762,8 +7779,8 @@
         if (!(0, /*()*/__C.viewerMayReact)()) return;
         const per = __C.model.chat.reacts().get(id);
         const on = !(per && per.get(em) && per.get(em).has(__C.model.me.myId()));
-        __C.act.surface({ reactOpen: null });
-        __C.act.surface({ lineOpen: null });
+        reactOpen = null;
+        lineOpen = null;
         if ((0, /*()*/__C.takeReact)(id, em, __C.model.me.myId(), on)) (0, /*()*/__C.sendAll)({ k: 'creact', id: id, e: em, on: on, by: __C.model.me.myId() });
         renderChat();
         return;
@@ -7783,7 +7800,7 @@
       if (!b) {
         // A tap on the words (not a link) shows or hides that line's buttons.
         const line = e.target.closest('.cmsg[data-line]');
-        if (line && !e.target.closest('a, button')) (0, /*()*/__C.toggleLine)(line.getAttribute('data-line'));
+        if (line && !e.target.closest('a, button')) toggleLine(line.getAttribute('data-line'));
         return;
       }
       const id = b.getAttribute('data-cdel');
@@ -13414,7 +13431,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 821, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 826, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"setPersonalBlur":1,"toggleBookmark":1,"saveList":1,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
