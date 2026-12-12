@@ -5881,7 +5881,7 @@
       for (const pk of l14Packs.values()) gatePack(pk);
       for (const pk of pipePacks.values()) gatePack(pk);
     }
-    yield 2485;
+    yield 2482;
 
     // ---- SCREEN SHARING (docs/media-plane.md Channel St; roadmap §4g) ---------
     //
@@ -5943,16 +5943,16 @@
       shareFacts = { can: canScreenShare(), on: false, ask: false, asked: 0 },
       shareReport = ((r) => (r({}), r))((o, stream) => { Object.assign(shareFacts, o); (0, /*()*/__C.planMeasured)('share', stream === undefined ? Object.assign({}, shareFacts) : Object.assign({ stream }, shareFacts)); }),
       shareAsk = () => { shareRecoverMode = false; shareReport({ ask: true, asked: shareFacts.asked + 1 }); };
-    yield 2489;
+    yield 2486;
     // A freeze reloads the tab. The note written here lets the next boot know the
     // person had joined and whether a screen share was up (one tap to share again).
     // It carries NO mic or camera state: a reload of any kind comes back camera off
     // and mic muted, stagers too (Nathan 2026-11-08: privacy first, always).
     let shareRecoverMode = false;
     let recoverShareTimer = 0;
-    yield 2493;
+    yield 2490;
     const RECOVER_MEDIA_TTL = GifOS.timings.RECOVER_MEDIA_TTL;
-    yield 2495;
+    yield 2492;
     // Chrome can discard a phone tab in the background and load it again on
     // the return. freeze fires before the discard; sessionStorage survives.
     // Write the same note a freeze reload writes (joined, share), so the page
@@ -5974,7 +5974,7 @@
     document.addEventListener('freeze', () => {
       if (typeof __C.localStream !== 'undefined' && __C.localStream && !__C.leaving) (0, /*()*/__C.stashRecoverMedia)(true);
     });
-    yield 2500;
+    yield 2497;
     // peek: read the note without taking it.
     function takeRecoverMedia(peek) {
       let raw = null;
@@ -6002,7 +6002,7 @@
       micLetGo();
       try { (0, /*()*/__C.planMeasured)('controls'); (0, /*()*/__C.paintOnAir)(); refreshOutbound(); (0, /*()*/__C.broadcastStatus)(); syncSpeech(); (0, /*()*/__C.updateMediaSession)(); } catch (e) {}
     }
-    yield 2504;
+    yield 2501;
     function recoverScreenShare() {
       if (typeof __C.mayShareScreen === 'function' && !(0, /*()*/__C.mayShareScreen)(__C.myId)) return;
       if (typeof __C.forcedCamOff === 'function' && (0, /*()*/__C.forcedCamOff)('me')) return;
@@ -6129,7 +6129,7 @@
       const st = selfStageStream();
       if (st) paintStageStrip(st);
     }
-    yield 2518;
+    yield 2515;
     const rbCap = (vid) => vid.captureStream || vid.mozCaptureStream || null;
     // Picture and sound from the playing element's own capture.
     function rbTracks(r) {
@@ -6140,7 +6140,7 @@
       } catch (e) {}
       r.v = rbCanvas(r);
     }
-    yield 2521;
+    yield 2518;
     // Without a capture: a canvas drawn from the element frame by frame.
     function rbCanvas(r) {
       const vid = r.vid;
@@ -6156,7 +6156,7 @@
       step();
       return cv.captureStream(30).getVideoTracks()[0] || null;
     }
-    yield 2525;
+    yield 2522;
     // o: { blob (or a promise of one), title, last, saved }. Called inside
     // the tap, so the sound can start without another one.
     // -> { ok, dur } once the film is on the stage, or { err, text }. The button ignores it; an app's rebroadcast
@@ -6242,7 +6242,7 @@
       if (typeof window.__gifosMeetEmit === 'function') { try { window.__gifosMeetEmit({ type: 'rebroadcast', state: 'started', title: r.title || '', pos: vid.currentTime || 0, dur: vid.duration || 0 }); } catch (e) {} }
       return { ok: true, dur: vid.duration || 0, pos: vid.currentTime || 0 };
     }
-    yield 2537;
+    yield 2534;
     // Three buses, grouped by link CLASS (receiver-side volume only):
     //   Stage       — the stage strip / per-stager feeds, verbatim everywhere
     //   My row      — my direct row-mate links, the people I converse with
@@ -6636,7 +6636,7 @@
       stageEar.el.muted = muted;
       if (!inEar) rpSet('stage', stageEar.fold.out || null, muted ? 0 : v);
     }
-    yield 2575;
+    yield 2572;
     function heardStage() {
       let base = 1;
       try { base = __C.model.media.mix().stage; } catch (e) { base = 1; }
@@ -6932,7 +6932,7 @@
       window.addEventListener('focus', kick);
       setInterval(kick, 3000);
     }
-    yield 2636;
+    yield 2633;
 
     // ---- the grid: clock sync + per-stream delay alignment --------------------
     // Voices over the internet don't smear because they're LATE — they smear
@@ -7012,7 +7012,7 @@
         if (p.dc && p.dc.readyState === 'open') (0, /*()*/__C.dcSend)(p, { k: 'ck', t0: performance.now() });
       }
     }, GRID.CK_EVERY);
-    yield 2644;
+    yield 2641;
 
     // Apply the tiers: one jitterBufferTarget per incoming audio receiver so
     // (network/2 + buffer) is EQUAL within a bus. Folds arrive as single
@@ -7135,7 +7135,7 @@
     // music-grade mic, and a nudge for everyone else. All derived from
     // roomSingOn(), so a leader vanishing mid-hymn unwinds everything.
     let singWas = false;
-    yield 2649;
+    yield 2646;
     function reactSing() {
       const on = (0, /*()*/__C.roomSingOn)();
       if (on !== singWas) {
@@ -7165,7 +7165,7 @@
       // swapped stream re-feeds its companion there. This tick is the grid.
       if (typeof __C.updateMediaSession === 'function') (0, /*()*/__C.updateMediaSession)(); // keep the OS call card's count fresh
     }, GRID.APPLY_EVERY);
-    yield 2755;
+    yield 2752;
     function whisperWeakWhy(nav) {
       nav = nav || {};
       if (__C.MP.mobileDevice(nav)) return 'phone';
@@ -7175,12 +7175,12 @@
       return '';
     }
     const WSP_WEAK = whisperWeakWhy(navigator), WHISPER_APP_ID = 'offline-stt-whisper';
-    yield 2759;
+    yield 2756;
     // WHAT THIS BROWSER CAN DO for captions, said once to the core, which keeps the person's caption choices and decides
     // the engine from them (model.cc): weak (whisperWeakWhy), an audio graph to cut voices from, the Meet app's own
     // on-device engine, no browser speech engine.
     (0, /*()*/__C.planMeasured)('caps', { weak: WSP_WEAK, audio: !!(window.AudioContext || window.webkitAudioContext), phone: phoneCaptions(), noSpeech: browserCaptionsMissing() });
-    yield 2762;
+    yield 2759;
     const WSP_PRE_MS = GifOS.timings.WSP_PRE_MS, WSP_GAP_MS = GifOS.timings.WSP_GAP_MS, WSP_MAX_S = GifOS.timings.WSP_MAX_S, WSP_MIN_S = GifOS.timings.WSP_MIN_S, WSP_BACKLOG = 3, WSP_SCRIBE_MAX = 8;
     const WHISPER_SEED_KEY = 'gifos_store_default_' + 'offline-stt-whisper'; // the same stamp the Home Screen's lazy seed writes (gifos-install.js)
     // One capture per VOICE: 'me' (my own echo-cancelled track) and, for a
@@ -7252,7 +7252,7 @@
       "registerProcessor('wsp-capture', WspCaptureProcessor);"
     ].join('\n');
     let wspWorkletUrl = null;
-    yield 2774;
+    yield 2771;
     // The stage aux feed (mosIn 'stg:<id>') is the only audio a non-neighbour
     // stager still sends. Direct main audio is parked while they are on stage.
     function wspStageStream(id) {
@@ -7901,7 +7901,7 @@
         (0, /*()*/__C.setStatus)('Whisper captions failed: ' + msg.slice(0, 160), 10000);
       }).then(() => { if (!done) release(); });
     }
-    yield 2824;
+    yield 2821;
     function wspSync() {
       const want = new Set();
       const en = __C.trEnOn;
@@ -8053,7 +8053,7 @@
     function phoneCaptions() {
       try { const N = window.GifosNative; return !!(N && N.info && N.info().captions === 'device'); } catch (e) { return false; }
     }
-    yield 2837;
+    yield 2834;
     function whisperSeedBlocked() {
       // A phone or a weak computer, a data-saver flag, or a cellular link does not fetch the 13 MB app on its own.
       if (__C.IS_MOBILE || WSP_WEAK) return true;
@@ -8071,7 +8071,7 @@
     // saved choice, so a device where it cannot run still says why.
     // wspFailWhy: why Whisper stood down in this meeting.
     let wspFailWhy = '';
-    yield 2840;
+    yield 2837;
     function wspState() {
       if (!__C.model.cc.supported()) return { k: 'unsupported' };
       if (whisperInstalling) return { k: 'installing', frac: wspInst.frac };
@@ -8081,7 +8081,7 @@
       if (b) return { k: 'downloading', frac: b.frac };
       return { k: 'ready' };
     }
-    yield 2842;
+    yield 2839;
     // Which captions this device writes right now: Whisper, the browser's, or none.
     function capsRunningNow() {
       if (wspCaps.size) return 'whisper';
@@ -8089,14 +8089,14 @@
       if (browserCaptionsMissing()) return 'none';
       return (((0, /*()*/__C.capSend)() && !__C.myStatus.muted) || (0, /*()*/__C.trWrites)()) ? 'browser' : 'none';
     }
-    yield 2847;
+    yield 2844;
     // Retry: the install again, or Whisper again after it stood down.
     function wspRetry() {
       if (!(0, /*()*/__C.whisperReady)()) { wspInst.err = ''; installWhisper(true).catch(() => {}); }
       else { wspResume(); syncSpeech(); }
       ccSay();
     }
-    yield 2853;
+    yield 2850;
     // THE MEETING COMES FIRST. A 250 ms tick that lands more than a second late
     // means the page missed its heartbeats and media work; on a phone the
     // provider runs on this very thread. Two such stalls within 30 s while
@@ -8119,7 +8119,7 @@
       wspStarved.length = 0;
       (0, /*()*/__C.planMeasured)('starved', true);   // the core leaves Whisper for browser captions
     }, WSP_TICK_MS);
-    yield 2867;
+    yield 2864;
     // ---- THE ROOM EAR: one browser engine hears every voice ------------------
     // A browser runs ONE speech session at a time (a second start aborts the
     // first), so CC cannot open an engine per voice. Where start() takes a
@@ -8565,7 +8565,7 @@
       if (!mine && speechRunning()) stopSpeech();
       (0, /*()*/__C.capPublish)();
     }
-    yield 2903;
+    yield 2900;
     // THE CAPTION STATE as the view paints it (planMeasured 'cc', model.media.cc()): Whisper's state (wspState), which
     // captions this device writes now (capsRunningNow), the install's note and last failure, the Whisper app's id. Said
     // at each change and on each watchdog tick. The page boots in steps: until the engines it reads exist, it waits.
@@ -8574,7 +8574,7 @@
       try { m = { wsp: wspState(), run: capsRunningNow(), note: wspInst.note, err: wspInst.err, installing: !!whisperInstalling, app: WHISPER_APP_ID }; } catch (e) { if (e instanceof ReferenceError) return; throw e; }
       (0, /*()*/__C.planMeasured)('cc', m);
     }
-    yield 2926;
+    yield 2923;
 
     // ---- recording: this meeting, composited ON YOUR DEVICE ---------------------
     // A popup asks WHAT to capture (scope) and at what QUALITY. Tiles are drawn
@@ -8608,7 +8608,7 @@
         recRec = null;
         recSay();
       };
-    yield 2931;
+    yield 2928;
     const REC_QUALITY = { low: { w: 1280, h: 720, v: 1000000 }, std: { w: 1920, h: 1080, v: 3000000 }, high: { w: 1920, h: 1080, v: 6000000 } };
     function recStadiumLabel(c) {
       const n = c && (c.cnt | 0);
@@ -8731,18 +8731,18 @@
         abort() { chunks.length = 0; return Promise.resolve(); },
       };
     }
-    yield 2940;
+    yield 2937;
     function recOnPhone() {
       return window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
     }
-    yield 2942;
+    yield 2939;
     function recRelease(saved) {
       setTimeout(() => {
         try { URL.revokeObjectURL(saved.href); } catch (e) {}
         if (typeof saved.drop === 'function') { try { Promise.resolve(saved.drop()).catch(() => {}); } catch (e) {} }
       }, 60000);
     }
-    yield 2945;
+    yield 2942;
     // ---- My library (Streamer): the finished recording is uploaded, with the
     // transcript beside it. If the library refuses it (full, plan ended) or
     // the upload cannot be kept to finish later, the file is saved on this
@@ -8791,7 +8791,7 @@
       })();
       return 'library';
     }
-    yield 2950;
+    yield 2947;
     // An upload a reload interrupted finishes once the page has loaded.
     // Broadcast app only, like the choice that starts one.
     window.addEventListener('load', () => {
@@ -8856,7 +8856,7 @@
       } catch (e) {}
       reloadNow();
     }
-    yield 2958;
+    yield 2955;
     function recTouchSource(src) {
       if (src.fold) {
         const c = compOf.get(src.foldKey);
@@ -9285,7 +9285,7 @@
     }
     let recFloor = null;   // the silent source under the record mix (startRec)
     function recStopFloor() { const f = recFloor; recFloor = null; if (f) { try { f.stop(); } catch (e) {} try { f.disconnect(); } catch (e) {} } }
-    yield 3030;
+    yield 3027;
 
     // A tap on a dead mic/cam button is the ONE moment we can ask again: a
     // getUserMedia call inside a user gesture re-prompts (or at least retries)
@@ -9306,7 +9306,7 @@
     // other control in that window joins the ask instead of being dropped, and
     // goes on with it when it lands (a room order still holds it off).
     let lateWant = null;
-    yield 3036; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
+    yield 3033; // knock-first: the boot's own getUserMedia while it is in flight — THE one ask; lateMedia must join it, never race it
     // NO CAMERA IS NOT NO MICROPHONE. A combined camera+mic ask rejects as a
     // whole when the camera is missing, disabled by policy or held by another
     // app (NotFoundError / NotReadableError / OverconstrainedError), and the
@@ -9622,7 +9622,7 @@
       const m = micInputs.find((x) => x.id === id);
       return (m && m.label) || (track && track.label) || __G.pure.uiText('micUnnamed', 'Microphone');
     }
-    yield 3049;
+    yield 3046;
     // THE DEVICE CHOOSER'S FACTS (the core's order 'micRows', act.micChooser): the view draws #micchooser
     // (viewKit.micControls) from model.media.mic(): the microphones, the last-used one first (and checked), so one more
     // tap turns it on; the speakers where a page may choose one (speakerChoices), the one sound plays on checked.
@@ -9724,7 +9724,7 @@
       if (typeof carryOutAc !== 'undefined' && carryOutAc && typeof carryOutAc.setSinkId === 'function') jobs.push(carryOutAc.setSinkId(spkDeviceId).then(() => true, () => false));   // the carried voice's speaker
       return Promise.all(jobs).then((r) => r.every(Boolean));
     }
-    yield 3061;
+    yield 3058;
     // THE CAMERA CHOOSER'S FACTS (the core's order 'camRows', act.camChooser): the view draws #camchooser
     // (viewKit.camControls) from model.media.cam(): phone (a phone's cameras are front and back, not a list), this device's
     // cameras (one row each) and the one open now (cur). The background picker's pipe is set up at the first open. The
@@ -9814,7 +9814,7 @@
       try { (0, /*()*/__C.reactRoomState)(); } catch (e) {}
       try { (0, /*()*/__C.updateMediaSession)(); } catch (e) {}
     }
-    yield 3396;
+    yield 3394;
 
     // Test hook: lets the e2e suite observe mesh + quality state.
     // AUDIO-OUT FORENSICS (debugDump audio, read-only): where each voice should leave the page. Every media
@@ -9849,7 +9849,7 @@
         folds, comp, standby: sb,
       };
     }
-    yield 3475;
+    yield 3473;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
@@ -9879,7 +9879,7 @@
       { const tr = prodPack && prodPack.stream && prodPack.stream.getAudioTracks ? prodPack.stream.getAudioTracks()[0] : null; if (tr) out.push({ path: 'send', who: 'prod', track: tr, g: 1 }); }   // my row's product, as it leaves
       return out;
     }
-    yield 3506;
+    yield 3504;
     // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, here on the device; nothing leaves.
     // -> { score: the share of a small grey frame that changed since the last look (0..1), lum: how bright it is (0..1),
     //      acc: the device's acceleration with gravity in m/s² (null with no sensor) } or null with no live camera.
@@ -9946,7 +9946,7 @@
       if (!(window.GifOS && GifOS.pose)) return undefined;   // the helper is still arriving (a deferred script)
       return GifOS.pose.look(t);
     }
-    yield 3526;
+    yield 3524;
     // One still: the rect r of element v, 160 px wide, blurred to lv, as { w, h, t: 'jpeg', d } (or null). s keeps the canvases.
     function stillDraw(s, v, r, lv) {
       const W = 160, H = Math.max(8, Math.min(320, Math.round(W * r.sh / r.sw)));

@@ -716,17 +716,6 @@
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';
     });
-    var scriptOnce = {};
-    fn('loadScriptOnce', function (src) {
-      if (!scriptOnce[src]) scriptOnce[src] = new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = function () { res(); }; el.onerror = function () { delete scriptOnce[src]; rej(new Error('load ' + src)); }; document.head.appendChild(el); });
-      return scriptOnce[src];
-    });
-    var aop = null;   // the app-owner module, loaded once, from this page's js/ folder
-    fn('sgaAppOwner', function () {
-      if (GifOS.appOwner) return Promise.resolve(GifOS.appOwner);
-      if (!aop) aop = names.loadScriptOnce('js/app-owner.js').then(function () { if (GifOS.appOwner) return GifOS.appOwner; throw new Error('app-owner.js empty'); }, function (e) { aop = null; throw e; });
-      return aop;
-    });
     fn('newCanvas', function () { return document.createElement('canvas'); });
     fn('chatPanelOpen', function () { return false; });
     // the view kit's popovers (the microphone and camera choosers) open above the control they belong to

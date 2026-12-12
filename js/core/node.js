@@ -765,10 +765,9 @@ function participant(opts) {
     Object.defineProperty(viewNames, fn, { get: () => f, enumerable: true, configurable: true });
   }
   // What a host with no screen has for apps: the app runtime's client with no app frame (it takes part through the
-  // app's data and gifos.room), and the app-owner library already loaded (files.json "apps").
+  // app's data and gifos.room). The app-owner library is already loaded (files.json "apps"): the core reads it as a library.
   const APP_VIEW = {
     appRuntimeClient: (params) => GifOS.runtime.bootClientBus(null, params, null, {}),
-    sgaAppOwner: () => (GifOS.appOwner ? Promise.resolve(GifOS.appOwner) : Promise.reject(new Error('no app-owner library'))),
   };
   for (const [fn, f] of Object.entries(APP_VIEW)) {
     if (!Object.prototype.hasOwnProperty.call(viewNames, fn) || !GifOS.runtime || !GifOS.runtime.bootClientBus) continue;
