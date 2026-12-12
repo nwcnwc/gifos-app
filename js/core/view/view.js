@@ -253,7 +253,7 @@
       try {
         if ((__C.model.bc.bcHostStored()) || document.body.classList.contains('amadmin')) up.add(__C.model.me.myId() || 'me');
       } catch (e) {}
-      return Math.max(0, (0, /*()*/__C.roomHeadCount)() - up.size);
+      return Math.max(0, __C.model.members.roomHeadCount() - up.size);
     }
     function paintRoomTrust() {
       const rec = document.getElementById('barrec');
@@ -270,7 +270,7 @@
         // Not joined yet, so there is nobody to count.
         who.hidden = !!(serviceWatchCount() !== null && document.getElementById('appear-modal'));
         const watch = serviceWatchCount();
-        const n = watch === null ? (0, /*()*/__C.roomHeadCount)() : watch;
+        const n = watch === null ? __C.model.members.roomHeadCount() : watch;
         const word = watch === null ? 'here' : 'watching';
         who.textContent = n + ' ' + word;
         who.title = 'Who is ' + word;
@@ -1251,7 +1251,7 @@
     function showStill() {
       const el = document.getElementById('still');
       if (!el) return;
-      if (!(0, /*()*/__C.liveInCall)()) { el.classList.remove('on'); return; }
+      if (!__C.model.me.liveInCall()) { el.classList.remove('on'); return; }
       const word = __G.pure.uiText('stillHere', 'Still in the call');
       if (el.textContent !== word) el.textContent = word;
       el.classList.add('on');
@@ -1818,7 +1818,7 @@
     yield 365;
     function backGuardSync() {
       let want = false;   // IS_ANDROID is declared further down: a beat before it would throw, and the float's re-aim must not
-      try { want = __C.model.consts.IS_ANDROID() && __C.model.consts.IS_MOBILE() && typeof window.CloseWatcher === 'function' && !window.__gifosNativeBoot && (0, /*()*/__C.inMeetingNow)(); } catch (e) {}
+      try { want = __C.model.consts.IS_ANDROID() && __C.model.consts.IS_MOBILE() && typeof window.CloseWatcher === 'function' && !window.__gifosNativeBoot && __C.model.me.inMeetingNow(); } catch (e) {}
       if (want && !backWatch) {
         try {
           const w = new window.CloseWatcher();
@@ -1835,7 +1835,7 @@
     function onMeetingBack() {
       const up = pipFloating();
       pipNote('back', { floating: up });
-      if (up || !(0, /*()*/__C.inMeetingNow)()) return;
+      if (up || !__C.model.me.inMeetingNow()) return;
       const bar = document.querySelector('.bar'), t = document.getElementById('bartoggle');
       if (bar && t && bar.classList.contains('collapsed')) t.click();
     }
@@ -2094,7 +2094,7 @@
       view: window.__meetView || 'fit', on: fsview.classList.contains('on'), inline: fsInlineNow,
       follow: fsSel === 'auto', main: fsmain.dataset.key || '', auto: fsAutoPid || '',
       strip: fsstrip.dataset.set || '', zoom: fsZoomBox ? (fsZoomIds || []).slice() : [], zbox: fsZoomBox ? fsZoomBox.slice() : null,
-      far: (0, /*()*/__C.fsFarTalkers)((0, /*()*/__C.fsFarCells)()),
+      far: __C.model.net.fsFarTalkers(__C.model.net.fsFarCells()),
     });
     yield 509;
     // A FACE IN THE BIG VIEW IS CROPPED A LITTLE, NEVER A LOT (Nathan 2026-11-18). A full crop to fill showed a portrait
@@ -2132,7 +2132,7 @@
     function fsZoomPaint(ids) {
       let box = null;
       const cv = __C.model.media.stadium() || {};   // the Stadium view's geometry as painted (the plane's report): w, h, cols
-      const cells = ids && ids.length ? (0, /*()*/__C.fsFarCells)() : null;
+      const cells = ids && ids.length ? __C.model.net.fsFarCells() : null;
       if (cells && cv.w > 2 && cv.h > 2) {
         const G = Math.max(1, cv.cols | 0), cell = cv.w / G;
         for (const id of ids) {
@@ -2195,11 +2195,11 @@
         if (!fsFollow) fsFollow = VM.followState();
         // Far faces join as 'sd:<pid>' while my Stadium is a source (CROSS-ROW FOLLOW above).
         const sd = src.find((s) => s.key === 'sd');
-        const cells = sd ? (0, /*()*/__C.fsFarCells)() : null;
-        const far = (0, /*()*/__C.fsFarTalkers)(cells);
+        const cells = sd ? __C.model.net.fsFarCells() : null;
+        const far = __C.model.net.fsFarTalkers(cells);
         const keys = src.filter((s) => s.key.indexOf('peer:') === 0).map((s) => s.key);
         const near = keys.filter(speakingKey);
-        if (cells) for (const id of cells.keys()) if (!(0, /*()*/__C.isRowMate)(id)) keys.push('sd:' + id);
+        if (cells) for (const id of cells.keys()) if (!__C.model.roster.isRowMate(id)) keys.push('sd:' + id);
         const talking = near.concat(far.map((id) => 'sd:' + id));
         const step = VM.followStep(fsFollow, talking, keys, Date.now());
         fsAutoKey = step.key || null;
@@ -2216,7 +2216,7 @@
         const sd = src.find((s) => s.key === 'sd');
         if (sd) {
           // While the followed far person talks, the zoom fits every far talker; a quiet holder keeps their own tile.
-          const far = (0, /*()*/__C.fsFarTalkers)((0, /*()*/__C.fsFarCells)());
+          const far = __C.model.net.fsFarTalkers(__C.model.net.fsFarCells());
           fsZoomIds = far.indexOf(fsAutoPid) >= 0 ? far : [fsAutoPid];
           return sd;
         }
@@ -3049,9 +3049,9 @@
         }
       } catch (e) {}
       try {
-        if (!(n > 0) && __C.mosIn) {
-          const m = __C.mosIn.get('sdm') || __C.mosIn.get('sd');
-          if (m && m.meta) { if (m.meta.n) n = m.meta.n; if (m.meta.cols) cols = m.meta.cols; if (Array.isArray(m.meta.ids) && m.meta.ids.length === m.meta.n) ids = m.meta.ids.slice(); }
+        const meta = !(n > 0) ? __C.model.net.stadiumMeta() : null;
+        if (meta) {
+          { if (meta.n) n = meta.n; if (meta.cols) cols = meta.cols; if (Array.isArray(meta.ids) && meta.ids.length === meta.n) ids = meta.ids.slice(); }
         }
       } catch (e) {}
       return { n: n | 0, cols: cols | 0, ids: ids, video: video, srcEl: srcEl, w: w > 2 ? w : 0, h: h > 2 ? h : 0 };
@@ -3801,7 +3801,7 @@
       // It answers where the picture comes from.
       const src = v ? __C.act.sink(v, { role: 'share', id: it.sid }) : null;
       p.dataset.src = src ? src.from : 'none';
-      try { const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid); pauseNote(p, held, held ? shareFirewallWords(it.name) : ''); } catch (e) {}
+      try { const held = !it.mine && __C.model.net.turnHeld(it.sid); pauseNote(p, held, held ? shareFirewallWords(it.name) : ''); } catch (e) {}
       const cap = p.querySelector('.ct-cap');
       if (cap) {
         const want = __G.pure.ctLabel(it);
@@ -5543,7 +5543,7 @@
       // A host whose live status says on stage counts before the roster
       // lists them (it lags their first status by a beat or more).
       const others = __C.model.stage.ids().filter((id) => id !== __C.model.me.myId())
-        .concat(__C.model.door.admins().filter((id) => id !== __C.model.me.myId() && (0, /*()*/__C.stageClaimOf)(id)));
+        .concat(__C.model.door.admins().filter((id) => id !== __C.model.me.myId() && __C.model.stage.stageClaimOf(id)));
       // Not in yet, or lost: the Stage is not known, so it is never "clear" (the one join state, joinState).
       let js = null;
       try { js = __C.model.me.joinState(); } catch (e) { js = { state: 'connecting', w: null }; }
@@ -5617,7 +5617,7 @@
       for (const tile of document.querySelectorAll('.tile[data-peer]')) {
         const pid = tile.dataset.peer; if (!pid || pid === __C.model.me.myId()) continue;
         const p = { id: pid, tile };
-        const show = (0, /*()*/__C.turnHeld)(p.id, facts);
+        const show = __C.model.net.turnHeld(p.id, facts);
         // TURN.13: the far end paused its video because the server throttles (vouched: nothing to subscribe to)
         const busy = !show && !!__C.model.room.turnLinks() && __C.model.room.turnLinks().farBusy(p.id);
         let bel = p.tile.querySelector(':scope > .tpause-busy');
@@ -5651,7 +5651,7 @@
       for (const it of __C.model.content.CT().items) {
         if (it.kind !== 'screen') continue;
         const pane = ctv && ctv.panes.get(it.key); if (!pane) continue;
-        const held = !it.mine && (0, /*()*/__C.turnHeld)(it.sid, facts);
+        const held = !it.mine && __C.model.net.turnHeld(it.sid, facts);
         pauseNote(pane, held, held ? shareFirewallWords(it.name) : '');
       }
     }
@@ -5913,7 +5913,7 @@
     let islandNoteEl = null;
     function islandNoteTick() {
       try { svTick(); } catch (e) {}   // the same one-second clock keeps the Stage view's offer current
-      const on = (0, /*()*/__C.islandApart)();
+      const on = __C.model.net.islandApart();
       if (on === !!islandNoteEl) return;
       if (typeof __C.clog === 'function') (0, /*()*/__C.clog)('island-note ' + (on ? 'on' : 'off'));
       if (on) { islandNoteEl = document.createElement('div'); islandNoteEl.id = 'islandnote'; islandNoteEl.setAttribute('role', 'status'); islandNoteEl.textContent = __G.pure.uiText('islandLabel', "Some people in this meeting can’t reach you yet, so you may not see or hear everyone. This fixes itself as soon as they can."); document.body.appendChild(islandNoteEl); }
@@ -6266,9 +6266,9 @@
         // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames
         // under a key the room lacks, and a seated page holds a door's password frame until it is a member, so neither
         // side ever moves. The wait is bounded; a room with nobody to admit me seats at once.
-        { const ms0 = (0, /*()*/__C.meshSeat)(); if (__C.model.net.meshOn() && !(ms0 && ms0.hasCoord && ms0.state === 3) && !pwSaveWaited) {
+        { if (__C.model.net.meshOn() && !__C.model.net.seated(true) && !pwSaveWaited) {
           pwSaveWaited = true; pwModal.style.display = 'none'; const t0 = Date.now();
-          const again = () => { const ms1 = (0, /*()*/__C.meshSeat)(); if ((ms1 && ms1.hasCoord && ms1.state === 3) || Date.now() - t0 > 6000) { document.getElementById('pw-save').onclick(); pwSaveWaited = false; } else setTimeout(again, 200); };
+          const again = () => { if (__C.model.net.seated(true) || Date.now() - t0 > 6000) { document.getElementById('pw-save').onclick(); pwSaveWaited = false; } else setTimeout(again, 200); };
           setTimeout(again, 200); return;
         } }
         // Clearing the password opens the room — warn that it also deletes any
@@ -7279,8 +7279,7 @@
       const card = document.getElementById('alonecard');
       if (!card) return;
       const inv = document.getElementById('appinvite');
-      const seat = (0, /*()*/__C.meshSeat)();
-      const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && !!(seat && seat.state === 3)
+      const on = !aloneCardShut && !!(statusEl.dataset && statusEl.dataset.state === 'alone') && __C.model.net.seated()
         && !__C.model.room.BROADCAST() && !__C.model.apps.ROOM().solo && __C.model.apps.ROOM().kind !== 'app' && !document.body.classList.contains('app-room')
         && !!inv && inv.style.display !== 'none' && !(0, /*()*/__C.leftDialogUp)();
       if (card.hidden === on) card.hidden = !on;
@@ -12855,8 +12854,8 @@
       stadFaceAtForTest: (x, y) => { const w = document.getElementById('stadwhole'); return w ? stadFaceIdAt(w, x, y) : null; },
       // What my Stadium shows, by the cell ids it carries, and my row.
       stadIdsForTest: () => {
-        const c = (0, /*()*/__C.meshCoord)(), m = comfyStadMeta(), v = m.video;
-        const row = []; if (c) for (let j = 0; j < __C.model.consts.SCALE().C; j++) { const pid = j === c.i ? __C.model.me.myId() : (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: j }); if (pid) row.push(String(pid)); }
+        const c = __C.model.net.myCell(), m = comfyStadMeta(), v = m.video;
+        const row = []; if (c) for (let j = 0; j < __C.model.consts.SCALE().C; j++) { const pid = j === c.i ? __C.model.me.myId() : __C.model.net.cellPid({ pc: c.pc, r: c.r, i: j }); if (pid) row.push(String(pid)); }
         return { coord: c, me: String(__C.model.me.myId() || ''), n: m.n, ids: m.ids, live: !!(v && v.videoWidth > 0), w: v ? v.videoWidth : 0, h: v ? v.videoHeight : 0, row, stagers: __C.model.stage.ids().map(String) };
       },
       fsSourcesForTest: () => fsSources().map((s) => ({ key: s.key, bl: __C.model.roster.faceLevel(s.dark ? { pic: 'none' } : s.face).bl | 0 })),   // the level the face rule draws (a detached element)
@@ -12953,9 +12952,9 @@
       // the max seen; null when the track is live but no frame decoded in the window. A camera-off stager must read dark (<= 0.05) or no track.
       stageVideoProbeForTest: async (idPrefix) => {
         const pre = String(idPrefix || '').slice(0, 8); let f = null;
-        for (const [k, v] of __C.mosIn) { if (k.indexOf('stg:' + pre) === 0 && k !== 'stg:' + __C.model.me.myId() && v.stream) { f = v; break; } }
+        f = __C.model.net.stageFeed(pre);
         if (!f) return { feed: false, track: false };
-        const vt = f.stream.getVideoTracks()[0];
+        const vt = f.getVideoTracks()[0];
         if (!vt) return { feed: true, track: false };
         const out = { feed: true, track: true, state: vt.readyState, enabled: vt.enabled, w: 0, luma: null };
         if (vt.readyState !== 'live') return out;
@@ -13020,11 +13019,7 @@
         return { bytes: b.size, sec: sec };
       },
       // THE STATUS PLANE, as this seat sees it.
-      statusPlane: () => { const d = (0, /*()*/__C.roomDig)(); return { id: __C.model.me.myId(), mode: (0, /*()*/__C.digestMode)(), past: (0, /*()*/__C.roomPastSection)(), n: d ? d.n : null, age: d ? d.age : null,
-        refuse: d ? d.refuse : null, part: d ? !!d.part : null, handN: d ? d.handN : null, hands: d ? d.hands.map((e) => e.id) : [], stage: d ? d.stage.map((e) => e.id) : [],
-        apps: d ? d.apps.map((e) => e.id) : [], votes: d ? d.votes.length : 0, display: __C.model.members.count(), consentIds: (0, /*()*/__C.roomConsentIds)().length,
-        fresh: Array.from(__C.model.roster.statusOf().keys()).filter((id) => id !== __C.model.me.myId() && __C.model.members.state(id) === 'live'), coord: (0, /*()*/__C.meshCoord)(), label: statusEl.textContent,
-        statusN: Array.from(__C.model.roster.statusOf().keys()).filter((id) => id !== __C.model.me.myId()).length, dcLinks: Array.from(__C.model.roster.peers().values()).filter((p) => p.dc && p.dc.readyState === 'open').length }; },
+      statusPlane: () => Object.assign(__C.model.net.statusPlane(), { label: statusEl.textContent }),
       handqShown: () => handqEl.classList.contains('on'),
       handqText: () => handqEl.textContent,
       armBroadcastHostForTest: () => {
@@ -13437,7 +13432,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 829, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"roomHeadCount":1,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"liveInCall":1,"pipCardReady":1,"inMeetingNow":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsFarTalkers":1,"fsFarCells":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"turnHeld":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"stageClaimOf":0,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"mosIn":0,"hostBotStop":1,"isRowMate":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 829, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"leftDialogUp":1,"barKind":1,"applyAvatarFile":1,"broadcastStatus":1,"pushLeaf":1,"becomeAssistant":1,"pipCardReady":1,"sendVisPark":1,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"setMod":1,"stageFeedVideo":1,"setView":1,"syncFocus":1,"ctAspect":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"rosterRows":1,"setWaitingRoom":1,"hostRename":1,"hostSpot":1,"clog":0,"bcActButtons":1,"learnFoldedNames":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"toggleBookmark":1,"saveList":1,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"stageGrantLive":0,"setStage":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"leaveSeededService":1,"releaseLeaveAsk":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"backToNormalView":1,"agentChat":1,"meOnStage":1,"roomKey":0,"model":0,"act":0,"joinWithPw":1,"hostBotStop":1},"media":{},"lib":{"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

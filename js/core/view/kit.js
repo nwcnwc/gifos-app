@@ -106,7 +106,7 @@
     var up = new Set();
     try { C.stageIds().forEach(function (id) { up.add(id); }); } catch (e) {}
     try { C.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
-    return Math.max(0, C.roomHeadCount() - up.size);
+    return Math.max(0, C.model.members.roomHeadCount() - up.size);
   }
   function nameOf(C, id, label) {
     if (label) return String(label);
