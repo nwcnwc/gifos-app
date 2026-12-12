@@ -10,193 +10,61 @@
   function* part(__L) {
     var __C = __L.core, __M = __L.media, __V = __L.view;
     Object.defineProperties(__L.view, {
-      "appCopyPaint": { get: function () { return appCopyPaint; }, enumerable: true, configurable: true },
       "appRuntimeBoot": { get: function () { return appRuntimeBoot; }, enumerable: true, configurable: true },
       "appRuntimeClient": { get: function () { return appRuntimeClient; }, enumerable: true, configurable: true },
-      "appStageAsk": { get: function () { return appStageAsk; }, enumerable: true, configurable: true },
-      "appStageAskClose": { get: function () { return appStageAskClose; }, enumerable: true, configurable: true },
-      "applyAdminUi": { get: function () { return applyAdminUi; }, enumerable: true, configurable: true },
       "applyChrome": { get: function () { return applyChrome; }, enumerable: true, configurable: true },
-      "applyHeaderChoice": { get: function () { return applyHeaderChoice; }, enumerable: true, configurable: true },
-      "applyRoomAudio": { get: function () { return applyRoomAudio; }, enumerable: true, configurable: true },
       "applyRoomHelp": { get: function () { return applyRoomHelp; }, enumerable: true, configurable: true },
       "armMeetDialogs": { get: function () { return armMeetDialogs; }, enumerable: true, configurable: true },
       "atPwPrompt": { get: function () { return atPwPrompt; }, enumerable: true, configurable: true },
-      "awayFull": { get: function () { return awayFull; }, enumerable: true, configurable: true },
-      "backGuardDrop": { get: function () { return backGuardDrop; }, enumerable: true, configurable: true },
-      "blurNote": { get: function () { return blurNote; }, enumerable: true, configurable: true },
       "bootMeetSession": { get: function () { return bootMeetSession; }, enumerable: true, configurable: true },
-      "bridgeAgentToPage": { get: function () { return bridgeAgentToPage; }, enumerable: true, configurable: true },
-      "capLangAsk": { get: function () { return capLangAsk; }, enumerable: true, configurable: true },
-      "capPaint": { get: function () { return capPaint; }, enumerable: true, configurable: true },
       "capSourceOpen": { get: function () { return capSourceOpen; }, enumerable: true, configurable: true },
-      "chatTrace": { get: function () { return chatTrace; }, enumerable: true, configurable: true },
-      "clearAdminClose": { get: function () { return clearAdminClose; }, enumerable: true, configurable: true },
-      "clearAppView": { get: function () { return clearAppView; }, enumerable: true, configurable: true },
       "closeFsView": { get: function () { return closeFsView; }, enumerable: true, configurable: true },
-      "closeMoreForWait": { get: function () { return closeMoreForWait; }, enumerable: true, configurable: true },
-      "closeTileWin": { get: function () { return closeTileWin; }, enumerable: true, configurable: true },
-      "countClosedChat": { get: function () { return countClosedChat; }, enumerable: true, configurable: true },
       "ctAgendaOpen": { get: function () { return ctAgendaOpen; }, enumerable: true, configurable: true },
-      "ctAgendaTickPaint": { get: function () { return ctAgendaTickPaint; }, enumerable: true, configurable: true },
       "ctAppInfo": { get: function () { return ctAppInfo; }, enumerable: true, configurable: true },
       "ctFaces": { get: function () { return ctFaces; }, enumerable: true, configurable: true },
       "ctInit": { get: function () { return ctInit; }, enumerable: true, configurable: true },
-      "ctPaintAgendaBtn": { get: function () { return ctPaintAgendaBtn; }, enumerable: true, configurable: true },
       "ctPresent": { get: function () { return ctPresent; }, enumerable: true, configurable: true },
       "dbgMeterShow": { get: function () { return dbgMeterShow; }, enumerable: true, configurable: true },
-      "emitLiveTranscript": { get: function () { return emitLiveTranscript; }, enumerable: true, configurable: true },
       "enterPip": { get: function () { return enterPip; }, enumerable: true, configurable: true },
-      "explainHeldVideo": { get: function () { return explainHeldVideo; }, enumerable: true, configurable: true },
-      "foldBarForApp": { get: function () { return foldBarForApp; }, enumerable: true, configurable: true },
-      "frozenTileSkip": { get: function () { return frozenTileSkip; }, enumerable: true, configurable: true },
       "fsFitPaint": { get: function () { return fsFitPaint; }, enumerable: true, configurable: true },
-      "fsFollowTalk": { get: function () { return fsFollowTalk; }, enumerable: true, configurable: true },
       "fsRefreshIfOpen": { get: function () { return fsRefreshIfOpen; }, enumerable: true, configurable: true },
-      "hideAppMissing": { get: function () { return hideAppMissing; }, enumerable: true, configurable: true },
-      "hideDialogs": { get: function () { return hideDialogs; }, enumerable: true, configurable: true },
-      "hideJoinPwModal": { get: function () { return hideJoinPwModal; }, enumerable: true, configurable: true },
-      "hostBotCard": { get: function () { return hostBotCard; }, enumerable: true, configurable: true },
       "inviteLinkForModal": { get: function () { return inviteLinkForModal; }, enumerable: true, configurable: true },
-      "islandNoteTick": { get: function () { return islandNoteTick; }, enumerable: true, configurable: true },
-      "layout": { get: function () { return layout; }, enumerable: true, configurable: true },
-      "lgNote": { get: function () { return lgNote; }, enumerable: true, configurable: true },
       "loadScriptOnce": { get: function () { return loadScriptOnce; }, enumerable: true, configurable: true },
       "makeTile": { get: function () { return makeTile; }, enumerable: true, configurable: true },
-      "massBannerTick": { get: function () { return massBannerTick; }, enumerable: true, configurable: true },
       "newCanvas": { get: function () { return newCanvas; }, enumerable: true, configurable: true },
       "openBlurWhy": { get: function () { return openBlurWhy; }, enumerable: true, configurable: true },
       "openFsView": { get: function () { return openFsView; }, enumerable: true, configurable: true },
-      "openShareLiveModal": { get: function () { return openShareLiveModal; }, enumerable: true, configurable: true },
-      "paintAirKind": { get: function () { return paintAirKind; }, enumerable: true, configurable: true },
-      "paintAloneCard": { get: function () { return paintAloneCard; }, enumerable: true, configurable: true },
-      "paintAppGifFromLane": { get: function () { return paintAppGifFromLane; }, enumerable: true, configurable: true },
-      "paintAppRoomBody": { get: function () { return paintAppRoomBody; }, enumerable: true, configurable: true },
-      "paintAppWho": { get: function () { return paintAppWho; }, enumerable: true, configurable: true },
-      "paintAssistant": { get: function () { return paintAssistant; }, enumerable: true, configurable: true },
-      "paintAudienceReacts": { get: function () { return paintAudienceReacts; }, enumerable: true, configurable: true },
-      "paintAvatarImg": { get: function () { return paintAvatarImg; }, enumerable: true, configurable: true },
-      "paintAwayMark": { get: function () { return paintAwayMark; }, enumerable: true, configurable: true },
-      "paintBcQuiet": { get: function () { return paintBcQuiet; }, enumerable: true, configurable: true },
-      "paintBlurWhy": { get: function () { return paintBlurWhy; }, enumerable: true, configurable: true },
-      "paintBotEyes": { get: function () { return paintBotEyes; }, enumerable: true, configurable: true },
-      "paintBotView": { get: function () { return paintBotView; }, enumerable: true, configurable: true },
       "paintBroadcastChrome": { get: function () { return paintBroadcastChrome; }, enumerable: true, configurable: true },
-      "paintBroadcastIdent": { get: function () { return paintBroadcastIdent; }, enumerable: true, configurable: true },
       "paintBroadcastJoinNote": { get: function () { return paintBroadcastJoinNote; }, enumerable: true, configurable: true },
       "paintBroadcastRole": { get: function () { return paintBroadcastRole; }, enumerable: true, configurable: true },
-      "paintBroadcastSeats": { get: function () { return paintBroadcastSeats; }, enumerable: true, configurable: true },
-      "paintCallBanner": { get: function () { return paintCallBanner; }, enumerable: true, configurable: true },
-      "paintCallOn": { get: function () { return paintCallOn; }, enumerable: true, configurable: true },
       "paintCallState": { get: function () { return paintCallState; }, enumerable: true, configurable: true },
       "paintCcLocal": { get: function () { return paintCcLocal; }, enumerable: true, configurable: true },
-      "paintChatBadge": { get: function () { return paintChatBadge; }, enumerable: true, configurable: true },
-      "paintChatCount": { get: function () { return paintChatCount; }, enumerable: true, configurable: true },
-      "paintChatGate": { get: function () { return paintChatGate; }, enumerable: true, configurable: true },
-      "paintChatNew": { get: function () { return paintChatNew; }, enumerable: true, configurable: true },
-      "paintChipBottom": { get: function () { return paintChipBottom; }, enumerable: true, configurable: true },
       "paintControls": { get: function () { return paintControls; }, enumerable: true, configurable: true },
-      "paintFaceReact": { get: function () { return paintFaceReact; }, enumerable: true, configurable: true },
       "paintFit": { get: function () { return paintFit; }, enumerable: true, configurable: true },
-      "paintHand": { get: function () { return paintHand; }, enumerable: true, configurable: true },
-      "paintHelpTip": { get: function () { return paintHelpTip; }, enumerable: true, configurable: true },
       "paintInviteSlot": { get: function () { return paintInviteSlot; }, enumerable: true, configurable: true },
-      "paintJoinVeil": { get: function () { return paintJoinVeil; }, enumerable: true, configurable: true },
       "paintLiveBadge": { get: function () { return paintLiveBadge; }, enumerable: true, configurable: true },
       "paintMyAvatarPreview": { get: function () { return paintMyAvatarPreview; }, enumerable: true, configurable: true },
-      "paintOnAirBadge": { get: function () { return paintOnAirBadge; }, enumerable: true, configurable: true },
-      "paintOnAirSide": { get: function () { return paintOnAirSide; }, enumerable: true, configurable: true },
-      "paintPeopleIfOpen": { get: function () { return paintPeopleIfOpen; }, enumerable: true, configurable: true },
-      "paintProgressSteps": { get: function () { return paintProgressSteps; }, enumerable: true, configurable: true },
-      "paintQaBand": { get: function () { return paintQaBand; }, enumerable: true, configurable: true },
-      "paintRaisedHands": { get: function () { return paintRaisedHands; }, enumerable: true, configurable: true },
-      "paintRb": { get: function () { return paintRb; }, enumerable: true, configurable: true },
-      "paintRbNow": { get: function () { return paintRbNow; }, enumerable: true, configurable: true },
-      "paintRoomTitle": { get: function () { return paintRoomTitle; }, enumerable: true, configurable: true },
-      "paintRoomTrust": { get: function () { return paintRoomTrust; }, enumerable: true, configurable: true },
-      "paintRoster": { get: function () { return paintRoster; }, enumerable: true, configurable: true },
       "paintShare": { get: function () { return paintShare; }, enumerable: true, configurable: true },
-      "paintShareUrl": { get: function () { return paintShareUrl; }, enumerable: true, configurable: true },
-      "paintSoloApp": { get: function () { return paintSoloApp; }, enumerable: true, configurable: true },
-      "paintStage": { get: function () { return paintStage; }, enumerable: true, configurable: true },
-      "paintStageBlurWhy": { get: function () { return paintStageBlurWhy; }, enumerable: true, configurable: true },
-      "paintStageMod": { get: function () { return paintStageMod; }, enumerable: true, configurable: true },
-      "paintStagePlate": { get: function () { return paintStagePlate; }, enumerable: true, configurable: true },
-      "paintStageVoteTargets": { get: function () { return paintStageVoteTargets; }, enumerable: true, configurable: true },
-      "paintStatusAlert": { get: function () { return paintStatusAlert; }, enumerable: true, configurable: true },
-      "paintStatusLine": { get: function () { return paintStatusLine; }, enumerable: true, configurable: true },
-      "paintStatusNotice": { get: function () { return paintStatusNotice; }, enumerable: true, configurable: true },
-      "paintStatusSheet": { get: function () { return paintStatusSheet; }, enumerable: true, configurable: true },
-      "paintStatusWhy": { get: function () { return paintStatusWhy; }, enumerable: true, configurable: true },
-      "paintStreamLink": { get: function () { return paintStreamLink; }, enumerable: true, configurable: true },
-      "paintTabTitle": { get: function () { return paintTabTitle; }, enumerable: true, configurable: true },
-      "paintTileChrome": { get: function () { return paintTileChrome; }, enumerable: true, configurable: true },
-      "paintTileOnGrid": { get: function () { return paintTileOnGrid; }, enumerable: true, configurable: true },
-      "paintTranscriptControls": { get: function () { return paintTranscriptControls; }, enumerable: true, configurable: true },
-      "paintTxMark": { get: function () { return paintTxMark; }, enumerable: true, configurable: true },
-      "paintVq": { get: function () { return paintVq; }, enumerable: true, configurable: true },
-      "paintWaitDoor": { get: function () { return paintWaitDoor; }, enumerable: true, configurable: true },
-      "paintWaitingSelf": { get: function () { return paintWaitingSelf; }, enumerable: true, configurable: true },
       "phoneLayout": { get: function () { return phoneLayout; }, enumerable: true, configurable: true },
-      "pipNote": { get: function () { return pipNote; }, enumerable: true, configurable: true },
-      "pipReaim": { get: function () { return pipReaim; }, enumerable: true, configurable: true },
-      "pipReturn": { get: function () { return pipReturn; }, enumerable: true, configurable: true },
       "pipSource": { get: function () { return pipSource; }, enumerable: true, configurable: true },
-      "placeClearLine": { get: function () { return placeClearLine; }, enumerable: true, configurable: true },
-      "placeDeskName": { get: function () { return placeDeskName; }, enumerable: true, configurable: true },
-      "placeDockForWidth": { get: function () { return placeDockForWidth; }, enumerable: true, configurable: true },
       "placeFit": { get: function () { return placeFit; }, enumerable: true, configurable: true },
       "placeHandq": { get: function () { return placeHandq; }, enumerable: true, configurable: true },
-      "placeQaBand": { get: function () { return placeQaBand; }, enumerable: true, configurable: true },
       "reassertVisLift": { get: function () { return reassertVisLift; }, enumerable: true, configurable: true },
-      "refreshAudioBtn": { get: function () { return refreshAudioBtn; }, enumerable: true, configurable: true },
-      "refreshAvatarSurfaces": { get: function () { return refreshAvatarSurfaces; }, enumerable: true, configurable: true },
-      "releaseHeld": { get: function () { return releaseHeld; }, enumerable: true, configurable: true },
-      "renderChat": { get: function () { return renderChat; }, enumerable: true, configurable: true },
-      "renderFiles": { get: function () { return renderFiles; }, enumerable: true, configurable: true },
-      "renderHandq": { get: function () { return renderHandq; }, enumerable: true, configurable: true },
-      "renderLobbyList": { get: function () { return renderLobbyList; }, enumerable: true, configurable: true },
-      "renderQa": { get: function () { return renderQa; }, enumerable: true, configurable: true },
-      "renderTranscript": { get: function () { return renderTranscript; }, enumerable: true, configurable: true },
-      "replaceAddress": { get: function () { return replaceAddress; }, enumerable: true, configurable: true },
-      "setAppFavicon": { get: function () { return setAppFavicon; }, enumerable: true, configurable: true },
-      "setAppGif": { get: function () { return setAppGif; }, enumerable: true, configurable: true },
       "setBotView": { get: function () { return setBotView; }, enumerable: true, configurable: true },
       "setTileLetter": { get: function () { return setTileLetter; }, enumerable: true, configurable: true },
       "sgaAppOwner": { get: function () { return sgaAppOwner; }, enumerable: true, configurable: true },
       "showAppMissing": { get: function () { return showAppMissing; }, enumerable: true, configurable: true },
-      "showAppPane": { get: function () { return showAppPane; }, enumerable: true, configurable: true },
-      "showAppearCard": { get: function () { return showAppearCard; }, enumerable: true, configurable: true },
-      "showBlurNoteUnlessDialog": { get: function () { return showBlurNoteUnlessDialog; }, enumerable: true, configurable: true },
-      "showCaption": { get: function () { return showCaption; }, enumerable: true, configurable: true },
-      "showClosedDialog": { get: function () { return showClosedDialog; }, enumerable: true, configurable: true },
       "showForkPick": { get: function () { return showForkPick; }, enumerable: true, configurable: true },
-      "showHeldScreen": { get: function () { return showHeldScreen; }, enumerable: true, configurable: true },
-      "showInviteModal": { get: function () { return showInviteModal; }, enumerable: true, configurable: true },
-      "showLeftDialog": { get: function () { return showLeftDialog; }, enumerable: true, configurable: true },
-      "showLoadRefusal": { get: function () { return showLoadRefusal; }, enumerable: true, configurable: true },
       "showLobby": { get: function () { return showLobby; }, enumerable: true, configurable: true },
-      "showPwModal": { get: function () { return showPwModal; }, enumerable: true, configurable: true },
-      "showRecReplay": { get: function () { return showRecReplay; }, enumerable: true, configurable: true },
-      "showRelayBusy": { get: function () { return showRelayBusy; }, enumerable: true, configurable: true },
-      "showShareLink": { get: function () { return showShareLink; }, enumerable: true, configurable: true },
-      "showWhoIfOpen": { get: function () { return showWhoIfOpen; }, enumerable: true, configurable: true },
       "stopLobbyPreview": { get: function () { return stopLobbyPreview; }, enumerable: true, configurable: true },
       "tickAdminClose": { get: function () { return tickAdminClose; }, enumerable: true, configurable: true },
-      "tileNote": { get: function () { return tileNote; }, enumerable: true, configurable: true },
-      "turnPaint": { get: function () { return turnPaint; }, enumerable: true, configurable: true },
       "twButton": { get: function () { return twButton; }, enumerable: true, configurable: true },
-      "updateAppButtons": { get: function () { return updateAppButtons; }, enumerable: true, configurable: true },
       "updateBlurAllBtn": { get: function () { return updateBlurAllBtn; }, enumerable: true, configurable: true },
       "updateCamAllBtn": { get: function () { return updateCamAllBtn; }, enumerable: true, configurable: true },
       "updateMuteAllBtn": { get: function () { return updateMuteAllBtn; }, enumerable: true, configurable: true },
-      "updateReload": { get: function () { return updateReload; }, enumerable: true, configurable: true },
       "updateShareAllBtn": { get: function () { return updateShareAllBtn; }, enumerable: true, configurable: true },
       "viewTestHooks": { get: function () { return viewTestHooks; }, enumerable: true, configurable: true },
-      "waitPaint": { get: function () { return waitPaint; }, enumerable: true, configurable: true },
       "wakeMeet": { get: function () { return wakeMeet; }, enumerable: true, configurable: true },
-      "whoRepaint": { get: function () { return whoRepaint; }, enumerable: true, configurable: true },
-      "wireFsResize": { get: function () { return wireFsResize; }, enumerable: true, configurable: true },
       "wireMediaSession": { get: function () { return wireMediaSession; }, enumerable: true, configurable: true },
       "xvShowsVideo": { get: function () { return xvShowsVideo; }, enumerable: true, configurable: true }
     });
@@ -224,7 +92,142 @@
       for (const b of document.querySelectorAll('#vqrow button')) b.classList.toggle('sel', (b.dataset.vq || '') === __C.vqManual);
     }
     yield 35;
-    const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.';
+    const BC_WATCH_COPY = 'Watching the broadcast. You stay off camera. Your name and picture are only seen if you raise a hand and the host promotes you to the stage.',
+      // THE VIEW'S PAINTS (THINZERO): every repaint the core asks of this view is a topic on the link's paint bus, named
+      // after its painter (thin-page.json routes.paints); subscribed here, at the view's first value, before any paint.
+      viewPaints = __L.bus.on(Object.freeze({
+        paintVq,
+        hostBotCard,
+        paintRoomTrust,
+        paintAirKind,
+        placeDockForWidth,
+        paintOnAirBadge,
+        paintOnAirSide,
+        paintStatusNotice,
+        paintStatusSheet,
+        showAppearCard,
+        paintAssistant,
+        showHeldScreen,
+        waitPaint,
+        closeMoreForWait,
+        paintWaitDoor,
+        backGuardDrop,
+        pipReaim,
+        pipNote,
+        awayFull,
+        pipReturn,
+        paintChatGate,
+        paintStage,
+        layout,
+        paintStageMod,
+        paintStageBlurWhy,
+        explainHeldVideo,
+        clearAdminClose,
+        updateReload,
+        showClosedDialog,
+        paintRaisedHands,
+        paintAwayMark,
+        paintTileChrome,
+        paintBlurWhy,
+        paintAvatarImg,
+        paintBroadcastIdent,
+        ctPaintAgendaBtn,
+        ctAgendaTickPaint,
+        closeTileWin,
+        fsFollowTalk,
+        lgNote,
+        paintStatusAlert,
+        paintPeopleIfOpen,
+        paintJoinVeil,
+        paintStatusLine,
+        paintBcQuiet,
+        paintChipBottom,
+        paintAloneCard,
+        paintRoster,
+        releaseHeld,
+        paintWaitingSelf,
+        refreshAvatarSurfaces,
+        paintRb,
+        paintRbNow,
+        turnPaint,
+        wireFsResize,
+        paintTileOnGrid,
+        renderHandq,
+        paintProgressSteps,
+        renderFiles,
+        showPwModal,
+        whoRepaint,
+        capPaint,
+        showLoadRefusal,
+        applyAdminUi,
+        showRelayBusy,
+        paintStatusWhy,
+        massBannerTick,
+        islandNoteTick,
+        paintStageVoteTargets,
+        paintBroadcastSeats,
+        showWhoIfOpen,
+        paintStagePlate,
+        replaceAddress,
+        paintShareUrl,
+        paintStreamLink,
+        showShareLink,
+        renderLobbyList,
+        placeDeskName,
+        placeClearLine,
+        paintRoomTitle,
+        tileNote,
+        paintSoloApp,
+        setAppFavicon,
+        hideAppMissing,
+        paintTabTitle,
+        showAppPane,
+        setAppGif,
+        paintAppRoomBody,
+        refreshAudioBtn,
+        paintHelpTip,
+        openShareLiveModal,
+        showInviteModal,
+        applyHeaderChoice,
+        appCopyPaint,
+        paintAppGifFromLane,
+        applyRoomAudio,
+        paintCallOn,
+        paintCallBanner,
+        chatTrace,
+        paintChatBadge,
+        renderTranscript,
+        renderChat,
+        countClosedChat,
+        paintChatCount,
+        showCaption,
+        paintTxMark,
+        hideJoinPwModal,
+        paintChatNew,
+        paintQaBand,
+        renderQa,
+        placeQaBand,
+        paintHand,
+        showRecReplay,
+        capLangAsk,
+        emitLiveTranscript,
+        paintTranscriptControls,
+        paintFaceReact,
+        paintAudienceReacts,
+        blurNote,
+        showBlurNoteUnlessDialog,
+        hideDialogs,
+        showLeftDialog,
+        foldBarForApp,
+        clearAppView,
+        updateAppButtons,
+        paintAppWho,
+        appStageAskClose,
+        appStageAsk,
+        paintBotEyes,
+        paintBotView,
+        bridgeAgentToPage
+      }));
     if (__C.model.room.BROADCAST()) document.body.classList.add('broadcast');
     yield 39;
     // A SEAT WITH NO SCREEN PAINTS NO PICTURES. An agent's or a channel's page runs where nobody looks (a headless
@@ -4126,7 +4129,7 @@
     function svClear(v) {
       if (!v) return false;
       for (let el = v, i = 0; el && i < 4; el = el.parentElement, i++) {
-        if (el.classList && (el.classList.contains('blur1') || el.classList.contains('blur2'))) return false;
+        if (__C.model.media.faceShown(el)) return false;
         try { const f = getComputedStyle(el).filter; if (f && f !== 'none') return false; } catch (e) { return false; }
       }
       return true;
@@ -5774,32 +5777,6 @@
     function showRelayBusy() {
       (0, /*()*/__C.setStatus)('\u23f3 ' + __C.model.net.net().BUSY_TEXT, GifOS.timings.RELAY_BUSY_SHOW_MS);
       try { const el = document.getElementById('status'); if (el && el.dataset) el.dataset.kind = 'busy'; } catch (e) {}
-    }
-    yield 1563;
-
-    // The sweeper heals what it can and buries what's really gone:
-    //  - absent + link down past grace → tile removed
-    //  - present + link down → the initiator side re-offers with an ICE restart
-    // Why the frozen-tile check is NOT watching this pair ('' = watching):
-    // only a visible row-mate tile that has painted, whose camera is meant
-    // to be on and reaching me directly, can be judged frozen.
-    function frozenTileSkip(pid, p) {
-      const fst = __C.model.roster.statusOf().get(pid);
-      const vtr = p.stream && p.stream.getVideoTracks()[0];
-      if (!p.connected || p.relayed) return 'link';
-      if (document.hidden) return 'hidden';
-      if (typeof __C.botParks === 'function' && __C.model.me.visParkSent().get(pid) === true) return 'hidden';   // parked for the bot view: no frames is the ask
-      if (document.pictureInPictureElement && document.pictureInPictureElement === p.video) return 'pip'; // a floated tile paints in the float, not in the room: no frame count to judge here
-      if (!vtr || vtr.readyState !== 'live') return 'track';
-      if (!p.video || !(0, /*()*/__M.tileHolds)(p.video, p.stream) || p.video.paused || p.video.readyState === 0) return 'element';
-      if (!p.dc || p.dc.readyState !== 'open') return 'dc';
-      if (!(0, /*()*/__C.camPeer)(pid) || (0, /*()*/__C.mediaOk)(pid) === false) return 'mate';
-      // Only a row-mate my seat names can be judged: rebuilding any other pair closes a link the seat may be standing on.
-      if ((0, /*()*/__C.meshCoord)() && (0, /*()*/__C.meshSeat)() && !Array.from((0, /*()*/__C.meshSeat)().occ.values()).includes(pid)) return 'mate';
-      if (!fst || fst.camOff || fst.scr || (0, /*()*/__C.forcedCamOff)(pid)) return 'cam';
-      if ((0, /*()*/__C.peerAway)(pid)) return 'away';
-      if ((0, /*()*/__C.personOnStage)(pid)) return 'staged';
-      return '';
     }
     yield 1581;
     // L29.4 (the core's lgLeave leaves and knocks again): the line that says why, on while it rejoins.
@@ -12756,7 +12733,7 @@
         const pushFace = (id, v, cell, named, name, pack) => {
           const face = { id, cell: !!cell, live: v.videoWidth > 0, w: v.videoWidth, h: v.videoHeight,
             named: !!named, name: name || '',
-            bl: v.classList.contains('blur2') ? 2 : v.classList.contains('blur1') ? 1 : 0, luma: lumaOf(v, !!cell) };
+            bl: __C.model.media.faceShown(v), luma: lumaOf(v, !!cell) };
           if (pack) face.pack = true;
           out.faces.push(face);
         };
@@ -12859,8 +12836,8 @@
       // a joined peer by name whose fresh status has a hand up, as the host's queue line reads it
       handPeerForTest: (id, name) => { const t = Date.now(); __C.model.members.seedForTest(id, name, { camOff: true, muted: true, hand: t }); renderHandq(); return handqEl.textContent; },
       chatGateForTest: (off, admin) => { chatGateOverride = { off: !!off, admin: !!admin }; paintChatGate(); return document.getElementById('chat-in').placeholder; },
-      fsMain: () => ({ key: fsmain.dataset.key || null, bl: fsmain.classList.contains('blur2') ? 2 : fsmain.classList.contains('blur1') ? 1 : 0, fit: getComputedStyle(fsmain).objectFit }),
-      fsThumbBlur: (key) => { const th = Array.from(fsstrip.children).find((t) => t.dataset.key === key); const tv = th && th.querySelector('video'); if (!tv) return null; return tv.classList.contains('blur2') ? 2 : tv.classList.contains('blur1') ? 1 : 0; },
+      fsMain: () => ({ key: fsmain.dataset.key || null, bl: __C.model.media.faceShown(fsmain), fit: getComputedStyle(fsmain).objectFit }),
+      fsThumbBlur: (key) => { const th = Array.from(fsstrip.children).find((t) => t.dataset.key === key); const tv = th && th.querySelector('video'); if (!tv) return null; return __C.model.media.faceShown(tv); },
       // The blob Rebroadcast plays: the file saved when the host left the air.
       lastServiceForTest: async () => {
         if (!__C.model.room.bcLastService() || !__C.model.room.bcLastService().blob) return null;
@@ -13301,7 +13278,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 805, exports: {"appCopyPaint":1,"appRuntimeBoot":1,"appRuntimeClient":1,"appStageAsk":1,"appStageAskClose":1,"applyAdminUi":1,"applyChrome":1,"applyHeaderChoice":1,"applyRoomAudio":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"awayFull":1,"backGuardDrop":1,"blurNote":1,"bootMeetSession":1,"bridgeAgentToPage":1,"capLangAsk":1,"capPaint":1,"capSourceOpen":1,"chatTrace":1,"clearAdminClose":1,"clearAppView":1,"closeFsView":1,"closeMoreForWait":1,"closeTileWin":1,"countClosedChat":1,"ctAgendaOpen":1,"ctAgendaTickPaint":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPaintAgendaBtn":1,"ctPresent":1,"dbgMeterShow":1,"emitLiveTranscript":1,"enterPip":1,"explainHeldVideo":1,"foldBarForApp":1,"frozenTileSkip":1,"fsFitPaint":1,"fsFollowTalk":1,"fsRefreshIfOpen":1,"hideAppMissing":1,"hideDialogs":1,"hideJoinPwModal":1,"hostBotCard":1,"inviteLinkForModal":1,"islandNoteTick":1,"layout":1,"lgNote":1,"loadScriptOnce":1,"makeTile":1,"massBannerTick":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"openShareLiveModal":1,"paintAirKind":1,"paintAloneCard":1,"paintAppGifFromLane":1,"paintAppRoomBody":1,"paintAppWho":1,"paintAssistant":1,"paintAudienceReacts":1,"paintAvatarImg":1,"paintAwayMark":1,"paintBcQuiet":1,"paintBlurWhy":1,"paintBotEyes":1,"paintBotView":1,"paintBroadcastChrome":1,"paintBroadcastIdent":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintBroadcastSeats":1,"paintCallBanner":1,"paintCallOn":1,"paintCallState":1,"paintCcLocal":1,"paintChatBadge":1,"paintChatCount":1,"paintChatGate":1,"paintChatNew":1,"paintChipBottom":1,"paintControls":1,"paintFaceReact":1,"paintFit":1,"paintHand":1,"paintHelpTip":1,"paintInviteSlot":1,"paintJoinVeil":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintOnAirBadge":1,"paintOnAirSide":1,"paintPeopleIfOpen":1,"paintProgressSteps":1,"paintQaBand":1,"paintRaisedHands":1,"paintRb":1,"paintRbNow":1,"paintRoomTitle":1,"paintRoomTrust":1,"paintRoster":1,"paintShare":1,"paintShareUrl":1,"paintSoloApp":1,"paintStage":1,"paintStageBlurWhy":1,"paintStageMod":1,"paintStagePlate":1,"paintStageVoteTargets":1,"paintStatusAlert":1,"paintStatusLine":1,"paintStatusNotice":1,"paintStatusSheet":1,"paintStatusWhy":1,"paintStreamLink":1,"paintTabTitle":1,"paintTileChrome":1,"paintTileOnGrid":1,"paintTranscriptControls":1,"paintTxMark":1,"paintVq":1,"paintWaitDoor":1,"paintWaitingSelf":1,"phoneLayout":1,"pipNote":1,"pipReaim":1,"pipReturn":1,"pipSource":1,"placeClearLine":1,"placeDeskName":1,"placeDockForWidth":1,"placeFit":1,"placeHandq":1,"placeQaBand":1,"reassertVisLift":1,"refreshAudioBtn":1,"refreshAvatarSurfaces":1,"releaseHeld":1,"renderChat":1,"renderFiles":1,"renderHandq":1,"renderLobbyList":1,"renderQa":1,"renderTranscript":1,"replaceAddress":1,"setAppFavicon":1,"setAppGif":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showAppPane":1,"showAppearCard":1,"showBlurNoteUnlessDialog":1,"showCaption":1,"showClosedDialog":1,"showForkPick":1,"showHeldScreen":1,"showInviteModal":1,"showLeftDialog":1,"showLoadRefusal":1,"showLobby":1,"showPwModal":1,"showRecReplay":1,"showRelayBusy":1,"showShareLink":1,"showWhoIfOpen":1,"stopLobbyPreview":1,"tickAdminClose":1,"tileNote":1,"turnPaint":1,"twButton":1,"updateAppButtons":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateReload":1,"updateShareAllBtn":1,"viewTestHooks":1,"waitPaint":1,"wakeMeet":1,"whoRepaint":1,"wireFsResize":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"botParks":1,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"camPeer":0,"mediaOk":0,"meshCoord":0,"meshSeat":0,"peerAway":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"personOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{"tileHolds":1}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 804, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"applyChrome":1,"applyRoomHelp":1,"armMeetDialogs":1,"atPwPrompt":1,"bootMeetSession":1,"capSourceOpen":1,"closeFsView":1,"ctAgendaOpen":1,"ctAppInfo":1,"ctFaces":1,"ctInit":1,"ctPresent":1,"dbgMeterShow":1,"enterPip":1,"fsFitPaint":1,"fsRefreshIfOpen":1,"inviteLinkForModal":1,"loadScriptOnce":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"openFsView":1,"paintBroadcastChrome":1,"paintBroadcastJoinNote":1,"paintBroadcastRole":1,"paintCallState":1,"paintCcLocal":1,"paintControls":1,"paintFit":1,"paintInviteSlot":1,"paintLiveBadge":1,"paintMyAvatarPreview":1,"paintShare":1,"phoneLayout":1,"pipSource":1,"placeFit":1,"placeHandq":1,"reassertVisLift":1,"setBotView":1,"setTileLetter":1,"sgaAppOwner":1,"showAppMissing":1,"showForkPick":1,"showLobby":1,"stopLobbyPreview":1,"tickAdminClose":1,"twButton":1,"updateBlurAllBtn":1,"updateCamAllBtn":1,"updateMuteAllBtn":1,"updateShareAllBtn":1,"viewTestHooks":1,"wakeMeet":1,"wireMediaSession":1,"xvShowsVideo":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"idleDock":1,"barPlan":1,"uiText":1,"dockLabelSet":1,"hasAdminRoom":0,"uiLang":1,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"frozeThisBeat":1,"reactRoomState":1,"seatDark":0,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"pipFallback":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"blurLevel":0,"progressStart":1,"progressTick":1,"progressWords":1,"homeHref":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"fsCropBox":1,"viewNote":1,"fsFeedLive":1,"blurLevelFor":1,"sharingScreen":0,"nameInitial":1,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"hostWords":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"viewWord":1,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctText":1,"ctAspect":1,"turnHeld":1,"shareFirewallWords":1,"ctLabel":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"esc":0,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"messageMentionsMe":1,"mentionToken":1,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"uid":0,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbFmt":1,"rbToggle":1,"rbStop":1,"rbNoun":0,"rbTitle":1,"findSharedApp":1,"canIRunApp":0,"shareSheetFocusId":1,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"trLangOf":0,"ccLocalBlocked":1,"ccMB":0,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"focusOf":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"modalFocusables":1,"modalDismissBtn":1,"viewerShareUrl":1,"bcStartAt":1,"bcWhenWords":1,"armCopiedLabel":1,"linkRowHtml":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"appStagePlan":1,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"newNeg":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"recDefaultQuality":1,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

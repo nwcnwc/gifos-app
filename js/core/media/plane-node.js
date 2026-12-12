@@ -1676,6 +1676,7 @@
     def('retireMixTracks', retireMixTracks);
     def('adapt', () => {});             // no encoder of my own to tune: forwarded and Opus tracks keep their own rate
     def('tileHolds', () => false);      // no tiles: no screen holds a stream
+    def('frozenFacts', () => '');       // no screen: a received picture is decoded here, never hidden, floated or unbound
     def('stubDuties', stubDuties);
     def('bindClaim', bindClaim);
     def('unbindClaim', unbindClaim);

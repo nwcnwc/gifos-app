@@ -70,10 +70,11 @@
       C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
       wants: function (n) { return own.call(needs, n); },
       // paint(n...): each named paint call the core makes is this surface's one repaint
-      paintsAll: function (list, paint) { list.forEach(function (n) { if (own.call(needs, n)) fn(n, paint); }); },
+      paintsAll: function (list, paint) { list.forEach(function (n) { fn(n, paint); }); },   // a paint the core says on the bus is no need: every listed name paints
       finish: function () {
         Object.keys(mine).forEach(function (n) { Object.defineProperty(names, n, { value: mine[n], writable: true, enumerable: true, configurable: true }); });
         names.standInsForTest = function () { return Array.from(counts); };
+        if (L.bus) L.bus.on(Object.assign({}, mine));   // each painter of this view, on the link's paint bus (THINZERO)
         return names;
       },
     };
