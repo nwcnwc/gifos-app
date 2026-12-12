@@ -1493,7 +1493,18 @@
       if (!pipCardPaint(true)) { pipCard = null; __C.act.unsink(video); video.remove(); return null; }
       return pipCard;
     }
-    yield 342;
+    // Bounded: a card that has no frame yet is waited for at most PIP_CARD_READY_MS.
+    function pipCardReady(c) {
+      if (c.video.readyState >= 1) return Promise.resolve(true);
+      return new Promise((res) => {
+        let done = false, t = 0;
+        const fin = (ok) => { if (done) return; done = true; clearTimeout(t); c.video.removeEventListener('loadedmetadata', on); res(ok); };
+        const on = () => fin(true);
+        t = setTimeout(() => fin(c.video.readyState >= 1), __G.timings.PIP_CARD_READY_MS);
+        c.video.addEventListener('loadedmetadata', on);
+        if (c.track && typeof c.track.requestFrame === 'function') { try { c.track.requestFrame(); } catch (e) {} }
+      });
+    }
     function pipCardRun(on) {
       const c = pipCard; if (!c) return;
       if (on && !c.stop) {
@@ -1518,7 +1529,7 @@
       pipCardPaint(true);
       pipManual = !!manual;
       pipNote('card-ask', { rs: c.video.readyState });
-      if (c.video.readyState < 1 && !(await (0, /*()*/__C.pipCardReady)(c))) { pipNote('card-unready'); if (manual) pipManual = false; return false; }
+      if (c.video.readyState < 1 && !(await pipCardReady(c))) { pipNote('card-unready'); if (manual) pipManual = false; return false; }
       try { await c.video.requestPictureInPicture(); }
       catch (e) { pipNote('el-refused', { err: e && e.name, card: 1 }); if (manual) pipManual = false; return false; }
       pipCardRun(true);
@@ -1577,7 +1588,7 @@
         return;
       }
       const epoch = pipEpoch;
-      if (v.id === 'piplens' && v.readyState < 1 && !(await (0, /*()*/__C.pipCardReady)(pipFloatEl.lens))) { pipNote('lens-unready'); if (manual) await pipCardFloat(manual, byBrowser); return; }
+      if (v.id === 'piplens' && v.readyState < 1 && !(await pipCardReady(pipFloatEl.lens))) { pipNote('lens-unready'); if (manual) await pipCardFloat(manual, byBrowser); return; }
       try {
         if (v.requestPictureInPicture) await v.requestPictureInPicture();
         else if (v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture')) v.webkitSetPresentationMode('picture-in-picture');
@@ -1602,7 +1613,7 @@
       const v = pipFloatEl(pipPick());
       if (!v || document.pictureInPictureElement === v) return;
       const epoch = pipEpoch;
-      if (v.id === 'piplens' && v.readyState < 1 && !(await (0, /*()*/__C.pipCardReady)(pipFloatEl.lens))) { pipNote('lens-unready'); return; }
+      if (v.id === 'piplens' && v.readyState < 1 && !(await pipCardReady(pipFloatEl.lens))) { pipNote('lens-unready'); return; }
       pipNote('el-ask', { lens: v.id === 'piplens' });
       try {
         if (v.requestPictureInPicture) await v.requestPictureInPicture();
@@ -4794,7 +4805,7 @@
         }
       } else if (id) {
         // Pin puts a person's own tile on my Stage. A Stadium face has no tile of its own here, so it offers none.
-        const pinnable = el.id !== 'stadwhole' || !!((0, /*()*/__C.twPeer)(id) && (0, /*()*/__C.twPeer)(id).tile && (0, /*()*/__C.twPeer)(id).tile.style.display !== 'none');
+        const pinnable = el.id !== 'stadwhole' || !!((id && __C.model.roster.peers().get(id)) && (id && __C.model.roster.peers().get(id)).tile && (id && __C.model.roster.peers().get(id)).tile.style.display !== 'none');
         if (pinnable) row.appendChild(twButton(focusId === id ? 'Unpin' : 'Pin', focusId === id, () => {
           focusId = focusId === id ? null : id;
           closeTileWin();
@@ -4810,7 +4821,7 @@
       if (row.childNodes.length) (side || sec).appendChild(row);
       if (info.childNodes.length) (side || win).appendChild(info);
       // The tile's own per-person controls (role-aware, painted by updateTile).
-      const p = (0, /*()*/__C.twPeer)(id);
+      const p = (id && __C.model.roster.peers().get(id));
       if (!isMe && p && p.modbar) {
         tileWin.modbar = p.modbar; tileWin.home = p.tile;
         try { __C.act.stale('tile', id); } catch (e) {}
@@ -5610,6 +5621,19 @@
       el.classList.toggle('on', !!(url || (name && document.querySelector('#stagefeed .rowtile'))) && !(isMe && typeof bcLinkOnStage === 'function' && bcLinkOnStage()));
       if (typeof paintStagePlate === 'function') paintStagePlate();
     }
+    function avatarChip(byId) {
+      let url = '', hash = '';
+      if (byId === __C.model.me.myId()) {
+        const a = (__G.store.identity() || {}).avatar;
+        if (a && a.url) { url = a.url; hash = a.hash || ''; }
+      } else {
+        const q = __C.model.roster.peers().get(byId);
+        if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; }
+      }
+      if (!url) return '';
+      const q2 = byId === __C.model.me.myId() ? null : __C.model.roster.peers().get(byId);
+      return '<img class="avchip" alt="" data-hash="' + __G.pure.esc(hash) + '"' + (q2 && q2.avatarNote ? ' title="' + __G.pure.esc(q2.avatarNote) + '"' : '') + ' src="' + url + '">';
+    }
     yield 1161;
     function turnPaint() {
       const facts = __C.model.room.turnLinks() ? Array.from(__C.model.room.turnFacts().values()) : [];
@@ -5923,7 +5947,19 @@
     // The banner repaints ONLY when the derived line actually changed — the
     // 2s beat costs one string compare, never idle DOM churn.
     let handqHtml = '';
-    yield 1579;
+    yield 1578;
+    function bcActButtons(id, opts) {
+      const parts = [];
+      const add = (act, label) => {
+        parts.push('<button type="button" data-bc-act="' + act + '" data-pid="' + __G.pure.esc(id) + '">' + label + '</button>');
+      };
+      if (opts.promote) add('promote', 'Promote');
+      if (opts.demote) add('demote', 'Demote');
+      if (opts.mute) add('mute', __C.model.bc.bcModOn(id, 'mute') ? 'Unmute' : 'Mute');
+      if (opts.blur) add('blur', __C.model.bc.bcModOn(id, 'blur') ? 'Unblur' : 'Blur');
+      if (opts.ban) add('ban', 'Ban');
+      return parts.join('');
+    }
     function paintBroadcastSeats() {
       const el = document.getElementById('bc-seats');
       if (!el) return;
@@ -5932,7 +5968,7 @@
       if (!ids.length) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const html = '<div class="bc-hands-h">On stage</div>' + ids.map((id) => {
         return '<div class="bc-seat" data-id="' + __G.pure.esc(id) + '"><span class="bc-seat-name">' + __G.pure.esc(__C.model.roster.displayName(id)) + '</span>'
-          + (0, /*()*/__C.bcActButtons)(id, { demote: true, mute: true, blur: true, ban: true }) + '</div>';
+          + bcActButtons(id, { demote: true, mute: true, blur: true, ban: true }) + '</div>';
       }).join('');
       if (el.innerHTML !== html) el.innerHTML = html;
       el.classList.add('on');
@@ -5950,7 +5986,7 @@
       let html;
       if (__C.model.room.BROADCAST()) {
         const rows = q.slice(0, 8).map((e) => {
-          const actions = (__C.model.door.amAdmin() && e.i !== __C.model.me.myId()) ? (0, /*()*/__C.bcActButtons)(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
+          const actions = (__C.model.door.amAdmin() && e.i !== __C.model.me.myId()) ? bcActButtons(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
           return '<div class="bc-hand" data-id="' + __G.pure.esc(e.i) + '"><span class="hq" data-id="' + __G.pure.esc(e.i) + '">' + __G.pure.esc(e.n) + '</span>' + actions + '</div>';
         }).join('');
         html = !q.length ? ''
@@ -6655,6 +6691,32 @@
           : 'The stage is muted on this device. Everyone else still hears it.');
       } catch (e) {}
     };
+    yield 1731;
+    function agoLabel(ts) {
+      const s = Math.max(1, Math.floor((Date.now() - (ts || 0)) / 1000));
+      if (s < 60) return 'just now';
+      const m = Math.floor(s / 60); if (m < 60) return m + 'm ago';
+      const h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
+      const d = Math.floor(h / 24); if (d < 7) return d + 'd ago';
+      const w = Math.floor(d / 7); if (w < 5) return w + 'w ago';
+      return Math.floor(d / 30) + 'mo ago';
+    }
+    yield 1733;
+    function lobBadge(e) {
+      const k = __C.model.room.lobKind(e);
+      if (k === 'open' && __C.model.consts.CAST_SURFACE()) return '';
+      const word = k === 'host' ? __G.pure.uiText('lobBadgeHost', 'Private · Host') : k === 'private' ? __G.pure.uiText('lobBadgePrivate', 'Private') : __G.pure.uiText('lobBadgeOpen', 'Open');
+      return '<span class="li-badge li-kind-' + k + '">' + __G.pure.esc(word) + '</span>';
+    }
+    function lobRow(e, marked) {
+      return '<div class="lob-item" data-url="' + __G.pure.esc(e.url) + '">' +
+        '<button type="button" class="lob-star" data-star="' + __G.pure.esc(e.url) + '" aria-label="Save" title="' + (marked ? 'Saved' : 'Save') + '">' + (marked ? '★' : '☆') + '</button>' +
+        '<div class="li-main"><span class="li-name">' + __G.pure.esc(e.name || __C.model.consts.SURFACE_NAME()) +
+          lobBadge(e) + '</span>' +
+          '<span class="li-sub">' + agoLabel(e.ts) + '</span></div>' +
+        '<button type="button" class="row-del" data-del="' + __G.pure.esc(e.url) + '" title="Remove" aria-label="Remove">' + __C.model.consts.DEL_ICON() + '</button>' +
+      '</div>';
+    }
     yield 1739;
     function renderLobbyList() {
       // Filtered by surface as well as read from the surface's own key: the list
@@ -6664,7 +6726,7 @@
       const marks = __C.model.room.loadList(__C.model.consts.MEET_MARKS()).filter(mine);
       const markSet = new Set(marks.map((m) => m.url));
       const recents = __C.model.room.loadList(__C.model.consts.MEET_HIST()).filter((e) => mine(e) && !markSet.has(e.url));
-      const html = marks.map((m) => (0, /*()*/__C.lobRow)(m, true)).join('') + recents.map((e) => (0, /*()*/__C.lobRow)(e, false)).join('');
+      const html = marks.map((m) => lobRow(m, true)).join('') + recents.map((e) => lobRow(e, false)).join('');
       document.getElementById('lob-list').innerHTML = html;
       document.getElementById('lob-empty').style.display = html ? 'none' : '';
     }
@@ -7505,7 +7567,31 @@
       const w = document.getElementById('trwrap');
       return !!(w && w.classList.contains('show'));
     }
-    yield 1896;
+    yield 1894;
+    function linkifyEscaped(escaped, allowLinks) {
+      if (!allowLinks) return String(escaped || '');
+      return String(escaped || '').replace(/https?:\/\/[^\s<"]+/gi, (raw) => {
+        let url = raw;
+        let trail = '';
+        const end = url.match(/[),.;!?]+$/);
+        if (end) { trail = end[0]; url = url.slice(0, -trail.length); }
+        if (!/^https?:\/\//i.test(url) || url.length < 8) return raw;
+        return '<a class="clink" href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>' + trail;
+      });
+    }
+    function withMentions(text, allowLinks) {
+      let html = linkifyEscaped(__G.pure.esc(text), allowLinks);
+      const names = __C.model.chat.people().slice().sort((a, b) => b.length - a.length);
+      for (const name of names) {
+        const token = __G.pure.esc('@' + name);
+        if (html.indexOf(token) < 0) continue;
+        html = html.split(/(<[^>]+>)/).map((part) => {
+          if (part.charAt(0) === '<') return part;
+          return part.split(token).join('<b class="cmention">' + token + '</b>');
+        }).join('');
+      }
+      return html;
+    }
     function mentionToken(value, caret) {
       const upto = String(value || '').slice(0, caret);
       const m = upto.match(/(?:^|\s)@([^\s@]*)$/);
@@ -7559,14 +7645,14 @@
         const allowLinks = __C.model.chat.linksAllowed(m.byId);
         const showReact = __C.model.chat.viewerMayReact();
         const body = (allowLinks && m.link)
-          ? (0, /*()*/__C.withMentions)(m.text, true) + ' <a href="' + __G.pure.esc(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
-          : (0, /*()*/__C.withMentions)(m.text, allowLinks);
+          ? withMentions(m.text, true) + ' <a href="' + __G.pure.esc(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
+          : withMentions(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
         const del = __C.model.door.amAdmin() ? '<button class="row-del" data-cdel="' + __G.pure.esc(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         const when = __C.model.chat.when(m.at);
         const stamp = when ? '<small class="cwhen">' + __G.pure.esc(when) + '</small>' : '';
-        const who = '<span class="cwho"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(m.byId) || '') : '') + __G.pure.esc(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
+        const who = '<span class="cwho"><b>' + (typeof avatarChip === 'function' ? (avatarChip(m.byId) || '') : '') + __G.pure.esc(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
         const quote = (m.reply && m.reply.text)
           ? '<blockquote class="cquote"><b>' + __G.pure.esc(m.reply.by || '') + '</b><span>' + __G.pure.esc(m.reply.text) + '</span></blockquote>'
           : '';
@@ -8889,7 +8975,7 @@
       const log = document.getElementById('trlog');
       const lines = __C.model.cc.trBlocks();
       const mine = __C.model.cc.trLang();
-      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof __C.avatarChip === 'function' ? ((0, /*()*/__C.avatarChip)(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc(__C.model.cc.trNote(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
+      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof avatarChip === 'function' ? (avatarChip(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc(__C.model.cc.trNote(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
       const all = shotsInline(lines);
       const html = all.length
         ? all.map(row).join('')
@@ -13445,7 +13531,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 831, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"pipCardReady":1,"wireModbar":1,"paintModbarButtons":1,"stageFeedVideo":1,"ctAspect":1,"applyViewerCrop":1,"twPeer":1,"twCaptionsButton":1,"ensureAc":1,"clog":0,"bcActButtons":1,"lobRow":1,"mintHostKey":1,"DEBUG_ON":0,"withMentions":1,"avatarChip":1,"sendAll":1,"admSigned":1,"model":0,"act":0},"media":{},"lib":{"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 839, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"wireModbar":1,"paintModbarButtons":1,"stageFeedVideo":1,"ctAspect":1,"applyViewerCrop":1,"twCaptionsButton":1,"ensureAc":1,"clog":0,"mintHostKey":1,"DEBUG_ON":0,"sendAll":1,"admSigned":1,"model":0,"act":0},"media":{},"lib":{"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"providers":0,"pure":0,"rights":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
