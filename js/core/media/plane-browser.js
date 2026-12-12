@@ -9814,7 +9814,7 @@
       try { (0, /*()*/__C.reactRoomState)(); } catch (e) {}
       try { (0, /*()*/__C.updateMediaSession)(); } catch (e) {}
     }
-    yield 3397;
+    yield 3396;
 
     // Test hook: lets the e2e suite observe mesh + quality state.
     // AUDIO-OUT FORENSICS (debugDump audio, read-only): where each voice should leave the page. Every media
@@ -9849,7 +9849,7 @@
         folds, comp, standby: sb,
       };
     }
-    yield 3476;
+    yield 3475;
     function dbgMeterSources() {
       const out = [];
       const nm = (id) => (id ? (__C.rosterNames[id] || String(id).slice(0, 8)) : null);
@@ -9879,7 +9879,7 @@
       { const tr = prodPack && prodPack.stream && prodPack.stream.getAudioTracks ? prodPack.stream.getAudioTracks()[0] : null; if (tr) out.push({ path: 'send', who: 'prod', track: tr, g: 1 }); }   // my row's product, as it leaves
       return out;
     }
-    yield 3507;
+    yield 3509;
     // CAMERA WATCH (js/meet-camwatch.js): a camera seat's own look at its own camera, here on the device; nothing leaves.
     // -> { score: the share of a small grey frame that changed since the last look (0..1), lum: how bright it is (0..1),
     //      acc: the device's acceleration with gravity in m/s² (null with no sensor) } or null with no live camera.
@@ -9946,7 +9946,7 @@
       if (!(window.GifOS && GifOS.pose)) return undefined;   // the helper is still arriving (a deferred script)
       return GifOS.pose.look(t);
     }
-    yield 3527;
+    yield 3529;
     // One still: the rect r of element v, 160 px wide, blurred to lv, as { w, h, t: 'jpeg', d } (or null). s keeps the canvases.
     function stillDraw(s, v, r, lv) {
       const W = 160, H = Math.max(8, Math.min(320, Math.round(W * r.sh / r.sw)));
@@ -10039,7 +10039,7 @@
       try { if (mixAc) { const c = mixAc; mixAc = null; c.close(); } } catch (e) {}
     }
     function orders() {
-      return { dump: () => audioDump(), frozen: (p) => frozenFacts(p), faceShown: (el) => faceShown(el), testHooks: (v) => mediaTestHooks(v), sink: (el, f) => sinkBind(el, f), recStop: () => recStop(), recRestart: () => { recRestart = { scope: 'app', quality: recQuality, matchMix: recMatchMix, toLibrary: recToLib, encrypt: recEncrypt }; if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} recSay(); } }, recRelease: (saved) => recRelease(saved), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say), whisperRetry: () => wspRetry(), mic: () => micTap(), late: (kind) => lateMedia(kind), micRows: () => micRows(), micPick: (id) => pickMic(id), speaker: (id) => pickSpeaker(id), cam: (on) => (on ? turnCameraOn() : turnCameraOff()), camRows: () => camRows(), camDevice: (id) => pickCamDevice(id), flip: (facing) => flipCam(facing), stopCapture: () => stopCaptureTail(), audioClose: () => closeMixAc() };
+      return { canvas: () => document.createElement('canvas'), dump: () => audioDump(), frozen: (p) => frozenFacts(p), faceShown: (el) => faceShown(el), testHooks: (v) => mediaTestHooks(v), sink: (el, f) => sinkBind(el, f), recStop: () => recStop(), recRestart: () => { recRestart = { scope: 'app', quality: recQuality, matchMix: recMatchMix, toLibrary: recToLib, encrypt: recEncrypt }; if (recRec && recRec.state !== 'inactive') { try { recRec.stop(); } catch (e) {} recSay(); } }, recRelease: (saved) => recRelease(saved), whisperRescan: () => armWhisperRescan(), whisperLeave: (say) => wspToBrowser(say), whisperRetry: () => wspRetry(), mic: () => micTap(), late: (kind) => lateMedia(kind), micRows: () => micRows(), micPick: (id) => pickMic(id), speaker: (id) => pickSpeaker(id), cam: (on) => (on ? turnCameraOn() : turnCameraOff()), camRows: () => camRows(), camDevice: (id) => pickCamDevice(id), flip: (facing) => flipCam(facing), stopCapture: () => stopCaptureTail(), audioClose: () => closeMixAc() };
     }
     // THE COMPOSITE TILES: the Stadium (sink role 'stadium', id 'sd') and the Stage strip (role 'strip', id 'sgs'). The plane
     // reports each ('stadium': { on, quiet, sid }; 'strip': { on, sid }) and the view makes the tile on that report and declares

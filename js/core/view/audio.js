@@ -8,7 +8,7 @@
  * Row or Stadium pictures, no broadcast. This page is the app surface (GifOS.viewSurface 'app'): the core keeps a camera
  * here on the Stage only. The meeting itself is the same signed core and
  * browser media plane as the meeting page, hosted through the shared view kit (js/core/view/kit.js):
- *   - a person is heard through a real element: makeTile hands the core a hidden tile with a real <video>, and the media
+ *   - a person is heard through a real element: makeTile builds a hidden tile with a real <video> and declares it to the core, and the media
  *     plane plays its sound through that video's companion <audio> (busVolume), exactly as on the meeting page;
  *   - the mic button is a real element the view kit wires (viewKit.micControls: a tap is act.mic, the core's gates and the plane's capture);
  *   - so is the camera button (camBtn: the kit's camera choice, act.cam; the core steps the person onto the Stage at the pick);
@@ -67,7 +67,7 @@
       var rec = { tile: tile, video: video, label: label, avatar: mk('avatar'), chips: mk('chips'), cap: mk('cap'), modbar: mk('modbar'), voteBtn: document.createElement('button') };
       if (!headless) ears.appendChild(tile);
       paintWho();
-      return rec;
+      C.act.sink(tile, { role: 'tile', id: id, parts: rec });   // the meeting keeps it on the person's record
     });
     fn('paintTileOnGrid', function (t) { if (t && !t.isConnected) ears.appendChild(t); });
     // The frozen-picture check judges only a tile someone can see. This view shows no picture (its tiles are hidden; a
@@ -714,7 +714,6 @@
       var pct = Math.max(1, Math.min(99, Math.round((big.got / big.n) * 100)));
       box.textContent = big.got >= big.n ? 'Opening ' + ($('appname').textContent || 'the app') + '…' : 'Copying ' + ($('appname').textContent || 'the app') + ' — ' + pct + '%';
     });
-    fn('newCanvas', function () { return document.createElement('canvas'); });
     fn('chatPanelOpen', function () { return false; });
     // the view kit's popovers (the microphone and camera choosers) open above the control they belong to
     fn('placeDockPopover', function (el, anchor) {

@@ -9,7 +9,7 @@
  *     linker's counted stand-ins (GifOS.core.standIn, as the Node host's headless view), and the view's VARIABLES the
  *     media plane reads (its elements) are real: the stage feed this page shows, detached stand-ins for controls a
  *     player does not have;
- *   - a view function whose result the core takes apart returns a record (makeTile, as js/core/node.js VIEW_RECORDS);
+ *   - a tile the core says is born (makeTile) is declared back to it with its parts (act.sink, role 'tile');
  *   - the player draws what the core already decides: the stage picture the media plane hands paintStageStrip, the
  *     blur level blurLevelFor gives each face on the stage, the not-live line paintBcQuiet carries, the door's
  *     password prompt showPwModal raises, the count the room keeps, the chat lines and the host's chat and reaction
@@ -500,7 +500,7 @@
       var cap = document.createElement('div'); cap.className = 'cap';
       tile.appendChild(video); tile.appendChild(avatar); tile.appendChild(label);
       if (!headless) $('emb-tiles').appendChild(tile);
-      return { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') };
+      C.act.sink(tile, { role: 'tile', id: id, parts: { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') } });   // the meeting keeps it on the person's record
     });
     // The strip is the room's row, as /meet lays it out: the people on the Stage are the picture above and get no second
     // face here (the core's stageIds, the same answer /meet's layout reads); a sharer's face stays in the row (their screen
