@@ -393,7 +393,9 @@
       inp.value = '';
       const api = f.api(); if (!api || typeof api.unlock !== 'function' || !pw.trim()) return;
       const r = api.unlock(pw);
-      if (r && r.ok) { f.pwTry = 'sent'; f.pwOpened = false; el.querySelector('.err').hidden = true; }
+      // the seat knocks with it at once (unlock returns locked:false): from here on, the door asking again IS the refusal.
+      // Known from this answer, never from catching the unlocked moment on a look (the door refuses in tens of ms).
+      if (r && r.ok) { f.pwTry = 'sent'; f.locked = !!r.locked; el.querySelector('.err').hidden = true; }
     });
     doc.getElementById('pwasks').appendChild(el);
     asks.set(f.k, el);
@@ -401,9 +403,9 @@
   }
   function paintAsks() {
     for (const f of frames.values()) {
-      // a wrong password: the seat knocked with it (not locked for a moment) and the door asked again
-      if (f.pwTry === 'sent' && !f.locked) f.pwOpened = true;
-      if (f.pwTry === 'sent' && f.locked && f.pwOpened) f.pwTry = 'wrong';
+      // a wrong password: after the knock with it (f.locked false from unlock's answer) the door asked again; the right one seats it
+      if (f.pwTry === 'sent' && f.locked) f.pwTry = 'wrong';
+      else if (f.pwTry === 'sent' && f.st && f.st.door && f.st.door.seated) f.pwTry = '';
       if (!f.locked && !asks.has(f.k)) continue;
       const el = askEl(f);
       el.hidden = !f.locked;
