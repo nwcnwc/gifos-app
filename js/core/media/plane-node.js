@@ -1628,7 +1628,7 @@
       v.camChooserOpenForTest = () => false;
     };
     def('order', (verb, ...args) => {
-      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRestart: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
+      const NODE_ORDERS = { dump: () => ({ plane: 'node' }), frozen: () => '', faceShown: () => 0, testHooks: (v) => nodeTestHooks(v), sink: () => null, recStop: () => {}, recRestart: () => {}, recRelease: () => {}, stopCapture: () => {}, audioClose: () => {} };
       const f = NODE_ORDERS[verb];
       if (!f) throw new Error('order: no verb ' + verb);
       return f(...args);
@@ -1676,7 +1676,6 @@
     def('retireMixTracks', retireMixTracks);
     def('adapt', () => {});             // no encoder of my own to tune: forwarded and Opus tracks keep their own rate
     def('tileHolds', () => false);      // no tiles: no screen holds a stream
-    def('frozenFacts', () => '');       // no screen: a received picture is decoded here, never hidden, floated or unbound
     def('stubDuties', stubDuties);
     def('bindClaim', bindClaim);
     def('unbindClaim', unbindClaim);
