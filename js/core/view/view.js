@@ -248,7 +248,7 @@
       try { bc = !!__C.model.room.BROADCAST(); } catch (e) { bc = false; }
       if (!bc) return null;
       const up = new Set();
-      try { (0, /*()*/__C.stageIds)().forEach((id) => up.add(id)); } catch (e) {}
+      try { __C.model.stage.ids().forEach((id) => up.add(id)); } catch (e) {}
       try { __C.model.door.adminsNow().forEach((id) => up.add(id)); } catch (e) {}
       try {
         if ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || document.body.classList.contains('amadmin')) up.add(__C.model.me.myId() || 'me');
@@ -1035,7 +1035,7 @@
       // and the Stage's own line read the same answer, so the banner never says WATCHING while the page is still asking
       // to get in (live .57 /cast, Nathan 11-27). The host's lamp follows her picture and her link, as before.
       let js = '';
-      try { if (!host && typeof __C.joinState === 'function') js = (0, /*()*/__C.joinState)().state; } catch (e) { js = 'connecting'; }   // asked before the meeting has set it: not in yet
+      try { if (!host) js = __C.model.me.joinState().state; } catch (e) { js = 'connecting'; }   // asked before the meeting has set it: not in yet
       const pre = host ? !!(__C.model.room.rbNow() && __C.model.room.rbNow().v) : (js ? js === 'watching' : (!joining && !alone)) && (0, /*()*/__C.bcPreInRoom)();
       let state, label, aria;
       if (pre) { state = 'pre'; label = 'PRERECORDED'; aria = 'Prerecorded, not live'; }
@@ -1303,7 +1303,7 @@
     // (no password, no admin here, not everyone ready, Blur guests). Two
     // reasons, or one clear face, and the faces' own tiles say it instead.
     function paintStageBlurWhy() {
-      const ids = (0, /*()*/__C.stageIds)();
+      const ids = __C.model.stage.ids();
       const reasons = ids.map((pid) => (pid === __C.model.me.myId() ? (0, /*()*/__C.tileBlurWhy)('me', __C.model.me.myStatus(), 'stage') : (0, /*()*/__C.tileBlurWhy)(pid, __C.model.roster.statusOf().get(pid), 'stage')));
       const why = reasons.length && reasons.every((r) => r && r === reasons[0]) ? reasons[0] : '';
       for (const el of document.querySelectorAll('#stagefeed > .rowtile')) paintBlurWhy({ tile: el }, why);
@@ -1474,7 +1474,7 @@
       if (!force && sig === c.sig) return false;
       c.sig = sig;
       for (const p of [m.me].concat(m.others)) p.initial = __G.pure.nameInitial(p.name);
-      m.w = __C.PIP_CARD_W; m.h = __C.PIP_CARD_H; m.rows = __C.PIP_CARD_ROWS;
+      m.w = __C.model.consts.PIP_CARD_W(); m.h = __C.model.consts.PIP_CARD_H(); m.rows = __C.model.consts.PIP_CARD_ROWS();
       const r = __C.act.sink(c.video, { role: 'float', id: 'card', people: m, force: true });
       return !!(r && r.ok);
     }
@@ -1494,7 +1494,7 @@
     function pipCardRun(on) {
       const c = pipCard; if (!c) return;
       if (on && !c.stop) {
-        const ms = Math.round(1000 / __C.PIP_CARD_FPS);
+        const ms = Math.round(1000 / __G.timings.PIP_CARD_FPS);
         const tick = () => { try { pipCardPaint(false); } catch (e) {} };
         c.stop = GifOS.viewKit.clock(ms, tick);
         pipCardPaint(true);
@@ -2176,7 +2176,7 @@
       // talking. A silent moment keeps that same person. A new talker takes
       // the view only when the holder has stopped. A dark peer is in src as
       // a name card, so a camera-off talker is picked the same way.
-      const speakingKey = (key) => key.indexOf('peer:') === 0 && __C.speakingOf.get(key.slice(5));
+      const speakingKey = (key) => key.indexOf('peer:') === 0 && __C.model.roster.speakingOf().get(key.slice(5));
       const VM = window.GifOS && GifOS.meetViewMode;
       if (VM && VM.followStep) {
         // The holds (FOLLOW_ON_MS, FOLLOW_HOLD_MS, FOLLOW_GAP_MS) come from the
@@ -2240,7 +2240,7 @@
         // content area, and WebKit never starts a hidden video: a live,
         // unmuted feed counts, and the view's own big video plays it.
         if (!pipReady(v) && !fsFeedLive(v)) continue;
-        if (!stageFit) stageFit = (__C.model.room.BROADCAST() || (0, /*()*/__C.screenSharers)().length || (0, /*()*/__C.stageIds)().length !== 1) ? 'contain' : 'cover';
+        if (!stageFit) stageFit = (__C.model.room.BROADCAST() || (0, /*()*/__C.screenSharers)().length || __C.model.stage.ids().length !== 1) ? 'contain' : 'cover';
         out.push({ key: 'stage:' + ((v.closest('.rowtile') || {}).dataset || {}).row, label: 'On stage', v, fit: stageFit, face: { pic: 'strip' } });   // the strip's one Stage decision (STAGEBLUR)
       }
       if (__C.model.room.BROADCAST()) return out;
@@ -2955,7 +2955,7 @@
       if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
-      const stg = (0, /*()*/__C.stageIds)(); // the Stage floats first, in step-up order
+      const stg = __C.model.stage.ids(); // the Stage floats first, in step-up order
       const apply = (id, t) => {
         const focused = __C.focusId === id;
         t.tile.classList.toggle('focus', focused);
@@ -3111,7 +3111,7 @@
       comfyBusy = true;
       try {
         const tiles = [];
-        const stg = (0, /*()*/__C.stageIds)();
+        const stg = __C.model.stage.ids();
         if (__C.model.me.meTile() && __C.model.me.meTile().tile && __C.model.me.meTile().tile.style.display !== 'none') {
           const selfPin = !!(window.__meetSwapSelf || (window.__meetSelf && window.__meetSelf.onStage));
           tiles.push({ id: 'me', el: __C.model.me.meTile().tile, tier: __C.model.me.myStatus().bot ? 'bot' : 'row', me: true, bot: !!__C.model.me.myStatus().bot, shade: (0, /*()*/__C.shadeKey)('me'),
@@ -3152,7 +3152,7 @@
           try { if (tiles[i].el) tiles[i].el.classList.remove('seat-held'); } catch (e) {}
         }
         let stagersNow = [];
-        try { stagersNow = (0, /*()*/__C.stageIds)(); } catch (e) {}
+        try { stagersNow = __C.model.stage.ids(); } catch (e) {}
         let sharersNow = [];
         try { sharersNow = (0, /*()*/__C.screenSharers)(); } catch (e) {}
         const screenOn = !!(sgsOn && sharersNow.length);
@@ -3283,7 +3283,7 @@
         const faces = [];
         // Once per pass, not once per face (a 240 roster called it 240 times).
         let stagersFace = [];
-        try { stagersFace = (0, /*()*/__C.stageIds)(); } catch (e) {}
+        try { stagersFace = __C.model.stage.ids(); } catch (e) {}
         for (let j = 0; j < roster.length; j++) {
           const id = roster[j];
           let name = '\u2026';
@@ -4146,7 +4146,7 @@
     // Stage is one picture (its strip), whoever is on it.
     function svFacesN() {
       let stg = [];
-      try { stg = (0, /*()*/__C.stageIds)() || []; } catch (e) { stg = []; }
+      try { stg = __C.model.stage.ids() || []; } catch (e) { stg = []; }
       if (document.body.classList.contains('broadcast')) return stg.length;
       let shr = [];
       try { shr = (0, /*()*/__C.screenSharers)() || []; } catch (e) { shr = []; }
@@ -4805,7 +4805,7 @@
       if (!side && sec.childNodes.length > 1) win.appendChild(sec);
       // The Stage strip is one picture of several people: the window lists them, each with their own Captions.
       if (isStage) {
-        let on = []; try { on = (0, /*()*/__C.stageIds)().filter((x) => x && x !== __C.model.me.myId()); } catch (e) {}
+        let on = []; try { on = __C.model.stage.ids().filter((x) => x && x !== __C.model.me.myId()); } catch (e) {}
         const who = on.map((x) => ({ x, b: (0, /*()*/__C.twCaptionsButton)(x, true) })).filter((r) => r.b);
         if (who.length) {
           const cs = document.createElement('div'); cs.className = 'tw-sec tw-stagecap';
@@ -5528,11 +5528,11 @@
       const nameOf = (id) => ((__C.model.roster.peers().get(id) || {}).name || __C.model.roster.rosterNames()[id] || '').trim();
       // A host whose live status says on stage counts before the roster
       // lists them (it lags their first status by a beat or more).
-      const others = (0, /*()*/__C.stageIds)().filter((id) => id !== __C.model.me.myId())
+      const others = __C.model.stage.ids().filter((id) => id !== __C.model.me.myId())
         .concat(__C.model.door.admins().filter((id) => id !== __C.model.me.myId() && (0, /*()*/__C.stageClaimOf)(id)));
       // Not in yet, or lost: the Stage is not known, so it is never "clear" (the one join state, joinState).
       let js = null;
-      try { js = typeof __C.joinState === 'function' ? (0, /*()*/__C.joinState)() : null; } catch (e) { js = { state: 'connecting', w: null }; }
+      try { js = __C.model.me.joinState(); } catch (e) { js = { state: 'connecting', w: null }; }
       if (js && js.state === 'reconnecting') { line.textContent = 'Reconnecting to the broadcast…'; return; }
       if (others.length) {
         const nm = others.map(nameOf).find((x) => x);
@@ -5558,7 +5558,7 @@
       const el = document.getElementById('bc-ident');
       if (!el) return;
       if (!__C.model.room.BROADCAST()) { el.classList.remove('on'); return; }
-      const stage = (typeof __C.stageIds === 'function') ? (0, /*()*/__C.stageIds)() : [];
+      const stage = __C.model.stage.ids();
       let pid = stage.length ? stage[0] : null;
       if (!pid && typeof __C.amAdmin !== 'undefined' && __C.amAdmin) pid = __C.model.me.myId();
       if (!pid) { const it = __C.model.roster.peers().values().next(); pid = it && it.value ? it.value.id : null; }
@@ -5914,7 +5914,7 @@
       const el = document.getElementById('bc-seats');
       if (!el) return;
       if (!__C.model.room.BROADCAST() || !__C.amAdmin) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
-      const ids = (0, /*()*/__C.stageIds)().filter((id) => id && id !== __C.model.me.myId());
+      const ids = __C.model.stage.ids().filter((id) => id && id !== __C.model.me.myId());
       if (!ids.length) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const html = '<div class="bc-hands-h">On stage</div>' + ids.map((id) => {
         return '<div class="bc-seat" data-id="' + __G.pure.esc(id) + '"><span class="bc-seat-name">' + __G.pure.esc((0, /*()*/__C.displayName)(id)) + '</span>'
@@ -5930,7 +5930,7 @@
       try { paintRaisedHands(); } catch (e) {}
       const q = __C.model.hands.queue();
       handqEl.classList.toggle('on', q.length > 0);
-      const stageFull = __C.amAdmin && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C;
+      const stageFull = __C.amAdmin && __C.model.stage.ids().length >= __C.model.consts.SCALE().C;
       const tot = __C.model.hands.total(q), shown = Math.min(q.length, 8);
       paintHandBtn(q, tot);
       let html;
@@ -6441,9 +6441,9 @@
       const bcHere = (r) => !r.me && r.here && !r.ejected;
       const groups = __C.model.room.BROADCAST() ? [
         { k: 'me', test: (r) => r.me },
-        { k: 'stage', title: 'On stage', note: 'On the stage the room is watching.', test: (r) => bcHere(r) && (0, /*()*/__C.stageIds)().indexOf(r.pid) >= 0 },
-        { k: 'hands', title: 'Raised hands', note: 'Asked to come on stage.', test: (r) => bcHere(r) && (0, /*()*/__C.stageIds)().indexOf(r.pid) < 0 && !!((__C.model.roster.statusOf().get(r.pid) || {}).hand) },
-        { k: 'watching', title: 'Watching', note: 'In the audience. A name and picture show up here only after a hand and a promotion.', test: (r) => bcHere(r) && (0, /*()*/__C.stageIds)().indexOf(r.pid) < 0 && !((__C.model.roster.statusOf().get(r.pid) || {}).hand) },
+        { k: 'stage', title: 'On stage', note: 'On the stage the room is watching.', test: (r) => bcHere(r) && __C.model.stage.ids().indexOf(r.pid) >= 0 },
+        { k: 'hands', title: 'Raised hands', note: 'Asked to come on stage.', test: (r) => bcHere(r) && __C.model.stage.ids().indexOf(r.pid) < 0 && !!((__C.model.roster.statusOf().get(r.pid) || {}).hand) },
+        { k: 'watching', title: 'Watching', note: 'In the audience. A name and picture show up here only after a hand and a promotion.', test: (r) => bcHere(r) && __C.model.stage.ids().indexOf(r.pid) < 0 && !((__C.model.roster.statusOf().get(r.pid) || {}).hand) },
         __C.model.consts.WHO_GROUPS()[3],
         __C.model.consts.WHO_GROUPS()[4],
       ] : __C.model.consts.WHO_GROUPS();
@@ -8312,7 +8312,7 @@
     const stageBtn = document.getElementById('stagebtn');
     function paintStage() {
       const claimed = !!__C.model.me.myStatus().stg;
-      const seated = claimed && (0, /*()*/__C.stageIds)().includes(__C.model.me.myId());
+      const seated = claimed && __C.model.stage.ids().includes(__C.model.me.myId());
       const on = (__C.model.room.BROADCAST()) ? claimed : seated;
       stageBtn.classList.toggle('on', on);
       const hostHere = (__C.model.room.BROADCAST()) && ((typeof __C.bcHostStored === 'function' && (0, /*()*/__C.bcHostStored)()) || __C.amAdmin);
@@ -8339,7 +8339,7 @@
         paintBroadcastRole();
         if ((0, /*()*/__C.bcRole)() === 'viewer') (0, /*()*/__C.enforceBroadcastSeat)();
         try { paintBroadcastSeats(); } catch (e) {}
-      } else document.body.classList.toggle('stage-granted', (0, /*()*/__C.canStage)(__C.model.me.myId()));
+      } else document.body.classList.toggle('stage-granted', __C.model.stage.mayStep());
       try { paintWatchingSeat(); } catch (e) {}
       try { paintBarIdle(); } catch (e) {}
     }
@@ -8350,8 +8350,8 @@
         __C.act.stepDown();   // the core remembers a declined vote-up and leaves the Stage
         return;
       }
-      if (!(0, /*()*/__C.canStage)(__C.model.me.myId())) { (0, /*()*/__C.sayState)('stageNotAllowed'); return; }
-      if ((0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) { (0, /*()*/__C.sayState)('stageFull', { n: __C.model.consts.SCALE().C }); return; }
+      if (!__C.model.stage.mayStep()) { (0, /*()*/__C.sayState)('stageNotAllowed'); return; }
+      if (__C.model.stage.ids().length >= __C.model.consts.SCALE().C) { (0, /*()*/__C.sayState)('stageFull', { n: __C.model.consts.SCALE().C }); return; }
       (0, /*()*/__C.setStage)(true);
     };
     yield 2494;
@@ -8386,7 +8386,7 @@
       else if (!on && !(0, /*()*/__C.mayShareScreen)(__C.model.me.myId())) shareWhy = __G.pure.uiText('shareNotAllowed', 'The host has not allowed you to share yet.');
       // Several people may share at once (Nathan 2026-11-11): each screen is a
       // tab of the content area. Only a full stage stops one more.
-      else if (!on && !__C.model.me.myStatus().stg && (0, /*()*/__C.stageIds)().length >= __C.model.consts.SCALE().C) shareWhy = __G.pure.uiText('shareStageFull', 'The stage is full. Someone has to step down first.');
+      else if (!on && !__C.model.me.myStatus().stg && __C.model.stage.ids().length >= __C.model.consts.SCALE().C) shareWhy = __G.pure.uiText('shareStageFull', 'The stage is full. Someone has to step down first.');
       shareBtn.style.display = (!shareDocked && (!can || shareRoleOff)) ? 'none' : '';
       if (typeof idleDock === 'function') idleDock(shareBtn, shareDocked ? shareWhy : '');
       // A screen on the Stage wants height. This does not rebuild the layout —
@@ -11412,7 +11412,7 @@
         let box = host.querySelector('.stgvotes');
         if (__C.model.votes.mode() !== 'down' || (0, /*()*/__C.hasAdminRoom)()) { if (box) box.remove(); continue; }
         if (!box) { box = document.createElement('div'); box.className = 'stgvotes'; host.appendChild(box); }
-        const stg = (0, /*()*/__C.stageIds)().filter((id) => id !== __C.model.me.myId());
+        const stg = __C.model.stage.ids().filter((id) => id !== __C.model.me.myId());
         const want = stg.map((id) => id + '|' + (__C.model.roster.rosterNames()[id] || '…') + '|' + (__C.model.roster.devOf()[id] && __C.model.votes.mine().down.has(__C.model.roster.devOf()[id]) ? 1 : 0)).join(',');
         if (box.dataset.sig === want) continue;
         box.dataset.sig = want;
@@ -12841,7 +12841,7 @@
       stadIdsForTest: () => {
         const c = (0, /*()*/__C.meshCoord)(), m = comfyStadMeta(), v = m.video;
         const row = []; if (c) for (let j = 0; j < __C.model.consts.SCALE().C; j++) { const pid = j === c.i ? __C.model.me.myId() : (0, /*()*/__C.occPid)({ pc: c.pc, r: c.r, i: j }); if (pid) row.push(String(pid)); }
-        return { coord: c, me: String(__C.model.me.myId() || ''), n: m.n, ids: m.ids, live: !!(v && v.videoWidth > 0), w: v ? v.videoWidth : 0, h: v ? v.videoHeight : 0, row, stagers: (0, /*()*/__C.stageIds)().map(String) };
+        return { coord: c, me: String(__C.model.me.myId() || ''), n: m.n, ids: m.ids, live: !!(v && v.videoWidth > 0), w: v ? v.videoWidth : 0, h: v ? v.videoHeight : 0, row, stagers: __C.model.stage.ids().map(String) };
       },
       fsSourcesForTest: () => fsSources().map((s) => ({ key: s.key, bl: __C.model.roster.faceLevel(s.dark ? { pic: 'none' } : s.face).bl | 0 })),   // the level the face rule draws (a detached element)
       setTabHiddenForTest: (hidden) => {
@@ -12856,7 +12856,7 @@
       // f: the plane's facts (its half of the hook, mediaTestHooks): what the strip shows and the face cell's size
       stageFacesForTest: (f) => {
         const host = stagefeedEl && stagefeedEl.querySelector('[data-row="sgs"]');
-        const out = { view: f ? f.view : null, stagers: (0, /*()*/__C.stageIds)().slice(), screenSid: null, faces: [] };
+        const out = { view: f ? f.view : null, stagers: __C.model.stage.ids().slice(), screenSid: null, faces: [] };
         for (const id of out.stagers) if ((0, /*()*/__C.sharingScreen)(id)) { out.screenSid = out.screenSid ? 'many' : id; }
         // Same 24x24 mean the overlay uses. A pack tile is the raw track, so it is not cropped.
         const lumaOf = (v, cell) => {
@@ -13421,7 +13421,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 821, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"stageIds":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"canStage":0,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"PIP_CARD_W":0,"PIP_CARD_H":0,"PIP_CARD_ROWS":0,"PIP_CARD_FPS":0,"speakingOf":0,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"joinState":0,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 821, exports: {"appRuntimeBoot":1,"appRuntimeClient":1,"atPwPrompt":1,"makeTile":1,"newCanvas":1,"openBlurWhy":1,"sgaAppOwner":1,"twButton":1}, needs: {"core":{"pipTarget":1,"vqManual":0,"bcHostStored":0,"roomHeadCount":1,"leftDialogUp":1,"bcWatchingViewer":1,"barKind":1,"bcMayPublishAv":1,"hasAdminRoom":0,"ROOM":0,"paintBroadcastAir":1,"bcRole":1,"paintOnAir":1,"applyAvatarFile":1,"refreshAllTiles":1,"broadcastStatus":1,"pushLeaf":1,"bcPreInRoom":1,"becomeAssistant":1,"holdDoor":0,"amAdmin":0,"statusWords":0,"sayState":0,"liveInCall":1,"blurWhyWords":1,"tileBlurWhy":1,"reactRoomState":1,"forcedCamOff":0,"shareBlocked":0,"myName":0,"displayName":1,"pipCardReady":1,"setStatus":0,"inMeetingNow":1,"sendVisPark":1,"botViewOn":0,"autoFsOff":0,"setAutoFsOff":1,"admDeadline":0,"closeRoomNoHost":1,"progressStart":1,"progressTick":1,"progressWords":1,"fsInline":0,"fsFarTalkers":1,"fsFarCells":1,"viewNote":1,"blurLevelFor":1,"sharingScreen":0,"stageModList":1,"wireModbar":1,"paintModbarButtons":1,"modOf":1,"localBlurPower":1,"setMod":1,"blurOffer":1,"focusId":0,"iAmWaiting":1,"shadeKey":1,"stageFeedVideo":1,"contentHas":1,"ctNote":1,"VMODE":0,"setView":1,"syncFocus":1,"CT":0,"appKey":0,"ctAgHidden":1,"ctAspect":1,"turnHeld":1,"ctSelect":1,"ctAgendaShortTime":1,"ctAgendaOver":1,"ctCanEditAgenda":1,"ctBring":1,"ctAgendaTickArm":1,"ctAgCtx":1,"ctAgendaPublish":1,"ctAgendaHide":1,"ctRefresh":1,"ctAgendaWhoText":1,"ctFocusSources":1,"applyViewerCrop":1,"viewerCropOf":1,"twPeer":1,"twCaptionsButton":1,"updateTile":1,"ensureAc":1,"pwBlocked":0,"rosterRows":1,"updateStatus":1,"paintRosterSoon":1,"mayHost":1,"waitingSince":1,"setWaitingRoom":1,"waitingRows":1,"hostRename":1,"hostSpot":1,"bcEndedInRoom":1,"stageClaimOf":0,"capOn":0,"subsOn":0,"capTry":1,"meshCoord":0,"meshSeat":0,"clog":0,"islandApart":1,"bcActButtons":1,"learnFoldedNames":1,"applyBcAct":1,"purgeAllFiles":1,"pwSetRoom":1,"whoRows":1,"whoFaceState":1,"whoObserve":1,"whoAddrLines":1,"pwBan":1,"whoFileText":1,"isCastEntry":1,"loadList":1,"lobRow":1,"stashJoinAv":1,"mintHostKey":1,"shortCode":0,"slugRoom":1,"setPersonalBlur":1,"parseMeetInput":1,"toggleBookmark":1,"saveList":1,"aloneCardShut":0,"inviteFromSolo":1,"appClientCtl":0,"DEBUG_ON":0,"unread":0,"reactAlert":0,"linksAllowed":1,"viewerMayReact":1,"withMentions":1,"avatarChip":1,"reactorNames":1,"reactOpen":0,"lineOpen":0,"paintLog":1,"prayOn":0,"modStarOn":1,"lateJoinerSeesHistory":0,"slowModeOn":0,"chatLinksOn":0,"logNearBottom":1,"toggleLine":1,"takeReact":1,"sendAll":1,"applyOwnDelete":1,"admSigned":1,"applyCdel":1,"takeTomb":1,"mayPinFiles":1,"roomPastSection":0,"stageGrantLive":0,"enforceBroadcastSeat":1,"setStage":1,"mayShareScreen":0,"rbToggle":1,"rbStop":1,"findSharedApp":1,"canIRunApp":0,"appHiddenSid":0,"reconcileApp":1,"dlogOut":0,"dlogStoreGet":1,"dlogRecStart":1,"sendAvatarTo":1,"setVq":1,"trBlocks":1,"trLang":1,"trNote":1,"capName":1,"capPick":1,"capRows":1,"capNowNote":1,"capPublish":1,"ccLangLabel":0,"capLangName":1,"capLangMine":1,"capLangTag":1,"ccLocalBlocked":1,"capSend":1,"txMarkWhy":1,"trMode":1,"setCapSend":1,"setTrMode":1,"leaveSeededService":1,"releaseLeaveAsk":1,"applyPageHeader":1,"sendAudienceReact":1,"amGloballyMuted":1,"micLockWords":1,"leaveMeeting":1,"updateMediaSession":1,"heldNoteSeen":1,"markHeldNote":1,"blurHold":1,"viewerShareUrl":1,"bcStartAt":1,"createAdminRoom":1,"holdLeaveAsk":1,"shortcutTyping":1,"stopApp":1,"appMode":0,"appHostCtl":0,"currentAppHelpMd":1,"currentAppCredits":1,"appEv":0,"appLeadable":0,"appLeadOn":0,"stopRoomApp":1,"appStageConsent":0,"importGif":1,"runApp":1,"installRunApp":1,"runLinkTarget":1,"fetchGifFromUrl":1,"runChoices":1,"aiNotesSetting":1,"backToNormalView":1,"agentChat":1,"botHidden":1,"occPid":0,"roomDig":1,"digestMode":0,"roomConsentIds":0,"armAppRoomTick":0,"shareOnlyStage":1,"meOnStage":1,"screenSharers":0,"trWrites":1,"whisperReady":0,"roomKey":0,"model":0,"act":0,"tapUnblur":1,"clearNoPwState":1,"blurAgain":1,"joinWithPw":1,"mosIn":0,"trKeeps":1,"hostBotStop":1,"isRowMate":1,"fsOpen":0,"reportClearHost":1,"xvSwitches":1,"xvHostOff":1,"xvHostSet":1,"xvInSet":1,"xvInOn":1,"xvPermitRefresh":1,"ctAgendaClock":1,"onChanged":0},"media":{},"lib":{"pure":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
