@@ -1060,6 +1060,7 @@
     ["mergeTick", "i64"],   // mutable long long = -1  (line 2069)
     ["mergeV", "bool"],   // mutable bool = false  (line 2069)
     ["entAsk", "{i32:i32}"],   // OMap<int,int>  (line 2072)
+    ["entLast", "{i32:i32}"],   // OMap<int,int>  (line 2072)
     ["entAnsAt", "i32"],   // int = -1  (line 2072)
     ["entIsl", "bool"],   // bool = false  (line 2072)
     ["kdAt", "i32"],   // int = -1  (line 2072)
