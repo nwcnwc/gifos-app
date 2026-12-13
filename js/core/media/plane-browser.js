@@ -3498,7 +3498,10 @@
       if (encAc && encAc.state !== 'running') { try { const pr = encAc.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
       return encAc && encAc.state === 'running' ? encAc : null;
     };
-    const encLinkOk = (p) => !(p && __C.turnLinks && __C.turnLinks.videoStep(p.id));
+    // PAIDSOUND: a TURN link that carries no video yet (thin: free, or vouched before its move) takes its own encoder from the start.
+    // Shipped on the one encoder, its video's first step (TURN.13) unshipped the whole Stage job and shipped it again on its own
+    // encoder: new m-lines, a new sound track, 1.2-1.5 s without the Stage sound ~1 s after the video came on.
+    const encLinkOk = (p) => !(p && __C.turnLinks && (__C.turnLinks.videoStep(p.id) || (typeof __C.turnLinks.thin === 'function' && __C.turnLinks.thin(p.id))));
     function encWanted(job, p, tr) {
       return !!(tr && tr.kind === 'video' && job && typeof job.key === 'string' && job.key.indexOf('stg:' + __C.myId) === 0
         && !__C.IS_MOBILE && __C.MPipe && typeof __C.MPipe.encOk === 'function' && __C.MPipe.encOk() && __C.MPipe.encMakes(encKind) && encLinkOk(p));

@@ -2452,6 +2452,7 @@
       unfriended(pid) { return unfriended(pid); },   // SUB.13.14.5: the freed seat link's friend is gone: asked again at once
       carryHere(pid) { const L = links.get(pid); if (!L || !seatFree(L)) return false; if (L.carryMine) return true; L.carryMine = true; L.carryN = 1; L.carrySaidAt = io.now(); log('sub-seat ' + L.l + ': the media a friend carries reaches me from ' + short(L.far)); tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 7 }); return true; },
       ownHeard(pid) { const L = links.get(pid); return !!L && L.in != null && L.ownIn === L.in && !!L.ownHeard; },
+      hearsOwn(pid) { const L = links.get(pid); return !!L && L.in != null && L.ownIn === L.in && !!L.hearOwn; },   // I said I hear pid's own voice (latched for this seat)
       // DEBUG test hook (lab only, TVCHURN2): the seat-link facts the probe samples; read by meeting.js pipeProbeForTest
       linkInfoForTest(pid) { const L = links.get(pid); return L ? { l: L.l, st: L.state, dir: !!L.direct, in: L.in != null, seat: L.in === io.me(), sb: !!L.sb, hearOwn: !!L.hearOwn, hearEcho: !!L.hearEcho, ownHeard: !!L.ownHeard, hearN: L.hearN, carryMine: !!L.carryMine, carryEcho: !!L.carryEcho, carryFar: !!L.carryFar, cred: !!L.cred, mine: !!L.mine, upAt: L.upAt } : null; },
       seatHolder() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && !L.direct && io.pcUp(L.far)) return L.far; return null; },

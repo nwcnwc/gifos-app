@@ -9222,8 +9222,10 @@
         reset: (pid) => { const p = peers.get(pid); if (p && p.pc && !p.connected) rebuildPc(p, 'turn-settings'); },
         // my end of the pair's pc takes its current settings now (no restart): the next move's candidates come from them
         settings: (pid) => { const p = peers.get(pid); if (!p || !p.pc) return; try { p.pc.setConfiguration(turnPcConfig(p)); } catch (e) { turnNote('turn-setconf ' + String(e).slice(0, 60)); } },
-        // no offer of this pc is being made or waiting for its answer
-        settled: (pid) => { const p = peers.get(pid); return !!(p && p.pc && p.pc.signalingState === 'stable' && !(p.neg && p.neg.minting)); },
+        // no offer of this pc is being made or waiting for its answer, and the far end holds no offer turn I gave it or owe it (PAIDSOUND:
+        // the paid move's ICE restart, sent the moment my look's answer landed, crossed the Stage offer the far end had waited 4 s to make
+        // on the capped free channel: one more crossing and a second offer before any Stage track; renegotiate waits the same way)
+        settled: (pid) => { const p = peers.get(pid); return !!(p && p.pc && p.pc.signalingState === 'stable' && !(p.neg && (p.neg.minting || p.neg.turnGiven || p.neg.turnWanted))); },
         restart: (pid, l) => {
           const p = peers.get(pid); if (!p || !p.pc) return;
           try { p.pc.setConfiguration(turnPcConfig(p)); } catch (e) { turnNote('turn-setconf ' + String(e).slice(0, 60)); }
@@ -21494,7 +21496,9 @@
       voiceHere = (q) => {
         if (!q) return false;
         const live = (st) => { const ts = st && typeof st.getAudioTracks === 'function' ? st.getAudioTracks() : []; return !!st && (!ts.length || ts.some((t) => t.readyState === 'live' && !t.muted)); };
-        if (stageIds().includes(q.id)) return live(stageFeedStream(q.id));
+        // PAIDSOUND: the stager's feed that arrived ON THIS PC (via it), never a copy another seat carried: a gone friend's copy of the
+        // feed stays in mosIn with live tracks until its pc closes, and read as here it ended the holder's mix 0.5 s after link up
+        if (stageIds().includes(q.id)) { for (const [k, v] of mosIn) if (k.indexOf('stg:' + q.id) === 0 && v && v.via === q.id && v.stream && !v.deadAt) return live(v.stream); return false; }
         // the sender parks its off-Stage voice toward me as 'audience' when I may not take the Stage (outboundPlan: BROADCAST && !canStage(p.id)):
         // a non-stager brings me no voice at all, nothing to wait for. voiceHere mirrors the sender's parks 'stage' and 'audience' and
         // its no-voice cases (muted status, no sound track); a self-leased seat is not mirrored (it carries nothing while leased, its lease ends).
@@ -21509,7 +21513,7 @@
         const out = [];
         for (const e of turnLinks.pipeEnds()) {
           if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
-          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : voiceHere(q))) continue;
+          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : (typeof turnLinks.hearsOwn === 'function' && turnLinks.hearsOwn(e.peer)) || voiceHere(q))) continue;   // play: once heard here (the latch), the feed may move on (SUB.13.14)
           if (q && q.connected) out.push(e.peer);
         }
         return out.sort();
