@@ -21502,7 +21502,9 @@
         // the sender parks its off-Stage voice toward me as 'audience' when I may not take the Stage (outboundPlan: BROADCAST && !canStage(p.id)):
         // a non-stager brings me no voice at all, nothing to wait for. voiceHere mirrors the sender's parks 'stage' and 'audience' and
         // its no-voice cases (muted status, no sound track); a self-leased seat is not mirrored (it carries nothing while leased, its lease ends).
-        if (BROADCAST && !canStage(myId)) return true;
+        // ...but only once I know the Stage (PAIDSOUND: a seat between cells, as on a seat link asked again, reads no stager for 3-5 s;
+        // "no stager" then read as "no voice to wait for" and ended the holder's mix at link up, the Stage sound came only with its feed)
+        if (BROADCAST && !canStage(myId)) return stageIds().length > 0;
         if (ownVoiceFlows(q)) return true;
         const sm = statusOf.get(q.id);
         return !!(sm && sm.muted) || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length);
