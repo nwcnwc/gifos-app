@@ -235,7 +235,7 @@
           }
         }   // L16.5 at the phone: both proofs known, the later placement yields
         if (!l810 && sure && m.arr >= 0) {
-          const bm = this.claimBorn(m); const b = this.rmBirthOf.get(k0);   // L11: E2 at the arbiter: the EARLIER claim on the cell stays
+          const bm = this.claimBornAt(m, k0); const b = this.rmBirthOf.get(k0);   // L11: E2 at the arbiter: the EARLIER claim on the cell stays   // L25.19.3: the claimant's goodbye is read at the cell this phone names (k0)
           let pb = -1, havePb;
           if (b !== undefined && b[0] === p0) { pb = b[1]; havePb = true; }
           else { havePb = false; if (this.f.fabricDoors()) { const bo = this.bornOf(k0, p0); if (bo !== null) { pb = bo; havePb = true; } } }
@@ -357,7 +357,7 @@
       }
       if (this.coord.pc === 0 && this.coord.i === 0 && m.coord.pc === 0 && m.coord.r === this.coord.r && this.vacOut.size) this.d52Out(p);   // D5.2
       this.emit(m.id, p);   // p.coord: my coord, so the phoner gains FIRST-HAND liveness for me
-      if (!l810 && prev >= 0 && prev !== m.id) { const y = newMsg('YIELD'); y.tag = 1695; y.ck = ck; y.id = id; if (this.f.fabricDoors()) { y.nc = m.id; y.born = this.claimBorn(m); } this.emit(prev, y); }   // L8.10
+      if (!l810 && prev >= 0 && prev !== m.id) { const y = newMsg('YIELD'); y.tag = 1695; y.ck = ck; y.id = id; if (this.f.fabricDoors()) { y.nc = m.id; y.born = this.claimBornAt(m, ck); } this.emit(prev, y); }   // L8.10   // L25.19.3: the newcomer's birth read at the cell it phones from (ck)
     },
 
     // C++: mesh_seat.inc:Seat::goodbyeHeal
