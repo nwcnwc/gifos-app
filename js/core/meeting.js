@@ -15153,6 +15153,8 @@
         const rv = relayVia.get(pid);
         if (rv) { const viaP = peers.get(rv.via); if (!viaP || !viaP.connected) stopRelayFor(pid, false); }
         if (rv && rv.pending && relayVia.get(pid) === rv) claimRelayStreams();   // SUB.13.14: a carry held beside the live seat link finishes when its media flows (or its pc closes)
+        // SUB.13.14.5: the seat link I let go for a free friend is owed back at once when its pair holds no pc, no carry and nobody I could ask (no connected seat lists it, a refusal hold or not)
+        if (!p.connected && !relayVia.has(pid) && !myConns().some((r) => r !== pid && (connsOf.get(r) || []).includes(pid))) { try { typeof turnLinks !== 'undefined' && turnLinks && typeof turnLinks.unfriended === 'function' && turnLinks.unfriended(pid); } catch (e) {} }
         // No direct route for a while → ask the best mutual friend to
         // forward their media to us (a volunteer TURN made of friends).
         // FHOP.9: the best carrier score first (its link class, my pc's own
