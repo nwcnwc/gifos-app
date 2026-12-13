@@ -9215,6 +9215,9 @@
           if (iInitiate(pid)) sendOffer(pid, true); else if (l) { if (pathUp) relaySendSealedOrDc(p, { k: 'tv', q: 'i', l }); else relaySendSealed(pid, 'tv', { k: 'tv', q: 'i', l }); }
         },
         keep: (pid) => { const s = meshSeat(); if (!s || !s.keepAdd || !s.keepPeers) return; const ks = s.keepPeers(); if (ks.has(pid) || ks.size < K.KEEP_MAX) s.keepAdd(pid, K.TURN_DIAL); },
+        // SUB.13.14: a seat link let go for a free friend (said before its drop): the mesh reads an agreed close at once (no transport loss, link none/closed,
+        // a later frame dials afresh) and the Seat forgets the proof the closed channel gave. After this a frame still on the old pc is dropped as a frame on a closed link
+        freed: (pid) => { try { if (meshNode && meshNode.sub13Freed) meshNode.sub13Freed(pid); } catch (e) {} },
         drop: (pid, why) => {
           const p = peers.get(pid); if (!p) return;
           // The TURN layer closes this pc on its own (a walk, a heal, a lost or replaced path): the seat did not ask for it, so its
@@ -17257,6 +17260,14 @@
         const ref = relayRefusal.get(m.target) || {};
         ref[p.id] = Date.now();
         relayRefusal.set(m.target, ref);
+        // SUB.13.14 AN END WHOSE FAR PERSON SENDS NOTHING HAS NOTHING TO WAIT FOR: the friend I asked to carry a seat-free pair has no stream of that person to carry
+        // (nostream: no camera, no microphone): that is this end's "my carried leg is here". Said to the link once (carryHere); the refusal hold above stands, and
+        // when the person sends media later the ordinary ask carries it. Only from a friend I asked for that person, and only while the link names a free friend.
+        if (m.why === 'nostream') {
+          const tq = peers.get(String(m.target || '')), asked = !!(tq && tq.relayAsked && tq.relayAsked.has(p.id));
+          let fr = null; try { fr = asked && turnLinks && turnLinks.seatFree ? turnLinks.seatFree(String(m.target)) : null; } catch (e) {}
+          if (fr) { try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
+        }
       } else if (m.k === 'relay-stream') {
         // Relayed: only from a verified relayer, never a forger's stream. The target is no link of mine, so its statement never
         // reaches me; my relayer holds the direct link to it and forwards only a person it verified (its claim holds an
@@ -18672,7 +18683,7 @@
       // announce the same stream again, or it waits on a carry that never answers.
       if (relayJobs.has(key)) { const j0 = relayJobs.get(key); if (reqP.connected && j0 && j0.container) dcSend(reqP, { k: 'relay-stream', target, streamId: j0.container.id }); return; }
       const tp = peers.get(target);
-      const refuse = (why) => { fhTrace('FH-REFUSE', 'target=' + String(target).slice(0, 8) + ' req=' + String(reqP.id).slice(0, 8) + ' ' + (why || '')); dcSend(reqP, { k: 'relay-no', target }); };
+      const refuse = (why) => { fhTrace('FH-REFUSE', 'target=' + String(target).slice(0, 8) + ' req=' + String(reqP.id).slice(0, 8) + ' ' + (why || '')); dcSend(reqP, why ? { k: 'relay-no', target, why } : { k: 'relay-no', target }); };   // (why: the reason, read by the asker: SUB.13.14 nostream)
       if ((typeof isEjected === 'function' && isEjected(target) === true)) { refuse(); return; }
       if ((typeof mediaOk === 'function' && mediaOk(target) === false)) { refuse('unverified'); return; }   // I carry only a person I verified on my own link: the asker cannot check it
       if (!tp || !tp.connected || !tp.stream || !reqP.connected || relayJobs.size >= FH_K().FHOP_CARRY_MAX) { refuse(!tp ? 'nopeer' : !tp.connected ? 'down' : !tp.stream ? 'nostream' : !reqP.connected ? 'reqdown' : 'full'); return; }

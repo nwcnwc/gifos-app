@@ -768,6 +768,7 @@
       // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
       // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
       // goodbye). Torn down here, the walker's knock rode the dead channel and was lost, and it founded a new door.
+      if (why === 'free' && io.freed) { try { io.freed(L.far); } catch (e) {} }   // SUB.13.14: the mesh reads an agreed close and forgets the link's proof first, then the pc is really closed
       if (!KEEP_PC.has(why)) { try { io.drop(L.far, why, { pipe: !L.sb && L.l[0] === 'l' && L.upAt > 0, sub: pipeNo(L.l) }); } catch (e) {} }   // pipe l<r> is subroom r's (a pipe that came up: one that never did is asked for again as before)
       if (L.farPid && !L.sb) { try { io.publish({ id: L.id, a: L.opener ? io.me() : L.far, b: L.opener ? L.far : io.me(), up: 0, v: 0, gone: 1 }); } catch (e) {} }
       try { io.changed(L.far); } catch (e) {}

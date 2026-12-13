@@ -1696,6 +1696,7 @@
       remeasure() { netWordChanged(); /* L4.1.1: the page env's tick reads the verdict itself (js/mesh/page/env.js tick: nat, cnat, l411Verdict), so a verdict that lands after the join is acted on at the next tick; nothing to do here */ },   // a network verdict that lands after the join (seat.join reads it once)
       doorForgive(pid) { if (penv && penv.doorForgive) penv.doorForgive(String(pid)); },
       transport(pid, ev, arg) { if (stopped || !penv) return undefined; try { return penv.transport(String(pid), ev, arg); } catch (e) { return undefined; } },
+      sub13Freed(pid) { if (stopped || !penv || !penv.sub13Freed) return false; try { return penv.sub13Freed(String(pid)); } catch (e) { return false; } },   // SUB.13.14: my seat link's pc ends for a free friend: an agreed close (no loss), the seat forgets its proof
       dialHeld(pid) { if (stopped || !penv || !penv.dialHeld) return false; try { return penv.dialHeld(String(pid)); } catch (e) { return false; } },
       mark(pid) { if (stopped || !penv || !penv.mark) return null; try { return penv.mark(String(pid)); } catch (e) { return null; } },   // A2's mark my answer carries back
       // A sealed relay `busy` frame from a door (opened by the page): the seat's world turns it into BUSY.

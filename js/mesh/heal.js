@@ -1249,6 +1249,9 @@
       if (this.sub13Uplink()) return;
       this.l14UplinkPlain();
     },
+    // C++: mesh_heal.inc:Seat::sub13Freed   (SUB.13.14: my seat link to x was let go for a free friend (both ends closed the pc knowingly, each alive): the pair is a
+    // plain pair with no path from here, so the proof its closed channel gave (linkedBy) is forgotten: x's frames a friend carries count as for a neighbour I never held a pc with)
+    sub13Freed(x) { const ks = []; for (const [k, v] of this.linkedBy) if (v === x) ks.push(k); for (const k of ks) this.linkedBy.delete(k); },
     // C++: mesh_heal.inc:Seat::sub13Uplink   (SUB.13.10: deep seats from l14Uplink, Section-1 seats from tickSection1: true while my seat link is my uplink)
     sub13Uplink() {
       const h = this.f.fabricSeatHolder(this.id);
