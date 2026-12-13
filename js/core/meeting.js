@@ -6676,7 +6676,8 @@
       let live = 0, dead = 0;
       for (const p of peerList) {
         if (!p || p.absentSince) continue;
-        if (p.connected || p.relayed) { if (!isMember || isMember(p.id)) live++; }
+        const fv = p.freedVia ? peers.get(p.freedVia) : null;   // SUB.13.14: a friend carries the pair that has nothing to carry (its far person sends no media): reachable, not dead
+        if (p.connected || p.relayed || (fv && fv.connected)) { if (!isMember || isMember(p.id)) live++; }
         else if (p.noRoute && (p.neverUp === true || !isAway(p.id))) dead++; // a pair that never once connected is dead, not away: nothing was ever heard to go quiet
       }
       return { live, dead };
@@ -15128,7 +15129,9 @@
         // Direct route recovered → drop any friend-relay for this peer.
         // SUB.13.14: ...unless my seat link to it is up on TURN beside a free friend (fr): the pair is carried first, then the TURN path ends
         let fr = null; try { fr = turnLinks && turnLinks.seatFree ? turnLinks.seatFree(pid) : null; } catch (e) {}
-        if (fr) { if (!p.freeSince) p.freeSince = now; } else { p.freeSince = 0; p.leaving = false; }
+        if (fr) { if (!p.freeSince) p.freeSince = now; } else { p.freeSince = 0; p.leaving = false; if (p.connected) p.freedVia = null; }
+        // a friend answered that this person has nothing to carry: my carried leg is here once nothing I play rides this pc (said from here when the answer came while I still played from it)
+        if (fr && p.freedVia && !p.leaving && !playsVia(pid) && !(p.stream && p.stream.getTracks().some((t) => t.readyState === 'live'))) { p.leaving = true; try { turnLinks.carryHere(pid); } catch (e) {} }
         if (p.connected && relayVia.has(pid) && !fr) stopRelayFor(pid, true);
         // Our relayer for this peer vanished → fall back and re-elect.
         const rv = relayVia.get(pid);
@@ -17269,7 +17272,7 @@
           // the friend has nothing of that person to carry and neither do I receive anything from it: nothing to wait for. If that person does send me media on
           // our own pc, the friend simply has not got that stream yet: do nothing, the link keeps carrying and the ordinary refusal hold re-asks
           let mine = false; try { mine = !!(tq && tq.stream && tq.stream.getTracks().some((t) => t.readyState === 'live')); } catch (e) {}
-          if (fr && !mine && !playsVia(String(m.target))) { if (tq) tq.leaving = true; try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
+          if (fr && !mine) { if (tq) tq.freedVia = p.id; if (!playsVia(String(m.target))) { if (tq) tq.leaving = true; try { turnLinks.carryHere(String(m.target)); } catch (e) {} } }
         }
       } else if (m.k === 'relay-stream') {
         // Relayed: only from a verified relayer, never a forger's stream. The target is no link of mine, so its statement never
@@ -20067,6 +20070,9 @@
         // re-idled it — the 14-24s room-wide stg freeze oscillation.
         const owner = rk.slice(4).split('^')[0];
         const own = cand.find((x) => x.live && x.from === owner && x.key.indexOf('^') < 0);
+        // SUB.13.14: while my seat link to the stager is being let go for a free friend, its copy stays my path until my carried own stream from the friend flows (or the friend
+        // answered that there is none): the move to the friend's copy is the last change on that connection, never beside the carry's own renegotiation
+        { const og = own ? peers.get(own.from) : null; if (og && og.freeSince && !og.freedVia && !carryOwnFlows(own.from)) return own; }
         // ...unless the stager announced this copy sb:1 (STG-DIRECT below):
         // then a one-hop relay from a direct receiver wins, and the stager's
         // own copy ranks between one hop and two.
@@ -21454,9 +21460,9 @@
       // muted, or the stream has no sound track, or pid's status says it is muted: the claim of a carry held beside a live seat link finishes then
       // SUB.13.14 NOTHING I PLAY STILL ARRIVES OVER THAT PC: a claim of mine (the Stage feed, a share, a mix) is carried by pid's pc while it is my primary
       playsVia = (tid) => { for (const c of mosIn.values()) if (c && c.via === tid && c.stream && !c.deadAt && !c.rest) return true; return false; },
-      carriedFlows = (tid) => {
+      carriedFlows = (tid) => carryOwnFlows(tid) && !playsVia(tid),
+      carryOwnFlows = (tid) => {
         const r = relayVia.get(tid); if (!r || !r.stream) return false;
-        if (playsVia(tid)) return false;
         const ts = typeof r.stream.getAudioTracks === 'function' ? r.stream.getAudioTracks() : [];
         if (!ts.length) return true;
         if (ts[0].readyState === 'live' && !ts[0].muted) return true;
