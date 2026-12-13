@@ -78,15 +78,15 @@
     function people() {
       var out = [], seen = new Set();
       var st = me();
-      try { out.push({ id: C.myId, name: C.model.me.myName() || T('whoYou', 'You'), me: true, muted: !!st.muted }); seen.add(C.myId); } catch (e) {}
+      try { out.push({ id: C.model.me.myId(), name: C.model.me.myName() || T('whoYou', 'You'), me: true, muted: !!st.muted }); seen.add(C.model.me.myId()); } catch (e) {}
       var ids = [];
       try { ids = Array.from(C.model.members.ids() || []); } catch (e) {}
-      try { C.peers.forEach(function (p, id) { ids.push(id); }); } catch (e) {}
+      try { C.model.roster.peers().forEach(function (p, id) { ids.push(id); }); } catch (e) {}
       ids.forEach(function (id) {
         if (!id || seen.has(id)) return;
         seen.add(id);
         var p = null, s = null, nm = '';
-        try { p = C.peers.get(id); s = C.statusOf.get(id); nm = (p && p.name) || (C.rosterNames && C.rosterNames[id]) || ''; } catch (e) {}
+        try { p = C.model.roster.peers().get(id); s = C.model.roster.statusOf().get(id); nm = (p && p.name) || (C.model.roster.rosterNames() && C.model.roster.rosterNames()[id]) || ''; } catch (e) {}
         out.push({ id: id, name: nm || '…', me: false, muted: !!(s && (s.muted || s.mic === false)) });
       });
       return out;
@@ -841,7 +841,7 @@
     $('awho-btn').onclick = function () { var w = $('awho'); w.hidden = !w.hidden; $('awho-btn').setAttribute('aria-expanded', w.hidden ? 'false' : 'true'); };
     $('leavebtn').onclick = function () { C.act.leaveMeeting(); };
     $('left-rejoin').onclick = function () { location.reload(); };
-    $('left-close').onclick = function () { location.href = C.homeHref(); };
+    $('left-close').onclick = function () { location.href = GifOS.update ? GifOS.update.homeHref() : './';   /* the update library's one answer (C.homeHref left the core with the screen helpers and threw here) */ };
 
     // ---- WATCH MODE (#watch=1: GifOS Monitor's frame for one room) ---------------------------------------------------
     // The Monitor shows a room's cameras as small stills it asks for itself and opens one camera at a time, full size, in
@@ -852,7 +852,7 @@
     function watchPaint() {
       var W = root.gifosWatch, pid = null, p = null;
       try { var s = W && W.state ? W.state() : null; if (s) for (var i = 0; i < s.people.length; i++) if (s.people[i].opened) { pid = s.people[i].id; break; } } catch (e) {}
-      try { p = pid ? C.peers.get(pid) : null; } catch (e) { p = null; }
+      try { p = pid ? C.model.roster.peers().get(pid) : null; } catch (e) { p = null; }
       var tile = (p && p.tile) || null;
       if (shown && shown !== tile) { shown.classList.remove('tile', 'watch-open'); shown.hidden = true; ears.appendChild(shown); }
       shown = tile;
