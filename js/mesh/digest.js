@@ -185,7 +185,7 @@
             { const ht = this.healTry.get(k); if (ht !== undefined && TICK - ht <= 45) continue; }
             if (this.rcHandHeld(k)) continue;   // L3.10.10.1: a cell I handed back to its returner is no home for a leaf either
             if (this.l3109Wait(k)) continue;   // L3.10.9
-            if (this.l921Vac(k)) { const p = this.l9PullCell.get(k); if (p !== undefined && TICK - p < K.L9_PULL + K.CONFIRM_TTL) continue; }   // L9.21: a pulled cell waits for its leaf
+            { const p = this.l9PullCell.get(k); if (p !== undefined && TICK - p < K.L9_PULL + K.CONFIRM_TTL) { if (!this.l921Vac(k)) this.trace('L9.12.4-SKIP', this.id, c, 'probe=%d', mm.coord.pc); continue; } }   // L9.21, L9.12.4: ANY cell I pulled is promised to the leaf on its way
             this.l5At = TICK; this.w.ADMIT_SITE = 'l5-home'; this.admit(c, mm); return;
           }
           // A wholly empty home row has no head to seat anyone.

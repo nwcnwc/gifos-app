@@ -129,11 +129,13 @@
     if (!s.hasCoord || s.state !== 3 || s.moving || s.coord.pc !== 0 || hole.pc !== 0 || s.hasChildren()) return false;
     return hole.r * C + hole.i < s.coord.r * C + s.coord.i && !l922Seat(s, ckey(hole)) && l9RoomAllHome(s);
   }
-  // C++: mesh_heal.inc:l9PullSmall
+  // C++: mesh_heal.inc:l9PullSmall  (L9.12.4: the pull brings seats home in every room; this band is the hysteresis band only: fold C*C or C*C+1)
   function l9PullSmall(s) {
     if (s.rootDec.at < 0 || s.rootDec.part || s.rootDec.n <= 0) return false;
-    return s.rootDec.n <= C * C + 1;
+    return s.rootDec.n >= C * C && s.rootDec.n <= C * C + 1;
   }
+  // C++: mesh_heal.inc:l9124Below  (L9.12.4: a fold below the band, where the pull stood down before the law; trace only)
+  function l9124Below(s) { return s.rootDec.at >= 0 && !s.rootDec.part && s.rootDec.n > 0 && s.rootDec.n < C * C; }
   // C++: mesh_heal.inc:l9PullHold
   function l9PullHold(s) {
     if (s.rootDec.part) return true;
@@ -492,6 +494,7 @@
         const nb = []; const ol = ownedLinks(c); const nl = ol.length; for (let q = 0; q < nl; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
         if (!this.rmName(c, -1, nb)) return;
         this.l9PullCell.set(k, this.TICK | 0); if (front) frontDone = true; this.trace('HOME-PULL', id, c, 'via=%d n=%d', x, n);
+        if (!front && !l921 && l9124Below(this)) this.trace('L9.12.4-PULL', id, c, 'via=%d fold=%d', x, this.rootDec.n);   // L9.12.4: a pull the old band (fold <= C*C+1) stood down
         if (x === id) { this.findLeaf(c, nb, 2 * (C - 1), 12); } else { this.emit(x, flMsg(c, nb, 2 * (C - 1), 12)); }
       };
       for (let j = 1; j < C; j++) pull(cell(0, this.coord.r, j));
