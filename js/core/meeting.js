@@ -20885,7 +20885,9 @@
           const owner = ownerOf(key);
           const slot = upKey || key;
           const pipesNow = pipePeers('send');   // SUB.13.2: a pipe whose mix I send carries the Stage
-          const skip = (t) => !t || (owner && t === owner) || (!!upKey && !!vp && vp.indexOf(vpId(t)) >= 0);
+          // A copy goes to no seat on its own path: that seat would drop it as a loop (stgLoopsBack), and the route made for it
+          // asks its source for a key, which a feed that just moved onto that source answers with a stalled picture.
+          const skip = (t) => !t || (owner && t === owner) || (!!vp && vp.indexOf(vpId(t)) >= 0);
           const pick = (t) => {
             const held = upKey && t ? rootHeld(key, upKey, t) : null;
             if (held) return { stream: held.stream, sb: held === mosStandby.get(slot), h: stgHop(held), vp: stgPath(held) };

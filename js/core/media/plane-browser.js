@@ -5668,7 +5668,9 @@
           if (stream) { if (flooded.has(stream.id)) return; flooded.add(stream.id); } else if (!upKey) return;
           const owner = key.indexOf('stg:') === 0 ? key.slice(4).split('^')[0] : null;
           const pipesNow = (0, /*()*/__C.pipePeers)('send');   // SUB.4: a feed from a pipe's side never goes back over that pipe (below); SUB.13.2: a pipe whose mix I send
-          const skip = (t) => !t || (owner && t === owner) || (!!upKey && !!vp && vp.indexOf((0, /*()*/__C.vpId)(t)) >= 0);
+          // A copy goes to no seat on its own path: that seat would drop it as a loop (stgLoopsBack), and the route made for it
+          // asks its source for a key, which a feed that just moved onto that source answers with a stalled picture.
+          const skip = (t) => !t || (owner && t === owner) || (!!vp && vp.indexOf((0, /*()*/__C.vpId)(t)) >= 0);
           const up = upKey || key;
           const hm = vp ? { h, vp } : { h }; // hop count from the producer — claims prefer min-h (see prefCand); vp: the seats this copy came through
           // What goes to t: a played second-root copy's own source, else this stream.
