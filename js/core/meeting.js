@@ -9224,8 +9224,10 @@
         settings: (pid) => { const p = peers.get(pid); if (!p || !p.pc) return; try { p.pc.setConfiguration(turnPcConfig(p)); } catch (e) { turnNote('turn-setconf ' + String(e).slice(0, 60)); } },
         // no offer of this pc is being made or waiting for its answer, and the far end holds no offer turn I gave it or owe it (PAIDSOUND:
         // the paid move's ICE restart, sent the moment my look's answer landed, crossed the Stage offer the far end had waited 4 s to make
-        // on the capped free channel: one more crossing and a second offer before any Stage track; renegotiate waits the same way)
-        settled: (pid) => { const p = peers.get(pid); return !!(p && p.pc && p.pc.signalingState === 'stable' && !(p.neg && (p.neg.minting || p.neg.turnGiven || p.neg.turnWanted))); },
+        // on the capped free channel: one more crossing and a second offer before any Stage track; renegotiate waits the same way), and
+        // the pair's own channel is open: a restart made before it (a seat link asked again: its pc connects, its channel opens later)
+        // fell to the relay, which refuses a description with media, and left the pc in have-local-offer for good (no Stage, 30 s+)
+        settled: (pid) => { const p = peers.get(pid); return !!(p && p.pc && p.dc && p.dc.readyState === 'open' && p.pc.signalingState === 'stable' && !(p.neg && (p.neg.minting || p.neg.turnGiven || p.neg.turnWanted))); },
         restart: (pid, l) => {
           const p = peers.get(pid); if (!p || !p.pc) return;
           try { p.pc.setConfiguration(turnPcConfig(p)); } catch (e) { turnNote('turn-setconf ' + String(e).slice(0, 60)); }
