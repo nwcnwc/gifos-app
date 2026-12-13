@@ -6506,5 +6506,5 @@
   // is a rule nothing can test. poolStats is the same argument for the
   // algorithm: "did the room actually save a fetch" is not visible from
   // outside otherwise.
-  GifOS.runtime = { boot, bootClientBus, buildAppHtml, buildFolderHtml, norm, slug, poolHosts, poolStats, headerChoice, multiplayerOn, SYSTEM_HEADER };
+  GifOS.runtime = { boot, bootClientBus, buildAppHtml, buildFolderHtml, norm, slug, poolHosts, poolStats, headerChoice, multiplayerOn, appOwnerLib, SYSTEM_HEADER };
 })(typeof window !== 'undefined' ? window : globalThis);

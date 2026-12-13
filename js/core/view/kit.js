@@ -8,7 +8,7 @@
  *   viewKit.host(L, opts)   the contract: every name the core and the media plane ask of the view exists. The ones a
  *                           surface has no use for are the linker's counted stand-ins (as the Node host's headless view);
  *                           a view VARIABLE the media plane reads is real (opts.elements, else a detached element);
- *                           a view function whose result the core takes apart returns a record (makeTile).
+ *                           a tile the core says is born (makeTile) is declared back: act.sink(tile, { role: 'tile', id, parts }).
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
@@ -37,9 +37,6 @@
   var GifOS = root.GifOS = root.GifOS || {};
   var own = Object.prototype.hasOwnProperty;
 
-  // a participant's tile and its parts (js/core/node.js VIEW_RECORDS)
-  var RECORDS = { makeTile: ['tile', 'video', 'label', 'avatar', 'chips', 'cap', 'modbar', 'voteBtn'] };
-
   function host(L, opts) {
     opts = opts || {};
     var P = GifOS.coreParts || {};
@@ -61,10 +58,6 @@
       if (needs[n] || own.call(els, n)) return;
       var d = Object.getOwnPropertyDescriptor(names, n);
       if (d && d.get) { try { d.get(); } catch (e) { vr(n, document.createElement(/Btn$/.test(n) ? 'button' : 'div')); } }
-    });
-    Object.keys(RECORDS).forEach(function (n) {
-      if (opts.records && opts.records[n]) { fn(n, opts.records[n]); return; }
-      fn(n, function () { var r = {}; RECORDS[n].forEach(function (k) { r[k] = GifOS.core.placeholder('view.' + n + '().' + k); }); return r; });
     });
     return {
       C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
@@ -106,12 +99,12 @@
     var up = new Set();
     try { C.stageIds().forEach(function (id) { up.add(id); }); } catch (e) {}
     try { C.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
-    return Math.max(0, C.roomHeadCount() - up.size);
+    return Math.max(0, C.model.members.roomHeadCount() - up.size);
   }
   function nameOf(C, id, label) {
     if (label) return String(label);
     try {
-      if (id && id === C.myId && typeof C.myName === 'function') return String(C.myName() || '');
+      if (id && id === C.myId) return String(C.model.me.myName() || '');
       var p = C.peers && typeof C.peers.get === 'function' ? C.peers.get(id) : null;
       if (p && p.name) return String(p.name);
     } catch (e) {}
@@ -220,7 +213,7 @@
     try { var u = new URL(document.referrer || ''); if (/^https?:$/.test(u.protocol)) return u.origin + u.pathname; } catch (e) {}
     return '';
   }
-  function clearReport(C, send) {   // send: the core's reportClearHost (default C.reportClearHost)
+  function clearReport(C, send) {   // send: the core's reportClearHost (default C.act.reportClearHost)
     var m = document.getElementById('clearnopw-report');
     if (m) m.remove();
     m = document.createElement('div');
@@ -287,7 +280,7 @@
         if (!notice.work || !notice.where || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notice.email) || !notice.name || !notice.good || !notice.accurate) { cpNeed.hidden = false; return; }
       }
       tell.disabled = true;
-      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
+      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.act.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
         if (r === 'sent' && cat !== 'copyright') markReported();   // a copyright notice is deliberate: it never locks the sheet
         p2.textContent = r === 'sent' ? say(C, 'clearRepSent', 'Sent. Thank you.') : say(C, 'clearRepFailed', 'Could not send. Please try again later.');
         tell.disabled = r === 'sent';
@@ -305,7 +298,7 @@
   function clearReportButton(C, parent, id, cls, send) {
     if (!parent) return null;
     var st = { mode: '' };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var b = document.getElementById(id);
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
@@ -324,13 +317,13 @@
   function clearButtons(C, bar, cls, before) {
     if (!bar) return;
     var st = { mode: '', tapped: false };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var ids = ['clear-tap', 'clear-reblur'], els = {};
     ids.forEach(function (id) {
       var b = document.getElementById(id);
       if (!b) {
         b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
-        b.onclick = id === 'clear-tap' ? function () { try { C.tapUnblur(); } catch (e) {} } : function () { try { C.blurAgain(); } catch (e) {} };
+        b.onclick = id === 'clear-tap' ? function () { try { C.act.tapUnblur(); } catch (e) {} } : function () { try { C.act.blurAgain(); } catch (e) {} };
         if (before && before.parentNode === bar) bar.insertBefore(b, before); else bar.appendChild(b);
       }
       els[id] = b;
@@ -431,7 +424,7 @@
       C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the plane plays the strip here, at the Stage's blur
       // NAME THE SHARE: a composited strip carries no attribution of its own (a shared screen's pixels say nothing of whose
       // window it is); the label says it, from gossip, the same on every device.
-      var me = C.model.me.myId(), shr = C.screenSharers();
+      var me = C.model.me.myId(), shr = C.model.share.screenSharers();
       var lbEl = el.querySelector('.rlabel');
       if (lbEl) {
         var guest = say(C, 'aGuest', 'A guest'), join = say(C, 'nameJoin', ' & ');
@@ -504,7 +497,7 @@
       var t = box.children[i];
       if (!t) { t = document.createElement('span'); t.className = 'stgname'; box.appendChild(t); }
       var nm = nameOf(C, want[i]);
-      try { if (!nm && C.displayName) nm = String(C.displayName(want[i]) || ''); } catch (e) {}
+      try { if (!nm) nm = String(C.model.roster.displayName(want[i]) || ''); } catch (e) {}
       if (t.textContent !== nm) t.textContent = nm;
       t.hidden = !nm;
       t.style.left = Math.round(ox + i * cw) + 'px';
@@ -546,7 +539,7 @@
         if (isMe) { var a = GifOS.store && GifOS.store.identity().avatar; if (a) { url = a.url || ''; hash = a.hash || ''; } }
         else { var q = C.model.roster.peers().get(w.pid); if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; } }
       } catch (e) {}
-      var name = nameOf(C, w.pid); try { if (!name && C.displayName) name = String(C.displayName(w.pid) || ''); } catch (e) {}
+      var name = nameOf(C, w.pid); try { if (!name) name = String(C.model.roster.displayName(w.pid) || ''); } catch (e) {}
       var ini = ''; try { ini = GifOS.pure.nameInitial ? String(GifOS.pure.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
       el.dataset.pid = String(w.pid);
       el.style.left = Math.round(w.x) + 'px'; el.style.top = Math.round(w.y) + 'px';
@@ -581,7 +574,7 @@
   var CELL_NAME_MIN_PX = 48;
   function cellName(C, pid) {
     var nm = '';
-    try { nm = String((C.displayName ? C.displayName(pid) : nameOf(C, pid)) || ''); } catch (e) { nm = ''; }
+    try { nm = String(C.model.roster.displayName(pid) || ''); } catch (e) { nm = ''; }
     if (nm && nm !== '\u2026') return nm;
     try {
       var mn = C.model && C.model.net && C.model.net.meshNode ? C.model.net.meshNode() : null;
@@ -883,8 +876,8 @@
     var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
     try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}
     if (SS && pics.length) {
-      var mine = C.trLang();
-      var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
+      var mine = C.model.cc.trLang();
+      var lines = C.model.cc.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.model.cc.trNote(l) + l.text }; });
       zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who, pics).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
     }
     // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made
@@ -1244,5 +1237,5 @@
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

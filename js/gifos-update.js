@@ -511,7 +511,7 @@
     const inUse = () => { if (!doc) return false; try { return !doc.hidden && doc.hasFocus(); } catch (e) { return false; } };
     const inMeeting = () => {
       if (opts.room) { try { if (opts.room()) return true; } catch (e) { return true; } }
-      try { const m = GifOS.core && GifOS.core.meeting; return !!(m && m.core && typeof m.core.inMeetingNow === 'function' && m.core.inMeetingNow()); } catch (e) { return true; }
+      try { const m = GifOS.core && GifOS.core.meeting; return !!(m && m.core && m.core.model && m.core.model.me.inMeetingNow()); } catch (e) { return true; }
     };
     const follows = () => { const r = running(); return !opts.root && !r.edge && !r.pinned && !inMeeting(); };
     const homeRelease = () => { try { const v = root.localStorage.getItem(HOME_RELEASE_KEY); return VER.test(String(v || '')) ? v : null; } catch (e) { return null; } };

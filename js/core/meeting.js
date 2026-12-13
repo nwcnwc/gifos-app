@@ -14,7 +14,6 @@
       "BC_SEAT": { get: function () { return BC_SEAT; }, enumerable: true, configurable: true },
       "BROADCAST": { get: function () { return BROADCAST; }, enumerable: true, configurable: true },
       "CC_LANG_KEY": { get: function () { return CC_LANG_KEY; }, enumerable: true, configurable: true },
-      "CT": { get: function () { return CT; }, set: function (v) { CT = v; }, enumerable: true, configurable: true },
       "DEBUG_ON": { get: function () { return DEBUG_ON; }, enumerable: true, configurable: true },
       "EMBED": { get: function () { return EMBED; }, enumerable: true, configurable: true },
       "IS_ANDROID": { get: function () { return IS_ANDROID; }, enumerable: true, configurable: true },
@@ -23,138 +22,63 @@
       "MP": { get: function () { return MP; }, enumerable: true, configurable: true },
       "MPipe": { get: function () { return MPipe; }, enumerable: true, configurable: true },
       "RECOVER_MEDIA_KEY": { get: function () { return RECOVER_MEDIA_KEY; }, enumerable: true, configurable: true },
-      "ROOM": { get: function () { return ROOM; }, enumerable: true, configurable: true },
       "SCALE": { get: function () { return SCALE; }, enumerable: true, configurable: true },
       "STAGE_FPS": { get: function () { return STAGE_FPS; }, enumerable: true, configurable: true },
       "STAGE_MAXW": { get: function () { return STAGE_MAXW; }, enumerable: true, configurable: true },
       "STG_BEAT_STALE_MS": { get: function () { return STG_BEAT_STALE_MS; }, enumerable: true, configurable: true },
       "STG_PIC_WORD": { get: function () { return STG_PIC_WORD; }, enumerable: true, configurable: true },
       "STG_ROOT2": { get: function () { return STG_ROOT2; }, enumerable: true, configurable: true },
-      "VMODE": { get: function () { return VMODE; }, enumerable: true, configurable: true },
       "WK_H264_BLIND": { get: function () { return WK_H264_BLIND; }, enumerable: true, configurable: true },
       "ac": { get: function () { return ac; }, set: function (v) { ac = v; }, enumerable: true, configurable: true },
       "act": { get: function () { return act; }, enumerable: true, configurable: true },
       "addAux": { get: function () { return addAux; }, enumerable: true, configurable: true },
       "addTranscriptLine": { get: function () { return addTranscriptLine; }, enumerable: true, configurable: true },
-      "admDeadline": { get: function () { return admDeadline; }, set: function (v) { admDeadline = v; }, enumerable: true, configurable: true },
       "admSigned": { get: function () { return admSigned; }, enumerable: true, configurable: true },
       "adminsNow": { get: function () { return adminsNow; }, enumerable: true, configurable: true },
-      "agentChat": { get: function () { return agentChat; }, enumerable: true, configurable: true },
-      "aiNotesSetting": { get: function () { return aiNotesSetting; }, enumerable: true, configurable: true },
-      "aloneCardShut": { get: function () { return aloneCardShut; }, set: function (v) { aloneCardShut = v; }, enumerable: true, configurable: true },
-      "amAdmin": { get: function () { return amAdmin; }, set: function (v) { amAdmin = v; }, enumerable: true, configurable: true },
       "amGloballyMuted": { get: function () { return amGloballyMuted; }, enumerable: true, configurable: true },
-      "appClientCtl": { get: function () { return appClientCtl; }, set: function (v) { appClientCtl = v; }, enumerable: true, configurable: true },
-      "appEv": { get: function () { return appEv; }, enumerable: true, configurable: true },
-      "appHiddenSid": { get: function () { return appHiddenSid; }, set: function (v) { appHiddenSid = v; }, enumerable: true, configurable: true },
-      "appHostCtl": { get: function () { return appHostCtl; }, set: function (v) { appHostCtl = v; }, enumerable: true, configurable: true },
-      "appKey": { get: function () { return appKey; }, set: function (v) { appKey = v; }, enumerable: true, configurable: true },
-      "appLeadOn": { get: function () { return appLeadOn; }, set: function (v) { appLeadOn = v; }, enumerable: true, configurable: true },
-      "appLeadable": { get: function () { return appLeadable; }, set: function (v) { appLeadable = v; }, enumerable: true, configurable: true },
-      "appMode": { get: function () { return appMode; }, set: function (v) { appMode = v; }, enumerable: true, configurable: true },
-      "appStageConsent": { get: function () { return appStageConsent; }, set: function (v) { appStageConsent = v; }, enumerable: true, configurable: true },
-      "applyAvatarFile": { get: function () { return applyAvatarFile; }, enumerable: true, configurable: true },
-      "applyBcAct": { get: function () { return applyBcAct; }, enumerable: true, configurable: true },
-      "applyCdel": { get: function () { return applyCdel; }, enumerable: true, configurable: true },
-      "applyOwnDelete": { get: function () { return applyOwnDelete; }, enumerable: true, configurable: true },
-      "applyPageHeader": { get: function () { return applyPageHeader; }, enumerable: true, configurable: true },
       "applyViewerCrop": { get: function () { return applyViewerCrop; }, enumerable: true, configurable: true },
-      "armAppRoomTick": { get: function () { return armAppRoomTick; }, enumerable: true, configurable: true },
-      "autoFsOff": { get: function () { return autoFsOff; }, set: function (v) { autoFsOff = v; }, enumerable: true, configurable: true },
       "auxDrop": { get: function () { return auxDrop; }, enumerable: true, configurable: true },
       "auxSenders": { get: function () { return auxSenders; }, enumerable: true, configurable: true },
       "avEvent": { get: function () { return avEvent; }, enumerable: true, configurable: true },
       "avWhy": { get: function () { return avWhy; }, enumerable: true, configurable: true },
-      "avatarChip": { get: function () { return avatarChip; }, enumerable: true, configurable: true },
-      "backToNormalView": { get: function () { return backToNormalView; }, enumerable: true, configurable: true },
-      "barKind": { get: function () { return barKind; }, enumerable: true, configurable: true },
-      "bcActButtons": { get: function () { return bcActButtons; }, enumerable: true, configurable: true },
-      "bcEndedInRoom": { get: function () { return bcEndedInRoom; }, enumerable: true, configurable: true },
-      "bcHostStored": { get: function () { return bcHostStored; }, enumerable: true, configurable: true },
       "bcMayPublishAv": { get: function () { return bcMayPublishAv; }, enumerable: true, configurable: true },
-      "bcPreInRoom": { get: function () { return bcPreInRoom; }, enumerable: true, configurable: true },
       "bcRole": { get: function () { return bcRole; }, enumerable: true, configurable: true },
       "bcSeeding": { get: function () { return bcSeeding; }, set: function (v) { bcSeeding = v; }, enumerable: true, configurable: true },
-      "bcStartAt": { get: function () { return bcStartAt; }, enumerable: true, configurable: true },
       "bcWatchingViewer": { get: function () { return bcWatchingViewer; }, enumerable: true, configurable: true },
-      "becomeAssistant": { get: function () { return becomeAssistant; }, enumerable: true, configurable: true },
-      "blurAgain": { get: function () { return blurAgain; }, enumerable: true, configurable: true },
-      "blurHold": { get: function () { return blurHold; }, enumerable: true, configurable: true },
       "blurLevelFor": { get: function () { return blurLevelFor; }, enumerable: true, configurable: true },
-      "blurOffer": { get: function () { return blurOffer; }, enumerable: true, configurable: true },
-      "blurWhyWords": { get: function () { return blurWhyWords; }, enumerable: true, configurable: true },
       "bootGumPending": { get: function () { return bootGumPending; }, set: function (v) { bootGumPending = v; }, enumerable: true, configurable: true },
       "botHidden": { get: function () { return botHidden; }, enumerable: true, configurable: true },
       "botParks": { get: function () { return botParks; }, enumerable: true, configurable: true },
-      "botViewOn": { get: function () { return botViewOn; }, set: function (v) { botViewOn = v; }, enumerable: true, configurable: true },
       "broadcastStatus": { get: function () { return broadcastStatus; }, enumerable: true, configurable: true },
       "camOnWords": { get: function () { return camOnWords; }, enumerable: true, configurable: true },
       "camPeer": { get: function () { return camPeer; }, enumerable: true, configurable: true },
-      "canIRunApp": { get: function () { return canIRunApp; }, enumerable: true, configurable: true },
       "canStage": { get: function () { return canStage; }, enumerable: true, configurable: true },
       "capClone": { get: function () { return capClone; }, enumerable: true, configurable: true },
       "capClosed": { get: function () { return capClosed; }, set: function (v) { capClosed = v; }, enumerable: true, configurable: true },
       "capCover": { get: function () { return capCover; }, enumerable: true, configurable: true },
       "capEarsOnly": { get: function () { return capEarsOnly; }, enumerable: true, configurable: true },
-      "capLangMine": { get: function () { return capLangMine; }, enumerable: true, configurable: true },
-      "capLangName": { get: function () { return capLangName; }, enumerable: true, configurable: true },
-      "capLangTag": { get: function () { return capLangTag; }, enumerable: true, configurable: true },
-      "capName": { get: function () { return capName; }, enumerable: true, configurable: true },
-      "capNowNote": { get: function () { return capNowNote; }, enumerable: true, configurable: true },
-      "capOn": { get: function () { return capOn; }, enumerable: true, configurable: true },
-      "capPick": { get: function () { return capPick; }, enumerable: true, configurable: true },
       "capPublish": { get: function () { return capPublish; }, enumerable: true, configurable: true },
-      "capRows": { get: function () { return capRows; }, enumerable: true, configurable: true },
       "capSend": { get: function () { return capSend; }, enumerable: true, configurable: true },
       "capSpotQueue": { get: function () { return capSpotQueue; }, enumerable: true, configurable: true },
       "capTraceGate": { get: function () { return capTraceGate; }, enumerable: true, configurable: true },
       "capTrust": { get: function () { return capTrust; }, set: function (v) { capTrust = v; }, enumerable: true, configurable: true },
-      "capTry": { get: function () { return capTry; }, enumerable: true, configurable: true },
       "cardFor": { get: function () { return cardFor; }, enumerable: true, configurable: true },
       "carryG": { get: function () { return carryG; }, set: function (v) { carryG = v; }, enumerable: true, configurable: true },
       "carryHosts": { get: function () { return carryHosts; }, enumerable: true, configurable: true },
       "carryIn": { get: function () { return carryIn; }, enumerable: true, configurable: true },
       "ccDevNotice": { get: function () { return ccDevNotice; }, enumerable: true, configurable: true },
       "ccLang": { get: function () { return ccLang; }, enumerable: true, configurable: true },
-      "ccLangLabel": { get: function () { return ccLangLabel; }, enumerable: true, configurable: true },
-      "ccLocalBlocked": { get: function () { return ccLocalBlocked; }, enumerable: true, configurable: true },
       "ccLocalQ": { get: function () { return ccLocalQ; }, enumerable: true, configurable: true },
-      "chatLinksOn": { get: function () { return chatLinksOn; }, enumerable: true, configurable: true },
       "claimMos": { get: function () { return claimMos; }, enumerable: true, configurable: true },
       "clearNoPwMode": { get: function () { return clearNoPwMode; }, enumerable: true, configurable: true },
-      "clearNoPwState": { get: function () { return clearNoPwState; }, enumerable: true, configurable: true },
       "clog": { get: function () { return clog; }, enumerable: true, configurable: true },
-      "closeRoomNoHost": { get: function () { return closeRoomNoHost; }, enumerable: true, configurable: true },
       "compFps": { get: function () { return compFps; }, enumerable: true, configurable: true },
-      "contentHas": { get: function () { return contentHas; }, enumerable: true, configurable: true },
-      "createAdminRoom": { get: function () { return createAdminRoom; }, enumerable: true, configurable: true },
-      "ctAgCtx": { get: function () { return ctAgCtx; }, enumerable: true, configurable: true },
-      "ctAgHidden": { get: function () { return ctAgHidden; }, enumerable: true, configurable: true },
-      "ctAgendaClock": { get: function () { return ctAgendaClock; }, enumerable: true, configurable: true },
-      "ctAgendaHide": { get: function () { return ctAgendaHide; }, enumerable: true, configurable: true },
-      "ctAgendaOver": { get: function () { return ctAgendaOver; }, enumerable: true, configurable: true },
-      "ctAgendaPublish": { get: function () { return ctAgendaPublish; }, enumerable: true, configurable: true },
-      "ctAgendaShortTime": { get: function () { return ctAgendaShortTime; }, enumerable: true, configurable: true },
-      "ctAgendaTickArm": { get: function () { return ctAgendaTickArm; }, enumerable: true, configurable: true },
-      "ctAgendaWhoText": { get: function () { return ctAgendaWhoText; }, enumerable: true, configurable: true },
       "ctAspect": { get: function () { return ctAspect; }, enumerable: true, configurable: true },
-      "ctBring": { get: function () { return ctBring; }, enumerable: true, configurable: true },
-      "ctCanEditAgenda": { get: function () { return ctCanEditAgenda; }, enumerable: true, configurable: true },
-      "ctFocusSources": { get: function () { return ctFocusSources; }, enumerable: true, configurable: true },
-      "ctNote": { get: function () { return ctNote; }, enumerable: true, configurable: true },
-      "ctRefresh": { get: function () { return ctRefresh; }, enumerable: true, configurable: true },
-      "ctSelect": { get: function () { return ctSelect; }, enumerable: true, configurable: true },
-      "currentAppCredits": { get: function () { return currentAppCredits; }, enumerable: true, configurable: true },
-      "currentAppHelpMd": { get: function () { return currentAppHelpMd; }, enumerable: true, configurable: true },
       "dbgRowHead": { get: function () { return dbgRowHead; }, enumerable: true, configurable: true },
       "dcSend": { get: function () { return dcSend; }, enumerable: true, configurable: true },
       "demand": { get: function () { return demand; }, enumerable: true, configurable: true },
       "digLists": { get: function () { return digLists; }, enumerable: true, configurable: true },
-      "digestMode": { get: function () { return digestMode; }, enumerable: true, configurable: true },
       "displayName": { get: function () { return displayName; }, enumerable: true, configurable: true },
-      "dlogOut": { get: function () { return dlogOut; }, enumerable: true, configurable: true },
-      "dlogRecStart": { get: function () { return dlogRecStart; }, enumerable: true, configurable: true },
-      "dlogStoreGet": { get: function () { return dlogStoreGet; }, enumerable: true, configurable: true },
       "doorLeaf": { get: function () { return doorLeaf; }, enumerable: true, configurable: true },
       "doorStrip": { get: function () { return doorStrip; }, enumerable: true, configurable: true },
       "dropMosIn": { get: function () { return dropMosIn; }, enumerable: true, configurable: true },
@@ -166,64 +90,27 @@
       "enforceBroadcastSeat": { get: function () { return enforceBroadcastSeat; }, enumerable: true, configurable: true },
       "ensureAc": { get: function () { return ensureAc; }, enumerable: true, configurable: true },
       "faceLevel": { get: function () { return faceLevel; }, enumerable: true, configurable: true },
-      "fetchGifFromUrl": { get: function () { return fetchGifFromUrl; }, enumerable: true, configurable: true },
-      "findSharedApp": { get: function () { return findSharedApp; }, enumerable: true, configurable: true },
       "fitFor": { get: function () { return fitFor; }, enumerable: true, configurable: true },
-      "focusId": { get: function () { return focusId; }, set: function (v) { focusId = v; }, enumerable: true, configurable: true },
       "forcedCamOff": { get: function () { return forcedCamOff; }, enumerable: true, configurable: true },
-      "fsFarCells": { get: function () { return fsFarCells; }, enumerable: true, configurable: true },
-      "fsFarTalkers": { get: function () { return fsFarTalkers; }, enumerable: true, configurable: true },
-      "fsInline": { get: function () { return fsInline; }, set: function (v) { fsInline = v; }, enumerable: true, configurable: true },
-      "fsOpen": { get: function () { return fsOpen; }, set: function (v) { fsOpen = v; }, enumerable: true, configurable: true },
-      "hasAdminRoom": { get: function () { return hasAdminRoom; }, enumerable: true, configurable: true },
       "hasPendingTx": { get: function () { return hasPendingTx; }, enumerable: true, configurable: true },
-      "heldNoteSeen": { get: function () { return heldNoteSeen; }, enumerable: true, configurable: true },
-      "holdDoor": { get: function () { return holdDoor; }, set: function (v) { holdDoor = v; }, enumerable: true, configurable: true },
-      "holdLeaveAsk": { get: function () { return holdLeaveAsk; }, enumerable: true, configurable: true },
-      "hostBotStop": { get: function () { return hostBotStop; }, enumerable: true, configurable: true },
-      "hostRename": { get: function () { return hostRename; }, enumerable: true, configurable: true },
-      "hostSpot": { get: function () { return hostSpot; }, enumerable: true, configurable: true },
       "iActAsHead": { get: function () { return iActAsHead; }, enumerable: true, configurable: true },
       "iAmWaiting": { get: function () { return iAmWaiting; }, enumerable: true, configurable: true },
       "idleNow": { get: function () { return idleNow; }, set: function (v) { idleNow = v; }, enumerable: true, configurable: true },
-      "importGif": { get: function () { return importGif; }, enumerable: true, configurable: true },
-      "inMeetingNow": { get: function () { return inMeetingNow; }, enumerable: true, configurable: true },
       "inboundPlan": { get: function () { return inboundPlan; }, enumerable: true, configurable: true },
-      "installRunApp": { get: function () { return installRunApp; }, enumerable: true, configurable: true },
-      "inviteFromSolo": { get: function () { return inviteFromSolo; }, enumerable: true, configurable: true },
-      "isCastEntry": { get: function () { return isCastEntry; }, enumerable: true, configurable: true },
       "isHeld": { get: function () { return isHeld; }, enumerable: true, configurable: true },
       "isRedun": { get: function () { return isRedun; }, enumerable: true, configurable: true },
-      "isRowMate": { get: function () { return isRowMate; }, enumerable: true, configurable: true },
       "isStageJob": { get: function () { return isStageJob; }, enumerable: true, configurable: true },
-      "islandApart": { get: function () { return islandApart; }, enumerable: true, configurable: true },
-      "joinWithPw": { get: function () { return joinWithPw; }, enumerable: true, configurable: true },
       "kfNeed": { get: function () { return kfNeed; }, enumerable: true, configurable: true },
       "kickStageMic": { get: function () { return kickStageMic; }, enumerable: true, configurable: true },
       "labelFor": { get: function () { return labelFor; }, enumerable: true, configurable: true },
       "lastActive": { get: function () { return lastActive; }, set: function (v) { lastActive = v; }, enumerable: true, configurable: true },
       "lastQ": { get: function () { return lastQ; }, set: function (v) { lastQ = v; }, enumerable: true, configurable: true },
-      "lateJoinerSeesHistory": { get: function () { return lateJoinerSeesHistory; }, enumerable: true, configurable: true },
-      "learnFoldedNames": { get: function () { return learnFoldedNames; }, enumerable: true, configurable: true },
-      "leaveMeeting": { get: function () { return leaveMeeting; }, enumerable: true, configurable: true },
-      "leaveSeededService": { get: function () { return leaveSeededService; }, enumerable: true, configurable: true },
       "leaving": { get: function () { return leaving; }, set: function (v) { leaving = v; }, enumerable: true, configurable: true },
-      "leftDialogUp": { get: function () { return leftDialogUp; }, enumerable: true, configurable: true },
-      "lineOpen": { get: function () { return lineOpen; }, set: function (v) { lineOpen = v; }, enumerable: true, configurable: true },
-      "linksAllowed": { get: function () { return linksAllowed; }, enumerable: true, configurable: true },
-      "liveInCall": { get: function () { return liveInCall; }, enumerable: true, configurable: true },
-      "loadList": { get: function () { return loadList; }, enumerable: true, configurable: true },
-      "lobRow": { get: function () { return lobRow; }, enumerable: true, configurable: true },
-      "localBlurPower": { get: function () { return localBlurPower; }, enumerable: true, configurable: true },
       "localStream": { get: function () { return localStream; }, set: function (v) { localStream = v; }, enumerable: true, configurable: true },
-      "logNearBottom": { get: function () { return logNearBottom; }, enumerable: true, configurable: true },
       "lowSenders": { get: function () { return lowSenders; }, enumerable: true, configurable: true },
       "lsGet": { get: function () { return lsGet; }, enumerable: true, configurable: true },
       "lsSet": { get: function () { return lsSet; }, enumerable: true, configurable: true },
       "mainVideoChoice": { get: function () { return mainVideoChoice; }, enumerable: true, configurable: true },
-      "markHeldNote": { get: function () { return markHeldNote; }, enumerable: true, configurable: true },
-      "mayHost": { get: function () { return mayHost; }, enumerable: true, configurable: true },
-      "mayPinFiles": { get: function () { return mayPinFiles; }, enumerable: true, configurable: true },
       "mayShareScreen": { get: function () { return mayShareScreen; }, enumerable: true, configurable: true },
       "meOnStage": { get: function () { return meOnStage; }, enumerable: true, configurable: true },
       "meTile": { get: function () { return meTile; }, set: function (v) { meTile = v; }, enumerable: true, configurable: true },
@@ -239,7 +126,6 @@
       "mixIn": { get: function () { return mixIn; }, enumerable: true, configurable: true },
       "modBlurOn": { get: function () { return modBlurOn; }, enumerable: true, configurable: true },
       "modOf": { get: function () { return modOf; }, enumerable: true, configurable: true },
-      "modStarOn": { get: function () { return modStarOn; }, enumerable: true, configurable: true },
       "model": { get: function () { return model; }, enumerable: true, configurable: true },
       "mosAnn": { get: function () { return mosAnn; }, enumerable: true, configurable: true },
       "mosIn": { get: function () { return mosIn; }, enumerable: true, configurable: true },
@@ -259,15 +145,10 @@
       "outgoingHeld": { get: function () { return outgoingHeld; }, set: function (v) { outgoingHeld = v; }, enumerable: true, configurable: true },
       "owedStream": { get: function () { return owedStream; }, enumerable: true, configurable: true },
       "packIn": { get: function () { return packIn; }, enumerable: true, configurable: true },
-      "paintBroadcastAir": { get: function () { return paintBroadcastAir; }, enumerable: true, configurable: true },
-      "paintLog": { get: function () { return paintLog; }, enumerable: true, configurable: true },
       "paintModbarButtons": { get: function () { return paintModbarButtons; }, enumerable: true, configurable: true },
       "paintOnAir": { get: function () { return paintOnAir; }, enumerable: true, configurable: true },
-      "paintRosterSoon": { get: function () { return paintRosterSoon; }, enumerable: true, configurable: true },
-      "parseMeetInput": { get: function () { return parseMeetInput; }, enumerable: true, configurable: true },
       "peerWaits": { get: function () { return peerWaits; }, enumerable: true, configurable: true },
       "peers": { get: function () { return peers; }, enumerable: true, configurable: true },
-      "pipCardReady": { get: function () { return pipCardReady; }, enumerable: true, configurable: true },
       "pipTarget": { get: function () { return pipTarget; }, enumerable: true, configurable: true },
       "pipeEnabled": { get: function () { return pipeEnabled; }, enumerable: true, configurable: true },
       "pipePeers": { get: function () { return pipePeers; }, enumerable: true, configurable: true },
@@ -276,47 +157,27 @@
       "planMeasured": { get: function () { return planMeasured; }, enumerable: true, configurable: true },
       "powDials": { get: function () { return powDials; }, set: function (v) { powDials = v; }, enumerable: true, configurable: true },
       "powNow": { get: function () { return powNow; }, set: function (v) { powNow = v; }, enumerable: true, configurable: true },
-      "prayOn": { get: function () { return prayOn; }, enumerable: true, configurable: true },
       "preferHwVideo": { get: function () { return preferHwVideo; }, enumerable: true, configurable: true },
-      "progressStart": { get: function () { return progressStart; }, enumerable: true, configurable: true },
-      "progressTick": { get: function () { return progressTick; }, enumerable: true, configurable: true },
-      "progressWords": { get: function () { return progressWords; }, enumerable: true, configurable: true },
-      "purgeAllFiles": { get: function () { return purgeAllFiles; }, enumerable: true, configurable: true },
-      "pushLeaf": { get: function () { return pushLeaf; }, enumerable: true, configurable: true },
-      "pwBan": { get: function () { return pwBan; }, enumerable: true, configurable: true },
-      "pwBlocked": { get: function () { return pwBlocked; }, set: function (v) { pwBlocked = v; }, enumerable: true, configurable: true },
-      "pwSetRoom": { get: function () { return pwSetRoom; }, enumerable: true, configurable: true },
       "rbDrop": { get: function () { return rbDrop; }, enumerable: true, configurable: true },
       "rbLength": { get: function () { return rbLength; }, enumerable: true, configurable: true },
       "rbNow": { get: function () { return rbNow; }, set: function (v) { rbNow = v; }, enumerable: true, configurable: true },
       "rbStop": { get: function () { return rbStop; }, enumerable: true, configurable: true },
-      "rbToggle": { get: function () { return rbToggle; }, enumerable: true, configurable: true },
       "rcSealed": { get: function () { return rcSealed; }, enumerable: true, configurable: true },
-      "reactAlert": { get: function () { return reactAlert; }, set: function (v) { reactAlert = v; }, enumerable: true, configurable: true },
-      "reactOpen": { get: function () { return reactOpen; }, set: function (v) { reactOpen = v; }, enumerable: true, configurable: true },
       "reactRoomState": { get: function () { return reactRoomState; }, enumerable: true, configurable: true },
-      "reactorNames": { get: function () { return reactorNames; }, enumerable: true, configurable: true },
       "reapJobs": { get: function () { return reapJobs; }, enumerable: true, configurable: true },
       "recRoomWord": { get: function () { return recRoomWord; }, enumerable: true, configurable: true },
       "recSrcGen": { get: function () { return recSrcGen; }, set: function (v) { recSrcGen = v; }, enumerable: true, configurable: true },
-      "reconcileApp": { get: function () { return reconcileApp; }, enumerable: true, configurable: true },
       "reconcileMain": { get: function () { return reconcileMain; }, enumerable: true, configurable: true },
       "refreshAllTiles": { get: function () { return refreshAllTiles; }, enumerable: true, configurable: true },
       "relayVia": { get: function () { return relayVia; }, enumerable: true, configurable: true },
       "releaseLeaveAsk": { get: function () { return releaseLeaveAsk; }, enumerable: true, configurable: true },
       "renegotiate": { get: function () { return renegotiate; }, enumerable: true, configurable: true },
       "replaySaid": { get: function () { return replaySaid; }, enumerable: true, configurable: true },
-      "reportClearHost": { get: function () { return reportClearHost; }, enumerable: true, configurable: true },
       "roomBeyondRow": { get: function () { return roomBeyondRow; }, enumerable: true, configurable: true },
-      "roomConsentIds": { get: function () { return roomConsentIds; }, enumerable: true, configurable: true },
-      "roomDig": { get: function () { return roomDig; }, enumerable: true, configurable: true },
-      "roomHeadCount": { get: function () { return roomHeadCount; }, enumerable: true, configurable: true },
-      "roomKey": { get: function () { return roomKey; }, enumerable: true, configurable: true },
       "roomPastSection": { get: function () { return roomPastSection; }, enumerable: true, configurable: true },
       "roomSingOn": { get: function () { return roomSingOn; }, enumerable: true, configurable: true },
       "roomViewShown": { get: function () { return roomViewShown; }, enumerable: true, configurable: true },
       "rosterNames": { get: function () { return rosterNames; }, set: function (v) { rosterNames = v; }, enumerable: true, configurable: true },
-      "rosterRows": { get: function () { return rosterRows; }, enumerable: true, configurable: true },
       "rosterTiles": { get: function () { return rosterTiles; }, enumerable: true, configurable: true },
       "rowActing": { get: function () { return rowActing; }, enumerable: true, configurable: true },
       "rowFaceDark": { get: function () { return rowFaceDark; }, enumerable: true, configurable: true },
@@ -327,55 +188,31 @@
       "rowMixRecord": { get: function () { return rowMixRecord; }, enumerable: true, configurable: true },
       "rowMixVia": { get: function () { return rowMixVia; }, enumerable: true, configurable: true },
       "rowSdSt": { get: function () { return rowSdSt; }, enumerable: true, configurable: true },
-      "runApp": { get: function () { return runApp; }, enumerable: true, configurable: true },
-      "runChoices": { get: function () { return runChoices; }, enumerable: true, configurable: true },
-      "runLinkTarget": { get: function () { return runLinkTarget; }, enumerable: true, configurable: true },
       "rung": { get: function () { return rung; }, enumerable: true, configurable: true },
-      "saveList": { get: function () { return saveList; }, enumerable: true, configurable: true },
       "sayState": { get: function () { return sayState; }, enumerable: true, configurable: true },
       "screenCeilingKbps": { get: function () { return screenCeilingKbps; }, enumerable: true, configurable: true },
       "screenSharers": { get: function () { return screenSharers; }, enumerable: true, configurable: true },
       "screenStream": { get: function () { return screenStream; }, set: function (v) { screenStream = v; }, enumerable: true, configurable: true },
       "seatSelfLeased": { get: function () { return seatSelfLeased; }, enumerable: true, configurable: true },
       "sendAll": { get: function () { return sendAll; }, enumerable: true, configurable: true },
-      "sendAudienceReact": { get: function () { return sendAudienceReact; }, enumerable: true, configurable: true },
-      "sendAvatarTo": { get: function () { return sendAvatarTo; }, enumerable: true, configurable: true },
-      "sendVisPark": { get: function () { return sendVisPark; }, enumerable: true, configurable: true },
-      "setAutoFsOff": { get: function () { return setAutoFsOff; }, enumerable: true, configurable: true },
-      "setCapSend": { get: function () { return setCapSend; }, enumerable: true, configurable: true },
       "setJobActive": { get: function () { return setJobActive; }, enumerable: true, configurable: true },
-      "setMod": { get: function () { return setMod; }, enumerable: true, configurable: true },
-      "setPersonalBlur": { get: function () { return setPersonalBlur; }, enumerable: true, configurable: true },
       "setStage": { get: function () { return setStage; }, enumerable: true, configurable: true },
       "setStatus": { get: function () { return setStatus; }, enumerable: true, configurable: true },
-      "setTrMode": { get: function () { return setTrMode; }, enumerable: true, configurable: true },
-      "setView": { get: function () { return setView; }, enumerable: true, configurable: true },
-      "setVq": { get: function () { return setVq; }, enumerable: true, configurable: true },
-      "setWaitingRoom": { get: function () { return setWaitingRoom; }, enumerable: true, configurable: true },
-      "shadeKey": { get: function () { return shadeKey; }, enumerable: true, configurable: true },
       "shareBlocked": { get: function () { return shareBlocked; }, enumerable: true, configurable: true },
       "shareOnlyStage": { get: function () { return shareOnlyStage; }, enumerable: true, configurable: true },
       "sharingScreen": { get: function () { return sharingScreen; }, enumerable: true, configurable: true },
       "shipJob": { get: function () { return shipJob; }, enumerable: true, configurable: true },
-      "shortCode": { get: function () { return shortCode; }, enumerable: true, configurable: true },
-      "shortcutTyping": { get: function () { return shortcutTyping; }, enumerable: true, configurable: true },
-      "slowModeOn": { get: function () { return slowModeOn; }, enumerable: true, configurable: true },
-      "slugRoom": { get: function () { return slugRoom; }, enumerable: true, configurable: true },
       "speakingOf": { get: function () { return speakingOf; }, enumerable: true, configurable: true },
       "stageCeilingKbps": { get: function () { return stageCeilingKbps; }, enumerable: true, configurable: true },
       "stageCell": { get: function () { return stageCell; }, enumerable: true, configurable: true },
-      "stageClaimOf": { get: function () { return stageClaimOf; }, enumerable: true, configurable: true },
       "stageFeedAt": { get: function () { return stageFeedAt; }, enumerable: true, configurable: true },
       "stageFeedVideo": { get: function () { return stageFeedVideo; }, enumerable: true, configurable: true },
       "stageFps": { get: function () { return stageFps; }, enumerable: true, configurable: true },
-      "stageGrantLive": { get: function () { return stageGrantLive; }, enumerable: true, configurable: true },
       "stageHeldAt": { get: function () { return stageHeldAt; }, enumerable: true, configurable: true },
       "stageIds": { get: function () { return stageIds; }, enumerable: true, configurable: true },
-      "stageModList": { get: function () { return stageModList; }, enumerable: true, configurable: true },
       "stageSeats": { get: function () { return stageSeats; }, enumerable: true, configurable: true },
       "stageSenders": { get: function () { return stageSenders; }, enumerable: true, configurable: true },
       "stageVideoChoice": { get: function () { return stageVideoChoice; }, enumerable: true, configurable: true },
-      "stashJoinAv": { get: function () { return stashJoinAv; }, enumerable: true, configurable: true },
       "stashRecoverMedia": { get: function () { return stashRecoverMedia; }, enumerable: true, configurable: true },
       "statusOf": { get: function () { return statusOf; }, enumerable: true, configurable: true },
       "statusWords": { get: function () { return statusWords; }, enumerable: true, configurable: true },
@@ -388,76 +225,37 @@
       "stgPicTab": { get: function () { return stgPicTab; }, enumerable: true, configurable: true },
       "stgServed": { get: function () { return stgServed; }, enumerable: true, configurable: true },
       "stgStale": { get: function () { return stgStale; }, enumerable: true, configurable: true },
-      "stopApp": { get: function () { return stopApp; }, enumerable: true, configurable: true },
       "stopAuxTx": { get: function () { return stopAuxTx; }, enumerable: true, configurable: true },
-      "stopRoomApp": { get: function () { return stopRoomApp; }, enumerable: true, configurable: true },
       "subWant": { get: function () { return subWant; }, enumerable: true, configurable: true },
-      "subsOn": { get: function () { return subsOn; }, enumerable: true, configurable: true },
       "swapPicHoldAt": { get: function () { return swapPicHoldAt; }, enumerable: true, configurable: true },
       "swapPicLast": { get: function () { return swapPicLast; }, enumerable: true, configurable: true },
       "swapPicRing": { get: function () { return swapPicRing; }, enumerable: true, configurable: true },
-      "syncFocus": { get: function () { return syncFocus; }, enumerable: true, configurable: true },
-      "takeReact": { get: function () { return takeReact; }, enumerable: true, configurable: true },
-      "takeTomb": { get: function () { return takeTomb; }, enumerable: true, configurable: true },
-      "tapUnblur": { get: function () { return tapUnblur; }, enumerable: true, configurable: true },
-      "tileBlurWhy": { get: function () { return tileBlurWhy; }, enumerable: true, configurable: true },
       "timing": { get: function () { return timing; }, set: function (v) { timing = v; }, enumerable: true, configurable: true },
-      "toggleBookmark": { get: function () { return toggleBookmark; }, enumerable: true, configurable: true },
-      "toggleLine": { get: function () { return toggleLine; }, enumerable: true, configurable: true },
-      "trBlocks": { get: function () { return trBlocks; }, enumerable: true, configurable: true },
       "trEchoHeld": { get: function () { return trEchoHeld; }, enumerable: true, configurable: true },
       "trEnOn": { get: function () { return trEnOn; }, set: function (v) { trEnOn = v; }, enumerable: true, configurable: true },
       "trEnSync": { get: function () { return trEnSync; }, enumerable: true, configurable: true },
       "trForget": { get: function () { return trForget; }, enumerable: true, configurable: true },
-      "trKeeps": { get: function () { return trKeeps; }, enumerable: true, configurable: true },
-      "trLang": { get: function () { return trLang; }, enumerable: true, configurable: true },
       "trLangKnown": { get: function () { return trLangKnown; }, enumerable: true, configurable: true },
-      "trMode": { get: function () { return trMode; }, enumerable: true, configurable: true },
-      "trNote": { get: function () { return trNote; }, enumerable: true, configurable: true },
       "trWrites": { get: function () { return trWrites; }, enumerable: true, configurable: true },
       "turnFacts": { get: function () { return turnFacts; }, enumerable: true, configurable: true },
-      "turnHeld": { get: function () { return turnHeld; }, enumerable: true, configurable: true },
       "turnLinks": { get: function () { return turnLinks; }, set: function (v) { turnLinks = v; }, enumerable: true, configurable: true },
-      "twCaptionsButton": { get: function () { return twCaptionsButton; }, enumerable: true, configurable: true },
-      "twPeer": { get: function () { return twPeer; }, enumerable: true, configurable: true },
-      "txMarkWhy": { get: function () { return txMarkWhy; }, enumerable: true, configurable: true },
-      "unread": { get: function () { return unread; }, set: function (v) { unread = v; }, enumerable: true, configurable: true },
       "unshipJob": { get: function () { return unshipJob; }, enumerable: true, configurable: true },
       "updateMediaSession": { get: function () { return updateMediaSession; }, enumerable: true, configurable: true },
       "updateRoomKey": { get: function () { return updateRoomKey; }, enumerable: true, configurable: true },
       "updateStatus": { get: function () { return updateStatus; }, enumerable: true, configurable: true },
       "updateTile": { get: function () { return updateTile; }, enumerable: true, configurable: true },
-      "viewNote": { get: function () { return viewNote; }, enumerable: true, configurable: true },
-      "viewerCropOf": { get: function () { return viewerCropOf; }, enumerable: true, configurable: true },
-      "viewerMayReact": { get: function () { return viewerMayReact; }, enumerable: true, configurable: true },
-      "viewerShareUrl": { get: function () { return viewerShareUrl; }, enumerable: true, configurable: true },
       "visParkSent": { get: function () { return visParkSent; }, enumerable: true, configurable: true },
       "vpId": { get: function () { return vpId; }, enumerable: true, configurable: true },
-      "vqManual": { get: function () { return vqManual; }, set: function (v) { vqManual = v; }, enumerable: true, configurable: true },
       "vqRung": { get: function () { return vqRung; }, enumerable: true, configurable: true },
-      "waitingRows": { get: function () { return waitingRows; }, enumerable: true, configurable: true },
-      "waitingSince": { get: function () { return waitingSince; }, enumerable: true, configurable: true },
       "whisperReady": { get: function () { return whisperReady; }, enumerable: true, configurable: true },
-      "whoAddrLines": { get: function () { return whoAddrLines; }, enumerable: true, configurable: true },
-      "whoFaceState": { get: function () { return whoFaceState; }, enumerable: true, configurable: true },
-      "whoFileText": { get: function () { return whoFileText; }, enumerable: true, configurable: true },
-      "whoObserve": { get: function () { return whoObserve; }, enumerable: true, configurable: true },
-      "whoRows": { get: function () { return whoRows; }, enumerable: true, configurable: true },
       "wireModbar": { get: function () { return wireModbar; }, enumerable: true, configurable: true },
-      "withMentions": { get: function () { return withMentions; }, enumerable: true, configurable: true },
       "wspSource": { get: function () { return wspSource; }, enumerable: true, configurable: true },
       "xvAgentEls": { get: function () { return xvAgentEls; }, enumerable: true, configurable: true },
       "xvCantSet": { get: function () { return xvCantSet; }, enumerable: true, configurable: true },
-      "xvHostOff": { get: function () { return xvHostOff; }, enumerable: true, configurable: true },
-      "xvHostSet": { get: function () { return xvHostSet; }, enumerable: true, configurable: true },
-      "xvInOn": { get: function () { return xvInOn; }, enumerable: true, configurable: true },
-      "xvInSet": { get: function () { return xvInSet; }, enumerable: true, configurable: true },
       "xvLv": { get: function () { return xvLv; }, enumerable: true, configurable: true },
       "xvOutHeld": { get: function () { return xvOutHeld; }, enumerable: true, configurable: true },
-      "xvPermitRefresh": { get: function () { return xvPermitRefresh; }, enumerable: true, configurable: true },
       "xvRequired": { get: function () { return xvRequired; }, enumerable: true, configurable: true },
       "xvSet": { get: function () { return xvSet; }, enumerable: true, configurable: true },
-      "xvSwitches": { get: function () { return xvSwitches; }, enumerable: true, configurable: true },
       "xvTrip": { get: function () { return xvTrip; }, enumerable: true, configurable: true }
     });
     yield 0;
@@ -465,34 +263,38 @@
     // the agent contract and native hosts take the same table). Members are lazy, so this runs at any step.
     const model = Object.freeze({
       hands: Object.freeze(watched('hands', { queue: () => handQueue(), total: (q) => handTotal(q), rows: () => raisedHandRows() })),
-      chat: Object.freeze(watched('chat', { transcriptFile: () => transcriptFile(), lines: () => chat, reacts: () => chatReacts, tombs: () => chatTombs, when: (at) => chatWhen(at), people: () => chatPeople(), off: () => chatOffInfo(), qaOn: () => qaChatOn(), mayReact: () => guestsMayReact(), qaList: () => qaList(), qaShownId: () => qaShownId(), qaShowOk: () => qaShowOk, soloShare: () => soloShare, ccShow: () => ccShow, capTrust: () => capTrust, capLang: () => capLang, ccLocal: () => ccLocal, ccLocalQ: () => ccLocalQ, capBusy: () => capBusy, trs: () => trs, shots: () => shotsNow(), shotShares: () => shotShares() })),
+      chat: Object.freeze(watched('chat', { transcriptFile: () => transcriptFile(), lines: () => chat, reacts: () => chatReacts, tombs: () => chatTombs, when: (at) => chatWhen(at), people: () => chatPeople(), off: () => chatOffInfo(), qaOn: () => qaChatOn(), mayReact: () => guestsMayReact(), qaList: () => qaList(), qaShownId: () => qaShownId(), qaShowOk: () => qaShowOk, soloShare: () => soloShare, ccShow: () => ccShow, capTrust: () => capTrust, capLang: () => capLang, ccLocal: () => ccLocal, ccLocalQ: () => ccLocalQ, capBusy: () => capBusy, trs: () => trs, shots: () => shotsNow(), shotShares: () => shotShares(), unread: () => unread, reactAlert: () => reactAlert, viewerMayReact: () => viewerMayReact(), reactorNames: (who) => reactorNames(who), prayOn: () => prayOn(), modStarOn: (field, ifAdminUnset) => modStarOn(field, ifAdminUnset), lateJoinerSeesHistory: () => lateJoinerSeesHistory(), slowModeOn: () => slowModeOn(), chatLinksOn: () => chatLinksOn(), linksAllowed: (byId) => linksAllowed(byId), mayPinFiles: () => mayPinFiles() })),
       admin: Object.freeze(watched('admin', { guestsMuted: () => allGuestsMuted(), guestsCamOff: () => allGuestsCamOff(), guestsBlocked: () => allGuestsBlocked(), guestsMayShare: () => guestsMayShare(), waitAdmitted: () => waitAdmitted })),
       votes: Object.freeze(watched('votes', { mode: () => voteMode, tallies: () => stageVoteTallies(), mine: () => myStageVotes, upSig: () => myUpVoteSig })),
       rec: Object.freeze(watched('rec', { someone: () => someoneRecording(), title: () => recNoticeTitle(), order: () => hostRecOrder(), sources: () => recSourcesNow(), warn: () => recWarnGen, fileName: (mime) => recFileName(mime) })),
       // the Stage as a surface draws it: who is on it, may I step up, am I on it now, and the app surface's camera rule
-      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName() })),
-      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => stageFrameVal, stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack })),
-      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel(), capClosed: () => capClosed })),
+      stage: Object.freeze(watched('stage', { ids: () => stageIds(), mayStep: () => canStage(myId), onNow: () => onStageNow(), camOnly: () => STAGE_CAM_ONLY, singOn: () => roomSingOn(), singLeader: () => singLeaderName(), stageClaimOf: (id) => stageClaimOf(id), stageModList: () => stageModList(), stageGrantLive: (id) => stageGrantLive(id), meOnStage: () => meOnStage() })),
+      me: Object.freeze(watched('me', { myId: () => myId, stageFrame: () => stageFrameVal, stageFrameOf: (f) => normStageFrame(f), myStatus: () => myStatus, myDevHash: () => myDevHash, meTile: () => meTile, localStream: () => localStream, joinAv: () => joinAv, av: () => av, leaving: () => leaving, mediaAskPending: () => mediaAskPending, noMedia: () => NO_MEDIA, visParkSent: () => visParkSent, screenSteppedUp: () => screenSteppedUp, timing: () => timing, joinState: () => joinState(), camWanted: () => camWanted(), botVoice: () => botVoiceTrack, carryVoice: () => carryVoiceTrack, myName: () => myName(), liveInCall: () => liveInCall(), inMeetingNow: () => inMeetingNow(), vqManual: () => vqManual, amGloballyMuted: () => amGloballyMuted(), micLockWords: () => micLockWords(), barKind: () => barKind(), shortcutTyping: (e) => shortcutTyping(e), progressWords: (run, xOver) => progressWords(run, xOver) })),
+      room: Object.freeze(watched('room', { room: () => room, fileGuard: (f) => fileGuard(f), blurredWord: () => fileBlurredWord(), params: () => params, LINK: () => LINK, rejoinHref: () => rejoinHref, roomJoinedAt: () => roomJoinedAt, sessId: () => sessId, BROADCAST: () => BROADCAST, bcLastService: () => bcLastService, rbNow: () => rbNow, bannedOut: () => bannedOut, files: () => files, turnLinks: () => turnLinks, turnFacts: () => turnFacts, aclSaid: () => aclSaid, talkOn: () => roomTalkOn(), license: () => licenseModel(), capClosed: () => capClosed, loadList: (key) => loadList(key), shortCode: () => shortCode(), roomKey: () => roomKey(), lobKind: (e) => lobKind(e) })),
       // THE MEMBER STATE: the one read a View or the Media plane makes about who is in the room (migration step 2). ids() the members;
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
-      members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st) })),
-      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts })),
-      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs })),
+      members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
+      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key) })),
+      door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
       // THE CAPTION CHOICES (the core keeps them): the engine this device runs, Whisper allowed / supported / chosen, what the
       // browser can do (cap, from the plane's 'caps' report), the stored choices (pref: engine, translate, words, ears, anyway)
       // model.media.sinks(role, id): the elements the view declared media plays into under that role (and id, when given; act.sink), oldest first
-      cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo() })),
+      cc: Object.freeze(watched('cc', { engine: () => ccEngine(), allowed: () => whisperAllowed(), supported: () => whisperSupported(), chosen: () => whisperChosen(), cap: (k) => ccCap(k), pref: (k) => ccPref(k), all: () => ccAllInfo(), capOn: () => capOn(), capName: (id) => capName(id), capRows: (v) => capRows(v), capNowNote: (v) => capNowNote(v), ccLangLabel: () => ccLangLabel(), capLangName: (code) => capLangName(code), capLangMine: () => capLangMine(), capLangTag: (code) => capLangTag(code), ccLocalBlocked: () => ccLocalBlocked(), capSend: () => capSend(), trLang: () => trLang(), trNote: (l) => trNote(l), trBlocks: () => trBlocks(), trWrites: () => trWrites(), trKeeps: () => trKeeps(), trMode: () => trMode(), txMarkWhy: () => txMarkWhy(), aiNotesSetting: () => aiNotesSetting() })),
       media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), faceShown: (el) => faceShownOf(el), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk, watched: () => (typeof camWatch === 'object' && camWatch ? camWatch.watched() : []) })),
-      apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore })),
-      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec })),
+      apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore, ROOM: () => ROOM, appKey: () => appKey, appMode: () => appMode, appClientCtl: () => appClientCtl, appHostCtl: () => appHostCtl, appHiddenSid: () => appHiddenSid, appLeadOn: () => appLeadOn, appLeadable: () => appLeadable, appStageConsent: () => appStageConsent, findSharedApp: () => findSharedApp(), canIRunApp: () => canIRunApp(), currentAppHelpMd: () => currentAppHelpMd(), currentAppCredits: () => currentAppCredits(), runLinkTarget: (raw) => runLinkTarget(raw), runChoices: (apps) => runChoices(apps) })),
+      net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells), dlogStoreGet: () => dlogStoreGet() })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
       rc: Object.freeze(watched('rc', { seats: () => rcSeats(), linked: (pid) => rcLinked(pid), isHost: (pid) => rcIsHost(pid), tracks: (pid) => rcTracks(pid), buffered: (pid) => rcBuffered(pid) })),
-      consts: Object.freeze(watched('consts', { IS_MOBILE: () => IS_MOBILE, IS_ANDROID: () => IS_ANDROID, PIP_CARD_ROWS: () => PIP_CARD_ROWS, PIP_CARD_W: () => PIP_CARD_W, PIP_CARD_H: () => PIP_CARD_H, UPDATE_RESUME_KEY: () => UPDATE_RESUME_KEY, AI_SPARK_SVG: () => AI_SPARK_SVG, RENAME_RESET: () => RENAME_RESET, SCALE: () => SCALE, MEET_PATH: () => MEET_PATH, PW_ADMIN_ONLY: () => PW_ADMIN_ONLY, WHO_GROUPS: () => WHO_GROUPS, CAST_SURFACE: () => CAST_SURFACE, MEET_MARKS: () => MEET_MARKS, MEET_HIST: () => MEET_HIST, BC_INTENT: () => BC_INTENT, DEL_ICON: () => DEL_ICON, REACTS: () => REACTS, MAX_FILE: () => MAX_FILE, TIMING_KEY: () => TIMING_KEY, CC_LANG_KEY: () => CC_LANG_KEY, CC_LANGS: () => CC_LANGS, CC_ON_PHONE: () => CC_ON_PHONE, AUDIENCE_REACTS: () => AUDIENCE_REACTS, BC_AT_KEY: () => BC_AT_KEY, RUN_DEFAULTS: () => RUN_DEFAULTS, AGENT_FORCED: () => AGENT_FORCED })),
+      content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
+      bc: Object.freeze(watched('bc', { bcHostStored: () => bcHostStored(), bcWatchingViewer: () => bcWatchingViewer(), bcMayPublishAv: () => bcMayPublishAv(), bcRole: () => bcRole(), bcPreInRoom: () => bcPreInRoom(), bcEndedInRoom: () => bcEndedInRoom(), bcStartAt: () => bcStartAt(), botViewOn: () => botViewOn, botHidden: (pid) => botHidden(pid), bcModOn: (id, field) => bcModOn(id, field) })),
+      blur: Object.freeze(watched('blur', { levelFor: (id, asIfCamOn, cameraOnly, where, shareView) => blurLevelFor(id, asIfCamOn, cameraOnly, where, shareView), tileBlurWhy: (id, st, where) => tileBlurWhy(id, st, where), whyWords: (reason, part) => blurWhyWords(reason, part), localBlurPower: () => localBlurPower(), shadeKey: (id) => shadeKey(id), offer: (id) => blurOffer(id), forcedCamOff: (id) => forcedCamOff(id), hold: (id, where, noXv, share, ask, shareView) => blurHold(id, where, noXv, share, ask, shareView), heldNoteSeen: () => heldNoteSeen(), clearNoPwState: () => clearNoPwState(), xvSwitches: () => xvSwitches(), xvHostOff: () => xvHostOff(), xvInOn: () => xvInOn() })),
+      share: Object.freeze(watched('share', { shareBlocked: (id) => shareBlocked(id), sharingScreen: (pid) => sharingScreen(pid), screenSharers: () => screenSharers(), shareOnlyStage: (pid) => shareOnlyStage(pid), mayShareScreen: (id) => mayShareScreen(id), viewerShareUrl: () => viewerShareUrl() })),
+      consts: Object.freeze(watched('consts', { IS_MOBILE: () => IS_MOBILE, IS_ANDROID: () => IS_ANDROID, PIP_CARD_ROWS: () => PIP_CARD_ROWS, PIP_CARD_W: () => PIP_CARD_W, PIP_CARD_H: () => PIP_CARD_H, UPDATE_RESUME_KEY: () => UPDATE_RESUME_KEY, AI_SPARK_SVG: () => AI_SPARK_SVG, RENAME_RESET: () => RENAME_RESET, SCALE: () => SCALE, MEET_PATH: () => MEET_PATH, PW_ADMIN_ONLY: () => PW_ADMIN_ONLY, WHO_GROUPS: () => WHO_GROUPS, CAST_SURFACE: () => CAST_SURFACE, MEET_MARKS: () => MEET_MARKS, MEET_HIST: () => MEET_HIST, BC_INTENT: () => BC_INTENT, DEL_ICON: () => DEL_ICON, REACTS: () => REACTS, MAX_FILE: () => MAX_FILE, TIMING_KEY: () => TIMING_KEY, CC_LANG_KEY: () => CC_LANG_KEY, CC_LANGS: () => CC_LANGS, CC_ON_PHONE: () => CC_ON_PHONE, AUDIENCE_REACTS: () => AUDIENCE_REACTS, BC_AT_KEY: () => BC_AT_KEY, RUN_DEFAULTS: () => RUN_DEFAULTS, AGENT_FORCED: () => AGENT_FORCED, SURFACE_NAME: () => SURFACE_NAME })),
     });
     const act = Object.freeze({
       placeViewerHand: () => placeViewerHand(),
@@ -536,6 +338,80 @@
       postChat: (m) => postChat(m),
       setVoteMode: (m) => { voteMode = m; },
       surface: (f) => surfaceFacts(f),
+      pushLeaf: () => pushLeaf(),
+      sendStatus: () => broadcastStatus(),
+      stashJoinAv: () => stashJoinAv(),
+      dlogRecStart: () => dlogRecStart(),
+      agentChat: (text) => agentChat(text),
+      sendAvatarTo: (p) => sendAvatarTo(p),
+      applyAvatarFile: (file) => applyAvatarFile(file),
+      progressTick: () => progressTick(),
+      progressStart: (flow) => progressStart(flow),
+      setView: (m, why) => setView(m, why),
+      sendVisPark: () => sendVisPark(),
+      setStage: (on) => setStage(on),
+      backToNormalView: () => backToNormalView(),
+      releaseLeaveAsk: () => releaseLeaveAsk(),
+      holdLeaveAsk: () => holdLeaveAsk(),
+      leaveSeededService: () => leaveSeededService(),
+      leaveMeeting: () => leaveMeeting(),
+      createAdminRoom: (chosen, pass, postToChat, guestPw) => createAdminRoom(chosen, pass, postToChat, guestPw),
+      closeRoomNoHost: () => closeRoomNoHost(),
+      becomeAssistant: (on) => becomeAssistant(on),
+      hostBotStop: () => hostBotStop(),
+      joinWithPw: (v) => joinWithPw(v),
+      pwBan: (id) => pwBan(id),
+      pwSetRoom: (v, vo) => pwSetRoom(v, vo),
+      setWaitingRoom: (on) => setWaitingRoom(on),
+      hostSpot: (id) => hostSpot(id),
+      hostRename: (pid) => hostRename(pid),
+      moderate: (target, field, on) => setMod(target, field, on),
+      setVq: (label) => setVq(label),
+      learnFoldedNames: () => learnFoldedNames(),
+      whoObserve: (only) => whoObserve(only),
+      saveList: (key, a) => saveList(key, a),
+      toggleBookmark: (url) => toggleBookmark(url),
+      purgeFiles: (announce) => purgeAllFiles(announce),
+      audienceReact: (emoji) => sendAudienceReact(emoji),
+      chatTomb: (id, t) => takeTomb(id, t),
+      chatDelete: (id, w) => applyCdel(id, w),
+      deleteOwn: (id, authorId) => applyOwnDelete(id, authorId),
+      takeReact: (id, e, byId, on) => takeReact(id, e, byId, on),
+      xvPermitRefresh: () => xvPermitRefresh(),
+      xvInSet: (on) => xvInSet(on),
+      xvHostSet: (on) => xvHostSet(on),
+      markHeldNote: (off) => markHeldNote(off),
+      blurAgain: () => blurAgain(),
+      reportClearHost: (cat, ref, notice) => reportClearHost(cat, ref, notice),
+      setPersonalBlur: (v, asked) => setPersonalBlur(v, asked),
+      tapUnblur: () => tapUnblur(),
+      appRoomTick: () => armAppRoomTick(),
+      inviteFromSolo: () => inviteFromSolo(),
+      fetchGif: (raw) => fetchGifFromUrl(raw),
+      installRunApp: (d) => installRunApp(d),
+      runApp: (fileId, name) => runApp(fileId, name),
+      importGif: (bytes, rawName) => importGif(bytes, rawName),
+      stopRoomApp: (ad) => stopRoomApp(ad),
+      stopApp: () => stopApp(),
+      rbStop: (why) => rbStop(why),
+      rbToggle: () => rbToggle(),
+      bcAct: (id, act) => applyBcAct(id, act),
+      setTrMode: (v) => setTrMode(v),
+      setCapSend: (on) => setCapSend(on),
+      capPublish: () => capPublish(),
+      capPick: (v, src) => capPick(v, src),
+      capTry: () => capTry(),
+      agendaTick: () => ctAgendaTickArm(),
+      agendaHide: (hide) => ctAgendaHide(hide),
+      agendaPublish: (next, why) => ctAgendaPublish(next, why),
+      contentSelect: (key, why) => ctSelect(key, why),
+      contentBring: (key) => ctBring(key),
+      // THINZERO A4: a picture the view says is out of date (routes.stale), a DEBUG trace line (routes.trace), and the
+      // status line: words the view says there, or one of the named states (js/meet-status.js); both said at once
+      stale: (what, id) => staleAct(what, id),
+      trace: (book, kind, facts) => traceAct(book, kind, facts),
+      say: (m, hold) => setStatus(m, hold),
+      sayState: (id, vars, hold) => sayState(id, vars, hold),
       stepDown: () => stepDown(),
       stageCam: () => stageCamPick(),
       streamLink: (guestPw, appName) => streamLink(guestPw, appName),
@@ -609,8 +485,9 @@
       // THE NOTIFY MECHANISM's two calls (THINZERO): the subscriptions live in the link's paint bus (js/core/host.js), so a
       // view part subscribes before the core has run; declared here, at the core's first values, so a paint said at any
       // later step is heard. The core's own repaints of the meeting view are topics too, named after the painter.
+      // changed() answers whether any painter heard it: a fact of the link, used only as a yes / no (no painter's answer travels).
       onChanged = (topic, fn, now) => (__L.bus ? __L.bus.on(topic, fn, now) : []),
-      changed = (topic, ...facts) => { if (__L.bus) __L.bus.say(topic, ...facts); };
+      changed = (topic, ...facts) => (__L.bus ? __L.bus.say(topic, ...facts) : false);
     // Answers the meeting keeps for itself that the page's elements used to hold: the "you left" screen is up
     // (#left-modal: a leave, or a full door's screen), and it is a full door's (the subscription library takes that one
     // down again); the host face is on (body.amadmin, painted by applyAdminUi); this page is an app room (body.app-room);
@@ -623,7 +500,18 @@
     // The screen's own facts the meeting's words and checks read: a phone-sized layout (phone), a person sees received video
     // here (showsVideo), and what a float would show now (pipAim). A host with no view keeps them false / null.
     let phone = false, showsVideo = false, pipAim = null;
-    yield 10;
+    // The door's password prompt is up (join mode): raised by the core (askPw), taken down by the core (the password is
+    // taken, the prompt is hidden, the end card) or by the person opening the room password's own dialog over it (the
+    // screen fact pwAsking). A host with no prompt painter never has it up.
+    let pwAsking = false;
+    // The lobby is up (the core raised it; joining from it leaves the page, so it is never taken down in place).
+    let lobbyUp = false;
+    // At the password prompt the prompt is the whole story: a network line under it would send the person looking for the wrong fault.
+    function atPwPrompt() { return !!(pwBlocked && pwAsking); }
+    // Raise the door's password prompt. It is up only where a screen paints it (changed() reports whether one heard);
+    // a screen that answers it at once (the lobby's typed password, lobbyPwJoin) takes it down inside the say.
+    function askPw(why) { pwAsking = true; if (!changed('showPwModal', true, why)) pwAsking = false; }
+    yield 14;
 
     const net = __G.net; // the shared transport fabric (also under runtime.js)
     const ICE_SERVERS = net.ICE_SERVERS;
@@ -689,7 +577,7 @@
       changed('paintVq');
       (0, /*()*/__M.adapt)(); // re-ask the camera + re-cap every sender now, not on the next beat
     }
-    yield 23;
+    yield 27;
 
     // ---- EMBED: gifos.app/embed (embed.html), a broadcast inside someone else's page
     // The PATH decides it (the same exact rule as embed.html's frame guard),
@@ -839,7 +727,7 @@
     // shared mix, so a small group still opens at the fader the person last set.
     // An embed opens muted: browsers only autoplay muted, and the page around it decides nothing for the viewer.
     let serviceHeard = !EMBED;
-    yield 36;
+    yield 40;
     let headCountOverride = 0; // headCountForTest: stands in for the live count
     function roomHeadCount() {
       if (headCountOverride > 0) return headCountOverride;
@@ -849,7 +737,7 @@
       } catch (e) {}
       return 1;
     }
-    yield 42;
+    yield 46;
     function recRoomWord() {
       return (BROADCAST) ? 'broadcast' : 'meeting';
     }
@@ -1020,7 +908,7 @@
       try { changed('paintRoomTrust'); } catch (e) {}
       return true;
     }
-    yield 51;
+    yield 55;
     // The full-width bar names the room and the seat. Its colour follows the
     // lamp: live only while a camera or a microphone is actually sending.
     function paintBroadcastAir() {
@@ -1044,7 +932,7 @@
       // host key, pending or verified, takes the seat off bc-watching.
       return bcRoleSafe() === 'viewer';
     }
-    yield 57;
+    yield 61;
     // THE BAR IS THE SCREEN'S (Nathan 2026-11-09): one width, one set of
     // buttons, one order and one set of words per screen size/orientation.
     // barPlan (slots) and dockLabelSet (words) are pure: phone or wide, a
@@ -1060,9 +948,9 @@
       barKindAtLoad = BROADCAST ? (host ? 'bc-host' : 'bc-viewer') : 'meeting';
       return barKindAtLoad;
     }
-    yield 65;
+    yield 69;
     window.addEventListener('resize', () => { try { changed('placeDockForWidth'); } catch (e) {} });
-    yield 67;
+    yield 71;
     // The HOST is whoever holds this room's stored admin key — known before
     // any network exists, which is what lets the boot skip the viewer's
     // camera ask entirely (below) while the host boots like a meeting.
@@ -1124,7 +1012,7 @@
     // meeting in place. The same seat, links, room key and Stage sound: no new knock. Leaving the meeting makes it a viewer
     // again. While false, an embed is a viewer and nothing else.
     let embedJoined = false;
-    yield 81;
+    yield 85;
     // A broadcast seat. Hosts hold the admin key (or are still proving it).
     // Stage guests hold the signed app grant. Everyone else watches.
     // canStage is true for the whole page until joinRoom sets `av`, so a
@@ -1177,7 +1065,7 @@
       try { changed('paintControls'); } catch (e) {}
       return true;
     }
-    yield 88;
+    yield 92;
     function bcSending() {
       if (bcCamLiveForTest) return true;
       const live = (kind) => {
@@ -1225,7 +1113,7 @@
           try { changed('paintOnAirSide'); } catch (e) {}
       try { bcKeepSync(); } catch (e) {}
     }
-    yield 94;
+    yield 98;
     // A viewer publishes nothing, including after a bypass. Stops tracks and
     // parks the main senders. Does not run against a host whose key is still
     // being checked (bcRole stays 'host' while the adopt is pending).
@@ -1249,7 +1137,7 @@
       } finally { bcSeatLock = false; }
     }
     changed('paintBroadcastChrome');
-    yield 98;
+    yield 102;
     // THE STATUS LINE'S WORDS live in the meeting: count (the tap that opens People), rest (the sentence), title (the
     // whole line) and its named state. setStatus and updateStatus write them here and the page paints them
     // (paintStatusNotice, paintStatusLine); the agent contract reads them here. The page fits the rest to its row
@@ -1257,10 +1145,10 @@
     const statusLine = { count: 'Joining\u2026', rest: '', title: '', state: '' };
     // When the room link went down (0 while it is up): the status line's reconnecting note waits for a quiet time.
     let statusLinkDownAt = 0;
-    yield 102;
+    yield 106;
     // The meeting's own link (what #share-url shows): set at the knock, read wherever the link is shared.
     let shareLink = '';
-    yield 105;
+    yield 110;
     // The address of the meeting this page joined (set at the knock). Rejoin goes back to it, whatever the address
     // bar says by then: a history Back inside the meeting (Android app 0.9.26 audit) left the bar on /run.html,
     // and a plain reload there opened the lobby instead of the meeting.
@@ -1273,9 +1161,6 @@
     // pill briefly so the ambient counter (updateStatus) can't eat them the
     // moment any gossip arrives.
     let statusHoldUntil = 0;
-    // The alone card (paintAloneCard), once closed, stays shut for this tab.
-    let aloneCardShut = false;
-    try { aloneCardShut = sessionStorage.getItem('gifos_alone_card') === 'shut'; } catch (e) {}
     // A message that STOPS someone (🛡 a refusal, 📷 an admin's video-off) is
     // the one message that must be read: it holds 12s and wears the warn
     // colour. Ordinary notices keep the 4s beat. An explicit hold wins.
@@ -1297,7 +1182,7 @@
       changed('paintLiveBadge');
       try { changed('paintStatusSheet'); } catch (e) {}
     };
-    yield 112;
+    yield 115;
     // THE NAMED STATES (js/meet-status.js): one sentence and one tone per
     // state, the same every time it is said. statusWords is the sentence for
     // a state; sayState puts the state on the line.
@@ -1311,7 +1196,7 @@
       if (!st) return;
       setStatus(M.words(id, vars, __G.pure.uiText), hold, st.tone, id);
     };
-    yield 123;
+    yield 126;
     // The one standard row-delete glyph (see button.row-del in the styles).
     const DEL_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
 
@@ -1387,9 +1272,9 @@
     const avInboxes = new Map(); // peer id -> avatar chunk inbox (gifos-avatar.js)
     const UNOWNED_PC_MS = __G.timings.UNOWNED_PC_MS; // a pc nobody names and no transport: past a dial's time it is retired (the sweeper)
     const ABSENT_GRACE = __G.timings.ABSENT_GRACE;
-    yield 144;
+    yield 147;
     changed('applyChrome');
-    yield 146;
+    yield 149;
     function applyAvatarFile(file) {
       if (!file || !__G.avatar) return Promise.resolve(null);
       return __G.avatar.prepareFile(file).then(async (res) => {
@@ -1438,14 +1323,14 @@
       // now, and Save or Clear re-announce the one chosen.
       return Promise.resolve(__G.store.identity());
     }
-    yield 150;
+    yield 153;
 
     // Someone on the stage says they are playing a recording (Q77).
     function bcPreInRoom() {
       try { for (const id of stageIds()) { const st = statusOf.get(id); if (st && st.rb) return true; } } catch (e) {}
       return false;
     }
-    yield 153;
+    yield 156;
 
     // ---- everyone's live status + room moderation ------------------------------
     // myStatus travels to every peer (and rides in offers/answers so newcomers
@@ -1528,7 +1413,7 @@
     // before joining; the meeting has no switch (it covered the last tile's name).
     // The camera and microphone stay off, so neither press asks for them.
     let blurBeforeAssistant = null;
-    yield 162;
+    yield 165;
     function becomeAssistant(on) {
       if (on === undefined) on = true;
       on = !!on;
@@ -1555,7 +1440,7 @@
       try { changed('paintControls'); } catch (e) {}
       try { changed('setBotView', on); } catch (e) {}   // a lobby Off press takes back a bot view it asked for
     }
-    yield 164;
+    yield 167;
     // The Stage seat comes back with its original claim time, so the person
     // keeps their place in step-up order. A grant that has not arrived yet
     // must not disarm it (reactStageLost waits out stageResumeUntil).
@@ -2182,7 +2067,7 @@
       for (const id of ids(w.declined)) waitDeclined.add(id);
       if (Array.isArray(w.queue)) for (const q of w.queue.slice(0, 200)) if (Array.isArray(q) && q[0]) waitQueue.set(String(q[0]), String(q[1] || '').slice(0, NAME_MAX) || 'Someone waiting');
     }
-    yield 215;
+    yield 218;
     // The Worker sends a held knocker no 'wait' frame: the hold is a signed room order that every seated door obeys. So the
     // door that withholds a knocker's HOME says so over the knocker's own authenticated channel ({k:'held'}), and the knocker
     // shows the screen from that. Only a page with no seat of its own, and only from a peer it asked, ever shows it.
@@ -2372,7 +2257,7 @@
     }
     const doorHoldsMe = () => !!subsRefused || (doorToldAt > 0 && Date.now() - doorToldAt < doorToldMs());
     let heldWatch = 0;
-    yield 223;
+    yield 226;
     function onHeldSaid(p, dc) {
       if (!dc || dc.__authBy !== p.id) return;                 // an authenticated channel only
       const s = meshSeat();
@@ -2385,7 +2270,7 @@
       if (myRoomPart) myRoomPart.onHeld(p.id);   // the door holding me may be the owner standing by: my card rings it
       heldScreen();          // the screen goes when the seat lands (no greeters frame comes by this path)
     }
-    yield 225;
+    yield 228;
     const meetWait = {
       hold(on) {
         if (!hasAdminRoom()) { holdDoor = false; changed('waitPaint'); return false; }   // no waiting room in an open room
@@ -2591,6 +2476,20 @@
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
       rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || pipePeers('play').indexOf(h) >= 0) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated until its own voice flows here (my play side lets it go)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
+      // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
+      // (cell: and holding a cell), the Stadium picture's cell list as the plane received it, the stage feed of one stager
+      // (by id prefix) as this page receives it, and the status plane as this seat sees it (a DEBUG probe)
+      seatedNow = (cell) => { const s = meshSeat(); return !!(s && s.state === 3 && (!cell || s.hasCoord)); },
+      stadiumMeta = () => { try { const m = mosIn.get('sdm') || mosIn.get('sd'); return (m && m.meta) || null; } catch (e) { return null; } },
+      stageFeedStream = (pre) => { try { for (const [k, v] of mosIn) if (k.indexOf('stg:' + pre) === 0 && k !== 'stg:' + myId && v.stream) return v.stream; } catch (e) {} return null; },
+      statusPlaneFacts = () => {
+        const d = roomDig(), others = Array.from(statusOf.keys()).filter((id) => id !== myId);
+        return { id: myId, mode: digestMode(), past: roomPastSection(), n: d ? d.n : null, age: d ? d.age : null,
+          refuse: d ? d.refuse : null, part: d ? !!d.part : null, handN: d ? d.handN : null, hands: d ? d.hands.map((e) => e.id) : [], stage: d ? d.stage.map((e) => e.id) : [],
+          apps: d ? d.apps.map((e) => e.id) : [], votes: d ? d.votes.length : 0, display: headCount(), consentIds: roomConsentIds().length,
+          fresh: others.filter((id) => memberState(id) === 'live'), coord: meshCoord(),
+          statusN: others.length, dcLinks: Array.from(peers.values()).filter((p) => p.dc && p.dc.readyState === 'open').length };
+      },
       byeHeld = (pid) => !!(meshNode && meshNode.byeIsHeld && meshNode.byeIsHeld(pid)),   // a page gone whose cell is held
       farCount = () => (meshNode && typeof meshNode.meetingFar === 'function' ? meshNode.meetingFar() : 0),   // people my room fold names beyond my room
       relaySocketed = () => !!(meshNode && typeof meshNode.socketed === 'function' && meshNode.socketed() && typeof meshNode.relayUp === 'function' && meshNode.relayUp()),
@@ -3490,7 +3389,7 @@
       if (typeof reconcileApp === 'function') reconcileApp();
       changed('pipReaim'); // keep Safari's auto-PiP flag on the current best candidate
     })) hbVia = 'worker';
-    yield 312;
+    yield 315;
     // "Still in the call" tells the user they can be heard or seen, so it is
     // said only when that is true: this page joined a room, has not left it,
     // and holds a live mic or camera track. A solo app (#id=), the lobby and
@@ -3503,7 +3402,7 @@
         return localStream.getTracks().some((t) => t.readyState === 'live' && (t.kind === 'audio' || t.kind === 'video'));
       } catch (e) { return false; }
     }
-    yield 328;
+    yield 331;
     // mediaAskPending: a camera, mic or screen ask the browser is still
     // answering. Its permission prompt or picker takes the window's focus
     // while the tap's activation is live, and the blur rule below read that
@@ -3523,7 +3422,7 @@
         };
       }
     })();
-    yield 334;
+    yield 337;
     // ---- The MEETING CARD float. A phone has no document float and can only
     // float a <video>; with every camera off (the privacy-first reload brings
     // everyone back that way) pipSource() offers none. Then the float is a
@@ -3535,27 +3434,14 @@
     // only while it floats. Kept ready (one frame, no clock) while there is no
     // picture, so a tap or the browser's own action can ask in the same turn.
     const PIP_CARD_W = 480, PIP_CARD_H = 270, PIP_CARD_FPS = __G.timings.PIP_CARD_FPS, PIP_CARD_ROWS = 4, PIP_CARD_READY_MS = __G.timings.PIP_CARD_READY_MS;
-    yield 341;
-    // Bounded: a card that has no frame yet is waited for at most PIP_CARD_READY_MS.
-    function pipCardReady(c) {
-      if (c.video.readyState >= 1) return Promise.resolve(true);
-      return new Promise((res) => {
-        let done = false, t = 0;
-        const fin = (ok) => { if (done) return; done = true; clearTimeout(t); c.video.removeEventListener('loadedmetadata', on); res(ok); };
-        const on = () => fin(true);
-        t = setTimeout(() => fin(c.video.readyState >= 1), PIP_CARD_READY_MS);
-        c.video.addEventListener('loadedmetadata', on);
-        if (c.track && typeof c.track.requestFrame === 'function') { try { c.track.requestFrame(); } catch (e) {} }
-      });
-    }
-    yield 361;
-    try { navigator.mediaSession.setActionHandler('enterpictureinpicture', () => { changed('pipNote', 'ms-action'); changed('awayFull', true); changed('enterPip', false, true); }); } catch (e) {}
     yield 364;
+    try { navigator.mediaSession.setActionHandler('enterpictureinpicture', () => { changed('pipNote', 'ms-action'); changed('awayFull', true); changed('enterPip', false, true); }); } catch (e) {}
+    yield 367;
     function inMeetingNow() {
       // The End/Leave question is not a leave: until it is answered the seat is still in the meeting (a listing on gifos.tv stays on air).
       try { return !!roomJoinedAt && (!leaving || leaveAsking) && !leftMesh; } catch (e) { return false; }
     }
-    yield 370;
+    yield 373;
     // HIDDEN-VIEWER DORMANCY (media-plane's demand law, applied to mains): a
     // hidden tab still made every row-mate run a full camera encoder AT it —
     // N pocketed phones = N invisible encoders burning on every sender. While
@@ -3590,7 +3476,7 @@
       dcSend(p, { k: 'vis', park: false });
       visParkSent.set(pid, false);
     }
-    yield 379;
+    yield 395;
     window.addEventListener('pageshow', () => { changed('awayFull', false); if (IS_MOBILE) changed('pipReturn', 'pageshow'); });
     // ANDROID: FULL SCREEN ON THE FIRST TAP. Android Chrome floats a page on
     // Home or an app switch only when it is in full screen (the media-session
@@ -3606,13 +3492,6 @@
     // screen once more. Any other exit (the back gesture, the browser coming
     // back from a float) is undone by the next tap.
     const IS_ANDROID = /Android/i.test(navigator.userAgent || '') || !!(navigator.userAgentData && /Android/i.test(navigator.userAgentData.platform || ''));
-    const AUTO_FS_OFF_KEY = 'gifos_autofs_off';
-    let autoFsOff = (() => { try { return sessionStorage.getItem(AUTO_FS_OFF_KEY) === '1'; } catch (e) { return false; } })();
-    function setAutoFsOff(on) {
-      autoFsOff = !!on;
-      try { if (on) sessionStorage.setItem(AUTO_FS_OFF_KEY, '1'); else sessionStorage.removeItem(AUTO_FS_OFF_KEY); } catch (e) {}
-    }
-    yield 394;
     // A peer whose gossip has gone silent is effectively away even if their
     // browser never got to say so (hard freeze). ms defaults to 13s, which is
     // what keeps the firewall chip off a slow phone. The away CHIP passes
@@ -4121,6 +4000,8 @@
       // THE SENDER'S OWN PICK (tileBlurWhy only, never blurHold): a camera its sender set to Min or Max blur.
       own: { tile: ['blurWhyOwn', 'Blurred: their camera is set to blur'], says: ['blurWhyOwn', 'Blurred: their camera is set to blur'] },
     };
+    // The reasons the No blur explainer is opened for (the room's reasons: what the person can ask someone to change).
+    const BLUR_WHY_ASK = { nopw: 1, guests: 1, forall: 1, noadmin: 1, ready: 1 };
     function blurWhyWords(reason, part) {
       const e = BLUR_WHY[reason];
       // "Preparing to show clear video… 42%": the live share of what the first check still downloads (nothing about safety or models).
@@ -4306,7 +4187,17 @@
         }
       }
       try { xvTick(true); } catch (e) {}   // XVSKIP: the loop follows in the same pass (after the status line, so the plain can't-check message is not overwritten at once)
-      try { changed('explainHeldVideo'); } catch (e) {}
+      try { explainHeld(); } catch (e) {}
+    }
+    // A No blur pick a room rule still holds is explained once (blurWhyAskable). The screen first takes down a dialog
+    // still up for a reason that no longer holds (HOSTHEREDLG), and its once-mark with it, so the new reason may open.
+    function explainHeld() {
+      if (lobbyUp || !myStatus || myStatus.blur !== 0) return;
+      if (myStatus.bot && myStatus.camOff) return;   // an assistant with no camera shows no face: nothing is held
+      let hold = '';
+      try { hold = blurHold('me', undefined, undefined, false, true); } catch (e) { return; }
+      changed('explainHeldVideo', hold);
+      if (hold && blurWhyAskable(hold)) changed('openBlurWhy', hold);
     }
     // GOSSIP REPAINTS ARE COALESCED. A status frame from every section-mate
     // (and a second copy of each over the DataChannel pair) used to run the
@@ -4345,7 +4236,7 @@
       admGraceT = admTickT = null; admDeadline = 0;
       changed('clearAdminClose');
     };
-    yield 460;
+    yield 465;
     function startAdminCountdown() {
       admGraceT = null;
       admDeadline = Date.now() + ADMIN_CLOSE_MS;
@@ -4422,7 +4313,7 @@
         }));
       } catch (e) {}
     };
-    yield 468;
+    yield 473;
     // The blur level comes back before the camera does (gum below), through
     // the slider's own path, so the first frames leave at the level the person
     // had chosen in this meeting before the reload.
@@ -4453,7 +4344,7 @@
       if (updateLeaving) return;
       try { sessionStorage.removeItem(UPDATE_RESUME_KEY); } catch (e) {}
     });
-    yield 475;
+    yield 480;
     function closeRoomNoHost() {
       adminCloseOff();
       leaving = true;                          // stop the auto-reconnect loop
@@ -4480,12 +4371,12 @@
       if (admGraceT || admTickT) return;       // already in grace or counting
       admGraceT = setTimeout(startAdminCountdown, ADMIN_GRACE_MS); // silent 10s grace
     }
-    yield 502;
+    yield 507;
     // fsInline: the view is the meeting's Focus view, drawn in the page under
     // the floating bar and the header, not a full screen of its own.
     // stadCols: the columns the gallery's layout chose for the Stadium (act.surface): the Stadium view paints them.
     let fsInline = false, stadCols = 0;
-    yield 504; // Follow the speaker state (meet-viewmode.js followStep) and its wake timer
+    yield 509; // Follow the speaker state (meet-viewmode.js followStep) and its wake timer
     // The view trace (DEBUG record ring 'view'): every view change and every
     // Follow the speaker move, with when and why.
     const viewTrace = (window.__viewTrace = window.__viewTrace || []);
@@ -4493,7 +4384,7 @@
       viewTrace.push(Object.assign({ t: Date.now(), k }, x || {}));
       if (viewTrace.length > 200) viewTrace.shift();
     }
-    yield 507;
+    yield 512;
     // CROSS-ROW FOLLOW. A page holds a person's own camera and voice only from row-mates (camPeer); everyone else is a face
     // in my Stadium, the room pack less my row. Two things this page already has say who talks out there and where they
     // sit: the fold's talk set (L6.2, each seat's own voice verdict, rolled up the digests as a short capped list with its
@@ -4520,9 +4411,9 @@
       }
       return out;
     }
-    yield 514;   // the sender turned the phone: a new picture size
+    yield 519;   // the sender turned the phone: a new picture size
     window.addEventListener('resize', ((...a) => changed('fsFitPaint', ...a)));
-    yield 524;
+    yield 529;
     // A blurred picture is at full strength from its first frame (its --bw now, not one resize later), and never floats
     // through the browser's own float (that paints raw frames).
     // share: the sharer's id when the picture is a screen share. TEXT STAYS CLEAR (Nathan 2026-11-26): a blurred share shows
@@ -4569,7 +4460,7 @@
       } catch (e) {}
       return { bl: 2, text: false };
     }
-    yield 543;
+    yield 548;
     function displayName(pid) {
       const staffed = pid !== myId && __G.care && __G.care.peerLabel ? __G.care.peerLabel(pid) : null;
       if (staffed) return staffed;   // CARE: a far seat that proved its staff identity on its own link shows the signed name
@@ -4585,7 +4476,7 @@
       if (p && p.connected) return 'Guest';
       return '\u2026';
     }
-    yield 545;
+    yield 550;
     function wireModbar(modbar, id) {
       modbar.addEventListener('click', (e) => {
         const t = e.target && e.target.closest ? e.target.closest('button') : e.target;
@@ -4656,7 +4547,7 @@
       stageModExtra.forEach(push);
       return ids;
     }
-    yield 552;
+    yield 557;
     function raisedHandRows() {
       const rows = [];
       const seen = new Set();
@@ -4669,7 +4560,7 @@
       handRaiseExtra.forEach((name, id) => push(id, name));
       return rows;
     }
-    yield 554;
+    yield 559;
     function applyRaiseAct(id, act) {
       if (!id || id === myId) return;
       if (act === 'promote') {
@@ -4697,7 +4588,7 @@
         pwBan(id);
       }
     }
-    yield 558;
+    yield 569;
 
     // Open rooms: anyone may blur anyone else. Admin rooms: only an admin.
     // Never yourself (setMod refuses myId). The corner box is that power,
@@ -4728,7 +4619,7 @@
       // Their own blur already softens the face: nothing to blur (qa-meet-desktop).
       return (typeof ownBlurOn === 'function' && ownBlurOn(id)) ? '' : 'blur';
     }
-    yield 562;
+    yield 573;
     // Repaint one tile's overlay: mute/camera icons (attributed when the
     // group applied them), receiver-side ENFORCEMENT of group mute/blur, and
     // the moderation menu's labels. Blur level is not a chip.
@@ -4940,10 +4831,6 @@
       if (dv) return 'dv:' + dv;
       return (id === 'me' || id === myId) ? (myId || 'me') : id;
     }
-
-    // ---- feed ordering: focus feed on top, then raised hands in raise order --
-    let focusId = null;
-    yield 569;
     // A live stage picture for one person: my own broadcast, or the stg: feed.
     // The row <video> is parked while they are on stage, so it is not used.
     // readyState >= 2 and a live track, or this person is not ready and the
@@ -4967,7 +4854,7 @@
       if (!(pic.w > 0) || !(pic.h > 0)) return null;
       return { track: vt, aspect: pic.w / pic.h };
     }
-    yield 573;
+    yield 579;
     // ---- the meeting's views: Scroll, Fit, Drag, Focus (Nathan 2026-11-11) ----
     // Scroll: the gallery you scroll. Fit: everyone on one screen, nothing
     // floats. Drag: every person tile moves and resizes (Float is picture-in-picture).
@@ -4976,7 +4863,7 @@
     // window.__meetGallery stays the tile layout ('fit' | 'scroll') every
     // layout reader already uses.
     const VMODE = (__G.meetViewMode) || null;
-    yield 576;
+    yield 582;
     let viewStore = null;
     try { viewStore = localStorage; } catch (e) {}
     window.__meetView = VMODE ? VMODE.load(viewStore) : 'fit';
@@ -4984,7 +4871,7 @@
     let viewBefore = window.__meetView === 'focus' ? 'fit' : window.__meetView;
     // Stage: the view it was picked from, where the meeting goes back when the Stage empties or the view is left.
     let stageBack = 'fit';
-    yield 587;
+    yield 593;
     window.__meetPaintView = ((...a) => changed('paintFit', ...a));
     // Focus is #fsview in the page. It shows only where a meeting is up: a
     // broadcast or an app keeps its own picture (fsStripOk's rule, without the phone test).
@@ -5014,7 +4901,7 @@
     window.__meetSetView = setView;
     window.__meetLeaveFocus = () => { if (window.__meetView === 'focus') setView(viewBefore || 'fit', 'closed'); };
     window.__meetLeaveStage = (why) => { if (window.__meetView === 'stage') setView(stageBack || 'fit', why || 'stage-empty'); };
-    yield 602;
+    yield 608;
     changed('paintFit');
     try { syncFocus(); } catch (e) {}
     window.__meetRelayout = () => { try { changed('layout'); } catch (e) {} };
@@ -5047,7 +4934,7 @@
       r.push(Object.assign({ t: Date.now(), k }, x || {}));
       if (r.length > 300) r.shift();
     }
-    yield 613;
+    yield 619;
 
     // ---- what is shared now ----
     // the app the content area lists: the app pane is up (appPaneOn, a screen fact), whose it is, and the name it shows
@@ -5085,7 +4972,7 @@
       ctRefresh();
       try { changed('layout'); } catch (e) {}
     }
-    yield 619;
+    yield 625;
     function ctAgendaOn() { return !!(CT && !ctAgHidden() && ((CT.ag && CT.ag.items.length) || CT.agLocal)); }
     function ctAgCtx(who) { return { adminRoom: hasAdminRoom(), isAdmin: who === myId ? !!amAdmin : (Array.isArray(admins) && admins.indexOf(who) >= 0) }; }
     function ctCanEditAgenda() { return !!(CT && myId && __G.meetAgenda.canEdit(CT.ag, myId, ctAgCtx(myId))); }
@@ -5103,7 +4990,7 @@
     function contentHas() {
       try { return ctRefresh().length > 0; } catch (e) { return false; }
     }
-    yield 625;
+    yield 631;
 
     // ---- the tile the layout places (one share slot), and its options ----
     function ctAspect(it, w, pane) {   // pane: the view's pane for it (a screen's aspect is its picture's)
@@ -5121,7 +5008,7 @@
       }
       return 0; // the app fills what it is given
     }
-    yield 633;
+    yield 639;
     function ctSelect(key, why) {
       if (!CT) return;
       if (__G.meetContent.select(CT.st, key)) {
@@ -5130,7 +5017,7 @@
         try { changed('layout'); } catch (e) {}
       }
     }
-    yield 636;
+    yield 642;
 
     // ---- Focus: the content tabs are in the picker strip ----
     function ctFocusSources() {
@@ -5154,7 +5041,7 @@
       }
       return out;
     }
-    yield 639;
+    yield 645;
 
     // ---- bring everyone to a tab: a signed request, never an order ----
     async function ctBring(key) {
@@ -5330,7 +5217,7 @@
         }, every);
       } else if (!run && CT && CT.agTick) { clearInterval(CT.agTick); CT.agTick = 0; }
     }
-    yield 681;
+    yield 687;
     window.__meetContentDo = {
       select: (k) => ctSelect(k, 'test'), all: (on) => { if (CT) { CT.st.all = !!on; try { changed('layout'); } catch (e) {} } },
       bring: (k) => ctBring(k),
@@ -5338,11 +5225,11 @@
       agendaNext: () => ctAgendaPublish(__G.meetAgenda.next(CT && CT.ag, myId), 'test-next'),
       agendaHand: (pid, on) => ctAgendaPublish(__G.meetAgenda.hand(CT && CT.ag, myId, pid, on !== false), 'test-hand'),
     };
-    yield 685;
+    yield 691;
     for (const ev of ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown']) {
       window.addEventListener(ev, ((...a) => changed('wakeMeet', ...a)), { capture: true, passive: true });
     }
-    yield 687;
+    yield 693;
 
     // Viewer crop: local only, applied to video already received (no bandwidth).
     const VCROP_KEY = 'meet.vcrop.v1';
@@ -5372,21 +5259,6 @@
       v.style.position = 'absolute'; v.style.maxWidth = 'none'; v.style.maxHeight = 'none';
       v.style.left = box.x + 'px'; v.style.top = box.y + 'px'; v.style.width = box.w + 'px'; v.style.height = box.h + 'px';
     }
-    yield 698;
-    function twPeer(id) { return id && peers.get(id); }
-    yield 701;
-    // The Captions button for person id: opens the one captions card (capSourceOpen), with a warning mark while their own
-    // captions are in doubt. null when this page has no caption trust, for yourself, or (unless always) for a person this
-    // page has never held a caption line for.
-    function twCaptionsButton(id, always) {
-      let ct = null; try { ct = (typeof capTrust !== 'undefined' && capTrust && id && id !== myId && (always || capTrust.known(id))) ? capTrust : null; } catch (e) {}
-      if (!ct) return null;
-      const doubt = ct.stateOf(id, id) === 'distrusted';
-      const cb = (0, /*()*/__V.twButton)(__G.pure.uiText('twCaptions', 'Captions') + (doubt ? ' \u26a0' : ''), false, () => { changed('closeTileWin'); changed('capSourceOpen', id); });
-      cb.dataset.captions = '1'; cb.dataset.who = id;
-      return cb;
-    }
-    yield 716;
     changed('placeFit');
     window.addEventListener('load', ((...a) => changed('placeFit', ...a)));
     window.addEventListener('resize', ((...a) => changed('placeFit', ...a)));
@@ -5395,7 +5267,7 @@
       if (comfyResizeT) clearTimeout(comfyResizeT);
       comfyResizeT = setTimeout(() => { comfyResizeT = 0; try { changed('layout'); } catch (e) {} }, 150);
     });
-    yield 722;
+    yield 727;
 
     // ---- who's talking: per-stream audio meters → glowing tile border --------
     let ac = null, acHeld = false;   // acHeld: CAMERA WATCH playout hold, the meeting context stays suspended on purpose (listen)
@@ -5681,7 +5553,7 @@
       if (ac && acHeld) { if (ac.state === 'running' && typeof ac.suspend === 'function') ac.suspend().catch(() => {}); return; }   // the playout hold (listen)
       if (ac && (ac.state === 'suspended' || ac.state === 'interrupted')) ac.resume().catch(() => {});
     }
-    yield 736;
+    yield 741;
     var myVoiceAt = 0; // last tick my OWN echo-cancelled mic carried voice (the caption gate reads it)
     var leafTalk = false; // my talk verdict as the fold last heard it (L6.2; pushLeaf repeats it to a new seat)
     var myVoiceFrom = 0; // when the current stretch of my voice began (a caption line's span starts here)
@@ -5830,11 +5702,11 @@
       for (const [id, on] of speakingOf) if (on && id !== 'me') talkSig += id + ',';
       if (talkSig !== meterTalkSig) { meterTalkSig = talkSig; if (__G.host.hidden() && floatUp()) { try { changed('pipReaim'); } catch (e) {} } }
     });
-    yield 745;
+    yield 750;
     // Parked-phone idleness state lives HERE (above keepAwake's first call)
     // — the deciders and the poke() reactivator are with the power level.
     let lastActive = Date.now(), idleNow = false;
-    yield 789;
+    yield 794;
     // On the Stage a person sends their full camera frame at its own aspect
     // (or the Stage frame they chose, any aspect); the square crop is for
     // the Row and comes back when they leave the Stage.
@@ -5860,7 +5732,7 @@
     function personOnStage(pid, stg) {
       return (stg || stageIds()).includes(pid) && !shareOnlyStage(pid);
     }
-    yield 793;
+    yield 798;
     // { x, y, w, h }: the centre and the size of the Stage frame as shares
     // of the camera's width and height. null = the whole frame.
     const STAGE_FRAME_KEY = 'meet.frame.v1.stage';
@@ -5873,14 +5745,14 @@
       const y = Math.min(1 - h / 2, Math.max(h / 2, f.y != null ? +f.y : 0.5));
       return (w > 0.995 && h > 0.995) ? null : { x: x, y: y, w: w, h: h };
     }
-    yield 798;
+    yield 803;
     function setStageFrame(f) {
       stageFrameVal = normStageFrame(f);
       try { if (stageFrameVal) localStorage.setItem(STAGE_FRAME_KEY, JSON.stringify(stageFrameVal)); else localStorage.removeItem(STAGE_FRAME_KEY); } catch (e) {}
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
     }
     window.__stageFrame = { get: () => stageFrameVal, set: setStageFrame, onStage: meOnStage };
-    yield 806;
+    yield 811;
     // THE VOICE MY MAIN AUDIO SENDERS CARRY. Normally the mic. While a meeting
     // bot speaks it is the speech track instead, and every path that seats a
     // main audio sender (this refresh, a new pair, a late attach, a re-seat
@@ -5891,17 +5763,17 @@
     // The media plane reads both as model.me.botVoice() / model.me.carryVoice(). var: the media plane's refreshOutbound is
     // hoisted and may read them before this line.
     var botVoiceTrack = null;
-    yield 808;
+    yield 813;
     // my mic and the voice of the page I carry, mixed (docs/turn-carry.md)
     var carryVoiceTrack = null;
-    yield 810;
+    yield 815;
     function mainGone(pc, sd) {
       try {
         const tx = pc.getTransceivers().find((t) => t.sender === sd);
         return !tx || tx.stopped === true || tx.currentDirection === 'stopped' || tx.direction === 'stopped';
       } catch (e) { return false; }
     }
-    yield 813;
+    yield 818;
     // Stage membership is DERIVED (the gossiped stageIds set), so the
     // sender-side reaction rides the same 2s beat as everything else — and the
     // step-up/step-down click for immediacy. Idempotent: it only acts when the
@@ -5984,7 +5856,7 @@
     // Am I deep, does my view name a cell below Section 1, has my room fold people beyond a pipe, or does a Section-1 report
     // speak for seats below its cell (the Seat's cntDeep, read with the count)? Then statuses stop short of the room.
     function deepInView() { return !!peopleNow().deep; }
-    yield 827;
+    yield 832;
     // THE MEMBER STATE (LAW M): the Seat's row, or freshness when the Seat does not name the pid.
     //   state(id): 'live' | 'late' | 'gone'. No row: 'live' while the status is fresh, otherwise 'gone'.
     function memberState(pid) {
@@ -6031,11 +5903,11 @@
     const MP = __G.meetPower;
     const IS_MOBILE = MP.mobileDevice(navigator);
     let battNow = null;
-    yield 836;
+    yield 841;
     let powNow = { level: 'full', why: 'unknown' }, powDials = MP.dials('full');
-    yield 852;
+    yield 857;
     let lastQ = null;
-    yield 857; // last ask, plus a rejection backoff
+    yield 862; // last ask, plus a rejection backoff
     // COMPOSITES FOLLOW THE TIER TOO (2026-07-31 power work). Every packer took
     // the flat SCALE.COMP_FPS (8) — no call site has ever passed `fps` — so a
     // phone that has cut its OWN camera to the bottom of the ladder still
@@ -6226,14 +6098,13 @@
       }
       return out;
     }
-    yield 874;
+    yield 879;
     function leftDialogUp() { return leftScreenUp; }
-    yield 877;
+    yield 882;
     // How many people are still in the room after this page leaves. Taken
     // before the farewell drops the tiles, so the header does not keep the
     // old total and does not fall back to "Just you".
     let leftBehind = 0;
-    yield 879;
     function updateStatus() {
       changed('transcript');
       if (bannedOut) return;                      // the ban notice is permanent
@@ -6357,7 +6228,7 @@
         restText = subsRefused.limit ? __G.pure.uiText('subFullTitleN', 'This meeting is full ({n} people).').replace('{n}', String(subsRefused.limit)) : __G.pure.uiText('subFullTitle', 'This meeting is full.');
       } else if (refused) {
         restText = relayNo ? relayNo.words : __G.pure.uiText('stThePeopleInThisRoom', '\u26d4 The people in this room voted not to let this device in.');
-      } else if ((0, /*()*/__V.atPwPrompt)()) {
+      } else if (atPwPrompt()) {
         restText = __G.pure.uiText('pwHintLocked', 'Enter the room password to join the meeting.');   // the prompt is the answer: no network line under it
       } else if (reachLine) {
         restText = REACH_MSG[reachState] + tail;
@@ -6436,15 +6307,15 @@
       // this, never the sentence.
       const statusKind = reachLine ? reachState : shown === 1 ? (atDoor ? 'door' : 'alone') : 'meeting';
       // The named state of the resting line (js/meet-status.js), most urgent first.
-      const waitingHere = !refused && !(0, /*()*/__V.atPwPrompt)() && !reachLine && typeof iAmWaiting === 'function' && iAmWaiting();
-      const restState = prog ? 'progress' : (refused || subsRefused) ? 'refused' : (0, /*()*/__V.atPwPrompt)() ? 'passwordDoor' : reachLine ? reachState
+      const waitingHere = !refused && !atPwPrompt() && !reachLine && typeof iAmWaiting === 'function' && iAmWaiting();
+      const restState = prog ? 'progress' : (refused || subsRefused) ? 'refused' : atPwPrompt() ? 'passwordDoor' : reachLine ? reachState
         : (link && !leftUp) ? 'reconnecting' : waitingHere ? 'waitingRoom' : shown === 1 ? (atDoor ? 'backIn' : 'alone') : 'meeting';
       const statusShown = statusText;
       const shownDetail = phoneDetail;
       // The line as the meeting knows it (statusLine): its kind, the reach and progress facts and the badge's inputs (a
       // link note shows in every branch but the refusal and the password prompt), and its words.
       const line = {
-        kind: statusKind, reach: leftUp ? '' : (reachState || ''), why: '', link: (link && !refused && !(0, /*()*/__V.atPwPrompt)()) ? '1' : '', back: gettingBack ? '1' : '',
+        kind: statusKind, reach: leftUp ? '' : (reachState || ''), why: '', link: (link && !refused && !atPwPrompt()) ? '1' : '', back: gettingBack ? '1' : '',
         state: restState, flow: prog ? prog.flow : '', step: prog ? prog.step : '', progress: prog ? prog.x + '/' + prog.y : '',
         phase: prog && prog.phase ? prog.phase : '', join: jsNow ? jsNow.state : '',
         unreached: !leftUp && reachState === 'partial' ? String(reach.dead) : '', alert: !!((reachLine || relayNo) && !prog),
@@ -6466,7 +6337,7 @@
       try { changed('paintInviteSlot'); } catch (e3) {}
       try { changed('paintAloneCard'); } catch (e4) {}
     }
-    yield 884;
+    yield 888;
     // The host's start time can arrive by gossip after the
     // line was painted; the countdown moves on its own.
     if (BROADCAST && !(typeof bcHostStored === 'function' && bcHostStored())) setInterval(() => {
@@ -6482,7 +6353,7 @@
       } catch (e) {}
       try { updateStatus(); } catch (e) {}
     }, 5000);
-    yield 890;
+    yield 894;
 
     function stagePersonLive(id) {
       if (!id) return false;
@@ -6490,7 +6361,7 @@
       const st = statusOf.get(id);
       return !!(st && st.camOff === false);
     }
-    yield 892;
+    yield 896;
     const pageArrived = Date.now();
     function mayHost() {
       return !(typeof hasAdminRoom === 'function' && hasAdminRoom() && !amAdmin);
@@ -6576,7 +6447,7 @@
       }
       if (p.tile.parentNode) p.tile.remove();
     }
-    yield 908;
+    yield 912;
     function hostFlood() {
       const adm = typeof hasAdminRoom === 'function' && hasAdminRoom();
       const signed = (adm && amAdmin && typeof refreshModSig === 'function') ? refreshModSig() : (!adm && typeof modSignMine === 'function') ? modSignMine() : null;   // an open room: signed by me
@@ -6652,7 +6523,7 @@
       try { refreshAllTiles(); } catch (e) {}
       changed('paintRoster');
     }
-    yield 915;
+    yield 919;
     // THE PEOPLE LIST is the one count's people (peopleNow): me, then each person the Seat's member state names, then the
     // ones counted without a name here as one "and N more" line. rows.length + rows.more is headCount(), always.
     // A name and a status come from what this page knows of that person: its tile, its own status heard first-hand, else
@@ -6712,7 +6583,7 @@
       rows.sort((a, b) => String(a.name).localeCompare(String(b.name)));
       return rows;
     }
-    yield 927;
+    yield 931;
 
     // ---- mesh plumbing ---------------------------------------------------------
     // EVERY content frame — signaling gossip over the relay AND everything on
@@ -8299,7 +8170,7 @@
         return chain.then(() => finish(!aborted && p._avGen === gen), () => finish(false));
       }, () => finish(false));
     }
-    yield 1082;
+    yield 1086;
     function takeAvatar(p, m) {
       if (!p || !__G.avatar) return;
       let ib = avInboxes.get(p.id);
@@ -8335,20 +8206,6 @@
         changed('paintAvatarImg', p.avatar, url, h, note);
         changed('refreshAvatarSurfaces');
       }).catch(() => {});
-    }
-    yield 1087;
-    function avatarChip(byId) {
-      let url = '', hash = '';
-      if (byId === myId) {
-        const a = (__G.store.identity() || {}).avatar;
-        if (a && a.url) { url = a.url; hash = a.hash || ''; }
-      } else {
-        const q = peers.get(byId);
-        if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; }
-      }
-      if (!url) return '';
-      const q2 = byId === myId ? null : peers.get(byId);
-      return '<img class="avchip" alt="" data-hash="' + __G.pure.esc(hash) + '"' + (q2 && q2.avatarNote ? ' title="' + __G.pure.esc(q2.avatarNote) + '"' : '') + ' src="' + url + '">';
     }
     // File bodies ride their own chain and one chunk at a time. The shared
     // seal chain used to take every chunk in one synchronous loop, before
@@ -9534,7 +9391,7 @@
       if (!turnLinks || !pid || pid === myId) return false;
       return __G.meetTurn.pausedBy(facts || Array.from(turnFacts.values()), myId, pid) || (turnLinks.isLink(pid) && !turnLinks.standby(pid) && !turnLinks.video(pid));
     }
-    yield 1165;
+    yield 1169;
     // The subroom ask's answer: my door is r (a listed room I reached: no grant; a new room or a re-pipe: its grant).
     // The seat takes it (meshNode.subGo knocks at the new door inside the call; the relay socket follows the door).
     let turnSubDone = '';
@@ -9960,7 +9817,7 @@
     // Seated, a pair my seat does not link is no one in the room by its transport alone: an admission pair, a backup uplink, a feed carrier. Their person counts when their status reaches me, not because a channel is open.
     function pairOnly(p) { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3 && !p.headless && !linkTo(p.id)); }
     function seatStranger(p) { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3 && !p.headless && !linkTo(p.id) && !meshKnows(p.id)); }
-    yield 1183;
+    yield 1187;
     function restoreDoorTile(p) {
       if (!p || !doorOffGrid.has(p.id)) return;
       if (memberGone(p.id)) return;   // the face and the count are one read: no tile on the grid while the member row says gone (the row lifting restores it: rowLifted, and the roster pass)
@@ -9977,7 +9834,7 @@
     // death, and that tick rebuilds the tile. The id stays dead. A reload
     // mints a new id, which is the person coming back after unban.
     const bannedSeat = new Set();
-    yield 1186;
+    yield 1190;
     function makePeer(peerId, name, headless) {
       if (bannedSeat.has(peerId)) return null;
       if (peers.has(peerId)) return peers.get(peerId);
@@ -9993,7 +9850,7 @@
       // the relay lists a frozen page until its socket closes, so a dead seat's id came back on the grid and in the count.
       const seatedNow = !!(meshSeat() && meshSeat().hasCoord && meshSeat().state === 3);
       if (!headless && ((!(seatedNow ? seatLinks(peerId) : linkTo(peerId)) && !meshKnows(peerId)) || (meshNode && meshNode.byeIsHeld && meshNode.byeIsHeld(peerId)) || (typeof memberGone === 'function' && memberGone(peerId)))) doorOffGrid.add(peerId);   // (nor a redial at a page gone, while its cell is held; nor a pair to a member whose row says gone: its face comes with the row's lift)
-      const t = (0, /*()*/__V.makeTile)(peerId, name, false, headless);
+      const t = tileBorn(peerId, name, false, headless);
       if (!headless && doorOffGrid.has(peerId) && t.tile.parentNode) t.tile.remove(); // grace already took this name off the grid
       const p = { id: peerId, pc: null, tile: t.tile, video: t.video, label: t.label, avatar: t.avatar, chips: t.chips, cap: t.cap, modbar: t.modbar, voteBtn: t.voteBtn,
         name, headless: !!headless, connected: false, pendingIce: [], absentSince: 0, lastKick: 0, checkingSince: 0, lastHeard: Date.now(), bornAt: Date.now(), incoming: [], neverUp: true }; // neverUp: no transport ever connected — such a pair is dead, never merely away (reachCounts). lastKick stays 0 until a dial offer is sent (sendOffer): the polite side has not offered, and its 4 s deadlock-break reads that 0.
@@ -10037,7 +9894,7 @@
     // After every roster change: a held tile goes with its member's roster entry, when a new pair to them carries a
     // tile of its own, and when the seat places them outside my row (a stadium face, not a row tile).
     function sweepRosterTiles() {
-      let changed = false;
+      let moved = false;
       const s = typeof meshSeat === 'function' ? meshSeat() : null, c = typeof meshCoord === 'function' ? meshCoord() : null;
       // The seat places this member outside my row: a stadium face (the composite), not a row tile.
       const notRow = (pid) => {
@@ -10054,12 +9911,12 @@
       if (typeof doorOffGrid === 'object' && doorOffGrid && doorOffGrid.size && typeof seatStranger === 'function') {
         for (const pid of Array.from(doorOffGrid)) {
           const q = peers.get(pid);
-          if (q && q.connected && !seatStranger(q)) { restoreDoorTile(q); changed = true; }
+          if (q && q.connected && !seatStranger(q)) { restoreDoorTile(q); moved = true; }
         }
       }
       for (const pid of Array.from(rosterTiles.keys())) {
         const why = !(Array.isArray(rosterIds) && rosterIds.includes(pid)) ? 'unrostered' : ownTile(pid) ? 'new-pair' : notRow(pid) ? 'not-row' : null;
-        if (why) { dropRosterTile(pid, why); changed = true; }
+        if (why) { dropRosterTile(pid, why); moved = true; }
       }
       // EVERY COUNTED MEMBER HAS EXACTLY ONE TILE (Nathan 2026-11). A member the roster names, with no tile of their own on
       // the grid and no seat outside my row (a member carried by a friend: no pc, no row seat), is held the same way.
@@ -10071,15 +9928,15 @@
           const q = peers.get(pid);
           if (q && q.held) continue;   // the waiting room is no one's face here
           let t = null;
-          try { t = (0, /*()*/__V.makeTile)(pid, (rosterNames && rosterNames[pid]) || (q && q.name) || null, false, false); } catch (e) { t = null; }
+          try { t = tileBorn(pid, (rosterNames && rosterNames[pid]) || (q && q.name) || null, false, false); } catch (e) { t = null; }
           if (!t || !t.tile) continue;
           try { changed('paintTileOnGrid', t.tile); } catch (e) {}
           holdRosterTile(pid, { tile: t.tile, video: t.video });   // no chips writer here: the empty chips of a held tile read "Reconnecting…" (CSS .rhold)
-          changed = true;
+          moved = true;
         }
       }
-      if (changed) { try { changed('layout'); } catch (e) {} }
-      return changed;
+      if (moved) { try { changed('layout'); } catch (e) {} }
+      return moved;
     }
     function dropPeer(peerId, stillHere) {
       const p = peers.get(peerId);
@@ -10126,8 +9983,7 @@
         for (const k of [...subWant.keys()]) if (k.slice(0, k.indexOf('|')) === peerId) subWant.delete(k);
         try { claimMos(); } catch (e) {}
       }
-      if (focusId === peerId) focusId = null;
-      changed('layout');
+      changed('layout', peerId);   // the view lays out again without this member (and drops a pin on them)
       (0, /*()*/__M.adapt)();
       reactRoomState(); // a departure can complete the room's agreement to go clear
       changed('fsRefreshIfOpen');
@@ -11843,7 +11699,7 @@
       // the browser saying the network is gone (an offline event, or the page's own dark beat) outranks a socket
       // that has not noticed yet: nothing reaches the server through a dark network
       const offline = !!netDarkAt || navigator.onLine === false || reachDown;   // reachDown: GifOS proved out of reach (relayConnectFailed)
-      return { dp: directPath, relay: relayUp() && !offline, list, greeters, pw: (0, /*()*/__V.atPwPrompt)(),
+      return { dp: directPath, relay: relayUp() && !offline, list, greeters, pw: atPwPrompt(),
         wait: atWaitDoor || (typeof iAmWaiting === 'function' && iAmWaiting()),
         doorUp, st, coord, turn, web: turnWebUp, client: turnClient, webMine, farIn, n, live, nAtRelay: progNAtRelay, offline,
         fed: stageFed(), offered: stageOffered(),
@@ -11979,7 +11835,7 @@
       return { step: Math.max(1, Math.ceil(waited / 1000)) + ' s', title: __G.pure.uiText('pgDoor', 'Finding your meeting') + '\u2026', body: why, spin: true };
     }
     let unseatedSince = 0, veilCeilLogged = false, joinVeilUp = false;
-    yield 1305;
+    yield 1309;
     setInterval(() => {
       if (!room || typeof meshSeat !== 'function') return;
       const s = meshSeat();
@@ -11999,7 +11855,7 @@
       const vw = joinVeilWords({ w, waited, now, busyAt: relayBusyAt, busyShowMs: __G.timings.RELAY_BUSY_SHOW_MS, unreachAt: doorUnreachAt, relayUp: relayUp(), offline: reachDown && !relayUp(), refusal });
       changed('paintJoinVeil', { w, vw, refusal });
     }, 1000);
-    yield 1309;
+    yield 1313;
 
     // The directory is DERIVED, every tick, from the mesh: occ (coord → peer,
     // maintained by the healing laws) plus fresh status gossip. Replaces the
@@ -12887,7 +12743,7 @@
       pwLog('pwban-sent ep=' + ep + ' no=' + no.length);
       await txm(() => Promise.resolve()).then(() => rekeyRoom());
       changed('renderFiles'); reactRoomState();
-      changed('showPwModal', false, 'banned');
+      pwAsking = false; changed('showPwModal', false, 'banned');
     }
     // A GRANT BEFORE THE ROOM HAS SPOKEN (§LOCK). A member who typed the
     // password at the door holds the room's CURRENT password but knows no
@@ -12899,7 +12755,7 @@
     // rule applies. The hold is armed only by typing at the door.
     let heldGrant = null;     // { p, m, admOk } waiting for the room's generation
     let grantHoldUntil = 0;
-    yield 1370;
+    yield 1374;
     let rekeyAt = 0;          // when the current key took over (heal eligibility: peers from before it)
     // THE RE-KEY WINDOW (§LOCK). A member who adopts a new password derives
     // its key with the slow password stretch: about half a second, seconds on
@@ -13011,7 +12867,7 @@
     }
     function pwChainFailed(err, reopen) {
       setStatus('Could not use the password (' + ((err && err.name) || 'Error') + ').');
-      if (reopen) { pwBlocked = true; changed('showPwModal', true); }
+      if (reopen) { pwBlocked = true; askPw(); }
       else pwBlocked = false;
     }
     // Mesh control frames prefer the pair's DataChannel ({k:'mesh'}, sealed
@@ -13672,7 +13528,7 @@
       if (m.on === 0) { capServerKey = null; capAclHear(null); capClear('server'); return; }
       if (m.ok === 0) { pwLog('capture-refused ' + m.why); if (m.why === 'taken') setStatus(__G.pure.uiText('capTaken', 'Someone else has taken charge of this meeting')); else if (m.why === 'ended' && amAdmin) capClear('server ended'); else if (m.why !== 'ended') setStatus(__G.pure.uiText('capFailed', 'Could not make you admin of this room')); }
     }
-    yield 1458;
+    yield 1462;
     if (DEBUG_ON) window.__capTry = () => capTry();   // DEBUG=on only: a test taps "Make me admin"
     if (DEBUG_ON) window.__capState = () => ({ on: capOn(), key: capKey, exp: capExp, mine: amAdmin, pw: !!roomPw, ep: pwEpoch });
     async function admSigned(act, extra) {
@@ -14201,7 +14057,7 @@
     // LOAD COMPLETENESS: a page that missed one of its own scripts (a flaky network) must not seat: a seat without every unit throws "is not a function" in the middle of a room.
     // A missing script is loaded again (in page order, with backoff); if it still fails the page refuses to join, says so on screen and in the DEBUG trace.
     const UNITS_BACKOFF = [0, 400, 1200, 2400];
-    yield 1532;
+    yield 1536;
     function unitsGate() {
       const g = window.__gifosLoadGate;
       // A person's action that waits for the page's last scripts (GifOS.after: the after bundle, which a join never waits
@@ -14479,7 +14335,7 @@
           if (pwWaitProof && !meshCoord()) { pwLog('R6 while waiting on the admin: stays waiting'); return; }
           const ms = meshSeat(), seated = !!(ms && ms.hasCoord && ms.state === 3);
           // A seat moves on no door blob: anyone can register one. Only the door's own refusal is the password change.
-          if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; changed('showPwModal', true, pwChangedWhy()); return; }
+          if (seated && !door) { pwLog('R6 from door blobs, seated: stays seated'); pwBlocked = true; askPw(pwChangedWhy()); return; }
           // An admin room's change that never reached me, and the door now refuses me: leave and re-enter. Entry asks for the password.
           if (seated && !!av && !(admKey || amAdmin)) { pwLog('door refused a seated guest: leaving for the door'); pwLeaveForDoor(); return; }
           if (pwProbe === 'probing' && pwHeld) {
@@ -14498,7 +14354,7 @@
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
           if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
-          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); changed('showPwModal', true, pwChangedWhy());
+          pwBlocked = true; mediaJoined = false; (0, /*()*/__M.quietAtDoor)(); askPw(pwChangedWhy());
         },
         // THE DOOR SAID NO, IN A CLOSE CODE: 4007 is a vote-off's verdict; every other policy code keeps its own path.
         onRejected: (code) => {
@@ -14617,7 +14473,7 @@
     // so in its own words, held so the ambient line does not eat it between
     // tries; the join veil says it too (relayBusyAt). The core stamps it; the view says it.
     var relayBusyAt = 0, relayBusy = () => { relayBusyAt = Date.now(); changed('showRelayBusy'); };
-    yield 1536;
+    yield 1540;
     function onRelayFrame(m) {
       // THE LICENSE: the relay's reading of this room's permissions (joined.acl, and the answer to a License ask).
       // It is also the one source of this room's Stage clear right (clearNoPwMode): the relay's word, never a peer's.
@@ -14794,7 +14650,7 @@
         else if (!/password required|session is full/.test(m.error || '')) { setStatus('Connection trouble: ' + m.error); try { statusLine.why = 'trouble'; changed('paintStatusWhy', 'trouble'); changed('paintLiveBadge'); } catch (e) {} }
       }
     }
-    yield 1539;
+    yield 1543;
     // The sweeper heals what it can and buries what's really gone:
     //  - absent + link down past grace -> tile removed
     //  - present + link down -> the initiator side re-offers with an ICE restart
@@ -14988,7 +14844,7 @@
       try { (0, /*()*/__M.adapt)(); } catch (e) {}
     }
     __G.meshMedia.workerClock(1000, () => { try { lgLevelTick(); } catch (e) {} });
-    yield 1565;
+    yield 1569;
     // L8.3: a room that split says so. The seat's own word that islands exist here stays set after a merge, so the note
     // also wants a greeter of this room that my seat has no cell for: the door list the seat re-asks for (E3) is what ends it.
     // islandApart() → true while my seat knows islands exist here and the door still lists a greeter my seat has no
@@ -15378,7 +15234,7 @@
       changed('renderHandq');   // the room-wide hand queue, freshest fold wins
       updateStatus();
     });
-    yield 1575;
+    yield 1582;
     // A seat past this section never hears a rename on a direct pulse. The
     // fold already carries the current name (the hand queue shows it). Paint
     // that name onto the tile too. A fresh status of our own wins; a steady
@@ -15405,19 +15261,6 @@
       const m = modOf(id)[field];
       return !!(m && m.on);
     }
-    function bcActButtons(id, opts) {
-      const parts = [];
-      const add = (act, label) => {
-        parts.push('<button type="button" data-bc-act="' + act + '" data-pid="' + __G.pure.esc(id) + '">' + label + '</button>');
-      };
-      if (opts.promote) add('promote', 'Promote');
-      if (opts.demote) add('demote', 'Demote');
-      if (opts.mute) add('mute', bcModOn(id, 'mute') ? 'Unmute' : 'Mute');
-      if (opts.blur) add('blur', bcModOn(id, 'blur') ? 'Unblur' : 'Blur');
-      if (opts.ban) add('ban', 'Ban');
-      return parts.join('');
-    }
-    yield 1581;
     function applyBcAct(id, act) {
       if (!id || id === myId || !amAdmin) return;
       if (act === 'ban') {
@@ -15433,9 +15276,9 @@
       try { changed('paintBroadcastSeats'); } catch (e) {}
       try { changed('showWhoIfOpen'); } catch (e) {}
     }
-    yield 1584;
+    yield 1588;
     window.addEventListener('resize', ((...a) => changed('placeHandq', ...a)));
-    yield 1611;
+    yield 1615;
 
     // ---- mic mode: voice vs music ---------------------------------------------
     // The default capture pipeline is built for SPEECH: echo cancellation, noise
@@ -15447,14 +15290,14 @@
     // the senders that carry OUR old mic track (never the fold-mix aux tracks),
     // and mutate the SAME localStream so our announced stream id never changes.
     let micMode = 'voice';
-    yield 1650;
+    yield 1654;
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
       navigator.mediaDevices.addEventListener('devicechange', __M.onMeetDeviceChange);
     }
-    yield 1654;
+    yield 1658;
     // DEBUG/tests: inject a fork pick UI
     window.__gifosShowForkPick = ((...a) => changed('showForkPick', ...a));
-    yield 1662;
+    yield 1666;
     // LOBBY PASSWORDS (Start a public open-floor meeting, Join a link). Typed in
     // the lobby, they cross the reload enterMeeting does in THIS tab's
     // sessionStorage, and the very next load reads them into memory and removes
@@ -15514,11 +15357,11 @@
     // join: the door's own prompt is answered with it once (act.lobbyPwJoin, from the prompt), as its Join would. True when used.
     function lobbyPwJoin() {
       if (!lobbyPwFor('join')) return false;
-      const typed = lobbyPw.pw; lobbyPw = null;
+      const typed = lobbyPw.pw; lobbyPw = null; pwAsking = false;
       Promise.resolve().then(() => joinWithPw(typed));
       return true;
     }
-    yield 1673;
+    yield 1677;
     // THE ROOM'S PASSWORD CHANGES (the Password button's Save, and the re-key after a vote-out): the relay's door gets the
     // proof, the people inside get the password (an open room) or the order (an admin room), then this page moves to the new key.
     // vo (the re-key after a vote-out): the voted-out ids it follows. A hint only: a page that reads it does not re-key
@@ -15601,7 +15444,7 @@
       changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
       reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
     }
-    yield 1686;
+    yield 1690;
     // HOST KEY AND ROOM PASSWORD, BELOW THE VIEW (the view reaches these through act.*). The view hands over what
     // the person typed and shows what comes back; the host key, and every password this device keeps, stay here.
     //   mintHostedRoom  A NEW HOSTED ROOM from its name and host password: K (the host key) and the room's verifier V from
@@ -15700,7 +15543,7 @@
       if (st.camOff && !st.scr) bits.push('Camera off');
       return bits.join(', ');
     }
-    yield 1706;
+    yield 1710;
     changed('applyRoomHelp');
     // The person chose another language (Settings in another tab): load the
     // meeting's catalog for it and repaint the fixed words.
@@ -15771,7 +15614,7 @@
       }
       return lines.join('\n') + '\n';
     }
-    yield 1719;
+    yield 1723;
 
     function joinRoom() {
       roomJoinedAt = Date.now();
@@ -15919,10 +15762,7 @@
     function saveList(key, a) { try { localStorage.setItem(key, JSON.stringify(a)); } catch (e) {} }
     // An entry's home is read from the LINK, not from which list it happens to be
     // sitting in — every form a broadcast link can take (a /cast address, the
-    // fragment's cast flag) says so plainly (link.js).
-    function isCastEntry(e) {
-      try { const u = new URL(String((e && e.url) || ''), __G.env.origin); return LINKS.read(u.pathname, '', u.hash).cast; } catch (err) { return false; }
-    }
+    // fragment's cast flag) says so plainly (link.js isCast).
     // Everything written before the split went into the meeting keys, so sort the
     // two lists on every boot: broadcasts out of Meeting, meetings out of
     // Broadcast. A no-op once clean (and it writes nothing when nothing moved).
@@ -15936,7 +15776,7 @@
         for (const e of was[0].concat(was[1])) {
           if (!e || !e.url || seen.has(e.url)) continue;
           seen.add(e.url);
-          (isCastEntry(e) ? cast : meet).push(e);
+          (LINKS.isCast(e && e.url, __G.env.origin) ? cast : meet).push(e);
         }
         // History is a "recent" list, so a merge must re-sort by time; bookmarks
         // are in the order their owner put them in, and keep it.
@@ -15952,15 +15792,7 @@
       h.unshift({ url: url, name: name, av: avv || '', ts: Date.now() });
       saveList(MEET_HIST, h.slice(0, 30));
     }
-    function agoLabel(ts) {
-      const s = Math.max(1, Math.floor((Date.now() - (ts || 0)) / 1000));
-      if (s < 60) return 'just now';
-      const m = Math.floor(s / 60); if (m < 60) return m + 'm ago';
-      const h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
-      const d = Math.floor(h / 24); if (d < 7) return d + 'd ago';
-      const w = Math.floor(d / 7); if (w < 5) return w + 'w ago';
-      return Math.floor(d / 30) + 'mo ago';
-    }
+    yield 1736;
     // The kind of a recent or saved meeting, from what the list already keeps:
     // the entry's verifier (or the one in its link) makes it private, and this
     // device's host key for it (gifos_vadm_<room>.<verifier>) makes it yours.
@@ -15973,21 +15805,7 @@
       try { host = !!(p && p.room && localStorage.getItem('gifos_vadm_' + p.room + '.' + v)); } catch (err) { host = false; }
       return host ? 'host' : 'private';
     }
-    function lobBadge(e) {
-      const k = lobKind(e);
-      if (k === 'open' && CAST_SURFACE) return '';
-      const word = k === 'host' ? __G.pure.uiText('lobBadgeHost', 'Private · Host') : k === 'private' ? __G.pure.uiText('lobBadgePrivate', 'Private') : __G.pure.uiText('lobBadgeOpen', 'Open');
-      return '<span class="li-badge li-kind-' + k + '">' + __G.pure.esc(word) + '</span>';
-    }
-    function lobRow(e, marked) {
-      return '<div class="lob-item" data-url="' + __G.pure.esc(e.url) + '">' +
-        '<button type="button" class="lob-star" data-star="' + __G.pure.esc(e.url) + '" aria-label="Save" title="' + (marked ? 'Saved' : 'Save') + '">' + (marked ? '★' : '☆') + '</button>' +
-        '<div class="li-main"><span class="li-name">' + __G.pure.esc(e.name || SURFACE_NAME) +
-          lobBadge(e) + '</span>' +
-          '<span class="li-sub">' + agoLabel(e.ts) + '</span></div>' +
-        '<button type="button" class="row-del" data-del="' + __G.pure.esc(e.url) + '" title="Remove" aria-label="Remove">' + DEL_ICON + '</button>' +
-      '</div>';
-    }
+    yield 1739;
     function toggleBookmark(url) {
       let marks = loadList(MEET_MARKS);
       if (marks.some((m) => m.url === url)) marks = marks.filter((m) => m.url !== url);
@@ -16025,7 +15843,7 @@
     // the camera. The preview shows the blur you picked. No blur is clear here,
     // and the line says a meeting may still keep the picture blurred.
     const joinAv = { cam: false, mic: false };
-    yield 1744;
+    yield 1747;
     // Handed to the call through sessionStorage: enterMeeting writes it, boot
     // takes it once (joinAvChoice). Nothing on means nothing written.
     const JOIN_AV_KEY = 'gifos_join_av';
@@ -16041,7 +15859,7 @@
     }
     // The lobby's camera / mic choice ({ cam } and/or { mic }), kept here for stashJoinAv.
     function setJoinAv(o) { if ('cam' in o) joinAv.cam = !!o.cam; if ('mic' in o) joinAv.mic = !!o.mic; }
-    yield 1749;
+    yield 1752;
     function mintHostKey() {
       const words = ['amber', 'birch', 'cedar', 'daisy', 'ember', 'fern', 'grove', 'harbor', 'iris', 'juniper', 'kelp', 'linen', 'maple', 'north', 'olive', 'pebble', 'quartz', 'river', 'spruce', 'tide', 'violet', 'willow', 'yarrow', 'meadow'];
       const buf = new Uint32Array(4);
@@ -16049,9 +15867,9 @@
       const pick = (i) => words[buf[i] % words.length];
       return pick(0) + '-' + pick(1) + '-' + pick(2) + '-' + String(10 + (buf[3] % 90));
     }
-    yield 1755;
+    yield 1758;
     window.addEventListener('resize', () => { try { changed('placeDeskName'); changed('placeClearLine'); } catch (e) {} });
-    yield 1759;
+    yield 1762;
     function bootIntoRoom() {
       // The mirror runs beside the socket. applyAdminBoot waits on
       // roomStateReady. The appearance card resolves before the knock,
@@ -16062,7 +15880,7 @@
         return v;
       }, () => { roomStateSettled = true; return false; });
       return ensureName().then(() => {
-          meTile = (0, /*()*/__V.makeTile)('me', myName() + ' ' + __G.pure.uiText('whoYou', '(you)'), true);
+          meTile = tileBorn('me', myName() + ' ' + __G.pure.uiText('whoYou', '(you)'), true);
           updateTile('me');
           joinRoom();
           myRoomStart();
@@ -16330,7 +16148,7 @@
       // slug + appId ride along for the Help's "Report a problem" link (apps/<slug>).
       return { installedAt: sm.installedAt || '', signedBy, slug: sm.slug || '', appId: sm.appId || rec.appId || '' };
     }
-    yield 1768;
+    yield 1771;
     // The store lookup is local and normally answers at once; past this, the
     // person is told it is still looking rather than left on a black page.
     const SOLO_LOOKUP_SLOW_MS = __G.timings.SOLO_LOOKUP_SLOW_MS;
@@ -16361,7 +16179,7 @@
         const mount = () => {
           changed('showAppPane', nm, __G.pure.uiText('appWhoDevice', 'on this device'));
           changed('setAppGif', raw, nm);
-          return (0, /*()*/__V.appRuntimeBoot)(ROOM.fileId, true, ROOM.solo ? LAUNCH : null).then((ctl) => {
+          return appRuntimeBoot(ROOM.fileId, true, ROOM.solo ? LAUNCH : null).then((ctl) => {
             soloCtl = ctl;
             // AFTER the app is up, never before: is there a newer version of a
             // store-installed app in the catalog? (app-update.js — one small
@@ -16410,7 +16228,7 @@
       // A solo app that Invite turns into a room now speaks for the room.
       try { changed('paintHelpTip'); } catch (e) {}
       return ensureName().then(() => {
-        meTile = (0, /*()*/__V.makeTile)('me', myName() + ' ' + __G.pure.uiText('whoYou', '(you)'), true);
+        meTile = tileBorn('me', myName() + ' ' + __G.pure.uiText('whoYou', '(you)'), true);
         changed('tileNote', meTile, 'This is an app room — no camera, and no video. Talk, if the host turns it on, is voice only.');
         updateTile('me');
         const j = ROOM.join;
@@ -16489,7 +16307,7 @@
         }).catch(() => true).then((ok) => { try { changed('paintInviteSlot'); } catch (e) {} return ok; });
       });
     }
-    yield 1777;
+    yield 1780;
     // STREAM IT: the third Invite choice from a solo app. Not an app room: a HOSTED meeting with this
     // app (#app=<fileId>&room=&v=, the app surface), this device its host (the host key is kept here; the host password is
     // made here and never shown), and the room password the streamer chose, so a face on the Stage can be clear. Answers the
@@ -16587,7 +16405,7 @@
         });
       }).catch((e) => setStatus('Could not share the app: ' + (e && e.message || e)));
     }
-    yield 1784;
+    yield 1787;
     function applyPageHeader() {
       if (window.__gifosHeaderApp) { changed('applyHeaderChoice', window.__gifosHeaderApp); return; }
       if (BC_SEAT) { changed('applyHeaderChoice', ''); return; }   // a broadcast, or an embed (a player: no header)
@@ -16624,7 +16442,7 @@
       for (const pid of roomConsentIds()) { const st = statusOf.get(pid); if (st && held(pid) && (!st.camOff || !st.muted)) live++; }
       changed('paintCallBanner', !callOn && live > 0 ? live : 0);
     };
-    yield 1794;
+    yield 1797;
 
     // ---- ONE RUNTIME entry dispatch (docs/one-runtime.md) -------------------
     // An app entry never runs the meeting boot: no lobby, no camera consent
@@ -16642,7 +16460,7 @@
     else if (ROOM.solo) bootSoloApp();
     else if (ROOM.kind === 'app') preflighted(bootAppRoom);
     else if (EMBED && EMBED.bad) { /* an embed that names no hosted broadcast joins nothing; its view says why */ }
-    else if (!LINK.room && !params.get('app')) changed('showLobby');
+    else if (!LINK.room && !params.get('app')) { if (changed('showLobby')) lobbyUp = true; }
     else preflighted(bootIntoRoom);
 
     // ---- chat + pinned files: pure P2P over DataChannels ----------------------
@@ -16676,7 +16494,7 @@
     const CHAT_SLOW_MS = __G.timings.CHAT_SLOW_MS, CHAT_SLOW_LAG_MS = __G.timings.CHAT_SLOW_LAG_MS;
     let chatSlowLast = 0;
     const chatSlowSeen = new Map();
-    yield 1806;
+    yield 1809;
     let chatOptOverride = null; // chatOptForTest
     function modStarOn(field, ifAdminUnset) {
       if (chatOptOverride && Object.prototype.hasOwnProperty.call(chatOptOverride, field))
@@ -16800,7 +16618,7 @@
     const MAX_FILE = 25 * 1024 * 1024;
     const FILE_PART = 32768;
     let unread = 0;
-    yield 1831;
+    yield 1842;
     // Someone reacted to your line while chat was closed: the call says so.
     // It is not a new message, so the count stays as it was.
     // chatUnseen: a chat line landed. A newer line replaces the reaction alert; it is counted while the panel is shut.
@@ -16808,11 +16626,8 @@
     // Reactions: one emoji from a short list, per person, per line.
     // A frame counts only from the person it names (like taking back a line).
     const REACTS = ['👍', '❤️', '😂', '🙏', '👏'];
-    const chatReacts = new Map(); // line id -> Map(emoji -> Set(byId))
-    let reactOpen = null; // the line whose picker is open
-    // A line's Reply/React/Delete show only once you tap that line, so a
-    // phone shows the conversation instead of a row of buttons per line.
-    let lineOpen = null;
+    const chatReacts = new Map();
+    yield 1836;
     // Who reacted, by name: a phone has no hover, so the open line says it.
     // Someone who left is still named by the name they had when they
     // reacted, or by a line they wrote.
@@ -16877,7 +16692,7 @@
       }
       return o;
     }
-    yield 1851;
+    yield 1854;
     const b64ofPart = (part) => { let s = ''; for (let i = 0; i < part.length; i += 8192) s += String.fromCharCode.apply(null, part.subarray(i, i + 8192)); return btoa(s); };
     const partOfB64 = (b) => { const s = atob(b); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
     // A chunk is addressed by the FILE's size, never by the peer's seq or
@@ -17778,7 +17593,7 @@
           if (wasBlocked) {
             await rk;
             pwBlocked = false;
-            changed('hideJoinPwModal');
+            pwAsking = false; changed('hideJoinPwModal');
             if (restart) startMesh(); // same re-entry as typing it — state intact
             else if (meshNode && meshNode.setKey) meshNode.setKey(roomE2E); // the proof is ready now: a socket the door refused re-arms with it
           }
@@ -18264,20 +18079,7 @@
       };
       pump();
     }
-
-    function logNearBottom(log) {
-      if (!log) return true;
-      return log.scrollHeight - log.clientHeight - log.scrollTop <= 40;
-    }
-    function paintLog(log, html) {
-      if (!log) return;
-      const stick = logNearBottom(log);
-      const prev = log.scrollTop;
-      log.innerHTML = html;
-      log.scrollTop = stick ? log.scrollHeight : prev;
-      if (log.id === 'chatlog') changed('paintChatNew', stick);
-    }
-    yield 1892;
+    yield 1895;
     function chatWhen(at) {
       const n = Number(at);
       if (!n) return '';
@@ -18300,37 +18102,7 @@
       names.sort((a, b) => a.localeCompare(b));
       return names;
     }
-    function linkifyEscaped(escaped, allowLinks) {
-      if (!allowLinks) return String(escaped || '');
-      return String(escaped || '').replace(/https?:\/\/[^\s<"]+/gi, (raw) => {
-        let url = raw;
-        let trail = '';
-        const end = url.match(/[),.;!?]+$/);
-        if (end) { trail = end[0]; url = url.slice(0, -trail.length); }
-        if (!/^https?:\/\//i.test(url) || url.length < 8) return raw;
-        return '<a class="clink" href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>' + trail;
-      });
-    }
-    function withMentions(text, allowLinks) {
-      let html = linkifyEscaped(__G.pure.esc(text), allowLinks);
-      const names = chatPeople().slice().sort((a, b) => b.length - a.length);
-      for (const name of names) {
-        const token = __G.pure.esc('@' + name);
-        if (html.indexOf(token) < 0) continue;
-        html = html.split(/(<[^>]+>)/).map((part) => {
-          if (part.charAt(0) === '<') return part;
-          return part.split(token).join('<b class="cmention">' + token + '</b>');
-        }).join('');
-      }
-      return html;
-    }
-    yield 1901;
-    function toggleLine(id) {
-      lineOpen = lineOpen === id ? null : id;
-      if (reactOpen && reactOpen !== lineOpen) reactOpen = null;
-      changed('renderChat');
-    }
-    yield 1928;
+    yield 1931;
     // MY LINE GOES OUT ONE WAY: postChat. Slow mode paces the sender, and it
     // never throws a line away. A line said inside the wait is held, in order,
     // and goes out the moment its slot comes; it joins my chat log as it goes,
@@ -18372,7 +18144,7 @@
       chatGo(m);
       return 'sent';
     }
-    yield 1952;
+    yield 1955;
     window.__gifosChat = {
       note: function (o) {
         const msg = {
@@ -18414,7 +18186,7 @@
         return f.id;
       },
     };
-    yield 1955;
+    yield 1958;
     const qaShowOk = new Map(); // line id -> { qid, ts } once its admin signature checked out
     function qaList() {
       const qs = new Map();
@@ -18447,9 +18219,9 @@
       }
     }
     function qaChanged() { qaCheckShows(); changed('renderQa'); changed('paintQaBand'); }
-    yield 1962;
-    window.addEventListener('resize', () => { try { changed('placeQaBand'); } catch (e) {} });
     yield 1965;
+    window.addEventListener('resize', () => { try { changed('placeQaBand'); } catch (e) {} });
+    yield 1968;
     function qaSend(m) {
       // the host's own Show line: its signature is the one just made here, so it counts as checked at once
       if (m.qs != null && m.w && amAdmin) qaShowOk.set(m.id, { qid: m.qs, ts: JSON.parse(m.w.sp).ts });
@@ -18457,7 +18229,7 @@
       sendAll({ k: 'chat', m });
       qaChanged();
     }
-    yield 1972;
+    yield 1975;
 
     // ---- peer relay: a mutual friend forwards media between blocked pairs ----
     // When B and C can't reach each other but both reach A, B asks A (the
@@ -18690,7 +18462,7 @@
         dcSend(viaP, { k: 'relay-stop', target });
       }
     }
-    yield 2016;
+    yield 2019;
     // OFFER TURNS. Both ends of a link may offer (a fold sender opens its own
     // m-lines), and two offers that cross are a glare: one side rolls its own
     // back. Chromium does not survive that rollback on a live link. At link
@@ -18929,7 +18701,7 @@
       endPcRelayRoles(pid, 'gone');
       if (relayVia.has(pid)) stopRelayFor(pid, true);
     }
-    yield 2033;
+    yield 2036;
     // Do I hold sender m-lines that never made it into a negotiation? (Rolled
     // back in a glare, or added while an offer was in flight.)
     const hasPendingTx = (p) => {
@@ -18938,7 +18710,7 @@
           && (!t.mid || !t.currentDirection || t.currentDirection.indexOf('send') < 0));
       } catch (e) { return false; }
     };
-    yield 2038;
+    yield 2041;
     // from + '|' + key -> { streamId, meta, at } (announced inbound)
     const mosAnn = new Map();
     const mosIn = new Map();    // resolvedKey -> { via, streamId, stream, el, meta } (claimed PRIMARY — rendered + re-shipped)
@@ -18957,10 +18729,10 @@
     const mosStandby = new Map(); // resolvedKey -> { via, streamId, stream, el, meta } (parked 2nd claim)
     const subWant = new Map();    // from + '|' + key + '|' + sid -> 'w'|'i' (last demand sent — debounce)
     const mosJobs = new Map();
-    yield 2049;
+    yield 2052;
     // last time beyondRow was RAW-true (teardown hysteresis)
     let mosBeyondAt = 0;
-    yield 2077; // head -> packer: the down ingredient of a cut-off branch I serve (L14)
+    yield 2080; // head -> packer: the down ingredient of a cut-off branch I serve (L14)
     // The cut-off branches this seat packs an 'sdn' for: the heads its seat serves an uplink to, minus its own
     // down-child. That child rides the sdx -> sdn relay (the head's mix-minus for my column), and one down pipe
     // has one source.
@@ -18968,7 +18740,7 @@
       if (!sv || !beyondRow || typeof sv.l14Served !== 'function') return [];
       return sv.l14Served().filter((h) => h !== ownChild);
     }
-    yield 2093;
+    yield 2096;
     const occPid = (c) => { const s = meshSeat(); return s ? s.occGet(net.topo.ckey(c)) : null; },
     // ONE WAY UP. A branch's product goes up, and the room comes down to it, by one seat: its uplink while it is cut and
     // that link stands, else the seat above its head cell. Only the seat that receives a branch's product leaves that branch
@@ -18992,7 +18764,7 @@
       if (typeof rk === 'string' && (rk.indexOf('x2:') === 0 || rk.indexOf('sdxc:') === 0 || rk.indexOf('ra:') === 0 || rk.indexOf('rap:') === 0)) return false;
       return true;
     }
-    yield 2106;
+    yield 2109;
     // ---- ENCODED PASSTHROUGH (roadmap §9a, mesh-pipe.js) --------------------
     // A forwarded feed's video used to be re-encoded at every hop — the browser
     // gives ontrack only raw frames, so addAux(remoteTrack) silently runs a
@@ -19014,10 +18786,10 @@
     // it down the old transcode path. Old clients need nothing: a piped hop's
     // output is ordinary RTP, and unknown DC verbs are ignored.
     const MPipe = __G.meshPipe;
-    yield 2116;
+    yield 2119;
     // END-STAGE-PIPE-DENY
     const pipeEnabled = () => !!(MPipe && MPipe.supported());
-    yield 2118;
+    yield 2121;
     // KEYFRAME NEED, RELAYED TO THE PRODUCER (mx-kf). A deep consumer's PLI
     // only reaches the nearest hop's template mint — it can never reach the
     // content's origin, and transformer.generateKeyFrame does not exist on
@@ -19030,7 +18802,7 @@
     // ordinary PLI is the lever there, so the walk simply ends.
     const kfLast = new Map(); // key -> last relay ms (loop + storm guard)
     let kfAsker = null;
-    yield 2132;
+    yield 2135;
     function kfNeed(key) {
       const now = Date.now();
       const fromPid = kfAsker;
@@ -19070,7 +18842,7 @@
       // before any mx-kf walk reaches a producer (mesh-pipe.js header).
       (0, /*()*/__M.producerKey)(key, fromPid);
     }
-    yield 2177;
+    yield 2180;
     // STAGE-ANN-DUE
     // A repeat announce is a refresh. Send on a new container, a new meta,
     // or when the last send is 5s old. Claim age stays 12s.
@@ -19100,7 +18872,7 @@
       }
       return out;
     }
-    yield 2188;
+    yield 2191;
     function shipJob(key, to, stream, meta, upKey) {
       if (!to || !stream) return null;
       const p = peers.get(to);
@@ -19390,12 +19162,12 @@
       const up = mosIn.get(job.upKey);
       if (up) demand(up.via, uk, up.streamId, want);
     }
-    yield 2198;
+    yield 2201;
     function dutyJob(jk) { const k = String(jk).slice(0, String(jk).indexOf('>')); return k === 'sdm' || k === 'sub' || k === 'sgs'; }
     // A seat that leased its own cell has lost every channel and is on its way out of that cell: it carries no media, in or
     // onward, until a channel proves back (the sim's mCarry). What it was shipping goes back on when the lease ends.
     const seatSelfLeased = () => !!(meshNode && meshNode.raw && meshNode.raw.selfLeaseAt >= 0);
-    yield 2204;
+    yield 2207;
     function setJobActive(jk, on) {
       const job = mosJobs.get(jk); if (!job) return;
       if (on && typeof outgoingHeld !== 'undefined' && outgoingHeld) return;
@@ -19420,7 +19192,7 @@
       }
       (0, /*()*/__M.kickJob)(job.to);
     }
-    yield 2207;
+    yield 2210;
     function parkJobVideo(jk) {
       const job = mosJobs.get(jk); if (!job || !job.active || job.vParked) return;
       job.vParked = true;
@@ -19437,7 +19209,7 @@
         (0, /*()*/__M.kickJob)(job.to);
       }
     }
-    yield 2226;
+    yield 2229;
     // END-STAGE-FACES
     function dropMosIn(rk) {
       const c = mosIn.get(rk); if (!c) return;
@@ -19450,13 +19222,13 @@
       mosStandby.delete(rk);
       (0, /*()*/__M.unbindClaim)(rk, c);
     }
-    yield 2230;
+    yield 2233;
     // L49's verdict (actingHead reads it): the head whose row mix this seat holds deaf, or nobody.
     function setRowDeaf(pid) { rowDeaf = pid == null ? null : { pid }; }
-    yield 2234;
+    yield 2237;
     // L49: the mix's sound is not arriving. A live head still sends picture bytes, so heard:feed must not clear this out.
     var rowMixDeaf = false;
-    yield 2236;
+    yield 2239;
     // A carrier whose target just moved up to its row's head cell keeps handing it the row's product (L28 at both ends), so the
     // new head's view does not go dark between the carried copy and the direct one.
     function x2Target(cell) {
@@ -19558,7 +19330,7 @@
         return { deaf: rowDeaf ? String(rowDeaf.pid) : null, ship: via ? String(via) : null, hold: hold.sort((a, b) => a - b) };
       } catch (e) { return { deaf: null, ship: null, hold: [] }; }   // a plan made before the seat's helpers exist: at rest
     }
-    yield 2250;
+    yield 2253;
     function rowMixFresh(row, pc) {
       const now = Date.now();
       for (const v of vtalkSeen.values()) { if (v.row === row && v.pc === pc && now - v.at <= ROW_MIX_TTL) return true; }
@@ -19573,7 +19345,7 @@
       const dest = (c.i === c.r) ? 0 : c.i;
       return x2Target({ pc: 0, r: dest, i: c.i });
     }
-    yield 2254;
+    yield 2257;
     function rowMixOnVtalk(p, m) {
       // Every seat takes part in the row's frames, whatever its plane measures (a host with no level meter, or none at all):
       // it forwards flags, pulls and elects, and as the heir it stands in when a listener asks (the verdict is the listener's).
@@ -19624,7 +19396,7 @@
       const msg = { k: 'vtalk', on: 1, src, hop: 1, row, pc };
       for (const [id, q] of peers) { if (id === head || id === src || id === p.id) continue; dcSend(q, msg); }
     }
-    yield 2257;
+    yield 2260;
     function rowMixStep(m) {
       const now = Date.now(), rows = new Map((m && m.rows) || []);
       // The talkers a pull asks for now: at most 2 with a fresh flag in that row.
@@ -19752,7 +19524,7 @@
       }
       rowMixLast = rowMixVia();   // the carrier stamp, once a tick (x2Target: the kept target, the seat's keepAdd)
     }
-    yield 2262;
+    yield 2265;
     function mosResolve(key, meta, from) {
       const c = meshCoord();
       // L53: with no cell I claim what a door ships me, the stagers' feeds and the strip, and nothing else.
@@ -19945,12 +19717,12 @@
       if (want) (0, /*()*/__M.stgFoNote)(key, 'want', from);
       dcSend(p, want ? (prim ? { k: 'mx-want', key, streamId: sid, pr: 1 } : { k: 'mx-want', key, streamId: sid }) : (vOnly ? { k: 'mx-idle', key, streamId: sid, v: 1 } : rest ? { k: 'mx-idle', key, streamId: sid, r: 1 } : { k: 'mx-idle', key, streamId: sid }));
     }
-    yield 2285;
+    yield 2288;
     // Swap picture forensics (debugDump swapPic, DEBUG only, bounded, no behaviour): on every stage primary/standby decision, the pic state of
     // the stage <video> of each copy (did it draw?), the track states and the byte/frame counters, so a black stager tile after a swap names itself.
     // A swap also records its own follow-ups 1.5 s and 3 s later. Reads only; never touches a stream or the claim.
     const swapPicRing = [], swapPicLast = new Map(), swapPicHoldAt = new Map();
-    yield 2294;
+    yield 2297;
     // ONE-PIPE multi-subscribe for one redundant slot (docs/media-plane.md):
     // one pipe moves bits (the PRIMARY); ONE alternate announcer is kept
     // SELECTED as a parked STANDBY (claimed + negotiated + <video> ready, but
@@ -20039,7 +19811,7 @@
       const best = others.filter(fresh).reduce((b, x) => (!b || deep(x) < deep(b) ? x : b), null);
       return (ownStd && fresh(ownStd) ? ownStd : null) || best || ownStd || others[0];
     }
-    yield 2306; // rk -> { wakeAt, f0, prefSince, lastSwitch, dark, lastBytes, lastAdvanceAt, q, fp, fpDecayAt, flowSince, b0, d0, stdFdec, claimAt } (wake/failback/watchdog state)
+    yield 2309; // rk -> { wakeAt, f0, prefSince, lastSwitch, dark, lastBytes, lastAdvanceAt, q, fp, fpDecayAt, flowSince, b0, d0, stdFdec, claimAt } (wake/failback/watchdog state)
     const mkFb = () => ({ wakeAt: 0, f0: 0, prefSince: 0, lastSwitch: 0, dark: false, lastBytes: -1, lastAdvanceAt: 0, q: 0, fp: 0, fpDecayAt: 0, flowSince: 0, b0: -1, d0: -1, stdFdec: -1, stdB: -1, stdAdvAt: 0, claimAt: 0, hadPref: false, left: null, pvB: -1, pvAt: 0 });
     // The PREFERRED announcer of a redundant slot: the tree-direct path the
     // media plane names as the producer's own leg. Failback aims here; any
@@ -20094,13 +19866,13 @@
       return sv.some((s) => pv.indexOf(s) >= 0) ? null : sb;
     }
     function stgRootKey(key) { return typeof key === 'string' && key.indexOf('stg:') === 0 && key.slice(-STG_ROOT2.length) === STG_ROOT2; }
-    yield 2314;
+    yield 2317;
     // END-STG-SECOND-ROOT
     function stgFedBy(job, ent) {
       const trs = ent.stream ? ent.stream.getTracks() : [];
       return !!job.srcTracks && job.srcTracks.some((t) => trs.indexOf(t) >= 0);
     }
-    yield 2317;
+    yield 2320;
     // THE STAGER'S BEAT. Only a live stager can make a new beat, so it says what no announce can:
     // the source is there. Announces and hop counts cannot: with the stager dead, seats fed by each
     // other swap to longer and longer paths (hop counts only rise), and every copy still looks
@@ -20119,7 +19891,7 @@
     // The beat's rule (new or not, whom it goes on to, stale or not) is the mesh's law STG.1, run alike by every seat, page
     // or Node: the table lives in the Mesh contract (meshNode.stageBeat*), on this page's clock. Here: its form, its signature.
     const STG_BEAT_MS = __G.timings.STG_BEAT_MS, STG_BEAT_STALE_MS = __G.timings.STG_BEAT_STALE_MS;
-    yield 2319;
+    yield 2322;
     // THE PICTURE KEEPALIVE'S COUNT: the frames each stager's beats say it encoded, per stager ('stg:' + id). A media plane
     // that decodes pictures judges its copy against it (the browser plane's stgPicCheck).
     const stgPicTab = new Map();
@@ -20131,7 +19903,7 @@
       e.pfN = e.pfN === undefined ? 0 : e.pfN + ((n - e.pf + STG_PIC_WORD) % STG_PIC_WORD);
       e.pf = n; e.pfT = t; e.pfAt = Date.now();
     }
-    yield 2324;
+    yield 2327;
     // The beat's own cost, read by the room tests (DEBUG): frames in and out, and the time spent on them.
     const stgBeatCost = DEBUG_ON ? { in: 0, out: 0, ms: 0 } : null;
     // A stager that never beat (an older page) is judged as before.
@@ -20214,7 +19986,7 @@
       const base = rk.split('^')[0];
       return base === 'stg:' + myId ? !stageIds().includes(myId) : (stgStale(base) || stgOffStage(base));
     }
-    yield 2339;
+    yield 2342;
     function prefCand(rk, cand) {
       const c = meshCoord(); if (!c) return null;
       // IDENTITY, NOT JUST KEY (2026-08-01). These two used to match on the
@@ -21538,7 +21310,7 @@
       dropMosIn(rk); dropStandby(rk); __M.mosFb.delete(rk);
       if (had) (0, /*()*/__M.repaintRedun)(rk, null);
     }
-    yield 2373;
+    yield 2376;
     function reapJobs(wanted) {
       const nowU = Date.now();
       const c = meshCoord();
@@ -21555,9 +21327,9 @@
         else if (nowU - job.unwantedAt > __M.MOS_GRACE) unshipJob(jk, true);
       }
     }
-    yield 2380;
+    yield 2383;
     function rowMixOpen() { return rowMixShipUntil > Date.now(); }
-    yield 2382;
+    yield 2385;
     // The same answer as rowMixVia, without writing rowX2To and without keepAdd.
     function rowMixViaPeek() {
       const c = meshCoord(); if (!c || c.pc !== 0) return null;
@@ -21565,7 +21337,7 @@
       const pid = occPid(cell); if (pid) return pid;
       return x2Kept(net.topo.ckey(cell), Date.now());
     }
-    yield 2388;
+    yield 2391;
 
     // ============ THE STAGE DATA LANE (§11 — docs/media-plane.md, Channel St):
     // "An APP on Stage carries a DATA stream, not A/V." Small app-state frames
@@ -21857,7 +21629,7 @@
       if (sgaAppInFlight.has(fk)) return;
       sgaAppInFlight.add(fk);
       const pk = sgaAdPk(m.sid);
-      (0, /*()*/__V.sgaAppOwner)().then((AO) => {
+      sgaAppOwner().then((AO) => {
         let v = sgaAppVer.get(m.sid);
         if (!v || v.pk !== pk) { v = { pk, ver: AO.makeVerifier(m.sid, pk) }; sgaAppVer.set(m.sid, v); }
         return v.ver.verify(m.d);
@@ -23985,6 +23757,9 @@
     function heldNoteSeen() {
       try { return sessionStorage.getItem(heldNoteKey()) === '1'; } catch (e) { return false; }
     }
+    // The No blur explainer opens for a room's reason, once per room in this tab, never over the lobby (its preview
+    // carries its own line) or over a meeting that closed its capture (left, or turned away: its end card stays).
+    function blurWhyAskable(why) { return !!BLUR_WHY_ASK[why] && !lobbyUp && !capClosed && !heldNoteSeen(); }
     function markHeldNote(off) {   // off: forget the mark (a dialog taken down unread)
       try { if (off) sessionStorage.removeItem(heldNoteKey()); else sessionStorage.setItem(heldNoteKey(), '1'); } catch (e) {}
     }
@@ -24004,7 +23779,7 @@
       // said at once, since turning the camera on does not lift it.
       const hold = blurHold('me', undefined, undefined, false, true);
       const why = noBlurWhy();
-      if (asked && (0, /*()*/__V.openBlurWhy)(hold)) { if (why) setStatus(why); return; }
+      if (asked && blurWhyAskable(hold) && changed('openBlurWhy', hold)) { if (why) setStatus(why); return; }
       if (myStatus.camOff && !(rbNow && rbNow.v) && hold !== 'nopw' && hold !== 'guests' && hold !== 'forall') {   // a rebroadcast is the picture: no camera step
         setStatus(__G.pure.uiText('stNoBlurPickedTurnYour', 'No blur picked — turn your camera on to be ready for clear video.'));
       } else if (why) {
@@ -24888,11 +24663,11 @@
       afterFarewell(() => { for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} } if (typeof clearRosterTiles === 'function') clearRosterTiles(); });
       try { releaseAudioContext(); } catch (e) {}
       try { changed('paintBroadcastChrome'); } catch (e) {}   // the plain leave words, before the dialog shows (a door's refusal writes its own after)
-      leftScreenUp = true; changed('showLeftDialog');
+      leftScreenUp = true; pwAsking = false; changed('showLeftDialog');
       try { updateStatus(); } catch (e) {}
       return flushing;
     }
-    yield 3220;
+    yield 3230;
     // Keyboard: Alt+A mic, Alt+V camera, Alt+S share, Alt+C chat, Alt+K captions,
     // Alt+H hand, Alt+F view, Alt+Q leave confirm, and the rest of More
     // (Who, Invite, Run app, Vote, Password, Stage, Record, Settings, Transcript, Help).
@@ -24904,7 +24679,6 @@
       const t = e.target;
       return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
     }
-    yield 3231;
     // Snapshot and silence every outgoing sender while the confirm is up.
     // Cancel puts back exactly that snapshot. Confirm keeps the hold and
     // leaves through leaveMeeting(). Defined after the buttons so a lifted
@@ -24969,7 +24743,7 @@
       try { broadcastStatus(); } catch (e) {}
       try { (0, /*()*/__M.refreshOutbound)(); } catch (e) {}
     }
-    yield 3245;
+    yield 3244;
     let appMode = null;      // 'host' | 'client' | null
     let appKey = null;       // sid of the app session currently mounted here
 
@@ -25021,7 +24795,7 @@
       }
       return big ? { fid: bigFid, got: big.got, n: big.n } : null;
     }
-    yield 3252;
+    yield 3251;
     let appHiddenSid = null; // personal opt-out: this sid stays off MY stage only
     let appLeadSet = null, appLeadOn = false, appLeadable = false; // sharer's led-records switch
     myStatus.app = null;     // { s, k, relay, name, ts, byName } while THIS phone shares
@@ -25041,7 +24815,7 @@
       return !!(g && g.on);
     }
     const canIRunApp = () => !!myId && appAllowed(myId);
-    yield 3268;
+    yield 3267;
     function currentAppHelpMd() {
       try {
         const ctl = soloCtl || appHostCtl || appClientCtl;
@@ -25061,7 +24835,7 @@
       if (!c) return null;
       return Object.assign({}, c, appInstall || {});
     }
-    yield 3278;
+    yield 3277;
     let appClientStop = null; // live client mount's teardown (unsubscribes its sga lane)
     let appClientCtl = null;  // the client mount's control: snapshot() + setFrozen() (one-runtime freeze/succession)
     let appHostCtl = null;    // the host boot's control: save/steal (one-runtime chrome)
@@ -25111,7 +24885,7 @@
         changed('showAppPane', name, ROOM.appPinned ? __G.pure.uiText('appWhoPinned', 'you host it') : __G.pure.uiText('appWhoHost', '· you are hosting it for the meeting'));
         changed('foldBarForApp');
         if (rec && rec.bytes) changed('setAppGif', rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes), name);
-        const ctl = await (0, /*()*/__V.appRuntimeBoot)(fileId, false);
+        const ctl = await appRuntimeBoot(fileId, false);
         appHostCtl = ctl; // Save/snapshot chrome (one-runtime)
         // Admin rooms: the sharer LEADS by default (their runtime fences the
         // app's led records). Open rooms: communal by default — today's warmth.
@@ -25187,7 +24961,7 @@
         // relay session below is the transport until the runtime adapter lands.
         if (app.mesh && __G.runtime.bootClientBus) {
           const sidNow = app.s;
-          (0, /*()*/__V.appRuntimeClient)({
+          appRuntimeClient({
             s: app.s,
             pk: app.pk || null, // owner pk from the ad — pre-pins the verifier
             self: myId,         // pool claim ordering (see attachStageBus above)
@@ -25319,7 +25093,7 @@
       if (best) { appOwnerPid = bestPid; appOwnerSeenAt = Date.now(); }
       return best;
     }
-    yield 3291;
+    yield 3290;
     function reconcileApp() {
       sgaPromoteSnaps(); // a snap that raced the successor's ad
       sgaEdgeSync();     // a neighbour I did not have: the frames I may have missed while my edges moved
@@ -25468,7 +25242,7 @@
         }).catch(() => {}).then(() => { succBusy = false; });
       }, 6000); // grace: a blip must not trigger a takeover
     }
-    yield 3308;
+    yield 3307;
     let appStageWant = [], appStageAt = 0, appStaged = false, appStageGranted = [], appStageTimer = 0;
     let appStageDeclined = 0, appStageAsked = 0, appStageLast = null, appStageRenewAt = 0;
     // Consent: the person who STARTS the app saw the Abilities sheet; everyone
@@ -25512,7 +25286,7 @@
         if (appClientStop) { try { appClientStop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
       };
-    yield 3313;
+    yield 3312;
     const appStageOn = () => !!appKey && !!myId && !BROADCAST && !appRoomOn;
     function appStageState() {
       const p = appStageLast;
@@ -25585,7 +25359,7 @@
       // the runtime ties an app session's seats to it (js/app-room.js), so another meeting starts with open seats.
       return { on: true, kind: hasAdminRoom() ? 'admin' : 'open', admin: !!amAdmin, me: myId, meeting: (carryBoot && carryBoot.mk) || '', people: people.filter((x) => x.k) };
     };
-    yield 3319;
+    yield 3318;
     // Put a GIF app on this device: { fileId, name } or { error }.
     async function importGif(bytes, rawName) {
       const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -25603,7 +25377,7 @@
       } catch (e) { return { error: 'Could not save that app on this device.' }; }
       return { fileId, name };
     }
-    yield 3321;
+    yield 3320;
     // S16 (Nathan 2026-11-17): an official run link (https://gifos.app/?run=connect-four, or this site's own /?run= or
     // #run=) names an app, not a GIF file. It is read the way GifOS Home reads it (desktop.js resolveRunTarget): a slug
     // is that app in this site's /apps/, a GitHub page link is its raw file. null: not a run link.
@@ -25625,13 +25399,34 @@
     // Picking one that is not on the device puts it here, then runs it. Take Turns is built from this site's starter
     // code (sample-apps.js, loaded only then). Survey and Whiteboard are App Store GIFs on this site.
     const RUN_DEFAULTS = [{ appId: 'taketurns', name: 'Take Turns', from: 'sample' }, { appId: 'survey', name: 'Survey', from: 'store' }, { appId: 'whiteboard', name: 'Whiteboard', from: 'store' }];
-    yield 3325;
+    yield 3324;
     const scriptOnce = {};
     function loadScriptOnce(src) {
       // a script file the meeting needs late (icons, the sample apps), once per address, through the host's own loader
       // (a page adds a script tag; a host with no page answers false): a failure is forgotten, so the next ask tries again
       if (!scriptOnce[src]) scriptOnce[src] = Promise.resolve(__G.host.loadScript(src)).then((ok) => { if (!ok) { delete scriptOnce[src]; throw new Error('load ' + src); } });
       return scriptOnce[src];
+    }
+    // The app-owner library (js/app-owner.js) a shared app's lane verifies with: a host that carries it (Node) has it
+    // already; a page has the app runtime load it once, from runtime.js's own folder (runtime.js appOwnerLib: by now the
+    // address may have moved to /meet/<room>, and a bare 'js/app-owner.js' would resolve under it and 404).
+    // THE APP PANE: the element the screen declared for an app (act.sink(el, { role: 'app', id: 'mount', status })), where
+    // the app runtime mounts the app, and the status line it may take. A host with no screen has none (null): an app's
+    // client then takes part through the app's data and gifos.room, with no frame.
+    function appMount() { const s = sinks.get('app:mount'); return { el: s ? s.el : null, status: (s && s.facts.status) || null }; }
+    // An app needs the page's last scripts (the installer, assets, payments, the camera studio): while they are still on
+    // their way (GifOS.after) it opens when they have run. Both answer the runtime's controller.
+    function afterApp(go) { const w = __G.after && __G.after(null, 'app'); return w ? w.then(go) : new Promise((res) => res(go())); }   // a refusal is a rejection, never a throw
+    // Host an app in the pane (withStatus: the status line takes the runtime's words). Hosting needs a pane to mount in.
+    function appRuntimeBoot(fileId, withStatus, launch) {
+      return afterApp(() => { const m = appMount(); if (!m.el) throw new Error('no app pane on this host'); return __G.runtime.boot(m.el, fileId, withStatus ? m.status : null, launch); });
+    }
+    // Join a shared app as a client of the host's Stage data lane (in the pane, or with no frame).
+    function appRuntimeClient(params) { return afterApp(() => __G.runtime.bootClientBus(appMount().el, params, null, {})); }
+    function sgaAppOwner() {
+      if (__G.appOwner) return Promise.resolve(__G.appOwner);
+      const rt = __G.runtime;
+      return rt && typeof rt.appOwnerLib === 'function' ? rt.appOwnerLib() : Promise.reject(new Error('no app-owner library'));
     }
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.
@@ -25705,7 +25500,7 @@
       name = (name || 'app').replace(/[^\w.\-]+/g, '_'); if (!/\.gif$/i.test(name)) name += '.gif';
       return { bytes: buf, name };
     }
-    yield 3337;
+    yield 3341;
     // Second entry point: an app tab's "Meeting" toggle opens meet.html#app=<fileId>.
     // Auto-host that app once we're set up (its state lives in this same browser).
     // canIRunApp() needs myId, which S4 mints ASYNCHRONOUSLY — a fixed 900ms
@@ -26226,7 +26021,7 @@
       const v = m && m.on;
       return v === 'off' || v === 'ask' ? v : 'allowed';
     }
-    yield 3349;
+    yield 3353;
     function agentPeople() {
       const out = [];
       const stg = stageIds();
@@ -26301,7 +26096,7 @@
         // 'repick', 'checking', 'cantcheck', 'nopw', ...), 'own' for my own pick, '' when clear. Camera off: null.
         me: Object.assign({}, mine, { hand: !!myStatus.hand, camera: !myStatus.camOff, muted: !!myStatus.muted, blur: blurNow }),
         room: { id: room ? String(room) : '', kind: hasAdminRoom() ? 'admin' : 'open', locked: !!roomPw, aiNotes: aiNotesSetting() },
-        joined: !!mediaJoined && !left, progress: last ? { step: last.x, of: last.y, text: last.text } : null, full: full, password: !!pwBlocked || !!(0, /*()*/__V.atPwPrompt)(),   // the door asks for a password: the core's own state (a host with no screen has no prompt)
+        joined: !!mediaJoined && !left, progress: last ? { step: last.x, of: last.y, text: last.text } : null, full: full, password: !!pwBlocked || !!atPwPrompt(),   // the door asks for a password: the core's own state (a host with no screen has no prompt)
         people: people, stage: { ids: stageIds(), mode: hasAdminRoom() ? 'host' : 'open' }, agenda: agenda, app: app, video: agentVideoList(),
         host: { muted: typeof amGloballyMuted === 'function' && amGloballyMuted(), camOff: !!forcedCamOff('me'), removed: !!bannedOut },
         left: left, botView: !!botViewOn, forced: AGENT_FORCED,
@@ -26518,7 +26313,7 @@
       try { refreshAllTiles(); broadcastStatus(); if (typeof pushLeaf === 'function') pushLeaf(); } catch (e) {}
       return agentOk(out);
     }
-    yield 3378;
+    yield 3381;
     function agentHost() {
       // ---- the agent's room action (gifosAgent 'room' {op, args}): the room features a guard bot uses, on the core ----
       // The same ops and answers as the browser Meeting Bot's own version (gifos-mcp-core src/room.js roomPageOp, which
@@ -26653,7 +26448,7 @@
                 subs_on: !!subsOn(),
                 // the room's clear right as this seat reads it, the same readout the browser page gives guard.noblur: mode '' (none),
                 // 'stage' or 'all'; level is what this seat sends (0 clear); order: a host's blur order is on this seat
-                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: blurLevel(myStatus.blur),
+                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
@@ -26697,7 +26492,7 @@
               // counts, 'repick'). There is no chooser here and no camera to cycle: the seat's own pick is the same call the agent
               // camera's pick makes, and it stands for the camera whenever it is on.
               setPersonalBlur(0, true);
-              return yes({ picked: blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
+              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
             }
             case 'guard.mute_guests': {
               if (!amAdmin) return no('Only a host can mute guests.');
@@ -26727,7 +26522,7 @@
         audioTracks: agentAudioTracks, videoSource: agentVideoSource,
         // A frame that leaves through video.in is blurred as the page blurs that picture, and at Max until this page's check has
         // looked at the very element it is drawn from (fail closed: a port can open before the loop has seen its picture).
-        blurFrac: (id, el) => (el && xvInReq() && (typeof __M.xvElHeld !== 'function' || (0, /*()*/__M.xvElHeld)(el) !== '')) ? 1 : (0, /*()*/__M.blurViewFrac)(blurLevelFor(id)), blurDraw: __M.blurDraw, pic: (el) => (0, /*()*/__M.picRead)(el), makeCanvas: () => (0, /*()*/__V.newCanvas)(),
+        blurFrac: (id, el) => (el && xvInReq() && (typeof __M.xvElHeld !== 'function' || (0, /*()*/__M.xvElHeld)(el) !== '')) ? 1 : (0, /*()*/__M.blurViewFrac)(blurLevelFor(id)), blurDraw: __M.blurDraw, pic: (el) => (0, /*()*/__M.picRead)(el), makeCanvas: () => (0, /*()*/__M.order)('canvas'),
         setCamera: agentCamera, chat: agentChat, hand: agentHand, mic: agentMic, stage: agentStage,
         appRun: agentAppRun,
         appStop: () => { if (!myStatus.app) return agentFail('You are not sharing an app.'); stopApp(); return agentOk(); },
@@ -26804,7 +26599,7 @@
       setInterval(() => { try { myRoomPart.tick(); } catch (e) {} }, __G.timings.MYROOM_TICK_MS);
       return myRoomPart;
     }
-    yield 3383;
+    yield 3386;
     if (AGENT_FORCED) agentStart();   // the API is there from the first moment; it says joined when the seat is
     if (botViewWant && room) changed('setBotView', true);
 
@@ -26851,14 +26646,14 @@
       for (let i = 0; i < n; i++) {
         const id = 'qa' + (i + 1);
         const name = (spec.names && spec.names[i]) || names[i % names.length];
-        const built = (0, /*()*/__V.makeTile)(id, name, false);
+        const built = tileBorn(id, name, false);
         let stream = null;
         // WebKit tears the tab down if a tile plays a canvas captureStream.
         // Initials still stand in for that face. Chromium and Firefox get video.
         const apple = /Apple/.test((navigator.vendor || ''));
         try {
           if (apple) throw new Error('no captureStream on this engine');
-          const c = (0, /*()*/__V.newCanvas)();
+          const c = (0, /*()*/__M.order)('canvas');
           c.width = 640; c.height = 360;
           const x = c.getContext('2d');
           const hue = (i * 47) % 360;
@@ -26916,12 +26711,12 @@
       let n = 0;
       for (const p of peers.values()) if (p && p.qa) n++;
       const id = 'qa' + (n + 1);
-      const built = (0, /*()*/__V.makeTile)(id, name, false);
+      const built = tileBorn(id, name, false);
       const apple = /Apple/.test((navigator.vendor || ''));
       let stream = null;
       try {
         if (apple) throw new Error('no captureStream on this engine');
-        const c = (0, /*()*/__V.newCanvas)();
+        const c = (0, /*()*/__M.order)('canvas');
         c.width = 320; c.height = 180;
         const x = c.getContext('2d');
         x.fillStyle = '#1d3a5f';
@@ -26967,7 +26762,7 @@
       try { refreshAllTiles(); updateTile('me'); broadcastStatus(); changed('paintControls'); reactRoomState(); changed('layout'); (0, /*()*/__M.applyBuses)(); } catch (e) {}
       return true;
     }
-    yield 3390;
+    yield 3393;
     // ---- DEBUG AUDIO METERS (js/meet-meters.js; debug mode only) -------------
     // Who this page hears, read where each voice PLAYS: a person's tile
     // (direct), a voice a friend carries (friend), a row tile (rowmix), the
@@ -26978,7 +26773,7 @@
     // ear is metered (what plays, after its gain). The context is the page's
     // own and is never made here: no meter before the page has sound.
     var dbgMeterKit = null;
-    yield 3393;
+    yield 3396;
     const dbgMeterAsked = (() => { try { return /(?:^|[#&?])meters=(?:on|1)/i.test(String(location.hash || '') + String(location.search || '')) || localStorage.getItem('gifos_meters') === 'on'; } catch (e) { return false; } })();
 
     // ---- THE CARRIED SEAT (docs/turn-carry.md, js/meet-carry.js) ---------------------------------------------------
@@ -27256,7 +27051,7 @@
       }
       return dbgMeterKit;
     }
-    yield 3425;
+    yield 3428;
     if (DEBUG_ON) setTimeout(function dbgMeterBoot() { if (!dbgMeters()) setTimeout(dbgMeterBoot, 2000); }, 1000);
     window.__gifosVideo = {
       carryForTest: () => carryForTest(),
@@ -28110,7 +27905,7 @@
       raiseHand: (on) => { myStatus.hand = on ? Date.now() : null; changed('paintHand'); broadcastStatus(); changed('layout'); changed('renderHandq'); },
       // exact raise stamp — lets tests force a same-millisecond tie and assert the id tie-break
       raiseHandAtForTest: (t) => { myStatus.hand = +t || Date.now(); changed('paintHand'); broadcastStatus(); changed('layout'); },
-      guestTileForTest: (name) => { const made = (0, /*()*/__V.makeTile)('qa-guest', name || 'Jordan Lee', false, false); return made.tile.dataset.peer; },
+      guestTileForTest: (name) => { const made = tileBorn('qa-guest', name || 'Jordan Lee', false, false); return made.tile.dataset.peer; },
       stageGuestForTest: (name) => {
         const id = 'qa-guest';
         const nm = name || 'Jordan Lee';
@@ -28779,7 +28574,7 @@
     // and the door's refusal brings the card back (onLocked).
     function joinWithPw(v) {
       storePw(v);
-      pwBlocked = false;
+      pwBlocked = false; pwAsking = false;
       pwHeldOnTyping();
       if (pwEpoch === 0) grantHoldUntil = Date.now() + __G.timings.PW_GRANT_HOLD_MS; // typed at the door: grants wait for the room's generation (heldGrant)
       // on the way in the progress line says what comes next (js/meet-progress.js); the note would cover it
@@ -28852,7 +28647,7 @@
         if (!st) return false;
         const o = modOf(id).blur; if (o && o.on) return false;
         if (stg && !(self ? meOnStage() : personOnStage(id, stg))) return false;
-        return (!st.camOff && blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
+        return (!st.camOff && __G.pure.blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
       };
       if (!others && asks('me', myStatus, true)) return true;
       return roomConsentIds().some((pid) => pid !== myId && held(pid) && asks(pid, statusOf.get(pid), false));
@@ -29211,7 +29006,7 @@
         return r.ok ? 'sent' : 'failed';
       } catch (e) { return 'failed'; }
     }
-    yield 3483;
+    yield 3486;
     // The document floating window this page opened is up (it plays the lens, so it follows the speaker live).
     function floatUp() { return floatOn; }
     // FOLLOW THE SPEAKER, the rule the floating window follows a voice by:
@@ -29307,8 +29102,23 @@
     // composites play in ('strip': the Stage strip, 'stadium': the Stadium; id 'area'), which it reads as model.media.sinks.
     // A sink that shows a face carries its subject (face: { id, where, pic }, kind as facePaint takes it): the media plane
     // paints it at the one face rule's level on each declaration, and the answer is that level (faceLevel; ONEFACE).
+    // A PERSON'S TILE: the core says one is born (makeTile: who, their name, me, headless) and the screen builds it and
+    // declares it inside that say (act.sink(tile, { role: 'tile', id, parts })); the core keeps its parts on the record it
+    // was made for. A host with no screen gets the link's stand-ins for the parts (nothing is drawn).
+    let tileMade = null;
+    const TILE_PARTS = ['video', 'label', 'avatar', 'chips', 'cap', 'modbar', 'voteBtn'];
+    function tileBorn(id, name, isMe, headless) {
+      tileMade = null;
+      changed('makeTile', id, name, isMe, headless);
+      const t = tileMade; tileMade = null;
+      if (t) return t;
+      const none = { tile: __G.core.placeholder('tile.tile') };
+      for (const k of TILE_PARTS) none[k] = __G.core.placeholder('tile.' + k);
+      return none;
+    }
     function sinkAdd(el, facts) {
       if (!el || !facts || !facts.role) return null;
+      if (facts.role === 'tile') { tileMade = { tile: el }; for (const k of TILE_PARTS) tileMade[k] = (facts.parts && facts.parts[k]) || null; return null; }   // a tile is kept on its person's record, not here
       for (const [k, s] of sinks) if (s.el === el && s.facts.role === facts.role) sinks.delete(k);
       const tile = (facts.role === 'stadium' && facts.id === 'sd') || (facts.role === 'strip' && facts.id === 'sgs');   // a composite tile: the Stadium's, the Stage strip's
       sinks.set(facts.role + ':' + facts.id, { el, facts: Object.assign({}, facts), plays: tile || facts.role === 'share' || facts.role === 'float' });   // plays: the plane binds or paints it
@@ -29338,15 +29148,12 @@
           case 'appPaneName': appPaneName = v; break;
           case 'callOn': callOn = v; break;
           case 'appRoomOn': appRoomOn = v; break;
-          case 'focusId': focusId = v; break;
-          case 'reactOpen': reactOpen = v; break;
-          case 'lineOpen': lineOpen = v; break;
-          case 'aloneCardShut': aloneCardShut = v; break;
           case 'hideBotsOn': hideBotsOn = v; refreshBuses(); break;   // a hidden bot's own voice stops at once
           case 'floatOn': floatOn = v; break;
           case 'phone': phone = !!v; break;
           case 'showsVideo': showsVideo = !!v; break;
           case 'pipAim': pipAim = v; break;
+          case 'pwAsking': pwAsking = !!v; break;   // the person opened the room password's own dialog over the door's prompt
           default: throw new Error('surface: not a screen fact: ' + k);
         }
       }
@@ -29604,7 +29411,7 @@
     })(),
       // the alarm the camera watch last asked about (model.care.alarm: the view shows it) and the person's answer (act.alarmAnswer)
       alarmAsk = null, alarmAnswer = (v) => (window.gifosWatch ? window.gifosWatch.answer(v) : null);
-    yield 3505;
+    yield 3511;
     // A QUIET SENDER, SEATED AGAIN: one path for every media plane (browser, Node), the recovery side of reconcileMain.
     // A glare rollback can leave a main sender negotiated sendrecv, its track still attached, and emitting nothing; a
     // viewer whose tile froze asks for it ({k:'vkick'}), and so does a rollback once the new answer lands
@@ -29743,9 +29550,41 @@
       const at = rowAtMs(r) || Date.now();
       return (relayHeardAt.get(pid) || 0) > at ? 0 : at;
     }
+    // THE VIEW SAYS A PICTURE IS OUT OF DATE (THINZERO A4): after something only the screen saw (a tap, a resize, a pane
+    // that opened), the view asks the core to work one of its pictures out again, by a word from this fixed list (the
+    // agent contract's routes.stale): the tiles, one tile (id), the status line, the broadcast air and on-air marks, the
+    // roster, the room's clear agreement, the page header, the OS media controls, the broadcast seat, the shared app, the Focus view. A word not on the list is refused: this
+    // is no door to call any core function.
+    function staleAct(what, id) {
+      switch (what) {
+        case 'tiles': refreshAllTiles(); break;
+        case 'tile': updateTile(id); break;
+        case 'status': updateStatus(); break;
+        case 'air': paintBroadcastAir(); break;
+        case 'onAir': paintOnAir(); break;
+        case 'roster': paintRosterSoon(); break;
+        case 'room': reactRoomState(); break;
+        case 'header': applyPageHeader(); break;
+        case 'mediaSession': updateMediaSession(); break;
+        case 'bcSeat': enforceBroadcastSeat(); break;
+        case 'app': reconcileApp(); break;
+        case 'focus': syncFocus(); break;
+        default: throw new Error('stale: not a picture: ' + what);
+      }
+    }
+    // THE VIEW'S DEBUG TRACE LINES (THINZERO A4): a line in one of the core's trace books (the content area's, the view's,
+    // the app runtime's), which the DEBUG dumps and the rooms read. A book not on the list is refused.
+    function traceAct(book, kind, facts) {
+      switch (book) {
+        case 'content': ctNote(kind, facts); break;
+        case 'view': viewNote(kind, facts); break;
+        case 'app': appEv(kind, facts); break;
+        default: throw new Error('trace: not a trace book: ' + book);
+      }
+    }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2037, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"CT":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"ROOM":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"VMODE":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admDeadline":0,"admSigned":1,"adminsNow":0,"agentChat":1,"aiNotesSetting":1,"aloneCardShut":0,"amAdmin":0,"amGloballyMuted":1,"appClientCtl":0,"appEv":0,"appHiddenSid":0,"appHostCtl":0,"appKey":0,"appLeadOn":0,"appLeadable":0,"appMode":0,"appStageConsent":0,"applyAvatarFile":1,"applyBcAct":1,"applyCdel":1,"applyOwnDelete":1,"applyPageHeader":1,"applyViewerCrop":1,"armAppRoomTick":0,"autoFsOff":0,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"avatarChip":1,"backToNormalView":1,"barKind":1,"bcActButtons":1,"bcEndedInRoom":1,"bcHostStored":0,"bcMayPublishAv":1,"bcPreInRoom":1,"bcRole":1,"bcSeeding":0,"bcStartAt":1,"bcWatchingViewer":1,"becomeAssistant":1,"blurAgain":1,"blurHold":1,"blurLevelFor":1,"blurOffer":1,"blurWhyWords":1,"bootGumPending":0,"botHidden":1,"botParks":1,"botViewOn":0,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canIRunApp":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capLangMine":1,"capLangName":1,"capLangTag":1,"capName":1,"capNowNote":1,"capOn":0,"capPick":1,"capPublish":1,"capRows":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"capTry":1,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLangLabel":0,"ccLocalBlocked":1,"ccLocalQ":0,"chatLinksOn":0,"claimMos":1,"clearNoPwMode":1,"clearNoPwState":1,"clog":0,"closeRoomNoHost":1,"compFps":1,"contentHas":1,"createAdminRoom":1,"ctAgCtx":1,"ctAgHidden":1,"ctAgendaClock":1,"ctAgendaHide":1,"ctAgendaOver":1,"ctAgendaPublish":1,"ctAgendaShortTime":1,"ctAgendaTickArm":1,"ctAgendaWhoText":1,"ctAspect":1,"ctBring":1,"ctCanEditAgenda":1,"ctFocusSources":1,"ctNote":1,"ctRefresh":1,"ctSelect":1,"currentAppCredits":1,"currentAppHelpMd":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"digestMode":0,"displayName":1,"dlogOut":0,"dlogRecStart":1,"dlogStoreGet":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fetchGifFromUrl":1,"findSharedApp":1,"fitFor":0,"focusId":0,"forcedCamOff":0,"fsFarCells":1,"fsFarTalkers":1,"fsInline":0,"fsOpen":0,"hasAdminRoom":0,"hasPendingTx":0,"heldNoteSeen":1,"holdDoor":0,"holdLeaveAsk":1,"hostBotStop":1,"hostRename":1,"hostSpot":1,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"importGif":1,"inMeetingNow":1,"inboundPlan":1,"installRunApp":1,"inviteFromSolo":1,"isCastEntry":1,"isHeld":1,"isRedun":0,"isRowMate":1,"isStageJob":0,"islandApart":1,"joinWithPw":1,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"lateJoinerSeesHistory":0,"learnFoldedNames":1,"leaveMeeting":1,"leaveSeededService":1,"leaving":0,"leftDialogUp":1,"lineOpen":0,"linksAllowed":1,"liveInCall":1,"loadList":1,"lobRow":1,"localBlurPower":1,"localStream":0,"logNearBottom":1,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"markHeldNote":1,"mayHost":1,"mayPinFiles":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"modStarOn":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintBroadcastAir":1,"paintLog":1,"paintModbarButtons":1,"paintOnAir":1,"paintRosterSoon":1,"parseMeetInput":1,"peerWaits":1,"peers":0,"pipCardReady":1,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"prayOn":0,"preferHwVideo":1,"progressStart":1,"progressTick":1,"progressWords":1,"purgeAllFiles":1,"pushLeaf":1,"pwBan":1,"pwBlocked":0,"pwSetRoom":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rbToggle":1,"rcSealed":0,"reactAlert":0,"reactOpen":0,"reactRoomState":1,"reactorNames":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileApp":1,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"reportClearHost":1,"roomBeyondRow":1,"roomConsentIds":0,"roomDig":1,"roomHeadCount":1,"roomKey":0,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterRows":1,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"runApp":1,"runChoices":1,"runLinkTarget":1,"rung":0,"saveList":1,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"sendAll":1,"sendAudienceReact":1,"sendAvatarTo":1,"sendVisPark":1,"setAutoFsOff":1,"setCapSend":1,"setJobActive":1,"setMod":1,"setPersonalBlur":1,"setStage":1,"setStatus":0,"setTrMode":1,"setView":1,"setVq":1,"setWaitingRoom":1,"shadeKey":1,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"shortCode":0,"shortcutTyping":1,"slowModeOn":0,"slugRoom":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageClaimOf":0,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageGrantLive":0,"stageHeldAt":0,"stageIds":0,"stageModList":1,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashJoinAv":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopApp":1,"stopAuxTx":1,"stopRoomApp":1,"subWant":0,"subsOn":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"syncFocus":1,"takeReact":1,"takeTomb":1,"tapUnblur":1,"tileBlurWhy":1,"timing":0,"toggleBookmark":1,"toggleLine":1,"trBlocks":1,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trKeeps":1,"trLang":1,"trLangKnown":1,"trMode":1,"trNote":1,"trWrites":1,"turnFacts":0,"turnHeld":1,"turnLinks":0,"twCaptionsButton":1,"twPeer":1,"txMarkWhy":1,"unread":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"viewNote":1,"viewerCropOf":1,"viewerMayReact":1,"viewerShareUrl":1,"visParkSent":0,"vpId":0,"vqManual":0,"vqRung":0,"waitingRows":1,"waitingSince":1,"whisperReady":0,"whoAddrLines":1,"whoFaceState":1,"whoFileText":1,"whoObserve":1,"whoRows":1,"wireModbar":1,"withMentions":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvHostOff":1,"xvHostSet":1,"xvInOn":1,"xvInSet":1,"xvLv":1,"xvOutHeld":1,"xvPermitRefresh":1,"xvRequired":1,"xvSet":1,"xvSwitches":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{"twButton":1,"atPwPrompt":1,"makeTile":1,"appRuntimeBoot":1,"sgaAppOwner":1,"openBlurWhy":1,"appRuntimeClient":1,"newCanvas":1},"lib":{"after":0,"ageGate":1,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2032, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"admSigned":1,"adminsNow":0,"amGloballyMuted":1,"applyViewerCrop":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"cardFor":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"ctAspect":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"embedIn":1,"embedJoin":1,"embedLeave":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mintHostKey":1,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintModbarButtons":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipTarget":1,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"sendAll":1,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wireModbar":1,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meetZones":0,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
