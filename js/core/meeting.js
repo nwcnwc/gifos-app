@@ -10010,9 +10010,14 @@
     // line anyway (its no-H264 rule would flip the mate's camera to VP8 on a shared one). Idempotent per track on a LIVE
     // line (a second addTransceiver of the same track would carry it twice); a stopped line (mainGone) still holds my
     // track, so a re-add skips it and opens a new line (with addTrack, a re-add right after a stop never seated: ROWPARK pre3).
+    // THE LINE FOUND IS A MAIN LINE, NEVER A COPY'S (PAIDSOUND 12-13). A stager's own Stage copy carries the very mic track
+    // the main sender would (addAux, a line of its own). Shipped before the pair's channel opened (a seat link gets the
+    // Stage lane the moment its pc connects), that copy's sound sender was taken here as the pair's main sender, and a
+    // stager's main sender is parked (enableMedia, the plan's mic park): the Stage copy kept its picture and sent no
+    // sound for good (2 of 5 re-asked seat links, 60 s+ of silence at the viewer's speaker). A copy's sender is never mine to seat.
     function addMainTrack(pc, track, stream) {
       if (!pc.addTransceiver) return pc.addTrack(track, stream);
-      try { for (const tr of pc.getTransceivers()) if (tr.sender && tr.sender.track === track && !tr.stopped && tr.direction !== 'stopped' && tr.currentDirection !== 'stopped') return tr.sender; } catch (e) {}
+      try { for (const tr of pc.getTransceivers()) if (tr.sender && tr.sender.track === track && !auxSenders.has(tr.sender) && !tr.stopped && tr.direction !== 'stopped' && tr.currentDirection !== 'stopped') return tr.sender; } catch (e) {}
       return pc.addTransceiver(track, { direction: 'sendrecv', streams: [stream] }).sender;
     }
     // The remote offer this seat is about to answer, with H264 removed from
