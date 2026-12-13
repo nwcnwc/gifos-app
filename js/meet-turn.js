@@ -764,7 +764,7 @@
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && why !== 'free' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;
       // SUB.13.7 A SEAT LINK THAT IS LOST: its TURN seat (me) asks again at once under its number (one ask, a re-pipe; refused: TURN.10's
       // ladder), naming its holder's device (the Worker grants at the door I sit in: the holder while the relay lists it there, else the usual pick)
-      if (L.in === io.me() && !L.sb && SEAT_LOST.has(why)) { sub.repipe = true; sub.seatIn = { r: pipeNo(L.l), to: L.farDev || null }; sub.retryAt = 0; sub.pipeRetryAt = 0; }   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
+      if (L.in === io.me() && !L.sb && SEAT_LOST.has(why)) { sub.repipe = true; sub.seatIn = { r: pipeNo(L.l), to: L.farDev || null, far: L.far, fails: (L.againFails || 0) + ((why === 'dialfail' || why === 'far-dialfail') ? 1 : 0) }; sub.retryAt = 0; sub.pipeRetryAt = 0; }   // SUB.3 (a): an end of my room's pipe that closed with no takeover asks at once
       if (why === 'free' && L.in === io.me() && !L.sb) sub.letGo = { r: pipeNo(L.l), to: L.farDev || null, far: L.far, door: (io.sub ? io.sub() : 0) };   // SUB.13.14.5: my note of the seat link I let go (its number, its holder)
       // SUB.10.4 THE WALK KEEPS THE CONNECTION: the pipe ends as a link (credential, vouch, its words), but its pc is a working
       // direct connection to the very seat the walker knocks next, so it is the mesh's to keep or close (its own laws, with their
@@ -1637,6 +1637,8 @@
       // re-entered and holds the new subroom's TURN pipe to x is no path of the room I still sit in: read as one, a deep seat
       // answered "2" by every greeter stayed in its dead cell round after round, deaf (offices room 2026-11-19: 5 rounds, 60 s).
       if (io.plainFriend && io.plainFriend(pid)) return 1;
+      // SUB.13.7 (and SUB.13.14.5): the seat link I ask for again now, or that is being dialled between us, is a path on its way while none of its dials failed: no cut is read and no door probe dials over it
+      { const L = links.get(pid); if ((sub.repipe && sub.seatIn && sub.seatIn.far === pid && !sub.seatIn.fails) || (L && !L.sb && L.in === io.me() && L.state !== 'up' && L.state !== 'closed' && !L.againFails)) return 1; }
       let c = cuts.get(pid);
       if (c && c.v >= 0 && now - c.vAt > ASK_MS) { cuts.delete(pid); c = null; }   // a verdict lives one dial: then ask again
       if (!c) {
@@ -2062,7 +2064,7 @@
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
       credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
-      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
+      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
       sub.seatIn = null;
       sendAsk(L); askMine(L);
     }
@@ -2161,7 +2163,7 @@
     function unfriended(pid) {
       const g = sub.letGo;
       if (!g || g.far !== pid || links.has(pid)) return false;
-      sub.repipe = true; sub.seatIn = { r: g.r, to: g.to, lg: 1 }; sub.retryAt = 0; sub.pipeRetryAt = 0; sub.letGo = null;
+      sub.repipe = true; sub.seatIn = { r: g.r, to: g.to, lg: 1, far: g.far, fails: 0 }; sub.retryAt = 0; sub.pipeRetryAt = 0; sub.letGo = null;
       log('turn-sub seat link l' + g.r + ' owed back: its friend is gone (' + short(pid) + ')');
       return true;
     }
