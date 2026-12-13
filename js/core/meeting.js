@@ -273,7 +273,7 @@
       media: Object.freeze(watched('media', { cc: () => measured('cc'), devices: () => measured('devices'), power: () => measured('power'), share: () => measured('share'), shots: () => measured('shots'), stadium: () => measured('stadium'), strip: () => measured('strip'), sinks: (role, id) => sinksOf(role, id), soundHeld: () => soundHeldNow(), faceShown: (el) => faceShownOf(el), rec: () => measured('rec'), recdone: () => measured('recdone'), mic: () => measured('mic'), cam: () => measured('cam'), camBack: () => measured('camBack'), mix: () => mix, heard: () => serviceHeard })),
       // CARE: the care camera seat's standing line and the alarm the camera watch asks about (the view paints both on changed)
       care: Object.freeze(watched('care', { line: () => careLine(), alarm: () => alarmAsk, watched: () => (typeof camWatch === 'object' && camWatch ? camWatch.watched() : []) })),
-      apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, viewStore: () => viewStore, ROOM: () => ROOM, appKey: () => appKey, appMode: () => appMode, appClientCtl: () => appClientCtl, appHostCtl: () => appHostCtl, appHiddenSid: () => appHiddenSid, appLeadOn: () => appLeadOn, appLeadable: () => appLeadable, appStageConsent: () => appStageConsent, findSharedApp: () => findSharedApp(), canIRunApp: () => canIRunApp(), currentAppHelpMd: () => currentAppHelpMd(), currentAppCredits: () => currentAppCredits(), runLinkTarget: (raw) => runLinkTarget(raw), runChoices: (apps) => runChoices(apps) })),
+      apps: Object.freeze(watched('apps', { soloCtl: () => soloCtl, agentCore: () => agentCore, agentAudioTracks: (who) => agentAudioTracks(who), viewStore: () => viewStore, ROOM: () => ROOM, appKey: () => appKey, appMode: () => appMode, appClientCtl: () => appClientCtl, appHostCtl: () => appHostCtl, appHiddenSid: () => appHiddenSid, appLeadOn: () => appLeadOn, appLeadable: () => appLeadable, appStageConsent: () => appStageConsent, findSharedApp: () => findSharedApp(), canIRunApp: () => canIRunApp(), currentAppHelpMd: () => currentAppHelpMd(), currentAppCredits: () => currentAppCredits(), runLinkTarget: (raw) => runLinkTarget(raw), runChoices: (apps) => runChoices(apps) })),
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells), dlogStoreGet: () => dlogStoreGet() })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
       rc: Object.freeze(watched('rc', { seats: () => rcSeats(), linked: (pid) => rcLinked(pid), isHost: (pid) => rcIsHost(pid), tracks: (pid) => rcTracks(pid), buffered: (pid) => rcBuffered(pid) })),
@@ -302,6 +302,8 @@
       unsink: (el) => sinkDrop(el),
       stageDemote: (id) => stageDemote(id),
       // the embed's own seat steps into the meeting in place, and back out (the page owner's data-expand="meeting")
+      // the agent API (window.gifosAgent) on a host that asks for it (the Node host's #bot=1 / #agent=1 seat)
+      agentStart: () => agentStart(),
       embedJoin: () => embedJoin(),
       embedLeave: () => embedLeave(),
       // THINZERO4 A7: chat acts whose frames the meeting composes and signs; a host signature for a page tool (gifos.tv);
@@ -6023,7 +6025,7 @@
       changed('transcript');
       if (bannedOut) return;                      // the ban notice is permanent
       if (Date.now() < statusHoldUntil) return;   // an explicit message is showing
-      if (soundHeldNow()) return; // held sound (a refused play, a stopped ear context) stays on the line until it plays
+      if (typeof __M.soundHeld === 'function' && (0, /*()*/__M.soundHeld)()) return; // held sound (a refused play, a stopped ear context) stays on the line until it plays
       changed('paintStatusAlert', false);
       // THE ONE COUNT: the number on the line, the People list and the quality rung's input are one read (peopleNow).
       const people = peopleNow();

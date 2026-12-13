@@ -833,9 +833,10 @@ function participant(opts) {
   const q = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
   if ((q.get('agent') === '1' || q.get('bot') === '1') && !context.gifosAgent) {
     try {
-      const C = meeting.core;
-      if (!C.agentCore && GifOS.meetAgent && typeof C.agentHost === 'function') C.agentCore = GifOS.meetAgent.make(C.agentHost());
-      if (C.agentCore) { context.gifosAgent = C.agentCore.api; C.agentCore.start(); }
+      // the core starts its own agent (one path: the same agentStart a page's bot view uses); it reads agentHost /
+      // agentCore as its own names, which its export table never held (this host's old reads came back undefined)
+      const a = meeting.core.act.agentStart();
+      if (a && !context.gifosAgent) context.gifosAgent = a.api;
     } catch (e) { fail('agent', e); }
   }
 
