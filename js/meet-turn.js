@@ -2318,6 +2318,9 @@
       doorEmpty() { if (io.sub && io.sub() > 0) rg.want = true; },
       // JOIN.2: the seat's first ask at door 0 stalled: dial the heads of the other doors the relay lists. true: a probe starts or is out
       probe() { if (!(io.sub && io.sub() === 0) || !io.tdoors || !io.probeDoor) return false; if (sub.st === 'probe' && sub.asker === 'probe') return true; if (sub.st !== 'idle' || (sub.out && sub.out.refused) || io.now() - sub.probeAt < PROBE_GAP_MS) return false; sub.wantProbe = true; return true; },
+      // JOIN.1.2: has my stall probe anything out? (C++: mesh_turn.inc:fabricSubProbeOut) The door list is being read or the heads it names are being dialled;
+      // false once every dial has ended without a seat (the miss above) or when no other door was listed (subDoors: nothing to try).
+      probeOut() { return !!((sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0); },
       // SUB.2.5.1 A HELD NEWCOMER KEEPS LOOKING: my seat is held at door 0 (a newcomer the service refused; it calls this every
       // mesh tick of its held wait). true: held (the page keeps the joiner's ask alive, so it goes when its wait is over, not
       // at the seat's next round). Every TURN_RETRY (a jitter of up to a quarter on top) it reads the relay's door list: one

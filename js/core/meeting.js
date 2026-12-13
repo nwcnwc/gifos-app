@@ -14216,6 +14216,7 @@
             return turnLinks.held(was) ? 2 : 1;
           },
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
+          probeOut: () => !!(turnLinks && relayTv && turnLinks.probeOut && turnLinks.probeOut()),   // JOIN.1.2: my stall probe has something out (the Worker is asked only once it has not)
           look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),

@@ -151,10 +151,27 @@
         let all = true, other = false; for (const g of this.lastGreeters) { if (g < 0 || g === this.id) continue; if (g !== this.cutSaw) other = true; if (this.f.fabricCutProbe(this.id, g) !== 2) { all = false; break; } }
         if (all && (!other || this.TICK - this.cutLeftAt >= K.FHOP_RELAY_ASK)) { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'cut=%d listed=%zu', (this.TICK | 0) - this.cutLeftAt, this.lastGreeters.length); }
       }
-      if (this.sr !== 0 || !(this.state === 0 || this.state === 1) || this.entAsk.size === 0) return;   // (SUB.13.6: the probe runs with a referral too: no Worker ask, never a new number; subTick reads its verdict)
-      let first = -1; for (const at of this.entAsk.values()) if (first < 0 || at < first) first = at;
-      if (this.TICK - first < K.FHOP_RELAY_ASK || this.entAnsAt >= first || this.lastReach >= first) return;
-      if (this.f.fabricSubProbe(this.id)) this.trace('SUB.2-EARLY', this.id, null, 'stall=%d', (this.TICK | 0) - first);
+      // JOIN.2 THE FIRST STALL'S PROBE comes before JOIN.1.2's ask: the probe of this tick is out when JOIN.1.2 looks (servers are touched only when needed).
+      // (SUB.13.6: the probe runs with a referral too: no Worker ask, never a new number; subTick reads its verdict)
+      let stalled = false;
+      if (this.sr === 0 && (this.state === 0 || this.state === 1) && this.entAsk.size !== 0) {
+        let first = -1; for (const at of this.entAsk.values()) if (first < 0 || at < first) first = at;
+        if (this.TICK - first >= K.FHOP_RELAY_ASK && this.entAnsAt < first && this.lastReach < first) { stalled = true; if (this.f.fabricSubProbe(this.id)) this.trace('SUB.2-EARLY', this.id, null, 'stall=%d', (this.TICK | 0) - first); }
+      }
+      // JOIN.1.2 AN ANSWERED NO-PATH VERDICT ON EVERY LISTED GREETER IS THE SILENT ROUND, KNOWN SOONER. A joiner at door 0 holding a fresh list on which EVERY
+      // listed greeter was asked in this entry and whose answered dial has found no path (fabricDoorVerdict), with nobody heard since the first ask, already
+      // holds the silence proof that L8.47 reaches only at its entry: the door is knocked once (the knock L8.54.11 uses), and when that list is back and still
+      // names nobody unasked, SUB.2's ask opens now (once per entry, subEarly), beside the door rounds and friend-hop, and only once JOIN.2's probe of this entry
+      // has nothing out (fabricSubProbeOut: no other door was listed, or every dial of the probe ended without a seat). A greeter that never answered gives no verdict.
+      if (stalled && this.sr === 0 && (this.state === 0 || this.state === 1) && !this.subEarly && this.ref13 < 0 && this.f.fabricTurnOn() && this.greetersAt >= 0 && this.lastGreeters.length && !this.f.fabricSubProbeOut(this.id)) {
+        let listed = 0, first = -1, all = true;
+        for (const g of this.lastGreeters) { if (g < 0 || g === this.id) continue; listed++; const it = this.entAsk.get(g); if (it === undefined || !this.f.fabricDoorVerdict(this.id, g)) { all = false; break; } if (first < 0 || it < first) first = it; }
+        if (all && listed > 0 && this.entAnsAt < first && this.lastReach < first) {
+          // The ask is made on a list as fresh as the verdict: one knock, and the ask opens only when the list it brings still names nobody unasked.
+          if (this.j12At < 0) { this.j12At = this.TICK | 0; this.trace('JOIN.1.2-KNOCK', this.id, null, 'verdict=%d listed=%d', (this.TICK | 0) - first, listed); this.emitRelay(this.linkKey); }
+          else if (this.greetersAt >= this.j12At) { this.subEarly = true; if (this.f.fabricSubAsk(this.id) === 1) this.trace('SUB.2-EARLY', this.id, null, 'verdict=%d listed=%d', (this.TICK | 0) - first, listed); }
+        }
+      }
     },
   });
   GifOS.meshRoomterm = Object.freeze({});

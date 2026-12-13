@@ -931,6 +931,7 @@
     ["islandAskN", "i32"],   // int = 0  (line 2042)
     ["forkAt", "i32"],   // int = -1  (line 2042)
     ["subEarly", "bool"],   // bool = false  (line 2042)
+    ["j12At", "i32"],   // int = -1  (line 2042)
     ["islandFounder", "bool"],   // bool = false  (line 2042)
     ["forkSilent", "bool"],   // bool = false  (line 2042)
     ["islandAsked", "<i32>"],   // OSet<int>  (line 2042)
@@ -1554,6 +1555,7 @@
     islandAskN: 0,
     forkAt: -1,
     subEarly: false,
+    j12At: -1,
     islandFounder: false,
     forkSilent: false,
     islandLast: false,
