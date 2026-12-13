@@ -376,6 +376,7 @@
       if (this.l13On()) this.l13Meet();   // L13.1
       this.l50Ask();   // L50: my anchor does not carry: I ask for my link up over every link I hold
       if (this.drainAt && TICK >= this.drainAt) { this.reseatViaRoster(); return; }
+      this.l1d7Run();   // L1.7: an order I gave to a seat that then said goodbye is mine again
       const didHeal = this.healOwner();   // 11a VERTICAL: a head heals its dead owner cell from its subtree
       if (!this.hasCoord) return;   // L47: it knocked again
       this.drainOrCompact(didHeal);

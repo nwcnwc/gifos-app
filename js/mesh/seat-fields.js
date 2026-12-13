@@ -175,6 +175,20 @@
       ["at", "i32"],   // int  (line 1947)
       ["due", "i32"],   // int  (line 1947)
     ],
+    L1d7O: [   // C++: mesh.cpp:Seat::L1d7O
+      ["on", "bool"],   // bool = false  (line 1948)
+      ["hk", "u64"],   // uint64_t = 0  (line 1948)
+      ["nb", "[KV]"],   // vector<KV>  (line 1948)
+      ["ttl", "i32"],   // int = 0  (line 1948)
+      ["tag", "i32"],   // int = 0  (line 1948)
+      ["hop", "i32"],   // int = -1  (line 1948)
+      ["fo", "i32"],   // int = -1  (line 1948)
+      ["foAt", "i32"],   // int = 0  (line 1948)
+      ["foL", "i32"],   // int = 0  (line 1948)
+      ["to", "i32"],   // int = -1  (line 1948)
+      ["at", "i32"],   // int = -100000  (line 1948)
+      ["occ", "i32"],   // int = -1  (line 1948)
+    ],
     FarRec: [   // C++: mesh.cpp:Seat::FarRec
       ["ck", "u64"],   // uint64_t  (line 1972)
       ["at", "i64"],   // long long  (line 1972)
@@ -219,6 +233,7 @@
     Held: { "deep": false },
     PPN: { "loc": -1 },
     GBP: { "mv": false },
+    L1d7O: { "on": false, "hk": 0, "ttl": 0, "tag": 0, "hop": -1, "fo": -1, "foAt": 0, "foL": 0, "to": -1, "at": -100000, "occ": -1 },
     U2Row: { "heir": -1, "at": -1, "hot": false },
     L4Order: { "a": -1, "b": -1, "ca": 0, "cb": 0, "rdyA": 0, "rdyB": 0, "at": -1000, "go": false },
   };
@@ -769,8 +784,12 @@
     ["l40WonCk", "u64"],   // uint64_t = 0  (line 1947)
     ["l40Held", "Msg"],   // Msg  (line 1947)
     ["l40Hold", "bool"],   // bool = false  (line 1947)
+    ["l1d7o", "L1d7O"],   // L1d7O  (line 1948)
+    ["l1d7Go", "i32"],   // int = 0  (line 1948)
+    ["l1d7Hop", "i32"],   // int = -1  (line 1948)
     ["l381N", "u8"],   // uint8_t = 0  (line 1949)
     ["l383Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1949)
+    ["l1d8Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1949)
     ["l920DeafAt", "i32"],   // int = -1  (line 1951)
     ["sigSeen", "<str>"],   // OSet<string>  (line 1959)
     ["byeRly", "{str:i32}"],   // OMap<string,int>  (line 1960)
@@ -1448,6 +1467,8 @@
     l40WonRiv: -1,
     l40WonCk: 0,
     l40Hold: false,
+    l1d7Go: 0,
+    l1d7Hop: -1,
     l381N: 0,
     l920DeafAt: -1,
     dead: false,

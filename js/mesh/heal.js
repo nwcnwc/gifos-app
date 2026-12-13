@@ -129,11 +129,13 @@
     if (!s.hasCoord || s.state !== 3 || s.moving || s.coord.pc !== 0 || hole.pc !== 0 || s.hasChildren()) return false;
     return hole.r * C + hole.i < s.coord.r * C + s.coord.i && !l922Seat(s, ckey(hole)) && l9RoomAllHome(s);
   }
-  // C++: mesh_heal.inc:l9PullSmall
+  // C++: mesh_heal.inc:l9PullSmall  (L9.12.4: the pull brings seats home in every room; this band is the hysteresis band only: fold C*C or C*C+1)
   function l9PullSmall(s) {
     if (s.rootDec.at < 0 || s.rootDec.part || s.rootDec.n <= 0) return false;
-    return s.rootDec.n <= C * C + 1;
+    return s.rootDec.n >= C * C && s.rootDec.n <= C * C + 1;
   }
+  // C++: mesh_heal.inc:l9124Below  (L9.12.4: a fold below the band, where the pull stood down before the law; trace only)
+  function l9124Below(s) { return s.rootDec.at >= 0 && !s.rootDec.part && s.rootDec.n > 0 && s.rootDec.n < C * C; }
   // C++: mesh_heal.inc:l9PullHold
   function l9PullHold(s) {
     if (s.rootDec.part) return true;
@@ -332,7 +334,7 @@
       { const hk = ckey(hole); if (this.darkHold.has(hk) && this.occGet(hk) < 0) this.darkHold.delete(hk); }
       if (this.darkHold.has(ckey(hole))) { return; } this.mvWhy = 'heal';
       if (this.l1KidHeals(hole) && ckey(down(hole)) !== ckey(this.coord)) { return; }
-      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { return; }
+      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { if (this.hasCoord && this.state === 3 && hole.pc === 0 && this.byeAt.has(ckey(hole)) && !this.l1d8Due.has(ckey(hole))) { this.l1d8Due.set(ckey(hole), (this.healAt + 12) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healAt due=%d', this.healAt + 12); } return; }   // L1.8: a dropped heal of a home hole whose goodbye I hold is retried when the guard lapses
       if (this.l13('L13.4')) { const hh = this.l13HeldAt.get(ckey(hole)); if (hh !== undefined && this.TICK - hh <= 32) { return; } }
       if (hole.pc === 0 && this.TICK - this.seatedAt < 60) { this.l383Due.set(ckey(hole), (this.seatedAt + 60) | 0); return; }   // L38.3: the goodbye is read again when my view comes of age (gaps2.js)   // L1.1
       this.lastChurn = this.TICK | 0;
@@ -346,7 +348,7 @@
           const b = this.byeAt.get(ckey(hole)); if (!sub && b !== undefined && this.TICK - b < 8 * pcDepth(this.coord.pc) + 8) return;
         }
       }
-      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { return; }
+      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { if (hole.pc === 0 && this.byeAt.has(hk) && !this.l1d8Due.has(hk)) { this.l1d8Due.set(hk, (this.healTry.get(hk) + 45) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healTry due=%d', this.healTry.get(hk) + 45); } return; }   // L1.8
       this.rmNamedOwner = !(this.l13('L13.5') && hole.pc !== 0 && hole.i === 0);   // (the C++ guard clears it on every exit)
       try {
         { const w = this.rmWitness(hole, -1); if (!w) { if (this.rmAskDue(hk)) this.rmAsk(hole); return; } }
@@ -492,6 +494,7 @@
         const nb = []; const ol = ownedLinks(c); const nl = ol.length; for (let q = 0; q < nl; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
         if (!this.rmName(c, -1, nb)) return;
         this.l9PullCell.set(k, this.TICK | 0); if (front) frontDone = true; this.trace('HOME-PULL', id, c, 'via=%d n=%d', x, n);
+        if (!front && !l921 && l9124Below(this)) this.trace('L9.12.4-PULL', id, c, 'via=%d fold=%d', x, this.rootDec.n);   // L9.12.4: a pull the old band (fold <= C*C+1) stood down
         if (x === id) { this.findLeaf(c, nb, 2 * (C - 1), 12); } else { this.emit(x, flMsg(c, nb, 2 * (C - 1), 12)); }
       };
       for (let j = 1; j < C; j++) pull(cell(0, this.coord.r, j));
@@ -1507,6 +1510,32 @@
       const ak = ckey(anc); if (!(this.occGet(ak) < 0 || TICK - this.lastAck >= K.L9_LONE) || this.softSitting(ak)) return null;
       for (const p of this.f.fabricOpenPeers(id)) if (this.f.fabricLinkCarries(id, p)) return null;
       return anc;
+    },
+
+    // LAW L1.8 A DROPPED HEAL IS RETRIED: a heal() that a guard dropped for a home hole whose goodbye I hold is called again when the guard lapses (once per lapse)
+    // C++: mesh_heal.inc:Seat::l1d8Tick
+    l1d8Tick() {
+      if (this.l1d8Due.size === 0) return; const TICK = this.TICK; const due = []; for (const [k, v] of this.l1d8Due) if (TICK >= v) due.push(k);
+      for (const k of due) { this.l1d8Due.delete(k); const b = this.byeAt.get(k); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0 || !this.hasCoord || this.state !== 3 || this.moving) continue; this.heal(unck(k)); }
+    },
+    // LAW L1.7 AN ORDER GIVEN TO A SEAT THAT THEN SAYS GOODBYE IS THE GIVER'S AGAIN: the last leaf order (FINDLEAF for a hole, not a pull) I gave to one seat;
+    // its goodbye within CONFIRM_TTL, my view of the hole as it was when the order went: I act again at once
+    // C++: mesh_heal.inc:Seat::l1d7Note
+    l1d7Note(to, m) {
+      if (to < 0 || to === this.id || m.tag === 12 || !this.hasCoord || this.state !== 3) return;
+      const o = this.l1d7o; o.on = true; o.hk = ckey(m.hole); o.nb = kvs(m.nbrs); o.ttl = m.ttl; o.tag = m.tag; o.hop = this.l1d7Hop; o.fo = m.fo; o.foAt = m.foAt; o.foL = m.foL; o.to = to; o.at = this.TICK | 0; o.occ = this.occGet(o.hk);
+    },
+    // C++: mesh_heal.inc:Seat::l1d7Bye
+    l1d7Bye(x) { if (!this.l1d7o.on || this.l1d7o.to !== x || x < 0 || this.TICK - this.l1d7o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3) return; this.l1d7Go = 1; this.f.wake(this.id); },
+    // C++: mesh_heal.inc:Seat::l1d7Run
+    l1d7Run() {
+      if (!this.l1d7Go) return; this.l1d7Go = 0; const o = Object.assign({}, this.l1d7o); this.l1d7o.on = false;
+      const id = this.id, TICK = this.TICK;
+      if (TICK - o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3 || this.moving || this.occGet(o.hk) !== o.occ || this.translost.has(o.hk)) return;   // my view of the hole is what it was when the order went
+      const hole = unck(o.hk); const age = (TICK - o.at) | 0;
+      if (this.coord.i === 0) { const oc = this.ownerCoord(); if (oc && ckey(oc) === o.hk) { this.healTry.delete(o.hk); this.healAt = -100000; this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d head', o.to, age); return; } }   // the head's own vertical choice again, the lock cleared
+      this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d leaf', o.to, age);
+      const sv = this.flCur, sva = this.flCurAt, svl = this.flCurL; this.flCur = o.fo; this.flCurAt = o.foAt; this.flCurL = o.foL; this.l1d7Hop = o.hop; this.findLeaf(hole, kvs(o.nb), o.ttl, o.tag, o.hop); this.l1d7Hop = -1; this.flCur = sv; this.flCurAt = sva; this.flCurL = svl;
     },
   });
 

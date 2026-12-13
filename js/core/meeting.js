@@ -13169,16 +13169,28 @@
     const MOD_SIGN_MS = __G.timings.MOD_SIGN_MS, HOST_PROOF_MS = __G.timings.HOST_PROOF_MS,
       roleVer = new Map(), roleChk = { n: 0 }, ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
       roleBy = new Map(),   // member -> when its newest proven statement was signed
+      roleHold = new Map(),   // member -> the `hold` of that newest proven statement: 0, {since, exp}, or null (no such field: an older page)
       hostHeld = [],   // H.3.1: the proven hosts of the last real read of the member list (not me, not a test host)
       roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
+      // This seat's hold on THIS meeting's right: 0 (none) or { since, exp }. since = when this page first saw it held in the
+      // current unbroken spell (ms); exp = the latest expiry of the live tickets (s). Read-only: the rights layer's in() reads
+      // state and never uses the plan. Every admin's signed statement carries it so a sibling bot sees which seat holds.
+      holdSt = { since: 0 },
+      holdNow = () => {
+        let rt = null; try { rt = __G.rights && __G.rights.in ? __G.rights.in(subsMeetId()) : null; } catch (e) { rt = null; }
+        if (!rt || !rt.held) { holdSt.since = 0; return 0; }
+        if (!holdSt.since) holdSt.since = Date.now();
+        return { since: holdSt.since, exp: +rt.exp || 0 };
+      },
       hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
     // My own statement: signed once I am a host and have my id, and again once a signing period.
     function refreshRoleSig() {
       if (!admKeys || !amAdmin || !hasAdminRoom() || !myId) { if (roleSigW) { roleSigW = null; roleSig.src = ''; roleSig.p = null; try { if (digestMode()) pushLeaf(); } catch (e) {} } return null; }
-      const src = myId + '|' + admKeys.pubB64 + '|' + roomKey() + '|' + Math.floor(Date.now() / MOD_SIGN_MS);
+      const hold = holdNow();   // a change of hold, or a renewed ticket, signs a new statement at this call
+      const src = myId + '|' + admKeys.pubB64 + '|' + roomKey() + '|' + Math.floor(Date.now() / MOD_SIGN_MS) + '|' + (hold ? hold.since + ':' + hold.exp : 0);
       if (src === roleSig.src) return roleSig.p;
       roleSig.src = src;
-      roleSig.p = admSigned('host', {}).then((w) => { if (src !== roleSig.src) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
+      roleSig.p = admSigned('host', { hold }).then((w) => { if (src !== roleSig.src) return w; roleSigW = w; try { if (digestMode()) pushLeaf(); } catch (e) {} return w; }, () => null);
       return roleSig.p;
     }
     // Has host h proven its role? The first sight of a statement starts its check, and a good one stamps that member with
@@ -13197,7 +13209,10 @@
         admVerify(w, 'host', HOST_PROOF_MS).then((o) => {
           if (!o || String(o.by) !== String(pid) || !roleVer.has(key)) { checked(); return; }   // a statement proves the member it names, beside that member's name only
           const ts = +o.ts || 0, was = roleBy.get(pid);
-          if (was === undefined || ts > was) { roleBy.delete(pid); roleBy.set(pid, ts); if (roleBy.size > ROLE_VER_MAX) roleBy.delete(roleBy.keys().next().value); }
+          if (was === undefined || ts > was) {
+            roleBy.delete(pid); roleBy.set(pid, ts); roleHold.delete(pid); roleHold.set(pid, 'hold' in o ? o.hold : null);   // null: this statement has no hold field (an older page)
+            if (roleBy.size > ROLE_VER_MAX) { const old = roleBy.keys().next().value; roleBy.delete(old); roleHold.delete(old); }
+          }
           const had = admins.slice(); admins = adminsNow();
           if (admins.some((id) => !had.includes(id))) { try { adminWatch(); } catch (e) {} if (typeof reconcileApp === 'function') reconcileApp(); try { updateStatus(); } catch (e) {} }
           checked();   // a host proven (or refused) re-derives every blur and the held-video dialog now (HOSTHEREDLG), not a beat later
@@ -13233,7 +13248,28 @@
       for (const id of hostTest) if (!out.includes(id)) out.push(id);
       if (amAdmin && myId && !out.includes(myId)) out.push(myId);
       return out;
-    }, embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room with a proven host other than me that the mesh holds live or late
+    },
+      // Who holds the meeting's right, as this seat reads it (guard.state and the page hook holdsHere: one function, two callers).
+      // me: this seat's own hold. by: every proven admin seat but me -> true (a statement whose ticket is unexpired says it holds),
+      // false (says it does not, or its ticket ran out), null (its statement has no hold field: an older page). since: ms, holders only.
+      holdsView = () => {
+        const h = holdNow(), me = { held: !!h, since: h ? h.since : 0, exp: h ? h.exp : 0 }, by = {}, since = {}, now = Date.now();
+        for (const id of admins) {
+          if (id === myId) continue;
+          const v = roleHold.get(id);
+          if (v === undefined || v === null) { by[id] = null; continue; }
+          const live = !!v && typeof v === 'object' && (+v.exp || 0) * 1000 > now;
+          by[id] = live; if (live) since[id] = Math.floor(+v.since) || 0;
+        }
+        return { known: true, me, by, since };
+      },
+      // One seat's row of that view: holds (true / false / null for an older page's statement; false for a non-admin), since (ms, only when true).
+      holdRow = (hv, pid) => {
+        if (String(pid) === String(myId)) return { holds: hv.me.held, since: hv.me.held ? hv.me.since : 0 };
+        const h = Object.prototype.hasOwnProperty.call(hv.by, pid) ? hv.by[pid] : false;
+        return { holds: h, since: h === true ? hv.since[pid] || 0 : 0 };
+      },
+      embedHosted = () => {   // HOSTED RIGHT NOW (gifos.app/embed): an admin room or a captured open room with a proven host other than me that the mesh holds live or late
       if (!hasAdminRoom()) return false;
       return adminsNow().some((id) => id !== myId);
     };
@@ -13407,7 +13443,7 @@
       const fresh = capKey !== t.buyerKey;
       if (!fresh && t.exp * 1000 <= capExp) return;
       capKey = t.buyerKey; capExp = t.exp * 1000; capTk = c.tk;
-      if (fresh) { roleVer.clear(); roleBy.clear(); }   // a host statement read before this key was known is checked again under it
+      if (fresh) { roleVer.clear(); roleBy.clear(); roleHold.clear(); }   // a host statement read before this key was known is checked again under it
       let mine = false; try { mine = !EMBED && (await __G.rights.hostKeys(capKey)).pubB64 === capKey; } catch (e) { mine = false; }   // an embed is never the captor
       if (mine && !amAdmin) { try { admKeys = await __G.rights.hostKeys(capKey); amAdmin = true; } catch (e) {} }
       if (!mine && amAdmin) capDemote();
@@ -13450,7 +13486,7 @@
       capKey = null; capExp = 0; capTk = null; capSaidKey = null; capAcl = null; capProveSig = '';
       if (amAdmin) capDemote();
       // The room is open again: the captor's admin presence and its signed table stop counting.
-      roleVer.clear(); roleBy.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
+      roleVer.clear(); roleBy.clear(); roleHold.clear(); modVer.clear(); modWSeen = null; modWSeenTs = 0; modSigW = null; modSigSrc = ''; modSigP = null;
       capRole();
       if (hadPw) {
         // Every page clears at the same moment (the ticket's expiry, or the server's word), so nobody hands it on.
@@ -24217,12 +24253,13 @@
           // plan powers, so a later question can name this one (the payment service never learns names).
           name: () => LINK.room.replace(/\s+/g, ' ').trim() || null,
           people: () => { try { return headCount() || null; } catch (e) { return null; } },
-          onTicket: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { changed('capPaint'); } catch (e) {} changed('license'); },   // a captor re-presents each renewed ticket   // a fresh ticket is a fresh TURN vouch: say it at the next step
-          onPass: () => { if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { changed('capPaint'); } catch (e) {} changed('license'); },   // a pass bought, started, renewed or ended: the room's plan, the TURN vouch and a pass captor's ticket now
+          onTicket: () => { try { refreshRoleSig(); } catch (e) {} if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { changed('capPaint'); } catch (e) {} changed('license'); },   // a captor re-presents each renewed ticket   // a fresh ticket is a fresh TURN vouch: say it at the next step
+          onPass: () => { try { refreshRoleSig(); } catch (e) {} if (amAdmin && !!av) subsPublishRoomPlan(); subsRightRefresh(); xvPermitRefresh(); turnSubAt = 0; capMineCheck().catch(() => false).then(() => capTicketPublish(true)); try { changed('capPaint'); } catch (e) {} changed('license'); },   // a pass bought, started, renewed or ended: the room's plan, the TURN vouch and a pass captor's ticket now
           // Nothing consumed the ticket and it ran out: the plan is idle here again. The room keeps what it received; the
           // needs it met may ask again when they come back.
-          onLapse: () => { subsRightTk = null; subsRightSaid = ''; for (const [k, t] of Array.from(licTried)) if (t.why === 'held') licTried.delete(k); xvPermitRefresh(); changed('license'); },
+          onLapse: () => { try { refreshRoleSig(); } catch (e) {} subsRightTk = null; subsRightSaid = ''; for (const [k, t] of Array.from(licTried)) if (t.why === 'held') licTried.delete(k); xvPermitRefresh(); changed('license'); },
           onLost: (why, said) => {
+            try { refreshRoleSig(); } catch (e) {}   // the statement follows the hold within one beat
             xvPermitRefresh();   // the explicit-content switches follow the rights this device holds now
             subsRightTk = null; subsRightSaid = '';
             if (said) setStatus(said, 8000);   // "Your plan is now in use in another meeting. Everyone here stays."
@@ -24233,7 +24270,7 @@
           consumed: () => LIC.consumed(),
         });
         LIC.read();
-        if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => LIC.read()); }
+        if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => { LIC.read(); capMineCheck().catch(() => false).then((took) => { if (took) refreshRoleSig(); }); }); }   // credentials installed here (a file, the agent op): a captor key now held is asked for at once, not at the next renewal
         // (d) A standing credential (a care pass) is its device's: the meeting this device is in now is the one that uses it.
         // Its place is often still live from the page just left (that ticket lasts TICKET_S), so the use takes it over
         // (force: the oldest place gives way, as a choice would) and never asks; an organization's 'keep' still never moves.
@@ -26542,6 +26579,7 @@
               const hands = new Map();
               for (const h of handQueue()) if (h && h.i != null) hands.set(String(h.i), typeof h.t === 'number' && h.t > 0 ? h.t : null);
               const adm = new Set(admins.map(String));
+              const hv = holdsView();
               const s = meshSeat();
               return yes({
                 supported: !!M,
@@ -26553,6 +26591,7 @@
                 locked_out: !!pwBlocked,
                 // this meeting's right: held, or moved to another meeting (never which kind of credential carries it)
                 subscription: rt ? { held: rt.held, moved: rt.moved } : null,
+                holds_known: true, hold: hv.me,   // this seat's own hold on the meeting's right (held, since ms, exp s)
                 retake: !!(M && M.retake),   // guard.retake: the page takes this meeting's right back itself
                 rights: rights,
                 subs_on: !!subsOn(),
@@ -26562,7 +26601,7 @@
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
-                people: rosterIds.map((pid) => ({ id: String(pid), name: rosterNames[pid] || (peers.get(pid) || {}).name || '', admin: adm.has(String(pid)), hand: hands.has(String(pid)) ? hands.get(String(pid)) : null })),
+                people: rosterIds.map((pid) => ({ id: String(pid), name: rosterNames[pid] || (peers.get(pid) || {}).name || '', admin: adm.has(String(pid)), holds: holdRow(hv, pid).holds, hold_since: holdRow(hv, pid).since, hand: hands.has(String(pid)) ? hands.get(String(pid)) : null })),
               });
             }
             case 'guard.credentials': {
@@ -28373,6 +28412,7 @@
       verifier: () => av,
       modOn: (pid, field) => { const m = modOf(pid); return !!(m[field] && m[field].on); },
       adminsHere: () => admins.slice(),
+      holdsHere: () => holdsView(),   // who holds the meeting's right (the browser guard reads it beside adminsHere)
       // Absence-chain forensics: every link from a dead admin to the visible
       // countdown (the mesh's member state of each claimed host → grace timer), so a
       // missing countdown is attributable to ONE link from the test harness.
