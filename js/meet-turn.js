@@ -1637,8 +1637,13 @@
       // re-entered and holds the new subroom's TURN pipe to x is no path of the room I still sit in: read as one, a deep seat
       // answered "2" by every greeter stayed in its dead cell round after round, deaf (offices room 2026-11-19: 5 rounds, 60 s).
       if (io.plainFriend && io.plainFriend(pid)) return 1;
-      // SUB.13.7 (and SUB.13.14.5): the seat link I ask for again now, or that is being dialled between us, is a path on its way while none of its dials failed: no cut is read and no door probe dials over it
-      { const L = links.get(pid); if ((sub.repipe && sub.seatIn && sub.seatIn.far === pid && !sub.seatIn.fails) || (L && !L.sb && L.in === io.me() && L.state !== 'up' && L.state !== 'closed' && !L.againFails)) return 1; }
+      // SUB.13.7 (and SUB.13.14.5): a seat link's dial is a path on its way, read the same at both its ends, so no cut is read
+      // and no door probe dials over it. My end: the link I ask for again now, or dial between us, while none of its dials failed
+      // (until its first answer the link is keyed by the holder's device tag, so the scan also matches the person it was asked of).
+      // The holder's end: the link its asker opened toward my own door, until it is up or closed (its own dial budget ends it).
+      if (sub.repipe && sub.seatIn && sub.seatIn.far === pid && !sub.seatIn.fails) return 1;
+      for (const L of links.values()) if (!L.sb && L.in === io.me() && L.state !== 'up' && L.state !== 'closed' && !L.againFails && (L.far === pid || L.againPid === pid)) return 1;
+      { const L = links.get(pid); if (L && !L.opener && !L.sb && L.farR === (io.sub ? io.sub() : 0) && L.state !== 'up' && L.state !== 'closed') return 1; }
       let c = cuts.get(pid);
       if (c && c.v >= 0 && now - c.vAt > ASK_MS) { cuts.delete(pid); c = null; }   // a verdict lives one dial: then ask again
       if (!c) {
@@ -2064,7 +2069,7 @@
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
       credChanged(pipeNo(a.link), 'granted');   // TURN.10.2: a fresh grant is the named change of a no-pipe
       const L = newLink(a.far.d, a.link, true, a.far.d, a.far.r); L.own = own;
-      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
+      if (relink && sub.seatIn && (pipeNo(a.link) === sub.seatIn.r || sub.seatIn.lg) && a.far.r === (io.sub ? io.sub() : 0) && (!sub.seatIn.lg || a.far.d === sub.seatIn.to)) { L.in = io.me(); L.inHeard = false; L.againFails = sub.seatIn.fails || 0; L.againPid = sub.seatIn.far || null; log('turn-sub seat link ' + a.link + ' again, at ' + a.far.d); }   // SUB.13.7: granted at the door I sit in
       sub.seatIn = null;
       sendAsk(L); askMine(L);
     }
