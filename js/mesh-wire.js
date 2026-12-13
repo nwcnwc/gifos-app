@@ -1652,6 +1652,10 @@
       RAW_SOCKET_SEND_FOR_TEST(obj) { if (stopped) return { err: 'stopped' }; if (!sock) makeSock(); if (sock.rejected) return { err: 'rejected' }; sock.send(obj); return { ok: true }; },
       relayUp() { return !!(sock && sock.state === 'up'); },
       relayRejected() { return (sock && sock.rejected) || 0; },   // the relay's final close code (gifos-net.js FATAL_CLOSES), 0 while it may still let me in
+      // The §LOCK door-side heal's own listing (PWSPLIT): a writer was behind me on my last list, so I read the door again
+      // at the grant's pace (DOOR_GRANT_PACE_MS) to hand it the grant again while it stays behind. Since DOORE3 nothing
+      // else lists the door on a clock: the audit runs only for E3.A's work, and a writer behind me is none of it.
+      doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while
       // I was away — a new room password above all — shows at once (R6).
