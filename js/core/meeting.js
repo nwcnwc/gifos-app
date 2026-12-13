@@ -15128,7 +15128,7 @@
         // Direct route recovered → drop any friend-relay for this peer.
         // SUB.13.14: ...unless my seat link to it is up on TURN beside a free friend (fr): the pair is carried first, then the TURN path ends
         let fr = null; try { fr = turnLinks && turnLinks.seatFree ? turnLinks.seatFree(pid) : null; } catch (e) {}
-        if (fr) { if (!p.freeSince) p.freeSince = now; } else p.freeSince = 0;
+        if (fr) { if (!p.freeSince) p.freeSince = now; } else { p.freeSince = 0; p.leaving = false; }
         if (p.connected && relayVia.has(pid) && !fr) stopRelayFor(pid, true);
         // Our relayer for this peer vanished → fall back and re-elect.
         const rv = relayVia.get(pid);
@@ -17269,7 +17269,7 @@
           // the friend has nothing of that person to carry and neither do I receive anything from it: nothing to wait for. If that person does send me media on
           // our own pc, the friend simply has not got that stream yet: do nothing, the link keeps carrying and the ordinary refusal hold re-asks
           let mine = false; try { mine = !!(tq && tq.stream && tq.stream.getTracks().some((t) => t.readyState === 'live')); } catch (e) {}
-          if (fr && !mine) { try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
+          if (fr && !mine && !playsVia(String(m.target))) { if (tq) tq.leaving = true; try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
         }
       } else if (m.k === 'relay-stream') {
         // Relayed: only from a verified relayer, never a forger's stream. The target is no link of mine, so its statement never
@@ -18485,7 +18485,7 @@
           meterFor(target, r.stream);
           updateTile(target);
         }
-        if (fin) { try { turnLinks.carryHere(target); } catch (e) {} }   // SUB.13.14: my carried leg is here: said to the far end over the seat link
+        if (fin) { if (t) t.leaving = true; try { turnLinks.carryHere(target); } catch (e) {} }   // SUB.13.14: my carried leg is here: said to the far end over the seat link
       }
     }
     function stopRelayFor(target, notifyVia) {
@@ -20907,7 +20907,7 @@
         if (amStager) {
           const ok = 'stg:' + myId;
           const hm0 = hopMeta(0, null);
-          const direct = stgDirectSet(s1row.map((m) => occPid(m)), s1col.map((m) => occPid(m)), (t) => { const q = peers.get(t); return !!(q && q.pc && q.connected); });
+          const direct = stgDirectSet(s1row.map((m) => occPid(m)), s1col.map((m) => occPid(m)), (t) => { const q = peers.get(t); return !!(q && q.pc && q.connected && !q.leaving); });   // SUB.13.14: a seat link whose carried leg is here is no direct receiver
           const pipesNow = pipePeers('send');   // SUB.13.2: a pipe whose mix I send carries the Stage
           const skipOwn = (t) => !t || t === myId;
           for (const t of s1peers) {
@@ -21452,8 +21452,11 @@
       ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted); },
       // SUB.13.14 THE CARRIED VOICE IS HERE (voiceHere's three outs, for the stream a friend carries for pid): its first audio track is live and not
       // muted, or the stream has no sound track, or pid's status says it is muted: the claim of a carry held beside a live seat link finishes then
+      // SUB.13.14 NOTHING I PLAY STILL ARRIVES OVER THAT PC: a claim of mine (the Stage feed, a share, a mix) is carried by pid's pc while it is my primary
+      playsVia = (tid) => { for (const c of mosIn.values()) if (c && c.via === tid && c.stream && !c.deadAt && !c.rest) return true; return false; },
       carriedFlows = (tid) => {
         const r = relayVia.get(tid); if (!r || !r.stream) return false;
+        if (playsVia(tid)) return false;
         const ts = typeof r.stream.getAudioTracks === 'function' ? r.stream.getAudioTracks() : [];
         if (!ts.length) return true;
         if (ts[0].readyState === 'live' && !ts[0].muted) return true;
