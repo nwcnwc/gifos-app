@@ -2471,6 +2471,7 @@
       // is what sets ITS encoder (a thin() of 'dial'/'up' only left the answerer's sound at 50 packets a second when muted).
       // A direct pipe carries video (setDirect), so it is never thin.
       thin(pid) { const L = links.get(pid); return !!L && L.state !== 'closed' && !L.video; },
+      onServer(pid) { const L = links.get(pid); return !!L && L.state !== 'closed' && !L.direct; },   // PAIDSOUND: the pair rides a TURN server (its video gets steps)
       busy(pid) { const L = links.get(pid); return !!L && L.busy; },
       farBusy(pid) { const L = links.get(pid); return !!L && L.video && L.farBusy; },
       // the pcs that run through TURN (the page watches their path, server and capacity)

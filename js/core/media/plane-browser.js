@@ -3498,10 +3498,10 @@
       if (encAc && encAc.state !== 'running') { try { const pr = encAc.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
       return encAc && encAc.state === 'running' ? encAc : null;
     };
-    // PAIDSOUND: a TURN link that carries no video yet (thin: free, or vouched before its move) takes its own encoder from the start.
-    // Shipped on the one encoder, its video's first step (TURN.13) unshipped the whole Stage job and shipped it again on its own
-    // encoder: new m-lines, a new sound track, 1.2-1.5 s without the Stage sound ~1 s after the video came on.
-    const encLinkOk = (p) => !(p && __C.turnLinks && (__C.turnLinks.videoStep(p.id) || (typeof __C.turnLinks.thin === 'function' && __C.turnLinks.thin(p.id))));
+    // PAIDSOUND: a link on a TURN server takes its own encoder from the start, before its video has a step (TURN.13). Shipped on
+    // the one encoder (thin, or vouched before its first step), the step unshipped the whole Stage job and shipped it again on its
+    // own encoder: new m-lines, a new sound track, 1.2-1.5 s without the Stage sound ~1 s after the video came on.
+    const encLinkOk = (p) => !(p && __C.turnLinks && (__C.turnLinks.videoStep(p.id) || (typeof __C.turnLinks.onServer === 'function' && __C.turnLinks.onServer(p.id))));
     function encWanted(job, p, tr) {
       return !!(tr && tr.kind === 'video' && job && typeof job.key === 'string' && job.key.indexOf('stg:' + __C.myId) === 0
         && !__C.IS_MOBILE && __C.MPipe && typeof __C.MPipe.encOk === 'function' && __C.MPipe.encOk() && __C.MPipe.encMakes(encKind) && encLinkOk(p));
@@ -4000,7 +4000,7 @@
     }
     function stagePipeSkip(owner, key, t) {
       if (!owner || !t) return false;
-      return (0, /*()*/__C.pipePeers)('send').indexOf(t) >= 0 && (__C.pipeStg.get(owner) === t || __C.mosAnn.has(t + '|' + key) || !(0, /*()*/__C.pipeVideo)(t));
+      return (0, /*()*/__C.pipePeers)('send').indexOf(t) >= 0 && (__C.pipeStg.get(owner) === t || __C.mosAnn.has(t + '|' + key) || (!__C.BROADCAST && !(0, /*()*/__C.pipeVideo)(t)));   // PAIDSOUND: a broadcast's far door plays the Stage lane only
     }
     function stageDebugSkip(owner, key, t, list) {
       if (owner !== __C.myId && relayHeldForTest(key, t)) return true;
@@ -5688,7 +5688,7 @@
             (t) => { const q = __C.peers.get(t); return !!(q && q.pc && q.connected && !q.leaving); }) : null;   // SUB.13.14: a seat link whose carried leg is here is no direct receiver: a friend's copy comes first
           const hmSb = { h, sb: 1 };
           // SUB.4.1: a free pipe hears the Stage inside its one mix (the pipes loop above), so no stage feed is shipped to it
-          for (const t of s1peers) { if (owner && pipesNow.indexOf(t) >= 0 && (__C.pipeStg.get(owner) === t || __C.mosAnn.has(t + '|' + key) || !(0, /*()*/__C.pipeVideo)(t))) continue; if (owner !== __C.myId && relayHeldForTest(key, t)) continue; if (oneRootSkipForTest(owner, t, s1peers)) continue; const s = pick(t); if (!s) continue; const jk = (0, /*()*/__C.shipJob)(key, t, s.st, (direct && !direct.has(t)) ? hmSb : s.m, up); if (jk) wanted.add(jk); }
+          for (const t of s1peers) { if (owner && pipesNow.indexOf(t) >= 0 && (__C.pipeStg.get(owner) === t || __C.mosAnn.has(t + '|' + key) || (!__C.BROADCAST && !(0, /*()*/__C.pipeVideo)(t)))) continue; if (owner !== __C.myId && relayHeldForTest(key, t)) continue; if (oneRootSkipForTest(owner, t, s1peers)) continue; const s = pick(t); if (!s) continue; const jk = (0, /*()*/__C.shipJob)(key, t, s.st, (direct && !direct.has(t)) ? hmSb : s.m, up); if (jk) wanted.add(jk); }
           const dnP = (0, /*()*/__C.occPid)(T.down(c)); // and DOWN — Stage audio folds at every ear
           const sd = pick(dnP);
           if (sd) {
