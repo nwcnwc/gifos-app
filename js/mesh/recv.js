@@ -120,7 +120,7 @@
         case 'HANDOFF': this.l16Handoff(m); return;   // L16.2
         case 'TAKEOVER': if (this.hasCoord && this.state === 3 && m.nc >= 0 && m.nc === m.from && m.nc !== id) { const a = newMsg('TAKEN'); a.nc = m.nc; a.id = id; this.emit(m.nc, a); } return;   // L16.2
         case 'TAKEN': this.l16Taken(m); return;
-        case 'GREETERS': this.onGreeters(m); return;
+        case 'GREETERS': this.onGreeters(m); if (this.pair4Held.length && !this.pair4Out()) this.pair4Serve(); return;   // PAIR.4: the list I asked for has landed
         case 'WHOHOME': this.onWhoHome(m); return;
         case 'HOME': this.onHome(m); return;
         case 'FIND': this.onFind(m); return;

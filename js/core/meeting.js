@@ -13118,9 +13118,16 @@
     // holds that member live or late. There is no presence beat and no presence clock on this page: a host that leaves,
     // crashes or drops off the network is gone when the mesh says that member is gone, like anyone else. The statement's
     // age is the limit of what a replayed name can claim, nothing more.
+    // LAW H.3.1 (TVCHURN, 2026-12-12): BETWEEN SEATS THE MEMBER LIST SAYS NOTHING. While my seat holds no row (a requeue, a heal move,
+    // a sub-walk, a way back) meshNode.hosts() answers null, "cannot say", which is not "no host". The page then keeps each host
+    // it read as proven at the last real read (hostHeld) for as long as that host's newest proven statement is inside HOST_PROOF_MS,
+    // and nothing else: a host not proven before is not credited while unknown, and the hold ends by itself at the statement's age.
+    // A page that was never seated holds nothing. Every reader of `admins` (blur reason noadmin, the status line, adminWatch,
+    // embedHosted, reconcileApp, the orders) then behaves the same with no change of its own.
     const MOD_SIGN_MS = __G.timings.MOD_SIGN_MS, HOST_PROOF_MS = __G.timings.HOST_PROOF_MS,
       roleVer = new Map(), roleChk = { n: 0 }, ROLE_VER_MAX = 64,   // the statements seen (pub|sig|sp): each is checked once
       roleBy = new Map(),   // member -> when its newest proven statement was signed
+      hostHeld = [],   // H.3.1: the proven hosts of the last real read of the member list (not me, not a test host)
       roleSig = { src: '', p: null },   // what my own statement was last signed for, and that signing
       hostTest = new Set();   // members a test names as hosts (hostPeerForTest)
     // My own statement: signed once I am a host and have my id, and again once a signing period.
@@ -13159,7 +13166,8 @@
     }, hostWait = () => {   // a host the mesh names (live or late) whose signed proof is not in yet, or is being checked: present, not yet proven
       if (roleChk.n) return true;
       let hs = null;
-      try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
+      try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = undefined; }   // a throw says nothing either way: not "cannot say"
+      if (hs === null && meshNode && typeof meshNode.hosts === 'function') return true;   // H.3.1: the mesh says "cannot say" (my seat holds no row): unknown is not absent, the page waits and does not say "no host"
       const now = Date.now();
       if (Array.isArray(hs)) for (const h of hs) {
         if (!h || h.pid == null || h.pid === myId || (h.state !== 'live' && h.state !== 'late')) continue;
@@ -13171,9 +13179,14 @@
       const now = Date.now(), out = [];
       let hs = null;
       try { hs = meshNode && typeof meshNode.hosts === 'function' ? meshNode.hosts() : null; } catch (e) { hs = null; }
-      if (Array.isArray(hs)) for (const h of hs) {
-        if (!h || h.pid == null || h.pid === myId || out.includes(h.pid)) continue;
-        if ((h.state === 'live' || h.state === 'late') && roleProven(h, now)) out.push(h.pid);
+      if (Array.isArray(hs)) {
+        for (const h of hs) {
+          if (!h || h.pid == null || h.pid === myId || out.includes(h.pid)) continue;
+          if ((h.state === 'live' || h.state === 'late') && roleProven(h, now)) out.push(h.pid);
+        }
+        hostHeld.length = 0; for (const id of out) hostHeld.push(id);   // a real read: this is what is held if the next answer is null
+      } else {   // H.3.1: no row, no list: keep what the last real read proved while its statement is inside its age; credit nothing new
+        for (const id of hostHeld) { const ts = roleBy.get(id); if (ts !== undefined && Math.abs(now - ts) <= HOST_PROOF_MS && !out.includes(id)) out.push(id); }
       }
       for (const id of hostTest) if (!out.includes(id)) out.push(id);
       if (amAdmin && myId && !out.includes(myId)) out.push(myId);
@@ -26400,7 +26413,7 @@
                 subs_on: !!subsOn(),
                 // the room's clear right as this seat reads it, the same readout the browser page gives guard.noblur: mode '' (none),
                 // 'stage' or 'all'; level is what this seat sends (0 clear); order: a host's blur order is on this seat
-                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: blurLevel(myStatus.blur),
+                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
@@ -26444,7 +26457,7 @@
               // counts, 'repick'). There is no chooser here and no camera to cycle: the seat's own pick is the same call the agent
               // camera's pick makes, and it stands for the camera whenever it is on.
               setPersonalBlur(0, true);
-              return yes({ picked: blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
+              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
             }
             case 'guard.mute_guests': {
               if (!amAdmin) return no('Only a host can mute guests.');
@@ -27746,6 +27759,8 @@
         try { renderFromOcc(); } catch (e) {}
         return { ok: true, key, pid: String(pid).slice(0, 12) };
       },
+      joinStateForTest: () => { let j = null, hw = null; try { j = joinState(); } catch (e) { j = { err: String(e).slice(0, 60) }; } try { hw = hostWait(); } catch (e) {} return { state: j.state, why: j.why, viewer: j.viewer, w: j.w && j.w.head ? String(j.w.head).slice(0, 80) : null, line: ((statusLine.count || "") + (statusLine.rest ? " " + statusLine.rest : "")).trim().slice(0, 140), why2: statusLine.why || "", st: statusLine.state || "", admins: admins.map((x) => String(x).slice(0, 6)), hostWait: hw, stageShows: (() => { try { return !!(0, /*()*/__M.stageFeedShows)(); } catch (e) { return null; } })(), stageIds: (() => { try { return stageIds().map((x) => String(x).slice(0, 6)); } catch (e) { return null; } })() }; },   // DEBUG test hook: the one join state and what it reads
+      admFastForTest: () => { let r = null, n = -1, sj = null; try { r = turnRaw(); } catch (e) {} try { n = (meshNode.hosts() || []).length; } catch (e) {} try { sj = joinState().state; } catch (e) {} return { adm: admins.length, grace: !!admGraceT, tick: !!admTickT, hosts: n, st: r ? r.state : null, hc: r ? !!r.hasCoord : null, js: sj }; },   // DEBUG test hook: the admin watch's own flags, cheap enough for a 100 ms loop
       embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
       hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey(), botSeat: hostBotKeep.orderSeat(), wakeAt: hostBotKeep.at(), hbc: myStatus.hbc || '' }),
       debugDump: () => {
@@ -28599,7 +28614,7 @@
         if (!st) return false;
         const o = modOf(id).blur; if (o && o.on) return false;
         if (stg && !(self ? meOnStage() : personOnStage(id, stg))) return false;
-        return (!st.camOff && blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
+        return (!st.camOff && __G.pure.blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
       };
       if (!others && asks('me', myStatus, true)) return true;
       return roomConsentIds().some((pid) => pid !== myId && held(pid) && asks(pid, statusOf.get(pid), false));
