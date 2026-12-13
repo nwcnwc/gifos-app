@@ -7748,6 +7748,7 @@
         relaySendSealed(to, 'boot', b.boot);
         relaySendSealed(to, 'fp', b.fp);
         if (msg.kind === 'answer') relaySendSealed(to, 'name', nameF);
+        { const pb = typeof peers !== 'undefined' && peers.get(to); if (pb) pb.sigBounce = { kind: msg.kind, pc: pb.pc, msg }; }   // L3.11.9: a bounce of this bootstrap walks it once (sigBounceWalk)
         return;
       }
       if (msg.kind === 'ice') {
@@ -11222,7 +11223,7 @@
       p.dialReqAt = now;
       // L16.3.2: the relay may not carry my ask (a deep seat): it walks. The polite side still only asks; an offer here would cross the initiator's at birth (e2e-sixth-audio).
       if (!relayUp() || !relayMayCarry(pid)) { fsigDialAsk(pid); return; }   // my card and nothing else (§FWD LINK SEAL)
-      try { relayName(pid); } catch (e) {}
+      try { if (relayName(pid)) p.sigBounce = { kind: 'ask', pc: p.pc || null }; } catch (e) {}   // L3.11.9: a bounce of this ask walks it once (sigBounceWalk)
     }
     // onDialRequest(p): a member sent me its name over the relay with no live
     // pair between us — "I am here, dial me". If I am solo too, a room-keyed
@@ -14606,6 +14607,33 @@
         broadcastStatus(); // push my sealed address out now
       }
       else if (m.t === 'nosock') {
+        // L3.11.9 A BOUNCED SIGNAL WALKS AT ONCE. The relay's {t:'nosock'} is the news that the far end holds no relay socket (a
+        // deep seat, or a page back from a reload that has not opened one yet). The signal it bounced (my unanswered offer, my
+        // answer, my dial ask) goes again once, at once, by the walked path (relayNoSock is set by then, so sendSig takes fsigSend),
+        // where it used to wait for the next round (the sweeper's re-offer, the next ask, seconds later). Those rounds keep their
+        // clocks: offerAgain and fsigDialAsk stamp nothing (lastKick, offerSentAt, dialReqAt stay). One relay send arms one walk
+        // (p.sigBounce, set where the relay took it); the first nosock after it spends it, so the frames of one bootstrap (name,
+        // boot, fp) give one walk, and a walked copy never arms another. (healing-laws L3.11.9)
+        function sigBounceWalk(to) {
+          const p = to && peers.get(to), b = p && p.sigBounce;
+          if (!b) return false;
+          p.sigBounce = null;
+          if (p.connected || (p.dc && p.dc.readyState === 'open') || p.pc !== b.pc) return false;   // the pair formed, or the pc it was for is gone
+          let sent = false;
+          if (b.kind === 'offer') sent = offerAgain(to, p, 'nosock-walk');
+          else if (b.kind === 'answer') {
+            const pc = p.pc;
+            if (pc && pc.signalingState === 'stable' && pc.remoteDescription && pc.localDescription && pc.connectionState !== 'failed' && pc.connectionState !== 'closed') {
+              sendSig(to, b.msg);
+              const cands = candsOfDesc(pc.localDescription);
+              if (cands.length) { if (iceBatchOk(to)) sendSig(to, { kind: 'ice', candidates: cands }); else for (const c of cands) sendSig(to, { kind: 'ice', candidate: c }); }
+              sent = true;
+            }
+          } else if (b.kind === 'ask' && (!p.pc || p.pc.signalingState === 'stable')) { fsigDialAsk(to); sent = true; }
+          p.sigBounce = null;   // a copy that found no walk and took the relay after all arms nothing: a re-walk is never re-walked
+          if (sent && typeof clog === 'function') clog('sig ' + b.kind + ' to ' + String(to).slice(0, 6) + ' walked again at once: the relay bounced it (L3.11.9)');
+          return sent;
+        }
         // §FWD: my routed frame's target holds no relay socket — the relay
         // said so explicitly instead of dropping silently. Mark it so the next
         // retry goes over the sponsor path immediately, not blind.
@@ -14613,7 +14641,7 @@
         if (m.to) { if (relayNoSock.size > 2048) relayNoSock.clear(); relayNoSock.set(m.to, Date.now()); }
         { const pb = m.to && peers.get(m.to); if (pb && pb.pc && pb.offerSentPc === pb.pc && pb.pc.signalingState === 'have-local-offer') pb.offerNoSockAt = Date.now(); }   // my unanswered offer reached no page: a dial request from it is answered at once (onDialRequest)
         // A greeter's joiner has gone: stop dialling it, its door slot is free. (A joiner's greeter that has gone: the seat hears BUSY{nosock} and asks the next.)
-        { const pn = m.to && peers.get(m.to); if (pn && pn.neverUp && meshCoord() && !coordKeyOf(m.to) && meshNode && meshNode.transport) { try { meshNode.transport(m.to, 'unanswered'); } catch (e) {} } }   // L33.13: a seat my view seats went deep, it did not go: no failed dial, the next offer walks (relayNoSock)
+        { const pn = m.to && peers.get(m.to); if (pn && pn.neverUp && meshCoord() && !coordKeyOf(m.to) && meshNode && meshNode.transport) { pn.sigBounce = null; try { meshNode.transport(m.to, 'unanswered'); } catch (e) {} } else sigBounceWalk(m.to); }   // L33.13: a seat my view seats went deep, it did not go: no failed dial, the next offer walks (relayNoSock); L3.11.9: the bounced signal walks now
       }
       else if (m.t === 'peer' && m.msg) {
         // A relay frame of the law's shape (the wire refused every other
