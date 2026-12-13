@@ -2334,6 +2334,8 @@
       // own voice flows here (the page's rule). hearOwn: I hear pid's own stream now, tell it. ownHeard: pid hears mine.
       hearOwn(pid) { const L = links.get(pid); if (!L || L.sb || L.in == null || L.state !== 'up') return; ownSync(L); if (L.hearOwn) return; L.hearOwn = true; L.hearN = 1; L.hearSaidAt = io.now(); log('sub-seat ' + L.l + ': I hear ' + short(L.far) + "'s own stream"); tvSend(L.far, { k: 'tv', q: 'e', l: L.l, b: 5 }); },
       ownHeard(pid) { const L = links.get(pid); return !!L && L.in != null && L.ownIn === L.in && !!L.ownHeard; },
+      // DEBUG test hook (lab only, TVCHURN2): the seat-link facts the probe samples; read by meeting.js pipeProbeForTest
+      linkInfoForTest(pid) { const L = links.get(pid); return L ? { l: L.l, st: L.state, dir: !!L.direct, in: L.in != null, seat: L.in === io.me(), sb: !!L.sb, hearOwn: !!L.hearOwn, hearEcho: !!L.hearEcho, ownHeard: !!L.ownHeard, hearN: L.hearN, cred: !!L.cred, mine: !!L.mine, upAt: L.upAt } : null; },
       seatHolder() { for (const L of links.values()) if (L.in === io.me() && !L.sb && L.state === 'up' && !L.direct && io.pcUp(L.far)) return L.far; return null; },
       // SUB.13.2: the holder my seat rides while it holds no cell: my seat link is up on any path (TURN or direct) and my own pc to it
       // reads up (the sim's sub13Rider): until my placement lands, my sound and my holder's mix keep riding that pc
