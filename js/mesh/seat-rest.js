@@ -288,6 +288,7 @@
         }
       }
       this.l383Tick();   // L38.3 (gaps2.js)
+      this.l1d8Tick();   // L1.8 (heal.js)
       this.l43Head();   // L43.4 (ijoin.js)
       if (this.pp < 0 && this.ppAskAt >= 0 && TICK - this.ppAskAt >= 16 && TICK - this.seatedAt <= 160 && !this.moving) {
         this.ppAskAt = TICK | 0; const adm = this.ppAdmitter(this.coord);

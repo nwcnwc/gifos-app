@@ -334,7 +334,7 @@
       { const hk = ckey(hole); if (this.darkHold.has(hk) && this.occGet(hk) < 0) this.darkHold.delete(hk); }
       if (this.darkHold.has(ckey(hole))) { return; } this.mvWhy = 'heal';
       if (this.l1KidHeals(hole) && ckey(down(hole)) !== ckey(this.coord)) { return; }
-      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { return; }
+      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { if (this.hasCoord && this.state === 3 && hole.pc === 0 && this.byeAt.has(ckey(hole)) && !this.l1d8Due.has(ckey(hole))) { this.l1d8Due.set(ckey(hole), (this.healAt + 12) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healAt due=%d', this.healAt + 12); } return; }   // L1.8: a dropped heal of a home hole whose goodbye I hold is retried when the guard lapses
       if (this.l13('L13.4')) { const hh = this.l13HeldAt.get(ckey(hole)); if (hh !== undefined && this.TICK - hh <= 32) { return; } }
       if (hole.pc === 0 && this.TICK - this.seatedAt < 60) { this.l383Due.set(ckey(hole), (this.seatedAt + 60) | 0); return; }   // L38.3: the goodbye is read again when my view comes of age (gaps2.js)   // L1.1
       this.lastChurn = this.TICK | 0;
@@ -348,7 +348,7 @@
           const b = this.byeAt.get(ckey(hole)); if (!sub && b !== undefined && this.TICK - b < 8 * pcDepth(this.coord.pc) + 8) return;
         }
       }
-      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { return; }
+      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { if (hole.pc === 0 && this.byeAt.has(hk) && !this.l1d8Due.has(hk)) { this.l1d8Due.set(hk, (this.healTry.get(hk) + 45) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healTry due=%d', this.healTry.get(hk) + 45); } return; }   // L1.8
       this.rmNamedOwner = !(this.l13('L13.5') && hole.pc !== 0 && hole.i === 0);   // (the C++ guard clears it on every exit)
       try {
         { const w = this.rmWitness(hole, -1); if (!w) { if (this.rmAskDue(hk)) this.rmAsk(hole); return; } }
@@ -1510,6 +1510,13 @@
       const ak = ckey(anc); if (!(this.occGet(ak) < 0 || TICK - this.lastAck >= K.L9_LONE) || this.softSitting(ak)) return null;
       for (const p of this.f.fabricOpenPeers(id)) if (this.f.fabricLinkCarries(id, p)) return null;
       return anc;
+    },
+
+    // LAW L1.8 A DROPPED HEAL IS RETRIED: a heal() that a guard dropped for a home hole whose goodbye I hold is called again when the guard lapses (once per lapse)
+    // C++: mesh_heal.inc:Seat::l1d8Tick
+    l1d8Tick() {
+      if (this.l1d8Due.size === 0) return; const TICK = this.TICK; const due = []; for (const [k, v] of this.l1d8Due) if (TICK >= v) due.push(k);
+      for (const k of due) { this.l1d8Due.delete(k); const b = this.byeAt.get(k); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0 || !this.hasCoord || this.state !== 3 || this.moving) continue; this.heal(unck(k)); }
     },
   });
 

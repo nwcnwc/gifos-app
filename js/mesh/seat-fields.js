@@ -771,6 +771,7 @@
     ["l40Hold", "bool"],   // bool = false  (line 1947)
     ["l381N", "u8"],   // uint8_t = 0  (line 1949)
     ["l383Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1949)
+    ["l1d8Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1949)
     ["l920DeafAt", "i32"],   // int = -1  (line 1951)
     ["sigSeen", "<str>"],   // OSet<string>  (line 1959)
     ["byeRly", "{str:i32}"],   // OMap<string,int>  (line 1960)
