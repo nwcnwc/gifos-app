@@ -26448,7 +26448,7 @@
                 subs_on: !!subsOn(),
                 // the room's clear right as this seat reads it, the same readout the browser page gives guard.noblur: mode '' (none),
                 // 'stage' or 'all'; level is what this seat sends (0 clear); order: a host's blur order is on this seat
-                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: blurLevel(myStatus.blur),
+                clear: { mode: String(clearNoPwMode() || ''), level: blurLevelFor('me'), out: outboundKindNow(), blur: __G.pure.blurLevel(myStatus.blur),
                   cam_off: !!myStatus.camOff, order: !!(myId && modOf(myId).blur && modOf(myId).blur.on) },
                 blur_all: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsBlocked() },
                 mute_guests: { offered: !!amAdmin, on: !!amAdmin && !!allGuestsMuted() },
@@ -26492,7 +26492,7 @@
               // counts, 'repick'). There is no chooser here and no camera to cycle: the seat's own pick is the same call the agent
               // camera's pick makes, and it stands for the camera whenever it is on.
               setPersonalBlur(0, true);
-              return yes({ picked: blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
+              return yes({ picked: __G.pure.blurLevel(myStatus.blur) === 0, camera: myStatus.camOff ? 'off' : 'on', out: outboundKindNow(), level: blurLevelFor('me') });
             }
             case 'guard.mute_guests': {
               if (!amAdmin) return no('Only a host can mute guests.');
@@ -28647,7 +28647,7 @@
         if (!st) return false;
         const o = modOf(id).blur; if (o && o.on) return false;
         if (stg && !(self ? meOnStage() : personOnStage(id, stg))) return false;
-        return (!st.camOff && blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
+        return (!st.camOff && __G.pure.blurLevel(st.blur) === 0) || !!st.rb || !!st.scr;
       };
       if (!others && asks('me', myStatus, true)) return true;
       return roomConsentIds().some((pid) => pid !== myId && held(pid) && asks(pid, statusOf.get(pid), false));
