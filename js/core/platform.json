@@ -88,6 +88,7 @@
    "__L",
    "clearInterval",
    "clearTimeout",
+   "crypto",
    "fetch",
    "localStorage",
    "location",
