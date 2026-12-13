@@ -591,7 +591,10 @@
     // C++: mesh.cpp:Seat::l167Stand
     l167Stand(rival, rivalBorn) { if (!(this.f.fabricDoors()) || rival < 0 || rival === this.id || rivalBorn < 0 || this.rmBornAt < 0) return false; return placeBefore(this.id, this.rmBornAt, rival, rivalBorn); },
     // C++: mesh.cpp:Seat::claimBorn
-    claimBorn(m) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, m.ck); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
+    claimBorn(m) { return this.claimBornAt(m, m.ck); },   // L25.19
+    // C++: mesh.cpp:Seat::claimBornAt
+    // L25.19.3: the re-birth reads the cell the frame speaks for: a PHONE names it in coord (ck is unset), HELLO/YIELD/CLAIM in ck, so the caller says which
+    claimBornAt(m, k) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, k); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
     // C++: mesh.cpp:Seat::memberLate   (L16.7.2: a cell's holder stands against a claimant only while my member law reads it live)
     // L2.9.1 / L2.9.2: my record that cell k went empty (empty in my view, my own goodbye / memo / drop record or a confirmed
     // loss, any age, my ear open): the record's seat, -1 for none named, or undefined for no record (C++: cellGoneRec).

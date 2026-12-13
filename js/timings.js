@@ -145,6 +145,7 @@
     DISCONNECTED_DEAD_SMALL_MS: 78000,   // ms
     DLG_TAP2_MS: 300,   // ms
     DOOR_FIRST_FRAME: 4,   // tick
+    DOOR_GRANT_PACE_MS: 30000,   // ms
     DOOR_PING_MS: 4000,   // ms
     DOOR_PONG_WAIT_MS: 5100,   // ms
     DOOR_REDIAL_CAP: 40000,   // ms

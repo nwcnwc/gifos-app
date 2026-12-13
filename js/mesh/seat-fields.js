@@ -146,6 +146,11 @@
       ["holder", "i32"],   // int  (line 1476)
       ["mv", "bool"],   // bool = false  (line 1476)
     ],
+    L2526: [   // C++: mesh.cpp:Seat::L2526
+      ["rival", "i32"],   // int  (line 1717)
+      ["at", "i32"],   // int  (line 1717)
+      ["logged", "bool"],   // bool  (line 1717)
+    ],
     L20H: [   // C++: mesh.cpp:Seat::L20H
       ["x", "i32"],   // int  (line 1753)
       ["at", "i32"],   // int  (line 1753)
@@ -662,6 +667,7 @@
     ["d6Mark", "bool"],   // bool = false  (line 1680)
     ["lkCarried", "i32"],   // int = -1  (line 1683)
     ["selfLeaseAt", "i64"],   // long long = -1  (line 1689)
+    ["standAt", "{i32:L2526}"],   // OMap<int,L2526>  (line 1717)
     ["l20Out", "{u64:(i32,i32)}"],   // OMap<uint64_t,pair<int,int>>  (line 1753)
     ["l20Hold", "{u64:L20H}"],   // OMap<uint64_t,L20H>  (line 1753)
     ["l13RowMemo", "{u64:(i32,i32)}"],   // OMap<uint64_t,pair<int,int>>  (line 1754)

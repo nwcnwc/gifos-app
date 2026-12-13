@@ -7844,7 +7844,22 @@
     // reads (it holds a socket: it registered). It adopts, re-keys, re-knocks
     // under the room's key, and heals its own mates over their pairs. Paced
     // per writer; the epoch guard absorbs a grant the writer already took.
-    const behindHealAt = new Map(); // pid -> last door-grant (throttle)
+    // THE HEAL KEEPS ITS PACE (PWSPLIT, 2026-12-13). The door-side heal was built on E3's periodic re-knock: every
+    // Section-1 seat read the door every 100-200 s, so a writer behind me met my grant again within one period. DOORE3
+    // (2026-12-03) ended that clock: the audit runs only for E3.A's work, and after the one audit a mate's death verdict
+    // buys, a seat holding the new key never read the door again. A grant that audit sent while the writer could not
+    // take it (cut off from me, or its door evidence older than the change) was the only one. So: while my last list
+    // names a writer behind me, I read the door again DOOR_GRANT_PACE_MS later, and each such listing hands it the grant
+    // again (the same pace paces the grant per writer: behindHealAt, pid -> last door-grant). A listing with nobody behind
+    // arms nothing: the heal stops when the writer took the key, left, or was voted out (pwShut writers arm nothing).
+    // One statement, so the core part's step numbers stay as they are.
+    const behindHealAt = new Map(),
+      DOOR_GRANT_PACE_MS = __G.timings.DOOR_GRANT_PACE_MS,
+      behindRelist = { t: 0 },
+      armBehindRelist = () => {
+        if (behindRelist.t) return;
+        behindRelist.t = setTimeout(() => { behindRelist.t = 0; try { if (meshNode && meshNode.doorRelist) meshNode.doorRelist('behind'); } catch (e) {} }, DOOR_GRANT_PACE_MS);
+      };
     let behindHeld = [];   // writers read at the door before this socket's order was signed: the lock closes the door to them, so this may be the only sight of them
     function healBehindDoor(list) {
       if (!Array.isArray(list) || !list.length) return;
@@ -7856,7 +7871,8 @@
         const pid = b && b.p, key = b && b.key;
         if (!pid || pid === myId || !key) continue;
         if (pwShut(pid)) continue; // excluded on purpose (banned, forged, voted out) — never healed
-        if (now - (behindHealAt.get(pid) || 0) < 30000) continue;
+        armBehindRelist();   // still behind: my next look at the door is at the grant's pace (above)
+        if (now - (behindHealAt.get(pid) || 0) < DOOR_GRANT_PACE_MS) continue;
         behindHealAt.set(pid, now);
         if (behindHealAt.size > 256) for (const [k, t] of behindHealAt) if (now - t > 60000) behindHealAt.delete(k);
         if (typeof clog === 'function') clog('door-grant ' + String(pid).slice(0, 6) + ' (blob under a key I replaced)');

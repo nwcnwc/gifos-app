@@ -230,6 +230,23 @@
       this.clearVouch(m.ck, m.id, 'hello');
     },
 
+    // C++: mesh_seat.inc:Seat::l2526Ruled
+    // L25.26: a stand is an appeal, heard once: a later yield from the same arbiter for the same rival, past one appeal round trip (2*RC_LAND)
+    // and within LEASE_T of my first stand to it, is a ruling made with my proof in hand; a rival whose own goodbye from my cell I hold is stale news.
+    l2526Ruled(by, rival) {
+      const it = this.standAt.get(by); if (it === undefined || it.rival !== rival) return false;
+      const d = this.TICK - it.at; if (it.at < this.seatedAt || d <= 2 * K.RC_LAND || d > K.LEASE_T) return false;
+      if (this.byeFloor(rival, ckey(this.coord)) >= 0) { this.trace('L25.26-GONE', this.id, this.coord, 'by=%d rival=%d', by, rival); return false; }
+      if (!it.logged) { it.logged = true; this.trace('L25.26-RULED', this.id, this.coord, 'by=%d rival=%d since=%lld', by, rival, d); }
+      return true;
+    },
+    // C++: mesh_seat.inc:Seat::l2526Stand
+    // the first stand of an appeal keeps its tick; a bounded table
+    l2526Stand(by, rival) {
+      const it = this.standAt.get(by); if (it !== undefined && it.rival === rival && it.at >= this.seatedAt && this.TICK - it.at <= K.LEASE_T) return;
+      if (this.standAt.size >= 64) this.standAt.clear();
+      this.standAt.set(by, { rival, at: this.TICK, logged: false });
+    },
     // C++: mesh_seat.inc:Seat::onYield
     onYield(m) {
       const id = this.id, TICK = this.TICK;
@@ -253,8 +270,8 @@
         if (!ok) { const ak = this.arbCellOf(by); const hasAk = ak !== null; if (this.l8511Drop(by)) return;   /* L8.51.1 (mesh_island.inc) */ if (!this.arbiterIs(by) || (hasAk && this.ppPendingSim(ak, by))) { this.pendYBy = by; this.pendYAt = TICK; this.pendYCk = m.ck; this.pendYNc = m.nc; this.pendYPp = m.pp; this.pendYPpAt = m.ppAt; this.pendYPpL = m.ppL; this.pendYBorn = m.born; } return; }
       }
       if (roomTerm(this, 1) && m.nc >= 0 && m.nc !== id) { const cb = this.l829Bye.get(m.nc); if (cb !== undefined && TICK - cb <= K.RELAY_TTL) { this.trace('L8.29-ANSWER', id, this.coord, 'by=%d named=%d', by, m.nc); this.emit(by, hello(ckey(this.coord), id)); return; } }   // L8.29
-      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc)) { this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
-      if (this.l167Stand(m.nc, m.born)) { this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
+      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
+      if (this.l167Stand(m.nc, m.born) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
       if (!this.moving && this.l25Yield(m, by)) return;   // L25
       if (!this.moving && this.placer >= 0 && this.placer !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.placer);
       if (!this.moving && this.l25OrderBy >= 0 && TICK - this.l25OrderAt <= 2 * K.L11_ARRIVE && this.l25OrderBy !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.l25OrderBy);
@@ -554,8 +571,8 @@
       if (m.coord.pc === 0) { this.setOcc(pk, pid); this.liveMark(pk); this.noteS1(pk); }   // FIRST-HAND
       if (this.pendYBy === pid && TICK - this.pendYAt <= 8 && this.hasCoord && this.state === 3 && this.pendYCk === ckey(this.coord) && this.arbOk(pid)) {
         this.pendYBy = -1;
-        if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc)) { this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.5
-        if (this.l167Stand(this.pendYNc, this.pendYBorn)) { this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.7
+        if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc) && !this.l2526Ruled(pid, this.pendYNc)) { this.l2526Stand(pid, this.pendYNc); this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.5
+        if (this.l167Stand(this.pendYNc, this.pendYBorn) && !this.l2526Ruled(pid, this.pendYNc)) { this.l2526Stand(pid, this.pendYNc); this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.7
         if (!this.moving && (roomTerm(this, -1) || this.lineForeign())) { const y = newMsg('YIELD'); y.ck = this.pendYCk; y.id = pid; y.nc = this.pendYNc; y.pp = this.pendYPp; y.ppAt = this.pendYPpAt; y.ppL = this.pendYPpL; y.born = this.pendYBorn; if (this.l25Yield(y, pid)) { this.trace('L25.11-DEFERRED', id, this.coord, 'by=%d nc=%d', pid, this.pendYNc); return; } }   // L25.11
         if (!this.moving && this.l25Nonsense(pid, this.pendYNc, 'deferred')) return;   // L25.15
         this.trace('YIELD-TAKEN', id, this.coord, 'by=%d site=pendY nc=%d ypp=%d yppAt=%d mypp=%d myppAt=%d born=%lld moving=%d', this.pendYBy, this.pendYNc, this.pendYPp, this.pendYPpAt, this.pp, this.ppAt, this.rmBornAt, this.moving ? 1 : 0); if (this.moving) { this.rbWhy = 'pendY'; this.rollbackMove(); } else this.l40Go(this.pendYNc !== id ? this.pendYNc : -1, 'T1-yield'); return;
