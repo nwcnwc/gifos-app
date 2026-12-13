@@ -9154,6 +9154,18 @@
           const c = meshCoord(); if (!c || c.pc !== 0) return [];
           return [myId].concat(meshNode.standbyCands().filter((x) => x.pid !== myId && !relayGone.has(x.pid) && !rowByeAt(x.pid)).map((x) => x.pid));
         },
+        // SUB.13.14: the Section-1 seats of my door as my seat's view holds them (the mesh node's own list, cell order), each as T.seatFriend reads it:
+        // capable (not on cellular data: the beat's link class; the page knows no phone flag of a peer), direct (my own pc to it is open and no TURN link or
+        // standby: the page reads no selected pair of a plain pc, a plain pc is built with no TURN servers, a gathered relay candidate says otherwise), conns
+        // (its last status beat's connections, less those it reaches through TURN: the way turnFriend reads a friend)
+        friendSeats: () => {
+          if (!meshNode || !myId) return [];
+          const c = meshCoord(); if (!c || c.pc !== 0) return [];
+          return meshNode.standbyCands().filter((x) => x.pid !== myId && !relayGone.has(x.pid) && !rowByeAt(x.pid)).map((x) => {
+            const q = peers.get(x.pid), cn = connsOf.get(x.pid), tc = tcOf.get(x.pid) || [];
+            return { id: x.pid, capable: (clsOf.get(x.pid) || 0) !== 1, direct: !!(q && q.connected && !(turnLinks && turnLinks.isLink(x.pid)) && !(q.pc && q.pc.__relayCand)), conns: cn ? cn.filter((t) => tc.indexOf(t) < 0) : null };
+          });
+        },
         // SUB.8.1 a probe's dial is DIRECT ONLY, and a miss ends it: the connection the probe made is closed and forgotten
         // (never one the seat links to, never a TURN link's). A probe that lingered was a pair with no path, and the
         // friend-hop tick asked a carrier for it every FHOP_RELAY_ASK: the forwarded offers and answers crossed the pipe.
@@ -9208,7 +9220,7 @@
           // The TURN layer closes this pc on its own (a walk, a heal, a lost or replaced path): the seat did not ask for it, so its
           // Link is told first (page-closed: an orderly close at my end). pcBye alone marks the close as the seat's own, and the
           // seat kept a Link open on a dead channel: a walker's knock to the door it walked to rode it and was lost (SUB.10.4).
-          if (!linkTo(pid)) { try { if (meshNode && meshNode.transport) meshNode.transport(pid, 'page-closed'); } catch (e) {} pcBye(pid, 'turn-' + why); } else if (p.pc) rebuildPc(p, 'turn-' + why);
+          if (!linkTo(pid) && why !== 'free') { try { if (meshNode && meshNode.transport) meshNode.transport(pid, 'page-closed'); } catch (e) {} pcBye(pid, 'turn-' + why); } else if (p.pc) rebuildPc(p, 'turn-' + why);   // SUB.13.14 'free': a friend carries the pair now: the pc ends, the peer, its tile and the carried claim stay (a fresh idle pc, never dropPeer)
         },
         // TURN.11: the subscribers present in the MEETING (another room's subscriber counts while its statement is fresh)
         subs: () => __G.meetTurn.subsPresent(turnSubs, Date.now(), meshKnows, turnSubFreshMs(), myId),
@@ -15111,16 +15123,20 @@
         if (__M.WEBKIT_TILE && p.video && p.stream && p.video._wkPending === p.stream && !p.relayed && p.connected && p.dc && p.dc.readyState === 'open' && mediaOk(pid) !== false) (0, /*()*/__M.wkQuietBind)(p.video, p.stream, p);
         if (relayJobs.size && typeof relayFollow === 'function') relayFollow(pid);   // the carries I run for this person keep their current tracks
         // Direct route recovered → drop any friend-relay for this peer.
-        if (p.connected && relayVia.has(pid)) stopRelayFor(pid, true);
+        // SUB.13.14: ...unless my seat link to it is up on TURN beside a free friend (fr): the pair is carried first, then the TURN path ends
+        let fr = null; try { fr = turnLinks && turnLinks.seatFree ? turnLinks.seatFree(pid) : null; } catch (e) {}
+        if (fr) { if (!p.freeSince) p.freeSince = now; } else p.freeSince = 0;
+        if (p.connected && relayVia.has(pid) && !fr) stopRelayFor(pid, true);
         // Our relayer for this peer vanished → fall back and re-elect.
         const rv = relayVia.get(pid);
         if (rv) { const viaP = peers.get(rv.via); if (!viaP || !viaP.connected) stopRelayFor(pid, false); }
+        if (rv && rv.pending && relayVia.get(pid) === rv) claimRelayStreams();   // SUB.13.14: a carry held beside the live seat link finishes when its media flows (or its pc closes)
         // No direct route for a while → ask the best mutual friend to
         // forward their media to us (a volunteer TURN made of friends).
         // FHOP.9: the best carrier score first (its link class, my pc's own
         // loss and round trip to it), the smallest id on a tie.
-        if (!p.connected && !p.absentSince && !relayVia.has(pid) && fhWanted(pid)
-            && p.downSince && now - p.downSince > __G.timings.FHOP_RELAY_ASK_MS && now - (p.relayAskAt || 0) > __G.timings.FHOP_RELAY_ASK_MS) {   // the direct verdict, and the gap between two asks (FHOP_RELAY_ASK)
+        if ((!p.connected || fr) && !p.absentSince && !relayVia.has(pid) && fhWanted(pid)
+            && (p.connected ? p.freeSince : p.downSince) && now - (p.connected ? p.freeSince : p.downSince) > __G.timings.FHOP_RELAY_ASK_MS && now - (p.relayAskAt || 0) > __G.timings.FHOP_RELAY_ASK_MS) {   // (a pair with a pc: the clock of the free friend, never downSince)   // the direct verdict, and the gap between two asks (FHOP_RELAY_ASK)
           const refused = relayRefusal.get(pid) || {};
           const refusedNow = (r) => !!(refused[r] && now - refused[r] < 30000);
           const cands = myConns().filter((r) => r !== pid
@@ -18414,15 +18430,34 @@
 
     function claimRelayStreams() {
       for (const [target, r] of relayVia) {
-        if (r.stream) continue;
-        const viaP = peers.get(r.via);
-        if (!viaP || !viaP.incoming) continue;
-        // exact-id mapping only — and never the relayer's own announced feed
-        const found = viaP.incoming.find((st) => st.id === r.streamId && st.id !== viaP.ownSid);
-        if (!found) continue;
-        r.stream = found;
-        try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayclaim', target, { via: r.via }); } catch (e) {}
+        if (r.stream && !r.pending) continue;
+        if (!r.stream) {
+          const viaP = peers.get(r.via);
+          if (!viaP || !viaP.incoming) continue;
+          // exact-id mapping only — and never the relayer's own announced feed
+          const found = viaP.incoming.find((st) => st.id === r.streamId && st.id !== viaP.ownSid);
+          if (!found) continue;
+          r.stream = found;
+          try { if (DEBUG_ON && window.__beatTap) window.__beatTap('relayclaim', target, { via: r.via }); } catch (e) {}
+        }
         const t = peers.get(target);
+        // SUB.13.14 A CARRY BESIDE A LIVE SEAT LINK IS HELD: the pair's pc is up on TURN and a free friend carries it. The stream is claimed, but the tile,
+        // the meter and the ear keep the own stream until the carried media really flows (carriedFlows, checked here by the sweep and by the carried
+        // track's unmute); then one swap, below, and the link is told (carryHere). Its pc closing meanwhile ends the wait: the claim finishes at once.
+        let fin = false;
+        if (t && t.connected) {
+          let fr = null; try { fr = turnLinks && turnLinks.seatFree ? turnLinks.seatFree(target) : null; } catch (e) {}
+          if (fr || r.pending) {
+            let flows = true; try { flows = !!fr && carriedFlows(target); } catch (e) {}
+            if (!flows) {
+              r.pending = true;
+              try { const at = r.stream.getAudioTracks()[0]; if (at && !at.__carryWatch) { at.__carryWatch = true; at.addEventListener('unmute', () => { try { claimRelayStreams(); } catch (e) {} }, { once: true }); } } catch (e) {}
+              continue;
+            }
+            fin = true;
+          }
+        }
+        r.pending = false;
         if (t) {
           t.relayed = r.via;
           t.noRoute = false; t.downSince = 0;
@@ -18436,6 +18471,7 @@
           meterFor(target, r.stream);
           updateTile(target);
         }
+        if (fin) { try { turnLinks.carryHere(target); } catch (e) {} }   // SUB.13.14: my carried leg is here: said to the far end over the seat link
       }
     }
     function stopRelayFor(target, notifyVia) {
@@ -21400,6 +21436,15 @@
     }
     const isPipePeer = (pid, side) => !!pid && pipePeers(side).indexOf(pid) >= 0,
       ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted); },
+      // SUB.13.14 THE CARRIED VOICE IS HERE (voiceHere's three outs, for the stream a friend carries for pid): its first audio track is live and not
+      // muted, or the stream has no sound track, or pid's status says it is muted: the claim of a carry held beside a live seat link finishes then
+      carriedFlows = (tid) => {
+        const r = relayVia.get(tid); if (!r || !r.stream) return false;
+        const ts = typeof r.stream.getAudioTracks === 'function' ? r.stream.getAudioTracks() : [];
+        if (!ts.length) return true;
+        if (ts[0].readyState === 'live' && !ts[0].muted) return true;
+        const sm = statusOf.get(tid); return !!(sm && sm.muted);
+      },
       // SUB.13.2 THE VOICE IS HERE when the media my cell's plain path carries for that person flows on this pc: a stager's voice is
       // its Stage feed (its own stream carries none: the voice rides the feed), a row mate's is its own stream. A person the app
       // muted, or whose stream has no sound track, has no voice to wait for: the arrival is the condition, never a wait for ever.

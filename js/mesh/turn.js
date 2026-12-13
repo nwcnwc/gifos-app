@@ -155,6 +155,14 @@
     for (const c of cands) if (!c.head && c.id !== e && c.id !== notX && c.standbys < 2) return c.id;
     return e;
   }
+  // C++: mesh_turn.inc:sub13Friend   (SUB.13.14: a free friend takes the seat link's pair. seats: the Section-1 seats of my door in my own view, in
+  // cell order, each { id, capable, direct, conns }: direct is my own pc to it open on a direct pair (no relay, no TURN link or standby), conns the
+  // pid list of its last status beat (null: none heard). me, far: the seat link's two ends. The first seat that is neither end, is capable, direct,
+  // and names far among its connections; else null)
+  function seatFriend(me, far, seats) {
+    for (const s of seats || []) if (s && s.id !== me && s.id !== far && s.capable && s.direct && Array.isArray(s.conns) && s.conns.indexOf(far) >= 0) return s.id;
+    return null;
+  }
   // C++: mesh_turn.inc:turnTick (the sweep's pick)   (B: the pipe { a, b, direct }; A, Z: the Section-1 seats of its two sides, each end first;
   // f.known(x, y): a try found that pair reaches without a relay; f.endA(), f.endB(): standbyEnd for each side.
   // (1) a pair known to reach, sharing the fewest seats with the pipe; (2) with none, or beside a direct pipe when that pair shares a seat with it:
@@ -172,6 +180,6 @@
   function takeoverOk(S, s1a, s1b) { return !!S.up && !!s1a && !!s1b; }
 
   const api = Object.freeze({ turnClients, turnSessionBytes, turnVideoBytes, turnVouchOrder,
-    waitNew, waitSpan, waitDue, waitRefused, waitJitter, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost, standbyEnd, standbyPair, standbyStands, takeoverOk });
+    waitNew, waitSpan, waitDue, waitRefused, waitJitter, headWaited, probeNew, probePick, probeNext, vouchHold, pathBetter, endHolds, pipeLost, standbyEnd, standbyPair, standbyStands, takeoverOk, seatFriend });
   if (isNode) module.exports = api; else GifOS.meshTurn = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
