@@ -21436,8 +21436,8 @@
     // no pipe until it takes over: nothing media rides it.
     // SUB.13.2 ONE PC, ONE SENDER, TWO SIDES: a seat link (a TURN seat walked into my door on it, or I walked into the far end's)
     // carries each end's mix to the other until that end sits; the two sides of that end are let go apart. PLAY: the far end's mix
-    // plays until that person's own voice arrives on the pc (their own stream claimed, its audio track live and flowing), and in that
-    // moment I tell the far end so on the link. SEND: my mix to the far end goes on until it says the same of mine ('e' b 5): never
+    // plays until that person's voice is here on the pc (voiceHere: their Stage feed if they are a stager, else their own stream, its
+    // audio track live and flowing; nothing to wait for from a muted person or a stream with no sound), and in that moment I tell the far end so on the link. SEND: my mix to the far end goes on until it says the same of mine ('e' b 5): never
     // a silence at the hand-over, whichever own stream comes first. Every other site takes the union (pipePeers).
     // side: none = both sides (the union), 'play', 'send'; 'ride' = my holder while my seat rides it with no cell (SUB.13.2)
     function pipePeers(side) {
@@ -21447,13 +21447,28 @@
     }
     const isPipePeer = (pid, side) => !!pid && pipePeers(side).indexOf(pid) >= 0,
       ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted); },
+      // SUB.13.2 THE VOICE IS HERE when the media my cell's plain path carries for that person flows on this pc: a stager's voice is
+      // its Stage feed (its own stream carries none: the voice rides the feed), a row mate's is its own stream. A person the app
+      // muted, or whose stream has no sound track, has no voice to wait for: the arrival is the condition, never a wait for ever.
+      voiceHere = (q) => {
+        if (!q) return false;
+        const live = (st) => { const ts = st && typeof st.getAudioTracks === 'function' ? st.getAudioTracks() : []; return !!st && (!ts.length || ts.some((t) => t.readyState === 'live' && !t.muted)); };
+        if (stageIds().includes(q.id)) return live(stageFeedStream(q.id));
+        // the sender parks its off-Stage voice toward me as 'audience' when I may not take the Stage (outboundPlan: BROADCAST && !canStage(p.id)):
+        // a non-stager brings me no voice at all, nothing to wait for. voiceHere mirrors the sender's parks 'stage' and 'audience' and
+        // its no-voice cases (muted status, no sound track); a self-leased seat is not mirrored (it carries nothing while leased, its lease ends).
+        if (BROADCAST && !canStage(myId)) return true;
+        if (ownVoiceFlows(q)) return true;
+        const sm = statusOf.get(q.id);
+        return !!(sm && sm.muted) || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length);
+      },
       pipeSide = (send) => {
         if (!turnLinks || typeof turnLinks.pipeEnds !== 'function') return [];
         const c = meshCoord(); if (!c || c.pc !== 0) return [];
         const out = [];
         for (const e of turnLinks.pipeEnds()) {
           if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
-          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : ownVoiceFlows(q))) continue;
+          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : voiceHere(q))) continue;
           if (q && q.connected) out.push(e.peer);
         }
         return out.sort();
@@ -21568,7 +21583,7 @@
           clog('aud ' + String(e.peer).slice(0, 6) + ' ' + o.join(' ') + ' snd=' + tr.join(',') + by + ' dc=' + dcAll + ' neg=' + neg); }).catch(() => {});
       }
       // SUB.13.2: the far person's own voice flows here: say so on the seat link (its mix to me may end), at once (the unmute hook)
-      if (typeof turnLinks.hearOwn === 'function') for (const e of turnLinks.pipeEnds()) if (e && e.in && e.up && !e.standby && ownVoiceFlows(peers.get(e.peer))) turnLinks.hearOwn(e.peer);
+      if (typeof turnLinks.hearOwn === 'function') for (const e of turnLinks.pipeEnds()) if (e && e.in && e.up && !e.standby && voiceHere(peers.get(e.peer))) turnLinks.hearOwn(e.peer);
       const now = pipePeers(), sig = now.join(',') + '|' + now.map((h) => (pipeVideo(h) ? 1 : 0)).join('') + '|' + pipePeers('play').join(',') + '|' + pipePeers('send').join(',');
       for (const [o, h] of [...pipeStg]) if (now.indexOf(h) < 0) pipeStg.delete(o);
       for (const h of now) for (const ak of mosAnn.keys()) if (ak.indexOf(h + '|stg:') === 0) pipeStg.set(ak.slice(h.length + 5).split('^')[0], h);   // this stager is on that pipe's side
