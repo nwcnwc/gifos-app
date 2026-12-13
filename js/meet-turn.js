@@ -756,6 +756,8 @@
       const mineP = L.sb && L.liveEnd === io.me() ? livePipe(pipeNo(L.l)) : null; if (mineP) mineP.sbUp = false;
       log('turn-link closed ' + short(L.far) + ' ' + why);
       if (L.upAt > 0) subChanged('a pipe of mine');
+      /* SUB.13.13: a seat link of mine (I am its holder) ended for good: its number is owed to the service, said once (shutStep) */
+      if (L.in != null && L.in !== io.me() && !L.sb && L.upAt > 0 && pipeNo(L.l) > 0 && (why === 'samedoor' || SEAT_LOST.has(why))) shutOwe(L, why);
       if (!L.sb && L.l[0] === 'l' && L.upAt > 0 && why !== 'standby-took-over' && why !== 'replaced' && why !== 'healed' && why !== 'walked' && why !== 'gave-up' && (io.sub ? io.sub() : 0) === pipeNo(L.l)) sub.repipe = true;
       // SUB.13.7 A SEAT LINK THAT IS LOST: its TURN seat (me) asks again at once under its number (one ask, a re-pipe; refused: TURN.10's
       // ladder), naming its holder's device (the Worker grants at the door I sit in: the holder while the relay lists it there, else the usual pick)
@@ -1342,6 +1344,50 @@
         }
         if (!rg.want) rg.w = T.waitNew();
       }, () => { if (g === rg.gen) { rg.st = 'idle'; const back = ng !== netGen; rg.net = !back; if (!back) T.waitRefused(rg.w, 0, 'no-answer', io.now()); rg.retryAt = back ? 0 : io.now() + T.waitSpan(rg.w, 0, RETRY_MS); } });
+    }
+
+    // ---- SUB.13.13 A SEAT LINK THAT ENDS SAYS SO: ITS NUMBER IS FREE (docs/turn-0926.md) -------------------------------------
+    /* A walked-in number lives only in its seat link; door r is empty by design, so nothing but its credential's expiry (15-30 min) ends its
+       record at the service, and it counts in the meeting's budget till then. The HOLDER of the seat link (the end that stays in the room)
+       tells the service ONCE when the link ended for good: a DEBT the page keeps (number -> the TURN seat's page), not an event.
+       Due at once when the link closed as a plain seat (samedoor, SUB.13.5); any other end of a seat link (SEAT_LOST) when its TURN seat is no
+       longer in my seat's view and no link to that page exists (it left): never while it is in my view (its TURN seat re-pipes under
+       the number, SUB.13.7), and dropped when a link under that number is up again. Refused: said again on the sub asks' backoff, at
+       most WALK_SAY times (the service's own expiry is the fallback). The TURN seat's own end never asks. */
+    const shutDebt = new Map();   /* number r -> { far: the TURN seat's page, now: due at once, n: asks made, retryAt, st, w: the wait of the refusal held, gen } */
+    function shutOwe(L, why) {
+      const r = pipeNo(L.l);
+      shutDebt.set(r, { far: L.far, now: why === 'samedoor', n: 0, retryAt: 0, st: 'idle', w: T.waitNew(), gen: 0 });
+      log('turn-sub shut ' + r + ' owed (' + why + ')');
+    }
+    function shutStep(now) {
+      if (!shutDebt.size || !io.askSub || !io.tdoors) return;
+      const s0 = io.seat();
+      for (const [r, D] of Array.from(shutDebt)) {
+        if (D.st !== 'idle') continue;
+        let back = false; for (const L of links.values()) if (L.state !== 'closed' && pipeNo(L.l) === r) { back = true; break; }
+        if (back) { shutDebt.delete(r); log('turn-sub shut ' + r + ' dropped: a link under it is up again'); continue; }
+        if (!D.now && (!s0 || (s0.view || []).indexOf(D.far) >= 0 || links.has(D.far))) continue;   /* its TURN seat is still here, or a link to it is on: not for good */
+        if (now < D.retryAt) continue;
+        D.st = 'busy'; const g = ++D.gen;
+        const failed = (a) => {
+          if (shutDebt.get(r) !== D || g !== D.gen) return;
+          D.st = 'idle'; D.n++;
+          const why = a && a.unavailable ? String(a.unavailable).slice(0, 40) : 'no-answer';
+          if (why === 'no-room' || (a && a.pending) || D.n >= WALK_SAY) { shutDebt.delete(r); log('turn-sub shut ' + r + ' dropped (' + (a && a.pending ? 'the service does not know the word' : why) + ', ' + D.n + ' ask' + (D.n === 1 ? '' : 's') + '): the record ends at its credential\'s expiry'); return; }
+          T.waitRefused(D.w, 0, why, io.now()); D.retryAt = io.now() + T.waitSpan(D.w, 0, RETRY_MS);
+          log('turn-sub shut ' + r + ' refused ' + why + ': again in ' + Math.round((D.retryAt - io.now()) / 1000) + ' s');
+        };
+        Promise.resolve(io.tdoors()).then((x) => {
+          const d = x && typeof x === 'object' ? x.v : x;
+          return d ? io.askSub({ room: String(io.sid()), doors: d, shut: r }) : null;
+        }).then((a) => {
+          if (shutDebt.get(r) !== D || g !== D.gen) return;
+          if (a && a.shut) { shutDebt.delete(r); log('turn-sub shut ' + r + ' said: the number is free'); return; }
+          if (a && a.live) { shutDebt.delete(r); log('turn-sub shut ' + r + ': its door holds a seat, the number lives on'); return; }
+          failed(a);
+        }, () => failed(null));
+      }
     }
 
     // ---- THE WARM STANDBY ---------------------------------------------------------------------------------------------
@@ -2185,6 +2231,7 @@
       planVideo(now);
       subStep(now);
       regrantStep(now);
+      shutStep(now);
       walkOutStep(now);
       if (now - lastFactAt >= FACT_EVERY_MS) {
         lastFactAt = now;
@@ -2305,6 +2352,7 @@
       farOne(pid) { const L = links.get(pid); if (!L || L.sb || L.state !== 'up') return false; if (L.in === L.far) return true; return L.in == null && Array.isArray(L.farS1) && L.farS1.length === 1 && L.farS1[0] === pid; },
       relayed(pid) { const L = links.get(pid); return !!L && L.state !== 'closed' && !L.direct; },
       alone(pid) { sub13Alone(pid); },
+      shutDebts() { return Array.from(shutDebt, ([r, D]) => ({ r, far: D.far, now: D.now, n: D.n })); },   /* SUB.13.13: the numbers I owe the service a word for */
       walkOut() { const o = wo.out; wo.out = null; return o; },
       walkJoin() { const o = wo.join; wo.join = null; return o; },
       walkRefused() { const o = wo.refuse; wo.refuse = []; return o; },
