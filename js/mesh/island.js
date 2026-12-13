@@ -160,7 +160,7 @@
       this.memo.clear();   // L3.14's courtesy is for cells of the door I sat at: a seat that enters another door holds none of its cells for anybody (TURN.5.3)
       for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x);   // (SUB.13.6: the TURN seat I said "you alone" to founds the door I enter: my pc to it stays)
       this.l16Anch = false; this.l16Ho = -1; this.l16Until = 0; this.l16Round = 0; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.l16Saw = false;
-      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.ref13 = -1; this.ref13R = -1; this.state = 0; this.join();
+      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.ref13 = -1; this.ref13R = -1; this.state = 0; this.join();
     },
     // C++: mesh_island.inc:Seat::pipeOut
     // Each end of a joining connection is one more child of the other. What I send my far end is the room fold built
@@ -288,7 +288,7 @@
       this.cutHalf.clear(); if (said >= 0) this.cutHalf.add(said);
       const bare = this.cutBareAt >= 0 && said < 0;   /* TURN.5.5: no pc of mine carried: nobody reached me, so I have no half (a report on time in my table is older than my pcs going down) */
       if (this.coord.pc === 0 && !bare) for (const d of this.s1tab.values()) { if (d.at >= 0 && d.by >= 0 && d.by !== this.id && this.LT() - d.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) this.cutHalf.add(d.by); }
-      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.cutLeftAt = this.TICK | 0; this.cutBareAt = -1; if (said >= 0) this.cutSaw = -1; this.subEarly = false; this.requeue('TURN.5.3-cut');   /* TURN.5.6: this entry is a cut leaver-s: its ask may open on its own verdicts */   // (the goodbye goes by the door, D6c.4)
+      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.cutLeftAt = this.TICK | 0; this.cutBareAt = -1; if (said >= 0) this.cutSaw = -1; this.subEarly = false; this.j12At = -1; this.requeue('TURN.5.3-cut');   /* TURN.5.6: this entry is a cut leaver-s: its ask may open on its own verdicts */   // (the goodbye goes by the door, D6c.4)
       if (this.line >= 0) { this.trace('LINEAGE', this.id, null, 'from=%d to=-1 why=cut', this.line); this.line = -1; this.mergeTick = -1; }   // TURN.5.3.3: I left that room: no frame of mine is its door moving (SUB.1 b), and none of its seats' frames moves mine
     },
     // C++: mesh_island.inc:Seat::pipeBeat
@@ -332,7 +332,7 @@
       this.trace('ISLAND', this.id, null, 'asked=%zu since=%d rounds=%d reach=%d', this.lastGreeters.length, this.islandAskAt, this.islandAskN + 1, typeof this.f.fabricReachSeated === 'function' ? this.f.fabricReachSeated(this.id) : -1);   // reach: the oracle's count (netmatrix bar), -1 without groups
       this.l850Seated = false; this.ehAt = -1; this.ehAskAt = -1; this.ehFrom.clear(); this.foundKnock = true; this.found475 = this.l8475();
       if (this.dvSet.size && this.dvAt < this.TICK) { this.dvGap = 0; this.dvAt = this.TICK + K.REDIAL_GAP; }   // L8.54.14: a held seeker that founds after all: its first re-ask REDIAL_GAP from the founding
-      this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandLast = false; this.genKey = this.w.lv.URL_KEY ? this.w.lv.URL_KEY : this.genKey ? this.genKey : this.myKey; /* L8.1.4: a founder that holds the meeting's key (it sat in this meeting) founds under it, as a page with the link key does */ /* a founder with no link key mints its own (C++: islandFound) */ const e = []; this.lineAt = this.TICK; /* L8.52.3: before take(): my registration at the door carries my epoch */ this.take({ pc: 0, r: 0, i: 0 }, -1, e); this.islandFounder = true; this.lineAdopt(this.id, this.TICK, 'found'); this.lineFork = true;
+      this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandLast = false; this.genKey = this.w.lv.URL_KEY ? this.w.lv.URL_KEY : this.genKey ? this.genKey : this.myKey; /* L8.1.4: a founder that holds the meeting's key (it sat in this meeting) founds under it, as a page with the link key does */ /* a founder with no link key mints its own (C++: islandFound) */ const e = []; this.lineAt = this.TICK; /* L8.52.3: before take(): my registration at the door carries my epoch */ this.take({ pc: 0, r: 0, i: 0 }, -1, e); this.islandFounder = true; this.lineAdopt(this.id, this.TICK, 'found'); this.lineFork = true;
     },
 
     // C++: mesh_island.inc:Seat::l3117Stray

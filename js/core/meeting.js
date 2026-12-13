@@ -7664,6 +7664,7 @@
         relaySendSealed(to, 'boot', b.boot);
         relaySendSealed(to, 'fp', b.fp);
         if (msg.kind === 'answer') relaySendSealed(to, 'name', nameF);
+        { const pb = typeof peers !== 'undefined' && peers.get(to); if (pb) pb.sigBounce = { kind: msg.kind, pc: pb.pc, msg }; }   // L3.11.9: a bounce of this bootstrap walks it once (sigBounceWalk)
         return;
       }
       if (msg.kind === 'ice') {
@@ -11138,7 +11139,7 @@
       p.dialReqAt = now;
       // L16.3.2: the relay may not carry my ask (a deep seat): it walks. The polite side still only asks; an offer here would cross the initiator's at birth (e2e-sixth-audio).
       if (!relayUp() || !relayMayCarry(pid)) { fsigDialAsk(pid); return; }   // my card and nothing else (§FWD LINK SEAL)
-      try { relayName(pid); } catch (e) {}
+      try { if (relayName(pid)) p.sigBounce = { kind: 'ask', pc: p.pc || null }; } catch (e) {}   // L3.11.9: a bounce of this ask walks it once (sigBounceWalk)
     }
     // onDialRequest(p): a member sent me its name over the relay with no live
     // pair between us — "I am here, dial me". If I am solo too, a room-keyed
@@ -14131,6 +14132,7 @@
             return turnLinks.held(was) ? 2 : 1;
           },
           probe: () => !!(turnLinks && relayTv && turnLinks.probe()),   // JOIN.2: my first ask stalled: dial the heads of the other doors the relay lists (no Worker call)
+          probeOut: () => !!(turnLinks && relayTv && turnLinks.probeOut && turnLinks.probeOut()),   // JOIN.1.2: my stall probe has something out (the Worker is asked only once it has not)
           look: () => { if (turnLinks && relayTv && turnLinks.look()) turnSubWantAt = Date.now(); },   // SUB.2.5.1: my seat is a held newcomer: its ask stays alive (it goes when the wait is over) and the page looks at the door list on tag 4's pace
           pipeEnds: () => (turnLinks ? turnLinks.pipeEnds() : []),
           seatHolder: () => (turnLinks && turnLinks.seatHolder ? turnLinks.seatHolder() : null),
@@ -14522,6 +14524,33 @@
         broadcastStatus(); // push my sealed address out now
       }
       else if (m.t === 'nosock') {
+        // L3.11.9 A BOUNCED SIGNAL WALKS AT ONCE. The relay's {t:'nosock'} is the news that the far end holds no relay socket (a
+        // deep seat, or a page back from a reload that has not opened one yet). The signal it bounced (my unanswered offer, my
+        // answer, my dial ask) goes again once, at once, by the walked path (relayNoSock is set by then, so sendSig takes fsigSend),
+        // where it used to wait for the next round (the sweeper's re-offer, the next ask, seconds later). Those rounds keep their
+        // clocks: offerAgain and fsigDialAsk stamp nothing (lastKick, offerSentAt, dialReqAt stay). One relay send arms one walk
+        // (p.sigBounce, set where the relay took it); the first nosock after it spends it, so the frames of one bootstrap (name,
+        // boot, fp) give one walk, and a walked copy never arms another. (healing-laws L3.11.9)
+        function sigBounceWalk(to) {
+          const p = to && peers.get(to), b = p && p.sigBounce;
+          if (!b) return false;
+          p.sigBounce = null;
+          if (p.connected || (p.dc && p.dc.readyState === 'open') || p.pc !== b.pc) return false;   // the pair formed, or the pc it was for is gone
+          let sent = false;
+          if (b.kind === 'offer') sent = offerAgain(to, p, 'nosock-walk');
+          else if (b.kind === 'answer') {
+            const pc = p.pc;
+            if (pc && pc.signalingState === 'stable' && pc.remoteDescription && pc.localDescription && pc.connectionState !== 'failed' && pc.connectionState !== 'closed') {
+              sendSig(to, b.msg);
+              const cands = candsOfDesc(pc.localDescription);
+              if (cands.length) { if (iceBatchOk(to)) sendSig(to, { kind: 'ice', candidates: cands }); else for (const c of cands) sendSig(to, { kind: 'ice', candidate: c }); }
+              sent = true;
+            }
+          } else if (b.kind === 'ask' && (!p.pc || p.pc.signalingState === 'stable')) { fsigDialAsk(to); sent = true; }
+          p.sigBounce = null;   // a copy that found no walk and took the relay after all arms nothing: a re-walk is never re-walked
+          if (sent && typeof clog === 'function') clog('sig ' + b.kind + ' to ' + String(to).slice(0, 6) + ' walked again at once: the relay bounced it (L3.11.9)');
+          return sent;
+        }
         // §FWD: my routed frame's target holds no relay socket — the relay
         // said so explicitly instead of dropping silently. Mark it so the next
         // retry goes over the sponsor path immediately, not blind.
@@ -14529,7 +14558,7 @@
         if (m.to) { if (relayNoSock.size > 2048) relayNoSock.clear(); relayNoSock.set(m.to, Date.now()); }
         { const pb = m.to && peers.get(m.to); if (pb && pb.pc && pb.offerSentPc === pb.pc && pb.pc.signalingState === 'have-local-offer') pb.offerNoSockAt = Date.now(); }   // my unanswered offer reached no page: a dial request from it is answered at once (onDialRequest)
         // A greeter's joiner has gone: stop dialling it, its door slot is free. (A joiner's greeter that has gone: the seat hears BUSY{nosock} and asks the next.)
-        { const pn = m.to && peers.get(m.to); if (pn && pn.neverUp && meshCoord() && !coordKeyOf(m.to) && meshNode && meshNode.transport) { try { meshNode.transport(m.to, 'unanswered'); } catch (e) {} } }   // L33.13: a seat my view seats went deep, it did not go: no failed dial, the next offer walks (relayNoSock)
+        { const pn = m.to && peers.get(m.to); if (pn && pn.neverUp && meshCoord() && !coordKeyOf(m.to) && meshNode && meshNode.transport) { pn.sigBounce = null; try { meshNode.transport(m.to, 'unanswered'); } catch (e) {} } else sigBounceWalk(m.to); }   // L33.13: a seat my view seats went deep, it did not go: no failed dial, the next offer walks (relayNoSock); L3.11.9: the bounced signal walks now
       }
       else if (m.t === 'peer' && m.msg) {
         // A relay frame of the law's shape (the wire refused every other
@@ -21360,8 +21389,8 @@
     // no pipe until it takes over: nothing media rides it.
     // SUB.13.2 ONE PC, ONE SENDER, TWO SIDES: a seat link (a TURN seat walked into my door on it, or I walked into the far end's)
     // carries each end's mix to the other until that end sits; the two sides of that end are let go apart. PLAY: the far end's mix
-    // plays until that person's own voice arrives on the pc (their own stream claimed, its audio track live and flowing), and in that
-    // moment I tell the far end so on the link. SEND: my mix to the far end goes on until it says the same of mine ('e' b 5): never
+    // plays until that person's voice is here on the pc (voiceHere: their Stage feed if they are a stager, else their own stream, its
+    // audio track live and flowing; nothing to wait for from a muted person or a stream with no sound), and in that moment I tell the far end so on the link. SEND: my mix to the far end goes on until it says the same of mine ('e' b 5): never
     // a silence at the hand-over, whichever own stream comes first. Every other site takes the union (pipePeers).
     // side: none = both sides (the union), 'play', 'send'; 'ride' = my holder while my seat rides it with no cell (SUB.13.2)
     function pipePeers(side) {
@@ -21371,13 +21400,28 @@
     }
     const isPipePeer = (pid, side) => !!pid && pipePeers(side).indexOf(pid) >= 0,
       ownVoiceFlows = (q) => { const at = q && q.stream && q.ownSid && q.stream.id === q.ownSid ? q.stream.getAudioTracks()[0] : null; return !!(at && at.readyState === 'live' && !at.muted); },
+      // SUB.13.2 THE VOICE IS HERE when the media my cell's plain path carries for that person flows on this pc: a stager's voice is
+      // its Stage feed (its own stream carries none: the voice rides the feed), a row mate's is its own stream. A person the app
+      // muted, or whose stream has no sound track, has no voice to wait for: the arrival is the condition, never a wait for ever.
+      voiceHere = (q) => {
+        if (!q) return false;
+        const live = (st) => { const ts = st && typeof st.getAudioTracks === 'function' ? st.getAudioTracks() : []; return !!st && (!ts.length || ts.some((t) => t.readyState === 'live' && !t.muted)); };
+        if (stageIds().includes(q.id)) return live(stageFeedStream(q.id));
+        // the sender parks its off-Stage voice toward me as 'audience' when I may not take the Stage (outboundPlan: BROADCAST && !canStage(p.id)):
+        // a non-stager brings me no voice at all, nothing to wait for. voiceHere mirrors the sender's parks 'stage' and 'audience' and
+        // its no-voice cases (muted status, no sound track); a self-leased seat is not mirrored (it carries nothing while leased, its lease ends).
+        if (BROADCAST && !canStage(myId)) return true;
+        if (ownVoiceFlows(q)) return true;
+        const sm = statusOf.get(q.id);
+        return !!(sm && sm.muted) || (!!q.stream && !!q.ownSid && q.stream.id === q.ownSid && !q.stream.getAudioTracks().length);
+      },
       pipeSide = (send) => {
         if (!turnLinks || typeof turnLinks.pipeEnds !== 'function') return [];
         const c = meshCoord(); if (!c || c.pc !== 0) return [];
         const out = [];
         for (const e of turnLinks.pipeEnds()) {
           if (!e || !e.up || e.standby || e.peer === myId || out.indexOf(e.peer) >= 0) continue; const q = peers.get(e.peer);
-          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : ownVoiceFlows(q))) continue;
+          if (e.in && q && (send ? typeof turnLinks.ownHeard === 'function' && turnLinks.ownHeard(e.peer) : voiceHere(q))) continue;
           if (q && q.connected) out.push(e.peer);
         }
         return out.sort();
@@ -21492,7 +21536,7 @@
           clog('aud ' + String(e.peer).slice(0, 6) + ' ' + o.join(' ') + ' snd=' + tr.join(',') + by + ' dc=' + dcAll + ' neg=' + neg); }).catch(() => {});
       }
       // SUB.13.2: the far person's own voice flows here: say so on the seat link (its mix to me may end), at once (the unmute hook)
-      if (typeof turnLinks.hearOwn === 'function') for (const e of turnLinks.pipeEnds()) if (e && e.in && e.up && !e.standby && ownVoiceFlows(peers.get(e.peer))) turnLinks.hearOwn(e.peer);
+      if (typeof turnLinks.hearOwn === 'function') for (const e of turnLinks.pipeEnds()) if (e && e.in && e.up && !e.standby && voiceHere(peers.get(e.peer))) turnLinks.hearOwn(e.peer);
       const now = pipePeers(), sig = now.join(',') + '|' + now.map((h) => (pipeVideo(h) ? 1 : 0)).join('') + '|' + pipePeers('play').join(',') + '|' + pipePeers('send').join(',');
       for (const [o, h] of [...pipeStg]) if (now.indexOf(h) < 0) pipeStg.delete(o);
       for (const h of now) for (const ak of mosAnn.keys()) if (ak.indexOf(h + '|stg:') === 0) pipeStg.set(ak.slice(h.length + 5).split('^')[0], h);   // this stager is on that pipe's side
@@ -27761,6 +27805,10 @@
       },
       joinStateForTest: () => { let j = null, hw = null; try { j = joinState(); } catch (e) { j = { err: String(e).slice(0, 60) }; } try { hw = hostWait(); } catch (e) {} return { state: j.state, why: j.why, viewer: j.viewer, w: j.w && j.w.head ? String(j.w.head).slice(0, 80) : null, line: ((statusLine.count || "") + (statusLine.rest ? " " + statusLine.rest : "")).trim().slice(0, 140), why2: statusLine.why || "", st: statusLine.state || "", admins: admins.map((x) => String(x).slice(0, 6)), hostWait: hw, stageShows: (() => { try { return !!(0, /*()*/__M.stageFeedShows)(); } catch (e) { return null; } })(), stageIds: (() => { try { return stageIds().map((x) => String(x).slice(0, 6)); } catch (e) { return null; } })() }; },   // DEBUG test hook: the one join state and what it reads
       admFastForTest: () => { let r = null, n = -1, sj = null; try { r = turnRaw(); } catch (e) {} try { n = (meshNode.hosts() || []).length; } catch (e) {} try { sj = joinState().state; } catch (e) {} return { adm: admins.length, grace: !!admGraceT, tick: !!admTickT, hosts: n, st: r ? r.state : null, hc: r ? !!r.hasCoord : null, js: sj }; },   // DEBUG test hook: the admin watch's own flags, cheap enough for a 100 ms loop
+      pipeProbeForTest: () => { const o = { play: [], send: [], ride: [], cell: null, ends: [] }; const sh = (x) => String(x).slice(0, 6); try { o.play = pipePeers('play').map(sh); o.send = pipePeers('send').map(sh); o.ride = pipePeers('ride').map(sh); o.cell = !!meshCoord(); } catch (e) { o.err = String(e).slice(0, 60); }
+        try { for (const e of turnLinks.pipeEnds()) { const q = peers.get(e.peer), at = q && q.stream ? q.stream.getAudioTracks() : []; let sm = null; try { const s2 = statusOf.get(e.peer); sm = s2 ? !!s2.muted : null; } catch (e2) {}
+          o.ends.push({ p: sh(e.peer), up: e.up, sb: e.standby, in: e.in, seat: e.seat, dir: e.direct, conn: !!(q && q.connected), ownSid: q && q.ownSid ? sh(q.ownSid) : null, sid: q && q.stream ? sh(q.stream.id) : null, same: !!(q && q.stream && q.ownSid && q.stream.id === q.ownSid), at: at.map((t) => [t.readyState, t.muted ? 1 : 0, t.enabled ? 1 : 0]), flows: ownVoiceFlows(q), smuted: sm, inc: q && q.incoming ? q.incoming.map((x) => [sh(x.id), x.getAudioTracks().map((t) => t.readyState[0] + (t.muted ? 'm' : '') + (t.enabled ? '' : 'd')).join(''), x.getVideoTracks().length]) : null, rel: !!(q && q.relayed), lk: turnLinks.linkInfoForTest ? turnLinks.linkInfoForTest(e.peer) : null }); } } catch (e) { o.err2 = String(e).slice(0, 60); }
+        return o; },   // DEBUG test hook (lab only, TVCHURN2): pipePeers sides, the cell, each pipe end's own-stream facts
       embedHostedForTest: () => ({ hosted: embedHosted(), admins: adminsNow().map((x) => String(x).slice(0, 10)), hosts: (() => { try { return (meshNode.hosts() || []).map((h) => [String(h.pid).slice(0, 10), h.state, !!h.proof]); } catch (e) { return []; } })() }),   // TVVIEW: the player's hosted verdict and the presence it reads
       hostOrderForTest: () => ({ order: hostRecOrder(), star: Object.keys(modTable['*'] || {}), hrec: (modTable['*'] || {}).hrec || null, adminRoom: hasAdminRoom(), amAdmin: !!amAdmin, admins: (admins || []).length, room: roomKey(), botSeat: hostBotKeep.orderSeat(), wakeAt: hostBotKeep.at(), hbc: myStatus.hbc || '' }),
       debugDump: () => {

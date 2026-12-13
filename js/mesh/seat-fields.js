@@ -559,6 +559,7 @@
     ["lastGreetersAt", "[i32]"],   // vector<int>  (line 1362)
     ["greetersAt", "i32"],   // int = -1  (line 1363)
     ["resumeTries", "i32"],   // int = 0  (line 1363)
+    ["rcTakeAt", "i32"],   // int = -1  (line 1363)
     ["triedSilent", "<i32>"],   // OSet<int>  (line 1364)
     ["findAckAt", "i32"],   // int = -1  (line 1365)
     ["held", "[Held]"],   // vector<Held>  (line 1369)
@@ -930,6 +931,7 @@
     ["islandAskN", "i32"],   // int = 0  (line 2042)
     ["forkAt", "i32"],   // int = -1  (line 2042)
     ["subEarly", "bool"],   // bool = false  (line 2042)
+    ["j12At", "i32"],   // int = -1  (line 2042)
     ["islandFounder", "bool"],   // bool = false  (line 2042)
     ["forkSilent", "bool"],   // bool = false  (line 2042)
     ["islandAsked", "<i32>"],   // OSet<int>  (line 2042)
@@ -1314,6 +1316,7 @@
     haveRoster: false,
     greetersAt: -1,
     resumeTries: 0,
+    rcTakeAt: -1,
     findAckAt: -1,
     reserving: false,
     heldAgain: false,
@@ -1552,6 +1555,7 @@
     islandAskN: 0,
     forkAt: -1,
     subEarly: false,
+    j12At: -1,
     islandFounder: false,
     forkSilent: false,
     islandLast: false,
