@@ -841,7 +841,7 @@
     $('awho-btn').onclick = function () { var w = $('awho'); w.hidden = !w.hidden; $('awho-btn').setAttribute('aria-expanded', w.hidden ? 'false' : 'true'); };
     $('leavebtn').onclick = function () { C.act.leaveMeeting(); };
     $('left-rejoin').onclick = function () { location.reload(); };
-    $('left-close').onclick = function () { location.href = GifOS.update ? GifOS.update.homeHref() : './';   /* the update library's one answer (C.homeHref left the core with the screen helpers and threw here) */ };
+    $('left-close').onclick = function () { location.href = GifOS.update ? GifOS.update.homeHref() : './';   /* the update library's one answer (the core's name for it left with the screen helpers, and this tap threw) */ };
 
     // ---- WATCH MODE (#watch=1: GifOS Monitor's frame for one room) ---------------------------------------------------
     // The Monitor shows a room's cameras as small stills it asks for itself and opens one camera at a time, full size, in
