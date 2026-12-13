@@ -24255,7 +24255,7 @@
           consumed: () => LIC.consumed(),
         });
         LIC.read();
-        if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => LIC.read()); }
+        if (!LIC.read.heard && __G.rights.on) { LIC.read.heard = true; __G.rights.on(() => { LIC.read(); capMineCheck().catch(() => false).then((took) => { if (took) refreshRoleSig(); }); }); }   // credentials installed here (a file, the agent op): a captor key now held is asked for at once, not at the next renewal
         // (d) A standing credential (a care pass) is its device's: the meeting this device is in now is the one that uses it.
         // Its place is often still live from the page just left (that ticket lasts TICKET_S), so the use takes it over
         // (force: the oldest place gives way, as a choice would) and never asks; an organization's 'keep' still never moves.
