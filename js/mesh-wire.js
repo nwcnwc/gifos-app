@@ -1554,7 +1554,7 @@
       meetingFar() { return layer ? layer.meetingFar() : 0; },
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
-      hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
+      hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : null; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role; null (H.3.1) while the seat holds no row: cannot say
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
       // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
       // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
