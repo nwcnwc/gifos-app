@@ -2280,7 +2280,7 @@
         // link ends and its pc is the room's ordinary connection (a plain seat: no credential, no re-ask)
         if (L.state === 'up' && !L.sb && L.in != null && !L.direct && L.opener) probeRound(L, now, [io.me()], [L.far]);
         if (L.state === 'up' && !L.sb && L.in != null && L.direct && seatPlain(L, s0)) { log('sub-seat ' + L.l + ' direct in place: a plain seat (SUB.13.5)'); close(L, 'samedoor', true); continue; }
-        if (L.state === 'up' && !L.sb && L.in == null) warmStandby(L, now);   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
+        if (L.state === 'up' && !L.sb && L.in == null && !(!L.opener && L.farR === (io.sub ? io.sub() : 0))) warmStandby(L, now);   /* SUB.13.7: a link whose far end asked from MY OWN door is its seat link from the ask (a pipe joins two doors), before its 'e' word is heard: no pipe standby is warmed on it (warmed in that moment, the standby's second path on the one pc met the seat's move to its paid pool: the move went unseen and the Stage feed did not flow) */   // SUB.8: a direct pipe keeps its standby too (the bridging seat may leave). (A seat link's standby, SUB.13.4, is not built on the page yet: a room of two needs none)
         if (L.look && L.state === 'up' && L.mineRelay !== null && now - L.nSentAt > RETRY_MS) { L.nSentAt = now; tvSend(L.far, { k: 'tv', q: 'n', l: L.l, b: L.mineRelay ? 0 : 1 }); }   // TURN.7.2: my half of the path, said again now and then (a lost word would leave the two ends apart)
         if (L.state === 'up' || L.state === 'dial') io.keep(L.far);
         pump(L);
