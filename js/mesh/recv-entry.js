@@ -163,7 +163,7 @@
       if (this.state === 1) {
         if (noCell) { const rnd = (this.l53HedgeFor === this.retryAt); this.retryAt = TICK - 10; this.l532Empty(m.from, rnd); return; }
         this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: a plain greeter opened: an ordinary joiner
-        if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
+        if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
         if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'home'); if (m.lineF) this.lineFork = true; }
         this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; this.seatTries = 0; this.resumeTries = 0;
         let t;

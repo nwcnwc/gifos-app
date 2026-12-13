@@ -97,15 +97,15 @@
   // ---- readings of the core's answers ----
   function watchCount(C) {   // people watching: the room less the stage and the hosts
     var up = new Set();
-    try { C.stageIds().forEach(function (id) { up.add(id); }); } catch (e) {}
-    try { C.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
+    try { C.model.stage.ids().forEach(function (id) { up.add(id); }); } catch (e) {}
+    try { C.model.door.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
     return Math.max(0, C.model.members.roomHeadCount() - up.size);
   }
   function nameOf(C, id, label) {
     if (label) return String(label);
     try {
-      if (id && id === C.myId) return String(C.model.me.myName() || '');
-      var p = C.peers && typeof C.peers.get === 'function' ? C.peers.get(id) : null;
+      if (id && id === C.model.me.myId()) return String(C.model.me.myName() || '');
+      var p = C.model.roster.peers() && typeof C.model.roster.peers().get === 'function' ? C.model.roster.peers().get(id) : null;
       if (p && p.name) return String(p.name);
     } catch (e) {}
     return '';
@@ -113,10 +113,10 @@
   // who is here: me first, then everyone the core links to, each with the mute state their status says
   function present(C) {
     var out = [];
-    try { out.push({ id: C.myId, name: nameOf(C, C.myId) || 'You', me: true, muted: !!(C.myStatus && C.myStatus.mic === false) }); } catch (e) {}
+    try { out.push({ id: C.model.me.myId(), name: nameOf(C, C.model.me.myId()) || 'You', me: true, muted: !!(C.model.me.myStatus() && C.model.me.myStatus().mic === false) }); } catch (e) {}
     try {
-      C.peers.forEach(function (p, id) {
-        var st = C.statusOf && C.statusOf.get ? C.statusOf.get(id) : null;
+      C.model.roster.peers().forEach(function (p, id) {
+        var st = C.model.roster.statusOf() && C.model.roster.statusOf().get ? C.model.roster.statusOf().get(id) : null;
         out.push({ id: id, name: (p && p.name) || '', me: false, muted: !!(st && st.mic === false), bot: !!(st && st.bot) });
       });
     } catch (e) {}
@@ -451,7 +451,7 @@
         if (stop.textContent !== word) stop.textContent = word;
       } else if (stop) stop.remove();
       marks(el);
-      var ids = String(C.stageIds());
+      var ids = String(C.model.stage.ids());
       if (!last || last.sid !== m.sid || last.ids !== ids) changed = true;
       last = { sid: m.sid, ids: ids };
       after(changed);
@@ -477,8 +477,8 @@
     }
     var view = M ? M.stageViewNow : null, ids = [];
     try {
-      if (view === 'self') ids = [C.myId];
-      else if (view !== 'screen') ids = C.stageIds().slice();
+      if (view === 'self') ids = [C.model.me.myId()];
+      else if (view !== 'screen') ids = C.model.stage.ids().slice();
     } catch (e) { ids = []; }
     var vw = v ? v.videoWidth : 0, vh = v ? v.videoHeight : 0, W = el.clientWidth, H = el.clientHeight;
     var want = (vw > 0 && vh > 0 && W > 0 && H > 0) ? ids : [];
@@ -519,7 +519,7 @@
     var want = [];
     for (var i = 0; i < (cells || []).length; i++) {
       var c = cells[i]; if (!c || !c.pid || !(c.w > 2) || !(c.h > 2)) continue;
-      var card = false; try { card = typeof C.cardFor === 'function' && !!C.cardFor(c.pid); } catch (e) { card = false; }
+      var card = false; try { card = !!C.model.roster.cardFor(c.pid); } catch (e) { card = false; }
       if (card) want.push(c);
     }
     if (!want.length) { if (box) box.remove(); return; }
@@ -529,7 +529,7 @@
       if (nm) host.insertBefore(box, nm); else host.appendChild(box);
     }
     while (box.children.length > want.length) box.removeChild(box.lastChild);
-    var me = ''; try { me = String(C.myId || ''); } catch (e) {}
+    var me = ''; try { me = String(C.model.me.myId() || ''); } catch (e) {}
     for (var j = 0; j < want.length; j++) {
       var w = want[j], el = box.children[j];
       if (!el) { el = doc.createElement('div'); el.className = 'cellcard'; el.appendChild(doc.createElement('span')); box.appendChild(el); }
@@ -1232,8 +1232,7 @@
       if (!C || !C.model) return '';
       if (!C.model.media.heard()) return 'muted';
       if (!(Number(C.model.media.mix().stage) > 0)) return 'volume';
-      if (!M) return '';
-      if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
+      if (C.model.media.soundHeld()) return 'held';   // the plane's held sound, asked through the meeting
     } catch (e) {}
     return '';
   }

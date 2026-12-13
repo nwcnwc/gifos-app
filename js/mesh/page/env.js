@@ -51,6 +51,7 @@
  *   fhopActive           A1     true where the page gave a friend-hop face (o.fhop), as the sim's LINKMODEL (friend-hop has no off switch)
  *   fhopFriendFor        A1     sponsorSend's friend rung would carry it (o.fhop.friendFor)
  *   fabricSubProbe       A1     JOIN.2, my first ask stalled: o.sub.probe() (true: the page now dials the heads of the other doors the relay lists)
+ *   fabricSubProbeOut    A1     JOIN.1.2, has my stall probe anything out: o.sub.probeOut() (true: the page is reading the door list or dialling the heads of the other doors; false: no other door was listed, or every dial ended without a seat)
  *   fabricSubLook        A1     SUB.2.5.1, my seat is a held newcomer: o.sub.look() (its ask goes when the wait is over; the door list read on tag 4's pace)
  *   fabricSubAsk         A1     a joiner about to found a room on silence: o.sub.ask(was) (was: my seat has sat in this meeting; 1: the page's ask for the list of rooms is open; 2: refused: a newcomer is held, a seat that sat founds as before; 0: no service); o.sub.held() true: a door of the room told the page to wait (3: held)
  *   fabricPipePeers      A1     the far ends of my joining connections that are up (o.sub.pipeEnds(), read once a tick)
@@ -545,6 +546,7 @@
       pipeNow = out;
     }
     const fabricSubProbe = (id) => { const s = seat(); return (id === me && s && s.sr === 0 && subF && subF.probe && subF.probe()) ? 1 : 0; };
+    const fabricSubProbeOut = (id) => { const s = seat(); return !!(id === me && s && s.sr === 0 && subF && subF.probeOut && subF.probeOut()); };   // C++: mesh_turn.inc:fabricSubProbeOut
     // SUB.2.5.1 (C++: mesh_turn.inc SubAsk.held, subHold, subNoteBackoff, fabricSubLook): my seat's hold is the backoff that began in the tick
     // its founding attempt was held (fabricSubAsk 2); an ask that is open or a founding (0/1), or any backoff at another tick, ends it. While it
     // stands, the page keeps looking (o.sub.look). The page reads the door list as a frame of its own (tdoors) at tag 4 too, where the sim's
@@ -604,7 +606,7 @@
       fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
       fabricNoteSwap: noop, fabricVerdict: noop,   /* a death is the member row (LAW M, members()): the page keeps no queue of verdicts */ l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
       fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate, fabricBare,
-      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
+      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubProbeOut, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
       // SUB.13.6 the walk out (the referral, "you alone", my seat leaves for its own number: meet-turn walkOutStep)
       fabricSeatNumber: (id) => { if (id !== me || !subF || !subF.seatNumber) return -1; const r = subF.seatNumber(); return Number.isInteger(r) && r > 0 ? r : -1; },   // C++: mesh_turn.inc:fabricSeatNumber (my seat link's number while I am a TURN seat)

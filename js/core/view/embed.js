@@ -310,7 +310,7 @@
     }
     function stageWhy() {
       var me = '', ids = [], sof = null, i;
-      try { me = C.model.me.myId(); ids = C.stageIds() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
+      try { me = C.model.me.myId(); ids = C.model.stage.ids() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
       ids = ids.filter(function (x) { var s = (x !== me && sof.get(x)) || null; return !!s && (!s.camOff || !!s.scr || !!s.rb); });
       if (!ids.length) return '';
       var rs = ids.map(whyOf);
@@ -363,8 +363,8 @@
     // Stage sound; no new knock. Joined, it hears its row like anyone in the meeting, and may turn on its microphone and
     // camera (both off until the person turns them on), raise a hand, chat and see who is here. Leave makes it a viewer
     // again. The room's rules are the core's, unchanged: the waiting room, the host's orders, every receiver's blur.
-    function expandOffered() { try { return !!(C.EMBED && C.EMBED.expand) && why === 'ok'; } catch (e) { return false; } }
-    function joined() { try { return !!C.embedIn(); } catch (e) { return false; } }
+    function expandOffered() { try { var EM = C.model.room.EMBED(); return !!(EM && EM.expand) && why === 'ok'; } catch (e) { return false; } }
+    function joined() { try { return !!C.model.room.embedIn(); } catch (e) { return false; } }
     // The page that framed this player must allow the device (its iframe's allow=). A browser that cannot say lets the
     // browser's own answer to the ask decide; a refusal there is said in the toast.
     function devAllowed(kind) {
@@ -396,7 +396,7 @@
       $('emb-join-card').hidden = true;
       if (!C.model.media.heard()) hear(true);   // the Join tap is the person's own: the meeting's sound plays
       var ok = false;
-      try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
+      try { ok = !!C.act.embedJoin(); } catch (e) { ok = false; }
       if (ok) tell('meeting');
       paint();
     }
@@ -404,7 +404,7 @@
       setPanel(null);
       $('emb-dev-card').hidden = true;
       try { camCtl.close(); } catch (e) {}
-      try { C.embedLeave(); } catch (e) {}
+      try { C.act.embedLeave(); } catch (e) {}
       tell('viewer');
       paint();
     }
@@ -449,13 +449,13 @@
     }
     function micTap() {
       if (!joined()) return;
-      var muted = !!C.myStatus.muted;
+      var muted = !!C.model.me.myStatus().muted;
       if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
       micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;
-      var off = !!C.myStatus.camOff;
+      var off = !!C.model.me.myStatus().camOff;
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
       camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
@@ -507,7 +507,7 @@
     // is the Stage), and so does my own self view.
     function paintStrip() {
       var box = $('emb-tiles'); if (!box) return;
-      var stg = []; try { stg = C.stageIds() || []; } catch (e) { stg = []; }
+      var stg = []; try { stg = C.model.stage.ids() || []; } catch (e) { stg = []; }
       for (var i = 0; i < box.children.length; i++) {
         var t = box.children[i], id = t.dataset.peer, staged = false;
         if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.model.share.sharingScreen(id)) staged = false; } catch (e) {} }
@@ -516,8 +516,7 @@
     }
     function handTap() {
       if (!joined()) return;
-      C.myStatus.hand = C.myStatus.hand ? null : Date.now();
-      try { C.act.sendStatus(); } catch (e) {}
+      try { C.act.raiseHand(!C.model.me.myStatus().hand); } catch (e) {}   // the meeting keeps my status and says it
       paint();
     }
     var pplSig = '';
@@ -550,7 +549,7 @@
         if (panel === 'people') setPanel(null);
         return;
       }
-      var st = C.myStatus || {};
+      var st = C.model.me.myStatus() || {};
       var mic = $('emb-mic'), cam = $('emb-cam'), hand = $('emb-hand');
       var micOn = !st.muted, camOn = !st.camOff;
       mic.classList.toggle('off', !micOn); mic.setAttribute('aria-pressed', micOn ? 'true' : 'false');
@@ -566,7 +565,7 @@
     }
     root.__gifosEmbedSeat = function () {   // test read (the page's own state only)
       var id = ''; try { id = C.model.me.myId(); } catch (e) {}
-      return { offered: expandOffered(), joined: joined(), id: id, muted: !!(C.myStatus || {}).muted, camOff: !!(C.myStatus || {}).camOff, mic: devAllowed('mic'), cam: devAllowed('cam') };
+      return { offered: expandOffered(), joined: joined(), id: id, muted: !!(C.model.me.myStatus() || {}).muted, camOff: !!(C.model.me.myStatus() || {}).camOff, mic: devAllowed('mic'), cam: devAllowed('cam') };
     };
 
     // What the core asks of the view that a player answers.
@@ -580,7 +579,7 @@
     });
     fn('ctAppInfo', function () {   // an app someone in the room shares (this player runs no apps: it names it)
       var by = null, nm = '';
-      try { C.statusOf.forEach(function (st, pid) { if (!by && st && st.app && st.app.s) { by = pid; nm = String(st.app.n || st.app.name || ''); } }); } catch (e) {}
+      try { C.model.roster.statusOf().forEach(function (st, pid) { if (!by && st && st.app && st.app.s) { by = pid; nm = String(st.app.n || st.app.name || ''); } }); } catch (e) {}
       return by ? { on: true, name: nm, by: by, mine: false } : null;
     });
     var shareSig = '';
