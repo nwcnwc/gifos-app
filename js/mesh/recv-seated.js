@@ -309,6 +309,7 @@
       if (m.rel) { this.relWord(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
       // C++: mesh_seat.inc:Seat::onLeave
       this.f.l23GreetRelease(id, m.id);   // the seat that greeted me has left: the greeting it had started here ends with it (a reload is not a goodbye)
+      if (m.bye && !m.mvd) this.l1d7Bye(m.id);   // L1.7: a seat I gave a leaf order to says goodbye (a reload mark returned above)
       if (m.bye && !m.mvd) { this.noteBye(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); if (m.id !== id) this.dials.holdGone(m.id, TICK + K.GONE_DIAL); }
       if (m.mvd && m.ck < 65536) { this.l3109Ck = m.ck + 1; this.l3109At = this.TICK; }   // L3.10.9
       this.memo.delete(m.ck);   // L3.10a (the relay's greeter-gone is a death word, never a goodbye: it does not reach here, L3.1)
@@ -326,6 +327,7 @@
         let okR; { const t = this.tenOf.get(m.ck); okR = (t !== undefined && t[0] === m.id) ? (m.tn >= 0 && m.tn === t[1]) : liveR; }
         // L9.6
         if (!okR || this.occGet(m.ck) !== m.id || m.ck === ckey(this.coord)) return;
+        this.l1d7Bye(m.id);   // L1.7: the same word, relayed by a mate
         if (this.relStake(m.ck)) { this.byeRelay(m); return; }
         { const lc = unck(m.ck); const h = this.occGet(ckey({ pc: lc.pc, r: lc.r, i: 0 })); if ((lc.i === 0 || h < 0 || h === m.id) && !this.relTail(m.ck, m.id)) { this.byeRelay(m); return; } }   // D2.1 (relTail)
         this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck);

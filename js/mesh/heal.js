@@ -1518,6 +1518,25 @@
       if (this.l1d8Due.size === 0) return; const TICK = this.TICK; const due = []; for (const [k, v] of this.l1d8Due) if (TICK >= v) due.push(k);
       for (const k of due) { this.l1d8Due.delete(k); const b = this.byeAt.get(k); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0 || !this.hasCoord || this.state !== 3 || this.moving) continue; this.heal(unck(k)); }
     },
+    // LAW L1.7 AN ORDER GIVEN TO A SEAT THAT THEN SAYS GOODBYE IS THE GIVER'S AGAIN: the last leaf order (FINDLEAF for a hole, not a pull) I gave to one seat;
+    // its goodbye within CONFIRM_TTL, my view of the hole as it was when the order went: I act again at once
+    // C++: mesh_heal.inc:Seat::l1d7Note
+    l1d7Note(to, m) {
+      if (to < 0 || to === this.id || m.tag === 12 || !this.hasCoord || this.state !== 3) return;
+      const o = this.l1d7o; o.on = true; o.hk = ckey(m.hole); o.nb = kvs(m.nbrs); o.ttl = m.ttl; o.tag = m.tag; o.hop = this.l1d7Hop; o.fo = m.fo; o.foAt = m.foAt; o.foL = m.foL; o.to = to; o.at = this.TICK | 0; o.occ = this.occGet(o.hk);
+    },
+    // C++: mesh_heal.inc:Seat::l1d7Bye
+    l1d7Bye(x) { if (!this.l1d7o.on || this.l1d7o.to !== x || x < 0 || this.TICK - this.l1d7o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3) return; this.l1d7Go = 1; this.f.wake(this.id); },
+    // C++: mesh_heal.inc:Seat::l1d7Run
+    l1d7Run() {
+      if (!this.l1d7Go) return; this.l1d7Go = 0; const o = Object.assign({}, this.l1d7o); this.l1d7o.on = false;
+      const id = this.id, TICK = this.TICK;
+      if (TICK - o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3 || this.moving || this.occGet(o.hk) !== o.occ || this.translost.has(o.hk)) return;   // my view of the hole is what it was when the order went
+      const hole = unck(o.hk); const age = (TICK - o.at) | 0;
+      if (this.coord.i === 0) { const oc = this.ownerCoord(); if (oc && ckey(oc) === o.hk) { this.healTry.delete(o.hk); this.healAt = -100000; this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d head', o.to, age); return; } }   // the head's own vertical choice again, the lock cleared
+      this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d leaf', o.to, age);
+      const sv = this.flCur, sva = this.flCurAt, svl = this.flCurL; this.flCur = o.fo; this.flCurAt = o.foAt; this.flCurL = o.foL; this.l1d7Hop = o.hop; this.findLeaf(hole, kvs(o.nb), o.ttl, o.tag, o.hop); this.l1d7Hop = -1; this.flCur = sv; this.flCurAt = sva; this.flCurL = svl;
+    },
   });
 
   // (1ULL<<50) | hmix64(hmixId(H_INIT, x), ckey(hole)): (hole, x) as a 32-bit hash under bit 50 (no ckey has it)

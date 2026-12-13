@@ -950,6 +950,7 @@
         const mm = msg.clone(m);
         if (this.flCur >= 0) { mm.fo = this.flCur; mm.foAt = this.flCurAt; mm.foL = this.flCurL; }
         else { mm.fo = id; mm.foAt = TICK; }
+        this.l1d7Note(to, mm);   // L1.7 (heal.js)
         { const R = this.w.L25ORD; if (R.size > 2000000) R.clear(); R.add(l25OrdKey(mm.fo, ckey(m.hole), mm.foAt, to)); }
         this.emit(to, mm); return;   // L25.7
       }
