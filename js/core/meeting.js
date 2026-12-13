@@ -17266,7 +17266,10 @@
         if (m.why === 'nostream') {
           const tq = peers.get(String(m.target || '')), asked = !!(tq && tq.relayAsked && tq.relayAsked.has(p.id));
           let fr = null; try { fr = asked && turnLinks && turnLinks.seatFree ? turnLinks.seatFree(String(m.target)) : null; } catch (e) {}
-          if (fr) { try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
+          // the friend has nothing of that person to carry and neither do I receive anything from it: nothing to wait for. If that person does send me media on
+          // our own pc, the friend simply has not got that stream yet: do nothing, the link keeps carrying and the ordinary refusal hold re-asks
+          let mine = false; try { mine = !!(tq && tq.stream && tq.stream.getTracks().some((t) => t.readyState === 'live')); } catch (e) {}
+          if (fr && !mine) { try { turnLinks.carryHere(String(m.target)); } catch (e) {} }
         }
       } else if (m.k === 'relay-stream') {
         // Relayed: only from a verified relayer, never a forger's stream. The target is no link of mine, so its statement never
