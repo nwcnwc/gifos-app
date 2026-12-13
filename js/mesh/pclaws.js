@@ -544,6 +544,13 @@
       if (!lv.LINKMODEL || me < 0 || to < 0 || me === to || to >= lv.nextId || !alive[to] || !P.grpReach(me, to)) return;
       noteCall(me, to); ph().linkSchedule(me, to, m);
     }
+    // C++: mesh_link.inc:l3115Fresh   [fabric]
+    // L3.11.5: the returner's first dial of a pair after its RECLAIM-TAKE restarts the clock (only L.dialAt) of the far end's dial that began
+    // before the take. The one shared Link is the sim's; the page holds its own pc and clock per end (pclaws-wire startDial), so it needs none.
+    function l3115Fresh(me, x, L) {
+      if (me < 0 || me >= lv.nextId || !seats[me] || L.dialBy === me || seats[me].rcTakeAt < 0 || L.dialAt >= seats[me].rcTakeAt) return;
+      trace('L3.11.5-FRESH', me, null, 'peer=%d oldDial=%lld by=%d', x, L.dialAt, L.dialBy); L.dialAt = T();
+    }
     // C++: mesh_link.inc:fabricDial   [end]
     function fabricDial(me, x) {
       if (!lv.LINKMODEL || me < 0 || x < 0 || me === x || x >= lv.nextId) return;
@@ -553,7 +560,7 @@
       if (l23Refused(x, me)) return;
       if (l16101Refuse(x, me)) return;   /* L16.10.1 */
       l23MakeRoom(me, x);
-      const L = ph().linkGet(me, x); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 1; } else if (L.state === LK_DIALING && ph().sigAsked) ph().sigAsked(L, me, x);
+      const L = ph().linkGet(me, x); if (L.state === LK_DIALING) l3115Fresh(me, x, L); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 1; } else if (L.state === LK_DIALING && ph().sigAsked) ph().sigAsked(L, me, x);
     }
     // C++: mesh_link.inc:fabricHoldDial   [end]
     // L7.16: the holder dials the seeker it holds: an answer door like the PLACE's own, under every door limit; past them nothing is dialled now.
@@ -577,7 +584,7 @@
       if (l23Refused(x, me)) return;
       if (l16101Refuse(x, me)) return;   /* L16.10.1 */
       l23MakeRoom(me, x);
-      const L = ph().linkGet(me, x); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[lEnd(me, x)] = LK_DIALING; if (ph().sigAsked) ph().sigAsked(L, me, x); }
+      const L = ph().linkGet(me, x); if (L.state === LK_DIALING) l3115Fresh(me, x, L); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[lEnd(me, x)] = LK_DIALING; if (ph().sigAsked) ph().sigAsked(L, me, x); }
     }
     // C++: mesh_link.inc:linkHeld   [end]
     function linkHeld(x) {

@@ -559,6 +559,7 @@
     ["lastGreetersAt", "[i32]"],   // vector<int>  (line 1362)
     ["greetersAt", "i32"],   // int = -1  (line 1363)
     ["resumeTries", "i32"],   // int = 0  (line 1363)
+    ["rcTakeAt", "i32"],   // int = -1  (line 1363)
     ["triedSilent", "<i32>"],   // OSet<int>  (line 1364)
     ["findAckAt", "i32"],   // int = -1  (line 1365)
     ["held", "[Held]"],   // vector<Held>  (line 1369)
@@ -1314,6 +1315,7 @@
     haveRoster: false,
     greetersAt: -1,
     resumeTries: 0,
+    rcTakeAt: -1,
     findAckAt: -1,
     reserving: false,
     heldAgain: false,
