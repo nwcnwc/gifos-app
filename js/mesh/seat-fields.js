@@ -750,7 +750,6 @@
     ["l711Win", "i32"],   // int = -100000  (line 1950)
     ["l711N", "i32"],   // int = 0  (line 1950)
     ["l711Bad", "u8"],   // uint8_t = 0  (line 1950)
-    ["l381Skip", "bool"],   // bool = false  (line 1950)
     ["l2512TellAt", "i32"],   // int = -100000  (line 1951)
     ["l2512Q", "i32"],   // int = -1  (line 1951)
     ["l2512Pend", "i32"],   // int = -1  (line 1951)
@@ -789,7 +788,6 @@
     ["l1d7Go", "i32"],   // int = 0  (line 1954)
     ["l1d7Hop", "i32"],   // int = -1  (line 1954)
     ["l16Ref", "{i32:i32}"],   // OMap<int,int>  (line 1955)
-    ["l381Again", "i32"],   // int = -1  (line 1955)
     ["l381N", "u8"],   // uint8_t = 0  (line 1956)
     ["l383Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1956)
     ["l1d8Due", "{u64:i32}"],   // OMap<uint64_t,int>  (line 1956)
@@ -1439,7 +1437,6 @@
     l711Win: -100000,
     l711N: 0,
     l711Bad: 0,
-    l381Skip: false,
     l2512TellAt: -100000,
     l2512Q: -1,
     l2512Pend: -1,
@@ -1470,7 +1467,6 @@
     l40Hold: false,
     l1d7Go: 0,
     l1d7Hop: -1,
-    l381Again: -1,
     l381N: 0,
     l920DeafAt: -1,
     dead: false,

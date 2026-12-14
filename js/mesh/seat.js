@@ -791,7 +791,6 @@
     },
     // C++: mesh.cpp:Seat::pickRoster
     pickRoster() {
-      if (this.l381Again >= 0) { const g = this.l381Again; this.l381Again = -1; for (const e of this.roster) if (e.v === g && g !== this.id) { this.trace('L38.1.1-AGAIN', this.id, null, 'to=%d', g); return g; } }
       const live_ = []; let fresh_ = [], door_ = [];
       for (const e of this.roster) if (e.v !== this.id) { live_.push(e.v); if (!this.triedSilent.has(e.v)) { fresh_.push(e.v); for (const g of this.lastGreeters) if (g === e.v) { door_.push(e.v); break; } } }
       if (this.l16Ref.size) { const d2 = door_.filter((x) => !this.l16Ref.has(x)), f2 = fresh_.filter((x) => !this.l16Ref.has(x)); if (d2.length) door_ = d2; if (f2.length) fresh_ = f2; }   /* L16.20 */

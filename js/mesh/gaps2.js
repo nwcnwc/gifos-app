@@ -16,7 +16,7 @@
   Seat.unit('mesh_gaps2.inc', {
     // L38.1: a FIND that died on the way is not spread again (the seeker's later FINDs carry the spread budget spent).
     // C++: mesh_gaps2.inc:Seat::l381Lost
-    l381Lost() { if (this.findAckAt >= 0 && this.l381N < 255) { if (this.l381N === 0 && !this.l381Skip) this.l381Again = this.lastAsked;   /* L38.1.1 */ this.l381N++; } this.l381Skip = false; },   // the 60-tick wait after an acknowledged FIND ran out
+    l381Lost() { if (this.findAckAt >= 0 && this.l381N < 255) this.l381N++; },   // the 60-tick wait after an acknowledged FIND ran out
 
     // C++: mesh_gaps2.inc:Seat::l381Stamp
     l381Stamp(m) { if (this.l381N > 0 && m.sh < C) m.sh = C; },   // my next FINDs go down a greeter's own subtree

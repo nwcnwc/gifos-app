@@ -41,7 +41,7 @@
     // C++: mesh_rcleft.inc:Seat::l711Reask
     l711Reask(why, by = -1) {
       if (this.state !== 2 || this.hasCoord) return;
-      if (by >= 0) { if (this.l711Bad < 255) this.l711Bad++; if (by === this.lastAsked) this.l381Skip = true; }   // L7.11.3: a refused offer is counted, whoever sent it; the seat I asked that sent it itself is not asked again (L38.1.1)
+      if (by >= 0) { if (this.l711Bad < 255) this.l711Bad++; }   // L7.11.3: a refused offer is counted, whoever sent it
       if (this.l711AskDone === this.askTick) return;
       if (this.TICK - this.l711Win >= K.L711_WIN) { this.l711Win = this.TICK; this.l711N = 0; }
       if (this.l711N >= K.L711_MAX) return;
