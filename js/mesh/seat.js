@@ -962,7 +962,7 @@
       if (m.t === 'PHONE' && m.id === id && m.pp < 0 && this.pp >= 0 && ckey(m.coord) === this.ppCk) { const mm = msg.clone(m); mm.pp = this.pp; mm.ppAt = this.ppAt; mm.ppL = this.ppL; this.emit(to, mm); return; }   // LAW L16.5.1: my claim's PHONE carries my placement proof, as my HELLO does
       if (m.t === 'PONG' && m.tag === 7 && m.id === id && m.pp < 0 && this.pp >= 0 && ckey(m.coord) === this.ppCk) { const mm = msg.clone(m); mm.pp = this.pp; mm.ppAt = this.ppAt; mm.ppL = this.ppL; this.emit(to, mm); return; }
       if (this.farStampNeed(m)) { const mm = msg.clone(m); this.farStamp(mm); this.emit(to, mm); return; }   // FARVIEW
-      if (lv.TIERS_ACTIVE) {   // L4.1
+      if (lv.TIERS_ACTIVE) { this.natTurn = this.f.fabricSeatHolder(id) >= 0;   /* SUB.13.10.4.1: the word is read when the frame leaves */   // L4.1
         if (m.t === 'FIND' && m.nc !== id) { if (m.nc === this.fcNc && (this.fcTier | this.fcNat | this.fcTh | m.th)) { const mm = msg.clone(m); mm.tier = this.fcTier & 0xff; mm.nat = this.fcNat & 0xff; mm.th = Math.max(this.fcTh, m.th) & 0xff; this.f.fabricSend(id, to, mm); return; } }
         else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
         else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.natWord())) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); this.f.fabricSend(id, to, mm); return; }

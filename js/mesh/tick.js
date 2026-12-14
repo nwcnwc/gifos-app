@@ -94,7 +94,7 @@
       const pw = this.w, pOwn = pw.PROOF_OWN; pw.PROOF_OWN = this;   // PROOF_IN("tick"): from here a frame my own code replays (an L4 hold) is no input
       try {
       if (this.dead) return;
-      if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick (the stamp reads it on every frame I author)
+      if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick's own reads (the stamp reads it again when a frame leaves, 13.10.4.1)
       this.earGap();   // L8.48: a tick gap longer than the silence window rebases the clocks before this tick judges anyone
       this.noLinkTick();   // D5.4: a seat that no link carries judges nobody
       this.memberTick();   // LAW M: the member states, from what the last tick heard
