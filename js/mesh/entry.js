@@ -51,7 +51,7 @@
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
-      this.l381N = 0;   // L38.1: a seated seat's next entry starts fresh
+      this.l381N = 0; this.l381Again = -1; this.l381Skip = false; this.l711Bad = 0; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20, L38.1.1: its door record too)
       if (roomTerm(this, 1) && this.c7At > -1000000 && TICK - this.c7At < K.RELAY_TTL && !(lv.TIERS_ACTIVE && (this.cnat !== E.NAT_OPEN || this.l4NatSeen))) {
         const drop = []; for (const k of this.byeAt.keys()) if (ckPc(k) === 0) drop.push(k); for (const k of drop) this.byeAt.delete(k);   // L8.14
       }
@@ -358,7 +358,7 @@
             if (TICK - (this.healTry.has(k) ? this.healTry.get(k) : -999) > 45) { this.healTry.set(k, TICK); this.w.ADMIT_SITE = 's1-bounce'; this.admit({ pc: 0, r: t, i: 0 }, mm); return true; }
             continue;
           }
-          if (aid >= 0 && aid !== id) { const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
+          if (aid >= 0 && aid !== id) { const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.l711Handed(aid, m); /* L7.11.2 */ this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
           // The whole admitter row below is dead too: fall through to the j-loop only with the door's corroboration.
           {
             let anyHint = false, doorHolds = false;
@@ -444,7 +444,7 @@
               if (to === mm.from && mm.from !== mm.nc && this.liveElsewhere(to, ek)) { this.occDrop(ek, 'echo-bounce'); this.live.delete(ek); this.liveBy.delete(ek); this.s1seen.delete(ek); this.kidful.delete(ek); this.tlForget(ek); this.serveFind(mm); return true; } }
             // L32.2: the seat I would hand it to is the one that just handed it to me.
             if (this.occGet(ckey(adm)) === mm.from && mm.from !== mm.nc && mm.from !== id && mm.ttl <= K.L32_PINGPONG) { l32Declined.push(k); continue; }
-            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; const hto = this.occGet(ckey(adm)); this.emit(hto, m); this.findAck(mm, ckey(adm), true);
+            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; const hto = this.occGet(ckey(adm)); this.l711Handed(hto, m); /* L7.11.2 */ this.emit(hto, m); this.findAck(mm, ckey(adm), true);
             // mesh.js quietHeadAlso twin: in a one-row room the head's right-hand also gets the FIND.
             if (this.hasCoord && this.coord.pc === 0 && this.coord.i >= 2 && this.oneRowRoom()) {
               const hk = ckey({ pc: 0, r: this.coord.r, i: 0 });
@@ -461,7 +461,7 @@
             const rs = this.relaySeen.get(mm.nc); const rfresh = rs !== undefined && TICK - rs[0] < K.RELAY_SEEN;
             if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
               this.relaySeen.set(mm.nc, rfresh ? [rs[0], rs[1] + 1] : [TICK, 1]); if (this.relaySeen.size > 64) eraseFirst(this.relaySeen);
-              const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.emit(h, m); this.findAck(mm, hk, true); return true;
+              const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.l711Handed(h, m); /* L7.11.2 */ this.emit(h, m); this.findAck(mm, hk, true); return true;
             }
           }
           // admitter unknown/dead/phantom: keep scanning
@@ -512,7 +512,7 @@
         }
         if (peers.length) {
           const x = peers[Math.floor(this.rng() * peers.length)]; this.trace('SPREAD', this.id, this.coord, 'nc=%d to=%d hop=%d', mm.nc, x, mm.sh + 1);
-          const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
+          const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11.2 */ this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
         }
       }
       return false;
@@ -540,7 +540,7 @@
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {
             if (descOn(this)) this.f.descNote(rc, dcls, dkid, q, pass, pcDepth(this.coord.pc));
-            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(rk, x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
+            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
           }
         }   /* dk rides the descent (mesh.js handOn twin) */
       if (descOn(this)) { this.f.descNote(rc, dcls, dkid, -1, -1, pcDepth(this.coord.pc)); this.f.descEnd(3, 200 - mm.ttl); }

@@ -754,8 +754,9 @@
       const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) pool.push(g);
       if (!pool.length) return false;
       this.resumeTries++;
-      let g = pool[Math.floor(this.rng() * pool.length)]; this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); }
+      const more16 = []; const g = !this.l16Ref.size ? pool[Math.floor(this.rng() * pool.length)] : this.l16Door(pool, more16); this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); }
       const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w); this.l3115Knock(g);   // L3.11.5
+      if (this.f.fabricDoors()) for (const x of more16) if (x !== g) { this.entNote(x); this.l16Ask.push(x); const w2 = newMsg('WHOHOME'); w2.from = this.id; w2.ttl = w.ttl; this.emit(x, w2); }   /* L16.20 */
       this.state = 1; this.retryAt = this.TICK; this.f.wake(this.id); return true;
     },
     // C++: mesh.cpp:Seat::silentFor
@@ -790,8 +791,10 @@
     },
     // C++: mesh.cpp:Seat::pickRoster
     pickRoster() {
-      const live_ = [], fresh_ = [], door_ = [];
+      if (this.l381Again >= 0) { const g = this.l381Again; this.l381Again = -1; for (const e of this.roster) if (e.v === g && g !== this.id) { this.trace('L38.1.1-AGAIN', this.id, null, 'to=%d', g); return g; } }
+      const live_ = []; let fresh_ = [], door_ = [];
       for (const e of this.roster) if (e.v !== this.id) { live_.push(e.v); if (!this.triedSilent.has(e.v)) { fresh_.push(e.v); for (const g of this.lastGreeters) if (g === e.v) { door_.push(e.v); break; } } }
+      if (this.l16Ref.size) { const d2 = door_.filter((x) => !this.l16Ref.has(x)), f2 = fresh_.filter((x) => !this.l16Ref.has(x)); if (d2.length) door_ = d2; if (f2.length) fresh_ = f2; }   /* L16.20 */
       const pool = !door_.length ? (!fresh_.length ? live_ : fresh_) : door_;
       if (!pool.length) return -1; return pool[Math.floor(this.rng() * pool.length)];
     },

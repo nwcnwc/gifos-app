@@ -752,11 +752,23 @@
       this.trace('BACKOFF', this.id, null, 'why=%s round=%d wait=%d', why, this.l16Round, d);
     },
 
+    // C++: mesh_island.inc:Seat::l16Door
+    // L16.20 THE DOOR RECORD: a greeter that refused me is asked last, and each refusal buys one more door (text: docs/healing-laws.md)
+    l16Door(list, more) {
+      const a = [], b = []; for (const g of list) { if (g < 0 || g === this.id) continue; if (a.includes(g) || b.includes(g)) continue; (this.l16Ref.has(g) ? b : a).push(g); }
+      if (!a.length) { if (!b.length) return list[Math.floor(this.rng() * list.length)]; let g = b[0]; for (const x of b) if (this.l16Ref.get(x) < this.l16Ref.get(g)) g = x; return g; }   // everyone listed has refused me: the one whose refusal is oldest
+      const k = this.l16Ref.size;   // one more door for every refusal so far
+      let g = -1; for (let q = 0; q <= k && a.length; q++) { const j = Math.floor(this.rng() * a.length); if (g < 0) g = a[j]; else more.push(a[j]); a.splice(j, 1); }
+      this.trace('L16.20-DOORS', this.id, null, 'first=%d more=%d refused=%d', g, more.length, this.l16Ref.size);
+      return g;
+    },
+
     // C++: mesh_island.inc:Seat::l16Busied
     l16Busied(m) {
       if (this.evilDoor || this.state === 3 || this.hasCoord) return;
       if (m.nosock) { this.l33NoSock(m.id); return; }
       this.l16Saw = true; const g = m.id; this.doorAsk.delete(g);
+      if (g >= 0) this.l16Ref.set(g, this.TICK);   /* L16.20 */
       if (this.state === 2) { if (g === this.lastAsked || (g === this.l16Ho && !this.l16Anch)) this.l16Backoff(g === this.l16Ho ? 'anchor-busy' : 'find-busy'); return; }
       if (this.state !== 1) return;
       let asked = false; for (const x of this.l16Ask) if (x === g) { asked = true; break; } if (!asked) return;

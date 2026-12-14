@@ -61,11 +61,13 @@
       if (this.state === 1 && this.islandAskAt < 0 && !this.l8471() && this.l8475()) { this.l411Verdict(); return; }   // L8.47.5 with L8.54.11: the fresh list says the pair is the blocked pair: its entry from now
       if (this.state === 0 && this.entryTerm()) { this.islandAsk(m.list); return; }   // L8.2
       if (this.state === 0) {
-        let g = m.list[Math.floor(this.rng() * m.list.length)];
+        const more16 = []; let g = !this.l16Ref.size ? m.list[Math.floor(this.rng() * m.list.length)] : this.l16Door(m.list, more16);
         { const via = this.w.L31_VIA; const dv = via ? via.get(id) : undefined; if (dv !== undefined && m.list.includes(dv)) g = dv; }
         { const dv = this.l853Pick(m.list); if (dv >= 0) g = dv; }   /* L8.53.4 */
         this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); this.l16Hedged = false; }
-        const w = newMsg('WHOHOME'); w.from = id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w); this.state = 1; this.retryAt = TICK;
+        const w = newMsg('WHOHOME'); w.from = id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w);
+        if (this.f.fabricDoors()) for (const x of more16) if (x !== g) { this.entNote(x); this.l16Ask.push(x); const w2 = newMsg('WHOHOME'); w2.from = id; w2.ttl = w.ttl; this.emit(x, w2); }   /* L16.20 */
+        this.state = 1; this.retryAt = TICK;
       }
       this.islandFork(m.list);   // L8.3
       if (this.state === 3 && this.coord.pc === 0 && TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !(this.l850Lone())) {   /* L8.50.3: so is the first page while it has admitted nobody */   // L8.4
@@ -216,6 +218,7 @@
 
     // C++: mesh_seat.inc:Seat::onFindAck
     onFindAck(m) {
+      if (m.fOwn === this.id && m.fCnt > 0) { this.l711Acked(m); return; }   /* L7.11.2: a keeper's word on a FIND I handed it */
       if (this.state === 2 && m.nc === this.id && m.from === this.lastAsked && this.findAckAt < 0) this.findAckAt = this.TICK;
     },
 
@@ -244,8 +247,8 @@
       if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); if (m.nc === id && m.owner >= 0 && m.owner !== id) { const p = newMsg('SITPONG'); p.ck = ckey(m.coord); p.id = id; p.tag = 2; this.emit(m.owner, p); this.l711Reask('spent'); }   /* L31.7.2: the decline is said and my search asks again */ return; }   // L31.7: a placement I declined while seated is no answer to this search
       if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
       if (this.state === 2 && this.l851Moves(m)) return;   // L8.5.1
-      if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer'); return; }
-      if (this.state === 2 && m.nbrs.length === 0 && ckey(m.coord) !== 0) { lv.L25_TWICE++; this.l25Mark(m.owner, true); this.trace('L25-BARE-PLACE', id, m.coord, 'owner=%d', m.owner); this.l2520Door(m.owner); if (m.nc === id) this.l711Reask('bare'); return; }   // L25
+      if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer', m.owner >= 0 ? m.owner : m.from); return; }
+      if (this.state === 2 && m.nbrs.length === 0 && ckey(m.coord) !== 0) { lv.L25_TWICE++; this.l25Mark(m.owner, true); this.trace('L25-BARE-PLACE', id, m.coord, 'owner=%d', m.owner); this.l2520Door(m.owner); if (m.nc === id) this.l711Reask('bare', m.owner >= 0 ? m.owner : m.from); return; }   // L25
       if (this.state === 2) { if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'place'); if (m.lineF) this.lineFork = true; } this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, m.row, m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // placer: only this intake
       if (this.state === 3 && m.nc === id && m.owner >= 0 && m.owner !== id && m.l31 !== 5 && m.l31 !== 7 && m.tag !== 1 && this.hasCoord && !(m.owner === this.myPlacer && m.ppAt === this.ppAt)) this.l317Decline(m);   // L31.7
       if (this.state === 3 && (m.l31 === 5 || m.l31 === 7) && this.l31Replace(m)) return;   // L31.4
