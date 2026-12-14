@@ -774,14 +774,10 @@
     // Kept per picture, the share grew with the
     // pictures: a phone in a three-person meeting (its own camera and two others) spent about four times its share.
     let laneFreeAt = 0, laneSkipped = false;   // laneSkipped: the last pick left a routine look for the lane's rest
-    // THE LONGEST GAP (NATUREPI2): no picture goes unlooked longer than XV_GAP_MAX_MS, or XV_GAP_MAX_PHONE_MS on a phone, whose
-    // looks cost too much for the shorter one. A device that is no phone by name but whose first look costs more than the
-    // shorter gap's whole share of a processor (XV_GAP_MAX_MS at the first lane's duty: a Pi 4 at 3.5 s a look spent 44% of a
-    // processor per picture against a share of 15%) is that phone: it takes the phone's gap. The cost is the cheapest of the
-    // last three model looks, so one look that waited behind a model load does not make a fast device slow.
-    const lastF = [];
-    function costF(ms) { if (!(ms > 0)) return; lastF.push(ms); if (lastF.length > 3) lastF.shift(); }
-    const gapMax = () => ((mobile || (lastF.length && Math.min.apply(null, lastF) > T.XV_GAP_MAX_MS * fduty)) ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);
+    // THE LONGEST GAP: no picture goes unlooked longer than XV_GAP_MAX_MS, or XV_GAP_MAX_PHONE_MS on a phone, whose looks cost too
+    // much for the shorter one. A slow device that is no phone keeps the shorter gap (Nathan 2026-12-14): its looks cost more, the
+    // standard does not drop.
+    const gapMax = () => (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -1129,7 +1125,6 @@
         const x = await e.first(el);
         if (g !== gen) return;
         sc.push(x.v); if (x.v > vMax) { vMax = x.v; lkMax = lk; }
-        if (!x.soft) costF(now() - t1);
         if (x.v >= (eng.suspectLine == null ? 1 : eng.suspectLine)) break;
       }
       const sl = eng.suspectLine == null ? 1 : eng.suspectLine;
@@ -1363,7 +1358,7 @@
             const deeper = res.s.length > 1;
             if (!hotJob) laneRest(deeper ? (avgF || res.ms) : now() - j0);
             if (deeper) { avg = avg ? avg * 0.8 + res.ms * 0.2 : res.ms; fullReadyAt = now() + Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_GAP_MIN_MS, res.ms / duty)); }
-            else { avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms; if (!res.soft) costF(now() - j0); }
+            else { avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms; }
             feed(p.src.id, p.r, res, 'chain', lk);
           }
           abandon = null;
