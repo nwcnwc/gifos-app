@@ -95,7 +95,7 @@
     },
 
     // C++: mesh_seat.inc:Seat::liveElsewhere
-    l9181Held(k, x) { const ob = this.byeAt.get(k); if (ob === undefined || this.TICK - ob > K.LEASE_T || this.firstHandLive(k)) return false; const bi = this.byeId.get(k); return bi === undefined || bi === x; },   // L9.18.1: the goodbye I hold for a cell refuses a mate's row listing of the seat that said it (C++ twin: Seat::l9181Held)
+    l9181Held(k, x) { const ob = this.byeAt.get(k); if (ob === undefined || this.TICK - ob > K.LEASE_T || this.firstHandLive(k)) return false; const bi = this.byeId.get(k); return bi !== undefined && bi === x; },   // L9.18.1.1: only the goodbye's known author is refused; no author names nobody. L9.18.1: the goodbye I hold for a cell refuses a mate's row listing of the seat that said it (C++ twin: Seat::l9181Held)
     liveElsewhere(x, k) { for (const [ek, ev] of this.occ) if (ev === x && ek !== k && this.firstHandLive(ek)) return true; return false; },
 
     // C++: mesh_seat.inc:Seat::returnBurst
