@@ -35,6 +35,7 @@
  *   fabricPcLate         A1     L7.11.1: my dc to x reads open and my pc to it is not `connected` (o.fhop.pcOn(pid), the page's own p.connected)
  *   fabricBare           A1     TURN.5.5: o.fhop.conns() is empty (my own pcs: each closed, or disconnected past FH_DISC)
  *   fabricLinkState      A2     my end's view
+ *   fabricLinkSince      A2     L7.11.2.1: the tick my end of the pc to x last changed (set at each dc open/close, dial start, my CLOSE), and whether it is in a change now
  *   fabricMyDoors        A2     my door count
  *   fabricMyKnocks       A2     my knock count
  *   fabricMyNat          A1     o.measure.nat() (STUN probe; NAT_OPEN until known)

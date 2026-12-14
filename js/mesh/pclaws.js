@@ -57,7 +57,7 @@
       state: LK_NONE, view: [LK_NONE, LK_NONE], half: 0, stuck: false, leverHalf: false, wasOpen: false, carried: false,
       epoch: 0, openEp: 0, dialAt: -1, halfAt: -1, askAt: -1000000, txAt: [-1, -1], nnAt: [-1, -1], nnAsk: [-1000000, -1000000],
       arrAt: [-1, -1], q: [], openAt: -1, outside: 0, dialBy: -1, dialT: -3, dialHow: 0, callClosed: false, gone: 0,
-      agreed: [false, false], hold: [[], []], closingAt: [-1, -1], farAsk: [-1000000, -1000000], uplink: false, upVia: -1, dHeard: 0, dPlaced: 0,
+      chAt: [-1, -1], agreed: [false, false], hold: [[], []], closingAt: [-1, -1], farAsk: [-1000000, -1000000], uplink: false, upVia: -1, dHeard: 0, dPlaced: 0,
       backAt: [-1, -1], dBorn: -1, dProg: -1, dOpenAt: -1, dAsked: false, dHomed: false, dHomedE: false, dGw: false, dIn: false, dSat: false, dHoAt: -1, dWait: -1,
       dOwed: false, dWaitAtFind: -1, dOwedAt: -1,
     };
@@ -70,6 +70,8 @@
     const T = () => w.TICK;
     const trace = (...a) => P.trace(...a);
     const ph = () => P.phys;
+    // C++: mesh_link.inc:lkCh   (L7.11.2.1: my end of this pc changed now)
+    const lkCh = (L, k) => { L.chAt[k] = T(); };
     const linkFind = (a, b) => P.phys.linkFind(a, b);
     const lEnsure = (id) => P.phys.lEnsure(id);
     const mtI = (t) => MT_INDEX.get(t);
@@ -247,7 +249,7 @@
         }
         if (k < 0) continue;
         const g = k === a ? b : a; const kLive = !(L.half & (1 << lEnd(k, g))); const hAt = L.halfAt >= 0 ? L.halfAt : T(); const stuck = L.stuck;
-        L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.outside = 0; L.view[lEnd(k, g)] = LK_CLOSED;
+        L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.outside = 0; L.view[lEnd(k, g)] = LK_CLOSED; lkCh(L, lEnd(k, g));
         trace('DOOR-CLOSE', k, null, 'peer=%d', g); S.L16CLOSING.push([pk, g]);
         if (kLive && ph().pathOk(k, g)) ph().downAt(Math.max(T() + ph().ldraw(LINK_DC_MIN, LINK_DC_MAX, g, k, 0x6463), L.arrAt[lEnd(g, k)] + 1), g, k, L.epoch, 'door-close');
         else if (stuck) ph().downAt(Math.max(T(), hAt + LINK_DISC_DEAD), g, k, L.epoch, 'disconnected-persist');
@@ -257,10 +259,10 @@
     }
     // C++: mesh_link.inc:l16Close   [end: `by` drops its own end]
     function l16Close(L, by, x) {
-      if (L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch++; L.q = []; for (let k = 0; k < 2; k++) if (L.view[k] === LK_DIALING) L.view[k] = LK_CLOSED; L.outside = 0; return; }
+      if (L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch++; L.q = []; for (let k = 0; k < 2; k++) if (L.view[k] === LK_DIALING) { L.view[k] = LK_CLOSED; lkCh(L, k); } L.outside = 0; return; }
       if (L.state !== LK_OPEN) return;
       const bLive = !(L.half & (1 << lEnd(by, x))); const hAt = L.halfAt >= 0 ? L.halfAt : T(); const stuck = L.stuck;
-      L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.outside = 0; L.view[lEnd(by, x)] = LK_CLOSED;
+      L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.outside = 0; L.view[lEnd(by, x)] = LK_CLOSED; lkCh(L, lEnd(by, x));
       if (bLive && ph().pathOk(by, x)) ph().downAt(Math.max(T() + ph().ldraw(LINK_DC_MIN, LINK_DC_MAX, x, by, 0x6463), L.arrAt[lEnd(x, by)] + 1), x, by, L.epoch, 'door-close');
       else if (stuck) ph().downAt(Math.max(T(), hAt + LINK_DISC_DEAD), x, by, L.epoch, 'disconnected-persist');
       else ph().downAt(Math.max(T(), hAt + LINK_ICE_FAIL) + LINK_FAILED_PERSIST, x, by, L.epoch, 'failed-persist');
@@ -353,11 +355,11 @@
     // C++: mesh_link.inc:l22CloseAsk   [end]
     function l22CloseAsk(me, x) {
       const L = linkFind(me, x); if (!L || L.state !== LK_OPEN || doorEnd(L, me, x) || l221Sent(L, me, x)) return;
-      const a = msg.newMsg('UNNEEDED'); a.id = me; a.tag = 3; P.schedL10(me, x, a, 'L22SEQ'); L.agreed[lEnd(me, x)] = true; L.closingAt[lEnd(me, x)] = T(); trace('L22-CLOSING', me, null, 'peer=%d', x);
+      const a = msg.newMsg('UNNEEDED'); a.id = me; a.tag = 3; P.schedL10(me, x, a, 'L22SEQ'); L.agreed[lEnd(me, x)] = true; lkCh(L, lEnd(me, x)); L.closingAt[lEnd(me, x)] = T(); trace('L22-CLOSING', me, null, 'peer=%d', x);
     }
     // C++: mesh_link.inc:l22Release   [end]
     function l22Release(me, x) {
-      const L = linkFind(me, x); if (!L) return; const e = lEnd(me, x); if (!L.agreed[e]) return; L.agreed[e] = false;
+      const L = linkFind(me, x); if (!L) return; const e = lEnd(me, x); if (!L.agreed[e]) return; L.agreed[e] = false; lkCh(L, e);
       const q = L.hold[e]; L.hold[e] = [];
       for (const f of q) { const g = msg.clone(f); ph().linkDeliver(me, x, g, L); }
       trace('L22-RELEASE', me, null, 'peer=%d held=%zu', x, q.length);
@@ -367,7 +369,7 @@
       const L = linkFind(me, x); if (!L || L.state !== LK_OPEN || doorEnd(L, me, x)) return;
       const held = L.hold[lEnd(me, x)]; L.hold[lEnd(me, x)] = [];
       const byeOk = ph().pathOk(me, x) && !(L.half & (1 << lEnd(me, x))) && !L.stuck; const hAt0 = L.halfAt >= 0 ? L.halfAt : T(); const stuck0 = L.stuck;
-      L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.nnAt[0] = L.nnAt[1] = -1; L.view[lEnd(me, x)] = LK_CLOSED; L.callClosed = byeOk;
+      L.state = LK_CLOSED; L.epoch++; L.q = []; L.half = 0; L.halfAt = -1; L.nnAt[0] = L.nnAt[1] = -1; L.view[lEnd(me, x)] = LK_CLOSED; lkCh(L, lEnd(me, x)); L.callClosed = byeOk;
       L.gone |= (1 << lEnd(me, x)); L.agreed[lEnd(me, x)] = false; L.closingAt[lEnd(me, x)] = -1; L.hold[lEnd(me, x)] = []; lv.L22_CLOSED++;
       trace('L22-CLOSE', me, null, 'peer=%d', x);
       const at = Math.max(T() + ph().ldraw(LINK_DC_MIN, LINK_DC_MAX, x, me, 0x6463), L.arrAt[lEnd(x, me)] + 1);
@@ -476,7 +478,7 @@
         for (let e = 0; e < 2; e++) {
           if (!L.agreed[e] || L.closingAt[e] < 0 || T() - L.closingAt[e] <= K.L22_CLOSE_WAIT) continue;
           const me = e === 0 ? pkA(key) : pkB(key), x = e === 0 ? pkB(key) : pkA(key);
-          const q = L.hold[e]; L.hold[e] = []; L.agreed[e] = false; L.closingAt[e] = -1;
+          const q = L.hold[e]; L.hold[e] = []; L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1;
           trace('L22-CLOSE-TIMEOUT', me, null, 'peer=%d held=%zu', x, q.length);
           if (L.state === LK_OPEN) l22Close(me, x);
           if (q.length > 0 && L.state === LK_CLOSED && me < lv.nextId && alive[me] && x < lv.nextId && alive[x]) {
@@ -533,6 +535,13 @@
       if (L.gone & (1 << lEnd(me, x))) return LS_NONE;
       return L.view[lEnd(me, x)];
     }
+    // C++: mesh_link.inc:fabricLinkSince   [end: L7.11.2.1, the tick MY end of the pc to x last changed; out.moving: my end is dialling, has sent its L22 CLOSE, or holds frames for a fresh dial]
+    function fabricLinkSince(me, x, out) {
+      out.moving = false; if (!lv.LINKMODEL) return -1;
+      if (me < 0 || x < 0 || me === x) return -1;
+      const L = linkFind(me, x); if (!L) return -1;
+      const e = lEnd(me, x); out.moving = L.view[e] === LK_DIALING || L.agreed[e] || L.hold[e].length > 0; return L.chAt[e];
+    }
     // C++: mesh_link.inc:fabricDialFails   [end]
     const fabricDialFails = (me, x) => (me >= 0 && me < lv.nextId) ? seats[me].dials.fails(x) : 0;
     // C++: mesh_link.inc:fabricDoorFrom   [end]
@@ -584,7 +593,7 @@
       if (l23Refused(x, me)) return;
       if (l16101Refuse(x, me)) return;   /* L16.10.1 */
       l23MakeRoom(me, x);
-      const L = ph().linkGet(me, x); if (L.state === LK_DIALING) l3115Fresh(me, x, L); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[lEnd(me, x)] = LK_DIALING; if (ph().sigAsked) ph().sigAsked(L, me, x); }
+      const L = ph().linkGet(me, x); if (L.state === LK_DIALING) l3115Fresh(me, x, L); if (L.state === LK_NONE || L.state === LK_CLOSED) { ph().startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[lEnd(me, x)] = LK_DIALING; lkCh(L, lEnd(me, x)); if (ph().sigAsked) ph().sigAsked(L, me, x); }
     }
     // C++: mesh_link.inc:linkHeld   [end]
     function linkHeld(x) {
@@ -784,7 +793,7 @@
     function l18Deliv(m) { if (!m.l18) return; const h = 16 - m.rttl; lv.L18_DELIV++; lv.L18_HOPS += h; if (h > lv.L18_HMAX) lv.L18_HMAX = h; S.L18_HH[h < 8 ? h : 8]++; }
 
     Object.assign(fns, {
-      fabricLinkState, fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricDialFails, fabricUpTake, fabricUpDecline, fabricDoors,
+      fabricLinkState, fabricLinkSince, fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricDialFails, fabricUpTake, fabricUpDecline, fabricDoors,
       fabricDoorDrop, fabricDoorHanded, fabricDoorHeard, fabricMyDoors, fabricMyKnocks, fabricNoSock, fabricL23Busy, fabricCallFrame,
       l22Quiet, l222Note, l22Agree, l22Close, fabricDropHalf, fabricLinkCarries, l22CloseAsk, l22Need, l28Reply, l18Route, l18Cell, l18Hop, l18Deliv,
     });

@@ -215,7 +215,6 @@
       if (!l165Dec && prev >= 0 && prev !== m.id && prevFresh && m.id > prev) return;
       if ((roomTerm(this, 1) || this.l13('L13.1')) && sure) this.noChan.delete(m.id);   // L8.9 / L13.1
 
-      if (prev < 0 && !ppn && m.mpK === 0 && this.byeAt.has(m.ck)) { this.trace('L25.7.2-BARE', id, unck(m.ck), 'claimant=%d', m.id); return; }   // L25.7.2: a cell whose goodbye I hold is not refilled by a claim that shows no proof at all (every honest way into a cell shows a proof, L25.7)
       if (prev !== m.id) {
         { const bare = prev < 0 && !prov; this.bareSetting = bare; this.setOcc(m.ck, m.id); this.bareSetting = false; if (bare && this.occGet(m.ck) === m.id) { if (this.bareAt.size > 64) this.bareAt.clear(); this.bareAt.set(m.ck, TICK); } }
         if (this.hasCoord) {

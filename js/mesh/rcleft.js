@@ -106,13 +106,15 @@
     },
 
     // C++: mesh_rcleft.inc:Seat::l711LateTick
-    // what I handed on and heard no word of: (b) the keeper's pc has gone late, L7.11.2 its acknowledgement is overdue
+    // what I handed on and heard no word of: (b) the keeper's pc has gone late, L7.11.2.1 my end of that pc changed under it (forgotten), L7.11.2 its acknowledgement is overdue
     l711LateTick() {
       if (!this.hasCoord || this.state !== 3) { this.l711Pend.length = 0; return; }
       for (let q = 0; q < this.l711Pend.length;) {
         const p = this.l711Pend[q];
         if (this.TICK - p.at > K.L711_WIN) { this.l711Pend.splice(q, 1); continue; }
         if (this.f.fabricPcLate(this.id, p.x)) { this.l711Lost(q, 'late'); continue; }
+        const o = { moving: false }; const ch = this.f.fabricLinkSince(this.id, p.x, o);
+        if (o.moving || ch >= p.at) { this.l711Pend.splice(q, 1); continue; }   // L7.11.2.1: only an unbroken pc speaks
         if (this.TICK - p.at > (this.f.fabricLinkOpen(this.id, p.x) ? l711Hop(this.w.lv) : 2 * l711Hop(this.w.lv))) { this.l711Lossy.set(p.x, this.TICK); this.l711Lost(q, null); continue; }   // two frame delays over our own pc, twice that by the room's routes
         q++;
       }
