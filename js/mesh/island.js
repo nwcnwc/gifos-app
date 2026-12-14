@@ -19,7 +19,7 @@
   const { Seat, roomTerm, FREE } = seatM;
   const K = C_.consts, E = C_.enums;
   const { ckey, ckPc, unckey, ownedLinks, up, down, C, MAXLINKS } = topo;
-  const LS_NONE = E.LS_NONE, LS_CLOSED = E.LS_CLOSED;
+  const LS_NONE = E.LS_NONE, LS_CLOSED = E.LS_CLOSED, LS_OPEN = E.LS_OPEN;
   const newMsg = (t) => msg.newMsg(t);
 
   Seat.unit('mesh_island.inc', {
@@ -420,7 +420,7 @@
         if (this.TICK - it < K.NOTMINE_WAIT) continue;
         this.trace('NOT-MINE', this.id, ol[q], 'peer=%d none=%d', x, this.TICK - it);
         if (this.coord.pc !== 0 && this.coord.i === 0 && ol[q].pc === this.coord.pc && ol[q].r === this.coord.r && ol[q].i !== 0 && this.f.fabricLinkState(this.id, x) === LS_NONE && this.f.fabricDialFails(this.id, x) > 0) { this.l20Out.set(k, [x, this.TICK]); if (this.l20Out.size > C) eraseFirst(this.l20Out); }
-        this.noneSince.delete(x); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.noChan.add(x);
+        this.noneSince.delete(x); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.kidful.delete(k); this.childOf.delete(k); this.l13SplitCell.delete(k); this.noChan.add(x);   // L8.60: the cell's heir word and split mark go with its occupant, as at every other drop
       }
       if (isl) {
         this.doorCarry = dc;   // L33.14 (read by socketed(): the door socket stays while such a mate is named)
@@ -432,13 +432,13 @@
       const gone = [];
       for (const [k, v] of this.occ) {
         if (ckPc(k) !== 0 || v < 0 || v === this.id || k === ckey(this.coord)) continue;
-        if (this.ownedLinkCell(k)) { if (this.coord.pc !== 0 || this.TICK - this.seatedAt <= K.NOTMINE_WAIT || this.translost.has(k) || this.softSitting(k) || this.sitting.has(k)) continue; const lv = this.live.get(k); if (lv !== undefined && lv >= this.seatedAt) continue; }   // L3.2.1: a Section-1 name on my own link that I have dialled NOTMINE_WAIT and never heard since I sat is held second-hand too: with no owner's report it is nobody
+        if (this.ownedLinkCell(k)) { if (this.coord.pc !== 0 || this.TICK - this.seatedAt <= K.NOTMINE_WAIT || this.softSitting(k) || this.sitting.has(k)) continue; const lost = this.f.fabricLinkState(this.id, v) !== LS_OPEN && this.f.fabricDialFails(this.id, v) >= 1 && !this.f.fhopFriendFor(this.id, v) && !this.f.fabricPcRelayed(this.id, v); /* L8.60: ...and no friend of mine reaches it and no TURN link joins us */ if (!lost) { if (this.translost.has(k)) continue; const lv = this.live.get(k); if (lv !== undefined && lv >= this.seatedAt) continue; } }   // L3.2.1: a Section-1 name on my own link that I have dialled NOTMINE_WAIT and never heard since I sat is held second-hand too: with no owner's report it is nobody
         const sn = this.s1seen.get(k); if (sn !== undefined && this.TICK - sn <= K.NOTMINE_ECHO) continue;
         if (this.live.has(k) && this.TICK - this.live.get(k) <= K.NOTMINE_ECHO) continue;
         const b = this.born.get(k); if (b !== undefined && this.LT() - b <= K.NOTMINE_ECHO) continue;
         gone.push(k);
       }
-      for (const k of gone) { const c = unckey(k); this.trace('NOT-MINE', this.id, c, 'peer=%d echo', this.occGet(k)); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); }
+      for (const k of gone) { const c = unckey(k); this.trace('NOT-MINE', this.id, c, 'peer=%d echo', this.occGet(k)); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.kidful.delete(k); this.childOf.delete(k); this.l13SplitCell.delete(k); this.tlForget(k); }
     },
 
     // C++: mesh_island.inc:Seat::islandHeirGone
