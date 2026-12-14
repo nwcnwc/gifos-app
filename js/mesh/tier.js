@@ -254,7 +254,7 @@
         if (!this.l4Acked && this.TICK >= this.l4ExecAt - 3) {
           const ok = this.l4PartnerPing >= 0 && this.lastChurn === this.l4GoChurn && this.TICK - this.healAt >= 2 && !this.moving && !this.l4Hold;
           const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = ok ? 3 : 4; if (ok && this.l4SeenAt !== this.l4GoSeen) { this.l4Links(v.nbrs); this.trace('L4.3.10-NBRS', this.id, this.coord, 'to=%d n=%d', this.l4Partner, v.nbrs.length); } this.emit(this.l4Partner, v);   // L4.3.10
-          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn || this.l4SeenAt !== this.l4GoSeen); return; }
+          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn); return; }
           this.l4Acked = true;
         }
         if (this.TICK >= this.l4ExecAt) {
