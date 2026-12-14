@@ -78,7 +78,7 @@
       if (this.state === 3 && this.coord.pc === 0 && TICK - this.seatedAt > 80) {
         let full = true;
         for (let r = 0; r < C && full; r++) for (let i = 0; i < C && full; i++) if (!this.occ.has(ckey({ pc: 0, r, i }))) full = false;
-        const quiet = TICK - this.lastChurn > 300 && TICK - this.healAt > 300;
+        const quiet = TICK - this.churnAt() > 300 && TICK - this.healAt > 300;
         if (full && !quiet) return;
         const known = new Set();
         for (const [k, v] of this.occ) { if (v < 0) continue; const ew = this.elsewhere.get(v); if (ew !== undefined && TICK - ew <= K.RELAY_TTL && !this.firstHandLive(k)) continue; known.add(v); }

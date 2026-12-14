@@ -245,7 +245,7 @@
       const l9small = this.l9Small();   // L9.11
       if (!l9small && !this.l43Home()) {
         const settle = K.COMPACT_SETTLE;
-        if (TICK - this.seatedAt < settle || TICK - this.healAt < settle || TICK - this.lastChurn < settle) return false;
+        if (TICK - this.seatedAt < settle || TICK - this.healAt < settle || TICK - this.churnAt() < settle) return false;
       }
       if (this.hasChildren()) return false;                              // P: only a leaf may move
       // CLEAN-DEPARTURE gate: only the RIGHTMOST occupant of my row may compact.

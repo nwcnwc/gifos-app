@@ -111,6 +111,11 @@
       return null;
     },
 
+    // C++: mesh.cpp:Seat::churnAt   [L4.3.8: the later of my row's churn and the last exchange of another row I read]
+    churnAt() { return this.lastChurn > this.l4SeenAt ? this.lastChurn : this.l4SeenAt; },
+    // C++: mesh.cpp:Seat::l4NoSwap   [L4.3.9: an exchange that did not happen starts no period]
+    l4NoSwap() { if (this.l4Head === this.id && this.l4OrdAt > -1000 && this.l4SwapAt > this.l4OrdAt) { this.trace('L4.3.9-NOSWAP', this.id, this.hasCoord ? this.coord : null, 'period from the order %lld, not %lld', this.l4OrdAt, this.l4SwapAt); this.l4SwapAt = this.l4OrdAt; } },
+
     // L4.6: the seat's own sense of mass times: a mass leave, or that many seekers on my FINDs at once.
     // C++: mesh_tier.inc:Seat::l4SeekNote
     l4SeekNote(nc) {
@@ -160,8 +165,8 @@
       }
       if (m.tag >= 2 && m.tag <= 4) {
         if (this.l4ExecAt >= 0 && m.id === this.l4Partner) {
-          if (m.tag === 2) this.l4PartnerPing = this.TICK; else if (m.tag === 3) this.l4PartnerAck = this.TICK;
-          else { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d withdrew', m.id); }
+          if (m.tag === 2) this.l4PartnerPing = this.TICK; else if (m.tag === 3) { this.l4PartnerAck = this.TICK; if (m.nbrs.length) this.l4Nb = cpKV(m.nbrs); }
+          else { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d withdrew', m.id); }
         }
         return;
       }
@@ -177,13 +182,13 @@
       if (m.swA === this.id && m.swCa === mine) { other = m.swB; ocell = m.swCb; } else if (m.swB === this.id && m.swCb === mine) { other = m.swA; ocell = m.swCa; } else return;
       if (this.coord.i !== 0 && this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })) !== m.id) return;
       if (m.swL < 0 || m.swL < this.TICK - this.w.lv.L4_LEAD) { this.f.fabricNoteSwap(this.id, 3); return; }
-      this.l4Partner = other; this.l4First = (m.swA === this.id); this.l4PartnerCk = mine; this.l4NewCk = ocell; this.l4Head = m.id; this.l4ExecAt = m.swL; this.l4GoId = m.swAt; this.l4Nb = cpKV(m.nbrs); this.l4Pinged = -1; this.l4PartnerPing = -1; this.l4PartnerAck = -1; this.l4GoChurn = this.lastChurn; this.l4Acked = false;
+      this.l4Partner = other; this.l4First = (m.swA === this.id); this.l4PartnerCk = mine; this.l4NewCk = ocell; this.l4Head = m.id; this.l4ExecAt = m.swL; this.l4GoId = m.swAt; this.l4Nb = cpKV(m.nbrs); this.l4Pinged = -1; this.l4PartnerPing = -1; this.l4PartnerAck = -1; this.l4GoChurn = this.lastChurn; this.l4GoSeen = this.l4SeenAt; this.l4Acked = false;
     },
 
     // C++: mesh_tier.inc:Seat::l4Back
     l4Back(moved) {
       this.l4Out = false; this.hasCoord = true; this.l4ExecAt = this.l4OutExec;
-      if (moved) this.l4Exchange(); else { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d stayed', this.l4Partner); }
+      if (moved) this.l4Exchange(); else { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d stayed', this.l4Partner); }
       const h = this.l4Held; this.l4Held = [];
       for (const x of h) {
         if (moved && this.hasCoord && x.id === this.l4Partner && x.sw < 0 && (((x.t === 'HELLO' || x.t === 'CLAIM') && x.ck === ckey(this.coord)) || (x.t === 'PHONE' && ckey(x.coord) === ckey(this.coord)))) { this.trace('SWAP-STALE', this.id, this.coord, 'from=%d', x.id); continue; }   // L4.3.4: what the other person said about their old place before we swapped is not a claim on it now
@@ -194,7 +199,7 @@
     // C++: mesh_tier.inc:Seat::l4Exchange
     l4Exchange() {
       const partner = this.l4Partner; const newCk = this.l4NewCk; const goAt = this.l4ExecAt, goId = this.l4GoId; this.l4ExecAt = -1;
-      if (!this.hasCoord || this.state !== 3 || this.moving || partner < 0 || ckey(this.coord) !== this.l4PartnerCk || this.l4Hold) { this.f.fabricNoteSwap(this.id, 3); this.trace('SWAP-ABORT', this.id, this.hasCoord ? this.coord : null, 'with=%d', partner); return; }
+      if (!this.hasCoord || this.state !== 3 || this.moving || partner < 0 || ckey(this.coord) !== this.l4PartnerCk || this.l4Hold) { this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.hasCoord ? this.coord : null, 'with=%d', partner); return; }
       const nc = unckey(newCk); const oldCk0 = ckey(this.coord);
       const nb = [];
       const add = (k, v) => { if (v < 0 || v === this.id || k === newCk) return; for (const e of nb) if (e.k === k) return; nb.push({ k, v }); };
@@ -232,8 +237,8 @@
       if (a) { this.setOcc(m.ck, m.id); this.liveMark(m.ck); this.tenOf.delete(m.ck); this.noteLinked(m.ck, m.id, m.tn); this.noteS1(m.ck); }
       if (b) { this.setOcc(m.swCk, m.sw); this.live.delete(m.swCk); this.liveBy.delete(m.swCk); this.tenOf.delete(m.swCk); this.kidful.delete(m.swCk); this.childOf.delete(m.swCk); }
       if (a) { this.kidful.delete(m.ck); this.childOf.delete(m.ck); }
-      if (a && this.ownedLinkCell(m.ck)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(m.id, h); }
-      this.lastChurn = this.TICK;
+      { const oc = this.ownerCoord(); const hasO = !!oc; const own = hasO && ckey(oc) === m.ck, ownB = hasO && ckey(oc) === m.swCk; if (a && own && !this.ownedLinkCell(m.ck)) this.trace('L4.3.11-OWNER', this.id, this.coord, 'to=%d', m.id); if (a && (this.ownedLinkCell(m.ck) || own)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(m.id, h); } if (b && ownB) { this.trace('L4.3.11-OWNER', this.id, this.coord, 'to=%d (partner)', m.sw); const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = this.id; this.emit(m.sw, h); } }   // L4.3.11
+      { const xa = unckey(m.ck), xb = unckey(m.swCk); const mine = (xa.pc === this.coord.pc && xa.r === this.coord.r) || (xb.pc === this.coord.pc && xb.r === this.coord.r); if (mine) this.lastChurn = this.TICK; else { this.l4SeenAt = this.TICK; this.trace('L4.3.8-SEEN', this.id, this.coord, 'from=%d sw=%d', m.id, m.sw); } }   // L4.3.8
       return true;
     },
 
@@ -248,8 +253,8 @@
         if (this.l4Pinged === this.TICK) for (const e of this.l4Nb) { if (e.v < 0 || e.v === this.id || e.v === this.l4Partner) continue; const ls = this.f.fabricLinkState(this.id, e.v); if (ls === E.LS_CLOSED || ls === E.LS_NONE) { this.f.fabricDial(this.id, e.v); this.trace('SWAP-DIAL', this.id, this.coord, 'peer=%d cell=%s', e.v, coordStr(unckey(e.k))); } }   // L4.3.1: the links of the cell I am to enter are dialled ahead, so they are open when I sit
         if (!this.l4Acked && this.TICK >= this.l4ExecAt - 3) {
           const ok = this.l4PartnerPing >= 0 && this.lastChurn === this.l4GoChurn && this.TICK - this.healAt >= 2 && !this.moving && !this.l4Hold;
-          const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = ok ? 3 : 4; this.emit(this.l4Partner, v);
-          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn); return; }
+          const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = ok ? 3 : 4; if (ok && this.l4SeenAt !== this.l4GoSeen) { this.l4Links(v.nbrs); this.trace('L4.3.10-NBRS', this.id, this.coord, 'to=%d n=%d', this.l4Partner, v.nbrs.length); } this.emit(this.l4Partner, v);   // L4.3.10
+          if (!ok) { this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d: I withdrew (heard=%d churned=%d)', this.l4Partner, this.l4PartnerPing >= 0, this.lastChurn !== this.l4GoChurn || this.l4SeenAt !== this.l4GoSeen); return; }
           this.l4Acked = true;
         }
         if (this.TICK >= this.l4ExecAt) {
@@ -258,7 +263,7 @@
             this.l4Out = true; this.l4OutAt = this.TICK; this.l4OutExec = this.l4ExecAt; this.l4ExecAt = -1; this.hasCoord = false; this.f.wake(this.id);
           } else if (this.TICK - this.l4ExecAt > (this.l4First ? this.w.lv.L4_LEAD : 2 * this.w.lv.L4_LEAD)) {
             if (this.l4First) { const v = newMsg('SWAPRDY'); v.id = this.id; v.tag = 4; this.emit(this.l4Partner, v); }
-            this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d did not answer', this.l4Partner);
+            this.l4ExecAt = -1; this.f.fabricNoteSwap(this.id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', this.id, this.coord, 'partner=%d did not answer', this.l4Partner);
           } else this.f.wake(this.id);
         }
         return;
@@ -285,7 +290,7 @@
       const a = pk.a, b = pk.b;
       let ca = a === this.id ? ckey(this.coord) : 0, cb = b === this.id ? ckey(this.coord) : 0;
       for (let j = 0; j < C; j++) { const k = ckey({ pc: this.coord.pc, r: this.coord.r, i: j }); const x = (j === 0) ? this.id : this.occGet(k); if (x === a) ca = k; if (x === b) cb = k; }
-      this.l4o = newL4Order(); this.l4o.a = a; this.l4o.b = b; this.l4o.ca = ca; this.l4o.cb = cb; this.l4o.at = this.TICK; this.l4SwapAt = this.TICK;
+      this.l4o = newL4Order(); this.l4o.a = a; this.l4o.b = b; this.l4o.ca = ca; this.l4o.cb = cb; this.l4o.at = this.TICK; this.l4SwapAt = this.TICK; this.l4OrdAt = this.TICK;
       this.f.fabricNoteSwap(this.id, 0); this.trace('SWAP-ORDER', this.id, this.coord, 'a=%d b=%d', a, b);
       const q = newMsg('SWAPQ'); q.id = this.id; q.swA = a; q.swB = b; q.swCa = ca; q.swCb = cb;
       for (let side = 0; side < 2; side++) {

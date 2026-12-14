@@ -1002,6 +1002,9 @@
     ["l4Sig", "u32"],   // uint32_t = 0  (line 2058)
     ["l4SigAt", "i64"],   // long long = 0  (line 2058)
     ["l4SwapAt", "i64"],   // long long = -100000  (line 2058)
+    ["l4SeenAt", "i32"],   // int = -100000  (line 2058)
+    ["l4GoSeen", "i32"],   // int = -100000  (line 2058)
+    ["l4OrdAt", "i64"],   // long long = -100000  (line 2058)
     ["l4o", "L4Order"],   // L4Order  (line 2059)
     ["l4Partner", "i32"],   // int = -1  (line 2060)
     ["l4Head", "i32"],   // int = -1  (line 2060)
@@ -1611,6 +1614,9 @@
     l4Sig: 0,
     l4SigAt: 0,
     l4SwapAt: -100000,
+    l4SeenAt: -100000,
+    l4GoSeen: -100000,
+    l4OrdAt: -100000,
     l4Partner: -1,
     l4Head: -1,
     l4PartnerCk: 0,

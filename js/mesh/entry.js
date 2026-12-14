@@ -253,7 +253,7 @@
     serveFind(mm) {
       const id = this.id;
       const skip = { v: false };   // L33.6: this scan passed over a home cell a head below is calling about (L33.2)
-      if (this.w.lv.TIERS_ACTIVE && mm.tag !== 1) this.l4SeekNote(mm.nc);   // L4.6
+      if (this.w.lv.TIERS_ACTIVE && mm.tag !== 1 && !this.reserving) this.l4SeekNote(mm.nc);   // L4.6, L4.6.1: a FIND I hold is one ask, noted when it came
       this.fcNc = mm.nc; this.fcTier = mm.tier; this.fcNat = mm.nat; this.fcTh = mm.th;   // L4
       if (!this.hasCoord || mm.ttl <= 0) { if (descOn(this)) this.f.descEnd(4, 200 - mm.ttl); this.trace('NOROOM', id, this.hasCoord ? this.coord : null, 'nc=%d why=ttl-or-unseated', mm.nc); const m = newMsg('NOROOM'); m.gwc = mm.gwc; m.id = id; m.nd = (this.hasCoord ? pcDepth(this.coord.pc) : 0) & 0xff; this.emit(mm.nc, m); return; }
       this.courtNc = mm.nc; if (!this.courtIgnore) this.courtSkipped = false;   // L3.14
