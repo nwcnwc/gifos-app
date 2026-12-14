@@ -9,7 +9,7 @@
  * Messages in:  {op:'runtime', files:{js, wasm, mjs} (ArrayBuffers), ep:'wasm'|'webgpu'}
  *               {op:'model', id, bytes (ArrayBuffer), size, mean:[3], std:[3]}
  *               {op:'run', seq, id, buf (RGBA, size x size)}
- * Messages out: {op:'runtime', ok, error?} | {op:'model', id, ok, ms, error?} | {op:'scores', seq, p:[...], ms} |
+ * Messages out: {op:'runtime', ok, error?} | {op:'model', id, ok, ms (a warm-up pass, GPU only), loadMs, error?} | {op:'scores', seq, p:[...], ms} |
  *               {op:'error', seq, error}
  *
  * The runtime is ONNX Runtime Web (MIT). Every model answers class logits; p is their softmax, in the model's order.
@@ -75,9 +75,12 @@ async function model(msg) {
   const t0 = performance.now();
   const s = await self.ort.InferenceSession.create(new Uint8Array(msg.bytes), { executionProviders: [ep], graphOptimizationLevel: 'all' });
   const m = { s, size: msg.size, mean: msg.mean, std: msg.std, inName: s.inputNames[0], outName: s.outputNames[0] };
-  // One warm-up pass, timed: the first real frame is then as fast as the rest, and the page learns what a frame costs.
+  // On the GPU one warm-up pass, timed: its first pass compiles the shaders, so the self-test that follows times frames, not that.
+  // On WebAssembly there is no warm-up (NATUREPI2): a pass over an empty frame costs a whole look on the one thread every
+  // picture waits on (a Pi 4: 3.5 s before the first look of a cold start, 17 s for the confirming model), and the first
+  // real frame does the same work. ms 0 says no pass was run.
   const t1 = performance.now();
-  await infer(m, new Uint8ClampedArray(msg.size * msg.size * 4).buffer);
+  if (ep === 'webgpu') await infer(m, new Uint8ClampedArray(msg.size * msg.size * 4).buffer);
   models.set(msg.id, m);
   return { load: Math.round(t1 - t0), warm: Math.round(performance.now() - t1) };
 }

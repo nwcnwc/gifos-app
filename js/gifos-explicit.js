@@ -732,7 +732,7 @@
   }
 
   // ---- the blocker's loop ---------------------------------------------------------------------------
-  // opts.sources() → [{ id, el }] or [{ id, track }]: the pictures this page must check now (a picture shown clear or
+  // opts.sources() → [{ id, el }] or [{ id, track }] (as: the id of another source this one shows again, see the sense): the pictures this page must check now (a picture shown clear or
   // nearly clear, and every picture that is tripped, so it can lift). opts.onChange(id, tripped) on each edge.
   // The page samples ONE frame at a time across all of them, oldest look first, a picture with a fresh hit first (its
   // second look comes within the burst time, so a trip takes seconds). The gap after a frame keeps the check's share
@@ -762,6 +762,7 @@
     const gate = opts.gate !== false;   // a picture new to this page is held back until its first look passes (FASTTRIP 4)
     const recs = new Map();   // id -> per-picture record (see rec)
     const hidden = new Map(); // track -> video element of our own (a track with no element on the page)
+    const loopAt = Date.now();   // when this loop started
     let lastSrcAt = 0, preloaded = false;   // XVLAZY: when this loop last had a picture to check; whether it readied the whole chain
     let tierNow = '', engAt = 0, stopped = false, timer = null, senseTimer = null, eng = null, avg = 0, avgF = 0, gap = 0, frames = 0, err = '', fullReadyAt = 0, busy = false, bursts = 0, lookEnd = 0;
     // ONE FIRST LANE FOR ALL PICTURES: the first model's share of one processor (fduty) is the page's, not each picture's. After
@@ -773,6 +774,14 @@
     // Kept per picture, the share grew with the
     // pictures: a phone in a three-person meeting (its own camera and two others) spent about four times its share.
     let laneFreeAt = 0, laneSkipped = false;   // laneSkipped: the last pick left a routine look for the lane's rest
+    // THE LONGEST GAP (NATUREPI2): no picture goes unlooked longer than XV_GAP_MAX_MS, or XV_GAP_MAX_PHONE_MS on a phone, whose
+    // looks cost too much for the shorter one. A device that is no phone by name but whose first look costs more than the
+    // shorter gap's whole share of a processor (XV_GAP_MAX_MS at the first lane's duty: a Pi 4 at 3.5 s a look spent 44% of a
+    // processor per picture against a share of 15%) is that phone: it takes the phone's gap. The cost is the cheapest of the
+    // last three model looks, so one look that waited behind a model load does not make a fast device slow.
+    const lastF = [];
+    function costF(ms) { if (!(ms > 0)) return; lastF.push(ms); if (lastF.length > 3) lastF.shift(); }
+    const gapMax = () => ((mobile || (lastF.length && Math.min.apply(null, lastF) > T.XV_GAP_MAX_MS * fduty)) ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);
     // CAN THIS DEVICE CHECK (XVCLOSED, Nathan 2026-12-05: "blur where we should be explicit-checking but can't"). cant is
     // null until known, '' after a look that worked, else why not: 'engine' (the runtime would not start: an engine too
     // old, a parse error), 'load' (a file would not download, or no bytes came for XV_STALL_MS), 'tamper' (a file does not
@@ -896,7 +905,7 @@
         }
         return;
       }
-      r.kind = kind; r.proving = proving;
+      r.kind = kind; r.proving = proving; r.why = why;
       log('xv ' + (kind ? 'TRIP ' : 'lift ') + String(id).slice(0, 8) + ' ' + why + (kind === 'checking' ? ' (checking)' : proving ? ' (proving)' : ''));
       tell(id, kind, why, proving);
     }
@@ -1048,8 +1057,21 @@
           const el = elOf(src);
           if (src.track && !src.el) kickOwn(src.track, el);
           if (!ready(el)) continue;
+          { const r0 = recs.get(src.id); if (r0 && (r0.as || '') !== (src.as || '')) recs.delete(src.id); }   // the same name, now another kind of source: a new picture, held for its own first look
           const r = rec(src.id), t = now();
           r.el = el;
+          if (src.as) {
+            // ONE PICTURE, ONE VERDICT (NATUREPI2): a source that names another (as) shows that very picture again (alone on the
+            // Stage, the strip I am shown is my own outgoing picture, which this loop already looks at before any blur). It takes
+            // no look of its own: it is held, proven and let go exactly as that picture is, edge for edge, and while the loop has
+            // no word on that picture yet it is held as any new picture. A seat alone on the Stage ran every look twice.
+            const m = recs.get(src.as);
+            r.as = src.as; r.fresh = false; r.changed = false;
+            if (m && !m.fresh) { r.tripped = m.tripped; r.sus = m.sus; r.pend = m.pend; r.at = m.at; r.shown = m.shown; r.kept = m.kept; r.vTop = m.vTop; }
+            else { r.tripped = false; r.sus = false; r.pend = gate; r.at = 0; }
+            emit(src.id, r, (m && !m.fresh && m.why) || 'new');
+            continue;
+          }
           if (r.fresh) {
             r.fresh = false;
             // Held while the models still download too (the tile says how far along). A slow source (a mosaic) is never held
@@ -1089,15 +1111,25 @@
     // score, so a weak blip is a short blur); the burst ends at that look.
     async function burstJob(src, el, r) {
       const t0 = now(), sc = [], g = gen, e = eng;   // this job's own engine and turn: an abandoned job changes nothing
-      let lkMax = null, vMax = -1;
+      let lkMax = null, vMax = -1, lkWas = null;
       r.changed = false; bursts++;
+      // NO LONGER THAN THE HOLD IT SERVES, NO LOOK AT A PICTURE ALREADY SCORED (NATUREPI2): the burst is a few looks a moment apart
+      // at a picture that moves. It ends once it has run XV_PEND_MAX_MS, the longest a new picture is held for it: a device whose
+      // one look takes that long gives one look (a Pi 4 held every new picture for four, 14 s). And a look at the very picture
+      // the look before it scored says nothing new (a film waiting paused on its opening picture, a still slide): the burst ends
+      // there. Every picture still gets its first look before it is let go, and its regular looks after.
       for (let i = 0; i < (mobile ? T.XV_BURST_N_PHONE : T.XV_BURST_N) && !stopped; i++) {
+        if (i && now() - t0 >= T.XV_PEND_MAX_MS) break;
         if (i) await sleep(T.XV_BURST_FRAME_MS);
         if (g !== gen) return;
         const lk = luma(el);
+        if (i && lumaSame(lk, lkWas)) break;
+        lkWas = lk;
+        const t1 = now();
         const x = await e.first(el);
         if (g !== gen) return;
         sc.push(x.v); if (x.v > vMax) { vMax = x.v; lkMax = lk; }
+        if (!x.soft) costF(now() - t1);
         if (x.v >= (eng.suspectLine == null ? 1 : eng.suspectLine)) break;
       }
       const sl = eng.suspectLine == null ? 1 : eng.suspectLine;
@@ -1269,6 +1301,7 @@
       laneSkipped = false;
       const due = Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
       for (const src of a) {
+        if (src.as) continue;   // the same picture as another source: that one's looks are its looks (see the sense)
         const el = elOf(src);
         if (!ready(el)) continue;
         const r = rec(src.id);
@@ -1277,13 +1310,13 @@
         if (r.confirm && r.sus && !r.tripped && !r.softRun && now() >= confirmDue(r) && confirmable()) { if (!(cb < bc || (cb === bc && r.at < bk))) continue; bc = cb; bk = r.at; best = { src, el, r, job: 'confirm' }; continue; }
         const hot = r.sus || r.tripped || r.hotUntil > t;
         if (r.warm && !r.sus && t < fullReadyAt) continue;
-        const overdue = !r.at || t - r.at >= (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS);   // never looked at, or unlooked for the longest gap
+        const overdue = !r.at || t - r.at >= gapMax();   // never looked at, or unlooked for the longest gap
         const urgent = (r.pend && !r.sus && !r.tripped) || hot || overdue;
         if (!urgent && t < laneFreeAt) { laneSkipped = true; continue; }   // a routine look waits for the lane's rest
         // A SLOW source (a received mosaic: Nathan 2026-12-04, "block the low-effort stuff only"): a light, cheap look. It is never
         // held back as new (no blur while it waits), never chased by a change burst, and looked at no more often than the loop's
         // longest regular gap, unless it is hot (a suspect or a trip, which needs its looks to decide or lift).
-        if (src.slow && !hot && r.at && t - r.at < (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS)) continue;
+        if (src.slow && !hot && r.at && t - r.at < gapMax()) continue;
         let cls = 3, k = r.at, job = 'frame';
         if (r.pend && !r.sus && !r.tripped) { cls = 0; k = r.pendAt; job = 'burst'; }
         else if (hot || t - r.at >= due) cls = 1;
@@ -1301,7 +1334,7 @@
       try {
         const a = list();
         if (a.length) lastSrcAt = now();
-        else if ((eng || chainP) && !opts.engine && T.XV_UNLOAD_MS > 0 && now() - (lastSrcAt || engAt) >= T.XV_UNLOAD_MS) {
+        else if ((eng || chainP) && !opts.engine && T.XV_UNLOAD_MS > 0 && now() - (lastSrcAt || engAt || loopAt) >= T.XV_UNLOAD_MS) {   // counted from the loop's own start at the earliest: a check opened ahead of it (video.open) is not dropped at its first beat
           // NOTHING TO CHECK for XV_UNLOAD_MS (a seat whose check is required but that shows and sends no picture, e.g. a bot
           // with its camera off): the check goes; the next picture loads it again and is held until its first look.
           eng = null; stalledCheck = null; tierNow = ''; preloaded = false; videoUnload(); log('xv unload (nothing to check)');
@@ -1330,7 +1363,7 @@
             const deeper = res.s.length > 1;
             if (!hotJob) laneRest(deeper ? (avgF || res.ms) : now() - j0);
             if (deeper) { avg = avg ? avg * 0.8 + res.ms * 0.2 : res.ms; fullReadyAt = now() + Math.min(T.XV_GAP_MAX_MS, Math.max(T.XV_GAP_MIN_MS, res.ms / duty)); }
-            else avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms;
+            else { avgF = avgF ? avgF * 0.8 + res.ms * 0.2 : res.ms; if (!res.soft) costF(now() - j0); }
             feed(p.src.id, p.r, res, 'chain', lk);
           }
           abandon = null;
@@ -1338,13 +1371,16 @@
           // The confirming model is readied only AFTER a look returned (XVSLOW): the worker is serial, so a load started beside the
           // first burst made every first look wait behind it (a Pi 4: the first proof took 28.5 s of the 30 s bound). Until it is
           // there a suspect picture waits held for its confirm (confirmReady), never shown on the first model alone.
-          if (p && !stopped && !preloaded && opts.preload !== false && typeof eng.preload === 'function') { preloaded = true; preloadNow(eng); }
-          wait = Math.min(mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS, Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
+          // And NOT AHEAD OF A FIRST LOOK (NATUREPI2): the load holds the serial worker for seconds, so it waits while a picture
+          // listed now has not had its first look (preloadDue).
+          if (p) lookedEng = eng;
+          if (lookedEng === eng && !stopped && !preloaded && opts.preload !== false && typeof eng.preload === 'function' && preloadDue(a)) { preloaded = true; preloadNow(eng); }
+          wait = Math.min(gapMax(), Math.max(T.XV_FIRST_GAP_MIN_MS, (avgF || 100) / fduty));
           // A suspect or a held-back picture: look again soon whatever the duty limit says. A routine look the lane held back: as
           // soon as the lane has rested.
           for (const r of recs.values()) if (r.sus || r.tripped || r.pend || r.hotUntil > now()) { wait = Math.min(wait, T.XV_FIRST_GAP_MIN_MS, T.XV_BURST_MS); break; }
           if (laneSkipped) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, laneFreeAt - now()));
-          for (const r of recs.values()) if (r.at) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, r.at + (mobile ? T.XV_GAP_MAX_PHONE_MS : T.XV_GAP_MAX_MS) - now()));   // wake for the next overdue picture
+          for (const r of recs.values()) if (r.at) wait = Math.min(wait, Math.max(T.XV_FIRST_GAP_MIN_MS, r.at + gapMax() - now()));   // wake for the next overdue picture
           // A still borderline picture's confirm comes when it is due, not at the next look's turn (XVFAST). Applied last.
           if (confirmable()) for (const src of a) { const r = recs.get(src.id); if (r && r.confirm && r.sus && !r.tripped && fastReady(r) && ready(elOf(src))) wait = Math.min(wait, Math.max(0, confirmDue(r) - now())); }   // only what pick can take
         }
@@ -1387,7 +1423,17 @@
     // inference only.
     // A preload that failed (the confirming model did not arrive) is tried again after XV_RETRY_MS, doubling up to
     // XV_RETRY_MAX_MS: a suspect picture waits held for its confirm, never for good.
-    let preFails = 0;
+    let preFails = 0, lookedEng = null;   // lookedEng: the check a look has returned from
+    // Is it time to ready the confirming model? Not while a picture listed now still waits for its first look (new and held, or
+    // its frames not here yet): on a Pi 4 a picture that arrived as the load began waited 17 s behind it for a 3.5 s look. Two
+    // things end the wait: a held suspect (it needs the confirming model now), and XV_STALL_MS since the check opened (a listed
+    // picture that has brought no frame for that long is one the loop binds again, kickOwn: not one about to be looked at).
+    function preloadDue(a) {
+      if (now() - engAt >= T.XV_STALL_MS) return true;
+      for (const r of recs.values()) if (r.sus && !r.tripped && !r.as) return true;
+      for (const src of a) { const r = recs.get(src.id); if (!r || r.fresh || r.pend) return false; }
+      return true;
+    }
     // after n failures in a row: two tries at XV_RETRY_MS, then doubling up to XV_RETRY_MAX_MS
     function backoff(n) { return Math.min(T.XV_RETRY_MAX_MS || T.XV_RETRY_MS, T.XV_RETRY_MS * Math.pow(2, Math.min(Math.max(0, n - 2), 4))); }
     function preloadNow(e) {
