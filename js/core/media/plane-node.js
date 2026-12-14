@@ -1550,6 +1550,9 @@
     function rbStart(o) {
       // Same answers as the browser plane's rbStart (an app's gifos.meet.rebroadcast reads r.ok / r.err); the core's rules
       // (the host of a broadcast, one at a time) came first (rbBegin).
+      // o.next (the browser plane's queued film): this seat's host feeds the tracks itself, so its next film is the same
+      // tracks going on; there is nothing to queue here.
+      if (o && o.next) return { err: 'busy', text: 'A rebroadcast is already playing.' };
       if (!o || !live(o.v)) return { err: 'unplayable', text: 'That video could not be rebroadcast.' };
       const num = (f) => { try { const n = +f(); return isFinite(n) ? n : NaN; } catch (e) { return NaN; } };
       const vid = {

@@ -8640,6 +8640,10 @@
       const pb = document.getElementById('rb-pause');
       const w = (r.vid.paused && !r.starting) ? 'Resume' : 'Pause';
       if (pb && pb.textContent !== w) pb.textContent = w;
+      // the film queued to play after this one: the button names it (choosing again replaces it)
+      const nt = document.getElementById('rb-next-txt');
+      const nw = r.next ? 'Next: ' + r.next.title : 'Next video';
+      if (nt && nt.textContent !== nw) nt.textContent = nw;
       // No blur pick on this bar: a rebroadcast is its own ask to be clear (Nathan 2026-12-07), like a screen share; the
       // room's rules and the explicit-content checks still gate it (blurHold).
     }
@@ -8652,10 +8656,13 @@
         bar.id = 'rb-now';
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', 'Rebroadcast');
-        bar.innerHTML = '<p id="rb-now-txt"></p><button type="button" id="rb-pause">Pause</button><button type="button" id="rb-stop">Stop</button>';
+        bar.innerHTML = '<p id="rb-now-txt"></p><button type="button" id="rb-pause">Pause</button><label id="rb-next-btn"><span id="rb-next-txt">Next video</span><input type="file" id="rb-next" accept="video/*"></label><button type="button" id="rb-stop">Stop</button>';
         document.body.appendChild(bar);
         bar.querySelector('#rb-pause').onclick = () => __C.act.rbToggle();
         bar.querySelector('#rb-stop').onclick = () => __C.act.rbStop();
+        // The next video: it plays when this one ends, with no gap (the rebroadcast goes on; see the plane's rbStart).
+        const nf = bar.querySelector('#rb-next');
+        nf.onchange = () => { const f = nf.files && nf.files[0]; nf.value = ''; if (f) __C.act.rebroadcast({ blob: f, title: rbTitle(f.name), next: true }); };
         // The host's rebroadcast controls are a popover of the dock, placed from where the bar is (and again when their
         // own size changes): the floating bar never sits on Pause or Stop.
         if (window.ResizeObserver) new ResizeObserver(() => { try { placeDockPopovers(); } catch (e) {} }).observe(bar);
