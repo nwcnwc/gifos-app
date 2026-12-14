@@ -1693,7 +1693,8 @@
       rbBegin = (o) => {
         if (!BROADCAST) return Promise.resolve({ err: 'not-broadcast', text: 'Only a broadcast can rebroadcast.' });
         if (!bcHostStored()) return Promise.resolve({ err: 'not-host', text: 'Only the host can rebroadcast.' });
-        if (rbNow) return Promise.resolve({ err: 'busy', text: 'A rebroadcast is already playing.' });
+        // o.next: the film to play after the one on air (one at a time still: it waits, and the plane puts it on air at the end)
+        if (rbNow ? !(o && o.next) : !!(o && o.next)) return Promise.resolve({ err: 'busy', text: rbNow ? 'A rebroadcast is already playing.' : 'No rebroadcast is playing.' });
         return (0, /*()*/__M.rbStart)(o);
       };
     let bcLastService = null;
@@ -22371,6 +22372,7 @@
     }
     yield 2525;
     function rbDrop(r) {
+      if (r.next) { const n = r.next; r.next = null; rbDrop(n); }   // the film queued behind it goes with it
       try { r.vid.pause(); } catch (e) {}
       try { if (r.v) r.v.stop(); } catch (e) {}
       try { if (r.a) r.a.stop(); } catch (e) {}
@@ -22382,6 +22384,9 @@
     function rbStop(why) {
       const r = rbNow;
       if (!r) return;
+      // A film queued behind this one that the plane did not put on air in place (its opening picture not yet looked at by a
+      // required outgoing check, or no capture of it): it starts below as a new rebroadcast, held until its own first look.
+      const nx = why === 'ended' && r.next ? { blob: r.next.o.blob, title: r.next.o.title, n: (r.n | 0) + 1 } : null;
       // A meeting session tells its app how the rebroadcast ended (js/meet-host.js): 'ended' is the film's real end;
       // 'stopped' carries why (app, host: a person pressed Stop, left); 'error' (stalled).
       if (typeof window.__gifosMeetEmit === 'function') { try { window.__gifosMeetEmit({ type: 'rebroadcast', state: why === 'ended' ? 'ended' : why === 'stalled' ? 'error' : 'stopped', why: why || 'host', title: r.title || '', pos: r.vid.currentTime || 0, dur: r.vid.duration || 0 }); } catch (e) {} }
@@ -22402,6 +22407,7 @@
       try { changed('paintControls'); } catch (e) {}
       setStatus(why === 'ended' ? 'The rebroadcast finished.' : 'Rebroadcast stopped.', 6000);
       if (r.wasEnded && r.saved) changed('showRecReplay', r.saved);
+      if (nx) { const p = rbBegin(nx); if (p && p.catch) p.catch(() => {}); }
     }
     // Quietly, for Leave: no sheet, no status line.
     function rbQuit() {
@@ -27590,7 +27596,7 @@
       // folded per-stager audio. -1 = no ear/no stream. The 2026-07-29 bar:
       // a room must HEAR its stage, not merely hold the feed (held keys and
       // "active" fan jobs stayed green through a fully silent stage).
-      rebroadcastForTest: () => (rbNow ? { pos: rbNow.vid.currentTime, len: rbNow.vid.duration, paused: rbNow.vid.paused, title: rbNow.title, sending: !!rbNow.v, vId: rbNow.v ? rbNow.v.id : '' } : null),
+      rebroadcastForTest: () => (rbNow ? { pos: rbNow.vid.currentTime, len: rbNow.vid.duration, paused: rbNow.vid.paused, title: rbNow.title, sending: !!rbNow.v, vId: rbNow.v ? rbNow.v.id : '', n: rbNow.n | 0, next: rbNow.next ? { title: rbNow.next.title, ready: !!rbNow.next.ready, checked: !!rbNow.next.ok } : null } : null),
       chatForTest: () => Array.from(chat.values()).map((m) => String(m.text || "")),
       stageAudioForTest: async () => { let b = 0; for (const [k, v] of mosIn) { if (!k.startsWith("stg:") || !v.stream) continue; const tr = v.stream.getAudioTracks(); const p = peers.get(v.via); if (!p || !p.pc) continue; for (const t of tr) { const st = await p.pc.getStats(t); st.forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") b += x.packetsReceived || 0; }); } } return b; },
       turnState: () => turnDebug(), turnPathsForTest: () => turnPaths(),   // TURN links (js/meet-turn.js): state, and each pair's path and bytes

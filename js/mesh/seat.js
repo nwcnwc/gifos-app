@@ -886,7 +886,7 @@
       let d = 0; { const ps = new Set(); for (let q = 0; q < this.l13DownAt.length; q++) if (this.TICK - this.l13DownAt[q] <= K.LEASE_T) ps.add(q < this.l13DownPeer.length ? this.l13DownPeer[q] : -1 - q); d = ps.size; }
       let sil = 0;
       if (this.hasCoord && this.state === 3) {
-        for (const c of ownedLinks(this.coord)) { const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === this.id) continue; const lv = this.live.get(k); if (lv !== undefined && this.TICK - lv >= 60 && lv >= this.seatedAt + 128) sil++; }
+        for (const c of ownedLinks(this.coord)) { const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === this.id) continue; const lv = this.live.get(k); if (lv !== undefined && this.TICK - lv >= 60 && lv >= this.seatedAt + 128) { const hs = this.heardSince.get(k); if (hs !== undefined && lv - hs >= K.TENURE) sil++; } }   // L13.26.1: only an incumbent's silence speaks (a peer I heard at its cell for TENURE before it went quiet; a row-mate heard by one HELLO never beat me)
       }
       let dk = 0;
       if (this.hasCoord && this.state === 3 && this.coord.pc === 0 && this.TICK - this.seatedAt >= 60) {

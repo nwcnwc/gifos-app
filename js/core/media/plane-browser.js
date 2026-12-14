@@ -4928,6 +4928,17 @@
           else if (ch.src === 'rebroadcast') raw = __C.rbNow && __C.rbNow.v;
         } catch (e) { raw = null; }
         if (raw && raw.readyState === 'live' && (held('me') || lv('me') < 2)) out.push({ id: 'me', track: raw });
+        // THE NEXT FILM, LOOKED AT AHEAD (rbStart, o.next): while the film on air plays, the check looks at the queued film's
+        // opening picture (it waits paused on it) as a picture of its own, 'me+<k>', which nothing shows or sends and the core
+        // never hears of. Once the loop has looked and holds nothing on it (lookOf: '', the reading a frame that leaves the seat needs), the film is
+        // marked checked and is listed no more; rbStart puts only a checked film on air in place.
+        const nx = __C.rbNow && __C.rbNow.next;
+        if (nx && nx.ready && !nx.ok && raw && raw.readyState === 'live' && lv('me') < 2) {
+          let look = null;   // the loop's word on the picture this element shows: '' only once it has looked and holds nothing (as for a frame that leaves the seat)
+          try { look = xvCheck ? xvCheck.elHeld(nx.vid) : null; } catch (e) { look = null; }
+          if (look === '') { nx.ok = true; try { (0, /*()*/__C.clog)('xv ahead ' + nx.k + ' checked'); } catch (e) {} }
+          else out.push({ id: 'me+' + nx.k, el: nx.vid });
+        }
         // the screen I share from the Row leaves through the Stage feed (the core's stageVideoChoice): its own outgoing picture
         let scr = null;
         try { if ((0, /*()*/__C.stageVideoChoice)().src === 'own-screen') scr = __C.screenStream && __C.screenStream.getVideoTracks()[0]; } catch (e) { scr = null; }
@@ -4953,7 +4964,15 @@
         // it is looked at while any such share could show clear here, even when another face on the strip keeps the strip blurred.
         let rowShare = false;
         try { for (const pid of __C.peers.keys()) if ((0, /*()*/__C.shareOnlyStage)(pid) && ((0, /*()*/__C.xvLv)(pid, 'stage') | 0) < 2) { rowShare = true; break; } } catch (e) { rowShare = false; }
-        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2 || rowShare)) out.push({ id: 'stage', el: sv });
+        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2 || rowShare)) {
+          // ONE PICTURE, ONE VERDICT (NATUREPI2): alone on the Stage, the strip I am shown is my own outgoing picture (selfStageStream:
+          // the very track I broadcast, blur baked in), which the outgoing half already looks at before any blur ('me', or 'me:stg'
+          // for a screen I share from the Row). The loop gives the strip that picture's verdict (as) and spends no look on it: a seat
+          // alone on the Stage (a presenter, a TV channel) ran every look twice. Any other strip is a picture of its own, as before.
+          let mine = '';
+          try { if (selfStageSt && sv.srcObject === selfStageSt) mine = (0, /*()*/__C.shareOnlyStage)('me') ? 'me:stg' : 'me'; } catch (e) { mine = ''; }
+          out.push(mine && out.some((o) => o.id === mine) ? { id: 'stage', el: sv, as: mine } : { id: 'stage', el: sv });
+        }
         // The Stadium as I am shown it: checked only while small (xvMosaicOk); a big one is skipped like any crowd.
         // The Stadium's picture as it is SHOWN: the gallery's box (#stadwhole) when there is one, else the strip's own tile
         // (a parked source strip is a few pixels wide and is never what the person sees).
@@ -5008,7 +5027,7 @@
       engine: (V) => ((typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
       watchOpts: () => ({}),
       sources: xvSources,
-      streamBlur: (id, held) => { const xe = xvSources.X && xvSources.X.byId.get(id); if (!xe) return false; xvElBlur(xe, held); return true; },
+      streamBlur: (id, held) => { if (String(id).indexOf('me+') === 0) return true;   /* the next film, looked at ahead: nothing shows or sends it */ const xe = xvSources.X && xvSources.X.byId.get(id); if (!xe) return false; xvElBlur(xe, held); return true; },
       streamHold: (hold, tripped) => {
         const X = xvSources.X;
         if (hold) { for (const o of xvSources()) if (String(o.id).indexOf('el:') === 0 && o.el && !o.el.dataset.xvb) xvElBlur(o.el, true); }
@@ -6169,11 +6188,45 @@
     // The core's rules come first (rbBegin: the host of a broadcast, one at a time). The film is reported (planMeasured
     // 'rb': the core keeps it as rbNow and paints the bar) when it is made, if it fails and once it plays; its clock
     // ('rbt': position, length, paused) at each timeupdate, pause and play.
+    // THE NEXT FILM (o.next, while a film plays): loaded beside the one on air and left paused on its opening picture, where
+    // the explicit-content check looks at it ahead (xvSources, 'me+<k>'). At the real end of the film on air the next one goes
+    // on air IN PLACE (takeNext: the same rebroadcast, a fresh capture of the new element, no step down, no gap) when no
+    // outgoing check is required here or the check has looked at its opening picture and holds nothing on it; from there it
+    // is the same outgoing picture on the loop's cadence, exactly as a cut inside one film. Otherwise the film ends as it
+    // always did and the core starts the queued one as a new rebroadcast (rbStop), held until its own first look: a picture
+    // the check has not looked at never leaves clear. -> { ok, queued } | { err, text }.
     async function rbStart(o) {
+      if (o && o.next) {
+        const cur = __C.rbNow;
+        if (!cur || cur.starting || !rbCap(cur.vid)) return { err: 'busy', text: 'A rebroadcast is already playing.' };
+        const nv = document.createElement('video');
+        nv.playsInline = true; nv.preload = 'auto'; nv.muted = true;
+        const n = { vid: nv, title: o.title, o: { blob: o.blob, title: o.title }, v: null, a: null, actx: null, url: '', ready: false, ok: false, k: (rbStart.k = (rbStart.k | 0) + 1) };
+        if (cur.next) (0, /*()*/__C.rbDrop)(cur.next);
+        cur.next = n;
+        try {
+          const blob = await o.blob;
+          if (__C.rbNow !== cur || cur.next !== n) return { err: 'stopped', text: 'The rebroadcast was stopped.' };
+          n.url = URL.createObjectURL(blob);
+          nv.src = n.url;
+          await new Promise((ok, no) => {
+            nv.addEventListener('loadeddata', ok, { once: true });
+            nv.addEventListener('error', () => no(new Error('unplayable')), { once: true });
+          });
+          await (0, /*()*/__C.rbLength)(nv);
+          if (__C.rbNow !== cur || cur.next !== n) return { err: 'stopped', text: 'The rebroadcast was stopped.' };
+        } catch (e) {
+          if (cur.next === n) { cur.next = null; (0, /*()*/__C.rbDrop)(n); (0, /*()*/__C.planMeasured)('rbt', null); }
+          return { err: 'unplayable', text: 'That video can’t be played here.' };
+        }
+        n.ready = true;
+        (0, /*()*/__C.planMeasured)('rbt', null);
+        return { ok: true, queued: true, dur: nv.duration || 0 };
+      }
       if (__C.myStatus.scr) stopScreenShare('a rebroadcast is starting');
       const vid = document.createElement('video');
       vid.playsInline = true; vid.preload = 'auto';
-      const r = { vid, title: o.title, last: !!o.last, saved: o.saved || null, v: null, a: null, actx: null, url: '', starting: true };
+      const r = { vid, title: o.title, last: !!o.last, saved: o.saved || null, v: null, a: null, actx: null, url: '', starting: true, n: (o.n | 0) || 1 };   // n: this film's number in a run of queued films (o.next)
       // The capture still carries the sound of a muted element, so the
       // host's phone stays quiet and its mic hears nothing back.
       if (rbCap(vid)) vid.muted = true;
@@ -6213,14 +6266,40 @@
       __C.myStatus.bcend = 0;
       __C.myStatus.rb = Date.now();
       r.starting = false;
+      // THE NEXT FILM GOES ON AIR IN PLACE (see the head of rbStart): only a film that is loaded and, where an outgoing check
+      // is required, that the check has looked at ahead. The rebroadcast (r) stays the one the core holds; its element, title
+      // and capture tracks become the next film's, the senders take the fresh tracks, and the old film is dropped.
+      const takeNext = () => {
+        const n = r.next;
+        if (!n || !n.ready || __C.rbNow !== r) return false;
+        let need = true;
+        try { need = !!(0, /*()*/__C.xvRequired)().out; } catch (e) { need = true; }
+        if (need && !n.ok) return false;
+        const old = { vid: r.vid, v: r.v, a: r.a, url: r.url, actx: null }, was = r.title;
+        try { const pr = n.vid.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+        r.vid = n.vid; r.url = n.url; r.v = null; r.a = null;
+        rbTracks(r);
+        if (!r.v) { r.vid = old.vid; r.url = old.url; r.v = old.v; r.a = old.a; return false; }   // no capture of it: it starts as a new rebroadcast
+        r.next = null; r.title = n.title; r.last = false; r.saved = null; r.skips = 0; r.skipAt = null; r.n = (r.n | 0) + 1;
+        wire(r.vid);
+        refreshOutbound();
+        (0, /*()*/__C.rbDrop)(old);
+        (0, /*()*/__C.planMeasured)('rb', r);
+        try { (0, /*()*/__C.clog)('rb next in place n=' + r.n + (need ? ' (checked ahead)' : '')); } catch (e) {}
+        if (typeof window.__gifosMeetEmit === 'function') {
+          try { window.__gifosMeetEmit({ type: 'rebroadcast', state: 'ended', why: 'ended', title: was || '', pos: old.vid.duration || 0, dur: old.vid.duration || 0 }); window.__gifosMeetEmit({ type: 'rebroadcast', state: 'started', title: r.title || '', pos: r.vid.currentTime || 0, dur: r.vid.duration || 0 }); } catch (e) {}
+        }
+        return true;
+      };
+      const wire = (vid) => {
       // A FALSE END. A browser may raise 'ended' well before the film's length (seen on Chromium on a Raspberry Pi:
       // a quarter of 40-minute films, at random places, files intact): the demuxer gave up on one spot. That is not
       // the end: play on a step past the spot (one step more each time it repeats there). Only a film that cannot get
       // past it in RB_SKIP_TRIES steps stops (stalled). An unknown length trusts the 'ended'.
       vid.addEventListener('ended', () => {
-        if (__C.rbNow !== r) return;
+        if (__C.rbNow !== r || r.vid !== vid) return;
         const d = vid.duration, p = vid.currentTime, T = GifOS.timings;
-        if (!(isFinite(d) && d > 0 && p < d - T.RB_END_SLACK_MS / 1000)) { (0, /*()*/__C.rbStop)('ended'); return; }
+        if (!(isFinite(d) && d > 0 && p < d - T.RB_END_SLACK_MS / 1000)) { if (!takeNext()) (0, /*()*/__C.rbStop)('ended'); return; }
         r.skips = (r.skipAt != null && p < r.skipAt + T.RB_SKIP_MS / 1000 * (r.skips + 1)) ? r.skips + 1 : 1;
         r.skipAt = p;
         if (r.skips > T.RB_SKIP_TRIES) { (0, /*()*/__C.rbStop)('stalled'); return; }
@@ -6234,10 +6313,12 @@
           try { if (oa && oa !== r.a) oa.stop(); if (ov && ov !== r.v) ov.stop(); } catch (e) {}
         }
       });
-      const clock = () => (0, /*()*/__C.planMeasured)('rbt', { t: vid.currentTime, dur: vid.duration, paused: vid.paused });
+      const clock = () => { if (r.vid === vid) (0, /*()*/__C.planMeasured)('rbt', { t: vid.currentTime, dur: vid.duration, paused: vid.paused }); };
       vid.addEventListener('timeupdate', clock);
       vid.addEventListener('pause', clock);
       vid.addEventListener('play', clock);
+      };
+      wire(vid);
       if (!__C.myStatus.stg) { r.steppedUp = true; (0, /*()*/__C.setStage)(true); }
       refreshOutbound();
       if (!r.steppedUp) (0, /*()*/__C.broadcastStatus)();
