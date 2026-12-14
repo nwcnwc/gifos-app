@@ -4964,7 +4964,15 @@
         // it is looked at while any such share could show clear here, even when another face on the strip keeps the strip blurred.
         let rowShare = false;
         try { for (const pid of __C.peers.keys()) if ((0, /*()*/__C.shareOnlyStage)(pid) && ((0, /*()*/__C.xvLv)(pid, 'stage') | 0) < 2) { rowShare = true; break; } } catch (e) { rowShare = false; }
-        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2 || rowShare)) out.push({ id: 'stage', el: sv });
+        if (sv && sv.srcObject && (held('stage') || lv('stage') < 2 || rowShare)) {
+          // ONE PICTURE, ONE VERDICT (NATUREPI2): alone on the Stage, the strip I am shown is my own outgoing picture (selfStageStream:
+          // the very track I broadcast, blur baked in), which the outgoing half already looks at before any blur ('me', or 'me:stg'
+          // for a screen I share from the Row). The loop gives the strip that picture's verdict (as) and spends no look on it: a seat
+          // alone on the Stage (a presenter, a TV channel) ran every look twice. Any other strip is a picture of its own, as before.
+          let mine = '';
+          try { if (selfStageSt && sv.srcObject === selfStageSt) mine = (0, /*()*/__C.shareOnlyStage)('me') ? 'me:stg' : 'me'; } catch (e) { mine = ''; }
+          out.push(mine && out.some((o) => o.id === mine) ? { id: 'stage', el: sv, as: mine } : { id: 'stage', el: sv });
+        }
         // The Stadium as I am shown it: checked only while small (xvMosaicOk); a big one is skipped like any crowd.
         // The Stadium's picture as it is SHOWN: the gallery's box (#stadwhole) when there is one, else the strip's own tile
         // (a parked source strip is a few pixels wide and is never what the person sees).
