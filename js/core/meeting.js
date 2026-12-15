@@ -9053,7 +9053,8 @@
       const fp = c.length ? peers.get(c[0]) : null;
       return !!(fp && fp.dc && fp.dc.readyState === 'open');
     }
-    const turnRaw = () => { const r = meshNode && meshNode.raw; return typeof r === 'function' ? r() : (r || null); };
+    // turnGotIn, SUB.2.6 THE ASKER GOT IN: my seat holds a place or is asking a seat it reached for one
+    const turnRaw = () => { const r = meshNode && meshNode.raw; return typeof r === 'function' ? r() : (r || null); }, turnGotIn = () => { const r = turnRaw(); return !!r && (!!r.hasCoord || r.state > 1); };
     // THE JOIN'S PHASES: the one list a progress line ("step X of Y") reads. A page goes through them in this order
     // and may skip any: an ordinary join is probing, knocking, asking, seated; a device on a blocked network whose
     // office is first to arrive also goes through founding (it starts its part of the meeting alone), linking (its
@@ -9137,9 +9138,11 @@
         askSub: __G.meetTurn.askSub(window.fetch),
         asker: () => {
           if (!meshNode) return null;
+          if (turnGotIn()) { turnSubWantAt = 0; return null; }   // SUB.2.6: my seat got in: the ask is dropped, not paused
           if (meshNode.sub === 0 && Date.now() - turnSubWantAt < K.TURN_WAIT * meshNode.tickMs()) return 'joiner';   // my seat asked (opts.sub.ask) lately: it asks again each silent round
           return null;
         },
+        gotIn: () => turnGotIn(),   // SUB.2.6: a grant that lands after this is given back, never taken
         tdoors: (q) => new Promise((res) => {   // q: device tags the relay says live or gone in its signed answer (a re-pipe ask, SUB.3)
           turnDoorsWait.push(res);
           if (turnDoorsWait.length === 1) {
