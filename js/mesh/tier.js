@@ -37,7 +37,7 @@
     l4TierOf(x) { if (x === this.id) return this.ctier; const it = this.tierSeen.get(x); return it === undefined ? -1 : (it & 0xff); },
 
     // C++: mesh_tier.inc:Seat::l4NatOf
-    // C++: mesh.cpp:Seat::natWord   (SUB.13.10.4: NAT_TURN while my seat link is up (read at the start of my tick), else my own word)
+    // C++: mesh.cpp:Seat::natWord   (SUB.13.10.4: NAT_TURN while my seat link is up (read at the start of my tick and when a frame leaves), else my own word)
     natWord() { return this.natTurn ? E.NAT_TURN : this.cnat; },
     l4NatOf(x) { if (x === this.id) return this.natWord(); const it = this.tierSeen.get(x); return it === undefined ? E.NAT_OPEN : (it >> 8); },
 
