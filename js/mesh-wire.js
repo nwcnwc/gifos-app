@@ -41,7 +41,7 @@
  * agnostic, so the wire is exactly where identity belongs — the same boundary
  * that already owns all sealing/transport:
  *   - MINT: on createMeshNode we mint a per-participant identity (unless the
- *     caller supplies opts.identity, or a legacy client-set opts.peer). The
+ *     caller supplies opts.identity). The
  *     peer id is peer-id = H(pubkey) — retiring the client-set-id hole.
  * S4 is MANDATORY — there is no off switch: mesh-identity.js must be loaded
  * (hard fail otherwise), every node mints (or is handed) an identity, and
@@ -202,10 +202,8 @@
   //   key             room E2E key (net.deriveMeetKey — pw mixed in)
   //   excluded        (optional) pid => bool: mesh frames and doors naming such a pid are dropped
   //   identity        (S4) a pre-minted per-participant identity {priv,pubB64,peerId};
-  //                   peer id = its peerId = H(pubkey). Overrides opts.peer.
-  //   peer            LEGACY client-set peer id — S4 stays OFF (structural/compat).
-  //                   Default when neither identity nor peer is given: mint a
-  //                   fresh S4 identity and use peer-id = H(pubkey).
+  //                   peer id = its peerId = H(pubkey). Without one, a fresh S4
+  //                   identity is minted and peer-id = H(pubkey).
   //   tickMs          logical tick (default 500 — the canonical mapping)
   //   dropDeepSocket  drop the relay socket when seated deep (default true)
   //   sendDC(to, m)   the path: deliver control object m to peer `to` over
@@ -611,8 +609,8 @@
     // ingest(m): the S4 verification gate on the way IN. A signed fill is
     // verified against the TOFU-pinned participant key (FIFO-chained so crypto
     // never reorders a sender's frames); a good frame is delivered with m.s4ok
-    // stamped and its key pinned, a forged one is dropped. Non-signed frames and
-    // S4-off nodes pass straight through — the structural path is untouched.
+    // stamped and its key pinned, a forged one is dropped. Non-signed frames pass
+    // straight through — the structural path is untouched.
     // The directory a frame carries ({int: peer} for the seats it names; env.js checks each entry).
     // A seat id is up to 52 bits (env.js ID_BITS): 16 decimal digits.
     function dirOf(d) {
@@ -1485,7 +1483,7 @@
     const node = {
       peer, seat: null, env, whenReady: ready,
       // The per-participant identity (S4). pub key + peer-id = H(pubkey); the
-      // private key never leaves. null when S4 is off (legacy peer).
+      // private key never leaves. null only until the join's mint lands.
       get identity() { return identity; },
       // DataChannel ingestion: the DC layer hands OPENED control objects here
       // (production unwraps its own sealed frames; {mw:1, m} envelopes route m).
