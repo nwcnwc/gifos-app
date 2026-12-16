@@ -63,8 +63,8 @@
     try { if (typeof document !== 'undefined') return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) {}
     return d.toISOString().replace('.000Z', 'Z');
   }
-  function b64(u8) { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); }
-  function fromB64(s) { return Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0)); }
+  function b64(u8) { return GifOS.std.b64(u8); }
+  function fromB64(s) { return GifOS.std.unb64(s); }
   function payBase() { return String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, ''); }
 
   function knownName(id) {

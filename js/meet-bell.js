@@ -56,9 +56,8 @@
   function readJson(k, d) { try { const s = store(); const v = s ? JSON.parse(s.getItem(k) || 'null') : null; return v == null ? d : v; } catch (e) { return d; } }
   function writeJson(k, v) { try { const s = store(); if (s) s.setItem(k, JSON.stringify(v)); } catch (e) {} }
   const te = new TextEncoder(), td = new TextDecoder();
-  const hex = (u) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
+  const { hex, b64u } = GifOS.std;
   const randHex = (n) => { const u = new Uint8Array(n); root.crypto.getRandomValues(u); return hex(u); };
-  const b64u = (u) => { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return root.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (t) => { let s = String(t).replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - (s.length % 4)) % 4); const b = root.atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const sha256 = async (s) => new Uint8Array(await root.crypto.subtle.digest('SHA-256', te.encode(s)));
   const sha256hex = async (s) => hex(await sha256(s));

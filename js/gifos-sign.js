@@ -45,7 +45,7 @@
 
   const enc = new TextEncoder();
   const te = (s) => enc.encode(s);
-  const hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hex = (buf) => GifOS.std.hex(buf);
 
   async function sha256(bytes) { return new Uint8Array(await subtle.digest('SHA-256', bytes)); }
   function concat(arrs) {
@@ -220,8 +220,8 @@
   }
 
   // ---- domain identity: Ed25519 ---------------------------------------------
-  const b64ToBytes = (s) => { const bin = atob(s.replace(/\s+/g, '')); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
-  const bytesToB64 = (a) => { let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
+  const b64ToBytes = (s) => GifOS.std.unb64(s);   // atob skips a PEM body's white space
+  const bytesToB64 = (a) => GifOS.std.b64(a);
 
   // Sign/verify ride THE ONE Ed25519 DOOR (gifos-ed.js): VERIFY is what
   // matters on old browsers — an app badge must check out on the same old
@@ -335,7 +335,7 @@
     for (const sp of pgpPackets(sigBytes)) if (sp.tag === 2) return pgpSigOf(sp.body);
     return null;
   }
-  const b64url = (a) => bytesToB64(a).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64url = (a) => GifOS.std.b64u(a);
   // Does `parsed` verify under key `k` over `data` (the bytes the signature
   // covers, before its own hashed portion and trailer are appended)?
   async function pgpCheck(parsed, k, data) {

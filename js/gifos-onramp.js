@@ -178,7 +178,7 @@
     return frac ? (whole + '.' + frac) : String(whole);
   }
 
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function esc(s) { return GifOS.std.escapeHtml(s); }
 
   // The trusted sheet. Not an app frame. It asks for the amount, email and
   // phone; the deployment's verifier proves email and phone, and only then

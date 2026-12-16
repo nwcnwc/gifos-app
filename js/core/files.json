@@ -3,6 +3,7 @@
  "core": [
   "js/core/link.js",
   "js/site-env.js",
+  "js/core/lib/std.js",
   "js/gifos-store.js",
   "js/timings.js",
   "js/gifos-update.js",

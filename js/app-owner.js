@@ -48,16 +48,7 @@
     return G.GifOS.ed;
   };
 
-  const hex = (buf) => {
-    const a = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-    let s = ''; for (let i = 0; i < a.length; i++) s += a[i].toString(16).padStart(2, '0');
-    return s;
-  };
-  const fromHex = (h) => {
-    const a = new Uint8Array(h.length / 2);
-    for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16);
-    return a;
-  };
+  const { hex, unhex: fromHex } = GifOS.std;
   async function sha256hex(bytes) { return hex(new Uint8Array(await subtle.digest('SHA-256', bytes))); }
 
   // Deterministic serialization: object keys sorted recursively, so the exact
@@ -267,7 +258,7 @@
   // the same collection never collide (the owner honors a provided id).
   function newRecordId(collection) {
     const rnd = (typeof crypto !== 'undefined' && crypto.getRandomValues)
-      ? Array.from(crypto.getRandomValues(new Uint8Array(6))).map((b) => b.toString(16).padStart(2, '0')).join('')
+      ? GifOS.std.hex(crypto.getRandomValues(new Uint8Array(6)))
       : Math.random().toString(16).slice(2, 14);
     return String(collection) + '_c' + rnd;
   }

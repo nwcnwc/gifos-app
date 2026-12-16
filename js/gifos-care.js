@@ -72,8 +72,8 @@
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   const readJson = (k) => { try { return JSON.parse(store().getItem(k) || 'null'); } catch (e) { return null; } };
   const writeJson = (k, v) => { try { if (v == null) store().removeItem(k); else store().setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const b64e = (u) => { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
-  const b64d = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
+  const b64e = (u) => GifOS.std.b64(u);
+  const b64d = (s) => GifOS.std.unb64(s);
   const now = () => Date.now();
 
   let staffNow = null;        // {role, staffId, staffName, idleLockMin, ref} from the newest live care pass, or null

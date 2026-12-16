@@ -88,8 +88,7 @@
       throw new Error('payWallet: amount must be a positive decimal integer string of base units');
     }
     if (!(nonceBytes instanceof Uint8Array) || nonceBytes.length !== 32) throw new Error('payWallet: nonce must be 32 bytes');
-    let nonce = '0x';
-    for (const b of nonceBytes) nonce += b.toString(16).padStart(2, '0');
+    const nonce = '0x' + GifOS.std.hex(nonceBytes);
     return {
       from,
       to: t.to,
