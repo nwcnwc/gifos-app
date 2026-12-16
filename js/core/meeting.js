@@ -6952,7 +6952,7 @@
       }
     }
     function fwdDedup(id) {
-      if (!id) return true; // legacy envelope (no id): old single-hop semantics
+      if (!id) return false; // every page stamps an id (fwdId): an envelope without one is no page's, and would escape the dedupe
       if (fwdSeen.has(id)) return false;
       fwdSeenNote(fwdSeen, id);
       return true;
@@ -7110,10 +7110,10 @@
       // fan (and last-resort component walks) reuse the same envelope id; if a
       // greeter that cannot deliver "sees" it first, a later ingress on a good
       // path was being dropped — the permanent late-join wedge after door fan.
-      if (m.id && fwdSeen.has(m.id)) return;
+      if (!m.id || m.ttl == null || fwdSeen.has(m.id)) return;   // every page stamps both (fwdId, FHOP_TTL): an envelope without them is no page's
       // The hop budget is the sender's claim, so a hop never trusts more than the budget every page starts with (FHOP_TTL):
       // a page that stamps a huge ttl cannot make its envelope walk further than an honest one.
-      const ttl = Math.min(m.ttl == null ? 1 : m.ttl | 0, 12) - 1; // 12: the budget every sponsorSend stamps (FHOP_TTL). Legacy envelope (no ttl): one direct-channel hop only
+      const ttl = Math.min(m.ttl | 0, 12) - 1; // 12: the budget every sponsorSend stamps (FHOP_TTL)
       if (ttl < 0) return;
       if (kind === 'fsig' && !fsigShapeOk(m)) { fsigStats.badShape++; return; }   // §FWD LINK SEAL: no hop carries a walked frame in the clear
       const envl = { k: kind, from: m.from, to: m.to, tc: m.tc, id: m.id, ttl, m: m.m };
