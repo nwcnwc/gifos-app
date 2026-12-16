@@ -102,8 +102,7 @@
   function safeStore() { try { return root.localStorage; } catch (e) { return null; } }
   const payBase = () => String(root.GIFOS_PAY_URL || siteEnv().pay).replace(/\/$/, '');
   const nowS = () => Math.floor(Date.now() / 1000);
-  const b64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
-  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const { b64, unb64: fromB64, hex } = GifOS.std;
 
   function readJson(k) { try { return JSON.parse(safeStore().getItem(k) || 'null'); } catch (e) { return null; } }
   function writeJson(k, v) { try { if (v == null) safeStore().removeItem(k); else safeStore().setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -348,7 +347,7 @@
   }
   // Bearer: the file built from this browser's credential, WITH its key (the app's credentials save; giveFile).
   async function fileBytes() {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plan files cannot be saved over Remote Control. Do this at your computer.');   // the plan's keys never leave over Remote Control
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Plan files cannot be saved over Remote Control. Do this at your computer.');   // the plan's keys never leave over Remote Control
     const c = await credential();
     const w = await wallet();
     if (!c && !w) throw new Error('No subscription on this browser.');
@@ -631,7 +630,7 @@
   // useFile and a plan moved from another device share this path.
   // Returns the plan's state with took: {plan (its id, or null), passes (mergeWallet's answer, or null)}; it is logged.
   async function installCreds(c, w, via, more) {   // via: how it came (checkout|restore|move|file|rekey, RECEIPTS); more: kept wallets (WALLET)
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');   // THE LOWEST PLAN LAYER: no credential or pass is taken in over Remote Control
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');   // THE LOWEST PLAN LAYER: no credential or pass is taken in over Remote Control
     const took = { plan: null, passes: null };
     const told = (st) => { try { console.info('[meet-subs] credentials taken: ' + JSON.stringify(took)); } catch (e) {} return Object.assign({}, st || {}, { took }); };
     const ws = [w].concat(Array.isArray(more) ? more.slice(0, 16) : []).map((x) => (x ? SUB.walletOk(x) : null)).filter(Boolean);
@@ -697,7 +696,7 @@
   }
   // The file also carries the kept wallets (passes-kept.json, read by this page only; older pages skip it).
   async function useFile(bytes) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Plans cannot be added over Remote Control. Do this at your computer.');
     const arc = await GifOS.gif.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
     const got = arc ? fileCreds(arc.files) : { c: null, w: null, more: null, paper: false };
     if (got.paper) throw new Error(tx('paperNoKey', 'This file shows a plan but does not hold its key, so it cannot be used here. Copy your plan from a device that has it.'));
@@ -714,7 +713,7 @@
   }
   // The JSON sealed into a move package: the credential, with libSeed so My library survives the move, and the pass wallet.
   async function movePackage() {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const c = await credential();
     if (!c) throw new Error('No subscription on this browser.');
     const cred = Object.assign({}, c, { libSeed: c.libSeed || c.seed });
@@ -784,7 +783,7 @@
         const bytes = body == null ? new Uint8Array(0) : body instanceof Uint8Array ? body : te.encode(String(body));
         const at = nowS();
         const nonce = at + '.' + b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        const bodyHex = Array.from(new Uint8Array(await SUBTLE().digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+        const bodyHex = GifOS.std.hex(new Uint8Array(await SUBTLE().digest('SHA-256', bytes)));
         const ctx = 'files\x00' + method + '\x00' + p + '\x00' + bodyHex;
         const sig = b64(await GifOS.ed.sign(k.priv, te.encode(SUB.proofMessage(ctx, nonce))));
         const headers = { 'X-Gifos-License': docB64, 'X-Gifos-Nonce': nonce, 'X-Gifos-Sig': sig };
@@ -955,7 +954,7 @@
   }
   // No money moves and no plan moves over Remote Control (js/remotectl/aware.js refuse).
   async function subscribeInApp(tier, period, say) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const cur = activeCred();
     const k = await storeKey(false);
@@ -987,7 +986,7 @@
     return { what: 'pass', buyerKey: k.pub, held: w.passes, claim: storeClaim(k.priv) };
   }
   async function buyPassInApp(say) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     const req = await passRequest();
     const r = await rail.pay(req);
@@ -1002,7 +1001,7 @@
   // closed). A plan moves to this app's key; it still works in one meeting
   // at a time.
   async function restoreInApp() {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     const rail = RAIL();
     if (!rail) return [];
     let subKey = null;
@@ -1090,7 +1089,7 @@
   }
   // opts.from: the unfinished checkout this one continues (its row then says it was started again, and names this one).
   async function subscribe(tier, period, say, opts) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     if (RAIL()) return subscribeInApp(tier, period, say || (() => {}));
     const upgrade = await upgradeAsk(tier, period);   // signed by the plan in use (it stays in use until the new one is paid)
     const seed = new Uint8Array(32); crypto.getRandomValues(seed);
@@ -1110,7 +1109,7 @@
     const until = Date.now() + POLL_FOR_MS;
     let last = { subId: j.id, tier, status: 'APPROVAL_PENDING' };
     while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
+      await GifOS.std.sleep(POLL_MS);
       const r = readLedger().subs[j.id];
       if (r && r.state !== 'pending') return stateOf(r);   // became a plan (another tab, the next keepFresh)
       if (r && r.hidden) return last;                       // dismissed, or replaced by Continue checkout
@@ -1322,7 +1321,7 @@
   }
   // Buy: a PayPal order for $1, approved in PayPal's window, then claimed.
   async function buyPass(say) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');
     say = say || (() => {});
     if (RAIL()) return buyPassInApp(say);
     const w = await ensureWallet();
@@ -1339,7 +1338,7 @@
     say(tx('passPending', 'Finish paying in the PayPal window. This updates as soon as PayPal confirms.'));
     const until = Date.now() + POLL_FOR_MS;
     while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
+      await GifOS.std.sleep(POLL_MS);
       const r = await claimPass(j.id).catch(() => null);
       if (r && r.passJson) return r;
       if (r && r.refused) return null;
@@ -1985,7 +1984,7 @@
   async function careRef(pid) {
     if (!pid) return null;
     const d = new Uint8Array(await SUBTLE().digest('SHA-256', new TextEncoder().encode('gifos-care-ref\x00' + pid)));
-    return 'c' + Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+    return 'c' + GifOS.std.hex(d.slice(0, 12));
   }
   function careWipe(pid) {
     const isCare = (w) => (w.passes || []).some((p) => { const x = passOf(p); return !!x && (x.id === pid || !!SUB.careOf(x.grants)); });
@@ -2095,7 +2094,6 @@
     const wire = id || botCid.get(c.id) || c.id;
     const devKey = (seed) => A.deviceKey(fromB64(seed), c.ctx);
     const AD = te.encode(WRAP_AD + 'hostbot');
-    const hex = (u) => Array.from(u, (x) => x.toString(16).padStart(2, '0')).join('');
     return Object.freeze({
       ref: await credRef(c.id, c.seeds[c.seeds.length - 1]), agentHost: botGrant(c.grants),   // the same ref in and out of a meeting (kept jobs match it)
       order: async (boxes) => {

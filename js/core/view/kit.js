@@ -1222,7 +1222,7 @@
       try { V.show(al, function (v) { return C.act.alarmAnswer(v); }); } catch (e) {}
     });
   }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return GifOS.std.escapeHtml(s); }
 
   // SOUND OFF, AND WHY (read for drawing): 'muted' (this person's Mute, the broadcast viewer's Stage sound: the core's
   // model.media.heard()), 'volume' (the Stage level at 0: a phone ignores element volume, so 0 is silence), 'held' (sound the device

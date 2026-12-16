@@ -218,7 +218,7 @@
             n += x.value.length;
             const elapsed = now() - t0 - held;
             const r = rate(), due = r ? (n / (r * share())) * 1000 - elapsed : 0;
-            const pace = due > 0 ? new Promise((res) => setTimeout(res, due)) : Promise.resolve();
+            const pace = due > 0 ? GifOS.std.sleep(due) : Promise.resolve();
             // while the call is strained the reading stops (its queue drains), and starts again when it is clear
             const clear = () => (callUp() && health.strained ? new Promise((res) => { const h0 = now(); setTimeout(() => { held += now() - h0; res(look().then(clear)); }, T().BGQ_HEALTH_MS); }) : Promise.resolve());
             return pace.then(clear).then(() => x);

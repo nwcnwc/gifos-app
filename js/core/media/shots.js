@@ -271,7 +271,7 @@
     if (!timer) timer = setInterval(tick, TICK_MS);
   }
   function list() { return shots.slice(); }
-  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return GifOS.std.escapeHtml(s); }
   // ---- the download: one .zip, built here in the browser (no network) --------------------------------------------
   //   transcript.txt   the plain lines, each picture as a marker in line: [10:42 Screenshot: Ana's screen -> shots/0003-ana-1042.jpg]
   //   transcript.md    Markdown: ![Ana's screen 10:42](shots/0003-ana-1042.jpg), for editors and AIs
@@ -317,7 +317,7 @@
   }
   function slug(t) { return String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'screen'; }
   function hhmm(at) { var d = new Date(at); return ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2); }
-  function b64(u8) { var s = '', CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
+  function b64(u8) { return GifOS.std.b64(u8); }
   function bytesOf(blob) {
     if (blob.arrayBuffer) return blob.arrayBuffer().then(function (b) { return new Uint8Array(b); });
     return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(new Uint8Array(r.result)); }; r.readAsArrayBuffer(blob); });

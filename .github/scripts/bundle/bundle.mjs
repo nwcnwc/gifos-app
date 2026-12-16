@@ -25,6 +25,9 @@
 // once when a person asks for something in it, or after BGQ_ALONE_MS with no sound (alone in the room). Code that needs
 // an after script before it has come asks GifOS.after (js/core/host.js). A failed after bundle is loaded again (with
 // backoff, then every AFTER_RETRY_MS) and is never a missing unit: it cannot hold or end a join.
+// A page whose every visit carries its room (remotectl.html) has no lobby of its own: its join mark comes right below the
+// lobby mark (nothing between them) and it is cut in two, js/<name>.bundle.js (the shell: everything above the marks,
+// loaded with the page on every visit) and js/<name>.after.js (the rest, loaded as above).
 // Each file gets a source map. The files in the repo stay as they are (development and tests use them directly);
 // this runs on a staged copy only: at deploy (dist/) and when a release snapshot is cut (versions/<x.y.z>/).
 //
@@ -135,13 +138,16 @@ function bundlePage(PAGE, NAME) {
   if (joinAt >= 0 && (joinAt < markAt || html.indexOf(JOIN_MARK, joinAt + 1) >= 0)) throw new Error(PAGE + ': the join mark must come once, below the lobby mark');
   const JOIN = joinAt < 0 ? null : [...html.slice(markAt, joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
   const AFTER = joinAt < 0 ? null : [...html.slice(joinAt).matchAll(TAG)].map((m) => m[1]).filter(own);
-  if (JOIN && (!JOIN.length || !AFTER.length)) throw new Error(PAGE + ': the join mark needs scripts on both sides of it');
+  if (JOIN && !AFTER.length) throw new Error(PAGE + ': the join mark needs scripts below it');
+  // the join mark right below the lobby mark: the page's lobby is its join (every visit carries its room): shell + after
+  const SHELL = !!JOIN && !JOIN.length;
   const key = files.join(',') + '|' + LOBBY.join(',') + '|' + (JOIN ? JOIN.join(',') : '');
   if (built[NAME] && built[NAME].key !== key) throw new Error(PAGE + ' shares the ' + NAME + ' bundles with another page but loads other scripts');
-  // A page whose lobby is all of its scripts (remotectl.html: every visit carries its room) has one bundle and loads it at once.
+  // A page whose lobby is all of its scripts has one bundle and loads it at once.
   const one = LOBBY.length === files.length;
   if (!built[NAME]) {
-    built[NAME] = JOIN ? { key, lobby: build(NAME + '.lobby.js', LOBBY), join: build(NAME + '.join.js', JOIN), after: build(NAME + '.after.js', AFTER) }
+    built[NAME] = SHELL ? { key, bundle: build(NAME + '.bundle.js', LOBBY), after: build(NAME + '.after.js', AFTER) }
+      : JOIN ? { key, lobby: build(NAME + '.lobby.js', LOBBY), join: build(NAME + '.join.js', JOIN), after: build(NAME + '.after.js', AFTER) }
       : { key, lobby: one ? null : build(NAME + '.lobby.js', LOBBY), bundle: build(NAME + '.bundle.js', files) };
   }
   const lobbyUrl = built[NAME].lobby, bundleUrl = built[NAME].bundle;
@@ -173,13 +179,15 @@ function bundlePage(PAGE, NAME) {
   // writes the lobby's and holds joins on the join bundle as above. Then, at DOMContentLoaded, the after bundle A: the
   // gate's afterP settles when it has run (GifOS.after's queue runs then). Its failure is taken off the gate's missing
   // units (the gate's capture listener sees it first) and it is asked again: never a refusal.
+  // A page in two parts (SHELL) writes its one bundle on every visit (a room visit, r=1) and its after bundle as above.
   const room = 'location.hash.length>1||typeof self.__gifosMbLink==="string"';
   const add = 'function add(s,f){var e=document.createElement("script");e.src=s;e.async=false;e.onload=function(){f(1);};e.onerror=function(){e.remove();f(0);};document.head.appendChild(e);}';
   const head = '<script>/* gifos bundles: ' + JSON.stringify(files) + ' */(function(){try{' +
     'function w(s){document.write(\'<scr\'+\'ipt src="\'+s+\'" defer></scr\'+\'ipt>\');}';
   const loader = JOIN ? head + add +
-    'var L=' + JSON.stringify(lobbyUrl) + ',B=' + JSON.stringify(built[NAME].join) + ',A=' + JSON.stringify(built[NAME].after) + ',g=self.__gifosLoadGate,done,p,ad;' +
-    'w(L);var r=' + room + ';if(r)w(B);else{p=new Promise(function(x){done=x;});if(g)g.pending=p;}' +
+    (SHELL ? 'var B=' + JSON.stringify(bundleUrl) + ',A=' + JSON.stringify(built[NAME].after) + ',g=self.__gifosLoadGate,done,p,ad;w(B);var r=1;'
+      : 'var L=' + JSON.stringify(lobbyUrl) + ',B=' + JSON.stringify(built[NAME].join) + ',A=' + JSON.stringify(built[NAME].after) + ',g=self.__gifosLoadGate,done,p,ad;' +
+    'w(L);var r=' + room + ';if(r)w(B);else{p=new Promise(function(x){done=x;});if(g)g.pending=p;}') +
     'var ap=new Promise(function(x){ad=x;});if(g)g.afterP=ap;' +
     'function k(u){try{return new URL(u,location.href).pathname.replace(/^\\//,"");}catch(x){return u;}}' +
     'function aft(n){var u=A+(n?"&lc=a"+n:"");add(u,function(ok){if(ok){if(g)g.afterIn=1;ad(1);return;}' +
@@ -202,11 +210,13 @@ function bundlePage(PAGE, NAME) {
     const sw = fs.readFileSync(swPath, 'utf8');
     const at = "'/" + PAGE + "',";
     if (!sw.includes(at)) throw new Error('sw.js: the offline shell does not list /' + PAGE);
-    const add = JOIN ? " '/js/" + NAME + ".lobby.js', '/js/" + NAME + ".join.js', '/js/" + NAME + ".after.js',"
+    const add = SHELL ? " '/js/" + NAME + ".bundle.js', '/js/" + NAME + ".after.js',"
+      : JOIN ? " '/js/" + NAME + ".lobby.js', '/js/" + NAME + ".join.js', '/js/" + NAME + ".after.js',"
       : (one ? '' : " '/js/" + NAME + ".lobby.js',") + " '/js/" + NAME + ".bundle.js',";
     if (!sw.includes(add)) fs.writeFileSync(swPath, sw.replace(at, at + add));
   }
-  console.log(JOIN ? `${PAGE}: ${files.length} scripts -> js/${NAME}.lobby.js ${LOBBY.length}, js/${NAME}.join.js ${JOIN.length}, js/${NAME}.after.js ${AFTER.length}; ${n} inline scripts ${before} -> ${after} bytes`
+  console.log(SHELL ? `${PAGE}: ${files.length} scripts -> js/${NAME}.bundle.js ${LOBBY.length}, js/${NAME}.after.js ${AFTER.length}; ${n} inline scripts ${before} -> ${after} bytes`
+    : JOIN ? `${PAGE}: ${files.length} scripts -> js/${NAME}.lobby.js ${LOBBY.length}, js/${NAME}.join.js ${JOIN.length}, js/${NAME}.after.js ${AFTER.length}; ${n} inline scripts ${before} -> ${after} bytes`
     : `${PAGE}: ${files.length} scripts -> js/${NAME}.bundle.js (${one ? 'one bundle' : LOBBY.length + ' of them also in js/' + NAME + '.lobby.js'}); ${n} inline scripts ${before} -> ${after} bytes`);
 }
 // A copy that carries only some of the pages (the native apps' meeting web, gifos native/scripts/stage-web.sh: no

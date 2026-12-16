@@ -92,11 +92,7 @@
   // rand is the LINK's phase (linkPhase), not a draw per end: both ends' free grants share the grid's expiry, so with one
   // phase they renew in the same second and one fresh vouch from each end serves both asks (a vouch lives TURN_VOUCH_LIFE).
   // linkPhase(id) → a number in [0,1) both ends of a link derive alike from its id (FNV-1a): where in the window it renews.
-  function linkPhase(id) {
-    let h = 2166136261; const t = String(id);
-    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
-    return (h >>> 0) / 4294967296;
-  }
+  function linkPhase(id) { return fnv(String(id)) / 4294967296; }
   function renewInMs(g, rand) {
     const at = g.renewAfter * 1000, room = g.ttl * 1000 - RENEW_KEEP_MS - at;
     const r = typeof rand === 'number' && rand >= 0 && rand < 1 ? rand : 0;
@@ -288,11 +284,7 @@
   // subroom r, its far end in the subroom the service named), d the sender's device tag (from its ask), p the
   // receiver's own: the receiver rebuilds the exact token. JSON.stringify keeps that key order.
   const enc = typeof TextEncoder === 'function' ? new TextEncoder() : null;
-  function b64urlText(s) {
-    let bin = '';
-    for (const b of enc.encode(s)) bin += String.fromCharCode(b);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
+  function b64urlText(s) { return GifOS.std.b64u(enc.encode(s)); }
   function vouchToken(s, r, d, p, l, e, n, m) {
     return 'tv1.' + b64urlText(JSON.stringify({ k: 'v', s, r, d, p, l, e, n })) + '.' + m;
   }
@@ -368,6 +360,7 @@
     return false;
   }
 
+  // fnv(s) -> FNV-1a over the string's UTF-16 units, uint32: the file's one small hash (link phase, link names, description names).
   function fnv(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
   // linkId(a, b) → the room-wide name of a link in the gossiped facts.
   function linkId(a, b) { const x = String(a) < String(b) ? a + '|' + b : b + '|' + a; return fnv(x).toString(36); }
@@ -2048,12 +2041,11 @@
     const PROBE_HEADS = 2;
     const PROBE_GAP_MS = K.FHOP_RELAY_ASK * tick;   // JOIN.2: one door-list read per direct verdict at most
     // the subrooms a door list names (their numbers only: who greets at a door is not what a refusal named)
-    function doorsSig(td) { try { const t = String(td).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const o = JSON.parse(atob(t + '='.repeat((4 - (t.length % 4)) % 4))); return (o.doors || []).map((x) => x.r).sort((a, b) => a - b).join(','); } catch (e) { return ''; } }
+    function doorsSig(td) { try { const o = GifOS.std.jwtPayload(td) || {}; return (o.doors || []).map((x) => x.r).sort((a, b) => a - b).join(','); } catch (e) { return ''; } }
     function doorHeads(td, peers, dial) {
       const out = new Map();
       try {
-        const t = String(td).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        const o = JSON.parse(atob(t + '='.repeat((4 - (t.length % 4)) % 4)));
+        const o = GifOS.std.jwtPayload(td) || {};
         for (const x of o.doors || []) out.set(x.r, (x.g || []).map((h) => peers[h && h.d]).filter((p) => typeof p === 'string' && p).slice(0, PROBE_HEADS));
         // SUB.2.2: every listed door names a seat to dial. The signed list names capable row heads only (the seats a pipe may
         // end at); the relay's answer adds, per door, greeters to dial whatever their device (h). A room whose head is a
@@ -2648,10 +2640,7 @@
     return out;
   }
   // rzHash(text) -> the name of a description's text on a channel (FNV-1a and the length; checked again on every opening)
-  function rzHash(t) {
-    let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    return (h >>> 0).toString(36) + '.' + t.length.toString(36);
-  }
+  function rzHash(t) { return fnv(t).toString(36) + '.' + t.length.toString(36); }
   const rzLines = (t) => t.split(t.indexOf('\r\n') >= 0 ? '\r\n' : '\n');
   // rzDesc(msg) -> the description a channel frame carries ({ type, sdp } with a text sdp), or null: a roffer/ranswer, or a
   // sig offer/answer (an ICE restart or a dial on the pair's own channel).
