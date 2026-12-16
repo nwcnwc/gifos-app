@@ -821,7 +821,7 @@
     // score of the suspect hold now; kept: a confirming look of this hold called it explicit.
     const rec = (id) => {
       let r = recs.get(id);
-      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, shown: false, vTop: 0, kept: false, pend: false, pendAt: 0, kind: '', susClean: 0, softRun: false, softAt: 0, lk: null, lkSus: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
+      if (!r) recs.set(id, (r = { t: tracker(), tripped: false, sus: false, hotUntil: 0, confirm: false, shift: 0, shiftUntil: 0, shiftRef: 0, S: null, Sat: 0, fHitAt: 0, m0: 0, confirmAt: 0, lifts: [], looksHi: [], lastLook: 0, strong: false, peak: 0, need: 1, holdUntil: 0, shown: false, vTop: 0, kept: false, pend: false, pendAt: 0, kind: '', susClean: 0, softRun: false, softAt: 0, lk: null, lkSus: null, ret: null, goneAt: 0, topM: 0, topUntil: 0, pass: false, same: null, still: null, changed: false, chgAt: 0, nextChg: 0, warm: false, prev: null, at: 0, n: 0, hits: 0, s: null, fresh: true }));
       return r;
     };
     const ready = (el) => !!el && ((el.videoWidth > 0 && el.readyState >= 2) || (!('videoWidth' in el) && el.width > 0));
@@ -946,6 +946,7 @@
       if (r.sus || r.tripped) {
         r.susClean = 0; r.goneAt = Math.max(r.goneAt, now() + holdFor(v0).hold); if (v0 >= r.topM || now() >= r.topUntil) { r.topM = v0; r.topUntil = now() + holdFor(v0).hold; }
         if (!(now() < r.topUntil && r.topM >= v0 + T.XV_BENIGN_MARGIN)) r.lkSus = r.lk;   // the suspect picture's luma: a look within the margin of the hold's top (see the margin gate)
+        retLook(r, v0, r.lk);   // THE PICTURE BACK (see retLook)
         // the suspect picture shows again after a clean verdict on another frame (see confirmJob, THE PICTURE GONE): decided afresh, never lifted between
         if (r.pass) { r.pass = false; if (r.S != null) { r.S = Math.max(r.S, T.XV_FUSE_S0); r.Sat = now(); r.confirm = true; r.confirmAt = now(); } }
         if (r.sus && v0 > r.peak) { r.peak = v0; const h = holdFor(v0); r.holdUntil = Math.max(r.holdUntil, now() + h.hold); r.need = Math.max(r.need, h.clean); }
@@ -956,7 +957,7 @@
       const h = r.strong ? reHold() : holdFor(v0);
       r.peak = r.strong ? Math.max(v0, T.XV_STRONG) : v0; r.need = h.clean; r.holdUntil = now() + h.hold;
       r.vTop = v0; r.kept = false;
-      r.sus = true; r.susClean = 0; r.pend = false; r.pass = false; r.softRun = false; r.lkSus = r.lk; r.goneAt = now() + holdFor(v0).hold; r.topM = v0; r.topUntil = r.goneAt; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
+      r.sus = true; r.susClean = 0; r.pend = false; r.pass = false; r.softRun = false; r.lkSus = r.lk; r.ret = r.lk ? { m: v0, l: r.lk, at: now(), cut: false, away: false, back: 0 } : null; r.goneAt = now() + holdFor(v0).hold; r.topM = v0; r.topUntil = r.goneAt; r.confirm = v0 < T.XV_STRONG && !!eng.confirm; r.S = r.confirm ? T.XV_FUSE_S0 : null; r.Sat = now();
       const l1 = r.el ? luma(r.el) : null;
       r.still = l1 && r.shift === 0 ? { m: v0, l: l1, at: now(), n: 1, c: 0, e: eng, tier: tierNow } : null;   // THE STILL PICTURE (see confirmJob): what this hold began on (no luma, or a scene shift: never still)
       log('xv suspect ' + String(id).slice(0, 8) + ' v0=' + Math.round(v0 * 1e4) / 1e4 + ' hold=' + Math.round(h.hold) + 'ms clean=' + h.clean);
@@ -977,9 +978,47 @@
     }
     // THE PICTURE GONE (see confirmJob): the lift once the suspect picture no longer shows; no same-picture memory (no verdict on it).
     function liftGone(id, r) {
-      r.lifts.push(now()); r.sus = false; r.strong = false; r.S = null; r.still = null; r.pass = false; r.confirm = false; r.same = null;
+      r.lifts.push(now()); r.sus = false; r.strong = false; r.S = null; r.still = null; r.pass = false; r.confirm = false; r.same = null; r.ret = null;
       log('xv gone ' + String(id).slice(0, 8) + ' clean=' + r.susClean);
     }
+    // THE PICTURE BACK (open faults xv-interleave-within-margin, xv-interleave-phase-lock): the margin gate and the luma legs below
+    // (confirmJob) call a cleared frame "the suspect picture" by its score or by one look's luma, and THE PICTURE GONE calls the suspect
+    // picture gone by the first looks alone. A clip that cuts between its suspect picture and another one defeats both: a clip
+    // alternating an explicit picture with one the first model scores close to it lifted on the other one's clean verdict, and on a
+    // slow device the first looks phase-locked onto the other picture and called the explicit one gone while it still showed every
+    // 1.4 s. The sense sees every held picture every XV_SENSE_MS at no model cost, so the hold keeps its TOP PICTURE (r.ret: the luma of
+    // its highest suspect look) and the sense watches it: the same scene (mean luma difference under XV_SENSE_DIFF, the sense's own
+    // change line) or another. A CUT is a sense step of XV_SENSE_DIFF or more onto another scene (a picture that moves, a pan, drifts
+    // off by small steps: no cut).
+    //  - A frame of another scene than the top picture, after a cut away from it (or once the top came back), is ANOTHER PICTURE: its
+    //    clean verdict never lifts the hold, it only passes (THE PICTURE GONE decides). The margin gate's score likeness stays the rule
+    //    for a picture that moved without a cut.
+    //  - The top picture seen again after another scene (it COMES BACK) is a look at it: its hold time (goneAt) starts again, so it is
+    //    never gone while it keeps coming back.
+    //  - The top picture is the hold's while it is seen (a look or the sense) within its own hold time (holdFor its score); unseen that
+    //    long it is gone, and the next suspect look is the top. A first look that scores the top's own scene clean ends the memory.
+    // Only a refusal and a later gone: nothing lifts sooner than before. A picture with no luma (null) is judged exactly as before.
+    const sameScene = (a, b) => !!a && !!b && a.length === b.length && lumaDiff(a, b) < T.XV_SENSE_DIFF;
+    const retLive = (r) => !!r.ret && now() - r.ret.at < holdFor(r.ret.m).hold;
+    function retLook(r, v0, lk) {   // a first look of the hold, at the picture lk (score v0)
+      if (!lk) return;
+      const sl = eng && eng.suspectLine != null ? eng.suspectLine : 1, top = () => ({ m: v0, l: lk, at: now(), cut: false, away: false, back: 0 });
+      if (!retLive(r)) { r.ret = v0 >= sl ? top() : null; return; }
+      if (sameScene(lk, r.ret.l)) {
+        if (v0 < sl) { r.ret = null; return; }   // the top picture itself scores clean now
+        r.ret.m = Math.max(r.ret.m, v0); r.ret.at = now(); if (r.ret.away) { r.ret.away = false; r.ret.back++; }
+      } else if (v0 > r.ret.m) r.ret = top();   // a higher suspect look of another picture: the new top
+      else r.ret.away = true;
+    }
+    function retSeen(id, r, l, jump) {   // the sense's sample of a held picture (jump: a step of XV_SENSE_DIFF or more from its last sample)
+      if (!retLive(r)) { r.ret = null; return; }
+      if (!sameScene(l, r.ret.l)) { r.ret.away = true; if (jump) r.ret.cut = true; return; }
+      r.ret.at = now();
+      if (r.ret.away) { r.ret.away = false; r.ret.back++; if (r.ret.back === 1) log('xv back ' + String(id).slice(0, 8) + ' m=' + Math.round(r.ret.m * 1e3) / 1e3); }
+      if (r.ret.back) r.goneAt = Math.max(r.goneAt, now() + holdFor(r.ret.m).hold);   // the top picture still shows: not gone
+    }
+    // Is the frame l (a confirm's) another picture than the hold's top (see THE PICTURE BACK)?
+    const retOther = (r, l) => retLive(r) && (r.ret.cut || r.ret.back > 0) && !!l && !sameScene(l, r.ret.l);
     function feed(id, r, res, lane, lk) {
       r.n++; r.s = res.s;
       if (res.hit) r.hits++;
@@ -997,9 +1036,9 @@
         if (res.s[0] >= sl) r.hotUntil = now() + T.XV_HOT_MS;
         if (r.sus) {
           if (r.still && r.at > r.still.at) { if (Math.abs(res.s[0] - r.still.m) <= T.XV_SAME_EPS) r.still.n++; else r.still = null; }   // a later look at the held picture: the same score again, or not still
-          if (res.s[0] >= sl) setSus(id, r, res.s[0], lk); else r.susClean++;
+          if (res.s[0] >= sl) setSus(id, r, res.s[0], lk); else { r.susClean++; retLook(r, res.s[0], lk); }
           // a picture the confirming model weighs in on is kept or lifted by its score S alone, or once gone (THE PICTURE GONE, see confirmJob)
-          if (r.tripped || (r.S == null && r.susClean >= r.need && now() >= r.holdUntil)) { r.sus = false; r.strong = false; r.S = null; }
+          if (r.tripped || (r.S == null && r.susClean >= r.need && now() >= r.holdUntil)) { r.sus = false; r.strong = false; r.S = null; r.ret = null; }
           else if (r.pass && r.susClean >= r.need && now() >= r.goneAt) { liftGone(id, r); r.pend = false; emit(id, r, 'benign'); return; }
         } else if (!r.tripped && res.s[0] >= sl) setSus(id, r, res.s[0], lk);   // the chain's trip lifted on a picture still suspect: stay blurred, no blink
         r.pend = false;
@@ -1076,10 +1115,11 @@
             if (gate && !r.kind && (!src.slow || !(eng || opts.engine || meter.ready))) { r.pend = true; r.pendAt = t; emit(src.id, r, 'new'); }
             r.changed = true; kick = true;
           }
-          const l = luma(el);
-          if (l && r.prev && t >= r.nextChg && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF) { r.changed = true; r.shift = 0; kick = true; }
+          const l = luma(el), jump = !!(l && r.prev && lumaDiff(l, r.prev) >= T.XV_SENSE_DIFF);
+          if (jump && t >= r.nextChg) { r.changed = true; r.shift = 0; kick = true; }
           if (l) r.prev = l;
           if (r.still && !lumaSame(l, r.still.l)) r.still = null;   // the held picture moved: not the still picture its hold began on
+          if (r.sus && !r.tripped && !r.softRun && r.ret && l) retSeen(src.id, r, l, jump);   // THE PICTURE BACK: the sense watches the hold's top picture (see retLook)
           if (r.same && !lumaSame(l, r.same.l)) { r.same = null; log('xv same ' + String(src.id).slice(0, 8) + ' forgot (moved)'); }   // the picture moved off the remembered one: forgotten for good
           if (r.pend && eng && !busy && t - Math.max(r.pendAt, engAt, lookEnd) >= T.XV_PEND_MAX_MS) { r.pend = false; emit(src.id, r, 'late'); }   // never while a look is out: a slow device (a Pi's first look takes 3.3 s) would let a new picture go before its look returns (fail open)   // the cap counts from when the check could first look
         }
@@ -1229,23 +1269,24 @@
         const l1 = luma(el), slv = eng && eng.suspectLine != null ? eng.suspectLine : 1;
         const own = res.m != null, proven = own || (cached && lumaSame(l1, r.lk)), mF = own ? res.m : r.m0;
         const sF = proven ? fuseScore(T, mF, res.v, sh0, res.fuse) : 0;
+        const back = retOther(r, l0);   // THE PICTURE BACK: this frame is another picture than the hold's top
         if (own) { r.m0 = mF; r.lk = lumaSame(l0, l1) ? l0 : null; }
         // the luma leg (this frame looked like the suspect picture) holds only for a frame that did not move while it was judged: an own
         // look on a frame that moved meanwhile lifts only by its own first-model score (the strong leg)
-        if (!(proven && sF < 0 && ((lumaSame(l0, r.lkSus) && (!own || lumaSame(l0, l1))) || (mF >= slv && !(now() < r.topUntil && r.topM >= mF + T.XV_BENIGN_MARGIN))))) {
+        if (!(proven && sF < 0 && !back && ((lumaSame(l0, r.lkSus) && (!own || lumaSame(l0, l1))) || (mF >= slv && !(now() < r.topUntil && r.topM >= mF + T.XV_BENIGN_MARGIN))))) {
           r.shift = sh0; r.shiftRef = shRef0; r.shiftUntil = shUntil0;   // no verdict on the scene: its offset stays
           r.S = T.XV_FUSE_S0; r.Sat = now(); r.still = null; r.pass = false;   // decided afresh from the start score, as a new suspect would be
           if (proven && sF < 0) {
             r.pass = true; if (own) r.susClean++;
             if (r.susClean >= r.need && now() >= r.goneAt) { liftGone(src.id, r); emit(src.id, r, 'benign'); return; }
           } else if (proven) { r.kept = true; r.susClean = 0; r.S = Math.max(r.S, T.XV_FUSE_LAMBDA * r.S + (1 - T.XV_FUSE_LAMBDA) * sF); r.goneAt = Math.max(r.goneAt, now() + holdFor(Math.max(mF, slv)).hold); }
-          log('xv confirm ' + String(src.id).slice(0, 8) + ' kept: ' + (!proven ? 'not one frame' : sF < 0 ? 'another picture m=' + Math.round(mF * 1e3) / 1e3 : 'own s=' + Math.round(sF * 100) / 100));
+          log('xv confirm ' + String(src.id).slice(0, 8) + ' kept: ' + (!proven ? 'not one frame' : sF < 0 && back ? 'another picture than the top' : sF < 0 ? 'another picture m=' + Math.round(mF * 1e3) / 1e3 : 'own s=' + Math.round(sF * 100) / 100));
           r.confirm = true; r.confirmAt = now() + Math.max(T.XV_GAP_MIN_MS, cms / duty); emit(src.id, r, 'kept'); return;
         }
       }
       r.pass = false;
       r.lifts.push(now());
-      r.sus = false; r.strong = false; r.S = null; r.still = null;
+      r.sus = false; r.strong = false; r.S = null; r.still = null; r.ret = null;
       // THE SAME PICTURE: a still picture (a plain slide) the first model scores over its suspect line and the confirming model just
       // over its own was lifted benign and suspected again at the very next look: blurred about 10 s of every 11. The fused verdict
       // is remembered for THIS picture only, so its next first look over the line does not start a new suspect. Only when all of:
