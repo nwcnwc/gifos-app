@@ -16162,6 +16162,8 @@
     let soloShare = null;
     function applySoloShare(man) {
       const rt = __G.runtime;
+      // the app runtime arrives with the meeting page's last scripts (GifOS.after): the answer waits for it, Invite stays as it is
+      if (!rt && __G.after && __G.after(() => applySoloShare(man), 'app')) return;
       soloShare = (rt && typeof rt.multiplayerOn === 'function') ? rt.multiplayerOn(man) : true;
       try { changed('paintInviteSlot'); } catch (e) {}
     }
@@ -16452,11 +16454,11 @@
     function applyPageHeader() {
       if (window.__gifosHeaderApp) { changed('applyHeaderChoice', window.__gifosHeaderApp); return; }
       if (BC_SEAT) { changed('applyHeaderChoice', ''); return; }   // a broadcast, or an embed (a player: no header)
-      if (ROOM.kind === 'meet') changed('applyHeaderChoice', __G.runtime.SYSTEM_HEADER.meet);
+      if (ROOM.kind === 'meet') changed('applyHeaderChoice', __G.pure.systemHeader('meet'));
       else changed('applyHeaderChoice', '');
     }
     window.__gifosHeaderFromManifest = (manifest) => {
-      window.__gifosHeaderApp = __G.runtime.headerChoice(manifest);
+      window.__gifosHeaderApp = __G.pure.headerChoice(manifest);
       changed('applyHeaderChoice', window.__gifosHeaderApp);
       // A v1 archive has no cheap manifest read. Boot has decoded it by
       // here, so a solo app learns the opt-out before Invite can flash on.
@@ -25019,6 +25021,7 @@
     // reconcile once, with MY fresh ad in play, the moment it settles.
     let appBooting = false;
     async function runApp(fileId, name) {
+      await afterApp(() => null);   // the app runtime is among the meeting page's last scripts: a tap before they arrive waits for them
       if (!__G.runtime || !__G.store) return;
       if (!canIRunApp()) { setStatus(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
       if (__G.lock) {
@@ -25119,7 +25122,7 @@
         // runtime has the client adapter, render the app LOCALLY from the data
         // stream — actions ride back up the same lane as 'act' frames. The
         // relay session below is the transport until the runtime adapter lands.
-        if (app.mesh && __G.runtime.bootClientBus) {
+        if (app.mesh) {   // the runtime's client adapter (appRuntimeClient waits for the runtime)
           const sidNow = app.s;
           appRuntimeClient({
             s: app.s,
@@ -25585,8 +25588,8 @@
     function appRuntimeClient(params) { return afterApp(() => __G.runtime.bootClientBus(appMount().el, params, null, {})); }
     function sgaAppOwner() {
       if (__G.appOwner) return Promise.resolve(__G.appOwner);
-      const rt = __G.runtime;
-      return rt && typeof rt.appOwnerLib === 'function' ? rt.appOwnerLib() : Promise.reject(new Error('no app-owner library'));
+      const lib = () => { const rt = __G.runtime; return rt && typeof rt.appOwnerLib === 'function' ? rt.appOwnerLib() : Promise.reject(new Error('no app-owner library')); };
+      return __G.runtime ? lib() : afterApp(lib);   // the runtime arrives with the page's last scripts
     }
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.
