@@ -846,6 +846,7 @@
     ["l9Fwd", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2004)
     ["l9Asg", "{i32:i32}"],   // OMap<int,int>  (line 2005)
     ["l9AsgN", "{i32:i32}"],   // OMap<int,int>  (line 2006)
+    ["l9AsgHk", "{u64:(i32,i32)}"],   // OMap<uint64_t,pair<int,int>>  (line 2006)
     ["l9PullAt", "i32"],   // int = -1000  (line 2007)
     ["l9PullCell", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2007)
     ["rcHandAt", "{u64:i64}"],   // OMap<uint64_t,long long>  (line 2007)

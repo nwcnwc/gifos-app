@@ -568,10 +568,11 @@
         if (tag === 12 && hole.pc === 0) {
           if (this.coord.pc === 0) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
-            const a = this.l9Asg.get(ch); const spent = a !== undefined && this.TICK - a <= K.CONFIRM_TTL && ins(this.l9AsgN, ch, () => 0) >= C;
+            const a = this.l9Asg.get(ch); const hk7 = ckey(hole); const r7 = this.l9AsgHk.get(hk7); const reask = ch >= 0 && r7 !== undefined && r7[0] === ch && this.TICK - r7[1] <= K.CONFIRM_TTL;   // L9.12.7: a hole asked of this child head again is a re-ask (the first leaf went astray), not one more leaf
+            const spent = a !== undefined && this.TICK - a <= K.CONFIRM_TTL && ins(this.l9AsgN, ch, () => 0) >= C && !reask;
             if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !spent) {
               if (a === undefined || this.TICK - a > K.CONFIRM_TTL) this.l9AsgN.set(ch, 0);
-              this.l9Asg.set(ch, this.TICK | 0); this.l9AsgN.set(ch, ins(this.l9AsgN, ch, () => 0) + 1);
+              this.l9Asg.set(ch, this.TICK | 0); if (!reask) this.l9AsgN.set(ch, ins(this.l9AsgN, ch, () => 0) + 1); if (!this.l9AsgHk.has(hk7) && this.l9AsgHk.size >= 4 * C) eraseFirst(this.l9AsgHk); this.l9AsgHk.set(hk7, [ch, this.TICK | 0]);
               this.emit(ch, flMsg(hole, nbrs, 0, 12)); return;
             }
             if (ttl > 0) {
