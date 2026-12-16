@@ -662,6 +662,8 @@
   //     its own screen): left(pid) → when that seat's own goodbye reached me (its word, or the relay's for a door socket that
   //     closed with no leave), 0: none, or it was heard again since; inView(pid) → my Seat still holds it (asked only about
   //     seats of my own subroom): false only once the Seat's own member verdict says gone (LAW M; the mesh layer's holds())
+  //   gotIn() → my seat got in (it holds a place, or asks a seat it reached for one: the sim's hasCoord || state > 1). SUB.2.6:
+  //     a joiner's ask and probe end then, and a new number granted after it is given back (the shut word), never founded
   //   sendTv(addr, frame): addr a peer id, or a device tag (a pipe's far end before it answers; the relay routes both)
   //   askVouch(farDev, l); ask(body) → Promise<json> (/v1/ice); askSub(body) → Promise<json> (/v1/sub)
   //   THE SUBROOM ASK: asker() → null | 'joiner' (about to found a room on silence at my door) | 'head' (the head of a
@@ -736,7 +738,7 @@
       return L;
     }
     let dropWalkX = false;   // DEBUG lever (dropWalkXForTest): the walk's FIRST 'x' b 3 never leaves, as when its relay socket moves door (walkSay says it again)
-    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded']);
+    const KEEP_PC = new Set(['walked', 'samedoor', 'superseded', 'not-taken']);   // not-taken (SUB.2.6): a grant given back; any pc to its far seat is my seat's own
     const SEAT_LOST = new Set(['lost', 'gone', 'dialfail', 'wake-lost', 'far-closed', 'far-dialfail', 'expired']);   // SUB.13.7: the ends of a seat link that ask again   // SUB.10.4: the link ends, the working pc is the mesh's
     function close(L, why, quiet) {
       if (L.state === 'closed') return;
@@ -1374,6 +1376,15 @@
       shutDebt.set(r, { far: L.far, now: why === 'samedoor' || why === 'free', n: 0, retryAt: 0, st: 'idle', w: T.waitNew(), gen: 0 });
       log('turn-sub shut ' + r + ' owed (' + why + ')');
     }
+    // SUB.2.6 A GRANT NOT TAKEN IS GIVEN BACK: a new number my page will not found (its asker got in, or the ask ended before the answer
+    // came) owes the service the shut word at once (SUB.13.13's debt and ask), so its opening hold and budget place end now, not in
+    // TURN_PIPE_OPEN_MS. Never for a re-pipe (that number is a live room's).
+    const gotIn = () => { try { return !!(io.gotIn && io.gotIn()); } catch (e) { return false; } };
+    function giveBack(r, why) {
+      if (shutDebt.has(r)) return;
+      shutDebt.set(r, { far: null, now: true, n: 0, retryAt: 0, st: 'idle', w: T.waitNew(), gen: 0, back: 1 });
+      log('turn-sub grant ' + r + ' not taken (' + why + '): given back');
+    }
     function shutStep(now) {
       if (!shutDebt.size || !io.askSub || !io.tdoors) return;
       const s0 = io.seat();
@@ -1994,7 +2005,7 @@
       }, () => { if (g === sub.gen) { sub.gen++; sub.st = 'probe'; } });
     }
     function subAsk(doors, token) {
-      const g = ++sub.gen, ng = netGen; sub.st = 'ask';
+      const g = ++sub.gen, ng = netGen, who = sub.asker; sub.st = 'ask';
       const b = { room: String(io.sid()), doors };
       if (token) b.token = token;
       if (sub.asker === 'repipe') b.rp = 1;   // SUB.3: a re-pipe ask, from either side of the lost pipe
@@ -2002,11 +2013,12 @@
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.lg) b.lg = 1;   // SUB.13.14.5: the link I let go, asked anew at its holder (its number was said free: the service grants a new one)
       const t = budgetTicket(io.subs()); if (t) b.ticket = t;   // a plan's meeting ticket raises the meeting's budget to its allowance
       Promise.resolve(io.askSub ? io.askSub(b) : null).then((a) => {
-        if (g !== sub.gen) return;
+        const grant = !!(a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string' && a.far && typeof a.far.d === 'string' && Number.isInteger(a.far.r) && LINK_RE.test(a.link || ''));
+        // SUB.2.6: a new number nobody here takes (the ask was dropped meanwhile, or my seat got in before the answer came) is given back
+        if (g !== sub.gen) { if (grant && who !== 'repipe') giveBack(a.r, 'the ask ended'); return; }
         const now = io.now();
-        if (a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string' && a.far && typeof a.far.d === 'string' && Number.isInteger(a.far.r) && LINK_RE.test(a.link || '')) {
-          subFound(a); return;
-        }
+        if (grant && who === 'joiner' && gotIn()) { giveBack(a.r, 'my seat got in'); subIdle(now, null, 0); return; }
+        if (grant) { subFound(a, who); return; }
         if (a && a.pending === 'opening') { log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); return; }
         if (a && (a.root === 1 || a.closed === 1) && sub.asker === 'repipe') {   // SUB.3: nothing to pipe (my room is the tree's root now, or the other side's ask made the pipe): the ask is closed
           sub.repipe = false; if (sub.seatIn && sub.seatIn.lg) sub.seatIn = null; log('turn-sub re-pipe closed: ' + (a.root ? 'root' : 'nothing cut off')); subIdle(now, null, 0); return;
@@ -2056,14 +2068,14 @@
     }
     // the heads of the listed rooms the latest door list names that this round has not dialled
     function untried() { const out = []; for (const r of sub.probe || []) for (const p of (sub.heads && sub.heads.get(r)) || []) if (!(sub.tried && sub.tried.has(p))) out.push(p); return out; }
-    function subFound(a) {
+    function subFound(a, who) {
       const relink = sub.asker === 'repipe';   // (for the log: the far end judges a re-pipe itself)
       if (relink) sub.repipe = false;
       // own: the subroom my end sits in. A subroom cut off from mine (SUB.3: its own ends are gone, it may hold no seat that
       // asks) is re-piped from my side: I open l<r> toward its far end and my door stays mine (nothing to found)
       const own = Number.isInteger(a.own) ? a.own : a.r, cut = relink && own !== a.r;
       sub.st = 'found'; sub.gen++;
-      sub.found = { r: a.r, sg: a.sg, far: { r: a.far.r, d: a.far.d }, link: a.link };
+      sub.found = { r: a.r, sg: a.sg, far: { r: a.far.r, d: a.far.d }, link: a.link, by: who };
       sub.out = cut ? busyOut : { found: a.r, sg: a.sg, far: sub.found.far, link: a.link };
       log('turn-sub ' + (relink ? 're-pipe ' : 'new ') + a.r + (cut ? ' (cut off, from my subroom ' + own + ')' : '') + ' far ' + a.far.d + '@' + a.far.r + ' ' + a.link);
       for (const L of Array.from(links.values())) if (L.opener && L.l === a.link) close(L, 'replaced', true);   // a re-pipe's old pipe of this subroom
@@ -2075,7 +2087,15 @@
     }
     function subStep(now) {
       head.want = headWants(now);
-      let asker = (io.asker ? io.asker() : null) || (sub.repipe ? 'repipe' : null) || (head.want ? 'head' : null) || ((sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0 ? 'probe' : null);   // JOIN.2: the probe is the last reason (any ask of the Worker's goes first)   // SUB.3: a re-pipe is asked from either side, door 0 too
+      const inNow = gotIn();   // SUB.2.6: a joiner's ask and probe end once its seat got in (the 'head' ask is a seated seat's own)
+      let asker = (io.asker ? io.asker() : null) || (sub.repipe ? 'repipe' : null) || (head.want ? 'head' : null) || (!inNow && (sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0 ? 'probe' : null);   // JOIN.2: the probe is the last reason (any ask of the Worker's goes first)   // SUB.3: a re-pipe is asked from either side, door 0 too
+      if (sub.st === 'found' && sub.found && io.sub && io.sub() === sub.found.r) sub.found.took = 1;   // SUB.2.6: my seat went in to the granted room: the grant is taken (a later walk back to door 0 rides its link)
+      if (sub.st === 'found' && sub.found && sub.found.by === 'joiner' && !sub.found.took && inNow && io.sub && io.sub() === 0) {
+        // SUB.2.6: my seat got in between the grant and its use: the new number is given back, its pipe never opens
+        const r = sub.found.r;
+        for (const L of Array.from(links.values())) if (L.opener && L.l === sub.found.link) close(L, 'not-taken');
+        sub.found = null; giveBack(r, 'my seat got in'); subIdle(now, null, 0);
+      }
       if (sub.st === 'found') {
         const live = Array.from(links.values()).some((L) => L.opener && sub.found && L.l === sub.found.link);
         if (live) return;
@@ -2083,7 +2103,7 @@
         if (sub.why === 'full') { sub.why = ''; subRefuse(now, 'full'); return; }
         subIdle(now, null, sub.retryAt);
       }
-      if (sub.looking && sub.st !== 'idle') { sub.asker = 'probe'; asker = 'probe'; }   // SUB.2.5.1: a held newcomer's look is JOIN.2's probe to its end: it asks nothing of the Worker
+      if (sub.looking && sub.st !== 'idle' && !inNow) { sub.asker = 'probe'; asker = 'probe'; }   // SUB.2.5.1: a held newcomer's look is JOIN.2's probe to its end: it asks nothing of the Worker
       if (!asker) { if (sub.st !== 'idle') subIdle(now, null, sub.retryAt); else if (sub.out && sub.out.join != null) sub.out = null; return; }
       sub.asker = asker;
       // A re-pipe is granted to a greeter of its door only. While my own door is empty at the relay and its fresh grant is
