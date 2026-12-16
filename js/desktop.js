@@ -75,13 +75,8 @@
   const attachedTo = () => {
     try { return localStorage.getItem('gifos_pin') || (localStorage.getItem('gifos_channel') === EDGE ? EDGE : null); } catch (e) { return null; }
   };
-  // Compare dotted versions: >0 if a>b. Up to four parts (0.9.24.1); a
-  // missing part counts as 0. Same rule as GifOS.update.cmpVer.
-  function cmpVer(a, b) {
-    const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
-    for (let i = 0; i < 4; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
-    return 0;
-  }
+  // Compare dotted versions (>0 if a>b): the one rule, GifOS.update.cmpVer (js/gifos-update.js loads first).
+  const cmpVer = (a, b) => GifOS.update.cmpVer(a, b);
 
   // Copy-paste onramp: paste into any AI, it learns the format then asks what
   // to build, and returns a single index.html you paste back to make an app.
