@@ -30,7 +30,7 @@
   const browseEl = $('browse'), detailEl = $('detail');
   // A site without the App Store (GifOS.env.features.store false) says so and loads no catalog.
   if (siteEnv().features && siteEnv().features.store === false) { if (browseEl) browseEl.textContent = 'The App Store is not offered on this site.'; return; }
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
 
   // The store's own words (i18n/<locale>/store.json). rich() is for a sentence
   // that holds a link or bold run: the translation is escaped as text, then each
@@ -946,7 +946,7 @@
     if (app.sha256 && root.crypto && root.crypto.subtle) {
       try {
         const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', bytes));
-        let hex = ''; for (const b of d) hex += b.toString(16).padStart(2, '0');
+        const hex = GifOS.std.hex(d);
         if (hex !== app.sha256) return fail(T('store.err.mismatch'));
       } catch (e) { /* no subtle crypto (insecure origin): fall through to the structural checks */ }
     }

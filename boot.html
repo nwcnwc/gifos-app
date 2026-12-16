@@ -16,6 +16,7 @@
 <meta name="theme-color" content="#0a0a0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GifOS">
+<script src="js/core/lib/std.js"></script>
 <script src="js/site-env.js"></script>
 <script src="js/sw-register.js" defer></script>
 <script src="js/build-badge.js" defer></script>
@@ -288,7 +289,7 @@ window.GIFOS_VERSION = 'edge';
 
     var I18N = GifOS.i18n;
     var T = function (k, p) { return I18N.t(k, p); };
-    var esc = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var esc = GifOS.std.escapeHtml;
     var bootName = null;                                    // null until known; shown as the ellipsis
     // The banner is one sentence with the name inside it: the name goes in as a
     // marker, then becomes the bold element (the name and the message are escaped).

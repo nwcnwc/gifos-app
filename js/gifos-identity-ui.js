@@ -25,7 +25,7 @@
   const ID = () => GifOS.identity;
   const T = () => GifOS.timings || {};
   const $ = (id) => doc.getElementById(id);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   // Words I changed or added come from i18n/<locale>/identity.json (the English here is the fallback if it did not load).
   const tx = (k, fb, p) => { try { const g = root.GifOS && root.GifOS.i18n; if (g) { const v = g.t('identity.' + k, p); if (v && v !== 'identity.' + k) return v; } } catch (e) {} return fb.replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); };

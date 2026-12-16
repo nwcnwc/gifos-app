@@ -97,7 +97,7 @@
     if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
     return JSON.stringify(v === undefined ? null : v);
   }
-  const hexOf = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hexOf = (buf) => GifOS.std.hex(buf);
   async function sha256hex(bytes) { return hexOf(await root.crypto.subtle.digest('SHA-256', bytes)); }
   async function chainNext(prevHead, entry) { return sha256hex(new TextEncoder().encode((prevHead || ZERO) + '\n' + canon(entry))); }
   // lines: [{e, h}] in file order -> {ok, n, head, bad: index of the first broken line or -1, why}

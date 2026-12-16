@@ -44,9 +44,7 @@
   const subtle = () => root.crypto.subtle;
   const enc = (s) => new TextEncoder().encode(s);
   const dec = (u) => new TextDecoder().decode(u);
-  const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return root.btoa(s); };
-  const unb64 = (t) => { const s = root.atob(String(t)); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
-  const hex = (u) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { b64, unb64, hex } = GifOS.std;
   const rand = (n) => { const u = new Uint8Array(n); root.crypto.getRandomValues(u); return u; };
 
   // ---- keys: one sync key, separate labels for each use (name, verifier, seal, sync id) -----------------------------

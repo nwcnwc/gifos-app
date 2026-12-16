@@ -46,9 +46,7 @@
   const MAX_ENTRIES = 20000;               // a bound on this device's storage; the oldest leave first, as retention
   const subtle = () => root.crypto.subtle;
   const te = (s) => new TextEncoder().encode(s);
-  const hex = (u) => Array.from(new Uint8Array(u)).map((x) => x.toString(16).padStart(2, '0')).join('');
-  const b64 = (u) => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
-  const unb64 = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
+  const { hex, b64, unb64 } = GifOS.std;
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   // canonical(v): JSON with object keys sorted, so the hash names the content, not its key order
   function canonical(v) {

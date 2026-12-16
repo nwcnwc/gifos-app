@@ -139,12 +139,7 @@
     }
     return cat;
   }
-  function hex(buf) {
-    const u = new Uint8Array(buf);
-    let out = '';
-    for (let i = 0; i < u.length; i++) out += (u[i] < 16 ? '0' : '') + u[i].toString(16);
-    return out;
-  }
+  function hex(buf) { return GifOS.std.hex(buf); }
   function openCache() {
     try { return (root.caches && root.caches.open) ? root.caches.open(CACHE).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); }
   }
@@ -813,7 +808,7 @@
       return opening ? 'engine' : 'run';
     }
     const now = () => Date.now();
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const sleep = GifOS.std.sleep;
     // r.tripped: the chain confirmed (two hits of three frames). r.sus: ONE frame passed the first model's suspect line:
     // hidden at once, lifted after XV_SUSPECT_CLEAN first-model-clean frames unless the chain confirms. r.pend: new to
     // this page, held back for its first look. A picture is held while any of the three is set; kind says which ('' |

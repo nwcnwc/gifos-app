@@ -58,28 +58,13 @@
   }
   // One btoa of the whole binary string. btoa() on each 8192-byte slice
   // inserts '=' padding (8192 % 3 !== 0), and atob() rejects '=' mid-string.
-  function toB64(bytes) {
-    const b = u8(bytes);
-    const parts = [];
-    for (let i = 0; i < b.length; i += 8192) {
-      const slice = b.subarray(i, Math.min(i + 8192, b.length));
-      let bin = '';
-      for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j]);
-      parts.push(bin);
-    }
-    return btoa(parts.join(''));
-  }
-  function fromB64(s) {
-    const bin = atob(s);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
+  function toB64(bytes) { return GifOS.std.b64(u8(bytes)); }
+  function fromB64(s) { return GifOS.std.unb64(s); }
   function hashBytes(bytes) {
     const b = u8(bytes);
     const buf = (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength) ? b : b.slice();
     return root.crypto.subtle.digest('SHA-256', buf).then((dig) => {
-      return Array.from(new Uint8Array(dig)).map((x) => x.toString(16).padStart(2, '0')).join('');
+      return GifOS.std.hex(new Uint8Array(dig));
     });
   }
   // qualities are a fixed list so a 0.5 cutoff in a test encoder is reached

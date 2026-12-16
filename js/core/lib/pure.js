@@ -59,7 +59,6 @@
       if (field === 'mute') return on ? uiText('unmuteForAll', 'Unmute for all') : uiText('muteForAll', 'Mute for all');
       return on ? uiText('unblurForAll', 'Unblur for all') : uiText('blurForAll', 'Blur for all');
     }
-    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function ctText(key, en, vars) {
       let s = uiText(key, en);
       if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
@@ -124,5 +123,5 @@
       return out;
     }
   // PURE-END
-  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, esc, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan });
+  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan });
 })(typeof window !== 'undefined' ? window : globalThis);

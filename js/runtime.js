@@ -60,7 +60,7 @@
   const sha256hex = net.sha256hex;
   // SHA-256 of BYTES (net.sha256hex hashes a string); app-owner's verifier
   // binding hashes the raw public key, so the owned-link mint must too.
-  const sha256hexOfBytes = (u8) => root.crypto.subtle.digest('SHA-256', u8).then((d) => Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join(''));
+  const sha256hexOfBytes = (u8) => root.crypto.subtle.digest('SHA-256', u8).then((d) => GifOS.std.hex(new Uint8Array(d)));
 
   // ---- owner-authority for app-state on the mesh ----------------------------
   // App-state rides the meeting mesh's Stage DATA lane (GifOS.meetStageData),
@@ -130,7 +130,7 @@
       try { seed = root.localStorage.getItem('gifos_room_seed'); } catch (e) {}
       if (!seed || !/^[0-9a-f]{64}$/.test(seed)) {
         const b = new Uint8Array(32); root.crypto.getRandomValues(b);
-        seed = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        seed = GifOS.std.hex(b);
         try { root.localStorage.setItem('gifos_room_seed', seed); } catch (e) {}
       }
       const keyOf = (sd) => AO.createSigner(sd).then((signer) => sha256hexOfBytes(hexBytes(signer.pkHex)).then((h) => ({ id: h.slice(0, 16), signer })));
@@ -483,7 +483,7 @@
   // asked the first time the app wants them, remembered per app and switched off again in its Abilities sheet), or
   // while it runs inside a meeting, whose room already shows your name and picture to everyone there.
   const ID_SHARE = (manifest) => 'gifos_idshare_' + ((manifest && manifest.appId) || (manifest && manifest.name) || 'app');
-  const hexOf = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hexOf = (buf) => GifOS.std.hex(buf);
   // WHICH app is asking, in a way the app cannot fake: a manifest's appId is the author's word, so a copy that claims
   // another app's appId must not inherit what you told that app. A signed app is its verified signer plus its appId
   // (an update keeps your answer); an unsigned app is its code (any change of code asks again).
@@ -1727,7 +1727,7 @@
       'a{color:#7b5cff;text-decoration:none}a:hover{text-decoration:underline}</style>' +
       '<h2>GIF filesystem — no index.html</h2><p>This GIF has no entry point, so it is browsable like an open folder.</p><table>' + rows + '</table>';
   }
-  const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const escapeHtml = (s) => GifOS.std.escapeHtml(s);
 
   // ---- external-API bridge (manifest-gated) --------------------------------
   // The ONLY network path out of a sandboxed app: the app's own fetch/XHR/WS
@@ -1942,11 +1942,7 @@
     if (typeof b === 'string') return new TextEncoder().encode(b);
     return null;
   }
-  function b64Of(u8) {
-    let s = '';
-    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    return btoa(s);
-  }
+  function b64Of(u8) { return GifOS.std.b64(u8); }
   function saveFileOut(name, mime, bytes, opts) {
     const u8 = saveBytesOf(bytes);
     if (!u8) return Promise.reject(new Error('Nothing to save: pass bytes (ArrayBuffer, typed array, Blob or text).'));
@@ -2319,7 +2315,7 @@
   // Two overlays: takePhoto/recordVideo keep the small 380px dialog. gifos.camera()
   // opens the full-viewport studio (camera-studio.js) — still this origin, still
   // unfakeable, still bytes-only back to the GIF.
-  const capEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const capEsc = (s) => GifOS.std.escapeHtml(s);
   const CAP_FOR = { audio: 'microphone', video: 'camera', photo: 'camera' };
   // REMOTE CONTROL: the session shell (js/remotectl/home.js) hands a touch aimed at an app frame on this page here, and
   // this page, the app frame's parent, posts it to the frame's shim (the shim takes messages from its parent only).
@@ -2686,8 +2682,8 @@
     if (!base) return '';
     return (path && base.slice(-path.length) === path) ? base : base + path;
   }
-  function b64ToBuf(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
-  function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function b64ToBuf(b64) { return GifOS.std.unb64(b64).buffer; }
+  function bufToB64(buf) { return GifOS.std.b64(buf); }
   // ---- streaming chat: SSE in, deltas out ----------------------------------
   // OpenAI-shaped streaming is server-sent events whose data: lines each carry
   // one choices[0].delta.content fragment (plus a final "[DONE]"). Two shapes
@@ -4102,7 +4098,7 @@
     const roles = aiRoles(manifest);
     return roles === null ? true : roles.indexOf(role) !== -1; // generic allows any; array gates
   }
-  function escHtml(s) { const e = root.document.createElement('div'); e.textContent = s == null ? '' : String(s); return e.innerHTML; }
+  function escHtml(s) { return GifOS.std.escapeHtml(s); }
 
   // The GifOS-owned "you need to set this up" prompt. Apps trigger it (by making
   // the call, or via gifos.apiSetup / gifos.aiSetup) but never author its generic

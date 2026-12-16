@@ -103,7 +103,7 @@
       note(tr('install.progress.checking', 'Checking {name}…', { name: label }), null);
       const hashP = (app.sha256 && root.crypto && root.crypto.subtle)
         ? root.crypto.subtle.digest('SHA-256', bytes).then((d) => {
-          let hex = ''; for (const b of new Uint8Array(d)) hex += b.toString(16).padStart(2, '0');
+          const hex = GifOS.std.hex(d);
           if (hex !== app.sha256) throw new Error(tr('install.error.mismatch', 'The download does not match the catalog. Nothing was installed.'));
         }, () => null) // no subtle crypto (an insecure origin): the structural checks below still run
         : Promise.resolve();

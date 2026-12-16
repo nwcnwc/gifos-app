@@ -284,11 +284,7 @@
   // subroom r, its far end in the subroom the service named), d the sender's device tag (from its ask), p the
   // receiver's own: the receiver rebuilds the exact token. JSON.stringify keeps that key order.
   const enc = typeof TextEncoder === 'function' ? new TextEncoder() : null;
-  function b64urlText(s) {
-    let bin = '';
-    for (const b of enc.encode(s)) bin += String.fromCharCode(b);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
+  function b64urlText(s) { return GifOS.std.b64u(enc.encode(s)); }
   function vouchToken(s, r, d, p, l, e, n, m) {
     return 'tv1.' + b64urlText(JSON.stringify({ k: 'v', s, r, d, p, l, e, n })) + '.' + m;
   }
@@ -2045,12 +2041,11 @@
     const PROBE_HEADS = 2;
     const PROBE_GAP_MS = K.FHOP_RELAY_ASK * tick;   // JOIN.2: one door-list read per direct verdict at most
     // the subrooms a door list names (their numbers only: who greets at a door is not what a refusal named)
-    function doorsSig(td) { try { const t = String(td).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const o = JSON.parse(atob(t + '='.repeat((4 - (t.length % 4)) % 4))); return (o.doors || []).map((x) => x.r).sort((a, b) => a - b).join(','); } catch (e) { return ''; } }
+    function doorsSig(td) { try { const o = GifOS.std.jwtPayload(td) || {}; return (o.doors || []).map((x) => x.r).sort((a, b) => a - b).join(','); } catch (e) { return ''; } }
     function doorHeads(td, peers, dial) {
       const out = new Map();
       try {
-        const t = String(td).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        const o = JSON.parse(atob(t + '='.repeat((4 - (t.length % 4)) % 4)));
+        const o = GifOS.std.jwtPayload(td) || {};
         for (const x of o.doors || []) out.set(x.r, (x.g || []).map((h) => peers[h && h.d]).filter((p) => typeof p === 'string' && p).slice(0, PROBE_HEADS));
         // SUB.2.2: every listed door names a seat to dial. The signed list names capable row heads only (the seats a pipe may
         // end at); the relay's answer adds, per door, greeters to dial whatever their device (h). A room whose head is a

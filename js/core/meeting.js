@@ -784,7 +784,7 @@
         try { o = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
         if (o && o.room === roomKey() && o.tok === tok && typeof o.c === 'string' && o.c) return o.c;
         if (!mint) return '';
-        const c = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+        const c = __G.std.hex(crypto.getRandomValues(new Uint8Array(16)));
         try { sessionStorage.setItem(KEY, JSON.stringify({ room: roomKey(), tok, c })); } catch (e) {}
         return c;
       }
@@ -2757,7 +2757,7 @@
       crypto.subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12), additionalData: te.encode('gifos-fhop-nettag') }, k, te.encode('network tag key'))
         .then((kb) => crypto.subtle.importKey('raw', new Uint8Array(kb).slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']))
         .then((hk) => crypto.subtle.sign('HMAC', hk, te.encode(netOfAddr(ip))))
-        .then((h) => { netTagNow = Array.from(new Uint8Array(h).slice(0, 4), (b) => b.toString(16).padStart(2, '0')).join(''); netTagIp = ip; netTagKey = k; try { if (meshNode && meshNode.remeasure) meshNode.remeasure(); } catch (e) {} })
+        .then((h) => { netTagNow = __G.std.hex(new Uint8Array(h).slice(0, 4)); netTagIp = ip; netTagKey = k; try { if (meshNode && meshNode.remeasure) meshNode.remeasure(); } catch (e) {} })
         .catch(() => {}).finally(() => { netTagBusy = false; });
     }
     const netTagOf = new Map(), clsOf = new Map(), ftagsOf = new Map();   // pid -> its beat's nt, cls, ft
@@ -4594,10 +4594,10 @@
       const ICO_CAM_OFF = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2 2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z"/><path fill="none" stroke-linecap="round" d="M3.4 3.4 20.6 20.6" stroke="rgba(8,8,14,.85)" stroke-width="4.6"/><path fill="none" stroke-linecap="round" d="M3.4 3.4 20.6 20.6" stroke="#ff4a4a" stroke-width="3.2"/></svg>';
       const statusIco = (kind, label) => {
         const svg = kind === 'mic-off' ? ICO_MIC_OFF : ICO_CAM_OFF;
-        const safe = __G.pure.esc(label);
+        const safe = __G.std.escapeHtml(label);
         // The word shows on a desktop only (CSS); a phone keeps the icon.
         const word = kind === 'mic-off' ? __G.pure.uiText('muted', 'Muted') : __G.pure.uiText('camOffChip', 'Camera off');
-        return '<span class="ico" data-icon="' + kind + '" title="' + safe + '" aria-label="' + safe + '">' + svg + '<i class="w" aria-hidden="true">' + __G.pure.esc(word) + '</i></span>';
+        return '<span class="ico" data-icon="' + kind + '" title="' + safe + '" aria-label="' + safe + '">' + svg + '<i class="w" aria-hidden="true">' + __G.std.escapeHtml(word) + '</i></span>';
       };
       const isMe = id === 'me';
       const t = isMe ? meTile : peers.get(id);
@@ -4649,7 +4649,7 @@
       // A text chip: its icon in <b>, its words after. A slim phone tile draws
       // a `long` one (and, once two text chips share a row, every one) as the
       // icon alone; the words stay in the title and aria-label.
-      const txChip = (cls, ico, words) => '<span class="tx' + (cls ? ' ' + cls : '') + '" title="' + __G.pure.esc(words) + '" aria-label="' + __G.pure.esc(words) + '"><b>' + ico + '</b> ' + __G.pure.esc(words) + '</span>';
+      const txChip = (cls, ico, words) => '<span class="tx' + (cls ? ' ' + cls : '') + '" title="' + __G.std.escapeHtml(words) + '" aria-label="' + __G.std.escapeHtml(words) + '"><b>' + ico + '</b> ' + __G.std.escapeHtml(words) + '</span>';
       // A silent peer (peerReconnecting) is still counted; its tile says so.
       const reconnecting = !isMe && typeof peerReconnecting === 'function' && peerReconnecting(id) === true;
       if (reconnecting) chips.push('<span class="warn">⟳ Reconnecting…</span>');
@@ -4690,7 +4690,7 @@
       // binding is not in scope, and a lifted call must not abort the repaint.
       if ((isMe ? st.scr : (typeof sharingScreen === 'function' && sharingScreen(id))) && (isMe || !(typeof shareBlocked === 'function' && shareBlocked(id)))) {
         chips.push(isMe
-          ? '<span class="warn stopshare" role="button" tabindex="0" title="Stop sharing your screen">🖥 ' + __G.pure.esc(__G.pure.uiText('stopShare', 'Stop sharing')) + '</span>'
+          ? '<span class="warn stopshare" role="button" tabindex="0" title="Stop sharing your screen">🖥 ' + __G.std.escapeHtml(__G.pure.uiText('stopShare', 'Stop sharing')) + '</span>'
           : txChip('warn long', '🖥', __G.pure.uiText('shareTheirsChip', 'sharing their screen')));
       }
       if (st.hand) { const hw = __G.pure.uiText('handChip', 'hand raised'); chips.push('<span class="warn hand" title="' + hw + '"><b>✋</b> ' + hw + '</span>'); }
@@ -7223,8 +7223,8 @@
     const fsigTx = net.makeChain(), fsigRx = net.makeChain();   // one order out, one order in: an offer never trails its ICE
     let fsigMine = null;            // { id, room, p: promise of { priv, card } }
     let fsigN = 0;                  // this page's count of sealed bodies
-    const fsigB64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
-    const fsigBytes = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    const fsigB64 = (buf) => __G.std.b64(buf);
+    const fsigBytes = (s) => __G.std.unb64(s);
     const fsigUtf8 = (s) => new TextEncoder().encode(s);
     const fsigCardId = (c) => c.p + '|' + c.x + '|' + c.t + '|' + c.s;
     const fsigCardSays = (pid, rk, t, x) => FSIG_CARD + '|' + pid + '|' + rk + '|' + t + '|' + x;
@@ -13009,7 +13009,7 @@
         // A seat whose links all ran through the forger is cut off from the
         // room: the seat's own dark-seat law (D6) sends it back through the door.
       };
-      Promise.race([whoObserve(pid), new Promise((r) => setTimeout(r, 1500))]).then(drop, drop);
+      Promise.race([whoObserve(pid), __G.std.sleep(1500)]).then(drop, drop);
       rosterIds = rosterIds.filter((x) => x !== pid);
       // Any mosaic feed already holding their picture goes too.
       try {
@@ -13168,7 +13168,7 @@
       const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
       const bits = await crypto.subtle.deriveBits(
         { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('gifos-admin:' + roomId), iterations: 310000 }, km, 256);
-      return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return __G.std.hex(new Uint8Array(bits));
     }
     // AUTHORITY IS A SIGNATURE (docs/meet-security.md §SIG). K's PBKDF2 bits seed a
     // deterministic Ed25519 keypair; V commits to the PUBLIC key (24-hex
@@ -13438,7 +13438,7 @@
       setTimeout(tick, 0);
     }
     async function adoptAdmKey(K) { // derive + verify K against this room's V
-      if (DEBUG_ON && +window.__admAdoptDelayMs > 0) await new Promise((r) => setTimeout(r, +window.__admAdoptDelayMs));   // DEBUG=on only: a slow device's key check (a test makes the adoption land after the first connect)
+      if (DEBUG_ON && +window.__admAdoptDelayMs > 0) await __G.std.sleep(+window.__admAdoptDelayMs);   // DEBUG=on only: a slow device's key check (a test makes the adoption land after the first connect)
       const k = await net.edKeysFromSeedHex(K).catch(() => null);
       if (!k || k.verifier !== av) return false;
       admKey = K; admKeys = k; amAdmin = true;
@@ -13980,7 +13980,7 @@
       if (!navigator.locks) return Promise.resolve(false);
       return new Promise((res) => {
         navigator.locks.request('gifos_seat:' + seed.slice(0, 32), { ifAvailable: true }, (l) => { const keep = !!l && !(gave && gave.up); res(keep); return keep ? new Promise(() => {}) : undefined; }).catch(() => res(false));
-      }).then((got) => (got || tries <= 0 || (gave && gave.up)) ? got : new Promise((r) => setTimeout(r, 250)).then(() => seatKeyLock(seed, tries - 1, gave)));   // the page before me may still be letting go
+      }).then((got) => (got || tries <= 0 || (gave && gave.up)) ? got : __G.std.sleep(250).then(() => seatKeyLock(seed, tries - 1, gave)));   // the page before me may still be letting go
     }
     function ensureIdentity() {
       if (myIdentity) return Promise.resolve(myIdentity);
@@ -14124,7 +14124,7 @@
               setStatus(lw.head, 0, 'note', 'progress');
             };
             for (const w of UNITS_BACKOFF) {
-              if (w) await new Promise((r) => setTimeout(r, w));
+              if (w) await __G.std.sleep(w);
               loadSay();
               g.tries++;
               const first = Math.min.apply(null, todo.map((k) => order.indexOf(k)).filter((i) => i >= 0));
@@ -14949,7 +14949,7 @@
         if (t - (p.txKickAt || 0) < Math.min(60000, 8000 * Math.pow(2, n))) return;
         p.txKicks = n + 1; p.txKickAt = t; p.txProbe = null;
         if (typeof clog === 'function') clog('tx-stall ' + String(pid).slice(0, 6) + ' encoded ' + fe + ' frames total, none in ' + Math.round((t - q.at) / 1000) + 's: ' + (n < 2 ? 're-seat ' + (n + 1) : 'rebuild'));
-        if (n < 2) { s.replaceTrack(null).then(() => new Promise((r) => setTimeout(r, 300))).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
+        if (n < 2) { s.replaceTrack(null).then(() => __G.std.sleep(300)).then(() => { if (p.mainV === s && !p.remoteParkMain && !(p.mainHoldUntil && p.mainHoldUntil > Date.now()) && tr.readyState === 'live') return s.replaceTrack(tr); }).catch(() => {}); }
         else { rebuildPc(p, 'tx-stall'); sendOffer(pid, false); }
       }).catch(() => {});
     }
@@ -16359,7 +16359,7 @@
         if (!row || appPaneOn) return !!row;
         const waitMyId = () => {
           if (myId) return Promise.resolve();
-          const timeout = new Promise((res) => setTimeout(res, 10000));
+          const timeout = __G.std.sleep(10000);
           return Promise.race([myIdReady, timeout]);
         };
         return waitMyId().then(() => {
@@ -16801,8 +16801,8 @@
       return o;
     }
     yield 1864;
-    const b64ofPart = (part) => { let s = ''; for (let i = 0; i < part.length; i += 8192) s += String.fromCharCode.apply(null, part.subarray(i, i + 8192)); return btoa(s); };
-    const partOfB64 = (b) => { const s = atob(b); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
+    const b64ofPart = (part) => __G.std.b64(part);
+    const partOfB64 = (b) => __G.std.unb64(b);
     // A chunk is addressed by the FILE's size, never by the peer's seq or
     // total. A sparse seq used to become a holey array, and finishing the
     // transfer walked every hole on the main thread.
@@ -25442,7 +25442,7 @@
       gifSha = async (rec) => {
         const b = rec && rec.bytes; if (!b || !crypto || !crypto.subtle) return '';
         const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b instanceof Uint8Array ? b : new Uint8Array(b)));
-        let x = ''; for (let i = 0; i < d.length; i++) x += (d[i] < 16 ? '0' : '') + d[i].toString(16); return x;
+        return __G.std.hex(d);
       },
       appNow = () => { const w = findSharedApp(); return w && appKey && w.s === appKey ? w : (myStatus.app && appKey === myStatus.app.s ? myStatus.app : null); },
       appReportMail = () => {
@@ -26020,9 +26020,7 @@
           if (!open.length && !(typeof meshNode !== 'undefined' && meshNode)) return Promise.reject(new Error('No data channel yet.'));
           for (let i = 0; i < n; i++) {
             const slice = bytes.subarray(i * CHUNK, Math.min(bytes.length, (i + 1) * CHUNK));
-            let bin = '';
-            for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j]);
-            const frame = { k: 'bx', id: id, i: i, n: n, name: x.name || 'download', mime: x.mime || 'application/octet-stream', b64: btoa(bin) };
+            const frame = { k: 'bx', id: id, i: i, n: n, name: x.name || 'download', mime: x.mime || 'application/octet-stream', b64: __G.std.b64(slice) };
             sendAll(frame);
           }
           return { id: id, n: n, peers: open.length };
@@ -26506,7 +26504,7 @@
         const yes = (v) => ({ ok: true, v: v });
         const no = (error) => ({ ok: false, error: String(error) });
         const why = (base) => { const s = String((statusLine && statusLine.title) || '').trim(); return s ? base + ' The meeting says: ' + s : base; };
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const sleep = __G.std.sleep;
         const until = async (test, ms) => { const end = Date.now() + ms; for (;;) { let v = false; try { v = await test(); } catch (e) { v = false; } if (v || Date.now() >= end) return !!v; await sleep(200); } };
         const seated = () => { const s = meshSeat(); return !!(s && s.hasCoord && s.state === 3); };
         const M = __G.rights && __G.rights.proofFor ? __G.rights : null;   // the Rights layer (permissions only)
@@ -26638,7 +26636,7 @@
             case 'guard.credentials': {
               if (!M) return no('This page takes no credentials file (it has no subscription code).');
               let bytes;
-              try { bytes = Uint8Array.from(atob(String(a.gif_b64 || '')), (c) => c.charCodeAt(0)); } catch (e) { return no('That is not a file in base64.'); }
+              try { bytes = __G.std.unb64(a.gif_b64 || ''); } catch (e) { return no('That is not a file in base64.'); }
               const st = await M.install(bytes);
               return yes({ loaded: true, status: st.status, took: st.took });
             }
@@ -28775,7 +28773,7 @@
     function corePayKey() {
       if (!corePayKeyP) corePayKeyP = fetch('/gifos-pay.key').then(async (r) => {
         if (!r.ok) throw new Error('no /gifos-pay.key');
-        const raw = Uint8Array.from(atob((await r.text()).trim()), (c) => c.charCodeAt(0));
+        const raw = __G.std.unb64((await r.text()).trim());
         if (raw.length !== 32) throw new Error('bad /gifos-pay.key');
         return raw;
       }).catch((e) => { corePayKeyP = null; throw e; });
@@ -28783,8 +28781,7 @@
     }
     function roomTierVia(o, meet) {
       if (__G.rights && __G.rights.verify) return __G.rights.verify(o, meet);
-      const b64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
-      return __G.sub.roomTierOf(o, meet, async (sig, msg) => __G.ed.verify(await corePayKey(), sig, msg), async (pub, sig, msg) => __G.ed.verify(b64(pub), sig, msg), Date.now() / 1000).catch(() => null);
+      return __G.sub.roomTierOf(o, meet, async (sig, msg) => __G.ed.verify(await corePayKey(), sig, msg), async (pub, sig, msg) => __G.ed.verify(__G.std.unb64(pub), sig, msg), Date.now() / 1000).catch(() => null);
     }
     // CLEAR VIDEO WITHOUT A PASSWORD (Nathan 2026-11-24). clearNoPwMode(): 'all' when this hosted room has no password,
     // its host is here, and the host's VERIFIED plan (subsRoomTier: pay-signed ticket for this meeting, proven in the
@@ -29771,7 +29768,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2033, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2033, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
