@@ -98,7 +98,8 @@
     // C++: mesh_gaps4.inc:Seat::l40Unproven
     l40Unproven(m) {
       if (!this.w.lv.LINKMODEL || !this.hasCoord || this.state !== 3 || m.id < 0 || m.id === this.id) return false;
-      if (!(m.pp < 0 && m.mpK === 0)) return false;   // a rival with a claim of some kind: L25.13 orders it
+      if (!(m.pp < 0 && (m.mpK === 0 || !this.mpProven(m)))) return false;   // a rival with a claim of some kind: L25.13 orders it (L40.7: a move proof my view does not admit is no claim)
+      if (m.mpK > 0) this.trace('L40.7-NOPROOF', this.id, this.coord, 'rival=%d k=%d', m.id, m.mpK);
       if (this.l2512Q === m.id) this.l2512Q = -1;
       this.l40Riv = m.id; this.l40Ck = m.ck; this.l40Arb = this.l40Arb || (this.l25By >= 0 && this.l25By !== m.id);   // L40.2.1: an arbiter's word for this rival stands for the whole contest
       if (this.l40ToldBy !== m.id || this.TICK - this.l40ToldAt > K.L25_WAIT) this.l40ToldK = false;
