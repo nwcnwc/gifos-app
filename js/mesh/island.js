@@ -315,9 +315,17 @@
     // C++: mesh_island.inc:Seat::islandFound
     // C++: mesh_island.inc:Seat::sub136Home   (SUB.13.6, the knocker's half: a referral is kept, no answer; the refusal holds me as SUB.2.5)
     sub136Home(m) {
-      if (m.tag === 13) { if (m.hold <= 0 || this.f.fabricSeatNumber(this.id) > 0 || this.f.fabricPcRelayed(this.id, m.from)) return; this.ref13 = m.from;   /* a TURN seat that knocks again re-enters under its own number (SUB.13.7) */ this.ref13R = m.hold; this.trace('SUB.13.6-REFERRED', this.id, null, 'by=%d r=%d', m.from, m.hold); return; }
+      if (m.tag === 13) { if (m.hold <= 0 || this.f.fabricSeatNumber(this.id) > 0 || this.f.fabricPcRelayed(this.id, m.from)) return; this.ref13 = m.from;   /* a TURN seat that knocks again re-enters under its own number (SUB.13.7) */ this.ref13R = m.hold; this.trace('SUB.13.6-REFERRED', this.id, null, 'by=%d r=%d', m.from, m.hold); if (this.islandAskAt < 0) this.sub136Next(); return; }   /* SUB.13.6.1: at a plain door the referral sends me on to one more greeter at once */
       if (m.from !== this.ref13) return;
       this.ref13 = -1; this.ref13R = -1; this.dvHeld = true; this.trace('SUB.2.5-HOLD', this.id, null, 'asked=%zu', this.lastGreeters.length); this.joinStart = -1; this.l16Backoff('sub-held', K.TURN_RETRY * K.TURN_RETRY_MAX_X);
+    },
+    // C++: mesh_island.inc:Seat::sub136Next   (SUB.13.6.1: every greeter my door lists is a listed dial: one more I have not asked in this entry, now)
+    sub136Next() {
+      if (!(this.state === 0 || this.state === 1) || this.sr !== 0 || this.greetersAt < 0 || this.TICK - this.greetersAt > K.RELAY_TTL) return false;
+      const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && g !== this.ref13 && !this.entAsk.has(g)) pool.push(g);
+      if (pool.length === 0) return false;
+      const g = pool[Math.floor(this.rng() * pool.length)]; this.trace('SUB.13.6.1-NEXT', this.id, null, 'to=%d ref=%d', g, this.ref13);
+      this.entNote(g); if (this.f.fabricDoors()) this.l16Ask.push(g); const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); return true;
     },
     // C++: mesh_island.inc:Seat::sayAlone   (SUB.13.6: "you alone" over my pc to the TURN seat; the round ends)
     sayAlone() { const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; w.tag = 13; w.hold = this.ref13R; this.trace('SUB.13.6-ALONE', this.id, null, 'to=%d r=%d', this.ref13, this.ref13R); this.emit(this.ref13, w); this.l16Backoff('sub-ask'); },
