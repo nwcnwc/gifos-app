@@ -2,6 +2,22 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.123",
+      "date": "2026-12-14",
+      "headline": "Steadier Stage sound, smoother channel changes, and steadier big rooms",
+      "features": [],
+      "fixes": [
+        "Stage sound no longer goes silent when a Stage copy starts before its link is ready.",
+        "When the friend carrying your link leaves, your sound comes back in seconds instead of half a minute.",
+        "Rebroadcast: the next video is checked while one plays, so channels change without a pause.",
+        "The video safety check runs smoothly on slower computers.",
+        "Monitor wall: a wrong room password says so.",
+        "A plan's clear video is used only when someone asks to be clear.",
+        "Many fixes to how big rooms seat newcomers, heal and say goodbye.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.122",
       "date": "2026-12-11",
       "headline": "A meeting says when a Monitor is watching, and Remote Control pauses when your computer locks",
