@@ -28,8 +28,8 @@
  *   broadcast that is on the air, or a meeting running on a subscriber's
  *   paid plan (opts.hold() says so). It gets the important bar instead,
  *   and its Update button carries the meeting through the reload. The one
- *   exception is the MEET FLOOR — version.json "meetFloor": "x.y.z" (or
- *   "latestMeetFloor") names the oldest release that can still meet with
+ *   exception is the MEET FLOOR — version.json "latestMeetFloor" names
+ *   the oldest release that can still meet with
  *   the live one. A page under that floor cannot meet at all, so holding it
  *   protects nothing: it moves at once, held or not.
  *
@@ -91,10 +91,9 @@
   function liveOf(info) {
     if (!info) return null;
     const ok = (v) => (VER.test(String(v || '')) ? String(v) : null);
-    const pick = (fresh, legacy) => (fresh && (!legacy || cmpVer(fresh, legacy) >= 0) ? fresh : legacy);
     const latest = ok(info.latest);
     if (!latest) return null;
-    return { latest, emergency: ok(info.latestEmergency), meetFloor: pick(ok(info.latestMeetFloor), ok(info.meetFloor)) };
+    return { latest, emergency: ok(info.latestEmergency), meetFloor: ok(info.latestMeetFloor) };
   }
 
   // The releases a computer can be pinned to: version.json "versions" from the meet floor (latestMeetFloor) up to
