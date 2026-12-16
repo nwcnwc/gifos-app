@@ -45,7 +45,7 @@
     // nbrs is filled in place (the C++ vector<KV>& is the caller's).
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
       const e3WasS1 = this.hasCoord && this.state === 3 && this.coord.pc === 0;   // E3.M (below)
-      if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
+      if (!this.hasCoord || this.state !== 3) { this.cutSatAt = this.LT(); this.islandAsked.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAskAt = -1; }   // TURN.5.3.7: I sit from outside (a move keeps my clock). L8.47.9: my entry ends where I sit, at every intake (HOME, PLACE, the door's HOME): a later requeue starts a fresh round
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
       this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
