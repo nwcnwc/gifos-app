@@ -88,8 +88,7 @@
       throw new Error('payWallet: amount must be a positive decimal integer string of base units');
     }
     if (!(nonceBytes instanceof Uint8Array) || nonceBytes.length !== 32) throw new Error('payWallet: nonce must be 32 bytes');
-    let nonce = '0x';
-    for (const b of nonceBytes) nonce += b.toString(16).padStart(2, '0');
+    const nonce = '0x' + GifOS.std.hex(nonceBytes);
     return {
       from,
       to: t.to,
@@ -193,7 +192,7 @@
   let providerNow = null, connectP = null;
   function warm() { try { provider().catch(() => {}); } catch (e) {} }
   function connectNow() {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) return;   // no wallet connects over Remote Control
+    if (GifOS.remoteCtl.refuse('pay')) return;   // no wallet connects over Remote Control
     // The same wallet provider() answers with: a test provider wins.
     const now = root.__gifosTestProvider ? { p: root.__gifosTestProvider, kind: 'test' } : providerNow;
     if (!now || connectP) return;
@@ -280,7 +279,7 @@
   // opts.onStep(k, n): called before the k-th of n prompts (1-based).
   async function signTransfers(transfers, opts) {
     // THE LOWEST MONEY LAYER: no transfer is signed over Remote Control, whoever asks (js/remotectl/aware.js refuse)
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // fail closed: a page in the session frame without the refusals is refused too
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // fail closed: a page in the session frame without the refusals is refused too
     if (!Array.isArray(transfers) || !transfers.length) throw new Error('payWallet: nothing to sign');
     const o = opts || {};
     const order = Array.isArray(o.order) ? o.order : transfers.map((_, i) => i);

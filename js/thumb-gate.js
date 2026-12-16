@@ -73,7 +73,7 @@
     try { const j = readStore(); if (hash in j.h) { const st = j.h[hash] ? 'ok' : 'refused'; mem.set(hash, st); return st; } } catch (e) {}
     return '';
   }
-  function hex(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function hex(buf) { return GifOS.std.hex(buf); }
 
   function fetchBytes(url) {
     return root.fetch(url, { credentials: 'omit', mode: 'cors' }).then((r) => {

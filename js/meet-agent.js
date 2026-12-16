@@ -123,17 +123,8 @@
   const ok = (x) => Object.assign({ ok: true }, x || {});
   const sig = (x) => { try { return JSON.stringify(x); } catch (e) { return String(Math.random()); } };
 
-  function b64ToBytes(s) {
-    const bin = atob(String(s || ''));
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function bytesToB64(u8) {
-    let s = '';
-    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    return btoa(s);
-  }
+  function b64ToBytes(s) { return GifOS.std.unb64(s); }
+  function bytesToB64(u8) { return GifOS.std.b64(u8); }
 
   // ---- the agent ---------------------------------------------------------------
   // host: the page's closures (run.html). T: { AGENT_TICK_MS, AGENT_VOICE_TAIL_MS }.
@@ -582,7 +573,7 @@
       credentials: async (a) => {
         const M = GifOS.rights && GifOS.rights.install ? GifOS.rights : null;
         if (!M) return fail('This page takes no credentials file (it has no subscription code).');
-        let bytes; try { bytes = Uint8Array.from(root.atob(String((a && a.gif_b64) || '')), (c) => c.charCodeAt(0)); } catch (e) { return fail('That is not a file in base64.'); }
+        let bytes; try { bytes = GifOS.std.unb64((a && a.gif_b64) || ''); } catch (e) { return fail('That is not a file in base64.'); }
         let st; try { st = await M.install(bytes); } catch (e) { return fail(String((e && e.message) || e)); }
         return ok({ took: st && st.took ? st.took : null, rights: typeof GifOS.rights === 'function' ? await GifOS.rights() : null });
       },

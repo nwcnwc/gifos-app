@@ -170,9 +170,7 @@
 
   function sha256Hex(bytes) {
     return root.crypto.subtle.digest('SHA-256', bytes).then((d) => {
-      const u = new Uint8Array(d);
-      let hex = ''; for (let i = 0; i < u.length; i++) hex += u[i].toString(16).padStart(2, '0');
-      return hex;
+      return GifOS.std.hex(d);
     });
   }
 

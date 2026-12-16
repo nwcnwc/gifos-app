@@ -16,6 +16,7 @@
 <meta name="theme-color" content="#0a0a0f">
 <!-- CHANNEL LOADER — see index.html. Resolves the release pointer before any app
      code so this tool opens on the right build. Identical across entry pages. -->
+<script src="js/core/lib/std.js"></script>
 <script src="js/core/link.js"></script>
 <script src="js/site-env.js"></script>
 <script>
@@ -49,10 +50,9 @@
     // gifos_pin_until is only the confirm's receipt. Any stored value means
     // this computer chose the pin on purpose, and the pin stays. The value
     // is never an end. A choice with no record predates the confirm (a stray
-    // ?edge link could have made it), so on gifos.app it is reset once
-    // (RESET_UNCONFIRMED). The Home Screen says so once.
-    var RESET_UNCONFIRMED = true;
-    if ((pin || chan === 'edge') && until === null && RESET_UNCONFIRMED && /(^|\.)gifos\.app$/.test(location.hostname)) {
+    // ?edge link could have made it), so on gifos.app it is reset once.
+    // The Home Screen says so once.
+    if ((pin || chan === 'edge') && until === null && /(^|\.)gifos\.app$/.test(location.hostname)) {
       try { localStorage.setItem('gifos_pin_ended', 'reset:' + (pin || 'edge')); localStorage.removeItem('gifos_pin'); localStorage.removeItem('gifos_channel'); localStorage.removeItem('gifos_pin_until'); } catch (e) {}
       pin = null; chan = null;
     }
@@ -328,7 +328,7 @@
   let gifBytes = null, gifName = 'app.gif', keyPair = null, statementBytes = null;
   const I18N = GifOS.i18n;
   const T = (k, p) => I18N.t(k, p);
-  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = GifOS.std.escapeHtml;
   // A message may carry <b>, <i> and <code>, and {slots} that the page fills with
   // its own markup (links, the live key address). Everything else is escaped text.
   const rich = (key, slots, params) => {

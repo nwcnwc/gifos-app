@@ -321,11 +321,8 @@
   // relay's clock, so a phone with a wrong clock still mints.
   const BUSY_TEXT = 'GifOS is very busy right now, please try again later';
   function tokenExp(t) {
-    try {
-      const p = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      const o = JSON.parse(atob(p + '='.repeat((4 - (p.length % 4)) % 4)));
-      return { e: Number(o.e) || 0, d: String(o.d || '') };
-    } catch (e) { return { e: 0, d: '' }; }
+    const o = GifOS.std.jwtPayload(t) || {};
+    return { e: Number(o.e) || 0, d: String(o.d || '') };
   }
   // THE PROOF OF WORK: the first `pow` (base 36) for which
   // SHA-256("gifos-pow:v1:<sid>:<dev>:<pts>:<pow>") has `bits` leading zero
@@ -618,10 +615,10 @@
   function randHex(bytes) {
     const b = new Uint8Array(bytes || 24);
     if ((root.crypto || {}).getRandomValues) root.crypto.getRandomValues(b); else for (let i = 0; i < b.length; i++) b[i] = (i * 137 + 11) & 255;
-    return Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+    return GifOS.std.hex(b);
   }
   const enc = (s) => new TextEncoder().encode(String(s));
-  const hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hex = (buf) => GifOS.std.hex(buf);
   function sha256hex(s) {
     if (!(root.crypto && root.crypto.subtle)) return Promise.resolve('');
     return root.crypto.subtle.digest('SHA-256', enc(s)).then(hex);
@@ -698,7 +695,7 @@
       const km = await root.crypto.subtle.importKey('raw', enc(pw), 'PBKDF2', false, ['deriveBits']);
       const salt = enc(DS + '|meet-pw-stretch|' + roomCode + '|' + (av || ''));
       const bits = await root.crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PW_ITER }, km, 256);
-      return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return GifOS.std.hex(new Uint8Array(bits));
     })();
     stretched.set(mk, p);
     p.catch(() => stretched.delete(mk));
@@ -808,11 +805,7 @@
   // category of "plaintext accidentally took the wrong path" bugs; on P1 the
   // forwarding friend carries ciphertext; the sealed bootstrap frames the relay
   // carries are ciphertext too.
-  const b64ofBuf = (buf) => {
-    const u = new Uint8Array(buf); let s = '';
-    for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
-    return btoa(s);
-  };
+  const b64ofBuf = (buf) => GifOS.std.b64(buf);
   const bufOfB64 = (b) => {
     const s = atob(b); const out = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
@@ -1143,8 +1136,8 @@
     return [].concat(...got);
   }
   // ---- the bootstrap: a DataChannel-only session description, compacted ----
-  const hexToB64 = (hex) => { let s = ''; for (const h of hex.split(':')) s += String.fromCharCode(parseInt(h, 16)); return btoa(s); };
-  const b64ToHex = (b64) => { const s = atob(b64); const out = []; for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i).toString(16).toUpperCase().padStart(2, '0')); return out.join(':'); };
+  const hexToB64 = (hex) => GifOS.std.b64(hex.split(':').map((h) => parseInt(h, 16)));
+  const b64ToHex = (b64) => GifOS.std.hex(GifOS.std.unb64(b64)).toUpperCase().replace(/(..)(?!$)/g, '$1:');
   // bootOf(desc, v): { boot: {k:'boot', t:'o'|'a', u, w, s, v}, fp: {k:'fp',
   // v, fp} } for a session description whose only m-line is the data
   // channel; null for any other (a description carrying media never rides

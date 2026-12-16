@@ -462,11 +462,11 @@
   var te = { encode: function (x) { return new root.TextEncoder().encode(x); } };   // made when used: a realm without one loads this file
   function hbNow() { return Math.floor(Date.now() / 1000); }
   function hbSubtle() { return root.crypto.subtle; }
-  function hbB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
-  function hbUnb64(s) { var b = atob(String(s)); var u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function hbB64(u) { return root.GifOS.std.b64(u); }
+  function hbUnb64(s) { return root.GifOS.std.unb64(s); }
   function hbB64u(u) { return hbB64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function hbUnb64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return hbUnb64(s); }
-  function hbHex(u) { var h = ''; for (var i = 0; i < u.length; i++) h += (u[i] < 16 ? '0' : '') + u[i].toString(16); return h; }
+  function hbHex(u) { return root.GifOS.std.hex(u); }
   function hbSha(x) { return hbSubtle().digest('SHA-256', typeof x === 'string' ? te.encode(x) : x).then(function (b) { return new Uint8Array(b); }); }
   function hbEdOk(pubB64) { try { return hbUnb64(pubB64).length === 32; } catch (e) { return false; } }
   function hbVerify(pubB64, sigB64, text) {
@@ -670,19 +670,21 @@
       last: function () { return last; },
       stop: function () { stopped = true; if (timer) { clearTimeout(timer); timer = null; } },
       // again(): the room's password changed (a re-key sends the bot to the door): summon again now, with the password
-      // as it is now; the box hands the same order to its running job as a wake.
+      // as it is now; the box hands the same order to its running job as a wake. Both return the summon they started (a
+      // Promise of its answer) or null when they started none.
       again: function () {
-        if (stopped || busy) return;
+        if (stopped || busy) return null;
         if (timer) { clearTimeout(timer); timer = null; }
         seen = false; goneAt = 0; tries = 0;
-        attempt();
+        return attempt();
       },
       seat: function (present) {
-        if (stopped || busy || timer || !last || last.how !== 'hosted') return;
-        if (present) { seen = true; goneAt = 0; return; }
-        if (!seen) return;
-        if (!goneAt) { goneAt = Date.now(); return; }
-        if (Date.now() - goneAt >= TM.HOSTBOT_GONE_MS) { seen = false; goneAt = 0; attempt(); }
+        if (stopped || busy || timer || !last || last.how !== 'hosted') return null;
+        if (present) { seen = true; goneAt = 0; return null; }
+        if (!seen) return null;
+        if (!goneAt) { goneAt = Date.now(); return null; }
+        if (Date.now() - goneAt >= TM.HOSTBOT_GONE_MS) { seen = false; goneAt = 0; return attempt(); }
+        return null;
       }
     };
   }

@@ -76,11 +76,8 @@
     if (!u) throw new Error('My library is not offered on this site');   // GifOS.env.files empty: nothing is sent anywhere
     return u;
   }
-  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
-  const b64u = (u8) => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const unb64u = (s) => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - (s.length % 4)) % 4); return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
-  const hex = (buf) => Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('');
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const { b64, b64u, hex, sleep } = GifOS.std;
+  const unb64u = (s) => GifOS.std.unb64u(s);
   const GB = 1e9;
   function sizeText(bytes) {
     const g = bytes / GB;

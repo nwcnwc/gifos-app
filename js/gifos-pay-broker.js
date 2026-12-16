@@ -212,7 +212,7 @@
   async function verdictFor(manifest, appBytes) {
     const bytes = appBytes instanceof Uint8Array ? appBytes : new Uint8Array(appBytes || 0);
     let key;
-    try { key = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join(''); }
+    try { key = GifOS.std.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))); }
     catch (e) { key = 'len:' + bytes.length; }
     if (!verdicts.has(key)) {
       verdicts.set(key, Promise.resolve().then(() => GifOS.sign.verify(bytes)).catch((e) => ({ status: 'unverified', detail: String(e && e.message || e) })));
@@ -229,7 +229,7 @@
   async function proofFor(appBytes) {
     const bytes = appBytes instanceof Uint8Array ? appBytes : new Uint8Array(appBytes || 0);
     let key;
-    try { key = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join(''); }
+    try { key = GifOS.std.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))); }
     catch (e) { key = 'len:' + bytes.length; }
     if (!proofs.has(key)) {
       const p = GifOS.sign.proofOf(bytes);
@@ -369,7 +369,7 @@
   // being paid, to whom, from which app. This modal is the trusted display
   // (docs/payments.md §Consent), and it must be answered before either rail
   // is touched. Decline is a button, not an error.
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function esc(s) { return GifOS.std.escapeHtml(s); }
   function supportHtml() {
     return (GifOS.charge && GifOS.charge.paymentSupportHtml) ? GifOS.charge.paymentSupportHtml() : '';
   }
@@ -523,7 +523,7 @@
       const pp = box.querySelector('#gp-paypal');
       if (pp) pp.onclick = () => {
         // no PayPal window opens over Remote Control (js/remotectl/aware.js refuse)
-        if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) { done({ declined: true }); return; }
+        if (GifOS.remoteCtl.refuse('pay')) { done({ declined: true }); return; }
         const amt = amountNow();
         if (amt == null) return;
         // The popup MUST open inside this click — a blocker eats anything later.
@@ -596,7 +596,7 @@
     };
   }
 
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sleep = (ms) => GifOS.std.sleep(ms);
 
   // ---- the PayPal rail -------------------------------------------------------
   // What the human may be told. DECLINED_BY_USER is not in this list: that
@@ -871,7 +871,7 @@
         let resume = false; try { resume = JSON.parse(text).resume === true; } catch (e) {}
         if (!resume || t + 1 >= (T.X402_RESUME_TRIES || 3)) break;
         busyUi.say('Finishing the payment on ' + chainName() + '…');
-        await new Promise((res) => setTimeout(res, T.X402_RESUME_MS || 6000));
+        await GifOS.std.sleep(T.X402_RESUME_MS || 6000);
       }
       if (!r.ok) throw new Error('settlement failed (HTTP ' + r.status + '): ' + text.slice(0, 200));
       const body = await r.json(); // { status, receiptJson, sig }
@@ -1287,13 +1287,13 @@
     let seed = store.get(HOLDER_SEED);
     if (typeof seed !== 'string' || !SEED_RE.test(seed)) {
       const r = new Uint8Array(32); crypto.getRandomValues(r);
-      store.set(HOLDER_SEED, GifOS.sign._bytesToB64 ? GifOS.sign._bytesToB64(r) : btoa(String.fromCharCode.apply(null, r)));
+      store.set(HOLDER_SEED, GifOS.std.b64(r));
       seed = store.get(HOLDER_SEED);   // two tabs racing: both use whichever seed the store kept
     }
     const k = await crypto.subtle.importKey('raw', GifOS.sign._b64ToBytes(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sub = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('gifos-app-holder\x00' + scope)));
     const kp = await GifOS.ed.keysFromSeed(sub);
-    return { pub: btoa(String.fromCharCode.apply(null, kp.pubRaw)), sign: (bytes) => GifOS.ed.sign(kp.priv, bytes) };
+    return { pub: GifOS.std.b64(kp.pubRaw), sign: (bytes) => GifOS.ed.sign(kp.priv, bytes) };
   }
   // a maker's files (gifos.key, gifos-revoked.json) are read only from a domain identity, never a mailbox's host
   const DOMAIN_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
@@ -1588,7 +1588,7 @@
   }
   async function charge(manifest, appBytes, req, appName) {
     // No money moves over Remote Control (js/remotectl/aware.js refuse): the person pays at the device in their hand.
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('pay') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // fail closed without the refusals
+    if (GifOS.remoteCtl.refuse('pay')) throw new Error('Payments are not available over Remote Control. Do this at your computer.');   // fail closed without the refusals
     try {
       if (GifOS.storeRail && GifOS.storeRail.present()) return await chargeInApp();
       return await chargeImpl(manifest, appBytes, req, appName);

@@ -38,9 +38,7 @@
   function uid(prefix) {
     const a = new Uint8Array(8);
     (root.crypto || {}).getRandomValues ? root.crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = i));
-    let s = '';
-    for (let i = 0; i < a.length; i++) s += a[i].toString(16).padStart(2, '0');
-    return (prefix || 'id') + '_' + s;
+    return (prefix || 'id') + '_' + GifOS.std.hex(a);
   }
 
   // A stable-enough timestamp for the browser (Date is available here, unlike tooling).

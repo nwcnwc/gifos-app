@@ -25,7 +25,7 @@
       const adm = (j > 0) ? { pc: 0, r: t, i: 0 } : { pc: 0, r: (t - 1 + C) % C, i: 0 };
       const ak = ckey(adm);
       if (this.hasCoord && ckey(this.coord) === ak) return false;
-      return this.occGet(ak) < 0 && !this.softSitting(ak);
+      return (this.occGet(ak) < 0 || this.l13MateGone(ak)) && !this.softSitting(ak);   // L33.1.1: an admitter the same evidence reads gone (L13.33/L13.36) is no admitter either
     },
 
     // C++: mesh_mltail.inc:Seat::l33HeirCalled

@@ -358,7 +358,7 @@
     if (B.sign(sub) !== 0) out += ' (+' + sub + ' millionths)';
     return out;
   }
-  const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const escHtml = (s) => GifOS.std.escapeHtml(s);
   // People write here. payments@<domain> is the PayPal payee and is not a contact address.
   // Static HTML repeats this same address; this constant is the one the payment UI uses.
   const SUPPORT_EMAIL = 'support@gifos.app';

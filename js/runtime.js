@@ -21,6 +21,15 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  // A published page loads its last scripts after the app has started (the after bundle, GifOS.after in js/core/host.js:
+  // payments, the installer, the camera studio on run.html). An app's ask that needs one of them waits for it and asks
+  // for it at once (`what` names the wait), so the ask is answered as on a page that had it from the start; when nothing
+  // is coming (the repo page, the bundle has run, a host with no page) it answers at once with what is here.
+  function afterLib(name, what) {
+    const have = () => GifOS[name] || null;
+    const w = !have() && GifOS.after ? GifOS.after(null, what) : null;
+    return w ? w.then(have, have) : Promise.resolve(have());
+  }
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const gif = GifOS.gif;
@@ -60,7 +69,7 @@
   const sha256hex = net.sha256hex;
   // SHA-256 of BYTES (net.sha256hex hashes a string); app-owner's verifier
   // binding hashes the raw public key, so the owned-link mint must too.
-  const sha256hexOfBytes = (u8) => root.crypto.subtle.digest('SHA-256', u8).then((d) => Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join(''));
+  const sha256hexOfBytes = (u8) => root.crypto.subtle.digest('SHA-256', u8).then((d) => GifOS.std.hex(new Uint8Array(d)));
 
   // ---- owner-authority for app-state on the mesh ----------------------------
   // App-state rides the meeting mesh's Stage DATA lane (GifOS.meetStageData),
@@ -130,7 +139,7 @@
       try { seed = root.localStorage.getItem('gifos_room_seed'); } catch (e) {}
       if (!seed || !/^[0-9a-f]{64}$/.test(seed)) {
         const b = new Uint8Array(32); root.crypto.getRandomValues(b);
-        seed = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        seed = GifOS.std.hex(b);
         try { root.localStorage.setItem('gifos_room_seed', seed); } catch (e) {}
       }
       const keyOf = (sd) => AO.createSigner(sd).then((signer) => sha256hexOfBytes(hexBytes(signer.pkHex)).then((h) => ({ id: h.slice(0, 16), signer })));
@@ -451,15 +460,10 @@
   // secret, a different key than lsec, and never in any link).
   // gifos.app links keep the session in the fragment (never sent to a server)
   // and route through route.html; run.html with the same fragment everywhere
-  // else (local dev, custom relays). page 'meet' or legacy 'video' formats /meet#room=<sid> here; run.html builds the real meeting link itself.
-  function buildJoinUrl(page, sid, lsec, relay) {
-    const meet = page === 'video' || page === 'meet'; // 'video' kept as a legacy alias
+  // else (local dev, custom relays). A meeting link is run.html's own to build.
+  function buildJoinUrl(sid, lsec, relay) {
     const onProd = siteEnv().onSite(location.hostname) && relay === root.GIFOS_RELAY;
     const L = GifOS.link;   // the one link grammar (js/core/link.js)
-    if (meet) {
-      return onProd ? location.origin + '/meet#' + L.hash({ room: sid })
-        : location.origin + '/run.html#' + L.hash({ room: sid, rest: { relay } });
-    }
     // lastIndexOf so this can never diverge from the relay's split (which also
     // takes the verifier after the LAST dot), even if a room ever held a dot.
     // The fallback names run.html — the ONE runtime, and the file these hashes
@@ -488,7 +492,7 @@
   // asked the first time the app wants them, remembered per app and switched off again in its Abilities sheet), or
   // while it runs inside a meeting, whose room already shows your name and picture to everyone there.
   const ID_SHARE = (manifest) => 'gifos_idshare_' + ((manifest && manifest.appId) || (manifest && manifest.name) || 'app');
-  const hexOf = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hexOf = (buf) => GifOS.std.hex(buf);
   // WHICH app is asking, in a way the app cannot fake: a manifest's appId is the author's word, so a copy that claims
   // another app's appId must not inherit what you told that app. A signed app is its verified signer plus its appId
   // (an update keeps your answer); an unsigned app is its code (any change of code asks again).
@@ -1732,7 +1736,7 @@
       'a{color:#7b5cff;text-decoration:none}a:hover{text-decoration:underline}</style>' +
       '<h2>GIF filesystem — no index.html</h2><p>This GIF has no entry point, so it is browsable like an open folder.</p><table>' + rows + '</table>';
   }
-  const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const escapeHtml = (s) => GifOS.std.escapeHtml(s);
 
   // ---- external-API bridge (manifest-gated) --------------------------------
   // The ONLY network path out of a sandboxed app: the app's own fetch/XHR/WS
@@ -1947,11 +1951,7 @@
     if (typeof b === 'string') return new TextEncoder().encode(b);
     return null;
   }
-  function b64Of(u8) {
-    let s = '';
-    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    return btoa(s);
-  }
+  function b64Of(u8) { return GifOS.std.b64(u8); }
   function saveFileOut(name, mime, bytes, opts) {
     const u8 = saveBytesOf(bytes);
     if (!u8) return Promise.reject(new Error('Nothing to save: pass bytes (ArrayBuffer, typed array, Blob or text).'));
@@ -2324,7 +2324,7 @@
   // Two overlays: takePhoto/recordVideo keep the small 380px dialog. gifos.camera()
   // opens the full-viewport studio (camera-studio.js) — still this origin, still
   // unfakeable, still bytes-only back to the GIF.
-  const capEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const capEsc = (s) => GifOS.std.escapeHtml(s);
   const CAP_FOR = { audio: 'microphone', video: 'camera', photo: 'camera' };
   // REMOTE CONTROL: the session shell (js/remotectl/home.js) hands a touch aimed at an app frame on this page here, and
   // this page, the app frame's parent, posts it to the frame's shim (the shim takes messages from its parent only).
@@ -2430,6 +2430,7 @@
   }
   let captureBusy = false; // a brokered photo/audio/video capture is open
   function brokerCapture(manifest, d, onShot) {
+    if (d && d.studio && !GifOS.cameraStudio) return afterLib('cameraStudio', 'camera').then((CS) => (CS ? brokerCapture(manifest, d, onShot) : Promise.reject(new Error('Camera studio is not available.'))));
     if (d && d.studio) {
       const CS = GifOS.cameraStudio;
       if (!CS || !CS.open) return Promise.reject(new Error('Camera studio is not available.'));
@@ -2551,9 +2552,10 @@
   function brokerCameraInfo(manifest) {
     if (!hasCap(manifest, 'camera')) return Promise.reject(new Error('This app did not declare the "camera" capability.'));
     if (capDisabled(manifest, 'camera')) return Promise.resolve(CAMERA_INFO_NO(CAP_OFF_MSG('camera')));
-    const CS = GifOS.cameraStudio;
-    if (!CS || !CS.probe) return Promise.resolve(CAMERA_INFO_NO('Camera studio is not available.'));
-    return CS.probe().then((info) => info || CAMERA_INFO_NO());
+    return afterLib('cameraStudio', 'camera').then((CS) => {
+      if (!CS || !CS.probe) return CAMERA_INFO_NO('Camera studio is not available.');
+      return CS.probe().then((info) => info || CAMERA_INFO_NO());
+    });
   }
 
   const LIB_MAX = 25 * 1024 * 1024;
@@ -2691,8 +2693,8 @@
     if (!base) return '';
     return (path && base.slice(-path.length) === path) ? base : base + path;
   }
-  function b64ToBuf(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
-  function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function b64ToBuf(b64) { return GifOS.std.unb64(b64).buffer; }
+  function bufToB64(buf) { return GifOS.std.b64(buf); }
   // ---- streaming chat: SSE in, deltas out ----------------------------------
   // OpenAI-shaped streaming is server-sent events whose data: lines each carry
   // one choices[0].delta.content fragment (plus a final "[DONE]"). Two shapes
@@ -3188,15 +3190,19 @@
   }
   function installProvider(slug, onProgress) {
     const note = (text, frac) => { if (typeof onProgress === 'function') { try { onProgress(text, frac); } catch (e) {} } };
-    if (!GifOS.install) return Promise.reject(new Error('The installer is not loaded on this page.'));
-    return GifOS.install.listing(slug).then((app) => ensureProvidersFolder().then((all) => {
+    let I = null;   // the shared installer (js/gifos-install.js): the one verified path for an app's bytes
+    return afterLib('install', 'install').then((lib) => {
+      I = lib;
+      if (!I) throw new Error('The installer is not loaded on this page.');
+      return I.listing(slug);
+    }).then((app) => ensureProvidersFolder().then((all) => {
       const here = all.filter((i) => (i.parent || null) === PROVIDERS_ID && i.kind === 'file' && i.fileId);
       let p = Promise.resolve(null);
       for (const it of here) {
         p = p.then((found) => found || providerArchive(it.fileId).then((arc) =>
           (arc && arc.manifest && arc.manifest.appId === app.appId) ? { fileId: it.fileId, appId: app.appId, name: arc.manifest.name || app.name || app.appId, existing: true } : null).catch(() => null));
       }
-      return p.then((found) => found || GifOS.install.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
+      return p.then((found) => found || I.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
         const fileId = store.uid('file');
         const name = (m.name || app.name || app.appId) + '.gif';
         note(T('runtime.provider.filing', { name: m.name || app.name }), null);
@@ -4107,7 +4113,7 @@
     const roles = aiRoles(manifest);
     return roles === null ? true : roles.indexOf(role) !== -1; // generic allows any; array gates
   }
-  function escHtml(s) { const e = root.document.createElement('div'); e.textContent = s == null ? '' : String(s); return e.innerHTML; }
+  function escHtml(s) { return GifOS.std.escapeHtml(s); }
 
   // The GifOS-owned "you need to set this up" prompt. Apps trigger it (by making
   // the call, or via gifos.apiSetup / gifos.aiSetup) but never author its generic
@@ -4570,8 +4576,9 @@
   async function appRightsAsk(manifest, appBytes, d) {
     const op = String(d.op || '');
     if (RIGHTS_OPS.indexOf(op) < 0) throw new Error('rights: unknown ask');
-    if (!GifOS.payBroker || typeof GifOS.payBroker.appRights !== 'function') throw new Error('Permissions are not available on this computer.');
-    const r = await GifOS.payBroker.appRights(manifest, appBytes);
+    const PB = await afterLib('payBroker', 'pay');
+    if (!PB || typeof PB.appRights !== 'function') throw new Error('Permissions are not available on this computer.');
+    const r = await PB.appRights(manifest, appBytes);
     if (op === 'holderKey') return r.holderKey();
     if (op === 'all') return r.all();
     if (op === 'hold') return r.hold(d.x && typeof d.x === 'object' ? { line: d.x.line, evidence: d.x.evidence } : null);
@@ -4967,8 +4974,8 @@
     // restore story. Trust is the embedded signature, never the manifest —
     // ingest verifies against this site's published key and a forgery grants
     // nothing. Fire-and-forget: the viewer renders either way.
-    if (manifest && manifest.receipt && GifOS.payBroker) {
-      try { Promise.resolve(GifOS.payBroker.ingestReceiptFiles(files)).catch(() => {}); } catch (e) {}
+    if (manifest && manifest.receipt) {
+      afterLib('payBroker').then((PB) => PB && PB.ingestReceiptFiles(files)).catch(() => {});
     }
     // THE DOCUMENT UNDER THE BRIDGE MAY NEVER CHANGE (see clientShim). The
     // shim's pagehide beacon freezes the bridge the instant the app's
@@ -5195,19 +5202,19 @@
       // handler refuses every unknown type, which is exactly the doctrine:
       // a hidden mount has no surface to show a human what they are approving.
       else if (d.type === 'charge') {
-        (GifOS.payBroker ? GifOS.payBroker.charge(manifest, originalBytes, d, manifest.name) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.charge(manifest, originalBytes, d, manifest.name); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'entitled') {
-        (GifOS.payBroker ? GifOS.payBroker.entitled(manifest, d.sku, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.entitled(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'license') {
-        (GifOS.payBroker ? GifOS.payBroker.license(manifest, d.sku, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.license(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'purchases') {
-        (GifOS.payBroker ? GifOS.payBroker.purchases(manifest, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.purchases(manifest, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'rights') {
@@ -5874,7 +5881,7 @@
           // epoch race, and deriveJoin are all deleted. The session record
           // still persists (sid names the lane; lsec keeps re-invites stable).
           const sid = m.sid, lsec = m.lsec, epoch = m.epoch, keep = m.keep, exp = m.exp, heal = m.heal, av = m.av, sec = m.sec;
-          const joinUrl = buildJoinUrl('app', sid, lsec, relay);
+          const joinUrl = buildJoinUrl(sid, lsec, relay);
           return Promise.resolve().then(() => {
             setStatus(T('runtime.status.readyMesh'));
 
@@ -6489,22 +6496,13 @@
     return caps.multiplayer !== false;
   }
 
-  // Header chrome is one capability, a small set (Nathan 2026-10-18 21:19):
-  // capabilities.header is "auto-hide" or "larger", or absent for the ordinary
-  // always-shown bar. Not a user setting and not per device. The two do not
-  // combine. Meet declares auto-hide; the meeting page is that app, so a
-  // link that opens run.html wears the same choice (SYSTEM_HEADER).
-  const HEADER_CHOICES = { 'auto-hide': 1, larger: 1 };
-  function headerChoice(manifest) {
-    const h = manifest && manifest.capabilities && manifest.capabilities.header;
-    return HEADER_CHOICES[h] ? h : '';
-  }
-  const SYSTEM_HEADER = { meet: 'auto-hide' };
+  // Header chrome (capabilities.header) is read by the core at its start, before this file is loaded on a meeting page:
+  // GifOS.pure.headerChoice / systemHeader (js/core/lib/pure.js).
 
   // poolHosts is EXPORTED because it is the enforcement point for the three
   // pool rules (⊆ network, never keyed, GET only) and a rule nothing can call
   // is a rule nothing can test. poolStats is the same argument for the
   // algorithm: "did the room actually save a fetch" is not visible from
   // outside otherwise.
-  GifOS.runtime = { boot, bootClientBus, buildAppHtml, buildFolderHtml, norm, slug, poolHosts, poolStats, headerChoice, multiplayerOn, appOwnerLib, SYSTEM_HEADER };
+  GifOS.runtime = { boot, bootClientBus, buildAppHtml, buildFolderHtml, norm, slug, poolHosts, poolStats, multiplayerOn, appOwnerLib };
 })(typeof window !== 'undefined' ? window : globalThis);
