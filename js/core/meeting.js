@@ -8813,11 +8813,17 @@
       // artifact heals under it as the resumed beats freshen last-heard.
       if (starveDebtSince(now - 20000) > 2000) {
         if (typeof clog === 'function') clog('translost-deferred ' + String(pid).slice(0, 6) + ' ' + why);
+        const deferAt = now;
         const recheck = () => {
           if (leaving || bannedOut || !peers.has(pid)) return;
           if (starveDebtSince(Date.now() - 20000) > 2000) { setTimeout(recheck, 5000); return; }
           const pr = peers.get(pid);
           if (pr && pr.connected) return;
+          // A pc rebuilt after the evidence (rebuildPc: a TURN standby took over, an offer for a new pc) is an implicit goodbye for the
+          // old session: the channel this evidence was about is gone and no loss; the new pc's own fate speaks (pcDeadWhy, its dial).
+          // The Laws' twin: a TURN path that goes away while I am frozen half-closes its pc, a QUIET loss at my thaw (turnDown,
+          // linkHalf), never a hang-up. Fired hard, a thawed head's tlSweep freed its carried TURN seat's cell (standinmix, WALKSOUND2).
+          if (pr && (pr.pcNewAt || 0) >= deferAt) { if (typeof clog === 'function') clog('translost-superseded ' + String(pid).slice(0, 6) + ' ' + why); return; }
           if (pr) pr.tlAt = 0;             // let the real fire through the throttle
           onTransportDead(pid, why + '-awake');
         };
@@ -9578,6 +9584,7 @@
     function rebuildPc(p, why, opts) {
       const closing = !!(opts && opts.closing), queued = opts && opts.keepIce ? p.pendingIce : null;
       if (typeof clog === 'function') clog('pc-new ' + String(p.id).slice(0, 6) + ' ' + (why || '?') + (p.pc ? ' was ' + p.pc.connectionState + '/' + p.pc.signalingState : ''));
+      p.pcNewAt = Date.now();   // onTransportDead: a death of the old session's channel reported before this rebuild is superseded by it
       p.altPath = false;   // the transport rotation (sendSig) belongs to the pc it rotated for: a new pc starts on the relay
       // A new transport is an implicit goodbye for the old session. Retire its
       // tracks before the close, including the 300 ms the goodbye is allowed
@@ -21273,6 +21280,16 @@
           const pk = (0, /*()*/__M.packFor)('l14', h), video = pk && pk.track ? { pack: 'l14', skip: h } : null;
           const meta = video ? { n: (pk.meta || {}).n, cols: (pk.meta || {}).cols, alag: 0 } : { n: 0, cols: 0, alag: 0 };
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
+        }
+        // SUB.4.1.5 (WALKSOUND2): THE END'S OWN EAR. My Stadium is my head's room view ('sdm'), and the far side reaches my ear in
+        // it. While that copy does not flow (a silently dead head's reads dark within a second; the word names it out 16 ticks
+        // later) I play the far side's mix I hold first-hand from each pipe or seat link I end ('subu:<far>'), as SUB.4.1.3's own
+        // mix sends my side to the far end meanwhile. A path choice of my own ear: no head duty before the word (L2.7.1).
+        const dmE = mosIn.get('sdm');
+        if (!(dmE && dmE.stream && !dmE.deadAt && !(0, /*()*/__M.slotDark)('sdm'))) {
+          const own = [];
+          for (const h of pipePeers('play')) { const uf = mosIn.get('subu:' + h); if (uf && uf.stream && !uf.deadAt && !(0, /*()*/__M.slotDark)('subu:' + h)) own.push(['u' + h, { in: 'subu:' + h }]); }
+          if (own.length) push('ear', null, {}, null, { mix: 'ear', parts: own });
         }
       }
       if (c.pc === 0 && rowMixOpen()) {
