@@ -14384,6 +14384,17 @@
             reactRoomState();
             return;
           }
+          // A HOSTED room's door said open at my knock, so my saved password went back to being a candidate (pwBring) and I
+          // entered on the open key; now the door refuses that key: the room is locked after all (its host re-locked it as I
+          // came in). The candidate is presented once, exactly as a door that was locked at my knock is presented it ('stored
+          // pw validated by the gated door'): it is the password I typed, never one handed to me. Refused, it is the prompt below.
+          if (!!av && pwProbe === '' && pwFromStore && !roomPw && pwBring) {
+            pwLog('R6 after an open-door verdict → presenting the remembered password');
+            pwProbe = 'restored'; roomPw = pwBring; pwBring = ''; pwFromStore = false; touchPw();
+            net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
+            reactRoomState();
+            return;
+          }
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
           if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
@@ -16183,6 +16194,8 @@
     let soloShare = null;
     function applySoloShare(man) {
       const rt = __G.runtime;
+      // the app runtime arrives with the meeting page's last scripts (GifOS.after): the answer waits for it, Invite stays as it is
+      if (!rt && __G.after && __G.after(() => applySoloShare(man), 'app')) return;
       soloShare = (rt && typeof rt.multiplayerOn === 'function') ? rt.multiplayerOn(man) : true;
       try { changed('paintInviteSlot'); } catch (e) {}
     }
@@ -16473,11 +16486,11 @@
     function applyPageHeader() {
       if (window.__gifosHeaderApp) { changed('applyHeaderChoice', window.__gifosHeaderApp); return; }
       if (BC_SEAT) { changed('applyHeaderChoice', ''); return; }   // a broadcast, or an embed (a player: no header)
-      if (ROOM.kind === 'meet') changed('applyHeaderChoice', __G.runtime.SYSTEM_HEADER.meet);
+      if (ROOM.kind === 'meet') changed('applyHeaderChoice', __G.pure.systemHeader('meet'));
       else changed('applyHeaderChoice', '');
     }
     window.__gifosHeaderFromManifest = (manifest) => {
-      window.__gifosHeaderApp = __G.runtime.headerChoice(manifest);
+      window.__gifosHeaderApp = __G.pure.headerChoice(manifest);
       changed('applyHeaderChoice', window.__gifosHeaderApp);
       // A v1 archive has no cheap manifest read. Boot has decoded it by
       // here, so a solo app learns the opt-out before Invite can flash on.
@@ -25037,6 +25050,7 @@
     // reconcile once, with MY fresh ad in play, the moment it settles.
     let appBooting = false;
     async function runApp(fileId, name) {
+      await afterApp(() => null);   // the app runtime is among the meeting page's last scripts: a tap before they arrive waits for them
       if (!__G.runtime || !__G.store) return;
       if (!canIRunApp()) { setStatus(__G.pure.uiText('appDenied', '🛡 Only this room\u2019s hosts — or people they allow — can run an app here.')); return; }
       if (__G.lock) {
@@ -25137,7 +25151,7 @@
         // runtime has the client adapter, render the app LOCALLY from the data
         // stream — actions ride back up the same lane as 'act' frames. The
         // relay session below is the transport until the runtime adapter lands.
-        if (app.mesh && __G.runtime.bootClientBus) {
+        if (app.mesh) {   // the runtime's client adapter (appRuntimeClient waits for the runtime)
           const sidNow = app.s;
           appRuntimeClient({
             s: app.s,
@@ -25603,8 +25617,8 @@
     function appRuntimeClient(params) { return afterApp(() => __G.runtime.bootClientBus(appMount().el, params, null, {})); }
     function sgaAppOwner() {
       if (__G.appOwner) return Promise.resolve(__G.appOwner);
-      const rt = __G.runtime;
-      return rt && typeof rt.appOwnerLib === 'function' ? rt.appOwnerLib() : Promise.reject(new Error('no app-owner library'));
+      const lib = () => { const rt = __G.runtime; return rt && typeof rt.appOwnerLib === 'function' ? rt.appOwnerLib() : Promise.reject(new Error('no app-owner library')); };
+      return __G.runtime ? lib() : afterApp(lib);   // the runtime arrives with the page's last scripts
     }
     async function installRunApp(d) {
       // A host with no App Store (the GifOS Meet phone apps set GifOS.noAppStore) runs only the apps it carries.

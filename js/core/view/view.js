@@ -7493,8 +7493,8 @@
     // app's manifest replaces it until the app stops. Not a setting.
     function applyHeaderChoice(choice) {
       const bar = document.getElementById('appbar');
-      if (!bar || !GifOS.runtime || !GifOS.runtime.headerChoice) return;
-      const picked = GifOS.runtime.headerChoice({ capabilities: { header: choice } });
+      if (!bar) return;
+      const picked = __G.pure.headerChoice({ capabilities: { header: choice } });
       if (picked === 'auto-hide') { bar.dataset.hide = 'auto'; delete bar.dataset.header; }
       else if (picked === 'larger') { delete bar.dataset.hide; bar.dataset.header = 'larger'; }
       else { delete bar.dataset.hide; delete bar.dataset.header; }
@@ -10698,6 +10698,10 @@
         if (was) {
           try { paintCallState(); } catch (e) {}
           setBarH();
+          // The dock slid back from under the screen: an open sheet or tray follows it to where it now stands, as placeDock
+          // does. More opened by a click with no touch first (a screen reader, a switch, an automation) was placed against the
+          // dock still slid away by chrome-away, 88 px lower, and stood 8 px above the window once the dock came back.
+          try { placeDockPopovers(); } catch (e) {}
         }
         armChrome();
       }
