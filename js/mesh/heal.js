@@ -496,7 +496,7 @@
         if (!this.rmName(c, -1, nb)) return;
         this.l9PullCell.set(k, this.TICK | 0); if (front) frontDone = true; this.trace('HOME-PULL', id, c, 'via=%d n=%d', x, n);
         if (!front && !l921 && l9124Below(this)) this.trace('L9.12.4-PULL', id, c, 'via=%d fold=%d', x, this.rootDec.n);   // L9.12.4: a pull the old band (fold <= C*C+1) stood down
-        if (x === id) { this.findLeaf(c, nb, 2 * (C - 1), 12); } else { this.emit(x, flMsg(c, nb, 2 * (C - 1), 12)); }
+        if (x === id) { this.findLeaf(c, nb, 2 * (C - 1), 12); } else { this.emit(x, this.massMsg(flMsg(c, nb, 2 * (C - 1), 12))); }
       };
       for (let j = 1; j < C; j++) pull(cell(0, this.coord.r, j));
       const nh = cell(0, (this.coord.r + 1) % C, 0); const nk = ckey(nh);
@@ -530,13 +530,13 @@
           if (this.moving) return;
           if (hole.pc === this.coord.pc && hole.r === this.coord.r) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
-            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { const m = flMsg(hole, nbrs, 0, 12); this.emit(ch, m); return; }
+            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { const m = this.massMsg(flMsg(hole, nbrs, 0, 12)); this.emit(ch, m); return; }
             const rc = this.rosterCells();
             for (let j = C - 1; j >= 1; j--) {
               const k = ckey(rc[j]); const x = this.occGet(k);
               if (x >= 0 && x !== id && !this.translost.has(k) && !this.l13Fresh(k)) {
                 const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue;
-                asg(x); this.f.fabricDialJoin(id, x); this.emit(x, flMsg(hole, nbrs, 0, 12)); return;
+                asg(x); this.f.fabricDialJoin(id, x); this.emit(x, this.massMsg(flMsg(hole, nbrs, 0, 12))); return;
               }
             }
             return;
@@ -544,20 +544,20 @@
           if (this.coord.i === 0) {
             let pick = -1;
             for (let j = C - 1; j >= 1 && pick < 0; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || this.hasDownChild(c) || this.l13Fresh(k)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; pick = x; }
-            if (pick >= 0) { asg(pick); this.emit(pick, flMsg(hole, nbrs, 0, 12)); return; }
-            for (let j = C - 1; j >= 1; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || !this.hasDownChild(c)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; asg(x); this.emit(x, flMsg(hole, nbrs, 0, 12)); return; }
+            if (pick >= 0) { asg(pick); this.emit(pick, this.massMsg(flMsg(hole, nbrs, 0, 12))); return; }
+            for (let j = C - 1; j >= 1; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || !this.hasDownChild(c)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; asg(x); this.emit(x, this.massMsg(flMsg(hole, nbrs, 0, 12))); return; }
             let mates = false; for (let j = 1; j < C; j++) { const x = this.occGet(ckey(cell(this.coord.pc, this.coord.r, j))); if (x >= 0 && x !== id) mates = true; }
             if (mates || this.hasChildren()) return;
           }
           if (this.hasChildren()) {
             const dk = ckey(down(this.coord)); const ch = this.occGet(dk);
-            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { this.emit(ch, flMsg(hole, nbrs, 0, 12)); return; }
+            if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk)) { this.emit(ch, this.massMsg(flMsg(hole, nbrs, 0, 12))); return; }
             const rc = this.rosterCells();
             for (let j = C - 1; j >= 1; j--) {
               const k = ckey(rc[j]); const x = this.occGet(k);
               if (x >= 0 && x !== id && !this.translost.has(k) && !this.l13Fresh(k)) {
                 const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue;
-                asg(x); this.f.fabricDialJoin(id, x); this.emit(x, flMsg(hole, nbrs, 0, 12)); return;
+                asg(x); this.f.fabricDialJoin(id, x); this.emit(x, this.massMsg(flMsg(hole, nbrs, 0, 12))); return;
               }
             }
             return;
@@ -573,7 +573,7 @@
             if (ch >= 0 && ch !== id && this.firstHandLive(dk) && !this.translost.has(dk) && !spent) {
               if (a === undefined || this.TICK - a > K.CONFIRM_TTL) this.l9AsgN.set(ch, 0);
               this.l9Asg.set(ch, this.TICK | 0); if (!reask) this.l9AsgN.set(ch, ins(this.l9AsgN, ch, () => 0) + 1); if (!this.l9AsgHk.has(hk7) && this.l9AsgHk.size >= 4 * C) eraseFirst(this.l9AsgHk); this.l9AsgHk.set(hk7, [ch, this.TICK | 0]);
-              this.emit(ch, flMsg(hole, nbrs, 0, 12)); return;
+              this.emit(ch, this.massMsg(flMsg(hole, nbrs, 0, 12))); return;
             }
             if (ttl > 0) {
               for (let q = 0; q < C * C; q++) {
@@ -581,16 +581,16 @@
                 const x = this.occGet(k); const kf = this.kidful.get(k); const chx = this.childOf.get(k);
                 if (x >= 0 && x !== id && ((kf !== undefined && kf && this.firstHandLive(k)) || (chx !== undefined && chx >= 0))) {
                   const fk = l9FwdKey(ckey(hole), x); const f = this.l9Fwd.get(fk); if (f !== undefined && this.TICK - f <= K.CONFIRM_TTL) continue;
-                  this.l9Fwd.set(fk, this.TICK | 0); this.emit(x, flMsg(hole, nbrs, ttl - 1, 12)); return;
+                  this.l9Fwd.set(fk, this.TICK | 0); this.emit(x, this.massMsg(flMsg(hole, nbrs, ttl - 1, 12))); return;
                 }
               }
             }
             if (l922Ok(this, hole) && !this.chanless(ckey(hole)) && !this.heldRightNow(ckey(hole))) {   // L9.22: a room with no deep leaf: Section 1's last row gives its trailing seat
               if (this.coord.i === 0) {
                 const lr = l922LastRow(this);
-                if (lr > this.coord.r) { const h = this.occGet(ckey(cell(0, lr, 0))); if (h >= 0 && h !== id && ttl > 0) this.emit(h, flMsg(hole, nbrs, ttl - 1, 12)); return; }   // a later row: its head
+                if (lr > this.coord.r) { const h = this.occGet(ckey(cell(0, lr, 0))); if (h >= 0 && h !== id && ttl > 0) this.emit(h, this.massMsg(flMsg(hole, nbrs, ttl - 1, 12))); return; }   // a later row: its head
                 const t = l922Trail(this);
-                if (t > 0) { if (this.coord.r * C + t <= hole.r * C + hole.i) return; const x = this.occGet(ckey(cell(0, this.coord.r, t))); if (x >= 0 && x !== id && ttl > 0) this.emit(x, flMsg(hole, nbrs, ttl - 1, 12)); return; }   // my row's trailing seat
+                if (t > 0) { if (this.coord.r * C + t <= hole.r * C + hole.i) return; const x = this.occGet(ckey(cell(0, this.coord.r, t))); if (x >= 0 && x !== id && ttl > 0) this.emit(x, this.massMsg(flMsg(hole, nbrs, ttl - 1, 12))); return; }   // my row's trailing seat
               } else if (l922Trail(this) !== this.coord.i) return;   // only my row's trailing seat moves
               this.trace('L9.22-FRONT', id, hole, 'from=%s', FREE.coordStr(this.coord)); this.mvWhy = 'front'; this.doMove(hole, -1, nbrs);
             }
@@ -600,19 +600,19 @@
           if (this.coord.i === 0) {
             let pick = -1;
             for (let j = C - 1; j >= 1 && pick < 0; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || this.hasDownChild(c) || l9Echo(this, k)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; pick = x; }
-            if (pick >= 0) { asg(pick); this.emit(pick, flMsg(hole, nbrs, 0, 12)); return; }
+            if (pick >= 0) { asg(pick); this.emit(pick, this.massMsg(flMsg(hole, nbrs, 0, 12))); return; }
             let mates = false; for (let j = 1; j < C; j++) { const k = ckey(cell(this.coord.pc, this.coord.r, j)); const x = this.occGet(k); if (x >= 0 && x !== id && !l9Echo(this, k)) mates = true; }   // L9.12.5: a mate silent two pull beats (L9.12's echo test) is no mate of mine: a mover whose goodbye never reached me
             if (this.l13('L13.7') && !this.hasChildren()) {
               for (let j = C - 1; j >= 1; j--) {
                 const c = cell(this.coord.pc, this.coord.r, j); const dk = ckey(down(c)); const ch = this.occGet(dk); if (ch < 0 || ch === id || !this.firstHandLive(dk)) continue;
                 const a = this.l9Asg.get(ch); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue;
-                this.l9Asg.set(ch, this.TICK | 0); const m = flMsg(hole, nbrs, 0, 12); this.f.fabricDialJoin(id, ch); this.emit(ch, m); return;
+                this.l9Asg.set(ch, this.TICK | 0); const m = this.massMsg(flMsg(hole, nbrs, 0, 12)); this.f.fabricDialJoin(id, ch); this.emit(ch, m); return;
               }
             }
             let onWay = false; for (let j = 1; j < C; j++) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x >= 0 && x !== id && !this.translost.has(k) && !this.hasDownChild(c) && !l9Echo(this, k)) onWay = true; }   // L9.12.1: a childless mate not picked is one already sent
             if (onWay || (mates && !this.hasChildren())) return;   // L9.12.1: my mates all hold rows and so do I: my own child row has the leaf (P), below
           }
-          if (this.hasChildren()) { const dk = ckey(down(this.coord)); const ch = this.occGet(dk); if (ch >= 0 && ch !== id && this.firstHandLive(dk)) { this.emit(ch, flMsg(hole, nbrs, 0, 12)); } return; }
+          if (this.hasChildren()) { const dk = ckey(down(this.coord)); const ch = this.occGet(dk); if (ch >= 0 && ch !== id && this.firstHandLive(dk)) { this.emit(ch, this.massMsg(flMsg(hole, nbrs, 0, 12))); } return; }
           this.promoteInto(hole, nbrs); return;
         }
         if (ttl > 0) {
@@ -1358,7 +1358,7 @@
         const nb = []; const ol = ownedLinks(c); const nl = ol.length; for (let q = 0; q < nl; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
         if (!this.rmName(c, -1, nb)) continue;
         { const b = this.byeAt.get(k); const v = this.l13VacAt.get(k); this.l9PullCell.set(k, TICK | 0); any = true; this.trace('ROW-PULL', id, c, 'via=%d n=%d bye=%d vac=%d dep=%d', x, n, b === undefined ? -1 : b, v === undefined ? -1 : v, this.l12DepartAt); }
-        if (x === id) { this.findLeaf(c, nb, 0, 12); } else { this.emit(x, flMsg(c, nb, 0, 12)); }
+        if (x === id) { this.findLeaf(c, nb, 0, 12); } else { this.emit(x, this.massMsg(flMsg(c, nb, 0, 12))); }
       }
       if (any) { this.l9PullAt = TICK | 0; if (this.coord.pc !== 0 && this.coord.i === 0) this.phoneHome(false); }
     },
@@ -1394,7 +1394,7 @@
       const nb = []; nb.push({ k: ckey(this.coord), v: id }); for (let j = 1; j < C; j++) { const k = ckey(cell(d.pc, d.r, j)); const x = this.occGet(k); if (x >= 0 && x !== id) nb.push({ k, v: x }); }
       if (!this.rmName(d, -1, nb)) { this.trace('OWNER-PULL-NOWIT', id, d, '-'); return; }
       this.l13OwnerPullAt = TICK | 0; this.l9PullCell.set(dk, TICK | 0); const pn = ins(this.l9PullN, dk, () => 0); this.l9PullN.set(dk, (pn + 1) >>> 0); const n = pn | 0; const x = ks[n % ks.length]; this.trace('OWNER-PULL', id, d, 'via=%d', x);
-      this.emit(x, flMsg(d, nb, this.coord.pc === 0 ? 2 * (C - 1) : 0, 12));
+      this.emit(x, this.massMsg(flMsg(d, nb, this.coord.pc === 0 ? 2 * (C - 1) : 0, 12)));
     },
     // L14 (page-adapter 4.5/4.6): the far end of a head's uplink offer decides from its own state.
     // C++: mesh_heal.inc:Seat::l14Offer
@@ -1514,6 +1514,9 @@
       return anc;
     },
 
+    // LAW L13.7.1 A HOME PULL CARRIES ITS PULLER'S MASS WORD: every pull (FINDLEAF tag 12) says whether its sender sees a mass leave, as MEET does
+    // C++: mesh_heal.inc (m.mass=l13Mass() at each tag-12 FINDLEAF)
+    massMsg(m) { m.mass = this.l13Mass(); return m; },
     // LAW L1.8 A DROPPED HEAL IS RETRIED: a heal() that a guard dropped for a home hole whose goodbye I hold is called again when the guard lapses (once per lapse)
     // C++: mesh_heal.inc:Seat::l1d8Tick
     l1d8Tick() {
