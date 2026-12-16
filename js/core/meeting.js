@@ -8574,6 +8574,7 @@
     // tick; 'starved': Whisper starved the call; 'final': { drop, mine }, a final line of the browser engine; 'beat': the
     // plane's 2 s caption tick (the view repaints the captions mark and an open source card).
     function planMeasured(kind, m) {
+      const prev = planMeasures[kind];
       planMeasures[kind] = m;
       // 'rowmix': one sample of the copies L49 asked about (rowMixAsks). The election steps on it, here in the core.
       if (kind === 'rowmix' && m) { if (m.sdm !== undefined) rowMixStepSdm(m.sdm == null ? -1 : m.sdm, m.sdm != null); else rowMixStep(m); }
@@ -8623,6 +8624,11 @@
           changed('paintShare'); changed('paintControls');
         }
         planMeasures.share = { can: !!m.can, on: !!m.on, ask: !!m.ask, asked: m.asked | 0 };   // the view's copy: never the stream
+      } else if (kind === 'rec' && m) {
+        // CARE: a recording seat keeps recording behind the lock, and the audit notes each stop. The core tells care when the
+        // plane's recorder comes on or goes off (the plane holds no app policy).
+        const on = !!m.on;
+        if (on !== !!(prev && prev.on) && __G.care) { try { __G.care.recording(on); if (!on) __G.care.note('record-stop', { what: 'recording' }); } catch (e) {} }
       } else if (kind === 'recdone' && m) {
         // A recording finished: { svc, show, saved, blob }. A broadcast host's own unsealed recording (svc) is what
         // Rebroadcast > Last service plays (blob: the bytes, when the plane already read them). The view shows what comes

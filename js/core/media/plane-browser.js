@@ -9286,7 +9286,6 @@
         recDraw = armDraw ? armDraw() : null;
         recRec.ondataavailable = (e) => { if (e.data && e.data.size && recSink) recSink.write(e.data); };
         recRec.onstop = async () => {
-          try { if (GifOS.care) { GifOS.care.recording(false); GifOS.care.note('record-stop', { what: 'recording' }); } } catch (e) {}
           // Detach this session before the first await. onstop used to be
           // synchronous, so a second start could not land in the middle of it.
           const sink = recSink;
@@ -9332,7 +9331,6 @@
         catch (e) { return fail('This browser cannot record the meeting.'); }
         armed = true;
         recStart = Date.now();
-        try { if (GifOS.care) GifOS.care.recording(true); } catch (e) {}   // CARE: a recording seat keeps recording behind the lock
         recShown = true;
         __C.myStatus.rec = true;
         (0, /*()*/__C.broadcastStatus)();
