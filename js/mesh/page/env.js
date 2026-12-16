@@ -412,6 +412,7 @@
       if (lv.ROUTE_ENFORCE && !m.routing && to >= 0 && to !== from) {
         let directLink = !!s.linkRole(to, E.LR_OWNED | E.LR_E2 | E.LR_L4);
         if (lv.LINKMODEL && !directLink && m.t === 'HELLO' && m.mv && m.id === from && s.d7OldLink(to) && F.fabricLinkState(from, to) === LS_OPEN) directLink = true;   // L48.2: a mover's D7.x word to a seat at an owned link of the cell it still holds rides the pc they hold
+        if (!directLink && s.mvBye && m.t === 'LEAVE' && m.mv && m.id === from && (!lv.LINKMODEL || F.fabricLinkState(from, to) === LS_OPEN)) directLink = true;   // L48.3: a mover's goodbye to the links of the cell it left rides the channel they still hold (said at the confirm, after the move rebuilt my view)
         if (!directLink && ((l9AskFrame(m) && l915Ch(from, to)) || (s.l13On() && seatM.l13Frame(m))) && lv.LINKMODEL) { const ls = F.fabricLinkState(from, to); if (ls === LS_OPEN || ls === LS_DIALING) directLink = true; }
         const fv = directLink ? { seat: 0, c: { pc: 0, r: 0, i: 0 }, gw: -1, gc: { pc: 0, r: 0, i: 0 }, gcOk: false } : farView(s, to);
         const vIn = fv.seat === 1, mineCell = vIn && s.hasCoord && ckey(fv.c) === ckey(s.coord);

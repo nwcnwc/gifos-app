@@ -574,6 +574,7 @@
     ["offerAt", "i64"],   // long long = 0  (line 1362)
     ["lastProbeTick", "i64"],   // long long = -999  (line 1363)
     ["lastChurn", "i32"],   // int = 0  (line 1364)
+    ["mvBye", "bool"],   // bool = false  (line 1364)
     ["roster", "[KV]"],   // vector<KV>  (line 1365)
     ["haveRoster", "bool"],   // bool = false  (line 1365)
     ["lastGreeters", "[i32]"],   // vector<int>  (line 1365)
@@ -1344,6 +1345,7 @@
     offerAt: 0,
     lastProbeTick: -999,
     lastChurn: 0,
+    mvBye: false,
     haveRoster: false,
     greetersAt: -1,
     resumeTries: 0,
