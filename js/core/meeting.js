@@ -16262,7 +16262,8 @@
             // store-installed app in the catalog? (app-update.js — one small
             // fetch, silent on failure, says "update GifOS first" when the new
             // version's build floor is above this computer.)
-            if (__G.appUpdate) __G.appUpdate.nudge(rec).catch(() => {});
+            const nudge = () => { if (__G.appUpdate) __G.appUpdate.nudge(rec).catch(() => {}); };
+            if (__G.appUpdate || !(__G.after && __G.after(nudge))) nudge();   // app-update.js may come with the page's last scripts
           });
         };
         // Passkey lock: GifOS sheet, then WebAuthn, then unwrap — all in OS
@@ -25605,9 +25606,10 @@
     // the app runtime mounts the app, and the status line it may take. A host with no screen has none (null): an app's
     // client then takes part through the app's data and gifos.room, with no frame.
     function appMount() { const s = sinks.get('app:mount'); return { el: s ? s.el : null, status: (s && s.facts.status) || null }; }
-    // An app needs the page's last scripts (the installer, assets, payments, the camera studio): while they are still on
-    // their way (GifOS.after) it opens when they have run. Both answer the runtime's controller.
-    function afterApp(go) { const w = __G.after && __G.after(null, 'app'); return w ? w.then(go) : new Promise((res) => res(go())); }   // a refusal is a rejection, never a throw
+    // An app needs the app runtime: where it comes with the page's last scripts (GifOS.after: the meeting page) the app
+    // opens when they have run. Where the runtime is here from the start (run.html) the app opens at once, and the
+    // runtime waits for any later script an app's ask needs (runtime.js afterLib). Both answer the runtime's controller.
+    function afterApp(go) { const w = !__G.runtime && __G.after && __G.after(null, 'app'); return w ? w.then(go) : new Promise((res) => res(go())); }   // a refusal is a rejection, never a throw
     // Host an app in the pane (withStatus: the status line takes the runtime's words). Hosting needs a pane to mount in.
     function appRuntimeBoot(fileId, withStatus, launch) {
       return afterApp(() => { const m = appMount(); if (!m.el) throw new Error('no app pane on this host'); return __G.runtime.boot(m.el, fileId, withStatus ? m.status : null, launch); });
