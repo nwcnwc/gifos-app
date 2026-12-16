@@ -14546,8 +14546,12 @@
               if (pwEpInt(st) && st > pwEpoch) { pwEpoch = st; myStatus.pwEp = pwEpoch; }
             } catch (e) {}
             // Re-assert the DOOR LOCK once per socket (\u00a79-signed) \u2014 after an
-            // eviction the waiting room may have reopened lockless.
-            if (roomPw && pwProof && !pwReasserted) {
+            // eviction the waiting room may have reopened lockless. A door that
+            // is LOCKED and let me in on my password holds that lock already: the
+            // room keeps the state the host who locked it left (a second host
+            // minting an order from its own counter records a generation older
+            // than the room holds, and the order of that host sends it to the door).
+            if (roomPw && pwProof && !pwReasserted && m.locked !== true) {
               const proof = pwProof;
               admSigned('setpw', { pw: proof }).then((w) => { if (w) relaySendObj({ t: 'setpw', pw: proof, w }); });
               // \u2026AND SEND THE OCCUPANTS TO THE DOOR. A room that emptied
