@@ -60,9 +60,7 @@
   // ---- small helpers ----------------------------------------------------------------------------------------------
   const enc = (s) => new TextEncoder().encode(s);
   const dec = (u) => new TextDecoder().decode(u);
-  const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return root.btoa(s); };
-  const unb64 = (t) => { const s = root.atob(String(t)); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
-  const hex = (u) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { b64, unb64, hex } = GifOS.std;
   const rand = (n) => { const u = new Uint8Array(n); root.crypto.getRandomValues(u); return u; };
   // Canonical JSON (sorted keys): two devices describe the same value with the same bytes.
   function canon(v) {
@@ -450,7 +448,7 @@
   // Over Remote Control (js/remotectl/aware.js refuse) the identity is never unsealed, re-sealed, exported or copied
   // to another device, and no device is added: those wait for the person at the computer.
   // A page inside the Remote Control session frame without the refusals loaded is refused too (fail closed).
-  const rcNo = (what) => (GifOS.remoteCtl ? !!GifOS.remoteCtl.refuse(what || 'identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })());
+  const rcNo = (what) => (!!GifOS.remoteCtl.refuse(what || 'identity'));
   const rcFail = () => fail('Not available over Remote Control. Do this at your computer.', 'remote');
   function addPassphrase(text, opts) {
     if (rcNo()) return Promise.reject(rcFail());

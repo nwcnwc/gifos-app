@@ -58,7 +58,7 @@
   if (!API) return;   // no TV directory on this site (GifOS.env.tv empty): no GifOS.tvAir, no Publish button
 
   var core = null, onAirFor = '', keepTimer = 0, keepDue = 0, offNote = null, ticket = null, doorCnt = null;
-  var dev = Array.from(root.crypto.getRandomValues(new Uint8Array(6))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  var dev = GifOS.std.hex(root.crypto.getRandomValues(new Uint8Array(6)));
 
   function listed(rk) {
     if (!rk) return null;
@@ -200,7 +200,7 @@
   var thumbMaker = null;
   function en(k, e) { return e; }
   function sha256hex(buf) {
-    return root.crypto.subtle.digest('SHA-256', buf).then(function (d) { return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); });
+    return root.crypto.subtle.digest('SHA-256', buf).then(function (d) { return GifOS.std.hex(new Uint8Array(d)); });
   }
   function postOrder(w, withToken) {
     return (withToken ? token() : Promise.resolve('')).then(function (jt) {

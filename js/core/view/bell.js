@@ -21,7 +21,7 @@
   const B = () => GifOS.bell;
   const MR = () => GifOS.meetMyRoom;
   const T = () => GifOS.timings || {};
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const DEL_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg>';
   const boxes = () => [$('rooms-bell'), $('set-bell')].filter(Boolean);
   let info = null, said = '', busy = false;

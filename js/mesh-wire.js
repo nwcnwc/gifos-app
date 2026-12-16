@@ -1717,7 +1717,7 @@
       // Resolves once every gossip frame and every seat frame handed over before now has been
       // signed and delivered, or after `ms` (the farewell's channels close
       // behind it: run.html afterFarewell).
-      flushed(ms) { const all = Promise.all(Array.from(gflight).concat(Array.from(outq.values()))); return Promise.race([all, new Promise((r) => setTimeout(r, Math.max(0, +ms || 0)))]).then(() => undefined); },
+      flushed(ms) { const all = Promise.all(Array.from(gflight).concat(Array.from(outq.values()))); return Promise.race([all, GifOS.std.sleep(Math.max(0, +ms || 0))]).then(() => undefined); },
       stop() { stopped = true; if (timer && timer.worker) { try { timer.worker.terminate(); } catch (e) {} } else if (timer) clearInterval(timer); timer = null; if (sock) { try { sock.close(); } catch (e) {} sock = null; } },
     };
 

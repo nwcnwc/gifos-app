@@ -610,7 +610,9 @@
     var link = GifOS.rcPair.pairLink(root.location.origin, p, 'Home computer');
     var a = $('rc-pairlink'); a.href = link; a.textContent = link;
     var qr = $('rc-qr'); qr.textContent = '';
-    try { var q = root.qrcode(0, 'M'); q.addData(link); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); } catch (e) {}
+    // the code's picture: js/vendor/qrcode.js comes with the page's after scripts (GifOS.after asks for them now)
+    var paintQr = function () { if (mode !== 'pairing' || pairRec !== p) return; try { var q = root.qrcode(0, 'M'); q.addData(link); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); } catch (e) {} };
+    if (root.qrcode || !(GifOS.after && GifOS.after(paintQr, 'pair'))) paintQr();
     $('rc-pairbox').hidden = false;
     $('rc-pair-cancel').onclick = function () { if (pairingDev) sendTo(pairingDev.pid, { t: 'no', why: 'declined' }); backToHome(); };
     // the pairing room ends at its time, whatever happens (an Allow question still up ends with it)

@@ -5724,7 +5724,7 @@
       }
       if (!url) return '';
       const q2 = byId === __C.model.me.myId() ? null : __C.model.roster.peers().get(byId);
-      return '<img class="avchip" alt="" data-hash="' + __G.pure.esc(hash) + '"' + (q2 && q2.avatarNote ? ' title="' + __G.pure.esc(q2.avatarNote) + '"' : '') + ' src="' + url + '">';
+      return '<img class="avchip" alt="" data-hash="' + __G.std.escapeHtml(hash) + '"' + (q2 && q2.avatarNote ? ' title="' + __G.std.escapeHtml(q2.avatarNote) + '"' : '') + ' src="' + url + '">';
     }
     function turnPaint() {
       const facts = __C.model.room.turnLinks() ? Array.from(__C.model.room.turnFacts().values()) : [];
@@ -6041,7 +6041,7 @@
     function bcActButtons(id, opts) {
       const parts = [];
       const add = (act, label) => {
-        parts.push('<button type="button" data-bc-act="' + act + '" data-pid="' + __G.pure.esc(id) + '">' + label + '</button>');
+        parts.push('<button type="button" data-bc-act="' + act + '" data-pid="' + __G.std.escapeHtml(id) + '">' + label + '</button>');
       };
       if (opts.promote) add('promote', 'Promote');
       if (opts.demote) add('demote', 'Demote');
@@ -6057,7 +6057,7 @@
       const ids = __C.model.stage.ids().filter((id) => id && id !== __C.model.me.myId());
       if (!ids.length) { if (el.innerHTML) el.innerHTML = ''; el.classList.remove('on'); return; }
       const html = '<div class="bc-hands-h">On stage</div>' + ids.map((id) => {
-        return '<div class="bc-seat" data-id="' + __G.pure.esc(id) + '"><span class="bc-seat-name">' + __G.pure.esc(__C.model.roster.displayName(id)) + '</span>'
+        return '<div class="bc-seat" data-id="' + __G.std.escapeHtml(id) + '"><span class="bc-seat-name">' + __G.std.escapeHtml(__C.model.roster.displayName(id)) + '</span>'
           + bcActButtons(id, { demote: true, mute: true, blur: true, ban: true }) + '</div>';
       }).join('');
       if (el.innerHTML !== html) el.innerHTML = html;
@@ -6077,14 +6077,14 @@
       if (__C.model.room.BROADCAST()) {
         const rows = q.slice(0, 8).map((e) => {
           const actions = (__C.model.door.amAdmin() && e.i !== __C.model.me.myId()) ? bcActButtons(e.i, { promote: true, mute: true, blur: true, ban: true }) : '';
-          return '<div class="bc-hand" data-id="' + __G.pure.esc(e.i) + '"><span class="hq" data-id="' + __G.pure.esc(e.i) + '">' + __G.pure.esc(e.n) + '</span>' + actions + '</div>';
+          return '<div class="bc-hand" data-id="' + __G.std.escapeHtml(e.i) + '"><span class="hq" data-id="' + __G.std.escapeHtml(e.i) + '">' + __G.std.escapeHtml(e.n) + '</span>' + actions + '</div>';
         }).join('');
         html = !q.length ? ''
           : '<div class="bc-hands-h">Raised hands (' + tot + ')' + (stageFull ? ' · stage full' : '') + '</div>' + rows
             + (tot > shown ? '<div class="bc-hands-h">+' + (tot - shown) + '</div>' : '');
       } else {
-        const seg = (e, i) => '<span class="hq" data-id="' + __G.pure.esc(e.i) + '">'
-          + (i === 0 ? '<b>' + __G.pure.esc(e.n) + '</b>' : __G.pure.esc(e.n)) + '</span>';
+        const seg = (e, i) => '<span class="hq" data-id="' + __G.std.escapeHtml(e.i) + '">'
+          + (i === 0 ? '<b>' + __G.std.escapeHtml(e.n) + '</b>' : __G.std.escapeHtml(e.n)) + '</span>';
         // The full stage is a fact about the queue, said once after the count.
         // "Hands up", not "waiting": the waiting room is people not yet in.
         html = !q.length ? ''
@@ -6797,15 +6797,15 @@
       const k = __C.model.room.lobKind(e);
       if (k === 'open' && __C.model.consts.CAST_SURFACE()) return '';
       const word = k === 'host' ? __G.pure.uiText('lobBadgeHost', 'Private · Host') : k === 'private' ? __G.pure.uiText('lobBadgePrivate', 'Private') : __G.pure.uiText('lobBadgeOpen', 'Open');
-      return '<span class="li-badge li-kind-' + k + '">' + __G.pure.esc(word) + '</span>';
+      return '<span class="li-badge li-kind-' + k + '">' + __G.std.escapeHtml(word) + '</span>';
     }
     function lobRow(e, marked) {
-      return '<div class="lob-item" data-url="' + __G.pure.esc(e.url) + '">' +
-        '<button type="button" class="lob-star" data-star="' + __G.pure.esc(e.url) + '" aria-label="Save" title="' + (marked ? 'Saved' : 'Save') + '">' + (marked ? '★' : '☆') + '</button>' +
-        '<div class="li-main"><span class="li-name">' + __G.pure.esc(e.name || __C.model.consts.SURFACE_NAME()) +
+      return '<div class="lob-item" data-url="' + __G.std.escapeHtml(e.url) + '">' +
+        '<button type="button" class="lob-star" data-star="' + __G.std.escapeHtml(e.url) + '" aria-label="Save" title="' + (marked ? 'Saved' : 'Save') + '">' + (marked ? '★' : '☆') + '</button>' +
+        '<div class="li-main"><span class="li-name">' + __G.std.escapeHtml(e.name || __C.model.consts.SURFACE_NAME()) +
           lobBadge(e) + '</span>' +
           '<span class="li-sub">' + agoLabel(e.ts) + '</span></div>' +
-        '<button type="button" class="row-del" data-del="' + __G.pure.esc(e.url) + '" title="Remove" aria-label="Remove">' + __C.model.consts.DEL_ICON() + '</button>' +
+        '<button type="button" class="row-del" data-del="' + __G.std.escapeHtml(e.url) + '" title="Remove" aria-label="Remove">' + __C.model.consts.DEL_ICON() + '</button>' +
       '</div>';
     }
     yield 1747;
@@ -7403,7 +7403,7 @@
     // start a fresh one. The choice goes to go(owned, fresh).
     function openShareLiveModal(nm, saved, go) {
       const bg = document.createElement('div'); bg.className = 'name-modal';
-      bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.pure.esc(nm) + ' live</h3>' +
+      bg.innerHTML = '<div class="name-box" style="max-width:440px;text-align:left"><h3>Share ' + __G.std.escapeHtml(nm) + ' live</h3>' +
         '<p>Friends join you with one link. If you drop off (close the tab, lose battery)…</p>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="owned"' + (!saved || saved.owned ? ' checked' : '') + '><span><b>Only I can host it</b> — the app pauses for everyone until I return. Safest for private data.</span></label>' +
         '<label class="perm-row"><input type="radio" name="rmcls" value="heal"' + (saved && !saved.owned ? ' checked' : '') + '><span><b>Let a friend keep it going</b> — someone still connected takes over hosting. Best for casual shared apps and games.</span></label>' +
@@ -7493,8 +7493,8 @@
     // app's manifest replaces it until the app stops. Not a setting.
     function applyHeaderChoice(choice) {
       const bar = document.getElementById('appbar');
-      if (!bar || !GifOS.runtime || !GifOS.runtime.headerChoice) return;
-      const picked = GifOS.runtime.headerChoice({ capabilities: { header: choice } });
+      if (!bar) return;
+      const picked = __G.pure.headerChoice({ capabilities: { header: choice } });
       if (picked === 'auto-hide') { bar.dataset.hide = 'auto'; delete bar.dataset.header; }
       else if (picked === 'larger') { delete bar.dataset.hide; bar.dataset.header = 'larger'; }
       else { delete bar.dataset.hide; delete bar.dataset.header; }
@@ -7676,10 +7676,10 @@
       });
     }
     function withMentions(text, allowLinks) {
-      let html = linkifyEscaped(__G.pure.esc(text), allowLinks);
+      let html = linkifyEscaped(__G.std.escapeHtml(text), allowLinks);
       const names = __C.model.chat.people().slice().sort((a, b) => b.length - a.length);
       for (const name of names) {
-        const token = __G.pure.esc('@' + name);
+        const token = __G.std.escapeHtml('@' + name);
         if (html.indexOf(token) < 0) continue;
         html = html.split(/(<[^>]+>)/).map((part) => {
           if (part.charAt(0) === '<') return part;
@@ -7741,16 +7741,16 @@
         const allowLinks = __C.model.chat.linksAllowed(m.byId);
         const showReact = __C.model.chat.viewerMayReact();
         const body = (allowLinks && m.link)
-          ? withMentions(m.text, true) + ' <a href="' + __G.pure.esc(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
+          ? withMentions(m.text, true) + ' <a href="' + __G.std.escapeHtml(m.link) + '" style="color:inherit;font-weight:700;text-decoration:underline">Join →</a>'
           : withMentions(m.text, allowLinks);
         // The signed-in admin moderates line by line: the standard row-delete
         // glyph mints a signed 'cdel' (see the #chatlog click delegate).
-        const del = __C.model.door.amAdmin() ? '<button class="row-del" data-cdel="' + __G.pure.esc(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        const del = __C.model.door.amAdmin() ? '<button class="row-del" data-cdel="' + __G.std.escapeHtml(m.id) + '" title="Delete this message for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
         const when = __C.model.chat.when(m.at);
-        const stamp = when ? '<small class="cwhen">' + __G.pure.esc(when) + '</small>' : '';
-        const who = '<span class="cwho"><b>' + (typeof avatarChip === 'function' ? (avatarChip(m.byId) || '') : '') + __G.pure.esc(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
+        const stamp = when ? '<small class="cwhen">' + __G.std.escapeHtml(when) + '</small>' : '';
+        const who = '<span class="cwho"><b>' + (typeof avatarChip === 'function' ? (avatarChip(m.byId) || '') : '') + __G.std.escapeHtml(m.by) + (m.prayer ? ' <span class="praytag">Prayer</span>' : '') + '</b>' + stamp + '</span>';
         const quote = (m.reply && m.reply.text)
-          ? '<blockquote class="cquote"><b>' + __G.pure.esc(m.reply.by || '') + '</b><span>' + __G.pure.esc(m.reply.text) + '</span></blockquote>'
+          ? '<blockquote class="cquote"><b>' + __G.std.escapeHtml(m.reply.by || '') + '</b><span>' + __G.std.escapeHtml(m.reply.text) + '</span></blockquote>'
           : '';
         const attr = String(m.id).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         const replyBtn = '<button type="button" class="creply" data-reply="' + attr + '">Reply</button>';
@@ -7760,14 +7760,14 @@
           ? '<div class="cchips">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => {
             const who = per.get(e);
             const mineR = who.has(__C.model.me.myId());
-            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + __G.pure.esc(__C.model.chat.reactorNames(who)) + '">' + e + '<span>' + who.size + '</span></button>';
+            return '<button type="button" class="cchip" data-react-chip="' + e + '" data-react-id="' + attr + '" aria-pressed="' + mineR + '" aria-label="' + e + ' ' + who.size + ': ' + __G.std.escapeHtml(__C.model.chat.reactorNames(who)) + '">' + e + '<span>' + who.size + '</span></button>';
           }).join('') + '</div>'
           : '';
         // Your own line takes a reaction too ("👍 if Tuesday works").
         const reactBtn = showReact ? '<button type="button" class="creact" data-react-open="' + attr + '" aria-expanded="' + (reactOpen === m.id) + '">React</button>' : '';
         const open = lineOpen === m.id || reactOpen === m.id;
         const whoR = open && per && per.size
-          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.pure.esc(__C.model.chat.reactorNames(per.get(e))) + '</span>').join('') + '</div>'
+          ? '<div class="cwhorx">' + __C.model.consts.REACTS().filter((e) => per.has(e)).map((e) => '<span>' + e + ' ' + __G.std.escapeHtml(__C.model.chat.reactorNames(per.get(e))) + '</span>').join('') + '</div>'
           : '';
         const acts = open ? '<div class="cacts">' + replyBtn + reactBtn + ownDel + '</div>' : '';
         const picks = showReact && reactOpen === m.id
@@ -7779,7 +7779,7 @@
       if (q && !ms.length) html = '<div class="cempty" id="chatnomatch">No matches</div>';
       else if (co && !q) {
         const line = co.by
-          ? __G.pure.uiText('chatWasOffBy', 'Chat was turned off by {name}.').split('{name}').join(__G.pure.esc(co.by))
+          ? __G.pure.uiText('chatWasOffBy', 'Chat was turned off by {name}.').split('{name}').join(__G.std.escapeHtml(co.by))
           : __G.pure.uiText('chatWasOff', 'Chat was turned off.');
         const tail = __C.model.door.amAdmin() ? '' : (' ' + __G.pure.uiText('chatHostOnly', 'Only the host can post.'));
         html += '<div class="cmsg" style="opacity:.65"><b>🔇</b>' + line + tail + '</div>';
@@ -8016,11 +8016,11 @@
         const mine = (f.byId && f.byId === __C.model.me.myId()) || (!f.byId && f.by === __C.model.me.myName());
         // The button follows the receive rule (fdelAllowed): an open room takes
         // anyone's unpin (attributed); an admin room takes the owner's or an admin's.
-        const unpin = (!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || mine) ? '<button class="row-del" data-del="' + __G.pure.esc(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
-        return '<div class="cfile" data-f="' + __G.pure.esc(f.id) + '"><span class="nm">' + __G.pure.esc(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + __G.pure.esc(f.by || '?') + '</small>'
-          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + __G.pure.esc(__C.model.room.blurredWord()) + '</small>'
+        const unpin = (!__C.model.door.hasAdminRoom() || __C.model.door.amAdmin() || mine) ? '<button class="row-del" data-del="' + __G.std.escapeHtml(f.id) + '" title="Unpin for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '';
+        return '<div class="cfile" data-f="' + __G.std.escapeHtml(f.id) + '"><span class="nm">' + __G.std.escapeHtml(f.name) + '</span><small>' + fmtSize(f.size) + ' · ' + __G.std.escapeHtml(f.by || '?') + '</small>'
+          + (f.xg === 'blocked' ? '<small class="xg-blurred">' + __G.std.escapeHtml(__C.model.room.blurredWord()) + '</small>'
             : (f.xg === 'wait' || f.xg === 'error') ? '<small>' + (f.xg === 'wait' ? 'checking…' : 'held') + '</small>'
-            : f.bytes ? '<button data-dl="' + __G.pure.esc(f.id) + '">⬇</button>' : '<small>receiving…</small>')
+            : f.bytes ? '<button data-dl="' + __G.std.escapeHtml(f.id) + '">⬇</button>' : '<small>receiving…</small>')
           + unpin + '</div>';
       }).join('');
     }
@@ -8316,9 +8316,9 @@
       const qs = __C.model.chat.qaList();
       list.innerHTML = qs.length ? qs.map((q) => {
         const on = q.id === shown;
-        return '<div class="qrow' + (on ? ' shown' : '') + '" data-q="' + __G.pure.esc(q.id) + '">'
+        return '<div class="qrow' + (on ? ' shown' : '') + '" data-q="' + __G.std.escapeHtml(q.id) + '">'
           + '<button type="button" class="qvote" aria-pressed="' + (q.mine ? 'true' : 'false') + '" aria-label="Vote for this question, ' + q.votes + ' votes" title="Vote this up">▲ <span>' + q.votes + '</span></button>'
-          + '<div class="qbody"><p>' + __G.pure.esc(q.text) + '</p><small>' + __G.pure.esc(q.by) + (on ? ' · on the picture' : '') + '</small></div>'
+          + '<div class="qbody"><p>' + __G.std.escapeHtml(q.text) + '</p><small>' + __G.std.escapeHtml(q.by) + (on ? ' · on the picture' : '') + '</small></div>'
           + (__C.model.door.amAdmin() ? '<button type="button" class="qshow" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + (on ? 'Take it off the picture' : 'Put it on every viewer\'s picture') + '">' + (on ? 'Hide' : 'Show') + '</button>'
             + '<button type="button" class="row-del qdel" title="Remove this question for everyone">' + __C.model.consts.DEL_ICON() + '</button>' : '')
           + '</div>';
@@ -8719,7 +8719,7 @@
       const runnable = __C.model.apps.canIRunApp();
       note.className = running ? 'share-note running' : 'share-note';
       note.innerHTML = running
-        ? '<b>🧩 ' + __G.pure.esc(running.name || __G.pure.uiText('anApp', 'An app')) + __G.pure.uiText('shareRunning', ' is already running in this meeting.</b> Everyone here runs it on their own device and stays in sync — you do <b>not</b> need to share your screen to show it.')
+        ? '<b>🧩 ' + __G.std.escapeHtml(running.name || __G.pure.uiText('anApp', 'An app')) + __G.pure.uiText('shareRunning', ' is already running in this meeting.</b> Everyone here runs it on their own device and stays in sync — you do <b>not</b> need to share your screen to show it.')
         : __G.pure.uiText('shareAppNote', '<b>🧩 Sharing a GifOS app? Use “Run app” instead.</b> A pinned app runs on everyone’s own device off a small shared data stream — crisp, interactive, readable on a phone. A screen share is a <i>video of your window</i>: one-way, one resolution, and much heavier to send.');
       const go = document.getElementById('share-runapp');
       go.style.display = (runnable && !__C.model.apps.ROOM().appPinned) ? '' : 'none';
@@ -8840,11 +8840,11 @@
         grp.className = 'set-group'; grp.id = 'set-g-files';
         grp.innerHTML = '<h4></h4><div class="set-row set-wide" data-scope="device"><label class="rec-opt"><input type="checkbox" id="atrest-on" role="switch"><span><b></b><small></small></span></label><p class="set-help" id="atrest-state" role="status"></p></div>'
           + '<div class="set-row" data-scope="device"><b class="atr-open"></b><div class="set-ctl"><input id="atrest-file" type="file" accept=".gifosseal"><p class="set-help"><label><span class="atr-keyl"></span> <input id="atrest-key" type="file" accept=".jwk,application/json"></label></p><p class="set-help" id="atrest-open-state" role="status"></p></div></div>';
-        const dev = ' <small class="set-scope">' + __G.pure.esc(T('setScopeDevice', 'This device only')) + '</small>';
+        const dev = ' <small class="set-scope">' + __G.std.escapeHtml(T('setScopeDevice', 'This device only')) + '</small>';
         grp.querySelector('h4').textContent = T('setGroupFiles', 'Saved files');
-        grp.querySelector('label b').innerHTML = __G.pure.esc(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
+        grp.querySelector('label b').innerHTML = __G.std.escapeHtml(T('setAtRest', 'Save recordings and transcripts encrypted')) + dev;
         grp.querySelector('label > span > small').textContent = T('setAtRestHelp', 'Recordings, transcripts, screenshot zips and the list of who was here are saved as encrypted .gifosseal files. A file browser, a backup or anyone who finds the file sees only scrambled bytes. They open here, on a device that holds your Me & My Contacts or your plan or pass file. Keep a copy of that file: without it these files cannot be opened.');
-        grp.querySelector('.atr-open').innerHTML = __G.pure.esc(T('setAtRestOpen', 'Open an encrypted file')) + dev;
+        grp.querySelector('.atr-open').innerHTML = __G.std.escapeHtml(T('setAtRestOpen', 'Open an encrypted file')) + dev;
         grp.querySelector('.atr-keyl').textContent = T('setAtRestKey', 'Organization recovery key (for your organization\u2019s records officer):');
         grp.querySelector('#atrest-file').setAttribute('aria-label', T('setAtRestOpen', 'Open an encrypted file'));
         grp.querySelector('#atrest-key').setAttribute('aria-label', T('setAtRestKeyAl', 'Organization recovery key'));
@@ -9024,11 +9024,11 @@
       const log = document.getElementById('trlog');
       const lines = __C.model.cc.trBlocks();
       const mine = __C.model.cc.trLang();
-      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof avatarChip === 'function' ? (avatarChip(l.byId) || '') : '') + __G.pure.esc(l.by) + '</b>' + __G.pure.esc(__C.model.cc.trNote(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.pure.esc(l.lang) + '</small>' : '') + '</div>';
+      const row = (l) => l.shot ? shotRow(l.shot) : '<div class="trline"><b>' + (typeof avatarChip === 'function' ? (avatarChip(l.byId) || '') : '') + __G.std.escapeHtml(l.by) + '</b>' + __G.std.escapeHtml(__C.model.cc.trNote(l) + l.text) + (l.lang && l.lang !== mine ? ' <small style="color:var(--muted,#8888aa)">' + __G.std.escapeHtml(l.lang) + '</small>' : '') + '</div>';
       const all = shotsInline(lines);
       const html = all.length
         ? all.map(row).join('')
-        : '<small data-t="trEmpty" style="color:#667">' + __G.pure.esc(__G.pure.uiText('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
+        : '<small data-t="trEmpty" style="color:#667">' + __G.std.escapeHtml(__G.pure.uiText('trEmpty', 'This meeting is being written down. Lines gather here under each speaker\'s name. Anyone here can open this and download it.')) + '</small>';
       paintLog(log, html);
     }
     // SCREEN SHOTS IN THE TRANSCRIPT: this device's own screenshots of the screens it is shown (the media plane takes them,
@@ -9046,7 +9046,7 @@
     }
     function shotRow(s) {
       const w = shotWords(s);
-      return '<div class="trline trshot"><b>' + __G.pure.esc(w) + '</b><img data-shot="' + __G.pure.esc(s.id) + '" src="' + __G.pure.esc(s.url) + '" width="' + s.w + '" height="' + s.h + '" alt="' + __G.pure.esc(w) + '" loading="lazy"></div>';
+      return '<div class="trline trshot"><b>' + __G.std.escapeHtml(w) + '</b><img data-shot="' + __G.std.escapeHtml(s.id) + '" src="' + __G.std.escapeHtml(s.url) + '" width="' + s.w + '" height="' + s.h + '" alt="' + __G.std.escapeHtml(w) + '" loading="lazy"></div>';
     }
     function shotsInline(lines) {
       let shots = [];
@@ -9123,7 +9123,7 @@
       const sel = document.getElementById('cclang'); if (!sel) return;
       let saved = ''; try { saved = localStorage.getItem(__C.model.consts.CC_LANG_KEY()) || ''; } catch (e) {}
       sel.innerHTML = __C.model.consts.CC_LANGS().map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
-      if (saved && !__C.model.consts.CC_LANGS().some(([v]) => v === saved)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.pure.esc(saved) + '">' + __G.pure.esc(saved) + '</option>');
+      if (saved && !__C.model.consts.CC_LANGS().some(([v]) => v === saved)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.std.escapeHtml(saved) + '">' + __G.std.escapeHtml(saved) + '</option>');
       sel.value = saved;
       sel.onchange = () => ccLangSet(sel.value);
     })();
@@ -9133,7 +9133,7 @@
       v = String(v || '');
       const sel = document.getElementById('cclang');
       if (sel && sel.value !== v) {
-        if (v && !__C.model.consts.CC_LANGS().some(([x]) => x === v)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.pure.esc(v) + '">' + __G.pure.esc(v) + '</option>');
+        if (v && !__C.model.consts.CC_LANGS().some(([x]) => x === v)) sel.insertAdjacentHTML('beforeend', '<option value="' + __G.std.escapeHtml(v) + '">' + __G.std.escapeHtml(v) + '</option>');
         sel.value = v;
       }
       __C.act.cc({ lang: v });   // stored, and the engine restarts in it
@@ -9222,7 +9222,7 @@
       if (!on) return;
       const a = !!(__G.providers && __G.providers.assigned('stt')) ? GifOS.providers.assigned('stt') : null;
       if (a) {
-        state.innerHTML = '✅ ' + __G.pure.uiText('setCcReady', 'Ready:') + ' <b>' + __G.pure.esc(a.appName || 'your speech-to-text app') + '</b> ' + __G.pure.uiText('setCcReadyTail', 'answers on this device.')
+        state.innerHTML = '✅ ' + __G.pure.uiText('setCcReady', 'Ready:') + ' <b>' + __G.std.escapeHtml(a.appName || 'your speech-to-text app') + '</b> ' + __G.pure.uiText('setCcReadyTail', 'answers on this device.')
           + (__C.model.consts.IS_MOBILE() ? ' <span style="color:#ffd23c">' + __G.pure.uiText('setCcPhoneSlow', 'On a phone a sentence can take 5 to 10 seconds to appear, and it uses battery.') + '</span>' : '');
         return;
       }
@@ -9231,7 +9231,7 @@
       const failed = !cc.installing && !!cc.err;
       state.innerHTML = __G.pure.uiText('setCcNeed', 'Needs the <b>Offline Captions (Whisper)</b> app — 13 MB, once per computer; the model itself downloads once from ' + GifOS.env.host + ' the first time captions run, and stays on this device.')
         + (failed ? ' ' : ' <button id="ccwhisper-install" class="seg" style="border:1px solid var(--accent,#7b5cff);border-radius:.4rem;color:#fff;background:var(--accent,#7b5cff)"' + (cc.installing ? ' disabled' : '') + '>' + __G.pure.uiText('setCcInstall', 'Install it now') + '</button> ')
-        + '<span id="ccwhisper-prog">' + (cc.installing ? __G.pure.esc(cc.note || '') : '') + '</span> <a href="/store#app=' + (cc.app || 'offline-stt-whisper') + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + __G.pure.uiText('setCcStore', 'or from the App Store') + '</a>';
+        + '<span id="ccwhisper-prog">' + (cc.installing ? __G.std.escapeHtml(cc.note || '') : '') + '</span> <a href="/store#app=' + (cc.app || 'offline-stt-whisper') + '" target="_blank" rel="noopener" style="color:var(--accent2,#ff5caa);font-size:.8rem">' + __G.pure.uiText('setCcStore', 'or from the App Store') + '</a>';
       const ib = document.getElementById('ccwhisper-install');
       if (ib) ib.onclick = () => { __C.act.ccInstall().catch(() => {}); paintCcState(); };
       __C.act.ccLook();
@@ -9278,10 +9278,10 @@
         el.style.display = chosen ? '' : 'none';
         el.dataset.st = s.k;
         const now = run === 'browser' ? __G.pure.uiText('wspRunBrowser', 'Browser captions are running now.') : run === 'none' ? __G.pure.uiText('wspRunNone', 'No captions are running from this device.') : '';
-        el.innerHTML = chosen ? '<b>' + __G.pure.esc(label) + '</b>'
-          + (retry ? ' <button id="ccwhisper-retry" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + __G.pure.esc(__G.pure.uiText('wspRetry', 'Retry')) + '</button>' : '')
-          + (s.k === 'installing' && cc.note ? ' <small>' + __G.pure.esc(cc.note) + '</small>' : '')
-          + (now ? ' ' + __G.pure.esc(now) : '') : '';
+        el.innerHTML = chosen ? '<b>' + __G.std.escapeHtml(label) + '</b>'
+          + (retry ? ' <button id="ccwhisper-retry" class="seg" style="border:1px solid #ffd23c;border-radius:.4rem">' + __G.std.escapeHtml(__G.pure.uiText('wspRetry', 'Retry')) + '</button>' : '')
+          + (s.k === 'installing' && cc.note ? ' <small>' + __G.std.escapeHtml(cc.note) + '</small>' : '')
+          + (now ? ' ' + __G.std.escapeHtml(now) : '') : '';
         const rb = document.getElementById('ccwhisper-retry'); if (rb) rb.onclick = () => __C.act.ccRetry();
       }
       // The meeting's own place: the captions mark in the header. It shows only
@@ -10698,6 +10698,10 @@
         if (was) {
           try { paintCallState(); } catch (e) {}
           setBarH();
+          // The dock slid back from under the screen: an open sheet or tray follows it to where it now stands, as placeDock
+          // does. More opened by a click with no touch first (a screen reader, a switch, an automation) was placed against the
+          // dock still slid away by chrome-away, 88 px lower, and stood 8 px above the window once the dock came back.
+          try { placeDockPopovers(); } catch (e) {}
         }
         armChrome();
       }
@@ -11790,7 +11794,7 @@
       }, 2000);
     }
     function linkRowHtml() {
-      return '<div class="inv-link"><textarea id="inv-url" readonly rows="1" spellcheck="false">' + __G.pure.esc(inviteLinkForModal()) + '</textarea><div class="inv-btns"><button id="inv-copy" type="button" class="appear-primary">' + __G.pure.esc(__G.pure.uiText('invCopy', 'Copy')) + '</button><button id="inv-share" type="button" class="appear-secondary" style="display:none">' + __G.pure.esc(__G.pure.uiText('invShare', 'Share')) + '</button></div></div>';
+      return '<div class="inv-link"><textarea id="inv-url" readonly rows="1" spellcheck="false">' + __G.std.escapeHtml(inviteLinkForModal()) + '</textarea><div class="inv-btns"><button id="inv-copy" type="button" class="appear-primary">' + __G.std.escapeHtml(__G.pure.uiText('invCopy', 'Copy')) + '</button><button id="inv-share" type="button" class="appear-secondary" style="display:none">' + __G.std.escapeHtml(__G.pure.uiText('invShare', 'Share')) + '</button></div></div>';
     }
     // A meeting shares the viewer link (password stays off it). An app room
     // shares the room link it already holds.
@@ -11813,7 +11817,7 @@
       document.querySelector('#inv-modal h3').textContent =
         isApp ? __G.pure.uiText('invTitleApp', 'Share this app') : __C.model.room.BROADCAST() ? 'Share this broadcast' : __G.pure.uiText('invTitle', 'Share this meeting');
       // Close is the dialog's action: it stays on screen below the body, outside its scroll.
-      document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invClose', 'Close')) + '</button>';
+      document.getElementById('inv-actions').innerHTML = '<button id="inv-done" type="button" class="appear-secondary">' + __G.std.escapeHtml(__G.pure.uiText('invClose', 'Close')) + '</button>';
       if (isApp) {
         body.innerHTML = '<p>' + __G.pure.uiText('invApp', 'Send this link. They join you live inside this app.') + '</p>' + linkRowHtml();
       } else if (__C.model.door.hasAdminRoom() || __C.model.room.BROADCAST()) {
@@ -11855,19 +11859,19 @@
         body.innerHTML =
           '<p>' + __G.pure.uiText('invOpen', 'Send this link. Anyone who opens it can join this public majority-rules meeting.') + '</p>' +
           linkRowHtml() +
-          '<button id="inv-mkadm" type="button" class="inv-more">' + __G.pure.esc(__G.pure.uiText('invMk', 'Host a private meeting')) + '</button>' +
+          '<button id="inv-mkadm" type="button" class="inv-more">' + __G.std.escapeHtml(__G.pure.uiText('invMk', 'Host a private meeting')) + '</button>' +
           '<div id="inv-adm-open" style="display:none">' +
             '<p>This makes a new room that you run. Name it, then set a host password only you know.</p>' +
             (others
               ? '<p>' + __G.pure.uiText('invWarnHere', 'The {n} people here stay in this room. Leave the box ticked to drop the new link in chat so they can follow.').replace('{n}', others) + '</p>'
               : '<p>' + __G.pure.uiText('invWarnSolo', 'You will switch to it now.') + '</p>') +
-            '<input id="inv-adm-room" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + __G.pure.esc(__C.model.room.room()) + '">' +
+            '<input id="inv-adm-room" maxlength="64" placeholder="' + __G.std.escapeHtml(__G.pure.uiText('invRoomPh', 'Name this room')) + '" autocomplete="off" value="' + __G.std.escapeHtml(__C.model.room.room()) + '">' +
             '<label class="lob-pwlab"><b>Host password</b><small>Only you. People who join do not need it.</small></label>' +
-            '<input id="inv-adm-pass" type="password" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invAdminPh', 'Host password')) + '" autocomplete="new-password">' +
+            '<input id="inv-adm-pass" type="password" maxlength="64" placeholder="' + __G.std.escapeHtml(__G.pure.uiText('invAdminPh', 'Host password')) + '" autocomplete="new-password">' +
             '<label class="lob-pwlab"><b>Room password</b><small>Optional.</small></label>' +
-            '<input id="inv-adm-guest" type="password" maxlength="64" placeholder="' + __G.pure.esc(__G.pure.uiText('invGuestPh', 'Room password (optional)')) + '" autocomplete="new-password">' +
+            '<input id="inv-adm-guest" type="password" maxlength="64" placeholder="' + __G.std.escapeHtml(__G.pure.uiText('invGuestPh', 'Room password (optional)')) + '" autocomplete="new-password">' +
             (others ? '<label class="inv-check"><input type="checkbox" id="inv-adm-post" checked><span>Drop the new link in chat so they can follow.</span></label>' : '') +
-            '<div class="appear-actions"><button id="inv-adm-back" type="button" class="appear-secondary">' + __G.pure.esc(__G.pure.uiText('invBack', 'Back')) + '</button><button id="inv-adm-go" type="button" class="appear-primary">' + __G.pure.esc(__G.pure.uiText('invGo', 'Create and switch')) + '</button></div>' +
+            '<div class="appear-actions"><button id="inv-adm-back" type="button" class="appear-secondary">' + __G.std.escapeHtml(__G.pure.uiText('invBack', 'Back')) + '</button><button id="inv-adm-go" type="button" class="appear-primary">' + __G.std.escapeHtml(__G.pure.uiText('invGo', 'Create and switch')) + '</button></div>' +
           '</div>';
       }
       const copyBtn = document.getElementById('inv-copy');
@@ -13090,7 +13094,7 @@
         try { await el.play(); } catch (e) {}
         const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24; const x = cv.getContext('2d');
         for (let i = 0; i < 12 && (out.luma === null || i < 6); i++) {
-          await new Promise((r) => setTimeout(r, 250));
+          await __G.std.sleep(250);
           if (!el.videoWidth) continue;
           out.w = el.videoWidth;
           try { x.drawImage(el, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data; let sum = 0; for (let j = 0; j < d.length; j += 4) sum += d[j] + d[j + 1] + d[j + 2];
@@ -13560,7 +13564,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

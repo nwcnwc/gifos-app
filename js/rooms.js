@@ -29,7 +29,7 @@
   const $ = (id) => doc.getElementById(id);
   const MR = () => GifOS.meetMyRoom;
   const L = () => GifOS.link;
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const mobile = () => { try { return !!(GifOS.meetPower && GifOS.meetPower.mobileDevice(root.navigator)); } catch (e) { return false; } };
   const lsGet = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) {} };

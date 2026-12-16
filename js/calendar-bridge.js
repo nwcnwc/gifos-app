@@ -29,7 +29,7 @@
   const store = () => { try { return root.localStorage || null; } catch (e) { return null; } };
   function readList(k) { try { const s = store(); const v = s ? JSON.parse(s.getItem(k) || 'null') : null; return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function writeList(k, v) { try { const s = store(); if (s) s.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  const hex = (u) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hex = (u) => GifOS.std.hex(u);
   function randHex(n) { const u = new Uint8Array(n); root.crypto.getRandomValues(u); return hex(u); }
   const roomKey = (room, v) => (room && v ? room + '.' + String(v).toLowerCase() : '');
   const cidOf = (r) => roomKey(r.room, r.v);

@@ -13,7 +13,8 @@
      exactly as /meet and /run do. The one link module comes first (parser-blocking), as on every loader page. -->
 <!--@shared:link-->
 <!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
-     the loader and entry chrome read the address with it first. -->
+     the loader and entry chrome read the address first. -->
+<script src="js/core/lib/std.js"></script>
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <!--@shared:channel-loader-->
@@ -258,6 +259,7 @@
 <script src="js/gifos-purse.js"></script>
 <script src="js/gifos-charge.js"></script>
 <script src="js/gifos-app-perm.js"></script>
+<script src="js/remotectl/aware.js"></script>
 <script src="js/gifos-pay-broker.js"></script>
 <script src="js/gifos-sub.js"></script>
 <script src="js/receipt-plan.js"></script>

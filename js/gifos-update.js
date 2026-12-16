@@ -382,7 +382,7 @@
     bar.id = 'update-bar';
     bar.setAttribute('role', 'status');
     bar.style.display = 'none';
-    const attr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const attr = (s) => GifOS.std.escapeHtml(s);
     const dismiss = attr(tr('update.bar.dismiss', 'Dismiss'));
     bar.innerHTML = '<span id="update-msg"></span><button id="update-more" class="more" type="button">' + attr(tr('update.bar.more', 'What’s new')) + '</button>' +
       '<button id="update-action" type="button"></button>' +
@@ -394,7 +394,7 @@
   // The notes of one release, as the bar unfolds them.
   function notesHtml(e) {
     if (!e) return '';
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = (s) => GifOS.std.escapeHtml(s);
     const list = (title, arr) => (Array.isArray(arr) && arr.length)
       ? '<b>' + title + '</b><ul>' + arr.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '';
     return list(tr('update.notes.new', 'New'), e.features) + list(tr('update.notes.fixed', 'Fixed'), e.fixes) + list(tr('update.notes.notes', 'Notes'), e.notes);
