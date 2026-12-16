@@ -4481,8 +4481,9 @@
           if (mosHeld(pri)) continue; // parked on purpose while its decoder restarts (mosDecoderSweep): this silence is not death
           if (fb.rest) continue; // asked to rest (nobody here takes it): this silence is not death either
           if (rk.indexOf('stg:') === 0) await stgPicCheck(rk, pri, fb, now);
-          // SUB.4.1.3: a head's pipe mix (sdxu) is a voice pipe too: a mix sends packets continuously, so flowed-and-stopped is dark
-          const voicePipe = rk.indexOf('stg:') === 0 || rk.indexOf('sdxu:') === 0;
+          // SUB.4.1.3: a head's pipe mix (sdxu) is a voice pipe too: a mix sends packets continuously, so flowed-and-stopped is dark.
+          // SUB.4.1.5: so is my head's room view (sdm): its sound is my head's mix, and a pipe end plays its own ear while it is dark.
+          const voicePipe = rk.indexOf('stg:') === 0 || rk.indexOf('sdxu:') === 0 || rk === 'sdm';
           const bytes = await pipeBytes(pri, voicePipe);
           // THE PRIMARY'S PICTURE ON THE WIRE: when its video bytes last advanced (claimRedun reads it too). A stage slot is
           // judged on its voice, and a stager can send no voice packets at all while it stays on stage (a microphone the
@@ -5818,7 +5819,8 @@
       // construction (a neighbour's mix would contain MY row), so the old
       // verbatim re-fan of the shared 'sd' is gone with the shared 'sd'.
       // Non-heads: my head's room pack ('sdm') is my Stadium, less my row (hidden here, by the ids it carries).
-      if (!iAmHead && !actHead) { const sdm = __C.mosIn.get('sdm'); paintRoomView(sdm ? sdm.el : null, sdm ? blockMeta(sdm) : null, sdm ? sdm.stream : null, c, sdm && sdm.meta ? (sdm.meta.alag || 0) : 0); }
+      // SUB.4.1.5: while my head's view does not flow, my own ear (the far side's mix I hold first-hand, mixIn's 'ear') is its sound.
+      if (!iAmHead && !actHead) { const sdm = __C.mosIn.get('sdm'), sdmFlows = !!sdm && !!sdm.stream && !sdm.deadAt && !(mosFb.get('sdm') || {}).dark, snd = !sdmFlows && earSt ? earSt : (sdm ? sdm.stream : null); paintRoomView(sdm ? sdm.el : null, sdm ? blockMeta(sdm) : null, snd, c, sdm && sdm.meta && snd === sdm.stream ? (sdm.meta.alag || 0) : 0); }
       // STAGE EAR: sum the per-stager feeds I hold, skipping my own.
       if (stagers.length) ensureStageEar();
       syncStageEar(stagers);
