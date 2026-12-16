@@ -3194,7 +3194,9 @@
   }
   function installProvider(slug, onProgress) {
     const note = (text, frac) => { if (typeof onProgress === 'function') { try { onProgress(text, frac); } catch (e) {} } };
-    return afterLib('install', 'install').then((I) => {
+    let I = null;   // the shared installer (js/gifos-install.js): the one verified path for an app's bytes
+    return afterLib('install', 'install').then((lib) => {
+      I = lib;
       if (!I) throw new Error('The installer is not loaded on this page.');
       return I.listing(slug);
     }).then((app) => ensureProvidersFolder().then((all) => {
@@ -3204,7 +3206,7 @@
         p = p.then((found) => found || providerArchive(it.fileId).then((arc) =>
           (arc && arc.manifest && arc.manifest.appId === app.appId) ? { fileId: it.fileId, appId: app.appId, name: arc.manifest.name || app.name || app.appId, existing: true } : null).catch(() => null));
       }
-      return p.then((found) => found || GifOS.install.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
+      return p.then((found) => found || I.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
         const fileId = store.uid('file');
         const name = (m.name || app.name || app.appId) + '.gif';
         note(T('runtime.provider.filing', { name: m.name || app.name }), null);
