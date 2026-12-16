@@ -10521,6 +10521,9 @@
       const waitBit = !cur || (cur.wt !== st.wt);
       if (typeof noteStatusFlags === 'function') noteStatusFlags(cur, st);
       statusOf.set(from, st);
+      // A voter's lists changed: the stage tally is re-read at the next look, never served from a cache made before this
+      // status (the tiles this status repaints would show the old count, and nothing repaints them until another pulse).
+      if (!cur || String(cur.vup) !== String(st.vup) || String(cur.vdn) !== String(st.vdn) || String(cur.vab) !== String(st.vab)) stgTallyCache.at = 0;
       if (from !== myId && __G.bodycam) { try { bodycamAttach(); __G.bodycam.peerStatus(from, cur, st); } catch (e) {} } // a peer's rec turning on is a bodycam trigger (a page without the policy file has none)
       if (from !== myId && typeof camWatch === 'object' && camWatch) { try { camWatch.peerStatus(from, cur, st); } catch (e) {} } // a camera alarm's acknowledgement (camera) or its echo (acker)
       if (DEBUG_ON && window.__capTrace && DLOG && DLOG.capPeerMoved && DLOG.capPeerMoved(cur, st)) { try { DLOG.capPush(window.__capTrace, DLOG.capPeerRec(from, st)); } catch (e) {} }
