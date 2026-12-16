@@ -477,7 +477,7 @@
       const ks = []; if (this.hasChildren() && this.occGet(ckey(down(this.coord))) >= 0 && this.firstHandLive(ckey(down(this.coord)))) ks.push(id);
       for (let pass = 0; pass < 2; pass++) for (let q = 0; q < C * C; q++) {
         const cc_ = cell(0, Math.floor(q / C), q % C); const k = ckey(cc_); if (k === ckey(this.coord)) continue; const x = this.occGet(k); if (x < 0) continue; const ch = this.childOf.get(k); const kf = this.kidful.get(k);
-        const fh = kf !== undefined && kf && this.firstHandLive(k), syn = ch !== undefined && ch >= 0;
+        const fh = kf !== undefined && kf && this.firstHandLive(k), syn = ch !== undefined && ch >= 0 && !(kf !== undefined && !kf && this.firstHandLive(k));   // L9.12.6: the seat's own word that it holds no row (its phone, first-hand) beats the home sync's heir table
         if (pass === 0 ? fh : (syn && !fh)) ks.push(x);
       }
       if (ks.length === 0 && !front) return;
