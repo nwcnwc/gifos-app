@@ -598,9 +598,9 @@
           if (this.moving) return;
           if (this.coord.i === 0) {
             let pick = -1;
-            for (let j = C - 1; j >= 1 && pick < 0; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || this.hasDownChild(c)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; pick = x; }
+            for (let j = C - 1; j >= 1 && pick < 0; j--) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === id || this.translost.has(k) || this.hasDownChild(c) || l9Echo(this, k)) continue; const a = this.l9Asg.get(x); if (a !== undefined && this.TICK - a <= K.CONFIRM_TTL) continue; pick = x; }
             if (pick >= 0) { asg(pick); this.emit(pick, flMsg(hole, nbrs, 0, 12)); return; }
-            let mates = false; for (let j = 1; j < C; j++) { const x = this.occGet(ckey(cell(this.coord.pc, this.coord.r, j))); if (x >= 0 && x !== id) mates = true; }
+            let mates = false; for (let j = 1; j < C; j++) { const k = ckey(cell(this.coord.pc, this.coord.r, j)); const x = this.occGet(k); if (x >= 0 && x !== id && !l9Echo(this, k)) mates = true; }   // L9.12.5: a mate silent two pull beats (L9.12's echo test) is no mate of mine: a mover whose goodbye never reached me
             if (this.l13('L13.7') && !this.hasChildren()) {
               for (let j = C - 1; j >= 1; j--) {
                 const c = cell(this.coord.pc, this.coord.r, j); const dk = ckey(down(c)); const ch = this.occGet(dk); if (ch < 0 || ch === id || !this.firstHandLive(dk)) continue;
@@ -608,7 +608,7 @@
                 this.l9Asg.set(ch, this.TICK | 0); const m = flMsg(hole, nbrs, 0, 12); this.f.fabricDialJoin(id, ch); this.emit(ch, m); return;
               }
             }
-            let onWay = false; for (let j = 1; j < C; j++) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x >= 0 && x !== id && !this.translost.has(k) && !this.hasDownChild(c)) onWay = true; }   // L9.12.1: a childless mate not picked is one already sent
+            let onWay = false; for (let j = 1; j < C; j++) { const c = cell(this.coord.pc, this.coord.r, j); const k = ckey(c); const x = this.occGet(k); if (x >= 0 && x !== id && !this.translost.has(k) && !this.hasDownChild(c) && !l9Echo(this, k)) onWay = true; }   // L9.12.1: a childless mate not picked is one already sent
             if (onWay || (mates && !this.hasChildren())) return;   // L9.12.1: my mates all hold rows and so do I: my own child row has the leaf (P), below
           }
           if (this.hasChildren()) { const dk = ckey(down(this.coord)); const ch = this.occGet(dk); if (ch >= 0 && ch !== id && this.firstHandLive(dk)) { this.emit(ch, flMsg(hole, nbrs, 0, 12)); } return; }
