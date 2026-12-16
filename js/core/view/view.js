@@ -10698,6 +10698,10 @@
         if (was) {
           try { paintCallState(); } catch (e) {}
           setBarH();
+          // The dock slid back from under the screen: an open sheet or tray follows it to where it now stands, as placeDock
+          // does. More opened by a click with no touch first (a screen reader, a switch, an automation) was placed against the
+          // dock still slid away by chrome-away, 88 px lower, and stood 8 px above the window once the dock came back.
+          try { placeDockPopovers(); } catch (e) {}
         }
         armChrome();
       }
