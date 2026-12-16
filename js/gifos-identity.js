@@ -450,7 +450,7 @@
   // Over Remote Control (js/remotectl/aware.js refuse) the identity is never unsealed, re-sealed, exported or copied
   // to another device, and no device is added: those wait for the person at the computer.
   // A page inside the Remote Control session frame without the refusals loaded is refused too (fail closed).
-  const rcNo = (what) => (GifOS.remoteCtl ? !!GifOS.remoteCtl.refuse(what || 'identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })());
+  const rcNo = (what) => (!!GifOS.remoteCtl.refuse(what || 'identity'));
   const rcFail = () => fail('Not available over Remote Control. Do this at your computer.', 'remote');
   function addPassphrase(text, opts) {
     if (rcNo()) return Promise.reject(rcFail());
