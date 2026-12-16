@@ -92,11 +92,7 @@
   // rand is the LINK's phase (linkPhase), not a draw per end: both ends' free grants share the grid's expiry, so with one
   // phase they renew in the same second and one fresh vouch from each end serves both asks (a vouch lives TURN_VOUCH_LIFE).
   // linkPhase(id) → a number in [0,1) both ends of a link derive alike from its id (FNV-1a): where in the window it renews.
-  function linkPhase(id) {
-    let h = 2166136261; const t = String(id);
-    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
-    return (h >>> 0) / 4294967296;
-  }
+  function linkPhase(id) { return fnv(String(id)) / 4294967296; }
   function renewInMs(g, rand) {
     const at = g.renewAfter * 1000, room = g.ttl * 1000 - RENEW_KEEP_MS - at;
     const r = typeof rand === 'number' && rand >= 0 && rand < 1 ? rand : 0;
@@ -368,6 +364,7 @@
     return false;
   }
 
+  // fnv(s) -> FNV-1a over the string's UTF-16 units, uint32: the file's one small hash (link phase, link names, description names).
   function fnv(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
   // linkId(a, b) → the room-wide name of a link in the gossiped facts.
   function linkId(a, b) { const x = String(a) < String(b) ? a + '|' + b : b + '|' + a; return fnv(x).toString(36); }
@@ -2648,10 +2645,7 @@
     return out;
   }
   // rzHash(text) -> the name of a description's text on a channel (FNV-1a and the length; checked again on every opening)
-  function rzHash(t) {
-    let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    return (h >>> 0).toString(36) + '.' + t.length.toString(36);
-  }
+  function rzHash(t) { return fnv(t).toString(36) + '.' + t.length.toString(36); }
   const rzLines = (t) => t.split(t.indexOf('\r\n') >= 0 ? '\r\n' : '\n');
   // rzDesc(msg) -> the description a channel frame carries ({ type, sdp } with a text sdp), or null: a roffer/ranswer, or a
   // sig offer/answer (an ICE restart or a dial on the pair's own channel).
