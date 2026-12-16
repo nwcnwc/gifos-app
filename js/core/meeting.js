@@ -23853,11 +23853,11 @@
       if (myId && takeFaceReact(emoji, myId)) sendFaceFrame(emoji);
       else changed('paintFaceReact', emoji, '');
     }
-    // Clap ids already counted. A frame without an id (an older device)
-    // still counts.
+    // Clap ids already counted. Every page stamps an id (sendReactFrame, sendFaceFrame): a frame without one is no
+    // page's, and would escape the count's dedupe, so it is dropped.
     const audienceReactSeen = new Set();
     function audienceReactFresh(id) {
-      if (typeof id !== 'string' || !id) return true;
+      if (typeof id !== 'string' || !id) return false;
       const k = id.slice(0, 64);
       if (audienceReactSeen.has(k)) return false;
       audienceReactSeen.add(k);
