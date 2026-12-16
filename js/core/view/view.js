@@ -10588,7 +10588,6 @@
       }
       const setBarH = () => {
         try {
-          document.documentElement.style.setProperty('--barh', '0px');
           const away = document.body.classList.contains('chrome-away');
           let dock;
           if (away) {
