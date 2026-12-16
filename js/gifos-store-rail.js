@@ -77,7 +77,7 @@
   }
   // The transaction's own fields, read (not trusted) to name it in the ask.
   function jwsFields(jws) {
-    try { const p = String(jws).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(atob(p + '='.repeat((4 - (p.length % 4)) % 4))); } catch (e) { return {}; }
+    return GifOS.std.jwtPayload(jws) || {};
   }
 
   // The request's product(s), or a refusal in words.

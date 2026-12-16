@@ -208,7 +208,7 @@
     }
     return cat;
   }
-  function hex(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function hex(buf) { return GifOS.std.hex(buf); }
   function openCache() { try { return (root.caches && root.caches.open) ? root.caches.open(CACHE).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } }
   // One pinned file: the checked copy in Cache Storage, else a download checked against its pin.
   function pinned(pin, base, cache) {

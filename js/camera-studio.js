@@ -47,7 +47,7 @@
     beauty: { name: 'BEAUTY', kind: 'photo' },
   };
 
-  const capEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const capEsc = (s) => GifOS.std.escapeHtml(s);
 
   function pickMime(kind) {
     const MR = root.MediaRecorder;
@@ -625,7 +625,7 @@
         .catch(() => { flipping = false; });
     }
 
-    function waitMs(ms) { return new Promise((r) => setTimeout(r, ms)); }
+    function waitMs(ms) { return GifOS.std.sleep(ms); }
     function countdown() {
       if (!timer) return Promise.resolve();
       return new Promise((resolve, reject) => {

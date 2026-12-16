@@ -25,7 +25,7 @@
   const ID = () => GifOS.identity;
   const T = () => GifOS.timings || {};
   const $ = (id) => doc.getElementById(id);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   // Words I changed or added come from i18n/<locale>/identity.json (the English here is the fallback if it did not load).
   const tx = (k, fb, p) => { try { const g = root.GifOS && root.GifOS.i18n; if (g) { const v = g.t('identity.' + k, p); if (v && v !== 'identity.' + k) return v; } } catch (e) {} return fb.replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); };
@@ -109,7 +109,7 @@
 
   // ---- save: download the sealed GIF -------------------------------------------------------------------------------
   function download(bytes, name) {
-    if (GifOS.remoteCtl ? GifOS.remoteCtl.refuse('identity') : (() => { try { let w = root; for (let i = 0; i < 4 && w.parent && w.parent !== w; i++) { w = w.parent; if (w.GifOS && w.GifOS.rcHome) return true; } } catch (e) {} return false; })()) return;   // no identity file leaves this computer over Remote Control
+    if (GifOS.remoteCtl.refuse('identity')) return;   // no identity file leaves this computer over Remote Control
     const url = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/gif' }));
     const a = doc.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
     doc.body.appendChild(a); a.click();

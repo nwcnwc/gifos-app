@@ -40,9 +40,9 @@
   var ES256 = -7, RS256 = -257;
 
   function enc(s) { return new TextEncoder().encode(s); }
-  function hex(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16); return s; }
+  function hex(buf) { return GifOS.std.hex(buf); }
   function rand(n) { var a = new Uint8Array(n); root.crypto.getRandomValues(a); return a; }
-  function b64u(bytes) { var s = ''; var a = new Uint8Array(bytes); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return root.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64u(bytes) { return GifOS.std.b64u(bytes); }
   function unb64u(s) { s = String(s || '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = root.atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
   function store() { try { return root.localStorage; } catch (e) { return null; } }
   function tabStore() { try { return root.sessionStorage; } catch (e) { return null; } }

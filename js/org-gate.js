@@ -39,7 +39,7 @@
     return r;
   }
 
-  function fromB64(s) { var b = atob(String(s)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function fromB64(s) { return GifOS.std.unb64(s); }
 
   // need(): the pass checker's scripts, loaded on demand where the page has not loaded them (the Home Screen has no
   // gifos-sub.js). -> true when they are there.

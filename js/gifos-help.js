@@ -22,11 +22,7 @@
   };
   if (GifOS.i18n && GifOS.i18n.load) GifOS.i18n.load('help');
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[c]));
-  }
+  function escapeHtml(s) { return GifOS.std.escapeHtml(s); }
 
   function bytesToText(b) {
     if (typeof b === 'string') return b;

@@ -59,7 +59,6 @@
       if (field === 'mute') return on ? uiText('unmuteForAll', 'Unmute for all') : uiText('muteForAll', 'Mute for all');
       return on ? uiText('unblurForAll', 'Unblur for all') : uiText('blurForAll', 'Blur for all');
     }
-    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function ctText(key, en, vars) {
       let s = uiText(key, en);
       if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
@@ -72,7 +71,7 @@
     }
     // ONE RECORD OF ONE PC'S NEGOTIATION, born with the pc and dropped with it, so no mark or timer can reach the next pc.
     // minting: the offer being made on this pc (createOffer to setLocalDescription), whichever path started it; the pc still
-    // reads 'stable' meanwhile. kind says what the pc is for. What describes the peer (turnSeen, turnLegacy) stays on p.
+    // reads 'stable' meanwhile. kind says what the pc is for.
     const newNeg = (why, kind) => ({ why: why || '', kind: kind || 'pair', at: Date.now(), minting: null, offerFp: '',
       glareTimer: null, glareOffer: null, answerIn: false, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
       turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '' });
@@ -123,6 +122,14 @@
       }
       return out;
     }
+    // Header chrome is one capability, a small set: capabilities.header is "auto-hide" or "larger", or absent for the
+    // ordinary always-shown bar. Not a user setting and not per device; the two do not combine. Meet declares auto-hide,
+    // and the meeting page is that app, so a page that opens a meeting wears the same choice (systemHeader).
+    function headerChoice(manifest) {
+      const h = manifest && manifest.capabilities && manifest.capabilities.header;
+      return h === 'auto-hide' || h === 'larger' ? h : '';
+    }
+    function systemHeader(kind) { return kind === 'meet' ? 'auto-hide' : ''; }
   // PURE-END
-  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, esc, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan });
+  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);
