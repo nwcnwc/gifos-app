@@ -72,7 +72,7 @@
     }
     // ONE RECORD OF ONE PC'S NEGOTIATION, born with the pc and dropped with it, so no mark or timer can reach the next pc.
     // minting: the offer being made on this pc (createOffer to setLocalDescription), whichever path started it; the pc still
-    // reads 'stable' meanwhile. kind says what the pc is for. What describes the peer (turnSeen, turnLegacy) stays on p.
+    // reads 'stable' meanwhile. kind says what the pc is for.
     const newNeg = (why, kind) => ({ why: why || '', kind: kind || 'pair', at: Date.now(), minting: null, offerFp: '',
       glareTimer: null, glareOffer: null, answerIn: false, rofferYieldTimer: null, rofferYield: null, kickVideo: false,
       turnAskT: null, turnOkT: null, turnGivenT: null, turnOk: false, turnGiven: false, turnWanted: false, offeredPend: '' });

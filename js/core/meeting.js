@@ -18593,9 +18593,10 @@
     // The polite side asks first ('rreq') and offers on 'rgo'. The initiator
     // gives a turn only while stable and not offering, and makes no offer of
     // its own until the polite offer arrives (or the turn runs out). Busy, it
-    // says 'rwait' and gives the turn when it is stable. An older initiator
-    // says nothing: after TURN_ASK_MS the polite side offers as it always did
-    // (glare rules still apply), and stops asking that peer.
+    // says 'rwait' and gives the turn when it is stable. An initiator that
+    // does not answer within TURN_ASK_MS (gone, or its main thread starved)
+    // costs one offer without a turn (glare rules still apply); the next
+    // change asks again.
     const TURN_ASK_MS = __G.timings.TURN_ASK_MS, TURN_BUSY_MS = __G.timings.TURN_BUSY_MS, TURN_MS = __G.timings.TURN_MS;
     function askTurn(p) {
       if (p.neg.turnAskT || !p.dc || p.dc.readyState !== 'open') return;
@@ -18604,21 +18605,18 @@
       p.neg.turnAskT = setTimeout(() => {
         p.neg.turnAskT = null;
         if (p.pc !== pc0 || leaving) return;
-        if (!p.turnSeen) p.turnLegacy = true; // never answered: an older client
-        p.neg.turnOk = true; // offer anyway, as before turns
+        p.neg.turnOk = true; // no answer in time: this one offer goes without a turn
         renegotiate(p);
       }, TURN_ASK_MS);
     }
     function gotTurn(p) {
       clearTimeout(p.neg.turnAskT); p.neg.turnAskT = null;
-      p.turnSeen = true; p.turnLegacy = false;
       p.neg.turnOk = true;
       clearTimeout(p.neg.turnOkT);
       p.neg.turnOkT = setTimeout(() => { p.neg.turnOk = false; p.neg.turnOkT = null; }, TURN_MS - 500);
       renegotiate(p); // even with nothing new: the offer hands the turn back
     }
     function turnWait(p) { // the initiator is busy; it will give the turn
-      p.turnSeen = true; p.turnLegacy = false;
       if (!p.neg.turnAskT) return;
       clearTimeout(p.neg.turnAskT);
       const pc0 = p.pc;
@@ -18714,7 +18712,7 @@
       // added tracks (composite folds!) were orphaned with no retry. Standard
       // perfect-negotiation: at most one offer in flight; re-check stability
       // after the async createOffer; any failure re-arms renegAgain.
-      if (!iInitiate(p.id) && !p.neg.turnOk && !p.turnLegacy) { p.renegAgain = true; askTurn(p); return; } // OFFER TURNS
+      if (!iInitiate(p.id) && !p.neg.turnOk) { p.renegAgain = true; askTurn(p); return; } // OFFER TURNS
       if (iInitiate(p.id) && p.neg.turnGiven) { p.renegAgain = true; return; } // their turn is out: mine waits for their offer
       if (p.neg.minting || p.pc.signalingState !== 'stable') { p.renegAgain = true; return; }
       // The mark and the chain belong to this pc. A pc closed mid-offer never
