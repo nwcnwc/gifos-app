@@ -2488,7 +2488,7 @@
     const meshCoord = () => { const s = meshSeat(); return s && s.hasCoord ? s.coord : null; },
       // SUB.13.2 THE SEAT LINK CARRIES ITS TURN SEAT'S SOUND WITH OR WITHOUT A CELL: my seat walked through its pipe (or left its cell) and my seat
       // link is up: the holder it rides until its placement lands, else null. The media plane holds as it stands meanwhile (reconcileMosaic)
-      rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || pipePeers('play').indexOf(h) >= 0) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated until its own voice flows here (my play side lets it go)
+      rideHolder = () => { const h = turnLinks && typeof turnLinks.ridePeer === 'function' ? turnLinks.ridePeer() : null; return h && (!meshCoord() || (pipePeers('play').indexOf(h) >= 0 && rowMates().indexOf(h) >= 0)) ? h : null; },   // SUB.13.2: my holder while I ride its mix: with no cell, and seated in its row until its own voice flows here (my play side lets it go). SUB.13.10.1: seated outside my holder's row I do not ride: my uplink serves me and my sweeps run (a ride holds the media as it stands, and a ride for good froze every announce: my holder dropped my sound 12 s after I sat)
       meshOn = () => !!meshNode,   // this page runs a mesh seat
       // THINZERO3 A5: the view's specific mesh questions (never the seat or the digest object itself): is my seat seated
       // (cell: and holding a cell), the Stadium picture's cell list as the plane received it, the stage feed of one stager
