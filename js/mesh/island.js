@@ -19,7 +19,7 @@
   const { Seat, roomTerm, FREE } = seatM;
   const K = C_.consts, E = C_.enums;
   const { ckey, ckPc, unckey, ownedLinks, up, down, C, MAXLINKS } = topo;
-  const LS_NONE = E.LS_NONE, LS_CLOSED = E.LS_CLOSED;
+  const LS_NONE = E.LS_NONE, LS_CLOSED = E.LS_CLOSED, LS_OPEN = E.LS_OPEN;
   const newMsg = (t) => msg.newMsg(t);
 
   Seat.unit('mesh_island.inc', {
@@ -160,7 +160,7 @@
       this.memo.clear();   // L3.14's courtesy is for cells of the door I sat at: a seat that enters another door holds none of its cells for anybody (TURN.5.3)
       for (const x of this.l16Ask) if (x !== this.ref13) this.f.fabricDoorDrop(this.id, x);   // (SUB.13.6: the TURN seat I said "you alone" to founds the door I enter: my pc to it stays)
       this.l16Anch = false; this.l16Ho = -1; this.l16Until = 0; this.l16Round = 0; this.l16Ask.length = 0; this.l16Busy.length = 0; this.l16Last = -1; this.l16List.length = 0; this.l16Next = 0; this.l16WaveAt = -1; this.l16FreshAt = -1; this.l16Saw = false;
-      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.ref13 = -1; this.ref13R = -1; this.state = 0; this.join();
+      this.islandAsked.clear(); this.entEp.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAskAt = -1; this.gateway = -1; this.lastGreeters.length = 0; this.lastGreetersAt.length = 0; this.greetersAt = -1; this.ref13 = -1; this.ref13R = -1; this.state = 0; this.join();
     },
     // C++: mesh_island.inc:Seat::pipeOut
     // Each end of a joining connection is one more child of the other. What I send my far end is the room fold built
@@ -250,8 +250,14 @@
         if (it !== undefined && it.at >= 0 && it.by >= 0) { if (it.by === this.id) return false; h = it.by; rx = it.rx; }
         else if (this.cutBy >= 0 && this.cutBy !== this.id && this.occGet(0) < 0 && this.LT() - this.cutRx <= K.DIG_TTL) { h = this.cutBy; rx = this.cutRx; }   // TURN.5.3.1: ...or my own death verdict took it sooner (silence is a crash or a cut: the same dial tells them apart, on the same clock)
         else return false;
-        if (this.cutAge(rx) <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;   // TURN.5.3.7: aged on my own clock from my seat
+        // TURN.5.5 A SEAT NONE OF WHOSE PCS CARRIES WAITS FOR NO REPORT. The age of the root report is "no chain of links reaches me": a seat whose
+        // own pcs all read closed or disconnected has no link for a chain to end on, so the report clock has nothing left to say. Its re-dial of the
+        // seat it hangs from went out as its pcs went down: one dial verdict (FHOP_RELAY_ASK) later that verdict is the cut, or a path.
+        if (this.f.fabricBare(this.id)) { if (this.cutBareAt < 0) this.cutBareAt = this.TICK | 0; } else this.cutBareAt = -1;
+        const bare = this.cutBareAt >= 0 && this.TICK - this.cutBareAt >= K.FHOP_RELAY_ASK && this.TICK - this.cutSatAt >= K.FHOP_RELAY_ASK;
+        if (!bare && this.cutAge(rx) <= K.DIG_TTL - K.FHOP_RELAY_ASK) return false;   // TURN.5.3.7: aged on my own clock from my seat
         if (this.f.fabricCutProbe(this.id, h) !== 2) return false;
+        this.cutSaw = h; if (bare) this.trace('TURN.5.5-BARE', this.id, this.coord, 'root=%d bare=%d', h, (this.TICK | 0) - this.cutBareAt);
         this.trace('TURN.5.3-CUT', this.id, this.coord, 'root=%d age=%lld', h, this.cutAge(rx)); return true;
       }
       if (this.rootDig.at < 0 || this.cutAge(this.rootDig.rx) <= K.DIG_TTL) return false;
@@ -280,8 +286,9 @@
     // door's list is read without them (the Section-1 seats whose reports are on time in my table, and the seat whose word I follow).
     cutLeave(said) {
       this.cutHalf.clear(); if (said >= 0) this.cutHalf.add(said);
-      if (this.coord.pc === 0) for (const d of this.s1tab.values()) { if (d.at >= 0 && d.by >= 0 && d.by !== this.id && this.LT() - d.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) this.cutHalf.add(d.by); }
-      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.requeue('TURN.5.3-cut');   // (the goodbye goes by the door, D6c.4)
+      const bare = this.cutBareAt >= 0 && said < 0;   /* TURN.5.5: no pc of mine carried: nobody reached me, so I have no half (a report on time in my table is older than my pcs going down) */
+      if (this.coord.pc === 0 && !bare) for (const d of this.s1tab.values()) { if (d.at >= 0 && d.by >= 0 && d.by !== this.id && this.LT() - d.rx <= K.DIG_TTL - 2 * K.FHOP_RELAY_ASK) this.cutHalf.add(d.by); }
+      this.f.fabricDropHalf(this.id); this.leftCk = ckey(this.coord); this.leftAt = this.TICK; this.leftTo = -1; this.cutLeftAt = this.TICK | 0; this.cutBareAt = -1; if (said >= 0) this.cutSaw = -1; this.subEarly = false; this.j12At = -1; this.requeue('TURN.5.3-cut');   /* TURN.5.6: this entry is a cut leaver-s: its ask may open on its own verdicts */   // (the goodbye goes by the door, D6c.4)
       if (this.line >= 0) { this.trace('LINEAGE', this.id, null, 'from=%d to=-1 why=cut', this.line); this.line = -1; this.mergeTick = -1; }   // TURN.5.3.3: I left that room: no frame of mine is its door moving (SUB.1 b), and none of its seats' frames moves mine
     },
     // C++: mesh_island.inc:Seat::pipeBeat
@@ -325,7 +332,7 @@
       this.trace('ISLAND', this.id, null, 'asked=%zu since=%d rounds=%d reach=%d', this.lastGreeters.length, this.islandAskAt, this.islandAskN + 1, typeof this.f.fabricReachSeated === 'function' ? this.f.fabricReachSeated(this.id) : -1);   // reach: the oracle's count (netmatrix bar), -1 without groups
       this.l850Seated = false; this.ehAt = -1; this.ehAskAt = -1; this.ehFrom.clear(); this.foundKnock = true; this.found475 = this.l8475();
       if (this.dvSet.size && this.dvAt < this.TICK) { this.dvGap = 0; this.dvAt = this.TICK + K.REDIAL_GAP; }   // L8.54.14: a held seeker that founds after all: its first re-ask REDIAL_GAP from the founding
-      this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandLast = false; this.genKey = this.w.lv.URL_KEY ? this.w.lv.URL_KEY : this.genKey ? this.genKey : this.myKey; /* L8.1.4: a founder that holds the meeting's key (it sat in this meeting) founds under it, as a page with the link key does */ /* a founder with no link key mints its own (C++: islandFound) */ const e = []; this.lineAt = this.TICK; /* L8.52.3: before take(): my registration at the door carries my epoch */ this.take({ pc: 0, r: 0, i: 0 }, -1, e); this.islandFounder = true; this.lineAdopt(this.id, this.TICK, 'found'); this.lineFork = true;
+      this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandLast = false; this.genKey = this.w.lv.URL_KEY ? this.w.lv.URL_KEY : this.genKey ? this.genKey : this.myKey; /* L8.1.4: a founder that holds the meeting's key (it sat in this meeting) founds under it, as a page with the link key does */ /* a founder with no link key mints its own (C++: islandFound) */ const e = []; this.lineAt = this.TICK; /* L8.52.3: before take(): my registration at the door carries my epoch */ this.take({ pc: 0, r: 0, i: 0 }, -1, e); this.islandFounder = true; this.lineAdopt(this.id, this.TICK, 'found'); this.lineFork = true;
     },
 
     // C++: mesh_island.inc:Seat::l3117Stray
@@ -413,7 +420,7 @@
         if (this.TICK - it < K.NOTMINE_WAIT) continue;
         this.trace('NOT-MINE', this.id, ol[q], 'peer=%d none=%d', x, this.TICK - it);
         if (this.coord.pc !== 0 && this.coord.i === 0 && ol[q].pc === this.coord.pc && ol[q].r === this.coord.r && ol[q].i !== 0 && this.f.fabricLinkState(this.id, x) === LS_NONE && this.f.fabricDialFails(this.id, x) > 0) { this.l20Out.set(k, [x, this.TICK]); if (this.l20Out.size > C) eraseFirst(this.l20Out); }
-        this.noneSince.delete(x); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.noChan.add(x);
+        this.noneSince.delete(x); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.kidful.delete(k); this.childOf.delete(k); this.l13SplitCell.delete(k); this.noChan.add(x);   // L8.60: the cell's heir word and split mark go with its occupant, as at every other drop
       }
       if (isl) {
         this.doorCarry = dc;   // L33.14 (read by socketed(): the door socket stays while such a mate is named)
@@ -425,13 +432,13 @@
       const gone = [];
       for (const [k, v] of this.occ) {
         if (ckPc(k) !== 0 || v < 0 || v === this.id || k === ckey(this.coord)) continue;
-        if (this.ownedLinkCell(k)) { if (this.coord.pc !== 0 || this.TICK - this.seatedAt <= K.NOTMINE_WAIT || this.translost.has(k) || this.softSitting(k) || this.sitting.has(k)) continue; const lv = this.live.get(k); if (lv !== undefined && lv >= this.seatedAt) continue; }   // L3.2.1: a Section-1 name on my own link that I have dialled NOTMINE_WAIT and never heard since I sat is held second-hand too: with no owner's report it is nobody
+        if (this.ownedLinkCell(k)) { if (this.coord.pc !== 0 || this.TICK - this.seatedAt <= K.NOTMINE_WAIT || this.softSitting(k) || this.sitting.has(k)) continue; const lost = this.f.fabricLinkState(this.id, v) !== LS_OPEN && this.f.fabricDialFails(this.id, v) >= 1 && !this.f.fhopFriendFor(this.id, v) && !this.f.fabricPcRelayed(this.id, v); /* L8.60: ...and no friend of mine reaches it and no TURN link joins us */ if (!lost) { if (this.translost.has(k)) continue; const lv = this.live.get(k); if (lv !== undefined && lv >= this.seatedAt) continue; } }   // L3.2.1: a Section-1 name on my own link that I have dialled NOTMINE_WAIT and never heard since I sat is held second-hand too: with no owner's report it is nobody
         const sn = this.s1seen.get(k); if (sn !== undefined && this.TICK - sn <= K.NOTMINE_ECHO) continue;
         if (this.live.has(k) && this.TICK - this.live.get(k) <= K.NOTMINE_ECHO) continue;
         const b = this.born.get(k); if (b !== undefined && this.LT() - b <= K.NOTMINE_ECHO) continue;
         gone.push(k);
       }
-      for (const k of gone) { const c = unckey(k); this.trace('NOT-MINE', this.id, c, 'peer=%d echo', this.occGet(k)); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); }
+      for (const k of gone) { const c = unckey(k); this.trace('NOT-MINE', this.id, c, 'peer=%d echo', this.occGet(k)); this.occDrop(k, 'not-my-link'); this.live.delete(k); this.s1seen.delete(k); this.kidful.delete(k); this.childOf.delete(k); this.l13SplitCell.delete(k); this.tlForget(k); }
     },
 
     // C++: mesh_island.inc:Seat::islandHeirGone
@@ -648,12 +655,15 @@
       if (!roomTerm(this, 1) || up < 0) return;
       for (const [x, [name, at]] of this.l828Ring) if (name >= 0 && this.ringOlder(name + 1, this.lineAtOf(x), up, ep) && this.TICK - at <= K.RELAY_TTL) { up = name + 1; ep = this.lineAtOf(x); }   // L8.52: lower = older
       for (const [r, v] of this.c7Vouch) { if (r < 0) continue; let ve = -1; { const x = this.c7VouchEp.get(r); if (x !== undefined) ve = x[0]; } if (!this.ringOlder(r + 1, ve, up, ep)) continue; for (const at of v.values()) if (this.TICK - at <= K.RELAY_TTL) { up = r + 1; ep = ve; break; } }
-      this.l851Up = up; this.l851Ep = ep; this.l851At = this.TICK;
+      this.l851Up = up; this.l851Ep = ep; this.l851At = this.TICK; this.stayHeardAt = this.TICK;
     },
 
+    // C++: mesh_island.inc:Seat::stayGone   [L8.5.11: the ring that stays has been silent to me for two rounds: it is gone for me]
+    stayGone() { return this.stayHeardAt >= 0 && this.TICK - this.stayHeardAt >= K.ENT_ANS_HOLD; },
     // C++: mesh_island.inc:Seat::l851Moves   [true: this HOME or chair is from a ring that moves too]
     l851Moves(m) {
       if (!roomTerm(this, 1) || this.l851Up < 0 || this.TICK - this.l851At >= K.RELAY_TTL || m.c7Min < 0 || this.ringOlder(m.c7Min, m.lineAt, this.l851Up, this.l851Ep)) return false;
+      if (this.stayGone()) { this.trace('L8.5.11-GONE', this.id, null, 'from=%d owner=%d ring=%d up=%d silent=%d', m.from, m.owner, m.c7Min, this.l851Up, this.TICK - this.stayHeardAt); return false; }
       this.trace('L8.5.1-REFUSE', this.id, null, 'from=%d owner=%d ring=%d up=%d', m.from, m.owner, m.c7Min, this.l851Up); return true;
     },
 
@@ -722,7 +732,7 @@
       const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id && !this.entAsk.has(g) && !this.l16Ask.includes(g)) pool.push(g);
       if (pool.length === 0) return false;
       const g = pool[Math.floor(this.rng() * pool.length)]; this.trace('FHOP.8.3-HEDGE', this.id, null, 'to=%d beside=%d', g, this.l16Ask[0]);
-      this.l53HedgeFor = this.retryAt; this.l53HedgeAt = this.TICK; this.l53Asked = this.l16Ask.slice(); this.l53Asked.push(g);   // L53.1: this is the first of its hedges
+      this.l53HedgeFor = this.retryAt; this.l53HedgeAt = this.TICK; this.l53Asked = this.l16Ask.slice(); this.l53Empty.length = 0; this.l53Asked.push(g);   // L53.1: this is the first of its hedges
       this.entNote(g); this.l16Ask.push(g); const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = K.WHOHOME_HOPS; this.emit(g, w); return true;
     },
 
@@ -742,11 +752,23 @@
       this.trace('BACKOFF', this.id, null, 'why=%s round=%d wait=%d', why, this.l16Round, d);
     },
 
+    // C++: mesh_island.inc:Seat::l16Door
+    // L16.20 THE DOOR RECORD: a greeter that refused me is asked last, and each refusal buys one more door (text: docs/healing-laws.md)
+    l16Door(list, more) {
+      const a = [], b = []; for (const g of list) { if (g < 0 || g === this.id) continue; if (a.includes(g) || b.includes(g)) continue; (this.l16Ref.has(g) ? b : a).push(g); }
+      if (!a.length) { if (!b.length) return list[Math.floor(this.rng() * list.length)]; let g = b[0]; for (const x of b) if (this.l16Ref.get(x) < this.l16Ref.get(g)) g = x; return g; }   // everyone listed has refused me: the one whose refusal is oldest
+      const k = this.l16Ref.size;   // one more door for every refusal so far
+      let g = -1; for (let q = 0; q <= k && a.length; q++) { const j = Math.floor(this.rng() * a.length); if (g < 0) g = a[j]; else more.push(a[j]); a.splice(j, 1); }
+      this.trace('L16.20-DOORS', this.id, null, 'first=%d more=%d refused=%d', g, more.length, this.l16Ref.size);
+      return g;
+    },
+
     // C++: mesh_island.inc:Seat::l16Busied
     l16Busied(m) {
       if (this.evilDoor || this.state === 3 || this.hasCoord) return;
       if (m.nosock) { this.l33NoSock(m.id); return; }
       this.l16Saw = true; const g = m.id; this.doorAsk.delete(g);
+      if (g >= 0) this.l16Ref.set(g, this.TICK);   /* L16.20 */
       if (this.state === 2) { if (g === this.lastAsked || (g === this.l16Ho && !this.l16Anch)) this.l16Backoff(g === this.l16Ho ? 'anchor-busy' : 'find-busy'); return; }
       if (this.state !== 1) return;
       let asked = false; for (const x of this.l16Ask) if (x === g) { asked = true; break; } if (!asked) return;

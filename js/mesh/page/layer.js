@@ -533,8 +533,11 @@
     // every cut), each with its member state (LAW M: live | late | gone, '' while the seat holds no row) and the signed statement
     // that rode beside its name (proof: null until it is here). The claim proves nothing: the page checks the proof. Whether a host
     // is present is its member state and nothing else.
+    // LAW H.3.1 (TVCHURN, 2026-12-12): the list is only as good as the seat that holds it. A seat that holds no row (between cells: a
+    // requeue, a heal move, a sub-walk, a way back) has no member list to read, so it answers null, "cannot say", never []: [] says
+    // "the room has no host". The Core keeps what it last read for the proof's own age (meeting.js adminsNow).
     function hosts() {
-      const s = raw(); if (!s || s.state !== 3 || !s.hasCoord || typeof s.hosts !== 'function') return [];
+      const s = raw(); if (!s || s.state !== 3 || !s.hasCoord || typeof s.hosts !== 'function') return null;
       const SM = GifOS.meshSeat || (typeof require === 'function' ? require('../seat.js') : null);
       const MSN = SM && SM.MSN; const out = [];
       for (const x of s.hosts()) {   // C++: mesh_member.inc:Seat::hosts

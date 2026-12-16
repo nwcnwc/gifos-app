@@ -192,7 +192,7 @@
       const id = this.id, TICK = this.TICK, lv = this.w.lv;
       if (m.id < 0) return;
       const sure = this.linkIs(m, m.id); if (sure && m.dgRoot.at >= 0 && this.state === 3 && this.hasCoord && this.coord.pc !== 0 && this.coord.i === 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && this.occGet(ckey(m.coord)) === m.id) { const rt = digM.cloneDig(m.dgRoot); this.rxDig(rt); if (this.rootDig.at < 0 || rt.rx > this.rootDig.rx) this.rootDig = rt; }   // L2.4.1
-      if (sure) this.l711Phone(m);   // L7.11   // FRAME AUTHORITY: a PHONE is unsigned
+      // FRAME AUTHORITY: a PHONE is unsigned
       const dsig = !sure && signedBy(m, m.id);   // its own signed word, for the digest only
       if (m.kv.voter >= 0) { const wv = this.kVerify(m, sure); this.kLastWhy = wv; if (wv === 0) { this.kvKid.set(ckey(m.coord), [digM.cloneKStmt(m.kv), TICK]); const sv = ins(this.kSeen, m.kv.voter, () => 0); if (m.kv.ver > sv) this.kSeen.set(m.kv.voter, m.kv.ver); this.kTaken++; } else this.kRef[wv]++; }   // L27: checked before anything this frame does
       if (this.hasCoord && this.moving && !this.l4X && m.tock === this.oldCk && m.tock !== ckey(this.coord)) {   // T1 dual-hold: the OLD seat still answers while the claim is in flight
@@ -235,7 +235,7 @@
           }
         }   // L16.5 at the phone: both proofs known, the later placement yields
         if (!l810 && sure && m.arr >= 0) {
-          const bm = this.claimBorn(m); const b = this.rmBirthOf.get(k0);   // L11: E2 at the arbiter: the EARLIER claim on the cell stays
+          const bm = this.claimBornAt(m, k0); const b = this.rmBirthOf.get(k0);   // L11: E2 at the arbiter: the EARLIER claim on the cell stays   // L25.19.3: the claimant's goodbye is read at the cell this phone names (k0)
           let pb = -1, havePb;
           if (b !== undefined && b[0] === p0) { pb = b[1]; havePb = true; }
           else { havePb = false; if (this.f.fabricDoors()) { const bo = this.bornOf(k0, p0); if (bo !== null) { pb = bo; havePb = true; } } }
@@ -357,7 +357,7 @@
       }
       if (this.coord.pc === 0 && this.coord.i === 0 && m.coord.pc === 0 && m.coord.r === this.coord.r && this.vacOut.size) this.d52Out(p);   // D5.2
       this.emit(m.id, p);   // p.coord: my coord, so the phoner gains FIRST-HAND liveness for me
-      if (!l810 && prev >= 0 && prev !== m.id) { const y = newMsg('YIELD'); y.tag = 1695; y.ck = ck; y.id = id; if (this.f.fabricDoors()) { y.nc = m.id; y.born = this.claimBorn(m); } this.emit(prev, y); }   // L8.10
+      if (!l810 && prev >= 0 && prev !== m.id) { const y = newMsg('YIELD'); y.tag = 1695; y.ck = ck; y.id = id; if (this.f.fabricDoors()) { y.nc = m.id; y.born = this.claimBornAt(m, ck); } this.emit(prev, y); }   // L8.10   // L25.19.3: the newcomer's birth read at the cell it phones from (ck)
     },
 
     // C++: mesh_seat.inc:Seat::goodbyeHeal
@@ -413,7 +413,7 @@
       }
       if (early && standIn) return;
       if (!have) return; const tid = this.occGet(ckey(tc)); if (tid < 0) { if (!early) this.routeTo(tc, 1); return; }   // a vacant up-cell is probed every beat
-      const m = newMsg('PHONE'); m.coord = cc(this.coord); m.tock = ckey(tc); m.id = id; m.kids = this.hasChildren(); m.child = this.occGet(ckey(down(this.coord))); if (standIn) m.tag = 5; m.l10E = early; if (early && this.l1010Wait(tid)) { m.pp = this.pp; m.ppAt = this.ppAt; m.ppL = this.ppL; }   /* L10.10 */ this.l711Beat(m, tid);   /* L7.11 */   // an early beat carries the digest alone (L10)
+      const m = newMsg('PHONE'); m.coord = cc(this.coord); m.tock = ckey(tc); m.id = id; m.kids = this.hasChildren(); m.child = this.occGet(ckey(down(this.coord))); if (standIn) m.tag = 5; m.l10E = early; if (early && this.l1010Wait(tid)) { m.pp = this.pp; m.ppAt = this.ppAt; m.ppL = this.ppL; }   /* L10.10 */   // an early beat carries the digest alone (L10)
       if (!early && this.coord.i !== 0 && TICK - this.ownVouchAt <= 8 + K.EARLY_HOLD && !this.l211Withdrawn()) { m.e1dn = true; m.owner = this.vouchOwner; m.oCk = this.vouchOCk; m.vAt = this.ownVouchAt; }
       else if (!early && this.coord.i !== 0 && TICK - this.ownDeadAt <= 8 + K.EARLY_HOLD && this.ownDeadBy !== tid) { m.hard = true; m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; }   // L2.9 / L2.7
       // V7 THE DEEP-ROW LEDGER: a deep head phoning its OWNER carries its row's occupants (cells 1..C-1, first-hand at the head).
@@ -648,6 +648,7 @@
 
     // C++: mesh_seat.inc:Seat::requeue
     requeue(why = '') {
+      if (this.hasCoord && this.myPlacer >= 0 && this.myPlacer !== this.id && this.ppAt >= 0) this.l317Decline({ coord: this.coord, owner: this.myPlacer, ppAt: this.ppAt });   // L31.7.1: the placement I leave is spent: no copy of it is taken later
       const TICK = this.TICK, lv = this.w.lv, id = this.id;
       const cut53 = why === 'TURN.5.3-cut';   // TURN.5.3: my goodbye says so, and the seats that hang from me follow
       if (this.line === this.id && !this.l850Seated && this.hasCoord && ckey(this.coord) === 0) this.lastPubAt = -1;   // D7.x.2: a founder of one that leaves its cell has no old report to drain

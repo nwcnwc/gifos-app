@@ -39,47 +39,59 @@
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Reask
-    l711Reask(why) {
-      if (this.state !== 2 || this.hasCoord || this.l711AskDone === this.askTick) return;
+    l711Reask(why, by = -1) {
+      if (this.state !== 2 || this.hasCoord) return;
+      if (by >= 0) { if (this.l711Bad < 255) this.l711Bad++; }   // L7.11.3: a refused offer is counted, whoever sent it
+      if (this.l711AskDone === this.askTick) return;
       if (this.TICK - this.l711Win >= K.L711_WIN) { this.l711Win = this.TICK; this.l711N = 0; }
       if (this.l711N >= K.L711_MAX) return;
       this.l711N++; this.l711AskDone = this.askTick; this.trace('L7.11-REASK', this.id, null, 'why=%s asked=%d at=%d', why, this.lastAsked, this.askTick);
       this.retryAt = this.TICK - 1000; if (this.findAckAt < 0) this.findAckAt = this.TICK; this.f.wake(this.id);
     },
 
+    // C++: mesh_rcleft.inc:Seat::l711Fan
+    // L7.11.3: EACH OFFER I HAD TO REFUSE BUYS ONE MORE ASK: beside the ask just sent, one more fresh greeter for every offer I had to refuse this entry
+    l711Fan(first) {
+      if (this.l711Bad === 0 || !this.haveRoster || !this.f.fabricDoors()) return;
+      const pool = []; for (const e of this.roster) { const x = e.v; if (x === this.id || x === first || this.triedSilent.has(x) || this.l16Ref.has(x) || this.l25Bad(x)) continue; for (const g of this.lastGreeters) if (g === x) { pool.push(x); break; } }
+      for (let q = 0; q < this.l711Bad && pool.length; q++) { const j = Math.floor(this.rng() * pool.length); const x = pool[j]; pool.splice(j, 1); this.triedSilent.add(x); this.trace('L7.11.3-ALSO', this.id, null, 'to=%d beside=%d refused=%d', x, first, this.l711Bad); const m = this.findMsg(x, false); this.emit(x, m); }
+    },
+
     // C++: mesh_rcleft.inc:Seat::l711Handed
-    l711Handed(rk, x, mm) {
-      if (mm.nc < 0 || x < 0 || !this.hasCoord || rk !== ckey(down(this.coord))) return;
-      if (this.l711Head !== x) { this.l711Head = x; this.l711Sent = 0; this.l711Pend.length = 0; }
-      this.l711Sent++; if (this.l711Pend.length >= K.L711_PEND) this.l711Pend.shift();
-      this.l711Pend.push({ nc: mm.nc, at: this.TICK, idx: this.l711Sent, gwc: mm.gwc });
+    // L7.11.2: EVERY HAND-ON IS ACKNOWLEDGED, AND A KEEPER THAT LOST ONE IS HANDED NO MORE. I hand a FIND on to x: it carries my running number for x
+    l711Handed(x, m) {
+      if (m.nc < 0 || m.tag === 1 || x < 0 || x === this.id || !this.hasCoord) return;
+      if (this.l711Sent.size >= K.L711_PEND && !this.l711Sent.has(x)) { for (const k of [...this.l711Sent.keys()]) { let pend = false; for (const p of this.l711Pend) if (p.x === k) pend = true; if (!pend) this.l711Sent.delete(k); } }
+      const idx = (this.l711Sent.get(x) || 0) + 1; this.l711Sent.set(x, idx); m.fOwn = this.id; m.fCnt = idx;
+      if (this.l711Pend.length >= K.L711_PEND) this.l711Pend.shift();
+      this.l711Pend.push({ nc: m.nc, at: this.TICK, idx, gwc: m.gwc, x });
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Took
+    // a FIND a seat handed me reached me: I tell that seat, with the number it gave it
     l711Took(m) {
-      if (m.from < 0) return; const o = this.ownerCoord(); if (!o || this.coord.i !== 0 || this.occGet(ckey(o)) !== m.from) return;
-      if (this.l711Own !== m.from) { this.l711Own = m.from; this.l711Cnt = 0; } this.l711Cnt++;
+      if (m.fOwn < 0 || m.fOwn === this.id || m.fCnt <= 0 || !this.hasCoord || this.state !== 3) return;
+      const a = newMsg('FINDACK'); a.nc = m.nc; a.id = this.id; a.fOwn = m.fOwn; a.fCnt = m.fCnt; this.emit(m.fOwn, a);
     },
 
-    // C++: mesh_rcleft.inc:Seat::l711Beat
-    l711Beat(m, tid) { if (tid >= 0 && tid === this.l711Own) { m.fOwn = this.l711Own; m.fCnt = this.l711Cnt; } },
+    // C++: mesh_rcleft.inc:Seat::l711Acked
+    // the keeper took what I handed it, up to this number
+    l711Acked(m) {
+      const x = m.id; if (x < 0 || (this.f.fabricLinkOpen(this.id, x) && !this.linkIs(m, x))) return;   // over the pc we hold, when we hold one
+      for (let q = 0; q < this.l711Pend.length;) { if (this.l711Pend[q].x === x && this.l711Pend[q].idx <= m.fCnt) this.l711Pend.splice(q, 1); else q++; }
+    },
 
-    // C++: mesh_rcleft.inc:Seat::l711Phone
-    l711Phone(m) {
-      if (this.l711Pend.length === 0 || m.id !== this.l711Head || !this.hasCoord || ckey(m.coord) !== ckey(down(this.coord))) return;
-      const seen = (m.fOwn === this.id) ? m.fCnt : 0;
-      for (let q = 0; q < this.l711Pend.length;) {
-        const p = this.l711Pend[q];
-        if (p.idx <= seen || this.TICK - p.at > K.L711_WIN) { this.l711Pend.splice(q, 1); continue; }
-        if (this.TICK - p.at > l711Hop(this.w.lv)) { this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d', p.nc, this.l711Head, p.at); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n); this.l711Pend.splice(q, 1); continue; }
-        q++;
-      }
+    // C++: mesh_rcleft.inc:Seat::l711Lost
+    l711Lost(q, why) {
+      const p = this.l711Pend[q]; this.l711Pend.splice(q, 1);
+      this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d%s%s', p.nc, p.x, p.at, why ? ' why=' : '', why || ''); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n);
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Late
     // L7.11.1: my own transport's word on x, by seat (my view may name x at two cells for a beat or two after a move)
     l711Late(x) {
       if (x < 0 || x === this.id) return false;
+      { const t = this.l711Lossy.get(x); if (t !== undefined) { if (this.TICK - t <= K.L711_WIN) return true; this.l711Lossy.delete(x); } }   // L7.11.2: it lost a FIND I handed it within the window
       if (this.f.fabricPcLate(this.id, x)) return true;   // the dc reads open, the pc `disconnected`
       for (const k of this.translost.keys()) if (this.occGet(k) === x) return true;   // a standing D5 observation: my pc to it is lost and it has not answered since
       return false;
@@ -94,12 +106,18 @@
     },
 
     // C++: mesh_rcleft.inc:Seat::l711LateTick
-    // L7.11.1 (b): what I handed a head whose pc has gone late goes back to its seekers
+    // what I handed on and heard no word of: (b) the keeper's pc has gone late, L7.11.2.1 my end of that pc changed under it (forgotten), L7.11.2 its acknowledgement is overdue
     l711LateTick() {
-      if (!this.hasCoord || this.state !== 3 || this.occGet(ckey(down(this.coord))) !== this.l711Head) { this.l711Pend.length = 0; return; }
-      if (!this.l711Late(this.l711Head)) return;
-      for (const p of this.l711Pend) { if (this.TICK - p.at > K.L711_WIN) continue; this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d why=late', p.nc, this.l711Head, p.at); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n); }
-      this.l711Pend.length = 0;
+      if (!this.hasCoord || this.state !== 3) { this.l711Pend.length = 0; return; }
+      for (let q = 0; q < this.l711Pend.length;) {
+        const p = this.l711Pend[q];
+        if (this.TICK - p.at > K.L711_WIN) { this.l711Pend.splice(q, 1); continue; }
+        if (this.f.fabricPcLate(this.id, p.x)) { this.l711Lost(q, 'late'); continue; }
+        const o = { moving: false }; const ch = this.f.fabricLinkSince(this.id, p.x, o);
+        if (o.moving || ch >= p.at) { this.l711Pend.splice(q, 1); continue; }   // L7.11.2.1: only an unbroken pc speaks
+        if (this.TICK - p.at > (this.f.fabricLinkOpen(this.id, p.x) ? l711Hop(this.w.lv) : 2 * l711Hop(this.w.lv))) { this.l711Lossy.set(p.x, this.TICK); this.l711Lost(q, null); continue; }   // two frame delays over our own pc, twice that by the room's routes
+        q++;
+      }
     },
   });
   GifOS.meshRcleft = Object.freeze({});

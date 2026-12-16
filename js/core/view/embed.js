@@ -9,7 +9,7 @@
  *     linker's counted stand-ins (GifOS.core.standIn, as the Node host's headless view), and the view's VARIABLES the
  *     media plane reads (its elements) are real: the stage feed this page shows, detached stand-ins for controls a
  *     player does not have;
- *   - a view function whose result the core takes apart returns a record (makeTile, as js/core/node.js VIEW_RECORDS);
+ *   - a tile the core says is born (makeTile) is declared back to it with its parts (act.sink, role 'tile');
  *   - the player draws what the core already decides: the stage picture the media plane hands paintStageStrip, the
  *     blur level blurLevelFor gives each face on the stage, the not-live line paintBcQuiet carries, the door's
  *     password prompt showPwModal raises, the count the room keeps, the chat lines and the host's chat and reaction
@@ -142,8 +142,8 @@
       if (roomHosted()) hear(true);   // idempotent: the unblur prompt only shows while the sound is already on
       if (volZero()) { var back = lastVol > 0 ? lastVol : 1; applyVol(back, true); var sl = $('emb-m-volume') && $('emb-m-volume').querySelector('input'); if (sl) sl.value = String(back); }
       var cst = { mode: '', tapped: false, offer: false };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
-      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.tapUnblur(); } catch (e) {} }
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
+      if (cst.mode && !cst.tapped && cst.offer !== false) { try { C.act.tapUnblur(); } catch (e) {} }
       paint();
     }
     // The player draws received video for a person: the core's explicit-content check reads this (xvScreen). Left to the stand-in it
@@ -151,7 +151,7 @@
     fn('xvShowsVideo', function () { return true; });
     function clearOffered() {
       var cst = { mode: '', tapped: false, offer: false };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
       return !!cst.mode && !cst.tapped && cst.offer !== false;
     }
     // HOSTED RIGHT NOW: the core's live answer from the room's signed host state (an admin room's host, or an open
@@ -165,7 +165,7 @@
     var ended = false, leftNow = false;
     function verdict() {
       if (why !== 'ok') return 'room';
-      var holdLine = !!(C.pwBlocked || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
+      var holdLine = !!(C.model.door.pwBlocked() || (quiet.text && quiet.sched && (quiet.sched.phase === 'future' || quiet.sched.phase === 'soon')));
       var v = { know: 'connecting', ended: false };
       try { v = C.model.members.embed(holdLine) || v; } catch (e) {}
       ended = !!v.ended;
@@ -224,12 +224,12 @@
       // Still at the door (no seat yet) the host's signed state has not been heard, which says nothing about the room: the core's
       // answer stays Connecting until the way in is done (a TURN-only viewer waits here longest: hotel Wi-Fi, 0.9.28.30 field).
       var know = verdict();
-      var full = false; try { full = !picture && !!C.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
+      var full = false; try { full = !picture && !!C.model.door.leftDialogUp(); } catch (e) {}   // turned away at a full door (a hosted room's people line): the core stands aside and knocks again; only that sets the left screen in this player
       if (picture) know = 'room';   // a picture is playing: nothing to wait on
       // the Stage picture: its class, size and no raw browser float (a blurred picture floats only through the lens)
       if (v) C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });
       var pre = false;
-      try { pre = picture && !!C.bcPreInRoom(); } catch (e) {}
+      try { pre = picture && !!C.model.bc.bcPreInRoom(); } catch (e) {}
       // The core's off-air line can trail the picture by a beat (the host's stage seat is signed a little after its first frame):
       // a picture that is playing outranks the plain "has not started" line, a schedule line (starts at / about to start) stands.
       var qtext = quiet.text;
@@ -258,7 +258,7 @@
       // Second prompt, after the unmute one (never both): sound is on, the Stage is blurred and this viewer may unblur it
       // (offer is false while a host's blur order wins).
       var cst = { mode: '', tapped: false, offer: false, pic: '' };
-      try { cst = C.clearNoPwState() || cst; } catch (e) {}
+      try { cst = C.model.blur.clearNoPwState() || cst; } catch (e) {}
       $('emb-unblur').hidden = !(heard && st !== 'off' && !!cst.mode && !!cst.pic && !cst.tapped && cst.offer !== false);
       var mw = heard ? tr('mute', 'Mute') : tr('unmute', 'Unmute');
       if ($('emb-mute').textContent !== mw) { $('emb-mute').textContent = mw; $('emb-mute').setAttribute('aria-pressed', heard ? 'false' : 'true'); }
@@ -274,13 +274,13 @@
         // before this player came in) says it starts by itself
         : !hosted ? (ended ? tr('msgEnded', 'This broadcast just ended.') : tr('msgOffAir', 'This broadcast isn’t live right now. It may have just ended. It plays here by itself when it’s back.'))
         : qtext ? qtext
-        : (!picture && C.pwBlocked) ? tr('msgPw', 'This broadcast has a room password.')
+        : (!picture && C.model.door.pwBlocked()) ? tr('msgPw', 'This broadcast has a room password.')
         : !picture ? tr('msgNotLive', 'Not live right now.') : '';
       var msg = $('emb-msg');
       if (msg.textContent !== mt) msg.textContent = mt;
       msg.hidden = !mt || !card.hidden;
       paintFullDoor(full && why === 'ok' && card.hidden);
-      $('emb-lock').hidden = !(C.pwBlocked && card.hidden);
+      $('emb-lock').hidden = !(C.model.door.pwBlocked() && card.hidden);
       K.clearButtons(C, document.querySelector('.emb-bar'), 'emb-btn', document.querySelector('.emb-bar .emb-fill'));
       K.clearReportButton(C, document.querySelector('#emb-info-panel .emb-info-body'), 'clear-rep', 'emb-btn emb-rep');   // Report lives in the info panel, never on the control row
       measureBar();   // a hosted room with a clear right: the viewer's own tap, as on /meet; text buttons beside Unmute, before the icons and the gear
@@ -306,11 +306,11 @@
     // 'checking' (the strip's own first look). A camera-off stager has no picture (its card is drawn crisp): nothing to say.
     var XV_WHY = ['unsafe', 'cantcheck', 'checking'];
     function whyOf(pid) {
-      try { return C.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
+      try { return C.model.blur.tileBlurWhy(pid, C.model.roster.statusOf().get(pid), 'stage') || ''; } catch (e) { return ''; }
     }
     function stageWhy() {
       var me = '', ids = [], sof = null, i;
-      try { me = C.model.me.myId(); ids = C.stageIds() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
+      try { me = C.model.me.myId(); ids = C.model.stage.ids() || []; sof = C.model.roster.statusOf(); } catch (e) { return ''; }
       ids = ids.filter(function (x) { var s = (x !== me && sof.get(x)) || null; return !!s && (!s.camOff || !!s.scr || !!s.rb); });
       if (!ids.length) return '';
       var rs = ids.map(whyOf);
@@ -322,7 +322,7 @@
     }
     // The meeting's words for a reason, in this page's language ("Preparing to show clear video… 42%" keeps its live share).
     function whyWords(why) {
-      var en = String(C.blurWhyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
+      var en = String(C.model.blur.whyWords(why, 'tile') || '');   // 'own' included: the core's table has it (BLURWHY2)
       var pct = / \d+%$/.exec(en);
       return tr('why.' + why, pct ? en.slice(0, pct.index) : en) + (pct ? pct[0] : '');
     }
@@ -338,8 +338,8 @@
       if (el.dataset.why !== why) el.dataset.why = why;
       if (why === 'tap') {
         if (el.getAttribute('role') !== 'button') { el.setAttribute('role', 'button'); el.tabIndex = 0; }
-        el.onclick = function (e) { e.stopPropagation(); try { C.tapUnblur(); } catch (x) {} };
-        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.tapUnblur(); } catch (x) {} } };
+        el.onclick = function (e) { e.stopPropagation(); try { C.act.tapUnblur(); } catch (x) {} };
+        el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { C.act.tapUnblur(); } catch (x) {} } };
       } else if (el.getAttribute('role') === 'button') { el.setAttribute('role', 'status'); el.removeAttribute('tabindex'); el.onclick = null; el.onkeydown = null; }
     }
     // The Stage strip and a share filling the player: each picture's note while the picture plays blurred here (its level is
@@ -363,8 +363,8 @@
     // Stage sound; no new knock. Joined, it hears its row like anyone in the meeting, and may turn on its microphone and
     // camera (both off until the person turns them on), raise a hand, chat and see who is here. Leave makes it a viewer
     // again. The room's rules are the core's, unchanged: the waiting room, the host's orders, every receiver's blur.
-    function expandOffered() { try { return !!(C.EMBED && C.EMBED.expand) && why === 'ok'; } catch (e) { return false; } }
-    function joined() { try { return !!C.embedIn(); } catch (e) { return false; } }
+    function expandOffered() { try { var EM = C.model.room.EMBED(); return !!(EM && EM.expand) && why === 'ok'; } catch (e) { return false; } }
+    function joined() { try { return !!C.model.room.embedIn(); } catch (e) { return false; } }
     // The page that framed this player must allow the device (its iframe's allow=). A browser that cannot say lets the
     // browser's own answer to the ask decide; a refusal there is said in the toast.
     function devAllowed(kind) {
@@ -396,7 +396,7 @@
       $('emb-join-card').hidden = true;
       if (!C.model.media.heard()) hear(true);   // the Join tap is the person's own: the meeting's sound plays
       var ok = false;
-      try { ok = !!C.embedJoin(); } catch (e) { ok = false; }
+      try { ok = !!C.act.embedJoin(); } catch (e) { ok = false; }
       if (ok) tell('meeting');
       paint();
     }
@@ -404,7 +404,7 @@
       setPanel(null);
       $('emb-dev-card').hidden = true;
       try { camCtl.close(); } catch (e) {}
-      try { C.embedLeave(); } catch (e) {}
+      try { C.act.embedLeave(); } catch (e) {}
       tell('viewer');
       paint();
     }
@@ -449,13 +449,13 @@
     }
     function micTap() {
       if (!joined()) return;
-      var muted = !!C.myStatus.muted;
+      var muted = !!C.model.me.myStatus().muted;
       if (muted && (!devOk.mic || !devAllowed('mic'))) { askDev('mic'); return; }
       micCtl.click();   // the meeting's own Mic tap (act.mic): the first one opens the microphone, later ones mute and unmute
     }
     function camTap() {
       if (!joined()) return;
-      var off = !!C.myStatus.camOff;
+      var off = !!C.model.me.myStatus().camOff;
       if (off && (!devOk.cam || !devAllowed('cam'))) { askDev('cam'); return; }
       camCtl.tap();   // off: the meeting's own "how you appear" choice (Max blur, Min blur, No blur); on: turns it off
     }
@@ -500,24 +500,23 @@
       var cap = document.createElement('div'); cap.className = 'cap';
       tile.appendChild(video); tile.appendChild(avatar); tile.appendChild(label);
       if (!headless) $('emb-tiles').appendChild(tile);
-      return { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') };
+      C.act.sink(tile, { role: 'tile', id: id, parts: { tile: tile, video: video, label: label, avatar: avatar, chips: chips, cap: cap, modbar: isMe ? null : document.createElement('div'), voteBtn: isMe ? null : document.createElement('button') } });   // the meeting keeps it on the person's record
     });
     // The strip is the room's row, as /meet lays it out: the people on the Stage are the picture above and get no second
     // face here (the core's stageIds, the same answer /meet's layout reads); a sharer's face stays in the row (their screen
     // is the Stage), and so does my own self view.
     function paintStrip() {
       var box = $('emb-tiles'); if (!box) return;
-      var stg = []; try { stg = C.stageIds() || []; } catch (e) { stg = []; }
+      var stg = []; try { stg = C.model.stage.ids() || []; } catch (e) { stg = []; }
       for (var i = 0; i < box.children.length; i++) {
         var t = box.children[i], id = t.dataset.peer, staged = false;
-        if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.sharingScreen(id)) staged = false; } catch (e) {} }
+        if (id && !t.classList.contains('me') && stg.indexOf(id) >= 0) { staged = true; try { if (C.model.share.sharingScreen(id)) staged = false; } catch (e) {} }
         if (t.classList.contains('emb-staged') !== staged) t.classList.toggle('emb-staged', staged);
       }
     }
     function handTap() {
       if (!joined()) return;
-      C.myStatus.hand = C.myStatus.hand ? null : Date.now();
-      try { C.broadcastStatus(); } catch (e) {}
+      try { C.act.raiseHand(!C.model.me.myStatus().hand); } catch (e) {}   // the meeting keeps my status and says it
       paint();
     }
     var pplSig = '';
@@ -550,7 +549,7 @@
         if (panel === 'people') setPanel(null);
         return;
       }
-      var st = C.myStatus || {};
+      var st = C.model.me.myStatus() || {};
       var mic = $('emb-mic'), cam = $('emb-cam'), hand = $('emb-hand');
       var micOn = !st.muted, camOn = !st.camOff;
       mic.classList.toggle('off', !micOn); mic.setAttribute('aria-pressed', micOn ? 'true' : 'false');
@@ -566,7 +565,7 @@
     }
     root.__gifosEmbedSeat = function () {   // test read (the page's own state only)
       var id = ''; try { id = C.model.me.myId(); } catch (e) {}
-      return { offered: expandOffered(), joined: joined(), id: id, muted: !!(C.myStatus || {}).muted, camOff: !!(C.myStatus || {}).camOff, mic: devAllowed('mic'), cam: devAllowed('cam') };
+      return { offered: expandOffered(), joined: joined(), id: id, muted: !!(C.model.me.myStatus() || {}).muted, camOff: !!(C.model.me.myStatus() || {}).camOff, mic: devAllowed('mic'), cam: devAllowed('cam') };
     };
 
     // What the core asks of the view that a player answers.
@@ -580,14 +579,14 @@
     });
     fn('ctAppInfo', function () {   // an app someone in the room shares (this player runs no apps: it names it)
       var by = null, nm = '';
-      try { C.statusOf.forEach(function (st, pid) { if (!by && st && st.app && st.app.s) { by = pid; nm = String(st.app.n || st.app.name || ''); } }); } catch (e) {}
+      try { C.model.roster.statusOf().forEach(function (st, pid) { if (!by && st && st.app && st.app.s) { by = pid; nm = String(st.app.n || st.app.name || ''); } }); } catch (e) {}
       return by ? { on: true, name: nm, by: by, mine: false } : null;
     });
     var shareSig = '';
-    function shareItems() { try { return roomHosted() ? (C.ctRefresh() || []) : []; } catch (e) { return []; } }
-    function shareLabel(it) { try { return C.ctLabel(it); } catch (e) { return it.kind; } }
+    function shareItems() { try { return roomHosted() ? (C.model.content.ctRefresh() || []) : []; } catch (e) { return []; } }
+    function shareLabel(it) { try { return GifOS.pure.ctLabel(it); } catch (e) { return it.kind; } }
     function paintShares() {
-      var items = shareItems(), CT = C.CT;
+      var items = shareItems(), CT = C.model.content.CT();
       var sel = CT && CT.st ? CT.st.sel : null;
       if (items.length && !items.some(function (it) { return it.key === sel; })) { try { GifOS.meetContent.select(CT.st, items[0].key); } catch (e) {} sel = CT.st.sel; }
       var on = items.length > 0;
@@ -609,7 +608,7 @@
       var cur = items.filter(function (it) { return it.key === sel; })[0] || null;
       paintPane(cur);
     }
-    function pick(key) { try { C.ctSelect(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
+    function pick(key) { try { C.act.contentSelect(key, 'embed'); } catch (e) {} shareSig = ''; paint(); }
     function paintPane(it) {
       var vid = $('emb-share-video'), box = $('emb-share-box');
       if (!it) { try { C.act.unsink(vid); } catch (e) {} vid.hidden = true; box.hidden = true; return; }
@@ -625,7 +624,7 @@
       }
       vid.hidden = true; box.hidden = false;
       if (it.kind === 'agenda') {
-        var ag = C.CT && C.CT.ag, list = (ag && ag.items) || [];
+        var ag = C.model.content.CT() && C.model.content.CT().ag, list = (ag && ag.items) || [];
         var html = '<h4>' + K.esc(tr('agenda', 'Agenda')) + '</h4><ol>' + list.map(function (x) {
           var t = K.esc(String((x && (x.title || x.text || x.t)) || ''));
           var m = x && (x.min || x.mins || x.m); return '<li>' + t + (m ? ' <span>' + K.esc(tr('minutes', '{n} min', { n: m | 0 })) + '</span>' : '') + '</li>';
@@ -827,7 +826,7 @@
 
     // ---- CHAT: the room's chat, read and posted from this seat (a seat like any other). Shown while the host leaves
     // chat on (the core's signed chat switch); the core posts and checks every line (slow mode, the rate, chat off).
-    function chatOff() { try { return !!C.model.chat.off() && !C.amAdmin; } catch (e) { return true; } }
+    function chatOff() { try { return !!C.model.chat.off() && !C.model.door.amAdmin(); } catch (e) { return true; } }
     function chatShows() { return controls.has('chat') && why === 'ok' && roomHosted() && !chatOff(); }
     var chatSeen = 0, chatSig = '';
     function chatLines() {
@@ -886,7 +885,7 @@
       if (chatOff()) { sayChatNote(tr('chatOff', 'The host has turned chat off.')); return; }
       // The first line from this seat asks for the name it goes out under (the meeting's name, this browser only).
       if (!myNameSet()) { showNameCard(true); return; }
-      var m = { id: C.uid('m'), by: C.myName(), byId: C.model.me.myId(), at: Date.now(), text: text.slice(0, 2000) };
+      var m = { id: GifOS.pure.uid('m'), by: C.model.me.myName(), byId: C.model.me.myId(), at: Date.now(), text: text.slice(0, 2000) };
       var r = false;
       try { r = C.act.postChat(m); } catch (e) { r = false; }
       if (!r) { sayChatNote(tr('chatWait', 'Slow mode: wait a few seconds before posting again.')); return; }
@@ -906,7 +905,7 @@
       if (!n) return;
       try { GifOS.store.setName(n); } catch (e) {}
       lsSet(NAMED_KEY, '1');
-      try { C.broadcastStatus(); } catch (e) {}   // the room learns the name with this seat's next status
+      try { C.act.sendStatus(); } catch (e) {}   // the room learns the name with this seat's next status
       showNameCard(false);
       sendChat();
     }
@@ -924,7 +923,7 @@
     // device's own pictures of the screens it is shown (the media plane takes them by the core's rules: model.media.shots());
     // UNTICKED until the person ticks it (a page left open for hours must not fill the browser's memory unseen), remembered
     // in this browser (the core keeps the pick: model.chat.shots().pick, act.shots(on)).
-    function trKept() { try { return !!C.trKeeps(); } catch (e) { return false; } }
+    function trKept() { try { return !!C.model.cc.trKeeps(); } catch (e) { return false; } }
     function trShows() { return controls.has('transcript') && why === 'ok' && roomHosted() && trKept(); }
     function shotsOn() { try { return !!C.model.chat.shots().pick; } catch (e) { return false; } }   // default off
     function shotWho(s) { return tr('trShotWho', '{name}\'s screen', { name: s.name || '?' }); }   // this page shows other people's screens only
@@ -935,7 +934,7 @@
     var trSig = '';
     function trItems() {
       var lines = [], shots = [];
-      try { lines = C.trBlocks(); } catch (e) {}
+      try { lines = C.model.cc.trBlocks(); } catch (e) {}
       try { shots = C.model.media.shots() || []; } catch (e) {}
       if (!shots.length) return lines;
       return lines.concat(shots.map(function (s) { return { at: s.at, shot: s }; })).sort(function (a, b) { return a.at - b.at; });
@@ -943,7 +942,7 @@
     function renderTrPanel() {
       if (panel !== 'tr') return;
       var items = trItems(), mine = '';
-      try { mine = C.trLang(); } catch (e) {}
+      try { mine = C.model.cc.trLang(); } catch (e) {}
       var last = items[items.length - 1];
       var sig = items.length + ':' + (last ? (last.shot ? last.shot.id : last.end + ':' + last.text.length) : '') + ':' + shotsOn();
       if (sig === trSig) return;
@@ -964,7 +963,7 @@
           li.appendChild(cap); li.appendChild(img);
         } else {
           var who = document.createElement('b'); who.textContent = String(l.by || tr('someone', 'Someone')).slice(0, GifOS.link.NAME_MAX);
-          var tx = document.createElement('span'); tx.textContent = String(C.trNote(l) + l.text).slice(0, 4000);
+          var tx = document.createElement('span'); tx.textContent = String(C.model.cc.trNote(l) + l.text).slice(0, 4000);
           li.appendChild(who); li.appendChild(tx);
           if (l.lang && l.lang !== mine) { var lg = document.createElement('small'); lg.textContent = ' (' + l.lang + ')'; li.appendChild(lg); }
         }
@@ -983,7 +982,7 @@
     }
 
     // ---- REACTIONS: the meeting's audience reactions, sent the same way. Shown while the host lets guests react.
-    function reactShows() { var ok = false; try { ok = !!C.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && roomHosted() && ok; }
+    function reactShows() { var ok = false; try { ok = !!C.model.chat.viewerMayReact(); } catch (e) { ok = false; } return controls.has('reactions') && why === 'ok' && roomHosted() && ok; }
     var reactSig = '';
     function paintReactBtn() {
       var b = $('emb-react');
@@ -1006,7 +1005,7 @@
     }
     function sendReact(e, from) {
       if (!reactShows()) return;
-      try { C.sendAudienceReact(e); } catch (x) { return; }
+      try { C.act.audienceReact(e); } catch (x) { return; }
       var fly = document.createElement('span'); fly.className = 'emb-react-fly'; fly.textContent = e; fly.setAttribute('aria-hidden', 'true');
       var r = from.getBoundingClientRect();
       fly.style.left = Math.round(r.left + r.width / 2) + 'px'; fly.style.top = Math.round(r.top) + 'px';
@@ -1251,7 +1250,7 @@
       tried = true;
       $('emb-pw').value = '';
       $('emb-card').hidden = true;
-      C.joinWithPw(pw);
+      C.act.joinWithPw(pw);
       paint();
     };
     if (controls.has('volume')) {
@@ -1289,20 +1288,20 @@
       row.hidden = false;
       var dbgUrl = '';
       // The embed's record is a small ring: the newest few sessions, a few MB. Set before the recorder's first batch.
-      try { var D0 = C.model.net.DLOG(), s0 = C.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS, surface: 'embed' }); } catch (e) {}
+      try { var D0 = C.model.net.DLOG(), s0 = C.model.net.dlogStoreGet(); if (D0 && s0 && s0.limit) s0.limit({ cap: D0.EMBED_CAP, keepSessions: D0.EMBED_SESSIONS, surface: 'embed' }); } catch (e) {}
       var clr = $('emb-debug-clear'), cfm = $('emb-debug-confirm');
       var askClear = function (on) { if (cfm) cfm.hidden = !on; if (clr) clr.hidden = !!on; };
       if (clr) clr.onclick = function () { askClear(true); };
       if ($('emb-debug-no')) $('emb-debug-no').onclick = function () { askClear(false); };
       if ($('emb-debug-yes')) $('emb-debug-yes').onclick = function () {
         askClear(false);
-        var st = null; try { st = C.dlogStoreGet(); } catch (e) {}
+        var st = null; try { st = C.model.net.dlogStoreGet(); } catch (e) {}
         Promise.resolve(st && st.clear()).then(function () { note.textContent = ' ' + tr('dbgCleared', 'Cleared.'); }, function () { note.textContent = ' ' + tr('dbgFail', 'Could not export the debug log.'); });
       };
       var SECRET = /"([A-Za-z0-9_.-]*(?:pass|pw|secret|cred|token|auth|private|seed|apikey|roomkey|hostkey)[A-Za-z0-9_.-]*)"\s*:\s*"(?:[^"\\]|\\.)*"/gi;
       btn.onclick = function () {
         var D = null, store = null;
-        try { D = C.model.net.DLOG(); store = C.dlogStoreGet(); } catch (e) {}
+        try { D = C.model.net.DLOG(); store = C.model.net.dlogStoreGet(); } catch (e) {}
         if (!D || !store) { note.textContent = ' ' + tr('dbgNone', 'No debug log on this device.'); return; }
         btn.disabled = true; note.textContent = '';
         Promise.resolve().then(function () { try { if (C.model.net.dlogRec() && C.model.net.dlogRec().live()) return C.model.net.dlogRec().flush(true); } catch (e) {} })

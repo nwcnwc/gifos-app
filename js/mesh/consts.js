@@ -182,7 +182,7 @@
     L26_LIST: 256,   // C++: mesh.cpp:L26_LIST
     L24_RATE: 8,   // C++: mesh.cpp:L24_RATE
     L24_BURST: 64,   // C++: mesh.cpp:L24_BURST
-    L24_ALL: 400,   // C++: mesh.cpp:L24_ALL
+    L24_ALL: 100,   // C++: mesh.cpp:L24_ALL
     L24_YIELDED: 120,   // C++: mesh.cpp:L24_YIELDED
     L25_ORD_AGE: 600,   // C++: mesh.cpp:L25_ORD_AGE
     L25_WAIT: 16,   // C++: mesh.cpp:L25_WAIT
@@ -221,7 +221,7 @@
     L16_FAN: 1,   // C++: mesh_island.inc:L16_FAN
     L16_WAVE: 12,   // C++: mesh_island.inc:L16_WAVE
     L16_HEDGE: 4,   // C++: mesh_island.inc:L16_HEDGE
-    L711_MAX: 2,   // C++: mesh_rcleft.inc:L711_MAX
+    L711_MAX: 5,   // C++: mesh_rcleft.inc:L711_MAX
     L711_WIN: 60,   // C++: mesh_rcleft.inc:L711_WIN
     L711_PEND: 16,   // C++: mesh_rcleft.inc:L711_PEND
     KEEP_MAX: 4,   // C++: mesh_linkset.inc:KEEP_MAX
@@ -329,6 +329,7 @@
     SIG_RETRY_POLITE: 10,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_POLITE
     SIG_RETRY_QUIET: 60,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_QUIET
     SIG_RETRY_KICK_MAX: 4,   // C++: mesh_dialsig_fab.inc:SIG_RETRY_KICK_MAX
+    SIG_BOUNCE_T: 1,   // C++: mesh_dialsig_fab.inc:SIG_BOUNCE_T
     UNREACH_T: 38,   // C++: mesh_unreach_fab.inc:UNREACH_T
     L49_TTL: 2,   // C++: mesh_rowmix.inc:L49_TTL
     L49_PULL: 8,   // C++: mesh_rowmix.inc:L49_PULL
@@ -746,6 +747,7 @@
     EV_SIGA: 10,   // C++: mesh_link.inc:EV_SIGA
     EV_SIGN: 11,   // C++: mesh_link.inc:EV_SIGN
     EV_DCALL: 12,   // C++: mesh_link.inc:EV_DCALL
+    EV_SIGR: 13,   // C++: mesh_link.inc:EV_SIGR
     PB_DOORS: 0,   // C++: mesh_link.inc:PB_DOORS
     PB_KNOCKS: 1,   // C++: mesh_link.inc:PB_KNOCKS
     PB_S1: 2,   // C++: mesh_link.inc:PB_S1

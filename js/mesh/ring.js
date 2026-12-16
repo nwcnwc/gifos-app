@@ -53,8 +53,8 @@
       if (this.TICK - this.lineStrAt <= K.RELAY_TTL) return true;   // L8.46.4: the door and a stranger's own stamp (lineNote)
       { let n = 0; for (const t of this.lineC7.values()) if (this.TICK - t <= K.RELAY_TTL && ++n >= 2) return true; }
       let a = -1, an = 0, b = -1, bn = 0;
-      for (const e of this.lineSeen.values()) {
-        const l = e[0]; if (l === this.line || this.TICK - e[1] > K.RELAY_TTL) continue;
+      for (const [x, e] of this.lineSeen) {
+        const l = e[0]; if (l === this.line || this.TICK - e[1] > K.RELAY_TTL || !this.lineStranger(x)) continue;   // L8.38.1: a seat the door has named as a stranger; a stamp alone is one page's word, however many pages share it
         if (a < 0 || a === l) { a = l; if (++an >= 2) return true; } else if (b < 0 || b === l) { b = l; if (++bn >= 2) return true; }
       }
       return false;

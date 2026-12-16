@@ -8,7 +8,7 @@
  *   viewKit.host(L, opts)   the contract: every name the core and the media plane ask of the view exists. The ones a
  *                           surface has no use for are the linker's counted stand-ins (as the Node host's headless view);
  *                           a view VARIABLE the media plane reads is real (opts.elements, else a detached element);
- *                           a view function whose result the core takes apart returns a record (makeTile).
+ *                           a tile the core says is born (makeTile) is declared back: act.sink(tile, { role: 'tile', id, parts }).
  *   viewKit.part(stamp, make)  the surface's view part: make(L) -> { names, setup }; names publish at the first step,
  *                           setup() wires input after the core's whole top level.
  *   readings                watchCount, nameOf, present: what the core already decided, read for drawing.
@@ -37,9 +37,6 @@
   var GifOS = root.GifOS = root.GifOS || {};
   var own = Object.prototype.hasOwnProperty;
 
-  // a participant's tile and its parts (js/core/node.js VIEW_RECORDS)
-  var RECORDS = { makeTile: ['tile', 'video', 'label', 'avatar', 'chips', 'cap', 'modbar', 'voteBtn'] };
-
   function host(L, opts) {
     opts = opts || {};
     var P = GifOS.coreParts || {};
@@ -62,18 +59,15 @@
       var d = Object.getOwnPropertyDescriptor(names, n);
       if (d && d.get) { try { d.get(); } catch (e) { vr(n, document.createElement(/Btn$/.test(n) ? 'button' : 'div')); } }
     });
-    Object.keys(RECORDS).forEach(function (n) {
-      if (opts.records && opts.records[n]) { fn(n, opts.records[n]); return; }
-      fn(n, function () { var r = {}; RECORDS[n].forEach(function (k) { r[k] = GifOS.core.placeholder('view.' + n + '().' + k); }); return r; });
-    });
     return {
       C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
       wants: function (n) { return own.call(needs, n); },
       // paint(n...): each named paint call the core makes is this surface's one repaint
-      paintsAll: function (list, paint) { list.forEach(function (n) { if (own.call(needs, n)) fn(n, paint); }); },
+      paintsAll: function (list, paint) { list.forEach(function (n) { fn(n, paint); }); },   // a paint the core says on the bus is no need: every listed name paints
       finish: function () {
         Object.keys(mine).forEach(function (n) { Object.defineProperty(names, n, { value: mine[n], writable: true, enumerable: true, configurable: true }); });
         names.standInsForTest = function () { return Array.from(counts); };
+        if (L.bus) L.bus.on(Object.assign({}, mine));   // each painter of this view, on the link's paint bus (THINZERO)
         return names;
       },
     };
@@ -103,15 +97,15 @@
   // ---- readings of the core's answers ----
   function watchCount(C) {   // people watching: the room less the stage and the hosts
     var up = new Set();
-    try { C.stageIds().forEach(function (id) { up.add(id); }); } catch (e) {}
-    try { C.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
-    return Math.max(0, C.roomHeadCount() - up.size);
+    try { C.model.stage.ids().forEach(function (id) { up.add(id); }); } catch (e) {}
+    try { C.model.door.adminsNow().forEach(function (id) { up.add(id); }); } catch (e) {}
+    return Math.max(0, C.model.members.roomHeadCount() - up.size);
   }
   function nameOf(C, id, label) {
     if (label) return String(label);
     try {
-      if (id && id === C.myId && typeof C.myName === 'function') return String(C.myName() || '');
-      var p = C.peers && typeof C.peers.get === 'function' ? C.peers.get(id) : null;
+      if (id && id === C.model.me.myId()) return String(C.model.me.myName() || '');
+      var p = C.model.roster.peers() && typeof C.model.roster.peers().get === 'function' ? C.model.roster.peers().get(id) : null;
       if (p && p.name) return String(p.name);
     } catch (e) {}
     return '';
@@ -119,10 +113,10 @@
   // who is here: me first, then everyone the core links to, each with the mute state their status says
   function present(C) {
     var out = [];
-    try { out.push({ id: C.myId, name: nameOf(C, C.myId) || 'You', me: true, muted: !!(C.myStatus && C.myStatus.mic === false) }); } catch (e) {}
+    try { out.push({ id: C.model.me.myId(), name: nameOf(C, C.model.me.myId()) || 'You', me: true, muted: !!(C.model.me.myStatus() && C.model.me.myStatus().mic === false) }); } catch (e) {}
     try {
-      C.peers.forEach(function (p, id) {
-        var st = C.statusOf && C.statusOf.get ? C.statusOf.get(id) : null;
+      C.model.roster.peers().forEach(function (p, id) {
+        var st = C.model.roster.statusOf() && C.model.roster.statusOf().get ? C.model.roster.statusOf().get(id) : null;
         out.push({ id: id, name: (p && p.name) || '', me: false, muted: !!(st && st.mic === false), bot: !!(st && st.bot) });
       });
     } catch (e) {}
@@ -209,7 +203,7 @@
   // Report is NOT on the main control row (Nathan 2026-11-26: a crowd would press it): it lives in the embed's info
   // panel and the meeting's More menu (clearReportButton), behind a confirm sheet that points to the police / NCMEC and
   // sends GifOS only the host's credential id. One report per device per room, kept here (local).
-  function say(C, k, en) { try { return C.uiText(k, en); } catch (e) { return en; } }
+  function say(C, k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } }
   function reportKey() { return 'gifos.clearrep:' + location.pathname + location.hash; }
   function reportedHere() { try { return localStorage.getItem(reportKey()) === '1'; } catch (e) { return !!reportedHere.mem; } }
   function markReported() { reportedHere.mem = true; try { localStorage.setItem(reportKey(), '1'); } catch (e) {} }
@@ -219,7 +213,7 @@
     try { var u = new URL(document.referrer || ''); if (/^https?:$/.test(u.protocol)) return u.origin + u.pathname; } catch (e) {}
     return '';
   }
-  function clearReport(C, send) {   // send: the core's reportClearHost (default C.reportClearHost)
+  function clearReport(C, send) {   // send: the core's reportClearHost (default C.act.reportClearHost)
     var m = document.getElementById('clearnopw-report');
     if (m) m.remove();
     m = document.createElement('div');
@@ -286,7 +280,7 @@
         if (!notice.work || !notice.where || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notice.email) || !notice.name || !notice.good || !notice.accurate) { cpNeed.hidden = false; return; }
       }
       tell.disabled = true;
-      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
+      Promise.resolve().then(function () { return send ? send(cat, ref, notice) : C.act.reportClearHost(cat, ref, notice); }).catch(function () { return 'failed'; }).then(function (r) {
         if (r === 'sent' && cat !== 'copyright') markReported();   // a copyright notice is deliberate: it never locks the sheet
         p2.textContent = r === 'sent' ? say(C, 'clearRepSent', 'Sent. Thank you.') : say(C, 'clearRepFailed', 'Could not send. Please try again later.');
         tell.disabled = r === 'sent';
@@ -304,7 +298,7 @@
   function clearReportButton(C, parent, id, cls, send) {
     if (!parent) return null;
     var st = { mode: '' };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var b = document.getElementById(id);
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
@@ -323,13 +317,13 @@
   function clearButtons(C, bar, cls, before) {
     if (!bar) return;
     var st = { mode: '', tapped: false };
-    try { st = C.clearNoPwState() || st; } catch (e) {}
+    try { st = C.model.blur.clearNoPwState() || st; } catch (e) {}
     var ids = ['clear-tap', 'clear-reblur'], els = {};
     ids.forEach(function (id) {
       var b = document.getElementById(id);
       if (!b) {
         b = document.createElement('button'); b.type = 'button'; b.id = id; if (cls) b.className = cls; b.hidden = true;
-        b.onclick = id === 'clear-tap' ? function () { try { C.tapUnblur(); } catch (e) {} } : function () { try { C.blurAgain(); } catch (e) {} };
+        b.onclick = id === 'clear-tap' ? function () { try { C.act.tapUnblur(); } catch (e) {} } : function () { try { C.act.blurAgain(); } catch (e) {} };
         if (before && before.parentNode === bar) bar.insertBefore(b, before); else bar.appendChild(b);
       }
       els[id] = b;
@@ -430,7 +424,7 @@
       C.act.sink(v, { role: 'strip', id: 'sgs', face: { pic: 'strip' } });   // the plane plays the strip here, at the Stage's blur
       // NAME THE SHARE: a composited strip carries no attribution of its own (a shared screen's pixels say nothing of whose
       // window it is); the label says it, from gossip, the same on every device.
-      var me = C.model.me.myId(), shr = C.screenSharers();
+      var me = C.model.me.myId(), shr = C.model.share.screenSharers();
       var lbEl = el.querySelector('.rlabel');
       if (lbEl) {
         var guest = say(C, 'aGuest', 'A guest'), join = say(C, 'nameJoin', ' & ');
@@ -457,7 +451,7 @@
         if (stop.textContent !== word) stop.textContent = word;
       } else if (stop) stop.remove();
       marks(el);
-      var ids = String(C.stageIds());
+      var ids = String(C.model.stage.ids());
       if (!last || last.sid !== m.sid || last.ids !== ids) changed = true;
       last = { sid: m.sid, ids: ids };
       after(changed);
@@ -483,8 +477,8 @@
     }
     var view = M ? M.stageViewNow : null, ids = [];
     try {
-      if (view === 'self') ids = [C.myId];
-      else if (view !== 'screen') ids = C.stageIds().slice();
+      if (view === 'self') ids = [C.model.me.myId()];
+      else if (view !== 'screen') ids = C.model.stage.ids().slice();
     } catch (e) { ids = []; }
     var vw = v ? v.videoWidth : 0, vh = v ? v.videoHeight : 0, W = el.clientWidth, H = el.clientHeight;
     var want = (vw > 0 && vh > 0 && W > 0 && H > 0) ? ids : [];
@@ -503,7 +497,7 @@
       var t = box.children[i];
       if (!t) { t = document.createElement('span'); t.className = 'stgname'; box.appendChild(t); }
       var nm = nameOf(C, want[i]);
-      try { if (!nm && C.displayName) nm = String(C.displayName(want[i]) || ''); } catch (e) {}
+      try { if (!nm) nm = String(C.model.roster.displayName(want[i]) || ''); } catch (e) {}
       if (t.textContent !== nm) t.textContent = nm;
       t.hidden = !nm;
       t.style.left = Math.round(ox + i * cw) + 'px';
@@ -525,7 +519,7 @@
     var want = [];
     for (var i = 0; i < (cells || []).length; i++) {
       var c = cells[i]; if (!c || !c.pid || !(c.w > 2) || !(c.h > 2)) continue;
-      var card = false; try { card = typeof C.cardFor === 'function' && !!C.cardFor(c.pid); } catch (e) { card = false; }
+      var card = false; try { card = !!C.model.roster.cardFor(c.pid); } catch (e) { card = false; }
       if (card) want.push(c);
     }
     if (!want.length) { if (box) box.remove(); return; }
@@ -535,7 +529,7 @@
       if (nm) host.insertBefore(box, nm); else host.appendChild(box);
     }
     while (box.children.length > want.length) box.removeChild(box.lastChild);
-    var me = ''; try { me = String(C.myId || ''); } catch (e) {}
+    var me = ''; try { me = String(C.model.me.myId() || ''); } catch (e) {}
     for (var j = 0; j < want.length; j++) {
       var w = want[j], el = box.children[j];
       if (!el) { el = doc.createElement('div'); el.className = 'cellcard'; el.appendChild(doc.createElement('span')); box.appendChild(el); }
@@ -545,8 +539,8 @@
         if (isMe) { var a = GifOS.store && GifOS.store.identity().avatar; if (a) { url = a.url || ''; hash = a.hash || ''; } }
         else { var q = C.model.roster.peers().get(w.pid); if (q && q.avatarUrl) { url = q.avatarUrl; hash = q.avatarHash || ''; } }
       } catch (e) {}
-      var name = nameOf(C, w.pid); try { if (!name && C.displayName) name = String(C.displayName(w.pid) || ''); } catch (e) {}
-      var ini = ''; try { ini = C.nameInitial ? String(C.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
+      var name = nameOf(C, w.pid); try { if (!name) name = String(C.model.roster.displayName(w.pid) || ''); } catch (e) {}
+      var ini = ''; try { ini = GifOS.pure.nameInitial ? String(GifOS.pure.nameInitial(name)) : String(name || '').slice(0, 1).toUpperCase(); } catch (e) {}
       el.dataset.pid = String(w.pid);
       el.style.left = Math.round(w.x) + 'px'; el.style.top = Math.round(w.y) + 'px';
       // The whole cell: no pack burns a name, so there is no band to leave showing; the names go above the card
@@ -580,7 +574,7 @@
   var CELL_NAME_MIN_PX = 48;
   function cellName(C, pid) {
     var nm = '';
-    try { nm = String((C.displayName ? C.displayName(pid) : nameOf(C, pid)) || ''); } catch (e) { nm = ''; }
+    try { nm = String(C.model.roster.displayName(pid) || ''); } catch (e) { nm = ''; }
     if (nm && nm !== '\u2026') return nm;
     try {
       var mn = C.model && C.model.net && C.model.net.meshNode ? C.model.net.meshNode() : null;
@@ -882,8 +876,8 @@
     var blob = f.blob, name = f.name, SS = null, pics = [], zipped = Promise.resolve();
     try { SS = GifOS.shareShots; pics = C.model.media.shots() || []; } catch (e) {}
     if (SS && pics.length) {
-      var mine = C.trLang();
-      var lines = C.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.trNote(l) + l.text }; });
+      var mine = C.model.cc.trLang();
+      var lines = C.model.cc.trBlocks().map(function (l) { return { at: l.at, text: '[' + new Date(l.at).toLocaleTimeString() + '] ' + l.by + (l.lang && l.lang !== mine ? ' (' + l.lang + ')' : '') + ': ' + C.model.cc.trNote(l) + l.text }; });
       zipped = SS.exportZip(lines, name.replace(/\.txt$/, '').replace(/_/g, ' '), who, pics).then(function (z) { blob = z; name = name.replace(/\.txt$/, '.zip'); }, function () {});
     }
     // Sealing on (js/gifos-atrest.js): the .txt or .zip is saved encrypted. A required seal that cannot be made
@@ -912,7 +906,7 @@
   // -> { click, tap, isOpen, close }
   function micControls(C, btn, opts) {
     opts = opts || {};
-    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var T = function (k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } };
     var holdT = 0, held = false;
     function box() { return document.getElementById('micchooser'); }
     function isOpen() { var el = box(); return !!(el && !el.hidden); }
@@ -1048,7 +1042,7 @@
   var camCtl = null;   // the page's camera chooser: the microphone chooser shuts it as it opens
   function camControls(C, btn, opts) {
     opts = opts || {};
-    var T = function (k, en) { try { return C.uiText(k, en); } catch (e) { return en; } };
+    var T = function (k, en) { try { return GifOS.pure.uiText(k, en); } catch (e) { return en; } };
     var then = null, anchorEl = null;
     function box() { return document.getElementById('camchooser'); }
     function isOpen() { var el = box(); return !!(el && !el.hidden); }
@@ -1122,7 +1116,7 @@
       anchorEl = anchor || btn;
       el.dataset.anchor = (anchorEl && anchorEl.id) || 'cam';
       el.setAttribute('aria-label', T('camChooseAria', 'Choose how you appear'));
-      var wish = C.blurLevel(C.model.me.myStatus().blur);
+      var wish = GifOS.pure.blurLevel(C.model.me.myStatus().blur);
       Array.prototype.forEach.call(el.querySelectorAll('button[data-cam-blur]'), function (b) { b.setAttribute('aria-checked', String(+b.dataset.camBlur === wish)); });
       fillCamDevices(rows());
       if (GifOS.meetBgfx) GifOS.meetBgfx.fillPicker(el, T);
@@ -1238,10 +1232,9 @@
       if (!C || !C.model) return '';
       if (!C.model.media.heard()) return 'muted';
       if (!(Number(C.model.media.mix().stage) > 0)) return 'volume';
-      if (!M) return '';
-      if (typeof M.soundHeld === 'function' && M.soundHeld()) return 'held';
+      if (C.model.media.soundHeld()) return 'held';   // the plane's held sound, asked through the meeting
     } catch (e) {}
     return '';
   }
-  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, RECORDS: RECORDS, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
+  GifOS.viewKit = { version: 1, soundOff: soundOff, clock: clock, micControls: micControls, camControls: camControls, shotsTap: shotsTap, faceRect: faceRect, packGrid: packGrid, host: host, part: part, watchCount: watchCount, nameOf: nameOf, present: present, pip: pip, fullscreen: fullscreen, armAppGif: armAppGif, clearButtons: clearButtons, clearReport: clearReport, clearReportButton: clearReportButton, stageTile: stageTile, stageNames: stageNames, cellCards: cellCards, cellNames: cellNames, cellNamesOver: cellNamesOver, cellName: cellName, calm: calm, facePaint: facePaint, camChooser: camChooser, stageInset: stageInset, stageFloat: stageFloat, trDownload: trDownload, careLines: careLines, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);

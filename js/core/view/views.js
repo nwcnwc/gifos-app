@@ -1,6 +1,6 @@
 /*
- * meet-views.js — place comfy tiles, show the stadium whole, drag the bar.
- * Layer: Views (files.json "pageLib").
+ * core/view/views.js — place comfy tiles, show the stadium whole, drag the bar.
+ * Layer: Views (js/core/view/views.js; files.json "pageLib").
  * Geometry comes from meet-zones.js and meet-layout.js. This file touches the DOM and nothing
  * about peers: the page hands it elements and numbers.
  *
@@ -10,7 +10,7 @@
  */
 (function (root) {
   const GifOS = root.GifOS = root.GifOS || {};
-  const TM = GifOS.timings || require('./timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
+  const TM = GifOS.timings || require('../../timings.js');   // every wait and timeout: js/timings.js, loaded before this file (required where there is no page)
 
   const GUTTER = 8;
   // A join storm keeps changing the composite's frame. The settle hold

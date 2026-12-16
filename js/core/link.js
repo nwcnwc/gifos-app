@@ -223,10 +223,16 @@
     return '';
   }
 
+  // Is this link a broadcast's (a /cast address, or the fragment's cast flag)? A history entry's home is read from its
+  // link, never from the list it sits in. base: the page's origin, for a relative link. false for anything unreadable.
+  function isCast(url, base) {
+    try { var u = new URL(String(url || ''), base); return !!read(u.pathname, '', u.hash).cast; } catch (e) { return false; }
+  }
+
   // The room key the device's stores use: "<room>" or "<room>.<verifier>".
   function roomKey(f) { return f && f.room ? f.room + (f.v ? '.' + String(f.v).toLowerCase() : '') : ''; }
 
-  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE, roomName: roomName, splitKey: splitKey, nameOfKey: nameOfKey, encodeRoom: encodeRoom, ROOM_MAX: ROOM_MAX, NAME_MAX: NAME_MAX };
+  var api = { read: read, hash: hash, route: route, pageFor: pageFor, home: home, homeHash: homeHash, parseInput: parseInput, extra: extra, isCast: isCast, roomKey: roomKey, ROOM: ROOM, VER: VER, CODE: CODE, roomName: roomName, splitKey: splitKey, nameOfKey: nameOfKey, encodeRoom: encodeRoom, ROOM_MAX: ROOM_MAX, NAME_MAX: NAME_MAX };
   // A CommonJS host (the Node core host's own realm) takes the exports and nothing else; a page or a participant's
   // context gets GifOS.link (and GifOSLink for the channel loaders, which run before anything else defines GifOS).
   if (typeof module === 'object' && module && module.exports) { module.exports = api; return; }

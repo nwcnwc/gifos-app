@@ -11,7 +11,7 @@
  * WHAT IT DOES
  *   codecs(werift, rtcpFeedback)   the H.264 formats this seat offers: Constrained Baseline, level 3.1, mode 1 (every
  *                                  browser decodes it, the old iPads in hardware)
- *   source({ timings })            -> { track, write(au, ms), onKeyframe(fn), stats(), close() }: a camera.
+ *   source({ timings })            -> { track, write(au, ms), onKeyframe(fn), onTune(fn), stats(), close() }: a camera.
  *     The track's codec is H.264, so werift never puts it on a sender whose pair agreed on another codec.
  *     write(au, ms): one access unit (one picture: Annex B, start codes, any NAL units). Access unit delimiters and
  *       filler are dropped. The newest SPS and PPS are kept and put in front of every IDR picture that lacks them, so a
@@ -119,7 +119,7 @@
       const track = new W.MediaStreamTrack({ kind: 'video', ssrc: (Math.random() * 0xfffffffe + 1) >>> 0 });
       track.codec = fmt;   // a source codec: werift keeps this track off a sender negotiated for any other codec
       const keyFns = new Set();
-      const st = { frames: 0, keyframes: 0, dropped: 0, packets: 0, bytes: 0, asks: 0, asksPassed: 0, lastAskAt: 0, lastKeyAt: 0, keyAfterAskMs: [] };
+      const st = { tune: null, tunes: 0, frames: 0, keyframes: 0, dropped: 0, packets: 0, bytes: 0, asks: 0, asksPassed: 0, lastAskAt: 0, lastKeyAt: 0, keyAfterAskMs: [] };
       // THE LATEST KEYFRAME (the Node Core's explicit-content check, ports/xv.js): the newest IDR picture with its SPS and PPS,
       // as Annex B, for the host to decode when the check looks. One copy per IDR; nothing is decoded here.
       let lastKey = null;
@@ -127,6 +127,10 @@
       let sps = null, pps = null, seq = (Math.random() * 0xffff) | 0, t0 = -1, lastTs = -1, started = false, closed = false, askOpen = 0;
       // The frames this source has sent: a stager's beat carries the count, so its viewers tell a still picture from a dead one.
       track.gifosFrames = () => st.frames;
+      // THE SEND LADDER'S STEP (the plane's adapt): { maxBitrate, maxFramerate, scaleDown } for this camera; the host hands it to
+      // its encoder through onTune. A source whose encoder cannot change rate ignores it; the track keeps the newest step (st.tune).
+      const tuneFns = new Set();
+      track.gifosTune = (p) => { if (closed || !p) return; st.tune = { maxBitrate: +p.maxBitrate || 0, maxFramerate: +p.maxFramerate || 0, scaleDown: +p.scaleDown || 1 }; st.tunes++; for (const f of tuneFns) { try { f(st.tune); } catch (e) {} } };
       // A viewer lost the picture (the host calls this from any sender carrying the track: PLI or FIR).
       track.gifosKeyframe = (why) => {
         if (closed) return;
@@ -184,8 +188,9 @@
         track,
         write,
         onKeyframe(fn) { if (typeof fn === 'function') keyFns.add(fn); return () => keyFns.delete(fn); },
+        onTune(fn) { if (typeof fn === 'function') { tuneFns.add(fn); if (st.tune) { try { fn(st.tune); } catch (e) {} } } return () => tuneFns.delete(fn); },
         stats: () => Object.assign({}, st, { keyAfterAskMs: st.keyAfterAskMs.slice(), started }),
-        close() { if (closed) return; closed = true; keyFns.clear(); lastKey = null; try { track.stop(); } catch (e) {} },
+        close() { if (closed) return; closed = true; keyFns.clear(); tuneFns.clear(); lastKey = null; try { track.stop(); } catch (e) {} },
       };
     }
     return { codecs, source };

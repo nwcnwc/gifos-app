@@ -121,11 +121,12 @@
         }
         return;
       }
-      if (!this.l25Stand(m.id) && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id && !prov && !(ppn && m.pp === this.occGet(m.ck)) && !this.l2521First(m, sure)) {
+      let l1653 = false; if (this.f.fabricDoors() && ckPc(m.ck) === 0 && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id) l1653 = !!this.l165Have(m.ck, m.id) && !!this.l165Have(m.ck, this.occGet(m.ck));   // L16.5.3: I hold both claimants' placements: L16.5 orders them below, L25's hold is no second order
+      if (!l1653 && !this.l25Stand(m.id) && this.occGet(m.ck) >= 0 && this.occGet(m.ck) !== m.id && this.occGet(m.ck) !== id && !prov && !(ppn && m.pp === this.occGet(m.ck)) && !this.l2521First(m, sure)) {
         const la = this.lkAt.get(m.ck); const bi = this.byeId.get(m.ck);
         if (la !== undefined && TICK - la <= K.L25_BEAT && (!this.translost.has(m.ck) || this.heldRedial(m.ck, this.occGet(m.ck), K.L25_BEAT)) /* L25.24: a channel I read lost carries no beats */ && !(this.byeAt.has(m.ck) && bi !== undefined && bi === this.occGet(m.ck))) {
           lv.L25_TWICE++;
-          if (sure) { const yt = this.l25YieldTo.get(m.id); if (yt === undefined || TICK - yt >= 16) { if (this.l25YieldTo.size > 64) this.l25YieldTo.clear(); this.l25YieldTo.set(m.id, TICK); const y = newMsg('YIELD'); y.ck = m.ck; y.id = id; y.nc = this.occGet(m.ck); if (this.byeFloor(y.nc, m.ck) >= 0) this.l167Attach(y, m.ck, y.nc);   /* L25.19.1 */ this.emit(m.id, y); } }
+          if (sure && !this.translost.has(m.ck)) {   /* L25.24.1: a re-dial holds my view of the cell and evicts nobody */ const yt = this.l25YieldTo.get(m.id); if (yt === undefined || TICK - yt >= 16) { if (this.l25YieldTo.size > 64) this.l25YieldTo.clear(); this.l25YieldTo.set(m.id, TICK); const y = newMsg('YIELD'); y.ck = m.ck; y.id = id; y.nc = this.occGet(m.ck); if (this.byeFloor(y.nc, m.ck) >= 0) this.l167Attach(y, m.ck, y.nc);   /* L25.19.1 */ this.emit(m.id, y); } }
           return;
         }
       }   // L25: a bare word does not take a cell from a seat whose beats reach me over its own channel
@@ -229,6 +230,23 @@
       this.clearVouch(m.ck, m.id, 'hello');
     },
 
+    // C++: mesh_seat.inc:Seat::l2526Ruled
+    // L25.26: a stand is an appeal, heard once: a later yield from the same arbiter for the same rival, past one appeal round trip (2*RC_LAND)
+    // and within LEASE_T of my first stand to it, is a ruling made with my proof in hand; a rival whose own goodbye from my cell I hold is stale news.
+    l2526Ruled(by, rival) {
+      const it = this.standAt.get(by); if (it === undefined || it.rival !== rival) return false;
+      const d = this.TICK - it.at; if (it.at < this.seatedAt || d <= 2 * K.RC_LAND || d > K.LEASE_T) return false;
+      if (this.byeFloor(rival, ckey(this.coord)) >= 0) { this.trace('L25.26-GONE', this.id, this.coord, 'by=%d rival=%d', by, rival); return false; }
+      if (!it.logged) { it.logged = true; this.trace('L25.26-RULED', this.id, this.coord, 'by=%d rival=%d since=%lld', by, rival, d); }
+      return true;
+    },
+    // C++: mesh_seat.inc:Seat::l2526Stand
+    // the first stand of an appeal keeps its tick; a bounded table
+    l2526Stand(by, rival) {
+      const it = this.standAt.get(by); if (it !== undefined && it.rival === rival && it.at >= this.seatedAt && this.TICK - it.at <= K.LEASE_T) return;
+      if (this.standAt.size >= 64) this.standAt.clear();
+      this.standAt.set(by, { rival, at: this.TICK, logged: false });
+    },
     // C++: mesh_seat.inc:Seat::onYield
     onYield(m) {
       const id = this.id, TICK = this.TICK;
@@ -252,8 +270,8 @@
         if (!ok) { const ak = this.arbCellOf(by); const hasAk = ak !== null; if (this.l8511Drop(by)) return;   /* L8.51.1 (mesh_island.inc) */ if (!this.arbiterIs(by) || (hasAk && this.ppPendingSim(ak, by))) { this.pendYBy = by; this.pendYAt = TICK; this.pendYCk = m.ck; this.pendYNc = m.nc; this.pendYPp = m.pp; this.pendYPpAt = m.ppAt; this.pendYPpL = m.ppL; this.pendYBorn = m.born; } return; }
       }
       if (roomTerm(this, 1) && m.nc >= 0 && m.nc !== id) { const cb = this.l829Bye.get(m.nc); if (cb !== undefined && TICK - cb <= K.RELAY_TTL) { this.trace('L8.29-ANSWER', id, this.coord, 'by=%d named=%d', by, m.nc); this.emit(by, hello(ckey(this.coord), id)); return; } }   // L8.29
-      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc)) { this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
-      if (this.l167Stand(m.nc, m.born)) { this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
+      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
+      if (this.l167Stand(m.nc, m.born) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
       if (!this.moving && this.l25Yield(m, by)) return;   // L25
       if (!this.moving && this.placer >= 0 && this.placer !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.placer);
       if (!this.moving && this.l25OrderBy >= 0 && TICK - this.l25OrderAt <= 2 * K.L11_ARRIVE && this.l25OrderBy !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.l25OrderBy);
@@ -287,10 +305,11 @@
       if (this.l13('L13.7') && m.bye && !m.mvd && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && this.coord.i === 0 && m.ck !== ckey(this.coord) && unck(m.ck).pc === this.coord.pc && unck(m.ck).r === this.coord.r) { this.l13ByeKids.set(m.ck, [m.kids ? 1 : 0, TICK]); if (m.child >= 0 && m.child !== id && !this.childOf.has(m.ck)) this.childOf.set(m.ck, m.child); }   // L13.7
       { const lh = this.l20Hold.get(m.ck); if (lh !== undefined && lh.x === m.id && !lh.bye) { lh.bye = true; const hc = unck(m.ck); this.trace('L20-BYE', id, hc, 'mate=%d held=%d', m.id, TICK - lh.at); } }   // L20
       { if (this.l152Bye.size >= 256) this.l152Bye.clear(); this.l152Bye.set(m.id, [m.ck, TICK]); }   // L15.2
-      if (this.l4ExecAt >= 0 && m.id === this.l4Partner) { this.l4ExecAt = -1; this.f.fabricNoteSwap(id, 3); this.trace('SWAP-ABORT', id, this.coord, 'partner=%d left', m.id); }   // L4.3
+      if (this.l4ExecAt >= 0 && m.id === this.l4Partner) { this.l4ExecAt = -1; this.f.fabricNoteSwap(id, 3); this.l4NoSwap(); this.trace('SWAP-ABORT', id, this.coord, 'partner=%d left', m.id); }   // L4.3
       if (m.rel) { this.relWord(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); this.trace('RELOAD-BYE', id, this.hasCoord ? this.coord : null, 'from=%d cell=%s', m.id, coordStr(unck(m.ck))); return; }   // L3.11: a reload mark is a positive word
       // C++: mesh_seat.inc:Seat::onLeave
       this.f.l23GreetRelease(id, m.id);   // the seat that greeted me has left: the greeting it had started here ends with it (a reload is not a goodbye)
+      if (m.bye && !m.mvd) this.l1d7Bye(m.id);   // L1.7: a seat I gave a leaf order to says goodbye (a reload mark returned above)
       if (m.bye && !m.mvd) { this.noteBye(m.id); if (m.sig) this.mWordStamp(m.id, m.sigAt); if (m.id !== id) this.dials.holdGone(m.id, TICK + K.GONE_DIAL); }
       if (m.mvd && m.ck < 65536) { this.l3109Ck = m.ck + 1; this.l3109At = this.TICK; }   // L3.10.9
       this.memo.delete(m.ck);   // L3.10a (the relay's greeter-gone is a death word, never a goodbye: it does not reach here, L3.1)
@@ -308,6 +327,7 @@
         let okR; { const t = this.tenOf.get(m.ck); okR = (t !== undefined && t[0] === m.id) ? (m.tn >= 0 && m.tn === t[1]) : liveR; }
         // L9.6
         if (!okR || this.occGet(m.ck) !== m.id || m.ck === ckey(this.coord)) return;
+        this.l1d7Bye(m.id);   // L1.7: the same word, relayed by a mate
         if (this.relStake(m.ck)) { this.byeRelay(m); return; }
         { const lc = unck(m.ck); const h = this.occGet(ckey({ pc: lc.pc, r: lc.r, i: 0 })); if ((lc.i === 0 || h < 0 || h === m.id) && !this.relTail(m.ck, m.id)) { this.byeRelay(m); return; } }   // D2.1 (relTail)
         this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck);
@@ -360,6 +380,7 @@
       const id = this.id, f = this.f;
       if (m.from < 0 || m.from === id) return;
       if (m.tag !== 4) this.l14Served.delete(m.from);   // L14
+      if (!m.tag) this.l3312Unneeded(m.from);   // L33.12.1
       if (m.tag === 5) { if (!f.l22Need(id, m.from)) f.l22Agree(id, m.from); else { f.l222Note(id, m.from); f.l28Reply(id, m.from); } return; }   // L14.9: the deep end released the uplink I served: that word was my only reason for the pc, so I agree now, with no settle of my own (a reason of my own keeps it, as any ask)
       if (m.tag === 1) { if (!f.l22Need(id, m.from)) f.l22CloseAsk(id, m.from); return; }   // L22 handshake
       if (m.tag === 3) { f.l22Close(id, m.from); return; }
@@ -433,6 +454,7 @@
           this.l2513Asked(m); const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; c.sig = true; c.sigAt = TICK;
           { const back = m.asker >= 0 && m.asker !== id && m.from >= 0 && m.from !== m.asker; this.l40DrawPut(back ? m.asker : m.from, back ? m.from : -1); }   // L40.6: my lot, ahead of my answer and the way the question came: open if the asker is bound
           if (this.ppCk === ckey(this.coord)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; }
+          if (this.f.fabricDoors() && this.rmBornAt >= 0) c.born = this.rmBornAt;   // L8.11.2: every confirm carries my claim's birth
           if (this.mpK > 0 && this.mpCk === ckey(this.coord)) { c.mpK = this.mpK; c.mpBy = this.mpBy; c.mpAt = this.mpAt; c.mpL = this.mpL; c.mpOld = this.mpOld; }
           if (LINKMODEL && !(m.asker >= 0 && m.asker !== id && m.from >= 0 && m.from !== m.asker)) this.f.fabricCallFrame(id, m.from, c);
           else if (m.asker >= 0 && m.from >= 0) { c.via = m.asker; if (LINKMODEL) { this.f.fabricCallFrame(id, m.from, c); this.trace('L25.18-BACK', id, this.coord, 'asker=%d by=%d', m.asker, m.from); } else this.emit(m.from, c); }   // L25.18: a question that was passed on is answered the way it came
@@ -440,7 +462,7 @@
         return;
       }
       if (this.evil) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; this.emit(m.from, c); return; }
-      if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; if (this.f.fabricDoors() && this.ppCk === ckey(this.coord) && this.otherRing(m.from)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; } /* my placement, to a seat of another founding */ this.emit(m.from, c); }
+      if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const c = newMsg('CONFIRM'); c.ck = m.ck; c.id = id; if (this.f.fabricDoors() && this.ppCk === ckey(this.coord)) { c.pp = this.pp; c.ppAt = this.ppAt; c.ppL = this.ppL; } /* L8.11.1, L8.11.2: my placement, to any seat that asks */ if (this.f.fabricDoors() && this.rmBornAt >= 0) c.born = this.rmBornAt; /* L8.11.2: and my claim's birth */ this.emit(m.from, c); }
     },
 
     // C++: mesh_seat.inc:Seat::onConfirm
@@ -469,8 +491,9 @@
       {
         const oa = this.lineAtOf(m.id); const l852 = this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.lineAt >= 0 && oa >= 0 && oa !== this.lineAt && this.lineOf(m.id) >= 0 && this.lineOf(m.id) !== this.line;   // L8.52.2 (mesh_ring.inc): between two foundings of different age the seat of the older room stands
         if (l852 && this.lineAt < oa) { this.trace('L8.52-STAND', id, this.coord, 'rival=%d mine=%d theirs=%d', m.id, this.lineAt, oa); return; }
-        if (!l852 && this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.otherRing(m.id) && !(m.pp >= 0 && m.ppL >= 0 && l165Earlier(m.ppL, m.pp, m.id, this.ppL, this.pp, id))) { this.trace('L8.11.1-STAND', id, this.coord, 'rival=%d', m.id); return; }   // across foundings the earlier placement wins against a confirm too
+        if (!l852 && this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && !(m.pp >= 0 && m.ppL >= 0 && l165Earlier(m.ppL, m.pp, m.id, this.ppL, this.pp, id))) { this.trace('L8.11.1-STAND', id, this.coord, 'rival=%d', m.id); return; }   // the earlier placement wins against a confirm too; L8.11.2: in every room, not only across foundings
       }
+      if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && !(this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord)) && this.l167Stand(m.id, m.born)) { this.trace('L8.11.2-STAND', id, this.coord, 'rival=%d rivalBorn=%lld born=%lld', m.id, m.born, this.rmBornAt); return; }   // L8.11.2: a seat that holds no placement for its cell stands on the earlier claim (L16.7's order)
       if (roomTerm(this, 1) && m.c7Min >= 0 && m.c7Min !== this.ringName() && this.ringOlder(m.c7Min, m.lineAt, this.ringName(), this.lineAt)) return;   // L8.11
       if (this.moving) { this.rbWhy = 'confirm-lower'; this.rollbackMove(); } else this.requeue('CONFIRM-lower-id');
     },
@@ -506,7 +529,7 @@
     // C++: mesh_seat.inc:Seat::onSitPing
     onSitPing(m) {
       // V4: my assigner asks whether its vouch for me at m.ck is still live.
-      if (m.id === this.id && !this.hasCoord && this.state === 2 && this.l317DeclinedAt(m.ck, m.from)) return;   // L31.7: a vouch for a placement I declined: silent, so it frees
+      if (m.id === this.id && !this.hasCoord && this.state === 2 && this.l317DeclinedAt(m.ck, m.from)) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 2; this.emit(m.from, p); return; }   // L31.7.2: a seeker says "not that chair"   // L31.7: a vouch for a placement I declined: silent, so it frees
       if (m.id === this.id) {
         if (this.hasCoord && this.state === 3 && ckey(this.coord) === m.ck) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 1; this.emit(m.from, p); }
         else if (!this.hasCoord && this.state === 2) { const p = newMsg('SITPONG'); p.ck = m.ck; p.id = this.id; p.tag = 0; this.emit(m.from, p); }
@@ -518,6 +541,7 @@
       const sit = this.sitting.get(m.ck);
       if (sit !== undefined && sit.joiner === m.id) {
         if (m.tag === 1) this.confirmSeated(m.ck, m.id);   // the lost CLAIM, replayed first-hand
+        else if (m.tag === 2) { this.trace('L31.7.2-FREED', this.id, unckey(m.ck), 'nc=%d', m.id); this.l33ChildGone(m.id); const s2 = this.sitting.get(m.ck); if (s2 !== undefined && s2.joiner === m.id) this.sitting.delete(m.ck); this.f.wake(this.id); }   // L31.7.2: the seeker declined this placement for good: the chair is free again
         else { sit.at = this.TICK; sit.pingAt = -1; if (sit.pl.t === 'PLACE') this.emit(m.id, msg.clone(sit.pl)); }   // alive and still seeking: restart the clock, and re-send the PLACE
       }
     },
@@ -549,8 +573,8 @@
       if (m.coord.pc === 0) { this.setOcc(pk, pid); this.liveMark(pk); this.noteS1(pk); }   // FIRST-HAND
       if (this.pendYBy === pid && TICK - this.pendYAt <= 8 && this.hasCoord && this.state === 3 && this.pendYCk === ckey(this.coord) && this.arbOk(pid)) {
         this.pendYBy = -1;
-        if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc)) { this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.5
-        if (this.l167Stand(this.pendYNc, this.pendYBorn)) { this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.7
+        if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc) && !this.l2526Ruled(pid, this.pendYNc)) { this.l2526Stand(pid, this.pendYNc); this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.5
+        if (this.l167Stand(this.pendYNc, this.pendYBorn) && !this.l2526Ruled(pid, this.pendYNc)) { this.l2526Stand(pid, this.pendYNc); this.emit(pid, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred', pid, this.pendYNc); return; }   // L16.7
         if (!this.moving && (roomTerm(this, -1) || this.lineForeign())) { const y = newMsg('YIELD'); y.ck = this.pendYCk; y.id = pid; y.nc = this.pendYNc; y.pp = this.pendYPp; y.ppAt = this.pendYPpAt; y.ppL = this.pendYPpL; y.born = this.pendYBorn; if (this.l25Yield(y, pid)) { this.trace('L25.11-DEFERRED', id, this.coord, 'by=%d nc=%d', pid, this.pendYNc); return; } }   // L25.11
         if (!this.moving && this.l25Nonsense(pid, this.pendYNc, 'deferred')) return;   // L25.15
         this.trace('YIELD-TAKEN', id, this.coord, 'by=%d site=pendY nc=%d ypp=%d yppAt=%d mypp=%d myppAt=%d born=%lld moving=%d', this.pendYBy, this.pendYNc, this.pendYPp, this.pendYPpAt, this.pp, this.ppAt, this.rmBornAt, this.moving ? 1 : 0); if (this.moving) { this.rbWhy = 'pendY'; this.rollbackMove(); } else this.l40Go(this.pendYNc !== id ? this.pendYNc : -1, 'T1-yield'); return;
@@ -560,7 +584,7 @@
         const oc2 = ownerCoordOf(m.coord);
         if (m.owner >= 0 && !byeHeld && oc2 && m.oCk === ckey(oc2) && this.occGet(m.oCk) !== m.owner && !this.liveElsewhere(m.owner, m.oCk)) { this.setOcc(m.oCk, m.owner); this.noteS1(m.oCk); if (ckPc(m.oCk) === 0) this.s1told.set(m.oCk, TICK); }   // OWNERELSE
       }
-      { let nr = 0; for (const e of m.row) { if (++nr > C) break; const c = unck(e.k); if (!cellOk(e.k) || c.pc !== m.coord.pc || c.r !== m.coord.r || e.v < 0) continue; if (e.k === ckey(this.coord) && e.v !== id) continue; if (this.occGet(e.k) === e.v) FREE.l1731Note(this, pk, e.k, e.v); if (this.occGet(e.k) !== e.v) { if (this.liveElsewhere(e.v, e.k)) continue; if (FREE.l354Echo(this, e.k, e.v)) continue; { const tm = this.memo.get(e.k); if (this.translost.has(e.k) && tm !== undefined && tm.id === e.v) continue; } this.setOcc(e.k, e.v); this.noteS1(e.k); } else if (this.bareAt.size && e.v !== pid) this.bareAt.delete(e.k);   /* L25.16: another seat's listing names the seat I name: no longer its word alone */ if (e.age >= 0) this.childOf.set(e.k, e.age); } }
+      { let nr = 0; for (const e of m.row) { if (++nr > C) break; const c = unck(e.k); if (!cellOk(e.k) || c.pc !== m.coord.pc || c.r !== m.coord.r || e.v < 0) continue; if (e.k === ckey(this.coord) && e.v !== id) continue; if (this.occGet(e.k) === e.v) FREE.l1731Note(this, pk, e.k, e.v); if (this.occGet(e.k) !== e.v) { if (this.liveElsewhere(e.v, e.k)) continue; if (this.l9181Held(e.k, e.v)) continue; if (FREE.l354Echo(this, e.k, e.v)) continue; { const tm = this.memo.get(e.k); if (this.translost.has(e.k) && tm !== undefined && tm.id === e.v) continue; } this.setOcc(e.k, e.v); this.noteS1(e.k); } else if (this.bareAt.size && e.v !== pid) this.bareAt.delete(e.k);   /* L25.16: another seat's listing names the seat I name: no longer its word alone */ if (e.age >= 0) this.childOf.set(e.k, e.age); } }
       { let nn = 0; for (const kv of m.nbrs) { if (++nn > 4 * C) break; if (!cellOk(kv.k) || kv.v < 0) continue; if (!this.cousins.has(kv.k) && this.cousins.size >= 4 * C) continue; this.cousins.set(kv.k, kv.v); } }   // cousins capped (W, 4C)
       // MY HEAD'S ROW IS THE ROW (deep rows).
       if (this.hasCoord && this.coord.pc !== 0 && this.coord.i !== 0 && m.coord.pc === this.coord.pc && m.coord.r === this.coord.r && m.coord.i === 0) {

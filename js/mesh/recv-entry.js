@@ -61,11 +61,13 @@
       if (this.state === 1 && this.islandAskAt < 0 && !this.l8471() && this.l8475()) { this.l411Verdict(); return; }   // L8.47.5 with L8.54.11: the fresh list says the pair is the blocked pair: its entry from now
       if (this.state === 0 && this.entryTerm()) { this.islandAsk(m.list); return; }   // L8.2
       if (this.state === 0) {
-        let g = m.list[Math.floor(this.rng() * m.list.length)];
+        const more16 = []; let g = !this.l16Ref.size ? m.list[Math.floor(this.rng() * m.list.length)] : this.l16Door(m.list, more16);
         { const via = this.w.L31_VIA; const dv = via ? via.get(id) : undefined; if (dv !== undefined && m.list.includes(dv)) g = dv; }
         { const dv = this.l853Pick(m.list); if (dv >= 0) g = dv; }   /* L8.53.4 */
         this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); this.l16Hedged = false; }
-        const w = newMsg('WHOHOME'); w.from = id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w); this.state = 1; this.retryAt = TICK;
+        const w = newMsg('WHOHOME'); w.from = id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w);
+        if (this.f.fabricDoors()) for (const x of more16) if (x !== g) { this.entNote(x); this.l16Ask.push(x); const w2 = newMsg('WHOHOME'); w2.from = id; w2.ttl = w.ttl; this.emit(x, w2); }   /* L16.20 */
+        this.state = 1; this.retryAt = TICK;
       }
       this.islandFork(m.list);   // L8.3
       if (this.state === 3 && this.coord.pc === 0 && TICK - this.rookSeenAt > K.STRAND_TTL && !this.islandFounder && !(this.l850Lone())) {   /* L8.50.3: so is the first page while it has admitted nobody */   // L8.4
@@ -76,7 +78,7 @@
       if (this.state === 3 && this.coord.pc === 0 && TICK - this.seatedAt > 80) {
         let full = true;
         for (let r = 0; r < C && full; r++) for (let i = 0; i < C && full; i++) if (!this.occ.has(ckey({ pc: 0, r, i }))) full = false;
-        const quiet = TICK - this.lastChurn > 300 && TICK - this.healAt > 300;
+        const quiet = TICK - this.churnAt() > 300 && TICK - this.healAt > 300;
         if (full && !quiet) return;
         const known = new Set();
         for (const [k, v] of this.occ) { if (v < 0) continue; const ew = this.elsewhere.get(v); if (ew !== undefined && TICK - ew <= K.RELAY_TTL && !this.firstHandLive(k)) continue; known.add(v); }
@@ -109,13 +111,15 @@
     // C++: mesh_seat.inc:Seat::onWhoHome
     onWhoHome(m) {
       const TICK = this.TICK, id = this.id;
-      if (!this.hasCoord) { if (m.from >= 0 && m.from !== id) { if (this.whAsk.size >= 8 && !this.whAsk.has(m.from)) this.whAsk.clear(); this.whAsk.set(m.from, TICK | 0); } /* L16.16 */ const h = newMsg('HOME'); this.emit(m.from, h); return; }
+      if (!this.hasCoord) { if (m.from >= 0 && m.from !== id) { if (this.whAsk.size >= 8 && !this.whAsk.has(m.from)) this.whAsk.clear(); this.whAsk.set(m.from, TICK | 0); } /* L16.16 */ const h = newMsg('HOME'); h.hold = this.l8478In() ? 1 : 0;   /* L8.47.8: the one word of an empty HOME: I am on a way in */ this.emit(m.from, h); return; }
       if (m.ttl <= 0) return;
+      if (m.via >= 0 && m.asker >= 0 && m.asker !== id) m.from = m.asker;   // L16.16.2: a forwarded ask names its asker in a field no hop rewrites
       if (m.via < 0 && m.from >= 0 && m.from !== id) { const r = this.f.fabricSeatNumber(id); if (r > 0 && !this.f.fabricPcRelayed(id, m.from) && this.f.fabricSeatPeers(id).indexOf(m.from) < 0) {   /* (a TURN seat whose seat link I hold is answered as ever: I am its holder; so is an ask over a relayed pc: a pair whose only path is TURN is no subroom of two) */   // SUB.13.6 THE WALK OUT: a TURN seat admits nobody: a direct ask gets a referral ("TURN seat, number r"); the knocker's "you alone" (tag 13, my number) takes it back (C++: onWhoHome)
         if (m.tag === 13) { if (m.hold === r) { this.trace('SUB.13.6-TAKEN', id, this.coord, 'from=%d r=%d', m.from, r); this.refAsk.set(m.from, TICK | 0); this.f.fabricSub13Alone(id, m.from); }   /* (its door stays: it enters my new door over it) */ return; }   // (a stale number: nothing)
         if (this.refAsk.size >= 8 && !this.refAsk.has(m.from)) this.refAsk.clear(); this.refAsk.set(m.from, TICK | 0);   // its door is not idle for ISLAND_WAIT (l16Doors)
         const h = newMsg('HOME'); h.id = id; h.tag = 13; h.hold = r; this.f.sub13Na(2); this.trace('SUB.13.6-REFER', id, this.coord, 'to=%d r=%d', m.from, r); this.emit(m.from, h); return; } }
       if (this.coord.pc === 0 || this.doorCallOn()) {   // FHOP.8: a friend called to the door answers there as a greeter
+        if (this.pair4Hold(m)) return;   // PAIR.4: a lone seat with a stale list holds the ask for the list it asked for
         const h = newMsg('HOME'); h.roster = this.s1Roster(); h.id = id; h.gkey = this.genKey;
         h.askGap = this.doorAskAt < 0 ? 1000000 : (TICK - this.doorAskAt) | 0; this.doorAskAt = TICK | 0;   // one clock for the whole door, read before this answer moves it
         if (m.knock) { h.knock = true; this.f.fabricDialJoin(id, m.from); h.mass = this.l13On() && this.l13Mass(); }   // L13.25
@@ -123,7 +127,7 @@
         if (!this.l31Door(m, h)) this.emit(m.from, h);
         return;
       }
-      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
+      const fwd = (x) => { if (x >= 0 && x !== id && x !== m.via) { const w = newMsg('WHOHOME'); w.from = m.from; w.asker = m.from;   /* L16.16.2 */ w.via = id; w.ttl = m.ttl - 1; w.knock = m.knock; this.emit(x, w); return true; } return false; };
       if (this.coord.i !== 0) { if (fwd(this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })))) return; } else { if (fwd(this.ownerId())) return; }
       if (this.l13On()) {   // L13: my way up is gone: the ask goes to a home seat I name
         let best = -1;
@@ -147,21 +151,21 @@
       if (this.state === 3 && m.roster.length !== 0 && m.from >= 0 && this.lateAsk.has(m.from)) { this.lateAsk.clear(); if (this.islandFounder && this.l850Lone()) { this.trace('L8.47.3-LATE', id, this.coord, 'from=%d', m.from); this.c7Yield(this.ringName(), 'L8.47.3-late'); this.c7Old.clear(); this.l851Up = -1; this.c7At = K.C7AT_NEVER; this.f.relayUnlist(id); return; } }   // L8.47.3 (mesh_roomterm.inc)
       const noCell = m.id < 0;   // L16.18: the answerer holds no cell (its HOME carries no id): the one meaning of "no room yet"
       if (this.state === 1 && noCell && m.from >= 0 && m.from !== this.id && this.l8471() && this.lastAsked < 0 && this.islandAsked.has(m.from)) { this.lastAsked = m.from; this.trace('L16.16.1-HELD', this.id, null, 'via=%d', m.from); }   // L16.16.1: "no room yet" from a mate I asked: its answer will carry my FIND
-      if (this.state === 1 && noCell && m.from >= 0 && m.from !== id && this.islandAsked.has(m.from)) { if (this.ehFrom.size >= 16) this.ehFrom.clear(); if (!this.ehFrom.has(m.from) && (this.ehFrom.add(m.from), true) && this.ehAskAt < 0) this.ehAskAt = TICK | 0; this.ehAt = TICK | 0; }   // L8.47.2 (mesh_roomterm.inc): the answer to an ask of mine this entry
+      if (this.state === 1 && noCell && m.from >= 0 && m.from !== id && this.islandAsked.has(m.from) && (m.hold > 0 || m.from < id)) {   /* L8.47.8: only a page on a way in, or the page that founds before me, holds my founding */ if (this.ehFrom.size >= 16) this.ehFrom.clear(); if (!this.ehFrom.has(m.from) && (this.ehFrom.add(m.from), true) && this.ehAskAt < 0) this.ehAskAt = TICK | 0; this.ehAt = TICK | 0; }   // L8.47.2 (mesh_roomterm.inc): the answer to an ask of mine this entry
       if (this.l13On() && this.state === 3 && m.knock && (m.byes.length >= 2 || m.mass)) { let n = 0; for (const v of this.byeIds.values()) if (TICK - v <= K.LEASE_T) n++; let d = 0; for (const t of this.l13DownAt) if (TICK - t <= K.LEASE_T) d++; if (n + d >= 1) this.l13MassHeard(); }   // L13
       if (this.state === 3 && TICK - this.rosterAskAt > 120) return;   // a SEATED seat hears HOME only as the answer to its own WHOHOME
       if (m.askGap >= 0) this.askGap = m.askGap | 0;   // the door's one clock, as of this answer
       if (m.gkey) { const rk = this.state === 3 && this.hasCoord && this.coord.pc === 0 && this.genKey !== m.gkey; this.genKey = m.gkey; if (rk) { this.trace('L3.11.6-REKEY', id, this.coord, 'from=%d', m.from); this.emitRelay(this.genKey); } }   // THIS meeting's genesis key. L3.11.6: a seated Section-1 seat whose key changed registers under it now (C++: onHome)
-      if (this.state === 1 && roomTerm(this, 1) && m.from >= 0 && this.c7Old.has(m.from) && TICK - this.c7At < K.RELAY_TTL && !this.l853Stays(m)) return;   // L8.5; L8.5.3: unless its HOME names a ring below the one I left (it re-seated in the ring we move toward: the carrier)
+      if (this.state === 1 && roomTerm(this, 1) && m.from >= 0 && this.c7Old.has(m.from) && TICK - this.c7At < K.RELAY_TTL && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5; L8.5.3: unless its HOME names a ring below the one I left (it re-seated in the ring we move toward: the carrier)
       if (this.state === 1 && this.l851Moves(m)) return;   // L8.5.1
       if (this.state === 1 && m.l31 === 1 && this.l31TakeDoor(m)) return;   // L31.1
       if (this.state === 1 && this.oldCell && this.rcSentAt >= 0 && TICK - this.rcSentAt < K.RC_RESEND && m.roster.length) { this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; return; }   // L3.11.3: my RECLAIM round is in flight; a HOME now (the reload tree memory's burst) keeps its roster but starts no round and seats me nowhere: as a newcomer I would close the door its RECLAIMED comes back on
       if (this.state === 1 && this.oldCell && this.rcTries < 2 && !(this.rcPendAt >= 0) && m.roster.length && (this.rcTries > 0 || ((this.rcRtN = 0), (this.rcRtAt = -1), true)) && this.tryReclaim(m.roster, m.from)) { this.rcGreeter = m.from; this.rcTries++; this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; this.retryAt = TICK; return; }   // L3.10
       if (this.state === 1 && this.oldCell && (this.rcPendAt >= 0 || this.rcRound2) && m.roster.length) { this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; return; }   // L3.10.6
       if (this.state === 1) {
-        if (noCell) { this.retryAt = TICK - 10; return; }
+        if (noCell) { const rnd = (this.l53HedgeFor === this.retryAt); this.retryAt = TICK - 10; this.l532Empty(m.from, rnd); return; }
         this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: a plain greeter opened: an ordinary joiner
-        if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
+        if (this.entryTerm() && m.from >= 0) { this.gateway = m.from; this.islandAskAt = -1; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAsked.clear(); this.islandLast = false; }
         if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'home'); if (m.lineF) this.lineFork = true; }
         this.roster = kvCopy(m.roster); this.haveRoster = true; this.lastReach = TICK; this.seatTries = 0; this.resumeTries = 0;
         let t;
@@ -214,6 +218,7 @@
 
     // C++: mesh_seat.inc:Seat::onFindAck
     onFindAck(m) {
+      if (m.fOwn === this.id && m.fCnt > 0) { this.l711Acked(m); return; }   /* L7.11.2: a keeper's word on a FIND I handed it */
       if (this.state === 2 && m.nc === this.id && m.from === this.lastAsked && this.findAckAt < 0) this.findAckAt = this.TICK;
     },
 
@@ -223,7 +228,7 @@
       if (roomTerm(this, 1) && m.from >= 0 && m.from !== this.id && this.hasCoord && this.state === 3 && this.coord.pc === 0 && TICK - this.c7At >= K.RELAY_TTL) { let c7Seen = false; for (const v of this.l829Bye.values()) if (TICK - v <= K.RELAY_TTL) { c7Seen = true; break; } const r = this.l828RingOf(m.from); if (c7Seen && r >= 0 && r !== this.ringName()) return; }   // L8.37
       if (this.l2514Drop(m)) return;   // L25.14
       if (m.from >= 0 && m.from !== this.id) { if (this.l25Bad(m.from)) return; this.l25OrderBy = m.from; this.l25OrderAt = TICK; }
-      { const sv = this.flCur, sva = this.flCurAt, svl = this.flCurL; this.flCur = m.fo >= 0 ? m.fo : m.from; this.flCurAt = m.fo >= 0 ? m.foAt : TICK; this.flCurL = m.fo >= 0 ? m.foL : TICK; this.findLeaf(m.hole, m.nbrs, m.ttl, m.tag, m.from); this.flCur = sv; this.flCurAt = sva; this.flCurL = svl; }   // L25.7
+      { const sv = this.flCur, sva = this.flCurAt, svl = this.flCurL; this.flCur = m.fo >= 0 ? m.fo : m.from; this.flCurAt = m.fo >= 0 ? m.foAt : TICK; this.flCurL = m.fo >= 0 ? m.foL : TICK; this.l1d7Hop = m.from; this.findLeaf(m.hole, m.nbrs, m.ttl, m.tag, m.from); this.l1d7Hop = -1; this.flCur = sv; this.flCurAt = sva; this.flCurL = svl; }   // L25.7
     },
 
     // A newcomer that has flagged its own gateway (it sent a placement naming no neighbours) takes another door: from
@@ -239,11 +244,11 @@
       const id = this.id, lv = this.w.lv;
       if (this.l44Answer(m)) this.state = 2;   // L44.6: the answer to my own FIND, after an early re-ask sent me back to the door
       if (this.state === 2 && m.l31 === 7) return;   // L31.4: a withdrawal is no placement: the seeker has already moved on, and it names no neighbours
-      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); return; }   // L31.7: a placement I declined while seated is no answer to this search
-      if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m)) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
+      if (this.state === 2 && this.l317Declined(m)) { this.trace('L31.7-DECLINED', id, m.coord, 'owner=%d at=%d', m.owner, m.ppAt); if (m.nc === id && m.owner >= 0 && m.owner !== id) { const p = newMsg('SITPONG'); p.ck = ckey(m.coord); p.id = id; p.tag = 2; this.emit(m.owner, p); this.l711Reask('spent'); }   /* L31.7.2: the decline is said and my search asks again */ return; }   // L31.7: a placement I declined while seated is no answer to this search
+      if (this.state === 2 && roomTerm(this, 1) && this.TICK - this.c7At < K.RELAY_TTL && (this.c7Old.has(m.owner) || this.c7Old.has(m.from)) && !this.l853Stays(m) && !this.stayGone() /* L8.5.11 */) return;   // L8.5 (L8.5.3: a placer already seated in the ring we move toward names it below the ring I left)
       if (this.state === 2 && this.l851Moves(m)) return;   // L8.5.1
-      if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer'); return; }
-      if (this.state === 2 && m.nbrs.length === 0 && ckey(m.coord) !== 0) { lv.L25_TWICE++; this.l25Mark(m.owner, true); this.trace('L25-BARE-PLACE', id, m.coord, 'owner=%d', m.owner); this.l2520Door(m.owner); if (m.nc === id) this.l711Reask('bare'); return; }   // L25
+      if (this.state === 2 && this.l25BadPlacer.size && (this.l25Bad(m.owner) || this.l25Bad(m.from))) { this.trace('L25-BADPLACER', id, null, 'owner=%d', m.owner); this.l2520Door(m.from); if (m.nc === id) this.l711Reask('badplacer', m.owner >= 0 ? m.owner : m.from); return; }
+      if (this.state === 2 && m.nbrs.length === 0 && ckey(m.coord) !== 0) { lv.L25_TWICE++; this.l25Mark(m.owner, true); this.trace('L25-BARE-PLACE', id, m.coord, 'owner=%d', m.owner); this.l2520Door(m.owner); if (m.nc === id) this.l711Reask('bare', m.owner >= 0 ? m.owner : m.from); return; }   // L25
       if (this.state === 2) { if (m.line >= 0) { this.lineAdopt(m.line, m.lineAt, 'place'); if (m.lineF) this.lineFork = true; } this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, m.row, m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // placer: only this intake
       if (this.state === 3 && m.nc === id && m.owner >= 0 && m.owner !== id && m.l31 !== 5 && m.l31 !== 7 && m.tag !== 1 && this.hasCoord && !(m.owner === this.myPlacer && m.ppAt === this.ppAt)) this.l317Decline(m);   // L31.7
       if (this.state === 3 && (m.l31 === 5 || m.l31 === 7) && this.l31Replace(m)) return;   // L31.4
@@ -274,13 +279,17 @@
       if (m.nc === this.id && m.gkey) this.genKey = m.gkey;   // L3.11.5: the hand-back carries this meeting's genesis key (C++: onReclaimed)
       const TICK = this.TICK, id = this.id;
       if ((this.state === 1 || this.state === 2) && m.nc === id && this.oldCell) {
-        if (m.tag === 1 && m.ck === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d beside', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // the hole's mover already holds my old cell
-        if (m.tag === 2 && ckey(m.coord) === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d reload', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // L3.11
+        if (m.tag === 1 && m.ck === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.rcTakeAt = this.TICK; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d beside', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // the hole's mover already holds my old cell
+        if (m.tag === 2 && ckey(m.coord) === this.oldCell - 1) { this.oldCell = 0; this.rcPendAt = -1; this.rcTakeAt = this.TICK; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d reload', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); return; }   // L3.11
+        if (ckey(m.coord) === this.oldCell - 1 && m.owner >= 0 && m.hold === 1) this.rcGot.add(m.owner);
         if (ckey(m.coord) === this.oldCell - 1 && this.rcPendAt < 0) {
           this.rcPend = msg.clone(m); this.rcPendAt = TICK; this.rcPendWait = K.RC_WAIT;
           { const dk = ckey(down(m.coord)); for (const kv of m.nbrs) if (kv.k === dk && kv.v >= 0) { this.rcPendWait = 2 * K.RC_WAIT; this.trace('RECLAIM-HOLD', id, m.coord, 'heir=%d wait=%d', kv.v, this.rcPendWait); break; } }   // L3.10.6 (I10)
           this.f.wake(id);
         }   // L3.10.4: wait RC_WAIT ticks for the cell's own occupant (a mover) to say it healed it; else take it
+        // L3.10.4.1: every neighbour the hand-back names has handed the cell back as free (hold = 1): no mover is left to wait for
+        if (ckey(m.coord) === this.oldCell - 1 && this.rcPendAt >= 0 && this.rcPendWait === K.RC_WAIT) { let all = true; for (const kv of this.rcPend.nbrs) if (kv.v >= 0 && kv.v !== id && !this.rcGot.has(kv.v)) { all = false; break; }
+          if (all) { this.rcPendWait = 0; this.trace('L3.10.4.1-ALL', id, this.rcPend.coord, 'handed=%zu', this.rcGot.size); this.f.wake(id); } }
       }
     },
 

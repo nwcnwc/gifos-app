@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.122';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.123';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -1554,12 +1554,12 @@
       meetingFar() { return layer ? layer.meetingFar() : 0; },
       massLeave() { return layer && layer.massLeave ? layer.massLeave() : null; },   // L13: seats heard going within a lease while the mass-leave sense is armed (null: not armed)   // the people in the other rooms joined to mine (0: none)
       members() { return layer && typeof layer.members === 'function' ? layer.members() : []; },   // LAW M: [{ pid, state, why, at }] from the seat's member state
-      hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : []; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role
+      hosts() { return layer && typeof layer.hosts === 'function' ? layer.hosts() : null; },   // LAW H: [{ pid, state, proof }] the members whose own name in the fold claims the host role; null (H.3.1) while the seat holds no row: cannot say
       heard(pid) { if (!penv || typeof penv.heard !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.heard(x); },   // LAW M.1: a frame this peer authored on its own authenticated channel
       // LAW M.7, the Fabric's words: what the Core's transport plane knows about a peer and no frame gives the Seat. w: 'bye' (a goodbye
       // on the pair), 'refuse' (the Core refuses this peer; stands until unsaid), 'view' (a verdict of the Core's own view; the peer's
       // next frame voids it). unsaid takes a refuse or a view word back. members() tells the row: gone, why 'bye' | 'refused' | 'view'.
-      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.said(x, w); },
+      said(pid, w) { if (!penv || typeof penv.said !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.learn(pid); if (x >= 0) penv.said(x, w); },   // learn: the Core may hold a peer the seat was never told (its status came by gossip); its row needs the id to name it
       unsaid(pid) { if (!penv || typeof penv.unsaid !== 'function' || !layer || !layer.ids || typeof pid !== 'string' || !pid) return; const x = layer.ids.nid(pid); if (x >= 0) penv.unsaid(x); },
       meetingPeople() { return layer ? layer.meetingPeople() : []; },
       beatTargets(io) { return layer ? layer.beatTargets(io) : []; },
@@ -1652,6 +1652,10 @@
       RAW_SOCKET_SEND_FOR_TEST(obj) { if (stopped) return { err: 'stopped' }; if (!sock) makeSock(); if (sock.rejected) return { err: 'rejected' }; sock.send(obj); return { ok: true }; },
       relayUp() { return !!(sock && sock.state === 'up'); },
       relayRejected() { return (sock && sock.rejected) || 0; },   // the relay's final close code (gifos-net.js FATAL_CLOSES), 0 while it may still let me in
+      // The §LOCK door-side heal's own listing (PWSPLIT): a writer was behind me on my last list, so I read the door again
+      // at the grant's pace (DOOR_GRANT_PACE_MS) to hand it the grant again while it stays behind. Since DOORE3 nothing
+      // else lists the door on a clock: the audit runs only for E3.A's work, and a writer behind me is none of it.
+      doorRelist(why) { if (stopped || !seat) return; if (iAmAGreeter()) reregister(why); else if (seat.state === 3) KNOCK_FOR_THE_GREETER_LIST(gkStr()); },
       // The network came back after a dark spell: read the door again now
       // (re-register as a door, or ask for the list), so a change made while
       // I was away — a new room password above all — shows at once (R6).
@@ -1674,16 +1678,6 @@
       // Fork-heal wire state (forensics): is the fragment suspicion armed,
       // how stale is the last registration, and the recent door replies.
       fragState() { return { shrank: shrankSolo, everPop: everPopulated, occ: seat ? seat.occ.size : -1, lastRegAgoMs: lastRegAt ? Date.now() - lastRegAt : null, trace: greeterTrace.slice(-4) }; },
-      // Probe-confirmed deaths since the last drain (consume-once). The app's
-      // departure intake reads these as facts — diffing occ misses a death
-      // whose heal rebuilt the view in the same tick (sole-survivor promotion).
-      drainDeaths() {   // [cellKey, peer]: the seat's own death verdicts since the last drain (env.js deathLedger), never a cell that only left my view
-        if (!seat || !penv || !penv.drainDeaths) return [];
-        const named = new Set(seat.occ.values()), out = [];
-        // a verdict is on a cell: a member my view still seats at another cell moved, and is not gone
-        for (const [k, x] of penv.drainDeaths()) { const p = layer.ids.pid(x); if (p && !named.has(p)) out.push([k, p]); }
-        return out;
-      },
       // D5-observation forensics: the seat's standing translosts, its recent
       // forgotten ones (tlLog carries WHY each was dropped), and the occ view —
       // so a stalled departure confirm is attributable to ONE law from a test.
@@ -1706,6 +1700,7 @@
       remeasure() { netWordChanged(); /* L4.1.1: the page env's tick reads the verdict itself (js/mesh/page/env.js tick: nat, cnat, l411Verdict), so a verdict that lands after the join is acted on at the next tick; nothing to do here */ },   // a network verdict that lands after the join (seat.join reads it once)
       doorForgive(pid) { if (penv && penv.doorForgive) penv.doorForgive(String(pid)); },
       transport(pid, ev, arg) { if (stopped || !penv) return undefined; try { return penv.transport(String(pid), ev, arg); } catch (e) { return undefined; } },
+      sub13Freed(pid) { if (stopped || !penv || !penv.sub13Freed) return false; try { return penv.sub13Freed(String(pid)); } catch (e) { return false; } },   // SUB.13.14: my seat link's pc ends for a free friend: an agreed close (no loss), the seat forgets its proof
       dialHeld(pid) { if (stopped || !penv || !penv.dialHeld) return false; try { return penv.dialHeld(String(pid)); } catch (e) { return false; } },
       mark(pid) { if (stopped || !penv || !penv.mark) return null; try { return penv.mark(String(pid)); } catch (e) { return null; } },   // A2's mark my answer carries back
       // A sealed relay `busy` frame from a door (opened by the page): the seat's world turns it into BUSY.

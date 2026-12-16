@@ -12,7 +12,6 @@
     ACT_TRIES: 40,   // count
     ADMIN_CLOSE_MS: 300000,   // ms
     ADMIN_GRACE_MS: 10000,   // ms
-    ADMIN_REKNOCKS: 4,   // count
     AGENDA_TICK_MS: 1000,   // ms
     AGENT_GRACE_MS: 120000,   // ms
     AGENT_KEEP_MS: 86400000,   // ms
@@ -146,6 +145,7 @@
     DISCONNECTED_DEAD_SMALL_MS: 78000,   // ms
     DLG_TAP2_MS: 300,   // ms
     DOOR_FIRST_FRAME: 4,   // tick
+    DOOR_GRANT_PACE_MS: 30000,   // ms
     DOOR_PING_MS: 4000,   // ms
     DOOR_PONG_WAIT_MS: 5100,   // ms
     DOOR_REDIAL_CAP: 40000,   // ms
@@ -303,7 +303,6 @@
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
-    PEER_SILENT_MS: 30000,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
     PIN_HOLD_MS: 2000,   // ms
@@ -446,6 +445,7 @@
     SUBS_POLL_MS: 3000,   // ms
     SUBS_RETRY_MS: 20000,   // ms
     SUCC_CONTRADICTION_MS: 180000,   // ms
+    SWAP_PIC_NOTE_HOLD_MS: 3000,   // ms
     SYNC_ALONE_MS: 20000,   // ms
     SYNC_BACKOFF_MAX_MS: 3600000,   // ms
     SYNC_BACKOFF_MIN_MS: 60000,   // ms
@@ -459,7 +459,6 @@
     TICKET_S: 300,   // s
     TICK_CATCHUP: 4,   // count
     TICK_FREEZE_MS: 10000,   // ms
-    TOMB_GRACE: 1500,   // ms
     TRANSCRIPT_DL_REVOKE_MS: 5000,   // ms
     TREE_MEM_MS: 120000,   // ms
     TUNNEL_KEY_ASK_MS: 250,   // ms

@@ -282,7 +282,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     background: none; border: 1px solid var(--border, #2a2a3f); color: var(--muted, #8a8aa8); }
   #timingrow button.on { border-color: var(--accent, #7b5cff); color: var(--text, #e0e0f0); background: rgba(123,92,255,.14); }
   /* App-in-meeting: the app takes the Stage seat a shared screen takes
-     (meet-views lays out #appseat and the pane is pinned on it): the whole
+     (core/view/views lays out #appseat and the pane is pinned on it): the whole
      left side sideways, the top band upright, the people beside or under it.
      Without the comfy layout the faces fall back to a filmstrip under it. */
   #apppane { display: none; flex-direction: column; flex: 1; min-height: 0; }
@@ -2592,7 +2592,7 @@ body.names-off #stagefeed .stgnames { display: none; }
     position: absolute; z-index: 4; pointer-events: none; background: rgba(12,14,18,.72);
     color: var(--c-paper); font-size: 12px; font-weight: 700; letter-spacing: .04em;
     padding: 3px 8px; border-radius: var(--r-pill); white-space: nowrap; }
-  /* The face under "↓2" keeps its name out of the hint's corner (meet-views). */
+  /* The face under "↓2" keeps its name out of the hint's corner (core/view/views). */
   body.comfy .tile.by-hint .name { max-width: calc(100% - 14px - var(--hintw, 40px)) !important;
     white-space: normal; overflow-wrap: anywhere; }
   body.comfy .tile[data-tier="bot"] { z-index: 5; border-radius: var(--r-md); overflow: hidden; }
@@ -2604,7 +2604,7 @@ body.names-off #stagefeed .stgnames { display: none; }
   /* No fixed fade above the dock. That strip stayed on the screen while
      Scroll moved, so it crossed a stage picture that fills the tile. The ↓N
      hint already marks more people below. */
-  /* Desktop gallery: a gutter between faces (meet-views.js) and soft corners. */
+  /* Desktop gallery: a gutter between faces (core/view/views.js) and soft corners. */
   body.comfy.has-peers:not(.app-full):not(.broadcast):not(.app-room):not(.solo-app) .tile[data-gutter="1"] { border-radius: var(--r-sm); overflow: hidden; }
   /* Gallery keeps the stage strip playing (PiP can aim it) but off the mosaic.
      A stage mode adds .show-stage and places that strip itself. */
@@ -3503,6 +3503,10 @@ body.names-off #stagefeed .stgnames { display: none; }
   #rb-now-txt { flex: 1 1 12rem; min-width: 0; margin: 0; font: 600 min(1rem, 22px)/1.3 system-ui, sans-serif; overflow-wrap: anywhere; }
   #rb-now button { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: var(--r-md); font: inherit; font-weight: 700; cursor: pointer; background: transparent; color: var(--c-paper); border: 1.5px solid var(--c-gray); }
   #rb-now #rb-stop { background: var(--c-red); border-color: transparent; color: var(--c-white); }
+  #rb-next-btn { position: relative; flex: 0 1 auto; min-width: 44px; min-height: 44px; max-width: 14rem; display: inline-flex; align-items: center; padding: 0 16px; box-sizing: border-box; border-radius: var(--r-md); font-weight: 700; cursor: pointer; border: 1.5px solid var(--c-gray); overflow: hidden; }
+  #rb-next-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rb-next-btn:focus-within { outline: 2px solid var(--c-paper); outline-offset: 2px; }
+  #rb-next { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .rb-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0;  z-index: 72; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
   .rb-card { width: 100%; max-width: 440px; box-sizing: border-box; background: var(--c-white); color: var(--c-ink); border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + var(--inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow: auto; }
   .rb-card p { margin: 0; }

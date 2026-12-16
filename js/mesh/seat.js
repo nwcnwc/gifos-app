@@ -47,12 +47,12 @@
     'fabricAdmitLog', 'fabricCallFrame', 'fabricDial', 'fabricDialFails', 'fabricDialJoin', 'fabricDialUplink', 'fabricHoldDial',
     'fabricUpDecline', 'fabricUpTake', 'fabricDoorDrop', 'fabricDoorHanded', 'fabricDoors', 'fabricDupMint',
     'fabricFreeCells', 'fabricKickClose', 'fabricL23Busy', 'fabricLeft', 'fabricLieFor', 'fabricLinkOpen', 'fabricPcLate', 'fabricOpenPeers',
-    'fabricLinkState', 'fabricMyDoors', 'fabricMyKnocks', 'fabricMyNat', 'fabricMyTier', 'fabricNoSock',
+    'fabricLinkState', 'fabricLinkSince', 'fabricMyDoors', 'fabricMyKnocks', 'fabricMyNat', 'fabricMyTier', 'fabricNoSock',
     'sub13Na', 'fabricNoteBackoff', 'fabricNoteReseat', 'fabricNoteRollback', 'fabricNoteSwap', 'fabricReloadBye',
     'fabricSend', 'fabricUnreachable', 'fabricVerdict', 'fhopActive', 'fhopFriendFor', 'l164Of', 'l18Deliv',
     'l18Hop', 'l18UxDeliv', 'l222Note', 'l22Agree', 'l23GreetRelease', 'l22Close', 'l22CloseAsk', 'l22Need', 'l22Quiet', 'l28Reply',
     'l915Note', 'relayKnock', 'relayUnlist', 'descEnd', 'descNote', 'wake', 'fabricAudit', 'fabricDoorHeard', 'g4Joined', 'fabricDropHalf', 'fabricLinkCarries',
-    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
+    'fabricDoorNet', 'fabricDoorVerdict', 'fabricDoorBlk', 'fabricDoorDue', 'fabricSubAsk', 'fabricSubProbe', 'fabricSubProbeOut', 'fabricSubLook', 'fabricPipePeers', 'fabricSubDoor', 'fabricSubRepipe', 'fabricSubGo', 'fabricSubWalk', 'fabricCutProbe', 'fabricBare', 'fabricTurnOn', 'fabricSeatLinked', 'fabricSeatHolder', 'fabricSeatNumber', 'fabricSub13Alone', 'fabricSeatPeers', 'fabricPcRelayed', 'fabricE3Dialled',
   ]);
 
   // A fabric that refuses every call: the interface a harness or the page adapter fills in.
@@ -591,7 +591,10 @@
     // C++: mesh.cpp:Seat::l167Stand
     l167Stand(rival, rivalBorn) { if (!(this.f.fabricDoors()) || rival < 0 || rival === this.id || rivalBorn < 0 || this.rmBornAt < 0) return false; return placeBefore(this.id, this.rmBornAt, rival, rivalBorn); },
     // C++: mesh.cpp:Seat::claimBorn
-    claimBorn(m) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, m.ck); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
+    claimBorn(m) { return this.claimBornAt(m, m.ck); },   // L25.19
+    // C++: mesh.cpp:Seat::claimBornAt
+    // L25.19.3: the re-birth reads the cell the frame speaks for: a PHONE names it in coord (ck is unset), HELLO/YIELD/CLAIM in ck, so the caller says which
+    claimBornAt(m, k) { const b = m.born >= 0 ? m.born : (m.arr >= 0 ? this.TICK - m.arr : -1); const f = this.byeFloor(m.id, k); return (b >= 0 && f > b) ? this.TICK : b; },   // L25.19
     // C++: mesh.cpp:Seat::memberLate   (L16.7.2: a cell's holder stands against a claimant only while my member law reads it live)
     // L2.9.1 / L2.9.2: my record that cell k went empty (empty in my view, my own goodbye / memo / drop record or a confirmed
     // loss, any age, my ear open): the record's seat, -1 for none named, or undefined for no record (C++: cellGoneRec).
@@ -751,8 +754,9 @@
       const pool = []; for (const g of this.lastGreeters) if (g >= 0 && g !== this.id) pool.push(g);
       if (!pool.length) return false;
       this.resumeTries++;
-      let g = pool[Math.floor(this.rng() * pool.length)]; this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); }
+      const more16 = []; const g = !this.l16Ref.size ? pool[Math.floor(this.rng() * pool.length)] : this.l16Door(pool, more16); this.gateway = g; this.entNote(g); if (this.f.fabricDoors()) { this.l16AskOne(g); }
       const w = newMsg('WHOHOME'); w.from = this.id; w.ttl = 60; if (!this.oldCell && !islandStand(this, E.IS_L31)) w.l31 = 1; this.emit(g, w); this.l3115Knock(g);   // L3.11.5
+      if (this.f.fabricDoors()) for (const x of more16) if (x !== g) { this.entNote(x); this.l16Ask.push(x); const w2 = newMsg('WHOHOME'); w2.from = this.id; w2.ttl = w.ttl; this.emit(x, w2); }   /* L16.20 */
       this.state = 1; this.retryAt = this.TICK; this.f.wake(this.id); return true;
     },
     // C++: mesh.cpp:Seat::silentFor
@@ -787,8 +791,9 @@
     },
     // C++: mesh.cpp:Seat::pickRoster
     pickRoster() {
-      const live_ = [], fresh_ = [], door_ = [];
+      const live_ = []; let fresh_ = [], door_ = [];
       for (const e of this.roster) if (e.v !== this.id) { live_.push(e.v); if (!this.triedSilent.has(e.v)) { fresh_.push(e.v); for (const g of this.lastGreeters) if (g === e.v) { door_.push(e.v); break; } } }
+      if (this.l16Ref.size) { const d2 = door_.filter((x) => !this.l16Ref.has(x)), f2 = fresh_.filter((x) => !this.l16Ref.has(x)); if (d2.length) door_ = d2; if (f2.length) fresh_ = f2; }   /* L16.20 */
       const pool = !door_.length ? (!fresh_.length ? live_ : fresh_) : door_;
       if (!pool.length) return -1; return pool[Math.floor(this.rng() * pool.length)];
     },
@@ -880,7 +885,7 @@
       let d = 0; { const ps = new Set(); for (let q = 0; q < this.l13DownAt.length; q++) if (this.TICK - this.l13DownAt[q] <= K.LEASE_T) ps.add(q < this.l13DownPeer.length ? this.l13DownPeer[q] : -1 - q); d = ps.size; }
       let sil = 0;
       if (this.hasCoord && this.state === 3) {
-        for (const c of ownedLinks(this.coord)) { const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === this.id) continue; const lv = this.live.get(k); if (lv !== undefined && this.TICK - lv >= 60 && lv >= this.seatedAt + 128) sil++; }
+        for (const c of ownedLinks(this.coord)) { const k = ckey(c); const x = this.occGet(k); if (x < 0 || x === this.id) continue; const lv = this.live.get(k); if (lv !== undefined && this.TICK - lv >= 60 && lv >= this.seatedAt + 128) { const hs = this.heardSince.get(k); if (hs !== undefined && lv - hs >= K.TENURE) sil++; } }   // L13.26.1: only an incumbent's silence speaks (a peer I heard at its cell for TENURE before it went quiet; a row-mate heard by one HELLO never beat me)
       }
       let dk = 0;
       if (this.hasCoord && this.state === 3 && this.coord.pc === 0 && this.TICK - this.seatedAt >= 60) {
@@ -947,6 +952,7 @@
         const mm = msg.clone(m);
         if (this.flCur >= 0) { mm.fo = this.flCur; mm.foAt = this.flCurAt; mm.foL = this.flCurL; }
         else { mm.fo = id; mm.foAt = TICK; }
+        this.l1d7Note(to, mm);   // L1.7 (heal.js)
         { const R = this.w.L25ORD; if (R.size > 2000000) R.clear(); R.add(l25OrdKey(mm.fo, ckey(m.hole), mm.foAt, to)); }
         this.emit(to, mm); return;   // L25.7
       }
@@ -956,7 +962,7 @@
       if (m.t === 'PHONE' && m.id === id && m.pp < 0 && this.pp >= 0 && ckey(m.coord) === this.ppCk) { const mm = msg.clone(m); mm.pp = this.pp; mm.ppAt = this.ppAt; mm.ppL = this.ppL; this.emit(to, mm); return; }   // LAW L16.5.1: my claim's PHONE carries my placement proof, as my HELLO does
       if (m.t === 'PONG' && m.tag === 7 && m.id === id && m.pp < 0 && this.pp >= 0 && ckey(m.coord) === this.ppCk) { const mm = msg.clone(m); mm.pp = this.pp; mm.ppAt = this.ppAt; mm.ppL = this.ppL; this.emit(to, mm); return; }
       if (this.farStampNeed(m)) { const mm = msg.clone(m); this.farStamp(mm); this.emit(to, mm); return; }   // FARVIEW
-      if (lv.TIERS_ACTIVE) {   // L4.1
+      if (lv.TIERS_ACTIVE) { this.natTurn = this.f.fabricSeatHolder(id) >= 0;   /* SUB.13.10.4.1: the word is read when the frame leaves */   // L4.1
         if (m.t === 'FIND' && m.nc !== id) { if (m.nc === this.fcNc && (this.fcTier | this.fcNat | this.fcTh | m.th)) { const mm = msg.clone(m); mm.tier = this.fcTier & 0xff; mm.nat = this.fcNat & 0xff; mm.th = Math.max(this.fcTh, m.th) & 0xff; this.f.fabricSend(id, to, mm); return; } }
         else if (m.t === 'HELLO' && m.id === id && this.l4MarkUntil >= TICK && m.sw < 0) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); mm.sw = this.l4Partner; mm.swCk = this.l4PartnerCk; mm.swHd = this.l4Head; mm.sig = true; mm.sigAt = TICK; this.f.fabricSend(id, to, mm); return; }
         else if ((m.id === id || m.id < 0) && (m.tier !== this.ctier || m.nat !== this.natWord())) { const mm = msg.clone(m); mm.tier = this.ctier; mm.nat = this.natWord(); this.f.fabricSend(id, to, mm); return; }

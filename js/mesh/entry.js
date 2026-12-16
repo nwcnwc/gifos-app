@@ -44,13 +44,14 @@
     // C++: mesh_seat.inc:Seat::take
     // nbrs is filled in place (the C++ vector<KV>& is the caller's).
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
+      const e3WasS1 = this.hasCoord && this.state === 3 && this.coord.pc === 0;   // E3.M (below)
       if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
       this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
-      this.l381N = 0;   // L38.1: a seated seat's next entry starts fresh
+      this.l381N = 0; this.l711Bad = 0; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
       if (roomTerm(this, 1) && this.c7At > -1000000 && TICK - this.c7At < K.RELAY_TTL && !(lv.TIERS_ACTIVE && (this.cnat !== E.NAT_OPEN || this.l4NatSeen))) {
         const drop = []; for (const k of this.byeAt.keys()) if (ckPc(k) === 0) drop.push(k); for (const k of drop) this.byeAt.delete(k);   // L8.14
       }
@@ -126,7 +127,7 @@
       this.lkAnyAt = -1; this.unpAnyAt = -1; this.lkAt.clear(); this.unpAt.clear(); this.unpSince.clear(); this.darkHold.clear();   // D6
       if (this.l13Tell.length) { for (const v of this.l13Tell) { if (v < 0 || v === id) continue; this.f.fabricDialJoin(id, v); this.l13Answer(v, ckey(c)); } this.l13Tell.length = 0; }   // L13.4
       this.l20Out.clear(); this.l20Hold.clear();   // L20
-      this.cutHalf.clear(); this.cutBy = -1; this.cutRx = -1;   // TURN.5.3: seated again
+      this.cutHalf.clear(); this.cutBy = -1; this.cutRx = -1; this.cutBareAt = -1; this.cutLeftAt = -1; this.cutSaw = -1;   // TURN.5.3: seated again
       this.drainAt = 0; this.seatTries = 0; this.searchAt = -1; this.l917Ck = 0; this.seatedAt = TICK; this.wasSeated = true; this.rookSeenAt = TICK; this.rookEver = false; this.estAt = TICK; this.nbrAt = TICK; this.pendYBy = -1; this.challToId = -1; this.lateY.clear();   // grace
       // G: a seat change re-parents me; every digest relationship starts over.
       this.upLogI = 0; this.upSince = -1; this.lastAgg = -1; for (let q = 0; q < 16; q++) this.upLog[q] = state.newStruct('UpRec');
@@ -139,7 +140,7 @@
       this.lastAck = TICK; this.lastPhone = TICK - 8;   // L7.6 (I10); L10.9: every seat's first beat from a new cell goes on the next tick
       if (owner >= 0) { const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(owner, m); }
       else { const adm = this.ppAdmitter(c); if (adm >= 0 && adm !== id) { this.ppAskAt = TICK; const m = newMsg('CLAIM'); m.ck = ckey(c); m.id = id; this.emit(adm, m); } }   // PP
-      if (c.pc === 0) { this.s1CheckAt = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); this.emitRelay(this.genKey); }   // E3
+      if (c.pc === 0) { const nx = TICK + K.E3_PERIOD + Math.floor(this.rng() * K.E3_PERIOD); if (!(e3WasS1 && this.s1CheckAt >= 0 && this.s1CheckAt < nx)) this.s1CheckAt = nx; else if (this.s1CheckAt < TICK + Math.trunc(K.E3_PERIOD / 2)) this.s1CheckAt = TICK + Math.trunc(K.E3_PERIOD / 2);   /* E3.M.1: never inside the settle time of the new cell */ this.emitRelay(this.genKey); }   /* E3.M: a move within Section 1 keeps the audit clock that was running */   // E3
       this.announce(nbrs); this.f.wake(id);
       if (this.w.onTake) this.w.onTake(this, c);   // page adapter seam (the pre-signed goodbye), outside the proof
     },
@@ -252,12 +253,12 @@
     serveFind(mm) {
       const id = this.id;
       const skip = { v: false };   // L33.6: this scan passed over a home cell a head below is calling about (L33.2)
-      if (this.w.lv.TIERS_ACTIVE && mm.tag !== 1) this.l4SeekNote(mm.nc);   // L4.6
+      if (this.w.lv.TIERS_ACTIVE && mm.tag !== 1 && !this.reserving) this.l4SeekNote(mm.nc);   // L4.6, L4.6.1: a FIND I hold is one ask, noted when it came
       this.fcNc = mm.nc; this.fcTier = mm.tier; this.fcNat = mm.nat; this.fcTh = mm.th;   // L4
       if (!this.hasCoord || mm.ttl <= 0) { if (descOn(this)) this.f.descEnd(4, 200 - mm.ttl); this.trace('NOROOM', id, this.hasCoord ? this.coord : null, 'nc=%d why=ttl-or-unseated', mm.nc); const m = newMsg('NOROOM'); m.gwc = mm.gwc; m.id = id; m.nd = (this.hasCoord ? pcDepth(this.coord.pc) : 0) & 0xff; this.emit(mm.nc, m); return; }
       this.courtNc = mm.nc; if (!this.courtIgnore) this.courtSkipped = false;   // L3.14
       if (this.l31Pend.length) { for (const p of this.l31Pend) if (p.nc === mm.nc) { this.findAck(mm); return; } }   // L31.4
-      for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) { this.emit(mm.nc, msg.clone(e.pl)); return; }   // FINDACK
+      for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t === 'PLACE' && this.TICK - e.at <= K.SIT_TTL) { const o = this.occGet(ek); if (o >= 0 && o !== mm.nc && o !== id) { this.trace('L31.7.2-VOID', id, unckey(ek), 'nc=%d holder=%d', mm.nc, o); this.sitting.delete(ek); break; }   /* L31.7.2: another seat holds that chair in my view: the vouch is void and the re-ask is served afresh */ this.emit(mm.nc, msg.clone(e.pl)); return; }   // FINDACK
       if (mm.tag !== 1 && mm.nc >= 0 && mm.nc !== id && this.hasCoord && this.state === 3 && this.coord.pc === 0) {   // L7.15: a vouch my assigner handed me with my row (SITXFER) is mine to honour, and I hold no PLACE of it to send again: the seeker it names is placed in that chair by me
         let hc = null;
         for (const [ek, e] of this.sitting) if (e.joiner === mm.nc && e.assigner === id && e.pl.t !== 'PLACE' && ckPc(ek) === 0 && this.TICK - e.at <= K.SIT_TTL && (this.occGet(ek) < 0 || this.occGet(ek) === mm.nc)) { hc = unckey(ek); break; }
@@ -357,7 +358,7 @@
             if (TICK - (this.healTry.has(k) ? this.healTry.get(k) : -999) > 45) { this.healTry.set(k, TICK); this.w.ADMIT_SITE = 's1-bounce'; this.admit({ pc: 0, r: t, i: 0 }, mm); return true; }
             continue;
           }
-          if (aid >= 0 && aid !== id) { const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
+          if (aid >= 0 && aid !== id) { const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.l711Handed(aid, m); /* L7.11.2 */ this.emit(aid, m); this.findAck(mm, this.occGet(ckey(admc)) === aid ? ckey(admc) : ckey(admh), true); return true; }
           // The whole admitter row below is dead too: fall through to the j-loop only with the door's corroboration.
           {
             let anyHint = false, doorHolds = false;
@@ -373,6 +374,7 @@
           const cell = { pc: 0, r: t, i: j }; const k = ckey(cell);
           // Soft / real occupant reserved. Phantom occ is free for rejoin.
           if (this.l31On() && this.l31Held(k, mm.nc)) continue;   // L31.4
+          if (this.rcHandHeld(k)) { const rh = this.rcHanded.get(k); if (!(rh !== undefined && rh[0] === mm.nc)) continue; }   // L3.10.10.3: nor does my door seat a seeker in a cell I handed back to its returner
           if (this.cellReserved(k) && !this.l13MateGone(k)) {
             if (this.l13('L13.36') || this.l33MateArm(k) || this.l33ColArm(k)) this.l13Knock(k);   // L13.36
             continue;
@@ -442,7 +444,7 @@
               if (to === mm.from && mm.from !== mm.nc && this.liveElsewhere(to, ek)) { this.occDrop(ek, 'echo-bounce'); this.live.delete(ek); this.liveBy.delete(ek); this.s1seen.delete(ek); this.kidful.delete(ek); this.tlForget(ek); this.serveFind(mm); return true; } }
             // L32.2: the seat I would hand it to is the one that just handed it to me.
             if (this.occGet(ckey(adm)) === mm.from && mm.from !== mm.nc && mm.from !== id && mm.ttl <= K.L32_PINGPONG) { l32Declined.push(k); continue; }
-            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; const hto = this.occGet(ckey(adm)); this.emit(hto, m); this.findAck(mm, ckey(adm), true);
+            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; const hto = this.occGet(ckey(adm)); this.l711Handed(hto, m); /* L7.11.2 */ this.emit(hto, m); this.findAck(mm, ckey(adm), true);
             // mesh.js quietHeadAlso twin: in a one-row room the head's right-hand also gets the FIND.
             if (this.hasCoord && this.coord.pc === 0 && this.coord.i >= 2 && this.oneRowRoom()) {
               const hk = ckey({ pc: 0, r: this.coord.r, i: 0 });
@@ -459,7 +461,7 @@
             const rs = this.relaySeen.get(mm.nc); const rfresh = rs !== undefined && TICK - rs[0] < K.RELAY_SEEN;
             if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
               this.relaySeen.set(mm.nc, rfresh ? [rs[0], rs[1] + 1] : [TICK, 1]); if (this.relaySeen.size > 64) eraseFirst(this.relaySeen);
-              const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.emit(h, m); this.findAck(mm, hk, true); return true;
+              const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.l711Handed(h, m); /* L7.11.2 */ this.emit(h, m); this.findAck(mm, hk, true); return true;
             }
           }
           // admitter unknown/dead/phantom: keep scanning
@@ -510,7 +512,7 @@
         }
         if (peers.length) {
           const x = peers[Math.floor(this.rng() * peers.length)]; this.trace('SPREAD', this.id, this.coord, 'nc=%d to=%d hop=%d', mm.nc, x, mm.sh + 1);
-          const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
+          const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; m.sh = (mm.sh + 1) & 0xff; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11.2 */ this.emit(x, m); this.findAck(mm, 0, false, false, m.gwc && mm.from === mm.nc); return true;
         }
       }
       return false;
@@ -538,7 +540,7 @@
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {
             if (descOn(this)) this.f.descNote(rc, dcls, dkid, q, pass, pcDepth(this.coord.pc));
-            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(rk, x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
+            const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; m.dk = mm.dk; if (this.l163Close(mm)) m.gwc = true; this.l711Handed(x, m); /* L7.11 */ this.emit(x, m); this.findAck(mm, rk, true, true, m.gwc && mm.from === mm.nc); return;
           }
         }   /* dk rides the descent (mesh.js handOn twin) */
       if (descOn(this)) { this.f.descNote(rc, dcls, dkid, -1, -1, pcDepth(this.coord.pc)); this.f.descEnd(3, 200 - mm.ttl); }
@@ -601,14 +603,16 @@
       if (!this.hasCoord || this.state !== 3 || m.id < 0 || m.id === id || !cellOk(m.ck) || !this.ownedLinkCell(m.ck)) return;
       const c = unckey(m.ck); const p = this.pinned.get(m.id); const ok = p !== undefined && p === m.tok;
       const cur = this.occGet(m.ck); const held = cur === m.id; const mm = this.memo.get(m.ck);
-      const remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let remembered = cur < 0 && mm !== undefined && mm.id === m.id && TICK - mm.at <= K.LEASE_T;
+      let vouched = false; if (remembered) { const sv = this.sitting.get(m.ck); vouched = sv !== undefined && sv.joiner >= 0 && sv.joiner !== m.id; if (vouched) remembered = false; }   // L3.10.10.2: a cell I vouched to a seeker is not handed back: my vouch is my word that it is taken
       if (m.knock) { const rk = this.relMark.get(m.id); if (!ok || !held || rk === undefined || TICK - rk > K.LEASE_T - 4 * K.RC_WAIT - 10) return; }   // L3.11.5: a knock's proof is answered only by the reload hand-back (tag 2)
-      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : (cur >= 0 ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && cur >= 0) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
+      if (!ok || !(held || remembered)) { this.trace('RECLAIM-REFUSED', id, c, 'id=%d why=%s', m.id, !ok ? 'token' : ((cur >= 0 || vouched) ? 'held-by-other' : 'no-memory')); const r = newMsg('RECLAIMNO'); r.nc = m.id; if (ok && (cur >= 0 || vouched)) r.tag = 3; if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r); return; }   // L3.10.7, L3.11.1
       this.rcHanded.set(m.ck, [m.id, TICK]);   // L3.10.4
       this.rcHandAt.set(m.ck, TICK);   // L3.10.10: I pull no other seat into it while the returner holds my hand-back (heal.js, the home pull)
       const nbrs = []; const ol = ownedLinks(c); const n = ol.length; for (let i = 0; i < n; i++) { const x = this.occGet(ckey(ol[i])); if (x >= 0 && x !== m.id) nbrs.push({ k: ckey(ol[i]), v: x }); }
       { const dk = ckey(down(c)); let has = false; for (const kv of nbrs) if (kv.k === dk) has = true; const h = this.childOf.get(m.ck); if (!has && h !== undefined && h >= 0 && h !== m.id) nbrs.push({ k: dk, v: h }); }   // L3.10.6
       const r = newMsg('RECLAIMED'); r.nc = m.id; r.coord = co(c); r.owner = id; r.nbrs = nbrs; r.pp = id; r.ppAt = TICK; r.gkey = this.genKey;   // L3.11.5: the hand-back carries the genesis key (C++: mesh_seat.inc rcHandBack)
+      if (!held) r.hold = 1;   // L3.10.4.1: the cell stands free in my view: the word the returner counts
       { const rm = this.relMark.get(m.id); if (held && rm !== undefined && TICK - rm <= K.LEASE_T - 4 * K.RC_WAIT - 10) r.tag = 2; }   // L3.11
       if (m.oCk && cellOk(m.oCk - 1)) this.route(unckey(m.oCk - 1), m.id, r); else this.emit(m.id, r);   // L3.11.1
       this.trace('RECLAIMED', id, c, 'id=%d %s%s', m.id, held ? 'leased' : 'remembered', r.tag === 2 ? ' reload' : '');
@@ -628,7 +632,7 @@
     // The returner at the door: the HOME roster names my old cell's rook neighbours; each hears my proof over the mesh.
     tryReclaim(ro, greeter = -1) {
       const id = this.id; const lv = this.w.lv;
-      const oc = unckey(this.oldCell - 1); const ol = ownedLinks(oc); const n = ol.length; let sent = 0;
+      const oc = unckey(this.oldCell - 1); const ol = ownedLinks(oc); const n = ol.length; let sent = 0; this.rcGot.clear();   /* L3.10.4.1: a new round */
       for (const e of ro) {
         if (e.v < 0 || e.v === id) continue; let nb = false; for (let i = 0; i < n; i++) if (ckey(ol[i]) === e.k) { nb = true; break; } if (!nb && !(this.rcRound2 && e.k === this.oldCell - 1)) continue;   // L3.10.6
         const m = newMsg('RECLAIM'); m.ck = this.oldCell - 1; m.id = id; m.tok = fabricToken(lv, id); this.emit(e.v, m); sent++;

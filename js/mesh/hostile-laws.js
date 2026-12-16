@@ -36,7 +36,7 @@
       if (m.from < 0 || m.from === this.id) return true;
       switch (m.t) { case 'WHOHOME': case 'FIND': case 'FINDLEAF': case 'RECLAIM': case 'WALK': case 'MEET': case 'OFFER': case 'SITPING': case 'SWAPQ': case 'ROUTE': break; default: return true; }
       if (m.t === 'FIND' && !m.fsig) { lv.L24_DROP++; return false; }
-      if (m.t === 'FIND' && m.tag === 0 && m.from === m.nc && this.hasCoord && this.state === 3) { for (const [ek, ev] of this.occ) if (ev === m.nc && this.firstHandLive(ek) && ek !== ckey(this.coord)) { lv.L24_DROP++; return false; } }
+      if (m.t === 'FIND' && m.tag === 0 && m.from === m.nc && this.hasCoord && this.state === 3) { if (!m.dsat) this.goodbye(m.nc);   /* L24.1.1: its own frame says it holds no cell (dsat, L8.47.6): that is its goodbye to the cell I hear it at */ for (const [ek, ev] of this.occ) if (ev === m.nc && this.firstHandLive(ek) && ek !== ckey(this.coord)) { lv.L24_DROP++; return false; } }
       { const w = ins(this.l23Work, m.from, () => [0, 0]); if (this.TICK - w[1] > 40) { w[0] = 0; w[1] = this.TICK; } w[0]++; if (this.l23Work.size > 128) this.l23Work.clear(); }
       let okey = m.t === 'FIND' ? m.nc : m.from; if ((m.t === 'WHOHOME' || m.t === 'ROUTE') && m.via >= 0) okey = -2 - m.via;   // L24: a walked ask spends the pass-on bucket of the hop that handed it on
       const b = this.l24Bucket(okey);

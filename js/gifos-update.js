@@ -511,7 +511,7 @@
     const inUse = () => { if (!doc) return false; try { return !doc.hidden && doc.hasFocus(); } catch (e) { return false; } };
     const inMeeting = () => {
       if (opts.room) { try { if (opts.room()) return true; } catch (e) { return true; } }
-      try { const m = GifOS.core && GifOS.core.meeting; return !!(m && m.core && typeof m.core.inMeetingNow === 'function' && m.core.inMeetingNow()); } catch (e) { return true; }
+      try { const m = GifOS.core && GifOS.core.meeting; return !!(m && m.core && m.core.model && m.core.model.me.inMeetingNow()); } catch (e) { return true; }
     };
     const follows = () => { const r = running(); return !opts.root && !r.edge && !r.pinned && !inMeeting(); };
     const homeRelease = () => { try { const v = root.localStorage.getItem(HOME_RELEASE_KEY); return VER.test(String(v || '')) ? v : null; } catch (e) { return null; } };
@@ -620,5 +620,14 @@
   const TOO_OLD = [4010, 4013, 4014];
   const refusedTooOld = (refusal) => !!(refusal && TOO_OLD.indexOf(Number(refusal.code)) !== -1);
 
-  GifOS.update = { cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE };
+  // HOME IS THE PINNED BUILD. A pinned person can be in a meeting on the live release (the room rule); the relative
+  // index.html would open THIS build's Home Screen and quietly undo the pin. So Home goes to the pin. Clean paths ('./',
+  // '/versions/<pin>/'): the host 308s index.html to them. One answer for every surface (the meeting's screen, run.html's
+  // audio view).
+  function homeHref() {
+    let pin = null; try { pin = root.localStorage.getItem('gifos_pin'); } catch (e) {}
+    let here = null; try { here = running().version; } catch (e) {}
+    return (pin && /^\d+\.\d+\.\d+(\.\d+)?$/.test(pin) && here !== pin) ? '/versions/' + pin + '/' : './';
+  }
+  GifOS.update = { homeHref, cmpVer, liveOf, pinnable, pinBelowFloor, running, criticalSince, notesOf, underFloor, decide, updateUrl, go, check, mount, paint, watch, now, tooOldWords, refusedTooOld, cleanAddress, cleanPath, rest, MINUTE };
 })(typeof window !== 'undefined' ? window : globalThis);

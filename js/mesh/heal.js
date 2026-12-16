@@ -129,11 +129,13 @@
     if (!s.hasCoord || s.state !== 3 || s.moving || s.coord.pc !== 0 || hole.pc !== 0 || s.hasChildren()) return false;
     return hole.r * C + hole.i < s.coord.r * C + s.coord.i && !l922Seat(s, ckey(hole)) && l9RoomAllHome(s);
   }
-  // C++: mesh_heal.inc:l9PullSmall
+  // C++: mesh_heal.inc:l9PullSmall  (L9.12.4: the pull brings seats home in every room; this band is the hysteresis band only: fold C*C or C*C+1)
   function l9PullSmall(s) {
     if (s.rootDec.at < 0 || s.rootDec.part || s.rootDec.n <= 0) return false;
-    return s.rootDec.n <= C * C + 1;
+    return s.rootDec.n >= C * C && s.rootDec.n <= C * C + 1;
   }
+  // C++: mesh_heal.inc:l9124Below  (L9.12.4: a fold below the band, where the pull stood down before the law; trace only)
+  function l9124Below(s) { return s.rootDec.at >= 0 && !s.rootDec.part && s.rootDec.n > 0 && s.rootDec.n < C * C; }
   // C++: mesh_heal.inc:l9PullHold
   function l9PullHold(s) {
     if (s.rootDec.part) return true;
@@ -332,7 +334,7 @@
       { const hk = ckey(hole); if (this.darkHold.has(hk) && this.occGet(hk) < 0) this.darkHold.delete(hk); }
       if (this.darkHold.has(ckey(hole))) { return; } this.mvWhy = 'heal';
       if (this.l1KidHeals(hole) && ckey(down(hole)) !== ckey(this.coord)) { return; }
-      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { return; }
+      if (!this.hasCoord || this.state !== 3 || this.TICK - this.healAt < 12) { if (this.hasCoord && this.state === 3 && hole.pc === 0 && this.byeAt.has(ckey(hole)) && !this.l1d8Due.has(ckey(hole))) { this.l1d8Due.set(ckey(hole), (this.healAt + 12) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healAt due=%d', this.healAt + 12); } return; }   // L1.8: a dropped heal of a home hole whose goodbye I hold is retried when the guard lapses
       if (this.l13('L13.4')) { const hh = this.l13HeldAt.get(ckey(hole)); if (hh !== undefined && this.TICK - hh <= 32) { return; } }
       if (hole.pc === 0 && this.TICK - this.seatedAt < 60) { this.l383Due.set(ckey(hole), (this.seatedAt + 60) | 0); return; }   // L38.3: the goodbye is read again when my view comes of age (gaps2.js)   // L1.1
       this.lastChurn = this.TICK | 0;
@@ -346,7 +348,7 @@
           const b = this.byeAt.get(ckey(hole)); if (!sub && b !== undefined && this.TICK - b < 8 * pcDepth(this.coord.pc) + 8) return;
         }
       }
-      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { return; }
+      const hk = ckey(hole); if (this.TICK - (this.healTry.has(hk) ? this.healTry.get(hk) : -999) < 45) { if (hole.pc === 0 && this.byeAt.has(hk) && !this.l1d8Due.has(hk)) { this.l1d8Due.set(hk, (this.healTry.get(hk) + 45) | 0); this.trace('L1.8-RETRY', id, hole, 'guard=healTry due=%d', this.healTry.get(hk) + 45); } return; }   // L1.8
       this.rmNamedOwner = !(this.l13('L13.5') && hole.pc !== 0 && hole.i === 0);   // (the C++ guard clears it on every exit)
       try {
         { const w = this.rmWitness(hole, -1); if (!w) { if (this.rmAskDue(hk)) this.rmAsk(hole); return; } }
@@ -492,6 +494,7 @@
         const nb = []; const ol = ownedLinks(c); const nl = ol.length; for (let q = 0; q < nl; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
         if (!this.rmName(c, -1, nb)) return;
         this.l9PullCell.set(k, this.TICK | 0); if (front) frontDone = true; this.trace('HOME-PULL', id, c, 'via=%d n=%d', x, n);
+        if (!front && !l921 && l9124Below(this)) this.trace('L9.12.4-PULL', id, c, 'via=%d fold=%d', x, this.rootDec.n);   // L9.12.4: a pull the old band (fold <= C*C+1) stood down
         if (x === id) { this.findLeaf(c, nb, 2 * (C - 1), 12); } else { this.emit(x, flMsg(c, nb, 2 * (C - 1), 12)); }
       };
       for (let j = 1; j < C; j++) pull(cell(0, this.coord.r, j));
@@ -765,7 +768,14 @@
 
     // C++: mesh_heal.inc:Seat::moveEvidence
     moveEvidence(m) {
-      if (m.t === 'PONG') return m.tag !== 7 && this.linkIs(m, m.id >= 0 ? m.id : m.lk);
+      if (m.t === 'PONG') {
+        const a = m.id >= 0 ? m.id : m.lk; if (m.tag === 7 || !this.linkIs(m, a)) return false;
+        // T1.5: a PONG from the neighbourhood I left is no acceptance of the cell I took (the answer to a phone made from my old cell,
+        // still in flight when I moved): it counts only if its author also sits on a link of my new cell
+        let old = (a === this.oldOwnerId); if (!old) for (const x of this.oldNbrIds) if (x === a) { old = true; break; } if (!old) return true;
+        for (const c of ownedLinks(this.coord)) if (this.occGet(ckey(c)) === a) return true;
+        return false;
+      }
       if (m.t === 'PHONE') return this.linkIs(m, m.id) && m.tock === ckey(this.coord);
       if (m.t === 'HELLO' || m.t === 'CLAIM') {
         if (m.l9s) return false; const c = unck(m.ck); const ol = ownedLinks(this.coord); const n = ol.length;
@@ -1208,15 +1218,31 @@
       if (!this.f.fabricDoors() || this.state !== 1) return false;
       const tgt = this.gateway; if (tgt < 0) return false;
       if (this.lastReach >= this.retryAt || this.entryTerm()) return false;
-      if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; this.l53Asked.push(tgt); }   // the stall counts from the tick I saw this round (retryAt may be backdated to hurry a retry)
-      if (TICK - this.l53HedgeAt < K.FHOP_DOOR_STALL) return false;
+      if (this.l53HedgeFor !== this.retryAt) { this.l53HedgeFor = this.retryAt; this.l53HedgeAt = TICK; this.l53Asked.length = 0; this.l53Empty.length = 0; this.l53Asked.push(tgt); }   // the stall counts from the tick I saw this round (retryAt may be backdated to hurry a retry)
+      const emptied = (x) => this.l53Empty.includes(x);   // L53.2
+      let allEmpty = this.l53Empty.length > 0; for (const a of this.l53Asked) if (!emptied(a)) { allEmpty = false; break; }
+      if (!allEmpty && TICK - this.l53HedgeAt < K.FHOP_DOOR_STALL) return false;   // L53.2: every greeter I asked this round answered "no room yet": nothing to wait for
       const asked = (x) => this.l53Asked.includes(x);
-      for (const a of this.l53Asked) if (this.f.fabricLinkOpen(id, a)) return false;
+      for (const a of this.l53Asked) if (!emptied(a) && this.f.fabricLinkOpen(id, a)) return false;   // (L53.2: an open door whose answer was empty promises nothing now)
       let x = -1;   // (never a channel I hold open: before its answer a joiner's open channels prove nobody)
       if (this.greetersAt >= 0 && TICK - this.greetersAt <= K.RELAY_TTL) { const n = this.lastGreeters.length; let at = 0; for (let q = 0; q < n; q++) if (this.lastGreeters[q] === tgt) at = q; for (let q = 1; q <= n && x < 0; q++) { const g = this.lastGreeters[(at + q) % n]; if (g >= 0 && g !== id && !asked(g)) x = g; } }
       if (x < 0) return false;
       this.l53HedgeAt = TICK; this.l53Asked.push(x); this.trace('L53-HEDGE', id, null, 'to=%d beside=%d st=%d', x, tgt, this.state);
       this.entNote(x); this.l16Ask.push(x); const w = newMsg('WHOHOME'); w.from = id; w.ttl = K.WHOHOME_HOPS; this.emit(x, w); return true;
+    },
+    // C++: mesh_heal.inc:Seat::l532Empty
+    // L53.2 "NO ROOM YET" IS THAT DOOR'S ANSWER: THE ASK GOES ON TO THE NEXT GREETER AT ONCE. The door's list names a person who
+    // stands between two places (just re-queued) as readily as one who sits. Their answer is empty: they have no room to hand out
+    // and will answer when they sit (L16.16). An empty answer from a greeter I asked this round counts as that door's stall: the
+    // same ask goes to the next greeter in the list's order, at once while every greeter I asked has answered so, bounded by the
+    // list. The first answer that names a seat is my entry and the other doors close (l16Gateway).
+    l532Empty(g, rnd) {
+      const TICK = this.TICK, id = this.id;
+      if (!this.f.fabricDoors() || g < 0 || g === id || !this.l16Ask.includes(g)) return;   // an answer to an ask of this round only
+      if (!rnd) { this.l53Asked.length = 0; this.l53Empty.length = 0; if (this.gateway >= 0) this.l53Asked.push(this.gateway); this.l53HedgeAt = TICK; }
+      this.l53HedgeFor = this.retryAt;   // the hedge round goes on under the hurried retry clock
+      if (!this.l53Asked.includes(g)) this.l53Asked.push(g);
+      if (!this.l53Empty.includes(g)) { this.l53Empty.push(g); this.trace('L53.2-EMPTY', id, null, 'from=%d asked=%zu', g, this.l53Asked.length); }
     },
     l14Uplink() {
       this.l14PcWatch();
@@ -1226,6 +1252,9 @@
       if (this.sub13Uplink()) return;
       this.l14UplinkPlain();
     },
+    // C++: mesh_heal.inc:Seat::sub13Freed   (SUB.13.14: my seat link to x was let go for a free friend (both ends closed the pc knowingly, each alive): the pair is a
+    // plain pair with no path from here, so the proof its closed channel gave (linkedBy) is forgotten: x's frames a friend carries count as for a neighbour I never held a pc with)
+    sub13Freed(x) { const ks = []; for (const [k, v] of this.linkedBy) if (v === x) ks.push(k); for (const k of ks) this.linkedBy.delete(k); },
     // C++: mesh_heal.inc:Seat::sub13Uplink   (SUB.13.10: deep seats from l14Uplink, Section-1 seats from tickSection1: true while my seat link is my uplink)
     sub13Uplink() {
       const h = this.f.fabricSeatHolder(this.id);
@@ -1481,6 +1510,32 @@
       const ak = ckey(anc); if (!(this.occGet(ak) < 0 || TICK - this.lastAck >= K.L9_LONE) || this.softSitting(ak)) return null;
       for (const p of this.f.fabricOpenPeers(id)) if (this.f.fabricLinkCarries(id, p)) return null;
       return anc;
+    },
+
+    // LAW L1.8 A DROPPED HEAL IS RETRIED: a heal() that a guard dropped for a home hole whose goodbye I hold is called again when the guard lapses (once per lapse)
+    // C++: mesh_heal.inc:Seat::l1d8Tick
+    l1d8Tick() {
+      if (this.l1d8Due.size === 0) return; const TICK = this.TICK; const due = []; for (const [k, v] of this.l1d8Due) if (TICK >= v) due.push(k);
+      for (const k of due) { this.l1d8Due.delete(k); const b = this.byeAt.get(k); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0 || !this.hasCoord || this.state !== 3 || this.moving) continue; this.heal(unck(k)); }
+    },
+    // LAW L1.7 AN ORDER GIVEN TO A SEAT THAT THEN SAYS GOODBYE IS THE GIVER'S AGAIN: the last leaf order (FINDLEAF for a hole, not a pull) I gave to one seat;
+    // its goodbye within CONFIRM_TTL, my view of the hole as it was when the order went: I act again at once
+    // C++: mesh_heal.inc:Seat::l1d7Note
+    l1d7Note(to, m) {
+      if (to < 0 || to === this.id || m.tag === 12 || !this.hasCoord || this.state !== 3) return;
+      const o = this.l1d7o; o.on = true; o.hk = ckey(m.hole); o.nb = kvs(m.nbrs); o.ttl = m.ttl; o.tag = m.tag; o.hop = this.l1d7Hop; o.fo = m.fo; o.foAt = m.foAt; o.foL = m.foL; o.to = to; o.at = this.TICK | 0; o.occ = this.occGet(o.hk);
+    },
+    // C++: mesh_heal.inc:Seat::l1d7Bye
+    l1d7Bye(x) { if (!this.l1d7o.on || this.l1d7o.to !== x || x < 0 || this.TICK - this.l1d7o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3) return; this.l1d7Go = 1; this.f.wake(this.id); },
+    // C++: mesh_heal.inc:Seat::l1d7Run
+    l1d7Run() {
+      if (!this.l1d7Go) return; this.l1d7Go = 0; const o = Object.assign({}, this.l1d7o); this.l1d7o.on = false;
+      const id = this.id, TICK = this.TICK;
+      if (TICK - o.at > K.CONFIRM_TTL || !this.hasCoord || this.state !== 3 || this.moving || this.occGet(o.hk) !== o.occ || this.translost.has(o.hk)) return;   // my view of the hole is what it was when the order went
+      const hole = unck(o.hk); const age = (TICK - o.at) | 0;
+      if (this.coord.i === 0) { const oc = this.ownerCoord(); if (oc && ckey(oc) === o.hk) { this.healTry.delete(o.hk); this.healAt = -100000; this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d head', o.to, age); return; } }   // the head's own vertical choice again, the lock cleared
+      this.trace('L1.7-AGAIN', id, hole, 'hole to=%d age=%d leaf', o.to, age);
+      const sv = this.flCur, sva = this.flCurAt, svl = this.flCurL; this.flCur = o.fo; this.flCurAt = o.foAt; this.flCurL = o.foL; this.l1d7Hop = o.hop; this.findLeaf(hole, kvs(o.nb), o.ttl, o.tag, o.hop); this.l1d7Hop = -1; this.flCur = sv; this.flCurAt = sva; this.flCurL = svl;
     },
   });
 

@@ -94,7 +94,7 @@
       const pw = this.w, pOwn = pw.PROOF_OWN; pw.PROOF_OWN = this;   // PROOF_IN("tick"): from here a frame my own code replays (an L4 hold) is no input
       try {
       if (this.dead) return;
-      if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick (the stamp reads it on every frame I author)
+      if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick's own reads (the stamp reads it again when a frame leaves, 13.10.4.1)
       this.earGap();   // L8.48: a tick gap longer than the silence window rebases the clocks before this tick judges anyone
       this.noLinkTick();   // D5.4: a seat that no link carries judges nobody
       this.memberTick();   // LAW M: the member states, from what the last tick heard
@@ -135,7 +135,7 @@
       }
       if (this.state !== 3 && this.rcPendAt >= 0 && this.oldCell && TICK - this.rcPendAt >= this.rcPendWait) {
         if (this.rcPendWait > K.RC_WAIT && !this.rcRound2) { this.rcPendAt = -1; this.rcRound2 = true; this.rcRound2At = TICK; this.rcPendWait = K.RC_WAIT; this.rcTries = 1; this.trace('RECLAIM-ROUND2', id, null, 'old=%s', coordStr(unck(this.oldCell - 1))); if (!this.resumeAsk()) this.join(); this.f.wake(id); return true; }   // L3.10.6
-        const m = msg.clone(this.rcPend); this.rcPendAt = -1; this.oldCell = 0; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); this.f.wake(id); return true;   // L3.10: my old cell, handed back with its neighbours; no new seat, no requeue
+        const m = msg.clone(this.rcPend); this.rcPendAt = -1; this.oldCell = 0; this.rcTakeAt = this.TICK; this.trace('RECLAIM-TAKE', id, m.coord, 'from=%d', m.owner); this.take(m.coord, m.owner, m.nbrs, m.pp, m.ppAt, [], m.ppL); if (this.pp >= 0 && this.pp !== id) this.placer = this.pp; this.l53Enter(); this.f.wake(id); return true;   // L3.10: my old cell, handed back with its neighbours; no new seat, no requeue
       }
       if (this.rcPendAt >= 0 && (!this.oldCell || this.state === 3)) this.rcPendAt = -1; else if (this.state !== 3 && this.rcPendAt >= 0) this.f.wake(id);
       if (this.rcRtAt >= 0) this.l3112Resend();   // L3.11.2
@@ -173,7 +173,7 @@
             if (this.l32RosterStale() && this.resumeAsk()) { wake(); return true; }   /* L32.1 */
             if (this.f.fabricDoors() && this.lastAsked >= 0 && this.haveRoster && this.f.fabricLinkState(id, this.lastAsked) === LS_CLOSED) { for (let q = 0; q < this.roster.length;) { if (this.roster[q].v === this.lastAsked) this.roster.splice(q, 1); else q++; } this.trace('ROSTER-DROP', id, null, 'seat=%d why=dial-failed', this.lastAsked); }   // L16.4
             if (this.l45LoneFind()) { this.seatTries = 0; this.join(); }   /* L45.4.2 */ else
-            if (this.haveRoster && this.roster.length && ++this.seatTries <= 6) { const t = this.pickRoster(); if (t >= 0) this.askSeat(t); else if (!this.resumeAsk()) this.join(); } else { this.seatTries = 0; if (!this.resumeAsk()) this.join(); }
+            if (this.haveRoster && this.roster.length && ++this.seatTries <= 6) { const t = this.pickRoster(); if (t >= 0) { this.askSeat(t); this.l711Fan(t);   /* L7.11.3 */ } else if (!this.resumeAsk()) this.join(); } else { this.seatTries = 0; if (!this.resumeAsk()) this.join(); }
           }
         }
         wake(); return true;   // ENTRY RESUME
@@ -275,6 +275,7 @@
       if (this.anyRookLive(this.backAt >= 0 ? this.backAt : -1)) { this.rookSeenAt = TICK; this.rookEver = true; }
       else if (this.f.fabricSeatLinked(id)) this.rookSeenAt = TICK;   // SUB.13.3: a TURN seat hears its rook neighbours through its holder: while its seat link is up it is no split-off fragment   // fragment detector
       if (this.rivalId >= 0) this.loneAsk();
+      this.pair4Tick();   // PAIR.4 (instant.js)
       if (this.movedClaimId >= 0) {
         if (TICK - this.movedClaimAt > 60 || this.state !== 3 || !this.hasCoord) this.movedClaimId = -1;
         else {
@@ -292,8 +293,8 @@
         if (TICK - this.pendYAt > K.PEND_Y) this.pendYBy = -1;
         else if (this.hasCoord && this.state === 3 && this.pendYCk === ckey(this.coord) && this.arbOk(this.pendYBy)) {
           const pyBy = this.pendYBy; this.pendYBy = -1;
-          if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(pyBy, h); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred-tick', pyBy, this.pendYNc); }
-          else if (this.l167Stand(this.pendYNc, this.pendYBorn)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.emit(pyBy, h); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred-tick', pyBy, this.pendYNc); }
+          if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && this.pendYPp >= 0 && this.pendYPpL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && this.pendYNc >= 0 && this.pendYNc !== id && l165Earlier(this.ppL, this.pp, id, this.pendYPpL, this.pendYPp, this.pendYNc) && !this.l2526Ruled(pyBy, this.pendYNc)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.l2526Stand(pyBy, this.pendYNc); this.emit(pyBy, h); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d deferred-tick', pyBy, this.pendYNc); }
+          else if (this.l167Stand(this.pendYNc, this.pendYBorn) && !this.l2526Ruled(pyBy, this.pendYNc)) { const h = newMsg('HELLO'); h.ck = ckey(this.coord); h.id = id; this.l2526Stand(pyBy, this.pendYNc); this.emit(pyBy, h); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d deferred-tick', pyBy, this.pendYNc); }
           else if (!this.moving && this.l25Nonsense(pyBy, this.pendYNc, 'deferred-tick')) { /* L25.15 */ }
           else { if (this.moving) this.rollbackMove(); else this.l40Go(this.pendYNc !== id ? this.pendYNc : -1, 'T1-yield'); this.f.wake(id); return; }
         }
@@ -375,6 +376,7 @@
       if (this.l13On()) this.l13Meet();   // L13.1
       this.l50Ask();   // L50: my anchor does not carry: I ask for my link up over every link I hold
       if (this.drainAt && TICK >= this.drainAt) { this.reseatViaRoster(); return; }
+      this.l1d7Run();   // L1.7: an order I gave to a seat that then said goodbye is mine again
       const didHeal = this.healOwner();   // 11a VERTICAL: a head heals its dead owner cell from its subtree
       if (!this.hasCoord) return;   // L47: it knocked again
       this.drainOrCompact(didHeal);

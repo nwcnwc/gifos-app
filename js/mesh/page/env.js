@@ -33,7 +33,9 @@
  *   fabricLinkOpen       A2     my end reads OPEN
  *   fabricOpenPeers      A2     the seats on my open links
  *   fabricPcLate         A1     L7.11.1: my dc to x reads open and my pc to it is not `connected` (o.fhop.pcOn(pid), the page's own p.connected)
+ *   fabricBare           A1     TURN.5.5: o.fhop.conns() is empty (my own pcs: each closed, or disconnected past FH_DISC)
  *   fabricLinkState      A2     my end's view
+ *   fabricLinkSince      A2     L7.11.2.1: the tick my end of the pc to x last changed (set at each dc open/close, dial start, my CLOSE), and whether it is in a change now
  *   fabricMyDoors        A2     my door count
  *   fabricMyKnocks       A2     my knock count
  *   fabricMyNat          A1     o.measure.nat() (STUN probe; NAT_OPEN until known)
@@ -46,10 +48,11 @@
  *   fabricReloadBye      A1     as fabricLeft, pcs closed RELOAD_CLOSE_LAG ticks later, o.onLeft(true)
  *   fabricSend           A1     the sim's path choice from the sender's view (FARVIEW); link step -> A2.send
  *   fabricUnreachable    A1     the sim's typing: FH_ICE_N of my dials failed and both NAT kinds (mine, its status beat's) cannot meet
- *   fabricVerdict        A1     the seat's death verdicts (DEATH_WHY), drained by the page's departure intake
+ *   fabricVerdict        A1     no-op on the page: a death is the member row (LAW M, members()), the page keeps no queue
  *   fhopActive           A1     true where the page gave a friend-hop face (o.fhop), as the sim's LINKMODEL (friend-hop has no off switch)
  *   fhopFriendFor        A1     sponsorSend's friend rung would carry it (o.fhop.friendFor)
  *   fabricSubProbe       A1     JOIN.2, my first ask stalled: o.sub.probe() (true: the page now dials the heads of the other doors the relay lists)
+ *   fabricSubProbeOut    A1     JOIN.1.2, has my stall probe anything out: o.sub.probeOut() (true: the page is reading the door list or dialling the heads of the other doors; false: no other door was listed, or every dial ended without a seat)
  *   fabricSubLook        A1     SUB.2.5.1, my seat is a held newcomer: o.sub.look() (its ask goes when the wait is over; the door list read on tag 4's pace)
  *   fabricSubAsk         A1     a joiner about to found a room on silence: o.sub.ask(was) (was: my seat has sat in this meeting; 1: the page's ask for the list of rooms is open; 2: refused: a newcomer is held, a seat that sat founds as before; 0: no service); o.sub.held() true: a door of the room told the page to wait (3: held)
  *   fabricPipePeers      A1     the far ends of my joining connections that are up (o.sub.pipeEnds(), read once a tick)
@@ -149,18 +152,6 @@
     if (typeof location === 'undefined') return false;
     if (/(?:^|[#&?])debug=(?:on|1|true)/i.test(String(location.hash) + String(location.search))) return true;
     try { return sessionStorage.getItem('gifos_debug') === '1'; } catch (e) { return false; }
-  }
-
-  // The seat's own death verdicts, for the page's departure intake. A death is what the seat calls one: an occupant
-  // dropped with a DEATH_WHY reason (a probe unanswered on every path, a lease horizon, a ghost). A cell that only
-  // leaves the view (a goodbye, a move, a link the seat no longer holds) is not a death, so the page never reads one
-  // from the view. Consume-once: a stale verdict must not take a returned member out again.
-  function deathLedger(me) {
-    let out = [];
-    return {
-      verdict(by, k, x, why) { if (by !== me || x < 0 || x === me || !seatM.deathWhy(why)) return; out.push([k, x]); if (out.length > 64) out.shift(); },
-      drain() { const d = out; out = []; return d; },
-    };
   }
 
   // ---- the env -------------------------------------------------------------------------------------------------
@@ -350,6 +341,8 @@
     }
     // C++: mesh_fhop.inc:fabricPcLate   (L7.11.1: the dc reads open, the pc `disconnected`: a late keeper is handed no knocker)
     function fabricPcLate(a, x) { if (!fh || !fh.pcOn || a !== me || x < 0 || x === me) return false; if (F.fabricLinkState(a, x) !== LS_OPEN) return false; const p = ID.pid(x); return !!p && !fh.pcOn(p); }
+    // C++: mesh_turn.inc:fabricBare   (TURN.5.5: myConns() is empty: my own transports states, never a fact about a peer)
+    function fabricBare(a) { return !!fh && a === me && fh.conns().length === 0; }
     // C++: mesh_fhop.inc:fhopFriendFor
     function fhopFriendFor(a, x) { if (!fh || a !== me || x < 0) return false; const p = ID.pid(x); return !!p && !!fh.friendFor(p); }
     // FHOP.8 door-call (C++: mesh_fhop.inc fhDoorCall, fhDoorDue; the law text: docs/healing-laws.md). The page face (o.fhop)
@@ -554,6 +547,7 @@
       pipeNow = out;
     }
     const fabricSubProbe = (id) => { const s = seat(); return (id === me && s && s.sr === 0 && subF && subF.probe && subF.probe()) ? 1 : 0; };
+    const fabricSubProbeOut = (id) => { const s = seat(); return !!(id === me && s && s.sr === 0 && subF && subF.probeOut && subF.probeOut()); };   // C++: mesh_turn.inc:fabricSubProbeOut
     // SUB.2.5.1 (C++: mesh_turn.inc SubAsk.held, subHold, subNoteBackoff, fabricSubLook): my seat's hold is the backoff that began in the tick
     // its founding attempt was held (fabricSubAsk 2); an ask that is open or a founding (0/1), or any backoff at another tick, ends it. While it
     // stands, the page keeps looking (o.sub.look). The page reads the door list as a frame of its own (tdoors) at tag 4 too, where the sim's
@@ -609,12 +603,11 @@
     function knownSub(r) { const s = seat(); return !!s && s.knownSub(r); }
 
     const noop = () => {};
-    const deaths = deathLedger(me);   // fabricVerdict: the seat's death verdicts, drained by the page (drainDeaths)
     const OWN = {
       fabricAdmitLog: noop, fabricDupMint: noop, fabricNoteBackoff, fabricNoteReseat: noop, fabricNoteRollback: noop,
-      fabricNoteSwap: noop, fabricVerdict: deaths.verdict, l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
-      fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate,
-      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
+      fabricNoteSwap: noop, fabricVerdict: noop,   /* a death is the member row (LAW M, members()): the page keeps no queue of verdicts */ l18UxDeliv: noop, descEnd: noop, descNote: noop, g4Joined: noop,   // g4Joined: the sim's L40 contest lever only (X1 55c97d1)
+      fabricFreeCells, fabricLieFor: () => null, fabricUnreachable, fhopActive: () => !!fh, fhopFriendFor, fabricPcLate, fabricBare,
+      fabricDoorNet, fabricDoorVerdict, fabricDoorBlk, fabricDoorDue, fabricSubAsk, fabricSubProbe, fabricSubProbeOut, fabricSubLook, fabricPipePeers, fabricSubDoor, fabricSubRepipe, fabricSubGo, fabricSubWalk, fabricTurnOn, fabricCutProbe,
       fabricSeatLinked: (id) => fabricSeatHolder(id) >= 0, fabricSeatHolder, sub13Na: noop,   // SUB.13.3/.10 (C++: mesh_turn.inc fabricSeatLinked / fabricSeatHolder): my seat link up on TURN with my own pc to my holder up (meet-turn seatHolder)
       // SUB.13.6 the walk out (the referral, "you alone", my seat leaves for its own number: meet-turn walkOutStep)
       fabricSeatNumber: (id) => { if (id !== me || !subF || !subF.seatNumber) return -1; const r = subF.seatNumber(); return Number.isInteger(r) && r > 0 ? r : -1; },   // C++: mesh_turn.inc:fabricSeatNumber (my seat link's number while I am a TURN seat)
@@ -880,7 +873,12 @@
     function stats() { return Object.assign({ tick: w.TICK, me, ids: ID.size(), woken, dead }, JSON.parse(JSON.stringify(st))); }
 
     const env = {
-      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); }, dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorDialFrom, absence, leave, stats, links,
+      me, world: w, traces: () => ring.slice(), ids: ID, f: F, pcw, tick, frame, transport, doorNet: (x) => fabricDoorNet(me, x), doorForgive: (peer) => { const x = learnPeer(peer); if (x >= 0 && pcw.doorForgive) pcw.doorForgive(x); },
+      // SUB.13.14: my seat link to peer was let go for a free friend and its pc ends now: an AGREED close at my end (the Link reads closed/none at once, no
+      // transport loss reaches the Seat: pageClosed is the orderly close; a later frame dials afresh), then the Seat forgets what the closed channel proved
+      // (C++: mesh_turn.inc turnTick: the Link closed as an agreed close, then Seat::sub13Freed at each end)
+      sub13Freed: (peer) => { const x = learnPeer(peer); if (x < 0 || x === me) return false; if (pcw.pageClosed) guard('pageClosed', pcw.pageClosed)(x); const s = seat(); if (s && !s.dead && typeof s.sub13Freed === 'function') guard('sub13Freed', () => s.sub13Freed(x))(); return true; },
+      dialHeld: (peer) => { const x = learnPeer(peer); return x >= 0 && !!pcw.dialHeld && pcw.dialHeld(x); }, relayFrame, doorDialFrom, absence, leave, stats, links,
       dirFor, learnDir, relayBusyList,
       crossed: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.crossed) guard('crossed', pcw.crossed)(x); },   // DIAL.ICE: the answer to my dial reached me over the relay (C++: mesh_link.inc sigAt)
       doorNote: (peer) => { const x = learnPeer(peer); if (x >= 0 && x !== me && pcw.doorNote) guard('doorNote', pcw.doorNote)(x); },   // FHOP.8: a door page's offer, or its answer to my offer, reached me over the relay (run.html onRelayPeer)
@@ -892,7 +890,6 @@
       // the seat's construction is the caller's (A3): new Seat(env.me, env.world)
       newSeat: () => new seatM.Seat(me, w),
       subGo, subGone, subOut, sub13Join, sub13Refuse, knownSub, pipePeers: () => pipeNow.map((x) => ID.pid(x)).filter((p) => p != null),   // the answer to the page's ask for a room; whether a room's people are in my count
-      drainDeaths: deaths.drain,   // [cellKey, seat id] the seat read dead since the last drain
       heard,   // LAW M: queue a seat id heard first-hand; the next tick calls heardFab once per id
       said, unsaid,   // LAW M.7: the Fabric's words about a seat id ('bye' | 'refuse' | 'view'), and taking a refuse or view word back
       relayHeard,   // LAW M.8: a relay frame this peer authored reached me
@@ -902,7 +899,7 @@
     return env;
   }
 
-  const api = Object.freeze({ create, ids, nidOf, ID_BITS, deathLedger });
+  const api = Object.freeze({ create, ids, nidOf, ID_BITS });
   GifOS.meshPageEnv = api;
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

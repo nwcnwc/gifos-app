@@ -2265,8 +2265,8 @@
     taken.add(name);
     return api;
   };
-  // in(room) -> null (no meeting entered) or {held, idle, once, moved, can(word)}: the meeting rights this page holds for
-  // that meeting now, whatever credentials they come from (can reads the union of their verified line items). idle: no
+  // in(room) -> null (no meeting entered) or {held, idle, once, exp, moved, can(word)}: the meeting rights this page holds for
+  // that meeting now, whatever credentials they come from (can reads the union of their verified line items). exp: the latest expiry (seconds) of the live tickets counted as held, 0 when not held. idle: no
   // ticket held and none being asked for (the plan is not in use here); once: the ticket held was a use consumed at once.
   function inMeeting(room) {
     if (!meet && !pmeet) return null;
@@ -2275,7 +2275,7 @@
     const grants = lives.map((m) => SUB.grantsOk(m.grants)).filter(Boolean);
     const can = (w) => grants.some((g) => { const v = g[w]; return v === true || (typeof v === 'number' && v > 0) || (w === 'roomLimit' && v === null); });
     const held = lives.length > 0, pending = !!((meet && meet.pending) || (pmeet && pmeet.pending));
-    return Object.freeze({ held, idle: !held && !pending, once: held && lives.every((m) => m.once), moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
+    return Object.freeze({ held, idle: !held && !pending, once: held && lives.every((m) => m.once), exp: held ? Math.max(...lives.map((m) => +m.exp || 0)) : 0, moved: held ? null : ((pmeet && pmeet.moved) || (meet && meet.moved) || null), can });
   }
   // retake(room) -> in(room): the meeting's holder takes its right back (a bot's guard: its owner's standing choice), the
   // same single action as a need on a page with no question: use with force.

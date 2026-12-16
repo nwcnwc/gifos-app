@@ -85,12 +85,15 @@
     }
     function dropLink(x) { LINKS.delete(x); lEnsure(); const a = LINKPEERS[me]; const i = a.indexOf(x); if (i >= 0) a.splice(i, 1); }
     const mine = (x) => lEnd(me, x), theirs = (x) => lEnd(x, me);
+    // L7.11.2.1: my end of this pc changed now (fabricLinkSince, in pclaws.js, reads it: the same clock as every other fabric read)
+    const lkCh = (L, k) => { L.chAt[k] = T(); };
     const mySeated = () => { const s = mySeat(); return !!s && s.hasCoord && s.state === 3; };
     function doorCount(g, dIn, d) { if (g !== me) return; S.DOORN[me] += d; if (!dIn) S.DOORK[me] += d; if (S.DOORN[me] < 0) S.DOORN[me] = 0; if (S.DOORK[me] < 0) S.DOORK[me] = 0; }
 
     // a door's own fields (sim startDial), at either end: o = the outside bits, a = the dialler
     function doorInit(L, a, b, o) {
       L.outside = o; if (!o) return;
+      L.dOpenAt = L.state === LK_OPEN ? T() : -1;   // L16.3.4: a door's life runs from ITS open. A pc that is already open when it becomes a door (the far page answered my re-dial as unseated: a reload) is a door from now; left as it was, the stamp of the pair's last door (the first join, minutes old) read as a life already spent: DOOR-LIMIT why=life at age 0, then L16_COOL refused the returner's every knock (a call of two after a freeze: 44-52 s to re-enter, 6 of 8 runs)
       L.dBorn = L.dProg = T(); L.dAsked = L.dHomed = L.dHomedE = L.dGw = L.dSat = false; L.dHoAt = -1; L.dWait = -1; L.dOwed = false; L.dWaitAtFind = -1; L.dOwedAt = -1; L.dHeard = 0; L.dPlaced = 0; L.dIn = !(o & (1 << lEnd(a, b)));
       if (o !== 3) { const g = (o & (1 << lEnd(a, b))) ? b : a; L.dG = g; doorCount(g, L.dIn, +1); }
     }
@@ -110,7 +113,7 @@
       L.ans = false;   // L13.41: the far page has not answered this dial yet
       L.ansAt = -1;    // DIAL.ICE: when the offer and the answer had crossed at my end (-1: not yet)
       L.state = LK_DIALING; L.epoch = (L.epoch + 1) >>> 0; L.dialAt = T(); L.half = 0; L.halfAt = -1; L.stuck = false; L.backAt[0] = L.backAt[1] = -1;
-      L.view[mine(other(a, b))] = LK_DIALING; L.dialBy = a; L.callClosed = false; L.gone = 0; L.uplink = false; L.dialT = -1; L.dialHow = 0;
+      L.view[mine(other(a, b))] = LK_DIALING; lkCh(L, mine(other(a, b))); L.dialBy = a; L.callClosed = false; L.gone = 0; L.uplink = false; L.dialT = -1; L.dialHow = 0;
       L.byeIn = L.byeOut = false; L.dUncounted = false; L.dG = -1; L.opened = false;
     }
     // C++: mesh_link.inc:startDial   [my end dials x; the far end's outside bit is what my view knows]
@@ -219,7 +222,7 @@
     function closeBoth(L, a, b, fail, why) {
       const x = other(a, b); if (L.state !== LK_OPEN && L.state !== LK_DIALING) return;
       greetRelease(a, b); greetRelease(b, a);   // a greeting slot dies with the claimant's pc
-      L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; L.view[mine(x)] = LK_CLOSED; L.gone |= (1 << mine(x)); L.callClosed = true;
+      L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x)); L.gone |= (1 << mine(x)); L.callClosed = true;
       bye(x, BYE_OF[why] || why, L);
     }
     // C++: mesh_link.inc:closeFrom   [my end closes and hears its own close: kick]
@@ -231,12 +234,12 @@
     // C++: mesh_link.inc:linkApply EV_DOWN   [my end saw its pc end; why without a goodbye is a loss]
     function lostNow(x, why, own) {
       const L = LINKS.get(x); if (!L) return; const e = mine(x);
-      if (L.view[e] !== LK_DIALING) L.view[e] = LK_CLOSED;
+      if (L.view[e] !== LK_DIALING) { L.view[e] = LK_CLOSED; lkCh(L, e); }
       if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; }
       doorEndCount(L);
       const s = mySeat(); if (!s || s.dead) return;
       if (L.agreed[e]) {
-        L.agreed[e] = false; L.closingAt[e] = -1; const h = L.hold[e];
+        L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1; const h = L.hold[e];
         if (h.length && L.state === LK_CLOSED) { const q = h.slice(); h.length = 0; L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); }
         else h.length = 0;
       }
@@ -345,7 +348,7 @@
       if (pc.l18NoDial(me, x)) return; if (pc.dialHeld(me, x)) return;
       if (declined(x)) return;   // as fabricDial
       pc.noteCall(me, x); pc.l23MakeRoom(me, x);
-      const L = linkGet(me, x); if (L.state === LK_NONE || L.state === LK_CLOSED) { startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) L.view[mine(x)] = LK_DIALING;
+      const L = linkGet(me, x); if (L.state === LK_NONE || L.state === LK_CLOSED) { startDial(me, x, L); L.dialHow = 2; } else if (L.state === LK_DIALING) { L.view[mine(x)] = LK_DIALING; lkCh(L, mine(x)); }
     }
     // C++: mesh_link.inc:fabricDialUplink   [UPOFFER rides the dc as its first frame]
     function fabricDialUplink(a, x, refer, via) {
@@ -404,7 +407,7 @@
         { let other = false; for (const [p, O] of LINKS) if (p !== x && O.state === LK_OPEN && (pc.l15Names(me, p) || pc.l15NamedBy(me, p))) { other = true; break; } if (!other) continue; }   // my only channel carries the setup of my first link (L15.5.1: a pc my view does not name is no link of the cell I sit in)
         if (L.backAt[mine(x)] >= 0 && T() - L.backAt[mine(x)] < K.L15_BACK_HOLD) continue;
         if (pc.l157Swept(me, x)) continue;   // L15.7: a seat I swept without its goodbye is back: its door is how it hears its fate (L11.5)
-        L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; L.view[mine(x)] = LK_CLOSED;
+        L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x));
         trace('DOOR-CLOSE', me, null, 'peer=%d', x); lv.L15_CLOSED = (lv.L15_CLOSED || 0) + 1;
         bye(x, 'door', L); L.outside = 0;
       }
@@ -448,7 +451,7 @@
       for (const x of [...LINKS.keys()].sort((a, b) => a - b)) {
         const L = LINKS.get(x); const e = mine(x);
         if (!L.agreed[e] || L.closingAt[e] < 0 || T() - L.closingAt[e] <= K.L22_CLOSE_WAIT) continue;
-        const q = L.hold[e]; L.hold[e] = []; L.agreed[e] = false; L.closingAt[e] = -1;
+        const q = L.hold[e]; L.hold[e] = []; L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1;
         trace('L22-CLOSE-TIMEOUT', me, null, 'peer=%d held=%zu', x, q.length);
         if (L.state === LK_OPEN) F.l22Close(me, x);
         if (q.length > 0 && L.state === LK_CLOSED) { L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=timeout', x, q.length); }
@@ -559,7 +562,7 @@
         let oo = 0; if (!mySeated()) oo |= (1 << mine(x)); if (!sat) oo |= (1 << theirs(x));
         freshState(L, x, me); doorInit(L, x, me, oo); if (!oo) l1611Mine(x, L);
       }
-      L.view[mine(x)] = LK_DIALING; if (mk.up) L.uplink = true;
+      L.view[mine(x)] = LK_DIALING; lkCh(L, mine(x)); if (mk.up) L.uplink = true;
       if (L.state === LK_DIALING && L.ansAt < 0) L.ansAt = T();   // DIAL.ICE: I hold its offer and answer now
       fhDoorNote(x, L);   // FHOP.8: my answer goes back to a knocker's offer: the door's ICE clock starts
       return true;
@@ -589,7 +592,7 @@
       const L = LINKS.get(x); if (!L || L.state === LK_OPEN) return;
       turnNoDoor(x, L);
       DECL.delete(x);
-      L.state = LK_OPEN; L.openEp = L.epoch; L.half = 0; L.halfAt = -1; L.stuck = false; L.view[0] = L.view[1] = LK_OPEN; L.opened = true;
+      L.state = LK_OPEN; L.openEp = L.epoch; L.half = 0; L.halfAt = -1; L.stuck = false; L.view[0] = L.view[1] = LK_OPEN; lkCh(L, 0); lkCh(L, 1); L.opened = true;
       L.byeIn = L.byeOut = false; L.callClosed = false; L.gone = 0;   // a new pc: the last one's close says nothing about it
       if (L.outside && L.dBorn >= 0) { L.dProg = T(); L.dOpenAt = T(); }
       const s = mySeat(); if (s) { s.dials.opened(x); let hello = s.l13Across.delete(x); for (const [ck, v] of s.l13SplitCell) if (v[0] === x) { trace('L13.41-JOINED', me, null, 'peer=%d', x); s.l13SplitCell.delete(ck); hello = true; }
@@ -620,9 +623,9 @@
       L.byeIn = true; doorEndCount(L);
       if (why === 'leave') { const s = mySeat(); if (s && !s.dead) s.l45Bye(x); }   // L45: the page's own word for the sim's leave-close
       if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; }
-      L.view[e] = LK_CLOSED; L.gone |= (1 << e); L.callClosed = true; L.outside = 0;
+      L.view[e] = LK_CLOSED; lkCh(L, e); L.gone |= (1 << e); L.callClosed = true; L.outside = 0;
       if (L.agreed[e]) {
-        L.agreed[e] = false; L.closingAt[e] = -1; const h = L.hold[e];
+        L.agreed[e] = false; lkCh(L, e); L.closingAt[e] = -1; const h = L.hold[e];
         if (h.length) { const q = h.slice(); h.length = 0; L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); for (const f of q) if (L.q.length < K.LINK_QCAP) L.q.push(f); trace('L22-REDIAL', me, null, 'peer=%d held=%zu why=%s', x, q.length, why); return; }
       } else if (why === 'unneeded' || why === 'door') {   // L37.4 / L37.4.2: a close I did not ask for (unneeded, or the far end's door); the FINDs I handed to that pc in its last ticks go again on a fresh dial
         const s = mySeat(); const q = s && !s.dead ? l374Take(x) : [];
@@ -642,7 +645,7 @@
     function pageClosed(x) {
       const L = LINKS.get(x); if (!L) return;
       if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.half = 0; L.halfAt = -1; }
-      L.byeOut = true; doorEndCount(L); L.view[mine(x)] = LK_CLOSED; L.gone |= (1 << mine(x)); L.callClosed = true; L.outside = 0;
+      L.byeOut = true; doorEndCount(L); L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x)); L.gone |= (1 << mine(x)); L.callClosed = true; L.outside = 0;
       trace('PC-PAGECLOSE', me, null, 'peer=%d', x);
     }
     // C++: mesh_link.inc:linkApply EV_DIAL failure   [my end]
@@ -650,7 +653,7 @@
       const L = LINKS.get(x); if (!L || L.state !== LK_DIALING) return;
       const s = mySeat(); if (s) { if (L.dialBy === me && !bounced) s.dials.holdLost(x, s.TICK);   /* L17.5: a relay bounce (nosock) is no dial that went nowhere: no hold */ s.dials.failed(x, s.TICK, true); }
       L.state = LK_CLOSED; L.epoch = (L.epoch + 1) >>> 0; L.q = []; doorEndCount(L);
-      if (L.view[mine(x)] === LK_DIALING || L.view[mine(x)] === LK_NONE) L.view[mine(x)] = LK_CLOSED;
+      if (L.view[mine(x)] === LK_DIALING || L.view[mine(x)] === LK_NONE) { L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x)); }
       trace('PC-DIALFAIL', me, null, 'peer=%d', x);
       if (s && L.dialBy === me && L.ans && L.wasOpen) l1341Note(s, x);
     }
@@ -664,12 +667,12 @@
     // The callee's gate runs on the open dc, so my end may already read open: a refused dial never opened.
     function refused(x, info) {
       const L = LINKS.get(x);
-      if (L && (L.state === LK_DIALING || L.state === LK_OPEN)) { L.state = LK_NONE; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.view[mine(x)] = LK_NONE; doorEndCount(L); io.close(x, 'refused'); }
+      if (L && (L.state === LK_DIALING || L.state === LK_OPEN)) { L.state = LK_NONE; L.epoch = (L.epoch + 1) >>> 0; L.q = []; L.view[mine(x)] = LK_NONE; lkCh(L, mine(x)); doorEndCount(L); io.close(x, 'refused'); }
       if (!(info && info.busy)) declNote(x);   // L23: remember it (fabricDial); L16 busy has its own BUSY path
       if (info && info.busy) { const b = msg.newMsg('BUSY'); b.id = x; b.from = -1; b.to = me; b.lk = -1; io.deliver(b); }
     }
     // the page's leave: a goodbye on every open pc (the seat's LEAVE went out before)
-    function leaveAll() { for (const [x, L] of LINKS) if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.view[mine(x)] = LK_CLOSED; L.gone |= (1 << mine(x)); bye(x, 'leave', L); } }
+    function leaveAll() { for (const [x, L] of LINKS) if (L.state === LK_OPEN || L.state === LK_DIALING) { L.state = LK_CLOSED; L.view[mine(x)] = LK_CLOSED; lkCh(L, mine(x)); L.gone |= (1 << mine(x)); bye(x, 'leave', L); } }
 
     const fns = Object.assign({}, F, {
       fabricDial, fabricHoldDial, fabricDialJoin, fabricDialUplink, fabricUpDecline, fabricKickClose, fabricLinkOpen, fabricOpenPeers, fabricDoorDrop,

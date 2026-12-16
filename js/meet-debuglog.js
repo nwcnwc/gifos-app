@@ -74,6 +74,18 @@
     const saved = readSetting(ls);
     return { on: wanted({ url: url, sticky: sticky, saved: saved }), url: url, sticky: sticky, saved: saved };
   }
+  // Is debug on for this page load? Asked once (the page's own location and storage, as pageWants), then the same
+  // answer for the whole page: the meeting and its screen read this one verdict (THINZERO4: one concept, one path).
+  let pageOnMemo = null;
+  function pageOn() {
+    if (pageOnMemo === null) { try { pageOnMemo = !!pageWants().on; } catch (e) { pageOnMemo = false; } }
+    return pageOnMemo;
+  }
+  // clog: the forensics line a debug page prints (the console, '[clog]' first); a page with debug off prints nothing.
+  function clog() {
+    if (!pageOn()) return;
+    try { console.log.apply(console, ['[clog]'].concat(Array.from(arguments))); } catch (e) {}
+  }
   // The person turned it off: off for the next page too, link memory included.
   function turnOff(env) {
     env = env || root;
@@ -522,7 +534,7 @@
 
   const api = {
     SETTING_KEY: SETTING_KEY, STICKY_KEY: STICKY_KEY, CAP: CAP, MEMORY_CAP: MEMORY_CAP, DISK_CAP: DISK_CAP, DISK_SEGMENT: DISK_SEGMENT, DISK_BUFFER: DISK_BUFFER, EMBED_CAP: EMBED_CAP, EMBED_SESSIONS: EMBED_SESSIONS, EMBED_EXPORT_SESSIONS: EMBED_EXPORT_SESSIONS,
-    readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, turnOff: turnOff,
+    readSetting: readSetting, saveSetting: saveSetting, urlAsks: urlAsks, wanted: wanted, pageWants: pageWants, pageOn: pageOn, clog: clog, turnOff: turnOff,
     byteLen: byteLen, fmtSize: fmtSize, dropPlan: dropPlan,
     makeStore: makeStore, memoryBackend: memoryBackend, idbBackend: idbBackend, diskBackend: diskBackend, autoBackend: autoBackend,
     createRecorder: createRecorder, fileName: fileName, exportBlob: exportBlob,
