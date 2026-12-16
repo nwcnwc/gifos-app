@@ -21163,7 +21163,13 @@
         // MIX-MINUS BY THE SEAT, NOT BY THE PATH: what goes to a branch leaves out that branch's product whichever way it
         // came up to me: over the uplink I serve it ('u' + its head) and as the child of a cell of my row ('s' + that column).
         const minus = (pid) => { const no = ['u' + pid], j = kidCol(pid); if (j >= 0) no.push('s' + j); return no; };
-        const earParts = mixOf(false, null);
+        // SUB.13.10.1 / 13.10.3 (WALKSOUND): I am a TURN seat whose holder sits outside my row: my seat link is my uplink. The room
+        // comes to me in my holder's mix ('u' + holder), my branch goes up to it in mine; I take part in no other rows' product
+        // exchange (addProd ships none), so another row's product that reaches me anyway (my holder acting as its row's head) is no
+        // part of my ear or of what I send my holder: one copy of each voice, never my holder's own row sent back to it.
+        const upHolder = (() => { try { const h = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; return h && rowMates().indexOf(h) < 0 ? h : null; } catch (e) { return null; } })();   // (a lifted mix plan has no TURN links)
+        const noProducts = (parts) => parts.filter((pt) => !/^(q|rap)\d/.test(pt[0]));
+        const earParts = upHolder ? noProducts(mixOf(false, null)) : mixOf(false, null);
         push('ear', null, {}, null, { mix: 'ear', parts: earParts });
         if (roomV) for (let j = 1; j < Cn; j++) {
           const mate = occPid({ pc: c.pc, r: c.r, i: j });
@@ -21199,7 +21205,12 @@
         for (let i = 0; i < pipesS.length; i++) {
           const h = pipesS[i];
           if (holdOnly && headPipeMixFlows(h)) continue;   // carryIn forwards my head's mix for this end
-          const parts = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && pt[1].seat === h));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
+          const parts0 = mixOf(true, 'u' + h).filter((pt) => !(pt[1] && pt[1].seat === h));   // never that seat's own voice (a seat link's TURN seat that sits in my row now)
+          const parts = h === upHolder ? noProducts(parts0) : parts0;   // SUB.13.10.1: up my uplink goes my branch, never the room it brings me
+          // SUB.4.1.2 (WALKSOUND): in the fail-back hold my head is back and its voice flows to me again; until its own mix for this end
+          // flows (carryIn forwards that, and this mix stands down) my mix carries its voice too, as SUB.4.1.3's own mix of a non-acting
+          // end does: a held end never sends the far end its room without the head that just came back (standinmix: 6.5 s without it).
+          if (holdOnly) { const hp = occPid({ pc: c.pc, r: c.r, i: 0 }), ref = hp && hp !== h && stagers.indexOf(hp) < 0 ? { seat: hp } : null; if (ref && !parts.some((pt) => pt[1] && pt[1].seat === hp) && (0, /*()*/__M.partStream)(ref)) parts.push(['f0', ref]); }
           if (!pipeVideo(h) && !BROADCAST) stageParts(parts, h);   // (a broadcast: the Stage lane carries it, above)
           const pk = pipeVideo(h) ? (0, /*()*/__M.packFor)('pipe', h) : null;
           const video = pk && pk.track ? { pack: 'pipe', skip: h } : null;
@@ -21291,6 +21302,11 @@
             if (via && via !== upPid) push('sub', via, Object.assign({ l14: 1 }, base), { pack: 'prod' }, null);
             else push('sub', upPid, base, { pack: 'prod' }, null);
           } else {
+            // SUB.13.10.3 (WALKSOUND): a TURN seat feeds nobody through its cell. While my seat link is my uplink (my holder outside
+            // my row), my row's sound goes up that link (my mix to my holder, which it passes on, 13.10.2), so no product of my row
+            // leaves here: a second copy would reach my holder's row twice and come back to me in its mix.
+            let sh = null; try { sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; if (sh && rowMates().indexOf(sh) >= 0) sh = null; } catch (e) { sh = null; }   // (a lifted mix plan has no TURN links)
+            if (sh) return;
             const direct = { row: c.r, h: 0, src: myId };
             for (const hm of T.colMates(hc)) push('sdrow:' + c.r, occPid(hm), Object.assign({}, direct, base), { pack: 'prod' }, null);
             const sv = meshSeat();
@@ -21577,6 +21593,12 @@
       // muted, or whose stream has no sound track, has no voice to wait for: the arrival is the condition, never a wait for ever.
       voiceHere = (q) => {
         if (!q) return false;
+        // SUB.13.10.1 (WALKSOUND): only a ROW MATE's voice can take over from the mix. A seat link whose far end sits outside my row
+        // (or I hold no cell yet) is my uplink: its mix is my sound (the room through my holder, or my branch through my TURN seat),
+        // and no stream that arrives on the pc plays in its place (a direct voice plays only on my row bus). Read as here, the far
+        // end's own stream ended both sides of a walked-in Section-1 seat's link the moment it walked (turn-links standinmix/
+        // standincrash: deaf to the whole room 6-25 s, both ways). A broadcast viewer plays the Stage lane only: its rule below.
+        if (!(BROADCAST && !canStage(myId)) && rowMates().indexOf(q.id) < 0) return false;
         const live = (st) => { const ts = st && typeof st.getAudioTracks === 'function' ? st.getAudioTracks() : []; return !!st && (!ts.length || ts.some((t) => t.readyState === 'live' && !t.muted)); };
         // PAIDSOUND: the stager's feed that arrived ON THIS PC (via it), never a copy another seat carried: a gone friend's copy of the
         // feed stays in mosIn with live tracks until its pc closes, and read as here it ended the holder's mix 0.5 s after link up
