@@ -439,6 +439,7 @@
       const x = this.occGet(k); if (x < 0 || x === this.id) return false;
       if (this.translost.has(k)) return false;
       if (this.l711Late(x)) return false;   // L7.11.1: a late keeper is handed no knocker
+      if (this.awayCell(k)) return false;   // L3.15.2: a seat away from the table answers no FIND
       if (this.firstHandLive(k)) return true;
       if (this.ledgerNamed(k)) return true;
       return this.f.fabricLinkOpen(this.id, x);
@@ -447,6 +448,12 @@
     l315Id(x) { if (x < 0 || x === this.id) return false; const r = this.relMark.get(x); return r !== undefined && this.TICK - r <= K.LEASE_T; },
     // C++: mesh.cpp:Seat::l315Cell
     l315Cell(k) { const x = this.occGet(k); if (!this.l315Id(x)) return false; const l = this.live.get(k); return l === undefined || l <= this.relMark.get(x); },
+    // L3.15.2 AWAY: a seat my member state holds a word of its going for, or whose reload lease I hold unheard, is not at the table:
+    // its cell is held, and no seeker is routed to it, no admission waits on it.
+    // C++: mesh.cpp:Seat::awayId
+    awayId(x) { return x >= 0 && x !== this.id && (this.l315Id(x) || this.mWhy.has(x)); },
+    // C++: mesh.cpp:Seat::awayCell
+    awayCell(k) { const x = this.occGet(k); return this.l315Cell(k) || (x >= 0 && x !== this.id && this.mWhy.has(x)); },
     // C++: mesh.cpp:Seat::cellReserved
     cellReserved(k) {
       if (this.softSitting(k)) return true;
@@ -800,7 +807,7 @@
     // C++: mesh.cpp:Seat::s1Roster
     s1Roster() {
       const out = []; if (this.hasCoord && this.coord.pc === 0) out.push({ k: ckey(this.coord), v: this.id });
-      for (const [k, v] of this.occ) if (ckPc(k) === 0 && v !== this.id && this.s1Fresh(k) && !this.translost.has(k) && !this.s1Told(k) && !this.l315Cell(k)) out.push({ k, v });
+      for (const [k, v] of this.occ) if (ckPc(k) === 0 && v !== this.id && this.s1Fresh(k) && !this.translost.has(k) && !this.s1Told(k) && !this.awayCell(k)) out.push({ k, v });
       return out;
     },
     // C++: mesh.cpp:Seat::goodbye
