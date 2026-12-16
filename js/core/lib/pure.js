@@ -123,6 +123,14 @@
       }
       return out;
     }
+    // Header chrome is one capability, a small set: capabilities.header is "auto-hide" or "larger", or absent for the
+    // ordinary always-shown bar. Not a user setting and not per device; the two do not combine. Meet declares auto-hide,
+    // and the meeting page is that app, so a page that opens a meeting wears the same choice (systemHeader).
+    function headerChoice(manifest) {
+      const h = manifest && manifest.capabilities && manifest.capabilities.header;
+      return h === 'auto-hide' || h === 'larger' ? h : '';
+    }
+    function systemHeader(kind) { return kind === 'meet' ? 'auto-hide' : ''; }
   // PURE-END
-  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, esc, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan });
+  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, esc, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);
