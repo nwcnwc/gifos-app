@@ -21,6 +21,15 @@
  */
 (function (root) {
   const GifOS = (root.GifOS = root.GifOS || {});
+  // A published page loads its last scripts after the app has started (the after bundle, GifOS.after in js/core/host.js:
+  // payments, the installer, the camera studio on run.html). An app's ask that needs one of them waits for it and asks
+  // for it at once (`what` names the wait), so the ask is answered as on a page that had it from the start; when nothing
+  // is coming (the repo page, the bundle has run, a host with no page) it answers at once with what is here.
+  function afterLib(name, what) {
+    const have = () => GifOS[name] || null;
+    const w = !have() && GifOS.after ? GifOS.after(null, what) : null;
+    return w ? w.then(have, have) : Promise.resolve(have());
+  }
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
   const NAME_MAX = () => (GifOS.link || root.GifOSLink || (typeof require === 'function' ? require('./core/link.js') : null)).NAME_MAX;   // THE ONE SCREEN-NAME CAP (js/core/link.js)
   const gif = GifOS.gif;
@@ -2421,6 +2430,7 @@
   }
   let captureBusy = false; // a brokered photo/audio/video capture is open
   function brokerCapture(manifest, d, onShot) {
+    if (d && d.studio && !GifOS.cameraStudio) return afterLib('cameraStudio', 'camera').then((CS) => (CS ? brokerCapture(manifest, d, onShot) : Promise.reject(new Error('Camera studio is not available.'))));
     if (d && d.studio) {
       const CS = GifOS.cameraStudio;
       if (!CS || !CS.open) return Promise.reject(new Error('Camera studio is not available.'));
@@ -2542,9 +2552,10 @@
   function brokerCameraInfo(manifest) {
     if (!hasCap(manifest, 'camera')) return Promise.reject(new Error('This app did not declare the "camera" capability.'));
     if (capDisabled(manifest, 'camera')) return Promise.resolve(CAMERA_INFO_NO(CAP_OFF_MSG('camera')));
-    const CS = GifOS.cameraStudio;
-    if (!CS || !CS.probe) return Promise.resolve(CAMERA_INFO_NO('Camera studio is not available.'));
-    return CS.probe().then((info) => info || CAMERA_INFO_NO());
+    return afterLib('cameraStudio', 'camera').then((CS) => {
+      if (!CS || !CS.probe) return CAMERA_INFO_NO('Camera studio is not available.');
+      return CS.probe().then((info) => info || CAMERA_INFO_NO());
+    });
   }
 
   const LIB_MAX = 25 * 1024 * 1024;
@@ -3179,15 +3190,19 @@
   }
   function installProvider(slug, onProgress) {
     const note = (text, frac) => { if (typeof onProgress === 'function') { try { onProgress(text, frac); } catch (e) {} } };
-    if (!GifOS.install) return Promise.reject(new Error('The installer is not loaded on this page.'));
-    return GifOS.install.listing(slug).then((app) => ensureProvidersFolder().then((all) => {
+    let I = null;   // the shared installer (js/gifos-install.js): the one verified path for an app's bytes
+    return afterLib('install', 'install').then((lib) => {
+      I = lib;
+      if (!I) throw new Error('The installer is not loaded on this page.');
+      return I.listing(slug);
+    }).then((app) => ensureProvidersFolder().then((all) => {
       const here = all.filter((i) => (i.parent || null) === PROVIDERS_ID && i.kind === 'file' && i.fileId);
       let p = Promise.resolve(null);
       for (const it of here) {
         p = p.then((found) => found || providerArchive(it.fileId).then((arc) =>
           (arc && arc.manifest && arc.manifest.appId === app.appId) ? { fileId: it.fileId, appId: app.appId, name: arc.manifest.name || app.name || app.appId, existing: true } : null).catch(() => null));
       }
-      return p.then((found) => found || GifOS.install.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
+      return p.then((found) => found || I.fetchApp(app, note, { provider: true }).then(({ bytes, manifest: m }) => {
         const fileId = store.uid('file');
         const name = (m.name || app.name || app.appId) + '.gif';
         note(T('runtime.provider.filing', { name: m.name || app.name }), null);
@@ -4561,8 +4576,9 @@
   async function appRightsAsk(manifest, appBytes, d) {
     const op = String(d.op || '');
     if (RIGHTS_OPS.indexOf(op) < 0) throw new Error('rights: unknown ask');
-    if (!GifOS.payBroker || typeof GifOS.payBroker.appRights !== 'function') throw new Error('Permissions are not available on this computer.');
-    const r = await GifOS.payBroker.appRights(manifest, appBytes);
+    const PB = await afterLib('payBroker', 'pay');
+    if (!PB || typeof PB.appRights !== 'function') throw new Error('Permissions are not available on this computer.');
+    const r = await PB.appRights(manifest, appBytes);
     if (op === 'holderKey') return r.holderKey();
     if (op === 'all') return r.all();
     if (op === 'hold') return r.hold(d.x && typeof d.x === 'object' ? { line: d.x.line, evidence: d.x.evidence } : null);
@@ -4958,8 +4974,8 @@
     // restore story. Trust is the embedded signature, never the manifest —
     // ingest verifies against this site's published key and a forgery grants
     // nothing. Fire-and-forget: the viewer renders either way.
-    if (manifest && manifest.receipt && GifOS.payBroker) {
-      try { Promise.resolve(GifOS.payBroker.ingestReceiptFiles(files)).catch(() => {}); } catch (e) {}
+    if (manifest && manifest.receipt) {
+      afterLib('payBroker').then((PB) => PB && PB.ingestReceiptFiles(files)).catch(() => {});
     }
     // THE DOCUMENT UNDER THE BRIDGE MAY NEVER CHANGE (see clientShim). The
     // shim's pagehide beacon freezes the bridge the instant the app's
@@ -5186,19 +5202,19 @@
       // handler refuses every unknown type, which is exactly the doctrine:
       // a hidden mount has no surface to show a human what they are approving.
       else if (d.type === 'charge') {
-        (GifOS.payBroker ? GifOS.payBroker.charge(manifest, originalBytes, d, manifest.name) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.charge(manifest, originalBytes, d, manifest.name); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'entitled') {
-        (GifOS.payBroker ? GifOS.payBroker.entitled(manifest, d.sku, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.entitled(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'license') {
-        (GifOS.payBroker ? GifOS.payBroker.license(manifest, d.sku, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.license(manifest, d.sku, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'purchases') {
-        (GifOS.payBroker ? GifOS.payBroker.purchases(manifest, originalBytes) : Promise.reject(new Error('Payments are not available on this computer.')))
+        afterLib('payBroker', 'pay').then((PB) => { if (!PB) throw new Error('Payments are not available on this computer.'); return PB.purchases(manifest, originalBytes); })
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'rights') {
