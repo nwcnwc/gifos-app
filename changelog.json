@@ -2,6 +2,16 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.124",
+      "date": "2026-12-15",
+      "headline": "Faster joining on hotel and office Wi-Fi",
+      "features": [],
+      "fixes": [
+        "When you join and connect directly, the meeting no longer switches you to a firewall route a moment later, so your picture starts right away instead of after half a minute.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.123",
       "date": "2026-12-14",
       "headline": "Steadier Stage sound, smoother channel changes, and steadier big rooms",
