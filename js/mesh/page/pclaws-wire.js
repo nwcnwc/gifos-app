@@ -80,10 +80,29 @@
     function linkFind(a, b) { const x = other(a, b); return x < 0 ? null : (LINKS.get(x) || null); }
     function linkGet(a, b) {
       const x = other(a, b); if (x < 0) throw new Error('pclaws-wire: a link without my end');
-      let L = LINKS.get(x); if (!L) { L = newLink(); LINKS.set(x, L); lEnsure(); LINKPEERS[me].push(x); }
+      let L = LINKS.get(x); if (!L) { L = newLink(); LINKS.set(x, L); lEnsure(); LINKPEERS[me].push(x); if (ERASED.delete(x)) L.wasOpen = true; }
       return L;
     }
-    function dropLink(x) { LINKS.delete(x); lEnsure(); const a = LINKPEERS[me]; const i = a.indexOf(x); if (i >= 0) a.splice(i, 1); }
+    // L13.34 / L22 (C++: mesh_link.inc:linkErase, at EV_DOWN): an L22 close both pages have seen leaves no Link: the pc is gone,
+    // not closed, and a later frame dials afresh. The sim erases its one record of the pair at the EV_DOWN that shows the
+    // asker the closer's close (callClosed, set by l22Close alone); my end erases its own at that same moment: as the asker,
+    // when the closer's 'unneeded' goodbye lands (byeIn); as the closer, at the tick the sim's EV_DOWN lands at the far end
+    // (GONEAT, from l22Close's downAt). Never while a fresh dial holds the Link (L22's held frames, L37.4's FINDs, L33.4), never
+    // after a loss, and not for the other goodbyes (a door, a leave, a decline: the sim keeps those Links closed).
+    // ERASED keeps the peer ids of the newest erased pcs that had opened (the record a page keeps of a deleted pc): a frame that
+    // crossed the close is lost there as at a closed end (ERASEDROP, the sim's closedDrop on a missing Link), and a fresh Link to
+    // that peer starts as one that was open before (wasOpen: L13.41's "a peer I once held a pc with", the sim's L1341_OPENED).
+    const ERASED = new Set(), ERASED_KEEP = 256;   // a late frame lands within a tick or two of its close: 256 erasures cover that
+    const GONEAT = new Map();   // peer -> the tick the far end sees my L22 close (C++: the EV_DOWN l22Close schedules)
+    function linkErase(x) {
+      const L = LINKS.get(x); if (!L) return;
+      GONEAT.delete(x); LINKS.delete(x); lEnsure(); const a = LINKPEERS[me]; const i = a.indexOf(x); if (i >= 0) a.splice(i, 1);
+      lv.LINK_ERASES = (lv.LINK_ERASES || 0) + 1;
+      if (L.wasOpen) { ERASED.delete(x); ERASED.add(x); if (ERASED.size > ERASED_KEEP) ERASED.delete(ERASED.values().next().value); }
+    }
+    function linkGoneTick() {
+      for (const [x, at] of GONEAT) { if (T() < at) continue; GONEAT.delete(x); const L = LINKS.get(x); if (L && L.callClosed && L.state === LK_CLOSED) linkErase(x); }
+    }
     const mine = (x) => lEnd(me, x), theirs = (x) => lEnd(x, me);
     // L7.11.2.1: my end of this pc changed now (fabricLinkSince, in pclaws.js, reads it: the same clock as every other fabric read)
     const lkCh = (L, k) => { L.chAt[k] = T(); };
@@ -212,8 +231,8 @@
     }
     // C++: mesh_link.inc:downAt   [the page has no event queue: the far end's down is my goodbye; my own end's down is a loss]
     function downAt(at, e, x, ep, why) {
-      void at; void ep;
-      if (e !== me) { const L = LINKS.get(e); bye(e, BYE_OF[why] || 'call', L); return; }
+      void ep;
+      if (e !== me) { const L = LINKS.get(e); if (why === 'unneeded' && L && L.callClosed) GONEAT.set(e, at); bye(e, BYE_OF[why] || 'call', L); return; }   // L22: the far end sees my close at `at`
       lostNow(x, why, true);
     }
     // assigned once the pc laws exist (this function is built before createPcLaws)
@@ -532,6 +551,7 @@
     // ---- the page face -----------------------------------------------------------------------------------------
     function tick() {
       const s = mySeat(); if (!s || s.dead) return;
+      linkGoneTick();   // the sim's link events (EV_DOWN) apply first in a tick
       dialTimeouts(); fhDoorTick();
       if (S.DOOR_PEND.length) pendMine();
       turnNoDoors(); l15Mine(); l16Mine(); l22Mine();
@@ -607,9 +627,15 @@
     function frame(x, m, direct) {
       const L = LINKS.get(x);
       if (m && m.t === 'pcbye') { byeIn(x, BYE.includes(m.why) ? m.why : 'call'); return true; }
-      if (!L) return false;
       // (A leaver's own goodbye is exempt: sent before its close, but the page's seal and signature checks can hand it over after the close is seen; the sim has no such gap.)
-      if (!(m && m.t === 'LEAVE' && m.bye && m.id === x) && L.state !== LK_OPEN && L.wasOpen && (L.view[mine(x)] === LK_CLOSED || (L.gone & (1 << mine(x))))) { lv.CLOSEDROPS = (lv.CLOSEDROPS || 0) + 1; trace('CLOSEDROP', me, null, 'from=%d mt=%d', x, mtI(m.t)); return true; }
+      const own = !!m && m.t === 'LEAVE' && m.bye && m.id === x;
+      if (!L) {
+        if (!ERASED.has(x)) return false;
+        if (!own) { lv.ERASEDROPS = (lv.ERASEDROPS || 0) + 1; trace('ERASEDROP', me, null, 'from=%d mt=%d', x, mtI(m.t)); return true; }   // L13.34: a frame that crossed an orderly close both ends saw (C++: mesh_link.inc:closedDrop)
+        if (direct && (m.rvia === undefined || m.rvia < 0)) m.lk = x;   // the goodbye is first-hand, as on the Link it rode
+        return false;
+      }
+      if (!own && L.state !== LK_OPEN && L.wasOpen && (L.view[mine(x)] === LK_CLOSED || (L.gone & (1 << mine(x))))) { lv.CLOSEDROPS = (lv.CLOSEDROPS || 0) + 1; trace('CLOSEDROP', me, null, 'from=%d mt=%d', x, mtI(m.t)); return true; }
       doorProg(L, m.t, m);
       if (m.dsat !== undefined && L.outside) far(x).seated = m.dsat ? 1 : 0;
       // first-hand only off the sender's proven dc, on my Link, not routed (sim linkDeliver; 0.9.24 ingest)
@@ -632,6 +658,7 @@
         if (q.length) { trace('L37.4-RESEND', me, null, 'peer=%d n=%zu state=%d', x, q.length, L.state); L.callClosed = false; startDial(me, x, L); L.dialT = mtI(q[0].t); L.dialHow = 3; for (const f of q) { f.from = me; f.to = x; if (L.q.length < K.LINK_QCAP) L.q.push(f); } return; }
       }
       io.close(x);
+      if (why === 'unneeded') linkErase(x);   // L13.34: the far end's L22 close, and both ends have now seen it
     }
     // the pc or dc died at my end; after a goodbye either way it is no loss
     function lost(x, why) {
