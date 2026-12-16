@@ -14384,6 +14384,17 @@
             reactRoomState();
             return;
           }
+          // A HOSTED room's door said open at my knock, so my saved password went back to being a candidate (pwBring) and I
+          // entered on the open key; now the door refuses that key: the room is locked after all (its host re-locked it as I
+          // came in). The candidate is presented once, exactly as a door that was locked at my knock is presented it ('stored
+          // pw validated by the gated door'): it is the password I typed, never one handed to me. Refused, it is the prompt below.
+          if (!!av && pwProbe === '' && pwFromStore && !roomPw && pwBring) {
+            pwLog('R6 after an open-door verdict → presenting the remembered password');
+            pwProbe = 'restored'; roomPw = pwBring; pwBring = ''; pwFromStore = false; touchPw();
+            net.meetPwProof(room, av, roomPw).then((pr) => { pwProof = pr; return rekeyRoom(true); }).then(() => startMesh()).catch((err) => pwChainFailed(err, true));
+            reactRoomState();
+            return;
+          }
           // A locked door asks a host as it asks anyone: an equal host presents the room's current password.
           pwLog('R6-LOCKED → pw modal');
           if (pwFromStore || pwProbe === 'restored') forgetPw('neither it nor the open key reads this room');
