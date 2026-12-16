@@ -23,7 +23,8 @@
 <!--@/shared:frame-guard-->
 <!--@shared:link-->
 <!-- THE ROOM LINK (js/core/link.js): reads and writes room=, v=, code=. Parser-blocking ES5:
-     the loader and entry chrome read the address with it first. -->
+     the loader and entry chrome read the address first. -->
+<script src="js/core/lib/std.js"></script>
 <script src="js/core/link.js"></script>
 <!--@/shared:link-->
 <meta name="robots" content="noindex">
@@ -402,10 +403,9 @@
     // gifos_pin_until is only the confirm's receipt. Any stored value means
     // this computer chose the pin on purpose, and the pin stays. The value
     // is never an end. A choice with no record predates the confirm (a stray
-    // ?edge link could have made it), so on gifos.app it is reset once
-    // (RESET_UNCONFIRMED). The Home Screen says so once.
-    var RESET_UNCONFIRMED = true;
-    if ((pin || chan === 'edge') && until === null && RESET_UNCONFIRMED && /(^|\.)gifos\.app$/.test(location.hostname)) {
+    // ?edge link could have made it), so on gifos.app it is reset once.
+    // The Home Screen says so once.
+    if ((pin || chan === 'edge') && until === null && /(^|\.)gifos\.app$/.test(location.hostname)) {
       try { localStorage.setItem('gifos_pin_ended', 'reset:' + (pin || 'edge')); localStorage.removeItem('gifos_pin'); localStorage.removeItem('gifos_channel'); localStorage.removeItem('gifos_pin_until'); } catch (e) {}
       pin = null; chan = null;
     }
@@ -698,7 +698,6 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
 <script src="js/meet-pose.js" defer></script>
 <script src="js/relay-config.js" defer></script>
 <script src="js/gifos-grants.js" defer></script>
-<script src="js/runtime.js" defer></script>
 <script src="js/meet-host.js" defer></script>
 <script src="js/gifos-perms.js" defer></script>
   <script src="js/gifos-sub.js" defer></script>
@@ -1737,6 +1736,7 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
   <script src="js/meet-status.js" defer></script>
   <script src="js/meet-progress.js" defer></script>
   <script src="js/gifos-atrest.js" defer></script>
+  <script src="js/remotectl/aware.js" defer></script>
   <script src="js/meet-subs.js" defer></script>
   <script src="js/gifos-care.js" defer></script>
   <script src="js/care-audit.js" defer></script>
@@ -1753,9 +1753,9 @@ window.addEventListener('error',function(e){try{var t=e&&e.target;if(t&&t.tagNam
   <script src="js/gifos-identity.js" defer></script>
   <script src="js/meet-myroom.js" defer></script>
   <script src="js/care-monitor.js" defer></script>
-  <script src="js/remotectl/aware.js" defer></script>
   <script src="js/gifos-ondevice.js" defer></script>
 <!-- the join's scripts end here -->
+<script src="js/runtime.js" defer></script>
   <script src="js/gifos-base-net.js" defer></script>
   <script src="js/gifos-x402.js" defer></script>
   <script src="js/gifos-charge.js" defer></script>

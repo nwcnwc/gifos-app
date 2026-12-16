@@ -50,8 +50,7 @@
     for (const p of parts) { out.set(p, o); o += p.length; }
     return out;
   }
-  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-  function unhex(s) { const out = new Uint8Array(s.length >> 1); for (let i = 0; i < out.length; i++) out[i] = parseInt(s.substr(i * 2, 2), 16); return out; }
+  const { hex, unhex, b64, unb64 } = GifOS.std;
   const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   async function sha256(bytes) { return new Uint8Array(await subtle().digest('SHA-256', bytes)); }
   function u32(n) { return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]); }
@@ -546,8 +545,6 @@
   // The app shell's hardware keys (design A5): request(cmd, args) -> Promise<reply>, the GifosNative bridge.
   // key.make {name, challenge} -> {pub (SPKI b64), store, attestation}; key.sign {name, data b64} -> {sig b64, raw r||s};
   // key.cert {name, set?} -> {certs: [b64]}. The chain is made once and kept by the shell (key.cert set).
-  const b64 = (b) => { let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
-  const unb64 = (s) => { const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; };
   async function bridgeSigner(request, opts) {
     opts = opts || {};
     const ROOT = 'gifos.bodycam.root', SIGN = 'gifos.bodycam.sign';

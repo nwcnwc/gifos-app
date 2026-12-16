@@ -1831,7 +1831,7 @@
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) b[off + (H - 1 - y) * row + x] = small.g[Math.min(sh - 1, Math.floor(y * sh / H)) * sw + Math.min(sw - 1, Math.floor(x * sw / W))];
       let d;
       if (typeof Buffer !== 'undefined') d = Buffer.from(b).toString('base64');
-      else { let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); d = btoa(bin); }
+      else d = GifOS.std.b64(b);
       return { w: W, h: H, t: 'bmp', d };
     });
     // THE SEND LADDER'S MEASUREMENT INPUT: a tune object the host or a test set, as on a page.

@@ -78,8 +78,6 @@
  *                   (page: false, so a library with page parts leaves them off), never a hidden tab, framed by no page,
  *                   always able to hold a meeting, no page scripts to reload (this host loads files.json itself), no
  *                   screen (a viewport of 0 x 0: nothing is in view), reload(why, detail) (RELOAD) and followReleases.
- *   GifOS.runtime   the app runtime (js/runtime.js) is a page library. At start the core reads its page-header table
- *                   only to hand the choice to the view; the shim is an empty table, so the (absent) view gets none.
  *   WEBKIT_ENGINE   the page sets it in a head script from navigator.vendor; a Node host is not WebKit: false.
  *   gifosAgent      the page publishes the agent contract (js/meet-agent.js) from a view function; with agent=1 or
  *                   bot=1 in the URL this host makes and starts it the same way, from the core's own agent host.
@@ -743,8 +741,6 @@ function participant(opts) {
     try { script(site, rel).runInContext(context); } finally { current = null; }
   }
   const GifOS = context.GifOS;
-  // GifOS.runtime (see HOST SHIMS)
-  if (!GifOS.runtime) GifOS.runtime = { SYSTEM_HEADER: {} };
   // The view this host stands in for: the page in its address is the view (a broadcast page -> 'cast'), told to the
   // core through its interface as the broadcast page's own surface does (js/core/view/cast.js), never by the address.
   if (!GifOS.viewSurface && linkOf(site).read(location.pathname, '', location.hash).cast) GifOS.viewSurface = { name: 'cast', page: 'cast.html' };

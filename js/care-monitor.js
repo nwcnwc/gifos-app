@@ -108,7 +108,7 @@
   const word = (n) => Array.from(rnd(n), (b) => ROOM_ABC[b % ROOM_ABC.length]).join('');
   async function foundRoom() {
     const room = G.careNames && G.careNames.randomRoom ? G.careNames.randomRoom() : 'room-' + word(16);
-    const K = Array.from(rnd(32), (b) => b.toString(16).padStart(2, '0')).join('');
+    const K = GifOS.std.hex(rnd(32));
     const v = (await G.net.edKeysFromSeedHex(K)).verifier;
     const pw = word(4) + '-' + word(4) + '-' + word(4);
     root.localStorage.setItem('gifos_vadm_' + room + '.' + v, K);

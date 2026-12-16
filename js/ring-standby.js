@@ -32,7 +32,7 @@
   const LOCK = 'gifos-ring-standby';
   const STAY = 'gifos_myroom_stay';
   const BELLMAN = 'bellman';   // the summoner's one name in code (Nathan may rename it)
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const lsGet = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const ssSet = (k, v) => { try { root.sessionStorage.setItem(k, v); } catch (e) {} };
   const nav = root.navigator || {};

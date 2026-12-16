@@ -555,12 +555,7 @@
     try { const u = b64ToBytes(s.replace(/-/g, '+').replace(/_/g, '/') + '='); return u.length === 65 && u[0] === 4; } catch (e) { return false; }
   }
 
-  const b64ToBytes = (s) => {
-    const bin = (typeof atob === 'function' ? atob : (x) => Buffer.from(x, 'base64').toString('binary'))(String(s));
-    const u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return u;
-  };
+  const b64ToBytes = (s) => GifOS.std.unb64(s);
   const utf8 = (s) => new TextEncoder().encode(String(s));
 
   // ---- weak Ed25519 keys and signatures ---------------------------------------
@@ -590,8 +585,7 @@
     if (typeof v !== 'string' || !KEY_RE.test(v)) return null;
     let b; try { b = b64ToBytes(v); } catch (e) { return null; }
     if (b.length !== 32 || edKeyWeak(b)) return null;
-    let bin = ''; for (const x of b) bin += String.fromCharCode(x);
-    return (typeof btoa === 'function' ? btoa(bin) : Buffer.from(b).toString('base64')) === v ? v : null;
+    return GifOS.std.b64(b) === v ? v : null;   // the one spelling of these bytes
   }
   // edVerify(subtle, key, sig, msg) -> bool, never throws. key: base64 or 32 bytes; sig: base64 or 64 bytes; msg: text
   // or bytes. The one Ed25519 check the Workers and the relay use for a key they did not make.
@@ -738,7 +732,7 @@
   const MEETING_RE = /^[0-9a-f]{32}$/;
   async function meetingTag(room) {
     const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', utf8('gifos-sub-meeting:' + String(room))));
-    let h = ''; for (let i = 0; i < 16; i++) h += d[i].toString(16).padStart(2, '0');
+    const h = GifOS.std.hex(d.subarray(0, 16));
     return h;
   }
   function checkTicket(o, nowS, meeting) {
@@ -1005,7 +999,7 @@
   const PASS_REC_RE = /^K-[0-9a-f]{24}$/;
   async function passRecId(buyerKey) {
     const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', utf8('gifos-pass-key:' + String(buyerKey))));
-    let h = ''; for (let i = 0; i < 12; i++) h += d[i].toString(16).padStart(2, '0');
+    const h = GifOS.std.hex(d.subarray(0, 12));
     return 'K-' + h;
   }
   // passChain(passes, nowS) -> {live, until} or null. passes: verified
@@ -1065,7 +1059,7 @@
     try {
       if (!payKeyP) payKeyP = fetch('/gifos-pay.key').then(async (r) => {
         if (!r.ok) throw new Error('no /gifos-pay.key');
-        const raw = Uint8Array.from(atob((await r.text()).trim()), (ch) => ch.charCodeAt(0));
+        const raw = GifOS.std.unb64((await r.text()).trim());
         if (raw.length !== 32) throw new Error('bad /gifos-pay.key');
         return raw;
       }).catch((e) => { payKeyP = null; throw e; });
@@ -1343,8 +1337,7 @@
   }
   const hexOf = async (text, n) => {
     const d = new Uint8Array(await root.crypto.subtle.digest('SHA-256', utf8(text)));
-    let h = ''; for (let i = 0; i < n; i++) h += d[i].toString(16).padStart(2, '0');
-    return h;
+    return GifOS.std.hex(d.subarray(0, n));
   };
   // storeSubId('play', purchaseToken) -> 'G-' + 24 hex; storeSubId('appstore',
   // originalTransactionId) -> 'A-' + that id. The id a license and ticket name.

@@ -102,7 +102,7 @@
     return Object.assign(base, { kind: 'app' });
   }
 
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const ns = (key) => (GifOS.store && GifOS.store.dbName && GifOS.store.dbName !== 'gifos'
     ? key + encodeURIComponent(GifOS.store.dbName) : '');
   const storeUrl = (slug) => '/store/' + encodeURIComponent(slug) + ns('#db=');

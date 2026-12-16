@@ -109,7 +109,7 @@
 
   // ---- the rooms -------------------------------------------------------------------------------------------------
   const L = () => GifOS.link;
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const T = () => GifOS.timings || {};
   const roomKeyOf = (r) => r.room + (r.v ? '.' + r.v : '');
   function saved() { try { const a = JSON.parse(root.localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter((r) => r && typeof r.room === 'string') : []; } catch (e) { return []; } }

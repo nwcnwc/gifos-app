@@ -28,8 +28,8 @@
  *   broadcast that is on the air, or a meeting running on a subscriber's
  *   paid plan (opts.hold() says so). It gets the important bar instead,
  *   and its Update button carries the meeting through the reload. The one
- *   exception is the MEET FLOOR — version.json "meetFloor": "x.y.z" (or
- *   "latestMeetFloor") names the oldest release that can still meet with
+ *   exception is the MEET FLOOR — version.json "latestMeetFloor" names
+ *   the oldest release that can still meet with
  *   the live one. A page under that floor cannot meet at all, so holding it
  *   protects nothing: it moves at once, held or not.
  *
@@ -91,10 +91,9 @@
   function liveOf(info) {
     if (!info) return null;
     const ok = (v) => (VER.test(String(v || '')) ? String(v) : null);
-    const pick = (fresh, legacy) => (fresh && (!legacy || cmpVer(fresh, legacy) >= 0) ? fresh : legacy);
     const latest = ok(info.latest);
     if (!latest) return null;
-    return { latest, emergency: ok(info.latestEmergency), meetFloor: pick(ok(info.latestMeetFloor), ok(info.meetFloor)) };
+    return { latest, emergency: ok(info.latestEmergency), meetFloor: ok(info.latestMeetFloor) };
   }
 
   // The releases a computer can be pinned to: version.json "versions" from the meet floor (latestMeetFloor) up to
@@ -383,7 +382,7 @@
     bar.id = 'update-bar';
     bar.setAttribute('role', 'status');
     bar.style.display = 'none';
-    const attr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const attr = (s) => GifOS.std.escapeHtml(s);
     const dismiss = attr(tr('update.bar.dismiss', 'Dismiss'));
     bar.innerHTML = '<span id="update-msg"></span><button id="update-more" class="more" type="button">' + attr(tr('update.bar.more', 'What’s new')) + '</button>' +
       '<button id="update-action" type="button"></button>' +
@@ -395,7 +394,7 @@
   // The notes of one release, as the bar unfolds them.
   function notesHtml(e) {
     if (!e) return '';
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = (s) => GifOS.std.escapeHtml(s);
     const list = (title, arr) => (Array.isArray(arr) && arr.length)
       ? '<b>' + title + '</b><ul>' + arr.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '';
     return list(tr('update.notes.new', 'New'), e.features) + list(tr('update.notes.fixed', 'Fixed'), e.fixes) + list(tr('update.notes.notes', 'Notes'), e.notes);

@@ -156,8 +156,6 @@
     return out;
   }
 
-  function dockControlsTop(doc) { return dockRest(doc).btnTop; }
-
   // The dock and the shown Live/Record buttons, as screen boxes.
   function chromeMarks(doc) {
     const out = [];
@@ -849,36 +847,6 @@
 
   let stadSeen = { key: '', at: 0 };
   let stadTimer = 0;
-
-  // The call's buttons tucked away: keep the rows and columns laid out for
-  // the band above them and stretch the rows into the taller box, so no face
-  // jumps to a new place each time the buttons go or come back. Rows grow
-  // only as far as a legal tile shape, and shrink (never under the phone's
-  // smallest side) when that lets rows that were scrolled to fit on screen.
-  function holdRows(lay, box, byId, phone) {
-    const Pack = GifOS.meetPack;
-    const from = lay.box;
-    if (!Pack || !from || !lay.rects.length) return lay;
-    const contentH = lay.contentH || from.h;
-    const minSide = phone ? 96 : 80;
-    let k = box.h / Math.max(1, contentH);
-    let floor = 0;
-    for (let i = 0; i < lay.rects.length; i++) {
-      const r = lay.rects[i];
-      if (!(r.h > 0)) continue;
-      k = Math.min(k, r.w / r.h / Pack.ASPECT_MIN);
-      floor = Math.max(floor, Math.min(r.h, minSide) / r.h);
-    }
-    k = Math.max(k, floor);
-    const rects = lay.rects.map((r) => {
-      const h = r.h * k;
-      const t = byId[r.id];
-      const a = t && t.aspect > 0 ? t.aspect : 16 / 9;
-      const crop = Pack.cropFor(a, r.w / h);
-      return Object.assign({}, r, { y: box.y + (r.y - from.y) * k, h: h, fit: crop && crop.contain ? 'contain' : 'cover' });
-    });
-    return Object.assign({}, lay, { rects: rects, box: box, contentH: contentH * k });
-  }
 
   function applyCrop(video, crop) {
     if (!video) return;

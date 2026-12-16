@@ -668,8 +668,6 @@ button.row-del { min-width: 48px; min-height: 48px; display: inline-flex; align-
 .vtesting > summary.vhead::marker { content: ''; }
 .vtesting[open] > summary.vhead { color: var(--text); }
 .vtesting[open] > summary .vcaret { transform: rotate(90deg); }
-.vtype-row { display: flex; gap: .4rem; }
-.vtype-row input { flex: 1; min-width: 0; }
 
 /* The switch confirm. */
 .pin-confirm { text-align: left; }
@@ -680,11 +678,7 @@ button.row-del { min-width: 48px; min-height: 48px; display: inline-flex; align-
 .pin-confirm .pin-word { box-sizing: border-box; width: 100%; padding: .55rem .65rem; font-size: 1rem; border-radius: .45rem;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
-.pin-confirm .pin-ack-row { display: flex; gap: .5rem; align-items: center; font-size: .85rem; margin: .3rem 0; }
-.pin-confirm .pin-go { position: relative; overflow: hidden; }
 .pin-confirm .pin-go:disabled { opacity: .45; cursor: not-allowed; }
-.pin-confirm .pin-go-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,.28); pointer-events: none; }
-.pin-confirm .pin-go-t { position: relative; }
 
 /* Pinned to edge or an older release: a chip in the header, never a banner
    and never dismissible. The short label is only for a narrow header. */

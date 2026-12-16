@@ -505,9 +505,7 @@
     const s = doc.createElement('style'); s.id = 'gifos-lock-css'; s.textContent = CSS;
     (doc.head || doc.documentElement).appendChild(s);
   }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  }
+  function esc(s) { return GifOS.std.escapeHtml(s); }
   function sheet(kind, appName, word, note) {
     const c = COPY[kind] || COPY.lock;
     const name = appName || 'this app';
