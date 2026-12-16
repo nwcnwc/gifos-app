@@ -2089,7 +2089,8 @@
       head.want = headWants(now);
       const inNow = gotIn();   // SUB.2.6: a joiner's ask and probe end once its seat got in (the 'head' ask is a seated seat's own)
       let asker = (io.asker ? io.asker() : null) || (sub.repipe ? 'repipe' : null) || (head.want ? 'head' : null) || (!inNow && (sub.wantProbe || (sub.asker === 'probe' && sub.st !== 'idle')) && io.sub && io.sub() === 0 ? 'probe' : null);   // JOIN.2: the probe is the last reason (any ask of the Worker's goes first)   // SUB.3: a re-pipe is asked from either side, door 0 too
-      if (sub.st === 'found' && sub.found && sub.found.by === 'joiner' && inNow && io.sub && io.sub() === 0) {
+      if (sub.st === 'found' && sub.found && io.sub && io.sub() === sub.found.r) sub.found.took = 1;   // SUB.2.6: my seat went in to the granted room: the grant is taken (a later walk back to door 0 rides its link)
+      if (sub.st === 'found' && sub.found && sub.found.by === 'joiner' && !sub.found.took && inNow && io.sub && io.sub() === 0) {
         // SUB.2.6: my seat got in between the grant and its use: the new number is given back, its pipe never opens
         const r = sub.found.r;
         for (const L of Array.from(links.values())) if (L.opener && L.l === sub.found.link) close(L, 'not-taken');
