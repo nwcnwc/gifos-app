@@ -14,7 +14,7 @@
   "js/core/media/nones.json": "d5ba628b27d7327b7682545cc82c3128641b5b6b97c5bdbb14730dee5413fbb7",
   "js/core/media/plane-node.js": "eab292bfe2a68ca6ab6de791e66b2e444d9b0eadbdc9a35e642515023a41cb3c",
   "js/core/media/xvcheck.js": "af115c98991cc415b49e06a3d2f5ac4120c8db581010510980319835cda84862",
-  "js/core/meeting.js": "add2f9186c7faee3cfd297c49df71c8af482809da3093294db2fca7d03d55649",
+  "js/core/meeting.js": "5c94b9d8543cc0b270260afdeaaaf00c39cb840d325387f980edbb9b68afc8ee",
   "js/core/node.js": "3976b084dee111abc376dabc986cb896c2aeeeb43d128daa3efde433eecb40db",
   "js/core/platform.json": "94d23e4aa654f78eec46a3331a0f48f1f43c84a5941b3af8be97eb465ef3d9fc",
   "js/core/ports/h264.js": "8c310a1b42c15adb098c7445dc036871cf212f7b871b557afed813e457d9d979",
@@ -129,5 +129,5 @@
   "js/site-env.js": "4380e23bd3aff4439bc97980e16efdce6aa733e3ca59bf2e190a385e801aa21d",
   "js/timings.js": "51b25bb611dc1a3d428f866a5719fa729d64492dd4589a38a392ba1463f4d332"
  },
- "sig": "U+OFvRSibwBIBJ0TmB+YgiLf5GK6ndE6TzNIboLjzy8rInYFn1NRumt5X7WzKRlKq+wYAwy/aafqcAb2rZCwCg=="
+ "sig": "tRLrN5CQ2i7gDIGUFeD1yx6kW+TMwnbn3KHWvHOGaYyM+fjPkCu+o8qjEg+FhZxaW89OZRvsZOBvzBu/MZQhAw=="
 }
