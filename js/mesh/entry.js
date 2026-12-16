@@ -51,7 +51,7 @@
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
-      this.l381N = 0; this.l711Bad = 0; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
+      this.l381N = 0; this.l711Bad = 0; this.l7114Again = -1; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
       if (roomTerm(this, 1) && this.c7At > -1000000 && TICK - this.c7At < K.RELAY_TTL && !(lv.TIERS_ACTIVE && (this.cnat !== E.NAT_OPEN || this.l4NatSeen))) {
         const drop = []; for (const k of this.byeAt.keys()) if (ckPc(k) === 0) drop.push(k); for (const k of drop) this.byeAt.delete(k);   // L8.14
       }
