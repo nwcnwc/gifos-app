@@ -451,15 +451,10 @@
   // secret, a different key than lsec, and never in any link).
   // gifos.app links keep the session in the fragment (never sent to a server)
   // and route through route.html; run.html with the same fragment everywhere
-  // else (local dev, custom relays). page 'meet' or legacy 'video' formats /meet#room=<sid> here; run.html builds the real meeting link itself.
-  function buildJoinUrl(page, sid, lsec, relay) {
-    const meet = page === 'video' || page === 'meet'; // 'video' kept as a legacy alias
+  // else (local dev, custom relays). A meeting link is run.html's own to build.
+  function buildJoinUrl(sid, lsec, relay) {
     const onProd = siteEnv().onSite(location.hostname) && relay === root.GIFOS_RELAY;
     const L = GifOS.link;   // the one link grammar (js/core/link.js)
-    if (meet) {
-      return onProd ? location.origin + '/meet#' + L.hash({ room: sid })
-        : location.origin + '/run.html#' + L.hash({ room: sid, rest: { relay } });
-    }
     // lastIndexOf so this can never diverge from the relay's split (which also
     // takes the verifier after the LAST dot), even if a room ever held a dot.
     // The fallback names run.html — the ONE runtime, and the file these hashes
@@ -5874,7 +5869,7 @@
           // epoch race, and deriveJoin are all deleted. The session record
           // still persists (sid names the lane; lsec keeps re-invites stable).
           const sid = m.sid, lsec = m.lsec, epoch = m.epoch, keep = m.keep, exp = m.exp, heal = m.heal, av = m.av, sec = m.sec;
-          const joinUrl = buildJoinUrl('app', sid, lsec, relay);
+          const joinUrl = buildJoinUrl(sid, lsec, relay);
           return Promise.resolve().then(() => {
             setStatus(T('runtime.status.readyMesh'));
 
