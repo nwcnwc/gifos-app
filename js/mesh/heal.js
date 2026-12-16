@@ -50,6 +50,7 @@
   function l1HeirFailed(s, hole) {
     if (s.l13('L13.5')) { const k = ckey(hole); const hi = s.l1ByeKidId.get(k); if (hi !== undefined && hi >= 0 && s.byeAt.has(k) && s.liveElsewhere(hi, k)) return true; }
     if (s.l13('L13.5')) { const k = ckey(hole); const b = s.byeAt.get(k); const hc = s.l13HeirCallAt.get(k); if (b !== undefined && s.now() - b > 24 && s.now() - b <= K.LEASE_T && (hc === undefined || hc < b)) return true; }
+    { const w = s.l19Bye.get(ckey(hole)); if (w !== undefined && s.now() - w <= K.LEASE_T && s.occGet(ckey(down(hole))) < 0) return true; }   // L1.9: the row below told me over E2 that its head said goodbye: the heir left with the seat
     const it = s.l1Defer.get(ckey(hole)); return it !== undefined && s.now() - it > K.LEASE_T && s.now() - it <= 3 * K.LEASE_T;
   }
   // C++: mesh_heal.inc:l1RightCell
