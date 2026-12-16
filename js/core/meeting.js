@@ -21274,6 +21274,16 @@
           const meta = video ? { n: (pk.meta || {}).n, cols: (pk.meta || {}).cols, alag: 0 } : { n: 0, cols: 0, alag: 0 };
           if (video || parts.length || ready) push('sdn', h, meta, video, { mix: 'u' + h, parts: parts });
         }
+        // SUB.4.1.5 (WALKSOUND2): THE END'S OWN EAR. My Stadium is my head's room view ('sdm'), and the far side reaches my ear in
+        // it. While that copy does not flow (a silently dead head's reads dark within a second; the word names it out 16 ticks
+        // later) I play the far side's mix I hold first-hand from each pipe or seat link I end ('subu:<far>'), as SUB.4.1.3's own
+        // mix sends my side to the far end meanwhile. A path choice of my own ear: no head duty before the word (L2.7.1).
+        const dmE = mosIn.get('sdm');
+        if (!(dmE && dmE.stream && !dmE.deadAt && !(0, /*()*/__M.slotDark)('sdm'))) {
+          const own = [];
+          for (const h of pipePeers('play')) { const uf = mosIn.get('subu:' + h); if (uf && uf.stream && !uf.deadAt && !(0, /*()*/__M.slotDark)('subu:' + h)) own.push(['u' + h, { in: 'subu:' + h }]); }
+          if (own.length) push('ear', null, {}, null, { mix: 'ear', parts: own });
+        }
       }
       if (c.pc === 0 && rowMixOpen()) {
         const mic = (0, /*()*/__M.partStream)({ own: 'mic' });
