@@ -9167,10 +9167,7 @@
     }
     async function startRec(opts) {
       if (recStarting || (recRec && recRec.state !== 'inactive')) return;
-      // A care site's monitoring room records only when its agency allowed it (the host's monitorRecord): the core keeps
-      // GifOS.monitorRoomNoRecord from the room's line items (js/care-monitor.js profile).
-      if (GifOS.monitorRoomNoRecord === true) { const m = 'Recording is off in this monitoring room. The care agency can turn it on.'; (0, /*()*/__C.setStatus)(m); return m; }
-      if ((0, /*()*/__C.rcSealed)()) return 'Recording is not available over Remote Control.';   // the Remote Control surface opens no capture of its own
+      // Who may record is the core's (recRefusal), asked before it tells the plane to start.
       recStarting = true;
       recSay();
       let armed = false;
@@ -9182,8 +9179,6 @@
       // status line is rewritten by the meeting census, so it cannot be the
       // only place an error lives.
       const fail = (msg) => { (0, /*()*/__C.setStatus)(msg); return msg; };
-      const careNo = GifOS.care ? GifOS.care.allow('record', 'recording') : null;   // CARE: only roles that record (caregiver, admin)
-      if (careNo) { recStarting = false; recSay(); return fail(careNo); }
       try {
         if (!(0, /*()*/__C.ensureAc)()) return fail('This browser cannot record sound.');
         let scope = opts.scope || 'all';

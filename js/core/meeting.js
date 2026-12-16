@@ -1487,7 +1487,7 @@
         },
         // A van seat records the meeting it is in, with the meeting's own recorder, into the bodycam's own storage (sink).
         meetingRec(on, sink) {
-          if (on) return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true, sink }));
+          if (on) return Promise.resolve(recStartGated({ scope: 'all', quality: 'low', matchMix: true, keep: true, sink }));
           if (recOn()) (0, /*()*/__M.order)('recStop');
           return Promise.resolve();
         },
@@ -2028,8 +2028,23 @@
         if (m.on) { if (BROADCAST && bcHostStored()) bcKeepUserStop = true; (0, /*()*/__M.order)('recStop'); return 'stopped'; }
         return 'options';
       },
+      // WHO MAY RECORD is the core's app policy, asked before the plane is told to start (every start: the sheet, a bot, a
+      // watcher, a van seat, a kept service). A care site's monitoring room records only when its agency allowed it (the
+      // host's monitorRecord: monitorRoomNoRecord from the room's line items, js/care-monitor.js profile); the Remote Control
+      // surface opens no capture of its own; at a care site only roles that record (caregiver, admin) may. The refusal is the
+      // sentence the sheet keeps on screen.
+      recRefusal = () => {
+        if (__G.monitorRoomNoRecord === true) return 'Recording is off in this monitoring room. The care agency can turn it on.';
+        if (rcSealed()) return 'Recording is not available over Remote Control.';
+        return (__G.care ? __G.care.allow('record', 'recording') : null) || null;
+      },
+      recStartGated = (o) => {
+        const no = recRefusal();
+        if (no) { if (!rcSealed()) setStatus(no); return Promise.resolve(no); }
+        return (0, /*()*/__M.startRec)(o);
+      },
       // act.recStart(opts): the record sheet's Start. The quality is the core's pick when the sheet names none of low/std/high.
-      recStartAct = (o) => (0, /*()*/__M.startRec)(Object.assign({}, o, { quality: /^(low|std|high)$/.test(o && o.quality) ? o.quality : __G.pure.recDefaultQuality(IS_MOBILE) })),
+      recStartAct = (o) => recStartGated(Object.assign({}, o, { quality: /^(low|std|high)$/.test(o && o.quality) ? o.quality : __G.pure.recDefaultQuality(IS_MOBILE) })),
       // act.recDone(saved): a finished recording's sheet closed; the plane lets its file go after the download's minute.
       recDone = (saved) => (0, /*()*/__M.order)('recRelease', saved),
       recSourcesNow = () => (0, /*()*/__M.recSources)(),
@@ -13409,7 +13424,7 @@
           if (Date.now() < until) setTimeout(tick, 500);
           return;
         }
-        (0, /*()*/__M.startRec)({ scope: 'program', quality: __G.pure.recDefaultQuality(IS_MOBILE), matchMix: false, keep: true }).then((err) => {
+        recStartGated({ scope: 'program', quality: __G.pure.recDefaultQuality(IS_MOBILE), matchMix: false, keep: true }).then((err) => {
           bcKeepLog.push({ t: Date.now(), err: err || '' });
           if (typeof err === 'string' && err && Date.now() < until) setTimeout(tick, 1000);
         }, () => {});
@@ -25881,7 +25896,7 @@
         },
         startRecording() {
           // A start that fails answers why (the sentence a page's sheet keeps on screen); the bot gets the same words.
-          return Promise.resolve((0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true })).then((err) => {
+          return Promise.resolve(recStartGated({ scope: 'all', quality: 'low', matchMix: true })).then((err) => {
             const ok = recOn();
             return (!ok && typeof err === 'string' && err) ? { ok, rec: !!myStatus.rec, error: err } : { ok, rec: !!myStatus.rec };
           });
@@ -29473,7 +29488,7 @@
           myBlur: () => { const c = mainVideoChoice(); return c.src === 'own-cam' ? (c.blur | 0) : -1; },   // a still wears what my video wears
           recording: () => recOn(),
           record: (on) => {
-            if (on) return (0, /*()*/__M.startRec)({ scope: 'all', quality: 'low', matchMix: true, keep: true });   // kept on this device: no save picker (a watcher's Record is not a tap in this frame)
+            if (on) return recStartGated({ scope: 'all', quality: 'low', matchMix: true, keep: true });   // kept on this device: no save picker (a watcher's Record is not a tap in this frame)
             if (recOn()) (0, /*()*/__M.order)('recStop');
             return null;
           },
