@@ -68,11 +68,8 @@
   // in a collapsed "Advanced / testing" section of Settings → Updates, every
   // switch needs a confirm that states the risks, and while one is in effect the
   // header says so and offers "Back to current release". A pin does not expire.
-  // A link never switches anyone (see the channel loader). Each choice below is one constant.
-  const PIN_CONFIRM = 'type';          // confirm by: 'type' (type EDGE or the version), 'checkbox', or 'hold' (press and hold)
-  const PIN_OLDER_PICKER = 'list';     // older releases: 'list' (pick one) or 'type' (type the exact version)
-  const PIN_LINK_OPENS_CONFIRM = true; // ?edge opens the edge confirm (never switches by itself); false ignores it
-  const PIN_HOLD_MS = 2000;            // 'hold' confirm: how long to hold
+  // A link never switches anyone (see the channel loader): ?edge opens the edge confirm, which asks the person to type
+  // EDGE or the version; older releases are a list to pick from.
   const PIN_BANNER_SINCE = '0.9.23';   // older releases than this have no header indicator of their own
   // What this computer is switched to: EDGE, a pinned version, or null (latest).
   const attachedTo = () => {
@@ -4500,8 +4497,8 @@
   }
 
   // THE CONFIRM for leaving the latest release (v = EDGE or an older version).
-  // It states the risks, and its button stays off until the PIN_CONFIRM step is
-  // done, so no single tap, stray click or link can switch a computer.
+  // It states the risks, and its button stays off until the word is typed,
+  // so no single tap, stray click or link can switch a computer.
   function confirmPin(v) {
     const edge = v === EDGE;
     const word = edge ? 'EDGE' : v;
@@ -4515,23 +4512,17 @@
       STh('settings.pin.riskOld2'),
       noBanner ? STh('settings.pin.riskOldNoBanner', { version: v }) : STh('settings.pin.riskOldBanner'),
     ]);
-    const step = PIN_CONFIRM === 'checkbox'
-      ? '<label class="pin-ack-row"><input type="checkbox" class="pin-ack"> ' + escapeHtml(ST('settings.pin.ack')) + '</label>'
-      : PIN_CONFIRM === 'hold'
-        ? '<p class="add-help">' + escapeHtml(ST('settings.pin.holdHelp')) + '</p>'
-        : '<label class="set-label" for="pin-word">' + STh('settings.pin.type', { word }) + '</label>' +
+    const step = '<label class="set-label" for="pin-word">' + STh('settings.pin.type', { word }) + '</label>' +
           '<input id="pin-word" class="pin-word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="' + escapeHtml(ST('settings.pin.typeAria', { word })) + '">';
     const goLabel = edge ? ST('settings.pin.switchEdge') : ST('settings.pin.switchTo', { version: v });
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     const box = document.createElement('div'); box.className = 'modal pin-confirm';
-    box.dataset.style = PIN_CONFIRM;
     box.innerHTML =
       '<h3>' + escapeHtml(edge ? ST('settings.pin.titleEdge') : ST('settings.pin.titleVer', { version: v })) + '</h3>' +
       '<p class="add-help">' + escapeHtml(ST('settings.pin.intro')) + '</p>' +
       '<ul class="pin-risks">' + risks.map((r) => '<li>' + r + '</li>').join('') + '</ul>' + step +
       '<div class="modal-actions">' +
-        '<button type="button" class="danger pin-go"' + (PIN_CONFIRM === 'hold' ? '' : ' disabled') + '>' +
-          '<span class="pin-go-fill" aria-hidden="true"></span><span class="pin-go-t">' + escapeHtml(PIN_CONFIRM === 'hold' ? ST('settings.pin.holdToSwitch') : goLabel) + '</span></button>' +
+        '<button type="button" class="danger pin-go" disabled>' + escapeHtml(goLabel) + '</button>' +
         '<button type="button" class="ghost pin-cancel">' + escapeHtml(ST('settings.cancel')) + '</button>' +
       '</div>';
     bg.appendChild(box);
@@ -4547,27 +4538,7 @@
     };
     cancel.onclick = () => dlg.close();
     bg.addEventListener('click', (e) => { if (e.target === bg) dlg.close(); });
-    if (PIN_CONFIRM === 'hold') {
-      let t = null;
-      const fill = box.querySelector('.pin-go-fill');
-      const stop = () => { clearTimeout(t); t = null; fill.style.transition = 'none'; fill.style.width = '0'; };
-      const start = (e) => {
-        if (e) e.preventDefault();
-        if (t) return;
-        fill.style.transition = 'width ' + PIN_HOLD_MS + 'ms linear'; fill.style.width = '100%';
-        t = setTimeout(commit, PIN_HOLD_MS);
-      };
-      go.addEventListener('pointerdown', start);
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, stop));
-      go.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') start(e); });
-      go.addEventListener('keyup', stop);
-      go.addEventListener('contextmenu', (e) => e.preventDefault());
-      return;
-    }
-    const ok = () => {
-      if (PIN_CONFIRM === 'checkbox') return box.querySelector('.pin-ack').checked;
-      return box.querySelector('.pin-word').value.trim().toUpperCase() === word.toUpperCase();
-    };
+    const ok = () => box.querySelector('.pin-word').value.trim().toUpperCase() === word.toUpperCase();
     box.addEventListener('input', () => { go.disabled = !ok(); });
     box.addEventListener('change', () => { go.disabled = !ok(); });
     go.onclick = () => { if (ok()) commit(); };
@@ -4641,7 +4612,7 @@
       const h = location.hash.replace(/([#&])edge(=[^&]*)?(&|$)/, (all, a, b, c) => (c ? a : '')).replace(/^#$/, '');
       history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + h);
     } catch (e) {}
-    if (!PIN_LINK_OPENS_CONFIRM || attachedTo() === EDGE) return;
+    if (attachedTo() === EDGE) return;
     showSettings({ focus: 'testing', pin: EDGE });
   }
 
@@ -4721,12 +4692,7 @@
         '<div class="vnotes"><p class="add-help">' + escapeHtml(ST('settings.updates.edgeHelp')) + '</p></div>' +
       '</details>' +
       '<button type="button" class="vbtn' + (edgeOn && !newerEdge ? ' ghost' : '') + '" id="set-edge">' + edgeLabel + '</button></div>';
-    const olderHtml = PIN_OLDER_PICKER === 'type'
-      ? '<div class="vtype"><label class="set-label" for="set-pin-version">' + escapeHtml(ST('settings.updates.olderRelease')) + '</label>' +
-          '<div class="vtype-row"><input id="set-pin-version" class="mono" placeholder="' + escapeHtml(ST('settings.updates.olderPh', { example: older[0] || '0.0.0' })) + '" autocomplete="off" spellcheck="false" aria-label="' + escapeHtml(ST('settings.updates.olderAria')) + '">' +
-          '<button type="button" class="vbtn" id="set-pin-go">' + escapeHtml(ST('settings.updates.pin')) + '</button></div>' +
-          '<p class="add-help" id="set-pin-note" aria-live="polite"></p></div>'
-      : older.map((v) => rowHtml(v, '<button type="button" data-v="' + escapeHtml(v) + '" class="vbtn rollback">' + escapeHtml(ST('settings.updates.pin')) + '</button>')).join('');
+    const olderHtml = older.map((v) => rowHtml(v, '<button type="button" data-v="' + escapeHtml(v) + '" class="vbtn rollback">' + escapeHtml(ST('settings.updates.pin')) + '</button>')).join('');
     const testing =
       '<details class="vtesting" id="set-testing"' + (testingOpen ? ' open' : '') + '>' +
         '<summary class="vhead"><span class="vcaret" aria-hidden="true">▸</span>' + escapeHtml(ST('settings.updates.testing')) + '</summary>' +
@@ -4747,14 +4713,6 @@
       // instead of toggling the fold; stopPropagation keeps it off the summary too.
       b.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); confirmPin(v); };
     });
-    const tg = container.querySelector('#set-pin-go');
-    if (tg) tg.onclick = () => {
-      const v = (container.querySelector('#set-pin-version').value || '').trim().replace(/^v/i, '');
-      const note = container.querySelector('#set-pin-note');
-      if (older.indexOf(v) === -1) { note.textContent = ST('settings.updates.pinNote', { example: older[0] || '0.0.0' }); return; }
-      note.textContent = '';
-      confirmPin(v);
-    };
   }
 
   // The changelog entry for a specific release version (or null).

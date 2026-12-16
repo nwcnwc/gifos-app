@@ -305,7 +305,6 @@
     PAY_CONFIRM_ARM_MS: 500,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
-    PIN_HOLD_MS: 2000,   // ms
     PIPE_HOLD_EVERY_MS: 1000,   // ms
     PIPE_HOLD_MAX_MS: 4000,   // ms
     PIP_APP_FPS: 4,   // count
