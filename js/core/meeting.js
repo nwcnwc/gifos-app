@@ -17641,7 +17641,7 @@
         if (roomPw && pwEpoch === 0 && Date.now() < grantHoldUntil) {
           // Typed at the door, no generation yet: the room's first pulse
           // decides whether this order is older than what I typed (heldGrant).
-          if (!heldGrant || heldGrant.m.ep == null || m.ep > heldGrant.m.ep) heldGrant = { p, m, admOk };
+          if (!heldGrant || m.ep > heldGrant.m.ep) heldGrant = { p, m, admOk };
           const until = grantHoldUntil;
           setTimeout(() => { if (grantHoldUntil === until) releaseHeldGrant(true); }, Math.max(0, until - Date.now()) + 10);
           return;
@@ -17654,7 +17654,7 @@
         // only a SIGNED order re-keys the room (§9) — verify, then re-enter
         // this handler with the proof already checked.
         if (hasAdminRoom() && admOk !== true) {
-          admVerify(m.w, 'pwinfo').then((o) => { if (o && String(o.pw || '') === String(m.pw || '') && (o.ep == null || o.ep === m.ep)) onDc(p, null, m, true); });
+          admVerify(m.w, 'pwinfo').then((o) => { if (o && String(o.pw || '') === String(m.pw || '') && pwEpInt(o.ep) && o.ep === m.ep) onDc(p, null, m, true); });
           return;
         }
         // In an admin room a password is never handed to the people inside:
@@ -17665,18 +17665,19 @@
         const grantMine = !!grantNo && pwToOf(m) === myId;   // admitted from the waiting room
         if (grantNo && !grantNo.length && !grantMine && !!av) { pwLog('pwinfo-refused (admin room: a password is typed, never granted) ep=' + m.ep); return; }
         // EPOCH GUARD (§LOCK healing): a grant at or below my own generation
-        // is a replay — dead on arrival. Nobody can roll a member backwards;
-        // an ep-less grant is a legacy client's, treated as next-generation.
-        if (m.ep != null && !pwEpInt(m.ep)) return; // a generation that is not exact arithmetic is nobody's (pwEpInt)
+        // is a replay — dead on arrival. Nobody can roll a member backwards.
+        // Every sender stamps the generation (pwSetRoom, pwBanNow, pwAdmitGrant;
+        // the relay's password frame carries it), so a grant without one is nobody's.
+        if (!pwEpInt(m.ep)) return; // a generation that is not exact arithmetic is nobody's (pwEpInt)
         // Older than the room, or at/below the password I hold: a replay. A grant AT the
         // floor a pulse raised is the admin's password for that generation (the
         // signature binds pw and ep), so a member who heard the epoch first still takes it.
-        if (m.ep != null && (m.ep < pwEpoch || m.ep <= pwHeldEp)) return; // (no `pwEpoch &&`: epoch 0 is a real generation — see myStatus.pwEp)
-        if (String(m.pw || '') === String(roomPw || '')) { if (m.ep != null && m.ep > pwHeldEp) storePwEpoch(m.ep); return; } // already adopted
+        if (m.ep < pwEpoch || m.ep <= pwHeldEp) return; // (no `pwEpoch &&`: epoch 0 is a real generation — see myStatus.pwEp)
+        if (String(m.pw || '') === String(roomPw || '')) { if (m.ep > pwHeldEp) storePwEpoch(m.ep); return; } // already adopted
         if (roomPw && pwEpoch === 0 && Date.now() < grantHoldUntil) {
           // Typed at the door, no generation yet (see heldGrant): keep the
           // newest grant and let the room's first pulse decide it.
-          if (!heldGrant || m.ep == null || heldGrant.m.ep == null || m.ep > heldGrant.m.ep) heldGrant = { p, m, admOk };
+          if (!heldGrant || m.ep > heldGrant.m.ep) heldGrant = { p, m, admOk };
           const until = grantHoldUntil;
           setTimeout(() => { if (grantHoldUntil === until) releaseHeldGrant(true); }, Math.max(0, until - Date.now()) + 10);
           return;
@@ -17685,7 +17686,7 @@
         const cleared = !m.pw && roomPw;
         const oldKey = roomE2E;
         pwLog('pwinfo-adopt from=' + String(p.id || '?').slice(0, 6) + ' by=' + (m.by || '?') + ' ep=' + m.ep + ' myEp=' + pwEpoch + ' pwSame=' + (String(m.pw || '') === String(roomPw || '')));
-        storePwEpoch(m.ep != null ? m.ep : pwEpoch + 1);
+        storePwEpoch(m.ep);
         retainedGrant = { k: 'pwinfo', pw: m.pw, by: m.by, w: m.w, ep: pwEpoch }; // retained VERBATIM — any member can heal a stale neighbour with the admin's own signature
         if (!hasAdminRoom() && Array.isArray(m.vo)) for (const x of m.vo.slice(0, 16)) if (typeof x === 'string' && x) voteRekeyed.add(x);   // the re-key after a vote-out: not again for them (voteRekey)
         if (grantMine) { retainedGrant = null; pwWaitProof = false; }
