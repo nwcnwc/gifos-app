@@ -3623,7 +3623,7 @@
       }
     }
     function mergeMod(incoming) {
-      let changed = false;
+      let took = false;
       for (const target in incoming || {}) {
         // A peer's table is JSON: a '__proto__' key is an OWN key there, and
         // modTable['__proto__'] is Object.prototype — one unsigned frame
@@ -3652,10 +3652,10 @@
           // The TARGET cannot lift a restriction the group put on them —
           // every receiver rejects a self-authored "off" independently.
           if (inc.on === false && inc.byId === target) continue;
-          if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; changed = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
+          if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
-      if (changed) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
+      if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
     // confirmGone takes a departed target's orders out of the table so the
@@ -3688,14 +3688,14 @@
       modParked.delete(pid);
       if (Date.now() - p.at > MOD_PARK_MS) return false;
       const mine = modTable[pid] = modTable[pid] || {};
-      let changed = false;
+      let took = false;
       for (const f in p.m) {
         const o = p.m[f];
         if (!o || typeof o !== 'object') continue;
-        if (!mine[f] || (+o.at || 0) > (+mine[f].at || 0)) { mine[f] = o; changed = true; }
+        if (!mine[f] || (+o.at || 0) > (+mine[f].at || 0)) { mine[f] = o; took = true; }
       }
-      if (changed) { enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // the same re-derivation as mergeMod; an admin's next beat re-signs the table with them back in
-      return changed;
+      if (took) { enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // the same re-derivation as mergeMod; an admin's next beat re-signs the table with them back in
+      return took;
     }
     function setMod(target, field, on) {
       if (target === myId) return; // you moderate others, never yourself
@@ -11747,9 +11747,9 @@
       // flow's own end), or nothing is being made any more (the ask was refused or closed: the line says what is true now).
       if (progRun && progRun.flow === 'reconnect' && progMend && seated && !wayBack() && !progressFacts().turn) { progRun = null; progMend = false; if (typeof clog === 'function') clog('progress reconnect dropped: no way back is being made'); try { updateStatus(); } catch (e) {} }
       if (!progRun) progMend = false;
-      const changed = progressTick();
+      const stepped = progressTick();
       const w = progressWords();
-      if ((changed || (w && w.secs)) && Date.now() >= statusHoldUntil) { try { updateStatus(); } catch (e) {} }
+      if ((stepped || (w && w.secs)) && Date.now() >= statusHoldUntil) { try { updateStatus(); } catch (e) {} }
       try { changed('paintProgressSteps', w); } catch (e) {}
       return w;
     }
