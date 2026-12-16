@@ -17204,8 +17204,6 @@
             if (o && o.id === m.id && applyCdel(m.id, m.w)) changed('renderChat'); // one flood from its author — never re-broadcast (see chat)
           });
         }
-      } else if (m.k === 'tlhint') {
-        // older pages still spread the relay's peer-leave; it is no evidence of a death (see peer-leave)
       } else if (m.k === 'fmeta') {
         // Never re-broadcast to the ROOM (see chat) — but handed on, once, over
         // my OWN links: a file's bytes travel link by link (P0/P1 only), so
