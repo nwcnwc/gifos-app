@@ -93,6 +93,7 @@
       if (x < 0 || x === this.id) return false;
       { const t = this.l711Lossy.get(x); if (t !== undefined) { if (this.TICK - t <= K.L711_WIN) return true; this.l711Lossy.delete(x); } }   // L7.11.2: it lost a FIND I handed it within the window
       if (this.f.fabricPcLate(this.id, x)) return true;   // the dc reads open, the pc `disconnected`
+      if (this.flapping(x)) return true;   // L7.11.5: it keeps closing my pc (L14.15): a FIND handed to it dies at its next close
       for (const k of this.translost.keys()) if (this.occGet(k) === x) return true;   // a standing D5 observation: my pc to it is lost and it has not answered since
       return false;
     },

@@ -1173,12 +1173,54 @@
       }
       if (!anc) return null; const ak = ckey(anc); const x = this.occGet(ak);
       if (x < 0) return anc;
+      if (this.flapping(x)) return anc;   // L14.15: my anchor keeps closing my pc: it carries no branch of mine while it does
       if (this.coord.i === 0 && x === this.l14PcPeer && this.l14PcCut() && this.f.fabricLinkState(id, x) !== LS_OPEN) return anc;   // L14.10
       if (this.firstHandLive(ak)) return null;
       let heard = false; { const pb = this.pongBy.get(ak); heard = pb !== undefined && pb[0] === x && pb[1] >= this.seatedAt + 128; }
       return ((this.f.fabricLinkState(id, x) !== LS_OPEN || (heard && TICK - this.lastAck >= 40)) && TICK - this.lastAck >= 32) ? anc : null;
     },
     // C++: mesh_heal.inc:Seat::l14Uplink
+    // L14.15 A SEAT THAT KEEPS CLOSING MY PC CARRIES NO BRANCH OF MINE: two closes of a pc I held open to x within a lease, each one x's
+    // doing (another pc of mine held: the fabric tells me), and the last within a lease: x flaps to me. My own record, first-hand only.
+    // C++: mesh_heal.inc:Seat::flapNote
+    flapNote(x) {
+      const TICK = this.TICK;
+      if (this.flapLog.size >= 64) for (const [k, v] of this.flapLog) if (TICK - v[0] > K.LEASE_T) this.flapLog.delete(k);
+      let it = this.flapLog.get(x); if (it === undefined) { it = [-100000, -100000]; this.flapLog.set(x, it); }
+      it[1] = it[0]; it[0] = TICK | 0;
+      if (this.flapping(x)) this.trace('L14.15-FLAP', this.id, null, 'peer=%d prev=%d', x, it[1]);
+    },
+    // C++: mesh_heal.inc:Seat::flapping
+    flapping(x) { if (x < 0) return false; const f = this.flapLog.get(x); return f !== undefined && this.TICK - f[0] <= K.LEASE_T && f[0] - f[1] <= K.LEASE_T; },
+    // L14.15.1 THE TRIAL WIDENS: while my anchor flaps, an uplink of mine is proven only when it stayed open through my anchor's last close.
+    // Each close of my anchor that finds no uplink of mine proven widens my trial by one more uplink dial, held beside the first: the first
+    // of them proven is my uplink, the rest are let go (L14.9).
+    // C++: mesh_heal.inc:Seat::flapAnchorAt   (my anchor's last close, while it flaps to me; -100000 otherwise)
+    flapAnchorAt() {
+      if (!this.hasCoord || this.coord.pc === 0) return -100000;
+      const anc = this.coord.i !== 0 ? cell(this.coord.pc, this.coord.r, 0) : this.ownerCoord(); if (!anc) return -100000;
+      const a = this.occGet(ckey(anc)); if (!this.flapping(a)) return -100000; return this.flapLog.get(a)[0];
+    },
+    // C++: mesh_heal.inc:Seat::l14UpHeld
+    l14UpHeld() { if (this.l14Up < 0 || this.f.fabricLinkState(this.id, this.l14Up) !== LS_OPEN) return false; const c = this.flapAnchorAt(); return c < 0 || (this.l14UpAt < c && this.TICK - c > K.LINK_DC_MAX); },   // (the closes of one flap all reach me within LINK_DC_MAX)
+    // C++: mesh_heal.inc:Seat::l1415Let
+    l1415Let(x, why) { this.trace('L14.15-LET', this.id, this.coord, 'to=%d why=%s', x, why); if (this.f.fabricLinkState(this.id, x) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = this.id; u.tag = 5; this.emit(x, u); } },
+    // C++: mesh_heal.inc:Seat::l1415Want
+    l1415Want(fl) { return fl && !this.l14UpHeld() && this.l14Trial.length + (this.l14Up >= 0 ? 1 : 0) < this.l14TrialN; },
+    // C++: mesh_heal.inc:Seat::l1415Trial
+    l1415Trial(fl) {
+      const id = this.id; const TICK = this.TICK;
+      if (!fl) { for (const t of this.l14Trial) this.l1415Let(t[0], 'calm'); this.l14Trial.length = 0; this.l14TrialN = 1; this.l14TrialSeen = -100000; return; }
+      for (let q = 0; q < this.l14Trial.length;) { const x = this.l14Trial[q][0]; const ls = this.f.fabricLinkState(id, x); if (ls === LS_OPEN || this.l14DialIn(x, this.l14Trial[q][1])) { q++; continue; } this.l14Failed.set(x, TICK | 0); this.trace('L14-FAIL', id, this.coord, 'to=%d ls=%d trial=1', x, ls); this.l14Trial.splice(q, 1); }
+      if (this.l14Up < 0) for (let q = 0; q < this.l14Trial.length; q++) if (this.f.fabricLinkState(id, this.l14Trial[q][0]) === LS_OPEN) { this.l14Up = this.l14Trial[q][0]; this.l14UpAt = this.l14Trial[q][1]; this.trace('L14-UP', id, this.coord, 'to=%d trial=1', this.l14Up); this.l14Trial.splice(q, 1); break; }
+      if (this.l14UpHeld()) { for (const t of this.l14Trial) this.l1415Let(t[0], 'held'); this.l14Trial.length = 0; this.l14TrialN = 1; return; }
+      const c = this.flapAnchorAt();
+      for (let q = 0; q < this.l14Trial.length; q++) {
+        const x = this.l14Trial[q][0];
+        if (this.f.fabricLinkState(id, x) === LS_OPEN && this.l14Trial[q][1] < c && TICK - c > K.LINK_DC_MAX) { if (this.l14Up >= 0) this.l1415Let(this.l14Up, 'swap'); this.l14Up = x; this.l14UpAt = this.l14Trial[q][1]; this.trace('L14-UP', id, this.coord, 'to=%d trial=held', x); this.l14Trial.splice(q, 1); for (const t of this.l14Trial) this.l1415Let(t[0], 'held'); this.l14Trial.length = 0; this.l14TrialN = 1; return; }
+      }
+      if (c !== this.l14TrialSeen && TICK - c > K.LINK_DC_MAX) { this.l14TrialN++; this.l14TrialSeen = c; }   // a close of my anchor found no uplink of mine proven (the close that made it a flapper too): one more at once
+    },
     // C++: mesh_heal.inc:Seat::l14PcCut
     l14PcCut() { return this.l14PcDown >= 0 && (this.TICK - this.l14PcDown >= 32 || this.l2RowE2Down()); },
     // C++: mesh_heal.inc:Seat::l14PcWatch
@@ -1189,7 +1231,9 @@
     },
     // An uplink is a seat above me: one I now name in my own row, or in the tree under my row, is let go.
     // C++: mesh_heal.inc:Seat::l14Dialling
-    l14Dialling() { return this.l14Up >= 0 && this.f.fabricLinkState(this.id, this.l14Up) === LS_DIALING && this.TICK - this.l14UpAt < 48; },
+    l14Dialling() { return this.l14DialIn(this.l14Up, this.l14UpAt); },
+    // C++: mesh_heal.inc:Seat::l14DialIn
+    l14DialIn(x, at) { return x >= 0 && this.f.fabricLinkState(this.id, x) === LS_DIALING && this.TICK - at < 48; },
     // C++: mesh_heal.inc:Seat::l1412Below
     l1412Below(x) {
       if (x < 0 || !this.hasCoord || this.coord.pc === 0) return false;
@@ -1270,15 +1314,18 @@
       const id = this.id; const TICK = this.TICK;
       let anc = this.l14Branch(); let cut = anc !== null; const anc50 = cut ? null : this.l50NoLink(); const bare = anc50 !== null; if (bare) { anc = anc50; cut = true; }   // L50.5
       if (cut) this.l14BackAt = -1; else if (this.l14Up >= 0 && this.l14BackAt < 0) this.l14BackAt = TICK;   // L14.14: past its lease the uplink stands until a link of mine has beaten since my anchor came back (D6c's clock)
-      if (!cut) { this.l14UpFirst = -1; if (this.l14Up >= 0 && ((TICK - this.l14UpAt >= K.LEASE_T && this.lkAnyAt >= this.l14BackAt) || this.f.fabricLinkState(id, this.l14Up) === LS_CLOSED)) { this.trace('L14-DOWN', id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; this.l14Failed.clear(); this.l14Refused.clear(); if (this.f.fabricLinkState(id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = id; u.tag = 5; this.emit(was, u); } } return; }   // L14.9: the uplink I let go is asked closed on the spot, marked as a released uplink (tag 5): the head served it on my word alone and would otherwise hold the pc through L22's settle and ask, ten ticks past the lease
-      if (this.l14Up >= 0) { const ls = this.f.fabricLinkState(id, this.l14Up); if (ls === LS_OPEN) return; if (this.l14Dialling()) return; this.l14Failed.set(this.l14Up, TICK | 0); this.l14Refused.delete(this.l14Up); this.trace('L14-FAIL', id, anc, 'to=%d ls=%d', this.l14Up, ls); this.l14Up = -1; }
-      let any = this.l13Mass() || bare; if (!any) { for (const b of this.byeIds.values()) if (TICK - b <= K.LEASE_T) { any = true; break; } for (const t of this.l13DownAt) if (TICK - t <= K.LEASE_T) { any = true; break; } if (TICK - this.lastAck >= 40 || this.l14PcCut()) any = true; }
+      if (!cut) { this.l1415Trial(false); this.l14UpFirst = -1; if (this.l14Up >= 0 && ((TICK - this.l14UpAt >= K.LEASE_T && this.lkAnyAt >= this.l14BackAt) || this.f.fabricLinkState(id, this.l14Up) === LS_CLOSED)) { this.trace('L14-DOWN', id, this.coord, 'was=%d', this.l14Up); const was = this.l14Up; this.l14Up = -1; this.l14Failed.clear(); this.l14Refused.clear(); if (this.f.fabricLinkState(id, was) === LS_OPEN) { const u = newMsg('UNNEEDED'); u.id = id; u.tag = 5; this.emit(was, u); } } return; }   // L14.9: the uplink I let go is asked closed on the spot, marked as a released uplink (tag 5): the head served it on my word alone and would otherwise hold the pc through L22's settle and ask, ten ticks past the lease
+      const fl = this.flapAnchorAt() > -100000;
+      if (this.l14Up >= 0) { const ls = this.f.fabricLinkState(id, this.l14Up); if (ls !== LS_OPEN && !this.l14Dialling()) { this.l14Failed.set(this.l14Up, TICK | 0); this.l14Refused.delete(this.l14Up); this.trace('L14-FAIL', id, anc, 'to=%d ls=%d', this.l14Up, ls); this.l14Up = -1; } }
+      this.l1415Trial(fl);   // L14.15.1
+      if (this.l14Up >= 0 && !this.l1415Want(fl)) return;
+      let any = this.l13Mass() || bare; if (!any) { for (const b of this.byeIds.values()) if (TICK - b <= K.LEASE_T) { any = true; break; } for (const t of this.l13DownAt) if (TICK - t <= K.LEASE_T) { any = true; break; } if (TICK - this.lastAck >= 40 || this.l14PcCut() || this.flapping(this.occGet(ckey(anc)))) any = true; }
       let ancBye = -1; { const ab = this.byeAt.get(ckey(anc)); if (ab !== undefined && TICK - ab <= K.LEASE_T && this.occGet(ckey(anc)) < 0) { any = true; ancBye = ab; } }
-      if (!any || TICK - this.l14UpAt < (this.l14Up < 0 && this.l14Refused.size > 0 ? 2 : 8)) return;
+      if (!any || (this.l14Up < 0 && TICK - this.l14UpAt < (this.l14Refused.size > 0 ? 2 : 8))) return;
       const l13Closed = (x) => { for (let q = 0; q < this.l13DownAt.length; q++) if (this.l13DownPeer[q] === x && TICK - this.l13DownAt[q] <= K.LEASE_T) return true; return false; };   // a loss of x this lease
       const closed = (x) => this.f.fabricLinkState(id, x) === LS_CLOSED || l13Closed(x);
       const cand = []; const push = (x, k, listed = false) => {
-        if (x < 0 || x === id || this.l14FailedNow(x) || this.noChan.has(x) || (listed ? l13Closed(x) : closed(x)) || (this.l14PcDown >= 0 && x === this.l14PcPeer)) return; if (k && this.byeAt.has(k) && !this.firstHandLive(k)) return;
+        if (x < 0 || x === id || x === this.l14Up || this.l14FailedNow(x) || this.flapping(x) || this.l14Trial.some((t) => t[0] === x) || this.noChan.has(x) || (listed ? l13Closed(x) : closed(x)) || (this.l14PcDown >= 0 && x === this.l14PcPeer)) return; if (k && this.byeAt.has(k) && !this.firstHandLive(k)) return;
         if (k) { const c = unck(k); if (c.pc === this.coord.pc && c.r === this.coord.r) return; if (c.pc !== 0 && pcDepth(c.pc) >= pcDepth(this.coord.pc) && !(this.coord.i === 0 && c.pc === anc.pc && c.r === anc.r)) return; }
         for (const c of cand) if (c === x) return; cand.push(x);
       };
@@ -1289,6 +1336,7 @@
       // L50.5: the seats the ask could not reach are the door's to name: a decliner's referrals first (L14.3), then the door's greeters
       for (const r of this.l14Refer) { let rk = 0; for (const [ek, ev] of this.occ) if (ev === r) { rk = ek; break; } if (rk) { const c = unck(rk); if (c.pc === this.coord.pc && c.r === this.coord.r) continue; } push(r, 0); } this.l14Refer.length = 0;
       if (fresh) { const n = this.lastGreeters.length; for (let q = 0; q < n; q++) push(this.lastGreeters[(q + id) % n], 0, true); }   // L14.13: a greeter the door lists now is live by the relay's word
+      if (fl) { const a = [], b = []; for (const x of cand) { const f = this.flapLog.get(x); (f === undefined || TICK - f[0] > K.LEASE_T ? a : b).push(x); } cand.length = 0; for (const x of a) cand.push(x); for (const x of b) cand.push(x); }   // L14.15: while my anchor flaps, a seat that closed a pc of mine under me this lease is tried after every seat that did not
       if (cand.length === 0) { return; }
       for (let q = 0; q < cand.length; q++) {
         const x = cand[q]; const ref = [];
@@ -1301,9 +1349,10 @@
           }
           continue;
         }
-        this.l14Up = x; this.l14UpAt = TICK | 0; if (this.l14UpFirst < 0) this.l14UpFirst = TICK | 0; this.l14Refused.clear(); this.trace('L14-UP', id, anc, 'to=%d cands=%zu', x, cand.length); return;
+        if (this.l14Up >= 0) { this.l14Trial.push([x, TICK | 0]); this.trace('L14.15-TRIAL', id, anc, 'to=%d n=%d', x, this.l14TrialN); if (this.l1415Want(fl)) continue; return; }
+        this.l14Up = x; this.l14UpAt = TICK | 0; if (this.l14UpFirst < 0) this.l14UpFirst = TICK | 0; this.l14Refused.clear(); this.trace('L14-UP', id, anc, 'to=%d cands=%zu', x, cand.length); if (this.l1415Want(fl)) continue; return;
       }
-      this.l14UpAt = TICK | 0;
+      if (this.l14Up < 0) this.l14UpAt = TICK | 0;
     },
     // L13.4: the top of a chain first; the Coord, or null.
     // C++: mesh_heal.inc:Seat::l13Top
@@ -1414,7 +1463,7 @@
       const x = m.id; if (x < 0 || x === this.id) return;
       this.dials.failed(x, this.TICK, false); this.l14Failed.set(x, this.TICK | 0); this.l14Refused.add(x); this.trace('L14-FAIL', this.id, null, 'to=%d ls=declined refer=%zu', x, m.list.length);
       for (const r of m.list) if (r >= 0 && r !== this.id) this.l14Refer.push(r); if (this.l14Refer.length > 16) this.l14Refer.splice(0, this.l14Refer.length - 16);
-      if (this.l14Up === x) this.l14Up = -1;
+      if (this.l14Up === x) this.l14Up = -1; for (let q = 0; q < this.l14Trial.length; q++) if (this.l14Trial[q][0] === x) { this.l14Trial.splice(q, 1); break; }
     },
 
     // C++: mesh_heal.inc:Seat::l50Ask
