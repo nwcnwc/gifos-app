@@ -300,7 +300,7 @@
     // L8.49: my own ring greeting, from Section 1, to the stranger this listing picked: I dial it myself (true: not sponsored).
     function l849Greet(s, to, m) {
       if (m.t !== 'HELLO' || m.id !== me) return false;
-      return s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l849Pick === to && s.doorNamed(to);
+      return s.hasCoord && s.state === 3 && s.coord.pc === 0 && s.l849Pick === to && s.doorNamed(to) && !fhopFriendFor(me, to);   // L8.49.2: the pick is read when the greeting leaves: a friend that names the stranger by then carries it
     }
     // C++: mesh_fhop.inc:fhopSchedule  (true: consumed; false: the link step runs)
     function fhopSchedule(to, m) {
