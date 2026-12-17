@@ -501,14 +501,36 @@
     // The door's password prompt is up (join mode): raised by the core (askPw), taken down by the core (the password is
     // taken, the prompt is hidden, the end card) or by the person opening the room password's own dialog over it (the
     // screen fact pwAsking). A host with no prompt painter never has it up.
-    let pwAsking = false;
+    //
+    // THE WAIT FOR THE ROOM'S GRANT (Nathan 2026-12-16). An open room's member who missed a password change while dark
+    // comes back to a door that refuses him (4003) and to the prompt (askPw). Any member who holds the change hands him
+    // the new password over a live pair the moment a frame of his reaches it under the key it replaced (healStaleFrom),
+    // and the prompt then takes it as if he had typed it (the grant at the prompt, 'pwinfo'). While such a pair is still
+    // open, the prompt says so under it: "Waiting to receive the new password from people in the meeting…". The line is
+    // true only while a grant can come: an open room (a hosted room never hands the password out), a pair still open,
+    // and no longer than PW_GRANT_WAIT_MS since the prompt was raised (a voted-out page is refused the grant by every
+    // page, pwShut, and must not read a wait that cannot end). With no pair left it is the plain prompt: he asks
+    // someone in the meeting, who reads the password under More -> Password. He can type it at any time; whichever
+    // comes first is taken, and the other finds the password already held (the grant's 'already adopted').
+    // pwGrantWaitAt: when the prompt was raised anew (askPw); pwGrantWaitOn: what the line says now (null: paint it again).
+    // One statement with pwAsking, so the core part's step numbers stay as they are.
+    let pwAsking = false, pwGrantWaitAt = 0, pwGrantWaitOn = null, pwGrantWaitPaint = () => {
+      let on = atPwPrompt() && !hasAdminRoom() && !!pwGrantWaitAt, why = !atPwPrompt() ? '' : hasAdminRoom() ? ' (a host keeps the password)' : ' (no open pair left)';
+      if (on && Date.now() - pwGrantWaitAt >= __G.timings.PW_GRANT_WAIT_MS) { on = false; why = ' (waited PW_GRANT_WAIT_MS)'; }
+      if (on) { on = false; for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') { on = true; break; } }
+      if (on === pwGrantWaitOn) return;
+      if (pwGrantWaitOn !== null || on) pwLog('grant-wait ' + (on ? 'on' : 'off' + why));
+      pwGrantWaitOn = on;
+      changed('paintPwWait', on);
+    };
     // The lobby is up (the core raised it; joining from it leaves the page, so it is never taken down in place).
     let lobbyUp = false;
     // At the password prompt the prompt is the whole story: a network line under it would send the person looking for the wrong fault.
     function atPwPrompt() { return !!(pwBlocked && pwAsking); }
     // Raise the door's password prompt. It is up only where a screen paints it (changed() reports whether one heard);
     // a screen that answers it at once (the lobby's typed password, lobbyPwJoin) takes it down inside the say.
-    function askPw(why) { pwAsking = true; if (!changed('showPwModal', true, why)) pwAsking = false; }
+    // Raised anew (not up a moment ago), it starts the wait for a grant (pwGrantWaitPaint): the line under it is painted afresh.
+    function askPw(why) { if (!pwAsking) pwGrantWaitAt = Date.now(); pwAsking = true; if (!changed('showPwModal', true, why)) pwAsking = false; pwGrantWaitOn = null; pwGrantWaitPaint(); }
     yield 14;
 
     const net = __G.net; // the shared transport fabric (also under runtime.js)
@@ -11828,6 +11850,7 @@
     yield 1314;
     setInterval(() => {
       if (!room || typeof meshSeat !== 'function') return;
+      if (pwAsking) pwGrantWaitPaint();   // the prompt's wait for a grant ends with the last open pair or its bound
       const s = meshSeat();
       const seated = !!(s && s.state === 3 && s.hasCoord);
       const now = Date.now();
@@ -17705,6 +17728,17 @@
         }
         else pwDoorOut(retainedGrant, oldKey, p.id);   // my door hears it before my rotation (pwDoorOut)
         storePw(m.pw || '');
+        // AT THE PROMPT, THE GRANT IS TYPED INTO IT (Nathan 2026-12-16): the prompt is filled with it and submitted, the
+        // same path as typing it and pressing Enter (joinWithPw: a seated page keeps its node). A page with no prompt
+        // painter takes it on that path directly. If he typed it first, this grant found it held above ('already adopted').
+        if (pwBlocked && !grantMine && m.pw) {
+          pwLog('grant-fill → the prompt takes the room\'s password ep=' + m.ep);
+          if (typeof clog === 'function') clog('grant-fill ep=' + m.ep + (pwAsking ? ' (prompt)' : ''));
+          if (!(pwAsking && changed('pwPromptFill', m.pw))) { pwAsking = false; changed('hideJoinPwModal'); joinWithPw(m.pw); }
+          setStatus('🔒 Room password ' + (m.by ? 'set by ' + m.by : 'updated'));
+          reactRoomState(); // the password is the key to clear video
+          return;
+        }
         // A GRANT ANSWERS THE DOOR CHALLENGE (2026-07-29). A member whose
         // churned socket re-knocked mid-rotation gets the R6 "This room is
         // locked" prompt — while the admin's sealed grant is already crossing
@@ -28819,8 +28853,13 @@
       if (pwEpoch === 0) grantHoldUntil = Date.now() + __G.timings.PW_GRANT_HOLD_MS; // typed at the door: grants wait for the room's generation (heldGrant)
       // on the way in the progress line says what comes next (js/meet-progress.js); the note would cover it
       if (!(typeof progressWords === 'function' && progressWords())) sayState('passwordTrying');
-      Promise.all([net.meetPwProof(room, av, roomPw), rekeyRoom(true)])
-        .then(([pr]) => { pwProof = pr; startMesh(); }).catch((err) => pwChainFailed(err, true));
+      // A SEATED PAGE KEEPS ITS NODE (as a grant always let it, 2026-12-16 for the typed password too): the prompt also
+      // comes up for a seated member who missed a change (an open room's door refused his socket, or its blobs no longer
+      // open). A new node would close the socket and leave the seat for the room to probe and take; the new key on the
+      // node I have re-knocks the door (setKey). A page with no seat comes in through the door with a new node, as before.
+      const ms = meshSeat(), keep = !!(ms && ms.state === 3 && ms.hasCoord && meshNode && meshNode.setKey);
+      Promise.all([net.meetPwProof(room, av, roomPw), rekeyRoom(!keep)])
+        .then(([pr]) => { pwProof = pr; if (keep && meshNode && meshNode.setKey) meshNode.setKey(roomE2E); else startMesh(); }).catch((err) => pwChainFailed(err, true));
     }
     // The room's plan checked here when the page has no subscription code (a core-only host: the embed player, a
     // Node participant): the same signed chain, the pay key from the site. A key that cannot be read is no plan

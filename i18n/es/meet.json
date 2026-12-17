@@ -303,6 +303,7 @@
   "meet.pwTitleLocked": "Esta sala está cerrada",
   "meet.pwTitle": "Contraseña de la sala",
   "meet.pwHintLocked": "Escribe la contraseña para entrar.",
+  "meet.pwWaitGrant": "Esperando a recibir la nueva contraseña de las personas de la reunión…",
   "meet.pwHintAdmin": "Solo el anfitrión puede ponerla o cambiarla. Cuando se pone o se cambia, todos los demás deben escribirla para volver a entrar. Déjala vacía para quitar el bloqueo.",
   "meet.pwHintChanged": "El anfitrión cambió la contraseña de la sala. Escribe la nueva para volver a entrar.",
   "meet.pwChangedStatus": "🔒 El anfitrión cambió la contraseña de la sala. Escribe la nueva para volver a entrar.",
