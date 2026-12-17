@@ -778,6 +778,9 @@
     ["l40Rev", "bool"],   // bool = false  (line 1953)
     ["l40Kept", "bool"],   // bool = false  (line 1953)
     ["l40ToldK", "bool"],   // bool = false  (line 1953)
+    ["l40Vouch", "bool"],   // bool = false  (line 1953)
+    ["l40VFirst", "bool"],   // bool = false  (line 1953)
+    ["l40Mine", "bool"],   // bool = false  (line 1953)
     ["l849Pick", "i32"],   // int = -1  (line 1953)
     ["l849At", "{i32:i32}"],   // OMap<int,int>  (line 1953)
     ["l40Dr", "{i32:L40Dr}"],   // OMap<int,L40Dr>  (line 1953)
@@ -1470,6 +1473,9 @@
     l40Rev: false,
     l40Kept: false,
     l40ToldK: false,
+    l40Vouch: false,
+    l40VFirst: false,
+    l40Mine: false,
     l849Pick: -1,
     l40WonRiv: -1,
     l40WonCk: 0,
