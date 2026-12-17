@@ -263,7 +263,7 @@
     // C++: mesh_seat.inc:Seat::onNoRoom
     onNoRoom(m) {
       const TICK = this.TICK, id = this.id;
-      if (m.tag === K.L711_TAG) { this.l711Reask('lost'); return; }   // L7.11
+      if (m.tag === K.L711_TAG) { const g = (this.state === 2 && this.findAckAt >= 0) ? this.lastAsked : -1; if (this.l711Reask('lost') && g >= 0) this.l7114Again = g; return; }   // L7.11; L7.11.4: and the greeter that acknowledged it is asked again
       if (this.state === 2) {
         if (m.nd >= this.w.lv.SPREAD_MINDEPTH) this.noroomSeen++; this.triedSilent.delete(m.id); if (this.lastAsked >= 0) this.triedSilent.delete(this.lastAsked); this.retryAt = TICK;
         if (this.f.fabricDoors() && m.split && this.l16Next < this.l16List.length) { this.trace('L16-SPLIT-FAN', id, null, 'from=%d rest=%d', m.id, this.l16List.length - this.l16Next); this.l16Wave(this.l16List.length); return; }   // L16
