@@ -1259,7 +1259,7 @@
       if (!fb) return;
       if (typeof M.mosHeld === 'function' && M.mosHeld(pri)) return;
       if (pri.stream && typeof pri.stream.getTracks === 'function' && !pri.stream.getTracks().length) { sampleStandby(rk, fb); return; }
-      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || rk.indexOf('sdxu:') === 0;   // SUB.4.1.3: a head's pipe mix is a voice pipe
+      const stage = rk.indexOf('stg:') === 0, voicePipe = stage || rk.indexOf('sdxu:') === 0 || rk === 'sdm';   // SUB.4.1.3: a head's pipe mix is a voice pipe; SUB.4.1.5: so is my head's room view (its sound is a mix)
       const bytes = pipeCount(pri, voicePipe);
       if (stage && pri.stream && typeof pri.stream.getVideoTracks === 'function' && pri.stream.getVideoTracks().length) {
         const pv = pipeCount(pri, false);
@@ -1648,7 +1648,7 @@
       let stad = false;
       for (const [k, f] of C.mosIn) {
         if (k.indexOf('stg:') === 0) add('stage', 'stage', null, f && (f.ear || f.stream));   // the ear's copy (claimRedun f.ear)
-        else if ((k === 'sdm' || k === 'sd') && add('stadium', k, null, f && f.stream)) stad = true;
+        else if ((k === 'sdm' || k === 'sd') && !(k === 'sdm' && slotDark('sdm') && downStreams.get('earView')) && add('stadium', k, null, f && f.stream)) stad = true;   // SUB.4.1.5: a dark head's view gives way to my own ear
       }
       if (!stad) add('stadium', 'ear', null, downStreams.get('earView'));
       for (const c of C.carryHosts.values()) if (c.voice && c.voice.output) out.push({ path: 'carry', who: String(c.far).slice(0, 8), name: c.name || 'carried', node: c.voice.output, g: 1 });

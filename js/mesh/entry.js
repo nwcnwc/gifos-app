@@ -45,13 +45,13 @@
     // nbrs is filled in place (the C++ vector<KV>& is the caller's).
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
       const e3WasS1 = this.hasCoord && this.state === 3 && this.coord.pc === 0;   // E3.M (below)
-      if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
+      if (!this.hasCoord || this.state !== 3) { this.cutSatAt = this.LT(); if (owner >= 0) this.islandAsked.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAskAt = -1; }   // TURN.5.3.7: I sit from outside (a move keeps my clock). L8.47.9: my entry ends where I sit, at every intake (HOME, PLACE, the door's HOME): a later requeue starts a fresh round. A seat that places itself (found, genesis: owner -1) keeps the asks of the round it founded on: they are its founding's evidence (L8.1.3.1)
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
       this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
-      this.l381N = 0; this.l711Bad = 0; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
+      this.l381N = 0; this.l711Bad = 0; this.l7114Again = -1; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
       if (roomTerm(this, 1) && this.c7At > -1000000 && TICK - this.c7At < K.RELAY_TTL && !(lv.TIERS_ACTIVE && (this.cnat !== E.NAT_OPEN || this.l4NatSeen))) {
         const drop = []; for (const k of this.byeAt.keys()) if (ckPc(k) === 0) drop.push(k); for (const k of drop) this.byeAt.delete(k);   // L8.14
       }

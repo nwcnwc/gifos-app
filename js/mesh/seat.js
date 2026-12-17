@@ -786,7 +786,7 @@
     // C++: mesh.cpp:Seat::askSeat
     askSeat(target, gwc = false) {
       if (this.askTick === this.TICK) { if (!this.hasCoord) { this.state = 2; this.retryAt = this.TICK; } this.reAsk = true; this.f.wake(this.id); return; }
-      this.askTick = this.TICK; this.state = 2; this.retryAt = this.TICK; this.findAckAt = -1; this.triedSilent.add(target); this.lastAsked = target;
+      this.askTick = this.TICK; this.state = 2; this.retryAt = this.TICK; this.findAckAt = -1; this.l7114Again = -1; this.triedSilent.add(target); this.lastAsked = target;
       const m = this.findMsg(target, gwc);
       this.emit(target, m); this.f.wake(this.id);
     },
