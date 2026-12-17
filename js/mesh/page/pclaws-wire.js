@@ -267,6 +267,7 @@
       if (it !== undefined && T() - it < K.LINK_TL_DEBOUNCE) return;
       TLDEB.set(dk, T());
       trace('LINK-DOWN', me, null, 'peer=%d why=%s', x, why);
+      if (why !== 'door-close' && why !== 'leave-close') { let other = false; for (const [p, O] of LINKS) if (p !== x && O.state === LK_OPEN) { other = true; break; } if (other) s.flapNote(x); }   // L14.15: my pc to x closed under me (not a door's close, not a goodbye) while another pc of mine held: the far end's doing, not my own network's
       if (why === 'disconnected-persist' || why === 'failed-persist' || why === 'leave-close' || why === 'greeter-gone') {
         s.l13DownAt.push(s.TICK); s.l13DownPeer.push(x); s.l13DownCrash.push(why === 'disconnected-persist' || why === 'failed-persist' || why === 'greeter-gone' ? 1 : 0);
         if (s.l13DownAt.length > 32) { s.l13DownAt.shift(); s.l13DownPeer.shift(); s.l13DownCrash.shift(); }
