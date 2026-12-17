@@ -40,13 +40,13 @@
 
     // C++: mesh_rcleft.inc:Seat::l711Reask
     l711Reask(why, by = -1) {
-      if (this.state !== 2 || this.hasCoord) return;
+      if (this.state !== 2 || this.hasCoord) return false;
       if (by >= 0) { if (this.l711Bad < 255) this.l711Bad++; }   // L7.11.3: a refused offer is counted, whoever sent it
-      if (this.l711AskDone === this.askTick) return;
+      if (this.l711AskDone === this.askTick) return false;
       if (this.TICK - this.l711Win >= K.L711_WIN) { this.l711Win = this.TICK; this.l711N = 0; }
-      if (this.l711N >= K.L711_MAX) return;
+      if (this.l711N >= K.L711_MAX) return false;
       this.l711N++; this.l711AskDone = this.askTick; this.trace('L7.11-REASK', this.id, null, 'why=%s asked=%d at=%d', why, this.lastAsked, this.askTick);
-      this.retryAt = this.TICK - 1000; if (this.findAckAt < 0) this.findAckAt = this.TICK; this.f.wake(this.id);
+      this.retryAt = this.TICK - 1000; if (this.findAckAt < 0) this.findAckAt = this.TICK; this.f.wake(this.id); return true;
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Fan
@@ -84,7 +84,7 @@
     // C++: mesh_rcleft.inc:Seat::l711Lost
     l711Lost(q, why) {
       const p = this.l711Pend[q]; this.l711Pend.splice(q, 1);
-      this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d%s%s', p.nc, p.x, p.at, why ? ' why=' : '', why || ''); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n);
+      this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d%s%s', p.nc, p.x, p.at, why ? ' why=' : '', why || ''); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = true; n.id = this.id;   /* L7.11.4: the notice rides a door of its own (L16.3) */ n.nd = 0; this.emit(p.nc, n);
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Late
