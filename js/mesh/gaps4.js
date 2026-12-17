@@ -71,6 +71,14 @@
       this.l40To = rival; this.requeue(why); this.l40To = -1;
     },
 
+    // L25.13.3: the arbiter whose yield began my question counts as one neighbour that hears the rival, when my view names it at a link of the cell
+    // C++: mesh_gaps4.inc:Seat::l25133Arb
+    l25133Arb(rival) {
+      if (this.l25By < 0 || this.l25By === this.id || this.l25By === rival || rival < 0 || this.l25Nc !== rival || this.l4NatOf(this.l25By) === E.NAT_TURN) return 0;   // (SUB.13.10.8: a turn seat is no arbiter; a question the rival's own tell began has none)
+      const ol = topo.ownedLinks(this.coord); for (let k = 0; k < ol.length; k++) if (this.occGet(ckey(ol[k])) === this.l25By) return 1;
+      return 0;
+    },
+
     // C++: mesh_gaps4.inc:Seat::l404Empty   [L40.4: nobody left in the rook to ask; a third seat in it yielded me naming the rival]
     l404Empty(rival) {
       if (this.l25WitAskedN !== 0 || this.l25By < 0 || this.l25By === this.id || this.l25By === rival || rival < 0 || this.l4NatOf(this.l25By) === E.NAT_TURN) return false;   // (SUB.13.10.8: a turn seat is no arbiter)
@@ -98,15 +106,17 @@
     // C++: mesh_gaps4.inc:Seat::l40Unproven
     l40Unproven(m) {
       if (!this.w.lv.LINKMODEL || !this.hasCoord || this.state !== 3 || m.id < 0 || m.id === this.id) return false;
-      if (!(m.pp < 0 && (m.mpK === 0 || !this.mpProven(m)))) return false;   // a rival with a claim of some kind: L25.13 orders it (L40.7: a move proof my view does not admit is no claim)
+      const vouch = m.pp >= 0 && m.pp !== m.id && !this.ppAdm(m.ck, m.pp, m.id);   // L25.13.3: a placement whose placer my view does not admit stands on the cell's neighbours, and with no vouch it is no claim
+      if (!((m.pp < 0 || vouch) && (m.mpK === 0 || !this.mpProven(m)))) return false;   // a rival with a claim of some kind: L25.13 orders it (L40.7: a move proof my view does not admit is no claim)
       if (m.mpK > 0) this.trace('L40.7-NOPROOF', this.id, this.coord, 'rival=%d k=%d', m.id, m.mpK);
       if (this.l2512Q === m.id) this.l2512Q = -1;
-      this.l40Riv = m.id; this.l40Ck = m.ck; this.l40Arb = this.l40Arb || (this.l25By >= 0 && this.l25By !== m.id);   // L40.2.1: an arbiter's word for this rival stands for the whole contest
+      this.l40Riv = m.id; this.l40Ck = m.ck; this.l40Vouch = vouch; this.l40VFirst = vouch && this.l2513Later(m); this.l40Arb = this.l40Arb || (this.l25By >= 0 && this.l25By !== m.id);   // L40.2.1: an arbiter's word for this rival stands for the whole contest
       if (this.l40ToldBy !== m.id || this.TICK - this.l40ToldAt > K.L25_WAIT) this.l40ToldK = false;
       const mine = (this.pp >= 0 && this.ppCk === ckey(this.coord)) || (this.mpK > 0 && this.mpCk === ckey(this.coord));
       const told = this.l40ToldBy === m.id && this.TICK - this.l40ToldAt <= K.L25_WAIT;   // L25.12.1: the rival read my answer and told me it stays: my proof is none its view admits, so I order as it does
       if (mine && told) this.trace('L40-MINE-TOLD', this.id, this.coord, 'rival=%d', m.id);
-      if (mine && !told) { this.trace('L40-MINE', this.id, this.coord, 'rival=%d', m.id); if (this.l40Arb || this.l25WitRival > 0) this.l40Tell(m.id, false); else this.l2512TellHeard(m.id); return true; }   // my claim carries a proof
+      this.l40Mine = mine && !told;   // L25.13.3: a vouched placement is read before my own proof is shown
+      if (mine && !told && !vouch) { this.trace('L40-MINE', this.id, this.coord, 'rival=%d', m.id); if (this.l40Arb || this.l25WitRival > 0) this.l40Tell(m.id, false); else this.l2512TellHeard(m.id); return true; }   // my claim carries a proof
       const was = this.l40Rev; this.l40Rev = true; const d = this.l40Decide(false);
       if (d === 0) { this.l25WitPend = true; this.f.wake(this.id); return true; }
       this.l40Rev = false; if (was) this.l25WitPend = false;   /* L40.6: a later answer decided what this contest's own wait left pending */ this.l40Act(d); return true;
@@ -147,6 +157,12 @@
       const R = this.l25WitRival, M = this.l25WitMe, A = this.l25WitAskedN; this.l40Kept = false;
       { let ra = this.lineAtOf(this.l40Riv), rl = this.lineOf(this.l40Riv); if ((ra < 0 || rl < 0) && this.l25By >= 0 && this.l25By !== this.id) { ra = this.lineAtOf(this.l25By); rl = this.lineOf(this.l25By); }   /* the rival has not spoken to me: the arbiter that names it stamps its room */   // L8.52.2 (mesh_ring.inc): between two foundings of different age the seat of the older room is the first
         if (this.coord.pc === 0 && this.lineAt >= 0 && ra >= 0 && ra !== this.lineAt && rl >= 0 && rl !== this.line && this.lineAt < ra) { this.l40Kept = true; this.trace('L8.52-ORDER', this.id, this.coord, 'rival=%d mine=%d theirs=%d', this.l40Riv, this.lineAt, ra); return 2; } }
+      if (this.l40Vouch) {   // L25.13.3 (l25133Arb): the placed rival's standing is its cell's neighbours' first-hand word
+        const a = this.l25133Arb(this.l40Riv), V = R + a;
+        if (V >= K.L25133_VOUCH && V > M && 2 * V > A + a) { this.trace('L25.13.3-VOUCHED', this.id, this.coord, 'rival=%d vouch=%d arb=%d me=%d asked=%d %s', this.l40Riv, V, a, M, A + a, this.l40VFirst ? 'first' : 'later'); return this.l40VFirst ? 1 : 2; }   // vouched: a placement my view admits, ordered as L16.5 orders two
+        this.trace('L25.13.3-NOVOUCH', this.id, this.coord, 'rival=%d vouch=%d arb=%d me=%d asked=%d', this.l40Riv, V, a, M, A + a);
+        if (this.l40Mine) { this.trace('L40-MINE', this.id, this.coord, 'rival=%d', this.l40Riv); return 2; }   // no vouch: no claim (L40.7's reading); my own proof is shown as L40-MINE shows it
+      }
       if (R > M && 2 * R > A && R + 1 >= K.L25_WIT_MIN) { this.trace('L40-OUTVOTED', this.id, this.coord, 'rival=%d kept=%d me=%d asked=%d', this.l40Riv, R, M, A); return 1; }
       if (M > R && 2 * M > A && M >= K.L25_WIT_MIN) { this.l40Kept = true; this.trace('L40-WITNESSED', this.id, this.coord, 'rival=%d kept=%d me=%d asked=%d', this.l40Riv, R, M, A); return 2; }
       const corr = this.l40Arb || R > 0;
