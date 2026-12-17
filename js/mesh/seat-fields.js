@@ -933,6 +933,10 @@
     ["l14PcPeer", "i32"],   // int = -1  (line 2034)
     ["l14PcDown", "i32"],   // int = -1  (line 2034)
     ["l14PcOpen", "bool"],   // bool = false  (line 2034)
+    ["flapLog", "{i32:(i32,i32)}"],   // OMap<int,pair<int,int>>  (line 2034)
+    ["l14Trial", "[(i32,i32)]"],   // vector<pair<int,int>>  (line 2034)
+    ["l14TrialN", "i32"],   // int = 1  (line 2034)
+    ["l14TrialSeen", "i32"],   // int = -100000  (line 2034)
     ["l3109At", "i32"],   // int = -1  (line 2035)
     ["l3109Ck", "u64"],   // uint64_t = 0  (line 2035)
     ["rcRtAt", "i32"],   // int = -1  (line 2036)
@@ -1568,6 +1572,8 @@
     l14PcPeer: -1,
     l14PcDown: -1,
     l14PcOpen: false,
+    l14TrialN: 1,
+    l14TrialSeen: -100000,
     l3109At: -1,
     l3109Ck: 0,
     rcRtAt: -1,
