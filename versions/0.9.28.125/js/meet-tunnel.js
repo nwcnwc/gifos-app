@@ -64,8 +64,9 @@
   // The seal of one pairing's frames. Self-contained: the worker runs this function's own text.
   function sealCore() {
     const MAXN = 4294967295;
-    function b64(u) { return GifOS.std.b64(u); }
-    function unb64(s) { try { return GifOS.std.unb64(s); } catch (e) { return null; } }
+    // its own base64: the worker runs this function as text and has no GifOS.std (page-guards std-one-copy lists it)
+    function b64(u) { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+    function unb64(s) { let b; try { b = atob(s); } catch (e) { return null; } const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
     function ivOf(cls, n) { const iv = new Uint8Array(12); iv[0] = cls; iv[8] = n >>> 24; iv[9] = (n >>> 16) & 255; iv[10] = (n >>> 8) & 255; iv[11] = n & 255; return iv; }
     // session(keys) → { seal, open }. Class 1 is media (may be lost on the way), class 2 must arrive, each in order.
     // The calls of one direction must not overlap: the caller runs them one after another.
