@@ -127,6 +127,7 @@
         paintOnAirSide,
         paintPeopleIfOpen,
         paintProgressSteps,
+        paintPwWait,
         paintQaBand,
         paintRaisedHands,
         paintRb,
@@ -165,6 +166,7 @@
         placeFit,
         placeHandq,
         placeQaBand,
+        pwPromptFill,
         reassertVisLift,
         refreshAudioBtn,
         refreshAvatarSurfaces,
@@ -6360,27 +6362,48 @@
       cancel.style.display = '';
       cancel.textContent = locked ? __G.pure.uiText('pwLeave', 'Leave') : __G.pure.uiText('pwClose', 'Close');
       pwModal.dataset.mode = locked ? 'join' : 'manage';
+      paintPwWait(false);   // the core paints the prompt's wait line again once the prompt is up (askPw)
       if (!locked) __C.act.surface({ pwAsking: false });   // the room password's own dialog over the door's prompt: the prompt is down
       pwModal.style.display = 'flex';
       if (locked && __C.act.lobbyPwJoin()) { pwModal.style.display = 'none'; return; }   // the lobby's password answers the door once (the core knocks with it)
       if (why === 'banned') { const cur = document.getElementById('pw-cur'); cur.focus(); cur.select(); } else inp.focus();
     }
-    document.getElementById('pwbtn').onclick = () => showPwModal(false);
+    // The line under the door's prompt while the room can still hand the password over (the core's pwGrantWaitPaint).
+    // Made on first use, under the prompt's hint (the meeting page stays a thin host).
+    function paintPwWait(on) {
+      let el = document.getElementById('pw-wait');
+      if (!el && !on) return;
+      if (!el) { el = document.createElement('p'); el.id = 'pw-wait'; el.className = 'pg-step'; el.setAttribute('role', 'status'); el.hidden = true; document.getElementById('pw-hint').after(el); }
+      const t = on && pwModal.dataset.mode === 'join' ? __G.pure.uiText('pwWaitGrant', 'Waiting to receive the new password from people in the meeting\u2026') : '';
+      if (el.textContent !== t) el.textContent = t;
+      el.hidden = !t;
+    }
+    // The room handed the password over while the prompt is up: it goes in as if typed, and Join is pressed (the same path).
+    function pwPromptFill(pw) {
+      if (pwModal.dataset.mode !== 'join' || pwModal.style.display === 'none') { __C.act.joinWithPw(pw); return true; }
+      document.getElementById('pw-new').value = pw;
+      document.getElementById('pw-save').click();
+      return true;
+    }
     document.getElementById('waitbtn').onclick = () => {
       if (!__C.model.door.hasAdminRoom()) return;
       if (!__C.model.door.amAdmin()) { __C.act.say(__G.pure.uiText('stOnlyAnAdminCanTurn', 'Only a host can turn the waiting room on.')); return; }
       __C.model.door.meetWait().hold(!__C.model.door.holdDoor());
     };
     document.getElementById('waitdoor-leave').onclick = () => { location.href = __C.model.consts.MEET_PATH(); };
-    document.getElementById('pw-cancel').onclick = () => {
-      if (pwModal.dataset.mode === 'join') { location.href = __C.model.consts.MEET_PATH(); return; }
-      pwModal.style.display = 'none';
-    };
-    document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || pwModal.style.display === 'none') return;
-      if (pwModal.dataset.mode === 'join') { location.href = __C.model.consts.MEET_PATH(); return; }
-      pwModal.style.display = 'none';
-    });
+    // The room password's own buttons and keys (one statement, so the view part's step numbers stay as they are).
+    {
+      document.getElementById('pwbtn').onclick = () => showPwModal(false);
+      document.getElementById('pw-cancel').onclick = () => {
+        if (pwModal.dataset.mode === 'join') { location.href = __C.model.consts.MEET_PATH(); return; }
+        pwModal.style.display = 'none';
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || pwModal.style.display === 'none') return;
+        if (pwModal.dataset.mode === 'join') { location.href = __C.model.consts.MEET_PATH(); return; }
+        pwModal.style.display = 'none';
+      });
+    }
     yield 1683;
     let pwSaveWaited = false;
     document.getElementById('pw-save').onclick = () => {
