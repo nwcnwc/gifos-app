@@ -32,7 +32,7 @@
   const keyOf = (a) => String(a.uid || '') + ':' + a.atMs;
   function shownSet() { try { const v = JSON.parse(root.sessionStorage.getItem(SHOWN) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } }
   function mark(k) { const s = shownSet(); s.add(k); try { root.sessionStorage.setItem(SHOWN, JSON.stringify(Array.from(s).slice(-200))); } catch (e) {} }
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
 
   // The incoming-call ring: two tones, two seconds (js/core/view/myroom.js ringOnce). Used when that view is not on this page.
   let ac = null;

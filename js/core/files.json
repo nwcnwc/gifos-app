@@ -3,6 +3,7 @@
  "core": [
   "js/core/link.js",
   "js/site-env.js",
+  "js/core/lib/std.js",
   "js/gifos-store.js",
   "js/timings.js",
   "js/gifos-update.js",
@@ -122,9 +123,11 @@
   "js/dialog.js"
  ],
  "embedLib": [
+  "js/remotectl/aware.js",
   "js/meet-subs.js"
  ],
  "apps": [
+  "js/remotectl/aware.js",
   "js/gifos-gif.js",
   "js/app-owner.js",
   "js/app-room.js",
@@ -140,8 +143,7 @@
   "js/gifos-c2pa.js",
   "js/meet-bodycam.js",
   "js/care-monitor.js",
-  "js/meet-tvair.js",
-  "js/remotectl/aware.js"
+  "js/meet-tvair.js"
  ],
  "nodeMedia": {
   "host": "js/core/ports/webaudio.js",

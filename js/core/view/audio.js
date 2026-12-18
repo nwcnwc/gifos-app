@@ -287,6 +287,19 @@
       try { $('anote-pwin').focus(); } catch (e) {}
     });
     fn('hideJoinPwModal', function () { var f = $('anote-pw'); if (f && !f.hidden) { f.hidden = true; $('anote').style.display = 'none'; } });
+    // the room can still hand the password over (the core's wait for a grant): a line under the question
+    fn('paintPwWait', function (on) {
+      var f = $('anote-pw'), t = on && f && !f.hidden ? T('pwWaitGrant', 'Waiting to receive the new password from people in the meeting\u2026') : '';
+      $('anote-text').textContent = t || T('audioPwAsk', 'Enter the room password to join.');
+    });
+    // the room handed the password over: it goes in as if typed, and the form is sent (the same path)
+    fn('pwPromptFill', function (pw) {
+      var f = $('anote-pw');
+      if (!f || f.hidden) { C.act.joinWithPw(pw); return true; }
+      $('anote-pwin').value = pw;
+      f.requestSubmit();
+      return true;
+    });
     fn('showClosedDialog', function () { notice(T('closedTitle', 'This meeting has ended'), '', false); });
     fn('showLoadRefusal', function (msg) { notice(T('stLoadIncompleteTitle', 'This page did not finish loading'), String(msg || ''), false); });
 

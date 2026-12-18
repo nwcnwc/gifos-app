@@ -609,6 +609,20 @@
     },
 
     // C++: mesh_seat.inc:Seat::onU2
+    // LAW L1.9 THE HEIR'S GOODBYE GOES UP E2: the row's E2 source heard its head's goodbye first-hand and said so on its U2BEAT; I, the
+    // backup owner (the hole's right-neighbour, its one mover under L1.1 b), read the owner cell as heirless and read its goodbye again now
+    // C++: mesh_heal.inc:Seat::l19Read
+    l19Read(row) {
+      if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return; const oc = roles.ownerOf(row); if (!oc) return; const ok = ckey(oc); const TICK = this.TICK;
+      if (this.occGet(ckey(row)) >= 0) return;   // a head sits there in my view: the row has its heir
+      const w = this.l19Bye.get(ok); const fresh = w === undefined || TICK - w > K.LEASE_T;
+      if (!this.l19Bye.has(ok) && this.l19Bye.size >= 2 * C) eraseFirst(this.l19Bye);
+      if (fresh) this.l19Bye.set(ok, TICK | 0); else return;
+      const b = this.byeAt.get(ok); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(ok) >= 0 || ok === ckey(this.coord) || this.moving) return;
+      this.trace('L1.9-READ', this.id, oc, 'row=%s', FREE.coordStr(row));
+      const t = this.healTry.get(ok); if (t !== undefined && t >= b) this.healTry.delete(ok);   // my own L1.2 hold on the hole (the mover it held for is gone)
+      const at = b; this.goodbyeHeal(ok, false); this.byeAt.set(ok, at);
+    },
     onU2(m) {
       const id = this.id, TICK = this.TICK;
       if (!this.hasCoord || this.state !== 3 || m.id < 0) return;
@@ -626,6 +640,7 @@
       const row = { pc: m.coord.pc, r: m.coord.r, i: 0 }; const o = roles.ownerOf(row); if (!o) return;
       const mine = roles.onOwnerWalk(row, this.coord);   // L2.2d: the owner's word: the row's owner named me, and I serve when I am a seat that owner could name, by structure, whatever my own view says about which of its neighbours comes first
       if (!mine) return;
+      if (m.t === 'U2BEAT' && m.hb) this.l19Read(row);   // L1.9
       const ukey = u2RowKey(ckey(row), m.tag === 3);   // key = ckey*2 + variant flag
       const u = ins(this.u2Rows, ukey, () => state.newStruct('U2Row'));
       if (m.e1dn && !u.hot) this.trace('UP2-SERVE', id, this.coord, 'row=%s heir=%d%s', coordStr(row), m.id, m.tag === 3 ? ' standby' : '');

@@ -98,12 +98,10 @@
   function writeJson(k, v) { try { const s = store(); if (s) s.setItem(k, JSON.stringify(v)); } catch (e) {} }
   const net = () => GifOS.net;
   const enc = (s) => new TextEncoder().encode(s);
-  const hex = (u) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { hex, b64, unb64 } = GifOS.std;
   const randHex = (n) => { const u = new Uint8Array(n); root.crypto.getRandomValues(u); return hex(u); };
-  function b64u(str) { const u = enc(str); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return root.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function unb64u(t) { const s = root.atob(String(t).replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder().decode(u); }
-  const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return root.btoa(s); };
-  const unb64 = (t) => { const s = root.atob(t); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  function b64u(str) { return GifOS.std.b64u(enc(str)); }
+  function unb64u(t) { return GifOS.std.text(GifOS.std.unb64u(t)); }   // the text it spells
   const roomKey = (room, v) => (room && v ? room + '.' + String(v).toLowerCase() : '');
   const hostSecret = (room, v) => { try { const s = store(); return s ? s.getItem('gifos_vadm_' + roomKey(room, v)) || '' : ''; } catch (e) { return ''; } };
 
@@ -196,8 +194,7 @@
     u[0] = SHORT_V | (o.inv ? 1 : 0) | (nRoom ? 2 : 0); u.set(s16, 1);
     dv.setUint32(17, o.iat / 1000); dv.setUint32(21, o.exp / 1000);
     u.set(unb64(pub), 25); u.set(unb64(sig), 57); u[121] = lab.length; u.set(lab, 122); u.set(nb, 122 + lab.length);
-    let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
-    return root.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return GifOS.std.b64u(u);
   }
   const isShort = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]+$/.test(t) && t.charAt(0) === 'E';   // 0x10..0x13 spell "E"
   // expandShort(token, room, v) -> the card's token in the one stored spelling ([sp, sig, pub, seed]); a token in that

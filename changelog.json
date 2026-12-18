@@ -2,6 +2,22 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.125",
+      "date": "2026-12-17",
+      "headline": "Steadier sound when people join through a firewall, and smoother password changes",
+      "features": [],
+      "fixes": [
+        "When someone joins through a firewall route, everyone hears them right away instead of after a few seconds of silence.",
+        "In an open room, if the password changes while you are briefly away, the meeting says it is waiting for the new password and fills it in for you once someone inside shares it.",
+        "Rejoining a hosted room uses your saved password at once, even when the door locked just as you arrived.",
+        "Stage votes show on every tile as soon as they are cast.",
+        "An open More menu stays with the controls when they come back.",
+        "Call links and app pages open sooner.",
+        "Many fixes to how big rooms seat newcomers one after another, heal and say goodbye.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.124",
       "date": "2026-12-15",
       "headline": "Faster joining on hotel and office Wi-Fi",

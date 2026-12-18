@@ -45,13 +45,13 @@
     // nbrs is filled in place (the C++ vector<KV>& is the caller's).
     take(c, owner, nbrs, ppFrom = -1, ppTick = -1, nbrsRow = [], ppTickL = -1) {
       const e3WasS1 = this.hasCoord && this.state === 3 && this.coord.pc === 0;   // E3.M (below)
-      if (!this.hasCoord || this.state !== 3) this.cutSatAt = this.LT();   // TURN.5.3.7: I sit from outside (a move keeps my clock)
+      if (!this.hasCoord || this.state !== 3) { this.cutSatAt = this.LT(); if (owner >= 0) this.islandAsked.clear(); this.islandLast = false; this.islandAskN = 0; this.subEarly = false; this.j12At = -1; this.kdAt = -1; this.islandAskAt = -1; }   // TURN.5.3.7: I sit from outside (a move keeps my clock). L8.47.9: my entry ends where I sit, at every intake (HOME, PLACE, the door's HOME): a later requeue starts a fresh round. A seat that places itself (found, genesis: owner -1) keeps the asks of the round it founded on: they are its founding's evidence (L8.1.3.1)
       this.dvHeld = false;   // L8.54.14: a seated seat is held nowhere
       this.ref13 = -1; this.ref13R = -1;   // SUB.13.6: seated: no referral stands
       this.l40WonRiv = -1; this.l40WonCk = 0; this.l40Dr.clear();   // L40.6: a new tenure: no lot and no draw comes with me
       const lv = this.w.lv, id = this.id, TICK = this.TICK;
       if (c.i >= C || c.r >= C) return;   // sanity: never take a malformed coord
-      this.l381N = 0; this.l711Bad = 0; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
+      this.l381N = 0; this.l711Bad = 0; this.l7114Again = -1; this.l16Ref.clear();   // L38.1: a seated seat's next entry starts fresh (L16.20: its door record too)
       if (roomTerm(this, 1) && this.c7At > -1000000 && TICK - this.c7At < K.RELAY_TTL && !(lv.TIERS_ACTIVE && (this.cnat !== E.NAT_OPEN || this.l4NatSeen))) {
         const drop = []; for (const k of this.byeAt.keys()) if (ckPc(k) === 0) drop.push(k); for (const k of drop) this.byeAt.delete(k);   // L8.14
       }
@@ -302,7 +302,7 @@
       // A SPLIT-OFF SEAT ADMITS NOBODY INTO SECTION 1 (mesh.js twin).
       if (TICK - this.rookSeenAt > K.OWNER_SILENT && (this.rookEver || !this.f.fabricDoors()) && this.greetersAt >= 0 && TICK - this.greetersAt <= K.RELAY_TTL) {
         let other = false;
-        for (const g of this.lastGreeters) { const ka = this.knockAt.get(g); if (g !== id && g >= 0 && g !== mm.nc && !(ka !== undefined && TICK - ka <= K.KNOCK_FRESH) && !mm.dark.includes(g)) { other = true; break; } }   // a greeter knocking on me (a FIND in the last KNOCK_FRESH ticks) is at the door, no second ring
+        for (const g of this.lastGreeters) { const ka = this.knockAt.get(g); if (g !== id && g >= 0 && g !== mm.nc && !this.awayId(g) /* L3.15.2: a seat away from the table is no second ring */ && !(ka !== undefined && TICK - ka <= K.KNOCK_FRESH) && !mm.dark.includes(g)) { other = true; break; } }   // a greeter knocking on me (a FIND in the last KNOCK_FRESH ticks) is at the door, no second ring
         if (other) {
           if (TICK - this.splitKnockAt >= 8) { this.splitKnockAt = TICK; this.emitRelay(this.genKey); }
           this.trace('NOROOM', id, this.hasCoord ? this.coord : null, 'nc=%d why=split-off-hold', mm.nc); const m = newMsg('NOROOM'); m.gwc = mm.gwc; m.split = true; m.id = id; m.nd = 0; this.emit(mm.nc, m); return true;
@@ -349,7 +349,7 @@
           const doorListed = (x) => { if (x < 0) return false; for (const g of this.lastGreeters) if (g === x) return true; return false; };
           let aid = this.firstHandLive(ckey(admc)) ? this.occGet(ckey(admc)) : (doorListed(this.occGet(ckey(admc))) ? this.occGet(ckey(admc)) : -1); let fh = aid >= 0 && this.firstHandLive(ckey(admc));
           if (aid < 0 || aid === id) { const hx = this.occGet(ckey(admh)); aid = this.firstHandLive(ckey(admh)) ? hx : (doorListed(hx) ? hx : -1); fh = aid >= 0 && this.firstHandLive(ckey(admh)); }
-          if (aid >= 0 && this.l711Late(aid)) aid = -1;   // L7.11.1
+          if (aid >= 0 && (this.l711Late(aid) || this.awayId(aid))) aid = -1;   // L7.11.1, L3.15.2
           // ONCE PER SEEKER when the admitter is only door-listed (mesh.js twin, fwdSeen).
           if (aid >= 0 && aid !== id && !fh) { const fs = this.fwdSeen.get(mm.nc); if (fs !== undefined && TICK - fs <= 240) aid = -1; else { if (this.fwdSeen.size >= 64) eraseFirst(this.fwdSeen); this.fwdSeen.set(mm.nc, TICK); } }
           // S1BOUNCE: the FIND came back from the very seat I would forward to: the cell is mine as the head of the row above.
@@ -406,11 +406,16 @@
             }
           }
           // H-CHAIN: devolve when admitter is not reserved (empty or phantom); prefer first-hand live row-mates.
-          if ((!this.cellReserved(ckey(adm)) && this.fhEver.has(ckey(adm)) && rowLive[adm.r]) || this.l315Cell(ckey(adm))) {   // L3.15: a held admitter hears no FIND
+          if ((!this.cellReserved(ckey(adm)) && this.fhEver.has(ckey(adm)) && rowLive[adm.r]) || this.awayCell(ckey(adm))) {   // L3.15: a held admitter hears no FIND
             devGuard = freeReason(ckey(adm));
             const oneRow = this.oneRowRoom();
             const d = { pc: 0, r: adm.r, i: 0 };
-            for (let dj = 1; dj < C; dj++) { d.i = dj; if (this.cellReserved(ckey(d)) && !this.occIsPhantom(ckey(d)) && !(oneRow && this.darkMate(ckey(d))) && !this.l315Cell(ckey(d))) { adm = { pc: d.pc, r: d.r, i: d.i }; devArm = 'rowmate'; break; } }
+            for (let dj = 1; dj < C; dj++) { d.i = dj; if (this.cellReserved(ckey(d)) && !this.occIsPhantom(ckey(d)) && !(oneRow && this.darkMate(ckey(d))) && !this.awayCell(ckey(d))) { adm = { pc: d.pc, r: d.r, i: d.i }; devArm = 'rowmate'; break; } }
+            // L3.15.2: an admitter away from the table with no row-mate at it hands its admissions to the admitter of its own cell
+            for (let up = 0; up < C && this.awayCell(ckey(adm)); up++) {
+              adm = adm.i > 0 ? { pc: 0, r: adm.r, i: 0 } : { pc: 0, r: (adm.r + C - 1) % C, i: 0 }; devArm = 'up';
+              if (this.awayCell(ckey(adm))) { const e = { pc: 0, r: adm.r, i: 0 }; for (let dj = 1; dj < C; dj++) { e.i = dj; if (this.cellReserved(ckey(e)) && !this.occIsPhantom(ckey(e)) && !this.awayCell(ckey(e))) { adm = { pc: e.pc, r: e.r, i: e.i }; break; } } }
+            }
           }
           // S1 column-clique admission: ONLY when we once knew the primary admitter (s1seen) and it is not reserved.
           if (!this.cellReserved(ckey(adm)) && this.fhEver.has(ckey(adm)) && this.s1seen.has(ckey(adm))) {
@@ -459,7 +464,7 @@
           if (this.coord.i !== 0) {
             const hk = ckey({ pc: 0, r: this.coord.r, i: 0 }); const h = this.occGet(hk);
             const rs = this.relaySeen.get(mm.nc); const rfresh = rs !== undefined && TICK - rs[0] < K.RELAY_SEEN;
-            if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
+            if (h >= 0 && h !== id && h !== mm.nc && h !== mm.from && this.firstHandLive(hk) && !this.translost.has(hk) && !this.l711Late(h) /* L7.11.1 */ && !this.awayCell(hk) /* L3.15.2 */ && (!rfresh || rs[1] < K.RELAY_BUDGET)) {
               this.relaySeen.set(mm.nc, rfresh ? [rs[0], rs[1] + 1] : [TICK, 1]); if (this.relaySeen.size > 64) eraseFirst(this.relaySeen);
               const m = newMsg('FIND'); m.nc = mm.nc; m.sgw = mm.sgw; m.sgwCk = mm.sgwCk; m.fsig = mm.fsig; m.gwc = mm.gwc; m.ttl = mm.ttl - 1; m.spread = mm.spread; m.late = mm.late; this.l711Handed(h, m); /* L7.11.2 */ this.emit(h, m); this.findAck(mm, hk, true); return true;
             }
@@ -507,7 +512,7 @@
       if (mm.tag !== 1 && mm.sh < C && !(l33Skip)) {   /* L33.6 */
         const ol = ownedLinks(this.coord); const n = ol.length; const peers = [];
         for (let q = 0; q < n; q++) {
-          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */ || this.l4NatOf(x) === E.NAT_TURN /* SUB.13.10.7 */) continue;
+          if (ol[q].pc !== this.coord.pc || (this.coord.pc !== 0 && ol[q].r !== this.coord.r)) continue; const k = ckey(ol[q]); const x = this.occGet(k); if (x < 0 || x === this.id || x === mm.from || this.translost.has(k) || this.l711Late(x) /* L7.11.1 */ || this.awayCell(k) /* L3.15.2 */ || this.l4NatOf(x) === E.NAT_TURN /* SUB.13.10.7 */) continue;
           if (this.coord.pc === 0 ? this.firstHandLive(k) : true) peers.push(x);
         }
         if (peers.length) {
@@ -536,6 +541,7 @@
       for (let pass = 0; pass < 2; pass++)
         for (const q of idx) {
           const rk = ckey(rc[q]); const x = this.occGet(rk); if (x < 0 || x === id) continue; if (this.l4NatOf(x) === E.NAT_TURN) continue;   /* SUB.13.10.7: a turn seat is no hop */
+          if (this.awayCell(rk)) continue;   // L3.15.2: no hop to a seat away from the table
           if (this.l711LateDown(rk, x)) { if (pass === 0) this.trace('L7.11-LATE', id, this.coord, 'nc=%d hop=%d', mm.nc, x); continue; }   // L7.11.1: a late keeper is handed no knocker (rcleft.js)
           // T7 SPREAD-AFTER-NOROOM: on a FIND whose seeker has ALREADY been told NOROOM, a reachable-but-unheard sibling competes in pass 0.
           if (pass === 0 ? (this.firstHandLive(rk) || (mm.spread && this.admitterReachable(rk))) : this.admitterReachable(rk)) {

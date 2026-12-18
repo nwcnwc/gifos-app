@@ -171,6 +171,7 @@
           if (TICK - this.retryAt > (this.findAckAt < 0 ? K.FIND_ACK_WAIT : this.l44AckWait()) || this.l44LinkLost()) {
             this.l381Lost();   /* L38.1 */
             if (this.l32RosterStale() && this.resumeAsk()) { wake(); return true; }   /* L32.1 */
+            if (this.l7114Again >= 0) { const g = this.l7114Again; this.l7114Again = -1; let listed = false; for (const e of this.roster) if (e.v === g) listed = true; if (listed && g === this.lastAsked) { this.trace('L7.11.4-AGAIN', id, null, 'to=%d', g); this.askSeat(g); wake(); return true; } }   /* L7.11.4: the greeter that took my lost FIND, before its planned door close drops it (L16.4) */
             if (this.f.fabricDoors() && this.lastAsked >= 0 && this.haveRoster && this.f.fabricLinkState(id, this.lastAsked) === LS_CLOSED) { for (let q = 0; q < this.roster.length;) { if (this.roster[q].v === this.lastAsked) this.roster.splice(q, 1); else q++; } this.trace('ROSTER-DROP', id, null, 'seat=%d why=dial-failed', this.lastAsked); }   // L16.4
             if (this.l45LoneFind()) { this.seatTries = 0; this.join(); }   /* L45.4.2 */ else
             if (this.haveRoster && this.roster.length && ++this.seatTries <= 6) { const t = this.pickRoster(); if (t >= 0) { this.askSeat(t); this.l711Fan(t);   /* L7.11.3 */ } else if (!this.resumeAsk()) this.join(); } else { this.seatTries = 0; if (!this.resumeAsk()) this.join(); }
@@ -716,10 +717,11 @@
       }
       if (this.coord.i !== 0) { const oc = FREE.ownerCoordOf(this.coord); if (oc && this.ownDeadCk === ckey(oc) && TICK - this.ownDeadAt <= 2 * 8 + K.EARLY_HOLD) { const h = this.occGet(ckey(row)); if (h >= 0 && h !== id && h !== this.ownToldHd && h !== this.ownDeadBy /* L2.9.3: never back to the head whose own word it is */) { this.ownToldHd = h; const m = newMsg('E1STATE'); m.tag = 2; m.id = id; m.coord = cc(this.coord); m.oCk = this.ownDeadCk; m.owner = this.ownDeadId; m.ck = this.bkCk; m.nc = this.bkId; this.emit(h, m); } } }   // L9.3
       // hold E2 (and, variant B, E3 while E1 or E2 is down): a beat each 8 ticks keeps the parked pc warm and proves the edge
+      let l19hb = false; if (this.coord.i !== 0) { const hk = ckey(row); const b = this.byeAt.get(hk); if (b !== undefined && TICK - b <= K.LEASE_T && this.occGet(hk) < 0) { l19hb = true; if (this.l19Told !== b) { this.l19Told = b; this.u2BeatAt = -1000; this.trace('L1.9-WORD', id, this.coord, 'bk=%d', this.u2Id); } } }   // L1.9: my head's goodbye goes up E2 at once
       if (this.u2Id >= 0 && this.u2Id !== id && TICK - this.u2BeatAt >= 8) {
         this.u2BeatAt = TICK;
         const ls = this.f.fabricLinkState(id, this.u2Id); if (ls === LS_CLOSED || ls === LS_NONE) this.f.fabricDial(id, this.u2Id);
-        const m = newMsg('U2BEAT'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.u2Hot; if (this.u2Hot) m.dgUp = (this.coord.i === 0) ? this.pubDig(this.rowDig) : (this.u2RowDig.at >= 0 && this.occGet(ckey(cell(this.coord.pc, this.coord.r, 0))) === this.u2RowDig.by ? this.wireDig(this.u2RowDig) : ((this.occGet(ckey(cell(this.coord.pc, this.coord.r, 0))) < 0 || this.headGone()) ? this.l48SiFold() : msg.newDig())); this.emit(this.u2Id, m);
+        const m = newMsg('U2BEAT'); m.id = id; m.coord = cc(this.coord); m.e1dn = this.u2Hot; m.hb = l19hb; if (this.u2Hot) m.dgUp = (this.coord.i === 0) ? this.pubDig(this.rowDig) : (this.u2RowDig.at >= 0 && this.occGet(ckey(cell(this.coord.pc, this.coord.r, 0))) === this.u2RowDig.by ? this.wireDig(this.u2RowDig) : ((this.occGet(ckey(cell(this.coord.pc, this.coord.r, 0))) < 0 || this.headGone()) ? this.l48SiFold() : msg.newDig())); this.emit(this.u2Id, m);
       }
       const e2dn = this.u2AckAt >= 0 && (TICK - this.u2AckAt > 8 + K.EARLY_HOLD || this.f.fabricLinkState(id, this.u2Id) === LS_CLOSED);   // E2 once carried and has stopped
       if (this.u3Id >= 0 && this.u3Id !== id && (this.u2Hot || e2dn) && TICK - this.u3BeatAt >= 8) {

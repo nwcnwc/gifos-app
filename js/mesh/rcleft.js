@@ -40,13 +40,13 @@
 
     // C++: mesh_rcleft.inc:Seat::l711Reask
     l711Reask(why, by = -1) {
-      if (this.state !== 2 || this.hasCoord) return;
+      if (this.state !== 2 || this.hasCoord) return false;
       if (by >= 0) { if (this.l711Bad < 255) this.l711Bad++; }   // L7.11.3: a refused offer is counted, whoever sent it
-      if (this.l711AskDone === this.askTick) return;
+      if (this.l711AskDone === this.askTick) return false;
       if (this.TICK - this.l711Win >= K.L711_WIN) { this.l711Win = this.TICK; this.l711N = 0; }
-      if (this.l711N >= K.L711_MAX) return;
+      if (this.l711N >= K.L711_MAX) return false;
       this.l711N++; this.l711AskDone = this.askTick; this.trace('L7.11-REASK', this.id, null, 'why=%s asked=%d at=%d', why, this.lastAsked, this.askTick);
-      this.retryAt = this.TICK - 1000; if (this.findAckAt < 0) this.findAckAt = this.TICK; this.f.wake(this.id);
+      this.retryAt = this.TICK - 1000; if (this.findAckAt < 0) this.findAckAt = this.TICK; this.f.wake(this.id); return true;
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Fan
@@ -84,7 +84,7 @@
     // C++: mesh_rcleft.inc:Seat::l711Lost
     l711Lost(q, why) {
       const p = this.l711Pend[q]; this.l711Pend.splice(q, 1);
-      this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d%s%s', p.nc, p.x, p.at, why ? ' why=' : '', why || ''); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = p.gwc; n.id = this.id; n.nd = 0; this.emit(p.nc, n);
+      this.trace('L7.11-LOST', this.id, this.coord, 'nc=%d head=%d at=%d%s%s', p.nc, p.x, p.at, why ? ' why=' : '', why || ''); const n = newMsg('NOROOM'); n.tag = Seat.L711_TAG; n.gwc = true; n.id = this.id;   /* L7.11.4: the notice rides a door of its own (L16.3) */ n.nd = 0; this.emit(p.nc, n);
     },
 
     // C++: mesh_rcleft.inc:Seat::l711Late
@@ -93,6 +93,7 @@
       if (x < 0 || x === this.id) return false;
       { const t = this.l711Lossy.get(x); if (t !== undefined) { if (this.TICK - t <= K.L711_WIN) return true; this.l711Lossy.delete(x); } }   // L7.11.2: it lost a FIND I handed it within the window
       if (this.f.fabricPcLate(this.id, x)) return true;   // the dc reads open, the pc `disconnected`
+      if (this.flapping(x)) return true;   // L7.11.5: it keeps closing my pc (L14.15): a FIND handed to it dies at its next close
       for (const k of this.translost.keys()) if (this.occGet(k) === x) return true;   // a standing D5 observation: my pc to it is lost and it has not answered since
       return false;
     },

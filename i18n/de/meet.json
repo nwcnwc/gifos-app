@@ -303,6 +303,7 @@
   "meet.pwTitleLocked": "Dieser Raum ist gesperrt",
   "meet.pwTitle": "Raum-Passwort",
   "meet.pwHintLocked": "Geben Sie das Passwort ein, um beizutreten.",
+  "meet.pwWaitGrant": "Warte darauf, das neue Passwort von den Leuten im Meeting zu bekommen…",
   "meet.pwHintAdmin": "Nur der Host kann es setzen oder ändern. Wird es gesetzt oder geändert, müssen alle anderen hier es eingeben, um wieder beizutreten. Leer lassen hebt die Sperre auf.",
   "meet.pwHintChanged": "Der Host hat das Raum-Passwort geändert. Geben Sie das neue Passwort ein, um wieder beizutreten.",
   "meet.pwChangedStatus": "🔒 Der Host hat das Raum-Passwort geändert. Geben Sie das neue Passwort ein, um wieder beizutreten.",

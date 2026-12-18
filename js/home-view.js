@@ -30,7 +30,7 @@
   const lsGet = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) {} };
   const lsJson = (k) => { try { const a = JSON.parse(lsGet(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => GifOS.std.escapeHtml(s);
   const valid = (id) => id === 'classic' || LOOK_IDS.indexOf(id) >= 0;
   const chosen = () => { const v = lsGet(KEY); return valid(v) ? v : null; };   // null until the person picks one
   const DEFAULT = 'glass';

@@ -311,6 +311,7 @@
   "meet.pwTitleLocked": "This room is locked",
   "meet.pwTitle": "Room password",
   "meet.pwHintLocked": "Enter the room password to join the meeting.",
+  "meet.pwWaitGrant": "Waiting to receive the new password from people in the meeting…",
   "meet.pwHintAdmin": "Only the host can set or change it. When it is set or changed, everyone else here must enter it to rejoin. Leave empty to remove the lock.",
   "meet.pwHintChanged": "The host changed the room password. Enter the new password to rejoin the meeting.",
   "meet.pwChangedStatus": "🔒 The host changed the room password. Enter the new password to rejoin.",

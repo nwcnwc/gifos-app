@@ -30,6 +30,7 @@ function chk(){if(shown)return;if(h.style.getPropertyValue('--accent'))show();el
 requestAnimationFrame(chk);setTimeout(show,1500);})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GifOS">
+<script src="js/core/lib/std.js"></script>
 <script src="js/site-env.js"></script>
 <script src="js/sw-register.js" defer></script>
 <script src="js/build-badge.js" defer></script>
@@ -104,10 +105,9 @@ window.GIFOS_VERSION = 'edge';
     // gifos_pin_until is only the confirm's receipt. Any stored value means
     // this computer chose the pin on purpose, and the pin stays. The value
     // is never an end. A choice with no record predates the confirm (a stray
-    // ?edge link could have made it), so on gifos.app it is reset once
-    // (RESET_UNCONFIRMED). The Home Screen says so once.
-    var RESET_UNCONFIRMED = true;
-    if ((pin || chan === 'edge') && until === null && RESET_UNCONFIRMED && /(^|\.)gifos\.app$/.test(location.hostname)) {
+    // ?edge link could have made it), so on gifos.app it is reset once.
+    // The Home Screen says so once.
+    if ((pin || chan === 'edge') && until === null && /(^|\.)gifos\.app$/.test(location.hostname)) {
       try { localStorage.setItem('gifos_pin_ended', 'reset:' + (pin || 'edge')); localStorage.removeItem('gifos_pin'); localStorage.removeItem('gifos_channel'); localStorage.removeItem('gifos_pin_until'); } catch (e) {}
       pin = null; chan = null;
     }
