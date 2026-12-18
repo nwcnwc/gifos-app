@@ -211,7 +211,7 @@
       let selfNb = false; for (let i = 0; i < n; i++) if (ckey(ol[i]) === ckey(this.coord)) selfNb = true;
       if (!selfNb && this.hasCoord) nbrs.push({ k: ckey(this.coord), v: id });
       if (selfNb) nbrs.push({ k: ckey(this.coord), v: id });
-      { const dk = ckey(down(c)); let has = false; for (const x of nbrs) if (x.k === dk) has = true; const hx = this.childOf.get(k); if (!has && hx !== undefined && hx >= 0 && hx !== nc) nbrs.push({ k: dk, v: hx }); this.rmName(c, nc, nbrs); }   // L11
+      { const dk = ckey(down(c)); let has = false; for (const x of nbrs) if (x.k === dk) has = true; const hx = this.childOf.get(k); if (!has && hx !== undefined && hx >= 0 && hx !== nc && site !== 'compact-densify') nbrs.push({ k: dk, v: hx }); this.rmName(c, nc, nbrs); }   // L12.4: a densify PLACE names no heir   // L11
       // L7.7 (I10): a Section-1 PLACE carries the home ring as I hear it.
       if (f.tag !== 1 && c.pc === 0 && this.hasCoord && this.coord.pc === 0) {
         const r = this.s1Roster(); let nr = 0;
