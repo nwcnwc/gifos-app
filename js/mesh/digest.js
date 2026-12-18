@@ -176,6 +176,7 @@
       if (lv.GA_DENSE_ASK && this.hostile && this.gaHostServe(mm)) return;   // `hostile densify asked` (gapa.js)
       // L5.1 HEAL TOWARD SECTION 1.
       let l5home = 0; if (this.coord.pc === 0) { l5home = 1; const ol = ownedLinks(this.coord); for (const o2 of ol) if (o2.pc === 0 && this.firstHandLive(ckey(o2))) l5home++; }
+      if (this.coord.pc === 0 && sd > 0 && mm.nat === E.NAT_TURN) { this.trace('L5.1.1-TURN', this.id, mm.coord, 'nc=%d', mm.nc); return; }   // L5.1.1: L5.1 never homes a TURN seat (its pairs ride its holder; L41.2's witness word needs a pc it cannot open)
       if (this.coord.pc === 0 && sd > 0 && this.rootDec.at >= 0 && !this.rootDec.part && this.rootDec.n <= C * C && this.rootDec.n >= l5home) {
         if (TICK - this.l5At >= K.COMPACT_PERIOD || this.l9Small() || this.l43Home()) {
           for (let j = 1; j < C; j++) {
