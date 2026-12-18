@@ -182,7 +182,8 @@
           for (let j = 1; j < C; j++) {
             const c = { pc: 0, r: this.coord.r, i: j }, k = ckey(c);
             this.l43SelfEcho(k, mm);   // L43.3 (ijoin.js)
-            if (this.occGet(k) >= 0 || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (FREE.l1MoverCell(this, c) !== 0 && !this.l43MoverLate(c))) continue;
+            const l5Echo = this.occGet(k) >= 0 && this.occGet(k) !== this.id && this.ownedLinkCell(k) && FREE.l9Echo(this, k) && !this.l920Deaf(k);   // L5.1.2: a seat on my rook silent two pull beats since I sat is an echo (L9.12.12's test), not a seat
+            if ((this.occGet(k) >= 0 && !l5Echo) || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (FREE.l1MoverCell(this, c) !== 0 && !this.l43MoverLate(c))) continue;
             { const ht = this.healTry.get(k); if (ht !== undefined && TICK - ht <= 45) continue; }
             if (this.rcHandHeld(k)) continue;   // L3.10.10.1: a cell I handed back to its returner is no home for a leaf either
             if (this.l3109Wait(k)) continue;   // L3.10.9

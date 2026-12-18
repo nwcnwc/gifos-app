@@ -210,7 +210,7 @@
   // C++: mesh_heal.inc:l13Line
   function l13Line(H) { const out = []; let c = H; for (let l = 0; l < 4; l++) { out.push(c); if (c.i !== 0) break; const w = up(c); if (!w) break; c = w; } return out; }
 
-  Seat.free({ l1RowEmpty, l1HeirFailed, l1MoverCell, l1HasMover, l13Ring, l13Witness, l13Chain });
+  Seat.free({ l1RowEmpty, l1HeirFailed, l1MoverCell, l1HasMover, l13Ring, l13Witness, l13Chain, l9Echo });
 
   Seat.unit('mesh_heal.inc', {
     // L9.17: a head densifies only on vacancy it holds (its C++ definition is in mesh_seat.inc; no other job owns it).
@@ -895,9 +895,10 @@
       }
       { const at = this.l13MeetAt.get(ok); if (at !== undefined && (TICK - at < (force ? 1 : 8))) return; }
       const chain = l13Chain(this, H); const nc = chain.length; const calls = [];
+      const deadWord = (k) => { if (this.firstHandLive(k)) return false; if (byeOf(k)) return true; return this.ownDeadCk === k && TICK - this.ownDeadAt <= K.LEASE_T && this.ownVouchAt < this.ownDeadAt; };   // L13.44.1: a death word I hold (its goodbye, my backup owner's report) beats a hearing I cannot check (an open link to a crashed seat)
       for (let l = 0; l < nc; l++) {
         const c = chain[l]; const ck2 = ckey(c);
-        if (l > 0) { const y = this.occGet(ck2); const open = this.heardAt(ck2) >= 0; if (open) break; const known = y >= 0 || byeOf(ck2); if (!known && !byeOf(ckey(chain[l - 1]))) break; }
+        if (l > 0) { const y = this.occGet(ck2); const open = this.heardAt(ck2) >= 0 && !deadWord(ck2); if (open) break; const known = y >= 0 || byeOf(ck2); if (!known && !byeOf(ckey(chain[l - 1]))) break; }
         const ring = l13Ring(c); const n = ring.length;
         for (let q = 0; q < n; q++) {
           const k = ckey(ring[q]); if (k === ckey(this.coord)) continue; let y = this.occGet(k); let newer = false;
@@ -1373,9 +1374,10 @@
         }
       }
       for (let l = nc - 1; l > 0; l--) {
-        const k = ckey(chain[l]); const b = this.byeAt.get(k); if (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0) continue;
+        const k = ckey(chain[l]); const rep = this.ownDeadBy < 0 && this.ownDeadCk === k && TICK - this.ownDeadAt <= K.L9_PULL * 2 && this.ownVouchAt < this.ownDeadAt && !this.firstHandLive(k) && (this.occGet(k) < 0 || this.occGet(k) === this.ownDeadId) && this.u2Id >= 0 && TICK - this.u2AckAt <= K.L9_PULL * 2;   // L13.44.2: my backup owner's fresh report is the ring's word
+        const b = this.byeAt.get(k); if (!rep && (b === undefined || TICK - b > K.LEASE_T || this.occGet(k) >= 0)) continue;
         let below = true; for (let j = 0; j < l; j++) { const kj = ckey(chain[j]); const bj = this.byeAt.get(kj); if (!(bj !== undefined && this.occGet(kj) < 0)) below = false; if (j > 0) { const ej = this.l13EmptyAt.get(kj); if (ej === undefined || TICK - ej > 16) below = false; } } if (!below) continue;
-        { const e = this.l13EmptyAt.get(k); if (e === undefined || TICK - e > 16) { this.l13Meet(true); continue; } const se = this.l13SentAt.get(k); if (se !== undefined && e <= se) { this.l13Meet(true); continue; } }
+        if (!rep) { const e = this.l13EmptyAt.get(k); if (e === undefined || TICK - e > 16) { this.l13Meet(true); continue; } const se = this.l13SentAt.get(k); if (se !== undefined && e <= se) { this.l13Meet(true); continue; } }
         if (this.rmWitness(chain[l], -1)) return chain[l];
       }
       return null;
