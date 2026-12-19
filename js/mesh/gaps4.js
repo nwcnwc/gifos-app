@@ -14,6 +14,7 @@
   const msg = req('./msg.js', 'meshMsg');
   const topo = req('./topo.js', 'meshTopo');
   const hash = req('./hash.js', 'meshHash');
+  const { eraseFirst } = req('./util.js', 'meshUtil');
   const K = C_.consts, E = C_.enums;
   const { ckey, unckey: unck } = topo;
   const newMsg = (t) => msg.newMsg(t);
@@ -68,7 +69,9 @@
     l40Go(rival, why) {
       if (rival >= 0 && rival !== this.id && this.hasCoord && this.state === 3) { const r = this.l828RingOf(rival); const rn = this.ringName(); if (r >= 0 && rn >= 0 && r !== rn && this.ringOlder(r, this.lineAtOf(rival), rn, this.lineAt)) this.l851Note(r + 1, this.lineAtOf(rival)); }   // L8.5.1: I leave my cell to a lower ring
       if (this.l1151Home(rival)) return;   // L11.5.1 (heal.js): a filler judged out of the cell it filled steps back to the cell it left
+      let p6To = -1; if (this.hasCoord && this.state === 3 && this.coord.pc === 0 && this.TICK - this.l91213LeafAt <= K.L91213_WIN) { p6To = this.l91213HeadOf(this.coord); if (p6To === this.id || p6To === rival) p6To = -1; } this.l91213LeafAt = -100000;   // L9.12.13 (heal.js): a confirmed pull leaf judged out of its home cell
       this.l40To = rival; this.requeue(why); this.l40To = -1;
+      if (p6To >= 0) { if (this.l91213Pc.size >= 8) eraseFirst(this.l91213Pc); this.l91213Pc.set(p6To, this.TICK | 0); const f = newMsg('FIND'); f.nc = this.id; f.ttl = K.FIND_TTL; this.emit(p6To, f); this.trace('L9.12.13-KNOCK', this.id, null, 'to=%d', p6To); }   // ...knocks at the head of that cell over the contest pc, not at the door
     },
 
     // L25.13.3: the arbiter whose yield began my question counts as one neighbour that hears the rival, when my view names it at a link of the cell

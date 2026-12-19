@@ -453,6 +453,8 @@
       if (who >= 0) { const m = newMsg('FINDLEAF'); m.hole = cc(hd); m.nbrs = kvs(nbrs); m.ttl = 0; this.emit(who, m); }
     },
 
+    // L9.12.14 A GAP HOLE WHOSE SCOOCH HAS NOT COME IS THE PULL'S, L9.12.15 THE PULL FIRES ON THE GOODBYE (C++ mesh_heal.inc, the law text
+    // there; noMover in homePull, goodbyeHeal in live.js).
     // L9.21: a home cell a mover left is its row head's to pull a leaf into, once the returner's window has passed.
     // C++: mesh_heal.inc:Seat::l921Vac
     l921Vac(k) { return l1VacNote(this, k) && !this.l3109Wait(k); },
@@ -470,7 +472,7 @@
       const front = l9RoomAllHome(this) && !l922Busy(this);   // L9.22: no deep seat in my view: Section 1's last seat is the leaf
       const held9 = !front && !l9PullSmall(this);   // L9.12.11: under the hold (not L5's band) a hole no scooch fills is the pull's
       const gone9 = (c) => { const k = ckey(c); return this.occGet(k) < 0 || (this.ownedLinkCell(k) && l9Echo(this, k) && !this.l920Deaf(k)); };   // free in my view, or an echo on my rook (L9.12's two-beat test)
-      const noMover = (c) => { if (!held9 || c.pc !== 0 || c.r !== this.coord.r || !gone9(c) || this.hasDownChild(c)) return false; for (let j = c.i + 1; j < C; j++) if (!gone9(cell(0, c.r, j))) return false; return true; };   // L9.12.11: no seat right of it in my row and no child row: the scooch never comes, the pull is its one mover
+      const noMover = (c) => { if (!held9 || c.pc !== 0 || c.r !== this.coord.r || !gone9(c) || this.hasDownChild(c)) return false; { const k = ckey(c); if (this.occGet(k) >= 0) { const lv = this.live.get(k); if (lv === undefined || lv < this.seatedAt) return true; } const b = this.byeAt.get(k); if (b !== undefined && this.TICK - b >= K.L9_PULL * 2 && this.TICK - this.seatedAt >= K.L9_PULL * 2) return true; }   /* L9.12.14: a gap hole whose goodbye I hold two pull beats (my view that old too), or an echo I never heard since I sat, is the pull's: its scooch has not come */ for (let j = c.i + 1; j < C; j++) if (!gone9(cell(0, c.r, j))) return false; return true; };   // L9.12.11: no seat right of it in my row and no child row: the scooch never comes, the pull is its one mover
       if (!front && (l9PullSmall(this) || (!this.l13('L13.7') && l9PullHold(this)))) {
         let any = false; for (let j = 1; j < C; j++) if (this.l921Vac(ckey(cell(0, this.coord.r, j))) || noMover(cell(0, this.coord.r, j))) any = true; const nr = (this.coord.r + 1) % C; const nk0 = ckey(cell(0, nr, 0)); if (this.l921Vac(nk0)) any = true;
         if (nhGone(nk0)) for (let j = 1; j < C; j++) if (this.l921Vac(ckey(cell(0, nr, j)))) any = true;
@@ -507,6 +509,32 @@
       pull(nh);
       if (nhEmpty) for (let j = 1; j < C; j++) pull(cell(0, nh.r, j));
       if (front && nhEmpty) for (let t = 2; t < C; t++) { const hc = cell(0, (this.coord.r + t) % C, 0); const gone = nhGone(ckey(hc)); pull(hc); if (!gone) break; for (let j = 1; j < C; j++) pull(cell(0, hc.r, j)); }   // L9.22: the rows after it with no head I hear, up to the next head I hear
+    },
+
+    // L9.12.13 THE CONTEST LOSER ASKS THE HEAD THAT JUDGED IT (C++ mesh_heal.inc, the law text there). The head of a home cell: its row
+    // head, or for a head cell the head of the row before (its puller).
+    // C++: mesh_heal.inc:Seat::l91213HeadOf
+    l91213HeadOf(c) { if (c.pc !== 0) return -1; return c.i !== 0 ? this.occGet(ckey(cell(0, c.r, 0))) : this.occGet(ckey(cell(0, (c.r + C - 1) % C, 0))); },
+    // My L5.1 probe, with my FIND nonce (L41.1), straight to my judge over the contest pc; again once a beat while the loss is fresh.
+    // C++: mesh_heal.inc:Seat::l91213Ask
+    l91213Ask(to, again) {
+      if (this.l91213Pc.size >= 8) eraseFirst(this.l91213Pc); this.l91213Pc.set(to, this.TICK | 0);
+      const m = newMsg('FIND'); m.nc = this.id; m.tag = 1; m.coord = cc(this.coord); m.ttl = K.COMPACT_TTL; this.gaFindSent(to, m); this.emit(to, m);
+      if (!again) { this.l91213To = to; this.l91213Until = (this.TICK | 0) + K.L91213_WIN; } this.l91213Last = this.TICK | 0; this.trace('L9.12.13-ASK', this.id, this.coord, 'to=%d again=%d', to, again ? 1 : 0);
+    },
+    // The head seats a loser it judged in the first free home cell of its view (its own row first, then the rows in ring order),
+    // whatever the fold and past its own pull lock-out: the admit is that cell's pull. None free now: the loser asks again next beat.
+    // C++: mesh_heal.inc:Seat::l91213Seat
+    l91213Seat(mm) {
+      const TICK = this.TICK;
+      if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0 || this.coord.i !== 0 || mm.nc < 0 || mm.nc === this.id || mm.from !== mm.nc || mm.nat === E.NAT_TURN || (mm.tag === 1 && mm.coord.pc === 0)) return false;   // (only the loser's own ask, not a copy another head passed on after the loser sat elsewhere; L5.1.1: never a TURN seat)
+      const lo = this.l91213Lost.get(mm.nc); if (lo === undefined || TICK - lo > K.L91213_WIN) return false;
+      for (let t = 0; t < C; t++) for (let j = (t === 0 ? 1 : 0); j < C; j++) { const c = cell(0, (this.coord.r + t) % C, j), k = ckey(c);
+        const echo = this.occGet(k) >= 0 && this.occGet(k) !== this.id && this.ownedLinkCell(k) && l9Echo(this, k) && !this.l920Deaf(k);   // L9.12.12's echo test
+        const pc9 = this.l9PullCell.get(k); const pulling = pc9 !== undefined && TICK - pc9 < K.L9_PULL + K.CONFIRM_TTL;
+        if ((this.occGet(k) >= 0 && !echo) || this.sitting.has(k) || this.softSitting(k) || ((this.occGet(ckey(down(c))) >= 0 || this.hasDownChild(c)) && !pulling) || this.rcHandHeld(k) || this.l3109Wait(k)) continue;
+        this.l9PullCell.set(k, TICK | 0); this.l91213Lost.delete(mm.nc); this.trace('L9.12.13-SEAT', this.id, c, 'nc=%d probe=%d', mm.nc, mm.tag === 1 ? 1 : 0); this.w.ADMIT_SITE = 'l9.12.13'; this.admit(c, mm); return true; }
+      return false;
     },
 
     // L16.7: a cell whose holder I hear now is no hole.
@@ -733,7 +761,7 @@
         const no = FREE.ownerCoordOf(hole);
         if (no) { const ring = l13Ring(no); const nr = ring.length; for (const [ck_, cv] of this.holdCous) { let inn = false; for (let q = 0; q < nr; q++) if (ckey(ring[q]) === ck_) inn = true; if (inn) this.cousins.set(ck_, cv); } }
       }
-      this.moving = true; this.moveAt = this.TICK | 0;
+      this.l91213Until = -1; this.moving = true; this.moveAt = this.TICK | 0; this.l91213Leaf = hole.pc === 0 && this.oldCoord.pc !== 0 && this.mvWhy === 'pull'; this.l91213LeafAt = this.l91213Leaf ? (this.TICK | 0) : -100000;   // L9.12.13: a pull's leaf into a home cell (a move of mine ends any ask I hold)
       this.take(hole, owner, nbrs, ppFrom, ppTick, [], ppTickL);
       // D7.x: my signed word about the cell I took goes to the seats that fold my report at the old one, now (a pure notice: mv)
       if (this.hasCoord) { const told = new Set(); { const nl = ownedLinks(this.coord); for (let k = 0; k < nl.length; k++) { const x = this.occGet(ckey(nl[k])); if (x >= 0) told.add(x); } }   // (a seat that is also my new neighbour hears my claim itself)
@@ -807,7 +835,8 @@
     // T1 rollback: my claim at the new cell was contradicted; go home to the old seat.
     // C++: mesh_heal.inc:Seat::rollbackMove
     rollbackMove() {
-      if (!this.moving) return; this.moving = false; this.l4X = false; this.f.fabricNoteRollback(this.id); this.rbWhy = '?';
+      if (!this.moving) return; let p6To = -1; if (this.l91213Leaf && this.coord.pc === 0 && (this.rbWhy === 'yield' || this.rbWhy === 'pendY' || this.rbWhy === 'rival')) p6To = this.l91213HeadOf(this.coord); this.l91213Leaf = false;   // L9.12.13: a pull's leaf judged out of the home cell: the head of that cell is my judge
+      this.moving = false; this.l4X = false; this.f.fabricNoteRollback(this.id); this.rbWhy = '?';
       this.trace('ROLLBACK', this.id, this.coord, 'home=%s', FREE.coordStr(this.oldCoord));
       const newCk = ckey(this.coord);
       { const ol = ownedLinks(this.coord); const n = ol.length; const seen = new Set();
@@ -828,6 +857,7 @@
         if (!s1Only && this.lastPubAt >= 0 && this.lastPubAt >= this.digNHoldUntil && TICK - this.lastPubAt < hold) { this.digHoldUntil = TICK + hold; this.digNHoldUntil = TICK + Math.max(K.L10_NEW_WAIT, Math.trunc((this.lastPubDepth + 1) * K.DIG_HOLD_LEVEL / 2)); } }
       this.lastAck = this.TICK | 0; this.lastPhone = (this.TICK | 0) - 100;
       this.announce(); this.f.wake(this.id);
+      if (p6To >= 0 && p6To !== this.id && this.hasCoord && this.coord.pc !== 0) this.l91213Ask(p6To, false);   // L9.12.13: back in my deep cell, I ask my judge for a home cell at once
     },
 
     // ---- L13.1: MEET, the mass-leave calls ----

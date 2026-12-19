@@ -236,6 +236,7 @@
       if (f.tag === 1) {
         this.markSitting(k, nc);
         lv.COMPACT_ADMITS++;
+        if (this.w.ADMIT_SITE === 'l9.12.13') { this.emit(nc, m); return; }   // L9.12.13: the re-deal's PLACE goes over the contest pc (the loser's own chain is the dead one)
         if (this.coord.pc === 0 && f.coord.pc !== 0) {   // L5.1
           let a = co(f.coord);
           for (let g = 0; g < 16 && a.pc !== 0; g++) { const h = { pc: a.pc, r: a.r, i: 0 }; const u = up(h); if (!u) break; a = u; }
@@ -252,6 +253,7 @@
     // C++: mesh_seat.inc:Seat::serveFind
     serveFind(mm) {
       const id = this.id;
+      if (mm.tag !== 1 && this.l91213Seat(mm)) return;   // L9.12.13 (heal.js): the knock of a loser I judged is re-dealt
       const skip = { v: false };   // L33.6: this scan passed over a home cell a head below is calling about (L33.2)
       if (this.w.lv.TIERS_ACTIVE && mm.tag !== 1 && !this.reserving) this.l4SeekNote(mm.nc);   // L4.6, L4.6.1: a FIND I hold is one ask, noted when it came
       this.fcNc = mm.nc; this.fcTier = mm.tier; this.fcNat = mm.nat; this.fcTh = mm.th;   // L4
