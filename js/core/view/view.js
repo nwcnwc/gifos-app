@@ -9599,7 +9599,7 @@
           if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
         }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile],
         ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) __L.bus.on(topic, fn);
-      GifOS.viewKit.careLines(__C);
+      GifOS.viewKit.careLines(__C, __L.bus);
       // THE AREAS media plays into: the Stage strip and the Stadium are declared to the core once (act.sink), and the media
       // plane finds them there (model.media.sinks), never in the view's own names
       __C.act.sink(stagefeedEl, { role: 'strip', id: 'area' }); __C.act.sink(stadiumEl, { role: 'stadium', id: 'area' });
@@ -11210,7 +11210,7 @@
     const micCtl = GifOS.viewKit.micControls(__C, micBtn, { place: placeDockPopover }),
       // THE CAMERA BUTTON AND ITS CHOOSER (viewKit.camControls): a tap while the camera is off opens the chooser (Max blur,
       // Min blur, No blur, and the cameras), a tap while it is on turns it off (act.cam); a pick is act.camPick / act.camDevice.
-      camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover });
+      camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover, B: __L.bus });
     yield 3065;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
     yield 3075;
