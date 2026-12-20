@@ -262,7 +262,7 @@
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
-      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
+      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
@@ -463,7 +463,6 @@
       flipCamera: () => flipCameraAct(),
       // the Song pill (lead a song, or end mine) and the freeze resume (a frozen tab reloads into the meeting)
       sing: () => toggleSing(),
-      resumeReload: () => resumeReloadAct(),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -26491,7 +26490,20 @@
       return agentOk({ up: !!myStatus.hand });
     }
     // The tab was hidden or shown: the room reads it as away.
-    function setAway(hidden) { myStatus.away = !!hidden; broadcastStatus(); }
+    // The page went hidden or came back. RESUME-AFTER-FREEZE SELF-HEAL (2026-07-26): Android freezes a backgrounded tab
+    // COMPLETELY after ~5 min, workers included, so a long app-switch comes back with a stale world: every status expired,
+    // our seat healed away, the view says "everyone left" while the room hums along without us. The page can PROVE it was
+    // frozen (the beat clock shows a gap no live page can produce, frozeThisBeat), so on coming back it does what the
+    // person's manual refresh does: a clean re-entry. frozeGap: the beat handler may have measured (and latched) the gap
+    // before this event fired (see the flush-order note at the clock). Returns true when the re-entry began.
+    function setAway(hidden) {
+      myStatus.away = !!hidden; broadcastStatus();
+      if (hidden) return false;
+      const wallGap = Date.now() - hbLastAt;
+      const monoNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : (hbLastMono + wallGap);
+      if ((frozeGap || __G.pure.frozeThisBeat(wallGap, monoNow - hbLastMono, peers.size)) && peers.size) { resumeReloadAct(); return true; }
+      return false;
+    }
     // The app host turned Talk off: my mic goes with it and stays off until the host opens the room again (micBtn refuses meanwhile).
     function roomTalkOff() {
       const tr = localStream && localStream.getAudioTracks()[0];

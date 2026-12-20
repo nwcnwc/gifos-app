@@ -1320,23 +1320,10 @@
     const stillBtn = document.getElementById('still');
     if (stillBtn) stillBtn.onclick = () => { stillBtn.classList.remove('on'); clearTimeout(stillTimer); };
     document.addEventListener('visibilitychange', () => {
-      __C.act.away(document.hidden);
+      // the core decides a frozen page's clean re-entry on its way back (setAway: the beat clock's proof of a freeze)
+      if (__C.act.away(document.hidden)) return;
       if (document.hidden) return;
       showStill();
-      // RESUME-AFTER-FREEZE SELF-HEAL (2026-07-26): Android freezes a
-      // backgrounded tab COMPLETELY after ~5min — workers included — so a
-      // long app-switch comes back with a stale world: every status expired,
-      // our seat healed away, the view says "everyone left" while the room
-      // hums along without us. The page can PROVE it was frozen (the worker
-      // beat clock shows a gap no live page can produce) — so do what the
-      // user's manual refresh does, automatically: a clean re-entry.
-      // 150s ≫ the worst honest beat gap (4s clock, worker-held), ≪ any
-      // freeze that actually stales the room (statuses die at 60s holdover).
-      // frozeGap: the beat handler may have measured (and latched) the gap
-      // before this event fired — see the flush-order note at the clock.
-      const wallGap = Date.now() - __C.model.roster.hbLastAt();
-      const monoNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : (__C.model.roster.hbLastMono() + wallGap);
-      if ((__C.model.roster.frozeGap() || __G.pure.frozeThisBeat(wallGap, monoNow - __C.model.roster.hbLastMono(), __C.model.roster.peers().size)) && __C.model.roster.peers().size) { __C.act.resumeReload(); return; }
       __C.act.stale('room');
       // Android freezes <video> elements consuming canvas-capture streams
       // while the tab is hidden — the TRACK stays live (others keep seeing
