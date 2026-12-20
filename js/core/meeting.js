@@ -2398,6 +2398,8 @@
         return true;
       },
       holding() { return holdDoor; },
+      // The room's door is held for a newcomer: a host turned the waiting room on (dhold) and a host is here to admit.
+      doorHeld() { const h = (modTable['*'] || {}).dhold; return !!(h && h.on && admins.length); },
       // True while this id must not receive HOME. Fail closed if the
       // waiting room is on and they have not been admitted.
       blocks(id) {

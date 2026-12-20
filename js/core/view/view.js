@@ -11854,14 +11854,7 @@
           || (typeof __C.model.door.amAdmin() !== 'undefined' && !!__C.model.door.amAdmin())
           || (__C.model.bc.bcHostStored());
         let doorHolds = false;
-        if (roomAv) {
-          try {
-            const table = (typeof __C.model.door.modTable() !== 'undefined' && __C.model.door.modTable()) || {};
-            const h = (table['*'] || {}).dhold;
-            const here = (typeof __C.model.door.admins() !== 'undefined' && __C.model.door.admins() && __C.model.door.admins().length) || 0;
-            doorHolds = !!(h && h.on && here);
-          } catch (e) { doorHolds = false; }
-        }
+        if (roomAv) { try { doorHolds = __C.model.door.meetWait().doorHeld(); } catch (e) { doorHolds = false; } }   // the core's door fact
         const line = !roomAv
           ? (__C.model.room.BROADCAST()
             ? __G.pure.uiText('invBcWatch', 'Send this link. People who open it are watching.')
