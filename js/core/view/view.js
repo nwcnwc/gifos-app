@@ -6391,8 +6391,7 @@
         pwModal.style.display = 'none';
       });
     }
-    yield 1683;
-    let pwSaveWaited = false;
+    yield 1684;
     document.getElementById('pw-save').onclick = () => {
       const v = document.getElementById('pw-new').value.trim();
       if (pwModal.dataset.mode === 'join') {
@@ -6400,14 +6399,8 @@
         pwModal.style.display = 'none';
         __C.act.joinWithPw(v);   // the core knocks again with it (embed.html's card calls the same)
       } else {
-        // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames
-        // under a key the room lacks, and a seated page holds a door's password frame until it is a member, so neither
-        // side ever moves. The wait is bounded; a room with nobody to admit me seats at once.
-        { if (__C.model.net.meshOn() && !__C.model.net.seated(true) && !pwSaveWaited) {
-          pwSaveWaited = true; pwModal.style.display = 'none'; const t0 = Date.now();
-          const again = () => { if (__C.model.net.seated(true) || Date.now() - t0 > 6000) { document.getElementById('pw-save').onclick(); pwSaveWaited = false; } else setTimeout(again, 200); };
-          setTimeout(again, 200); return;
-        } }
+        // the core holds a re-key until this page is seated (pwRekeyWait), then this Save runs again
+        if (__C.act.pwRekeyWait(() => document.getElementById('pw-save').onclick())) { pwModal.style.display = 'none'; return; }
         // Clearing the password opens the room — warn that it also deletes any
         // shared files, then purge them for everyone.
         // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
@@ -13567,7 +13560,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 841, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
