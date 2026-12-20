@@ -20321,34 +20321,34 @@
       const svU = meshSeat(), upU = svU ? svU.l14Up : null;
       return upU ? cand.find((x) => x.live && x.key === 'sdn' && x.from === upU) || null : null;
     }
-    // MOVE.1: the seat that made a copy (a carried copy names its maker as src), and the makers a slot has played as its
-    // preferred path: a return to one of them is what the settle window guards; any other maker is a new holder.
-    const PREF_MAKERS_MAX = 8;   // a cell sees few holders in a slot's life; the oldest is forgotten past this
-    function makerOf(e) { return (e && e.meta && e.meta.src) || (e && e.via) || null; }
-    function prefMade(fb, e) {
-      const m = makerOf(e); if (!m) return;
-      const l = fb.prefMakers || (fb.prefMakers = []); const i = l.indexOf(m); if (i >= 0) l.splice(i, 1);
-      l.push(m); if (l.length > PREF_MAKERS_MAX) l.shift();
-    }
-    // MOVE.1: the seat that holds the cell a slot's preferred path is anchored on (the cell prefCand reads): a row's head for
-    // sdrow, my up seat for sdn, my head for sdx and sdm, my tree hop for sgs and (below Section 1) for a stage copy. null when
-    // no cell anchors the path (a Section-1 stage copy names its producer in its key) or the cell is not known.
-    function pathHolder(rk) {
-      const c = meshCoord(); if (!c) return null;
-      const hop = () => { const co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 }; return co ? occPid(co) : null; };
-      if (rk.indexOf('sdrow:') === 0) return occPid({ pc: 0, r: +rk.slice(6), i: 0 }) || null;
-      if (rk === 'sdn') return upVia() || sdnAnchorPid() || null;
-      if (rk === 'sdx') return occPid({ pc: c.pc, r: c.r, i: 0 }) || null;
-      if (rk === 'sdm') return rowHeadPid(c) || null;
-      if (rk === 'sgs' || (rk.indexOf('stg:') === 0 && c.pc !== 0)) return hop() || null;
-      return null;
-    }
     // L50.4.2: a deep head's anchor for the room's sound from above ('sdn') is its up seat; "answers" is the seat's own
     // test (the anchor sits in its cell and answered within two beats).
     function sdnAnchorPid() { const c = meshCoord(); const src = c ? net.topo.up(c) : null; return src ? occPid(src) : null; }
     function anchorAnswers() { const sv = meshSeat(); return !!(sv && sv.anchorAnswers); }
     function claimRedun(rk, arr) {
       const now = Date.now();
+      // MOVE.1: the seat that made a copy (a carried copy names its maker as src), and the makers a slot has played as its
+      // preferred path: a return to one of them is what the settle window guards; any other maker is a new holder.
+      const PREF_MAKERS_MAX = 8;   // a cell sees few holders in a slot's life; the oldest is forgotten past this (a count, not a timing)
+      const makerOf = (e) => (e && e.meta && e.meta.src) || (e && e.via) || null;
+      const prefMade = (fb, e) => {
+        const m = makerOf(e); if (!m) return;
+        const l = fb.prefMakers || (fb.prefMakers = []); const i = l.indexOf(m); if (i >= 0) l.splice(i, 1);
+        l.push(m); if (l.length > PREF_MAKERS_MAX) l.shift();
+      };
+      // MOVE.1: the seat that holds the cell a slot's preferred path is anchored on (the cell prefCand reads): a row's head for
+      // sdrow, my up seat for sdn, my head for sdx and sdm, my tree hop for sgs and (below Section 1) for a stage copy. null when
+      // no cell anchors the path (a Section-1 stage copy names its producer in its key) or the cell is not known.
+      const pathHolder = (rk) => {
+        const c = meshCoord(); if (!c) return null;
+        const hop = () => { const co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 }; return co ? occPid(co) : null; };
+        if (rk.indexOf('sdrow:') === 0) return occPid({ pc: 0, r: +rk.slice(6), i: 0 }) || null;
+        if (rk === 'sdn') return upVia() || sdnAnchorPid() || null;
+        if (rk === 'sdx') return occPid({ pc: c.pc, r: c.r, i: 0 }) || null;
+        if (rk === 'sdm') return rowHeadPid(c) || null;
+        if (rk === 'sgs' || (rk.indexOf('stg:') === 0 && c.pc !== 0)) return hop() || null;
+        return null;
+      };
       // Resolve every announcer to its (possibly parked) incoming stream.
       const cand = [];
       for (const a of (stgEnded(rk) ? [] : arr)) { // an ended stage has no copy to claim: the standby goes now, the claim after MOS_GRACE
@@ -20553,8 +20553,8 @@
         // a seat read out and back) must stay back MOS_SETTLE before the slot leaves the copy it fell back to. A preferred copy
         // made by the seat that holds the cell now (a pull home, a take, a re-seat) and that this slot never played as its
         // preferred path (prefMakers) returns to nothing: the copy I play is the stand-in's, whose maker stops carrying the
-        // mover's sound at the take. It is taken the moment it flows. The flap guard stays: still one swap per MOS_SETTLE (lastSwitch), so a cell
-        // whose holder flips (two claimants) cannot swing the slot faster than the window.
+        // mover's sound at the take. It is taken the moment it flows. The flap guard stays: still one swap per MOS_SETTLE
+        // (lastSwitch), so a cell whose holder flips (two claimants) cannot swing the slot faster than the window.
         const holder = stdIsPref && !priIsPref ? pathHolder(rk) : null;
         const newHolder = !!(holder && makerOf(std) === holder && !(fb.prefMakers && fb.prefMakers.indexOf(holder) >= 0));
         const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || (newHolder && now - fb.lastSwitch >= __M.MOS_SETTLE) || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
