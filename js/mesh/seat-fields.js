@@ -516,6 +516,7 @@
     ["lastPubAt", "i32"],   // int = -1  (line 1316)
     ["lastPubDepth", "i32"],   // int = 0  (line 1316)
     ["digGap", "i32"],   // int = 0  (line 1317)
+    ["tkSeen", "{i32:(LE,i64)}"],   // OMap<int,pair<LE,long long>>  (line 1318)
     ["l10OwnSig", "u32"],   // uint32_t = 0  (line 1320)
     ["l10UpSig", "u32"],   // uint32_t = 0  (line 1320)
     ["l10RootSig", "u32"],   // uint32_t = 0  (line 1320)

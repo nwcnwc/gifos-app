@@ -264,6 +264,22 @@
     talkExpire() { if (this.talkSince >= 0 && this.talkOffAt >= 0 && (!this.talkEntered() || this.TICK - this.talkOffAt > K.TALK_HOLD)) { this.talkSince = -1; this.talkOffAt = -1; } },
     // C++: mesh.cpp:Seat::dRoot
     dRoot() { return this.rootDig; },
+    // C++: mesh.cpp:Seat::talkSeen
+    // L6.2.1: each tick start, remember every talk entry the room fold carries (with the tick); forget those older than TALK_HOLD
+    talkSeen() {
+      const TICK = this.TICK;
+      for (const e of this.rootDig.talk) this.tkSeen.set(e.id, [dig.cloneLE(e), TICK]);
+      for (const [x, v] of this.tkSeen) if (TICK - v[1] > K.TALK_HOLD) this.tkSeen.delete(x);
+    },
+    // C++: mesh.cpp:Seat::dTalk
+    // L6.2.1: the stage set I show: the fold's talk set plus a talking or pinned entry it lost, for TALK_HOLD from when it last
+    // carried it, unless its last entry there was a stop (f=4). Display only: the forwarded fold stays the fold.
+    dTalk() {
+      const v = this.rootDig.talk.map(dig.cloneLE), h = [];
+      for (const [x, s] of this.tkSeen) { if (!(s[0].f & 3) || this.TICK - s[1] > K.TALK_HOLD) continue; if (!v.some((e) => e.id === x)) h.push(s[0]); }
+      if (h.length) dig.talkMerge(v, h);
+      return v;
+    },
     // C++: mesh.cpp:Seat::l10Mark
     l10Mark() { if (!this.l10DirtyUp) { this.l10DirtyUp = true; this.l10DirtyAt = this.TICK; } },
     // C++: mesh.cpp:Seat::l10Refill
@@ -297,12 +313,12 @@
       if (why !== 'leave' && why !== 'goodbye') { const o = this.occ.get(k); if (o !== undefined && o >= 0 && o !== this.id) { if (this.l115Gone.size >= 8 && !this.l115Gone.has(k)) eraseFirst(this.l115Gone); this.l115Gone.set(k, { id: o, tok: 0, at: this.TICK }); } }   // L11.5: who I last held there, emptied without its goodbye
       if (this.occ.has(k)) this.f.fabricVerdict(this.id, k, this.occGet(k), why);
       if (this.occ.has(k) && deathWhy(why) && k === 0 && this.hasCoord && this.coord.pc === 0) { const st = this.s1tab.get(0); if (st !== undefined && st.at >= 0 && st.by >= 0 && st.by !== this.id) { this.cutBy = st.by; this.cutRx = st.rx; } }   // TURN.5.3.1: silence read as death drops the root's report before DIG_TTL; the name and the clock stay for the dial
-      if (this.occ.has(k) && deathWhy(why)) { if (this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0 && this.occGet(k) >= 0) this.digGone.set(k, [this.occGet(k), this.TICK]); this.digForget(k); if (this.hasCoord && this.coord.pc === 0) this.rootFold(true); }
+      if (this.occ.has(k) && deathWhy(why)) { if (this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0 && this.occGet(k) >= 0) this.digGone.set(k, [this.occGet(k), this.TICK]); this.digForget(k, this.occGet(k)); if (this.hasCoord && this.coord.pc === 0) this.rootFold(true); }
       if (this.occ.has(k) && (deathWhy(why) || why === 'leave' || why === 'goodbye' || why === 'mate-unreach') && this.hasCoord && this.coord.pc === 0 && this.coord.i === 0 && ckPc(k) === 0 && ckR(k) === this.coord.r && ckI(k) !== 0) { const x = this.occGet(k); if (x >= 0 && x !== this.id) { if (this.vacOut.size >= C * C) this.vacOut.delete(this.vacOut.keys().next().value); this.vacOut.set(k, [x, this.TICK]); } }   // D5.2 (headword.js): a death verdict on a cell of my row is told to my row
       if (this.occ.has(k) && deathWhy(why) && ckPc(k) === 0) this.trace('OCC-DEATH', this.id, unckey(k), 'gone=%d why=%s', this.occGet(k), why);   // forensics: a Section-1 occupant read dead, by whom and why
       if (this.occ.has(k) && deathWhy(why)) { const x = this.occGet(k); if (x >= 0 && x !== this.id && this.liveBy.get(k) === x) this.memo.set(k, { id: x, tok: this.pinned.has(x) ? ins(this.pinned, x, () => 0) : 0, at: this.TICK }); }
       if (this.occ.has(k) && deathWhy(why)) { const kf = this.kidful.get(k); if (kf !== undefined && kf) { this.kidMemo.set(k, this.TICK); if (this.kidMemo.size > 64) eraseFirst(this.kidMemo); } }
-      if ((why === 'hint-move' || why === 'moved-by-gossip' || why === 'moved-confirmed') && this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0) { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && st.by === this.occGet(k)) this.digForget(k); }   // the occupant moved to another cell: its report here is not a second person
+      if ((why === 'hint-move' || why === 'moved-by-gossip' || why === 'moved-confirmed') && this.hasCoord && this.coord.pc === 0 && ckPc(k) === 0) { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && st.by === this.occGet(k)) this.digForget(k, this.occGet(k)); }   // the occupant moved to another cell: its report here is not a second person
       if (this.occ.has(k) && deathWhy(why) && ckPc(k) === 0 && this.hasCoord && this.coord.pc === 0 && this.occGet(k) >= 0 && this.occGet(k) !== this.id) this.e3Work = true;   // E3.A: a Section-1 mate gone without a goodbye
       if (this.occ.has(k)) this.mDrop(k, why);   // LAW M: the cell verdict, read for its member effect
       this.occ.delete(k);
@@ -815,7 +831,7 @@
       if (pid < 0 || pid === this.id || !this.hasCoord || this.state !== 3) return;
       const ks = []; for (const [k, v] of this.occ) if (v === pid && k !== ckey(this.coord)) ks.push(k);
       for (const k of ks) {
-        this.linkedBy.delete(k); this.tenOf.delete(k); this.occDrop(k, 'goodbye'); this.live.delete(k); this.kidful.delete(k); this.s1seen.delete(k); this.tlForget(k); this.healTry.delete(k); this.digForget(k);
+        this.linkedBy.delete(k); this.tenOf.delete(k); this.occDrop(k, 'goodbye'); this.live.delete(k); this.kidful.delete(k); this.s1seen.delete(k); this.tlForget(k); this.healTry.delete(k); this.digForget(k, pid);
         { const it = this.sitting.get(k); if (it !== undefined && it.joiner === pid) this.clearSoft(k, 'goodbye'); }
         this.lastChurn = this.TICK; if (defer) defer.push(k); else this.goodbyeHeal(k);
       }

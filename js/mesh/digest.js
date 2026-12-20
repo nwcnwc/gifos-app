@@ -394,24 +394,27 @@
       if (it.rx <= u.rx) { this.l10Dirty(it, u); this.s1tab.set(k, dig.cloneDig(u)); }
     },
     // C++: mesh_seat.inc:Seat::digForget
-    // A confirmed vacate ends that cell's digest at once.
-    digForget(k) {
-      this.digForget1(k); this.l10Mark();   // L10: a seat left the fold: the change goes out early
+    // A confirmed vacate ends that cell's digest at once. L3.12.4: by = the leaver (-1: any author).
+    digForget(k, by = -1) {
+      this.digForget1(k, by); this.l10Mark();   // L10: a seat left the fold: the change goes out early
     },
     // C++: mesh_seat.inc:Seat::digMoverWord
-    // D7.x: the mover's word retires its old report.
-    digMoverWord(who, nk) {
-      const old = [];
-      for (const [k, e] of this.rowKids) if (k !== nk && e.by === who) old.push(k);
-      for (const [k, e] of this.s1tab) if (k !== nk && e.by === who) old.push(k);
-      if (this.hasCoord && this.downDig.at >= 0 && this.downDig.by === who && ckey(down(this.coord)) !== nk) old.push(ckey(down(this.coord)));   // L48.2: my child head's word about another cell retires its report too
-      for (const k of old) { if (this.hasCoord && k === ckey(this.coord)) continue; this.digForget1(k); this.l10Mark(); }
+    // D7.x: the mover's word retires its old report. L3.12.4: wa = the word's signing stamp (-1: none).
+    digMoverWord(who, nk, wa = -1) {
+      const old = []; const before = (d) => wa < 0 || d.at <= wa + this.w.lv.NET_SKEW;   // L3.12.4: a word older than the report (a late or relayed copy of a claim the mover has since left) retires nothing: both are the mover's own stamps (CLOCKS: same signer)
+      for (const [k, e] of this.rowKids) if (k !== nk && e.by === who && before(e)) old.push(k);
+      for (const [k, e] of this.s1tab) if (k !== nk && e.by === who && before(e)) old.push(k);
+      if (this.hasCoord && this.downDig.at >= 0 && this.downDig.by === who && ckey(down(this.coord)) !== nk && before(this.downDig)) old.push(ckey(down(this.coord)));   // L48.2: my child head's word about another cell retires its report too
+      for (const k of old) { if (this.hasCoord && k === ckey(this.coord)) continue; this.digForget1(k, who); this.l10Mark(); }
     },
     // C++: mesh_seat.inc:Seat::digForget1
-    digForget1(k) {
-      { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0) this.digForgot.set(k, [st.by, this.LT() | 0]); }
-      this.rowKids.delete(k); this.s1tab.delete(k); if (this.siKids.size) this.siKids.delete(k); if (this.kvKid.size) this.kvKid.delete(k);   // L27: a vacated cell's vote goes with its report
-      if (this.hasCoord && k === ckey(down(this.coord))) this.downDig = msg.newDig();
+    digForget1(k, by = -1) {
+      const mine = (d) => by < 0 || d.by === by;   // L3.12.4: a leaver's word ends the report IT made there, never a newer holder's
+      { const st = this.s1tab.get(k); if (st !== undefined && st.by >= 0 && mine(st)) this.digForgot.set(k, [st.by, this.LT() | 0]); }
+      { const r = this.rowKids.get(k); if (r !== undefined && mine(r)) this.rowKids.delete(k); } { const t = this.s1tab.get(k); if (t !== undefined && mine(t)) this.s1tab.delete(k); }
+      if (this.siKids.size) { const t = this.siKids.get(k); if (t !== undefined && mine(t)) this.siKids.delete(k); }
+      if (this.kvKid.size) { const t = this.kvKid.get(k); if (t !== undefined && (by < 0 || t[0].voter === by)) this.kvKid.delete(k); }   // L27: a vacated cell's vote goes with its report
+      if (this.hasCoord && k === ckey(down(this.coord)) && mine(this.downDig)) this.downDig = msg.newDig();
     },
     // C++: mesh_seat.inc:Seat::digHeld
     // L3.12: the digest agrees with the lease.

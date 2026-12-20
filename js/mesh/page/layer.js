@@ -591,8 +591,9 @@
       for (const e of d.hands) { const id = P(e.id); if (id == null) continue; const f = who(e.id); hands.push({ id, k: e.k, nm: f ? f.nm : '' }); }
       for (const e of d.stage) { const id = P(e.id); if (id == null) continue; const f = who(e.id); stage.push({ id, k: e.k, f: e.f, nm: f ? f.nm : '', dv: f ? f.dv : '' }); }
       for (const e of d.apps) { const id = P(e.id), f = who(e.id); if (id != null && f && f.a) apps.push({ id, k: e.k, a: copyAd(f.a) }); }   // an ad not yet here is no app yet
-      // L6.2: the room's talk set in its rank (f: 1 pinned, 2 talking now, 4 holding after a stop)
-      for (const e of d.talk || []) { const id = P(e.id); if (id == null) continue; const f = who(e.id); talk.push({ id, k: e.k, f: e.f, nm: f ? f.nm : '' }); }
+      // L6.2: the room's talk set in its rank (f: 1 pinned, 2 talking now, 4 holding after a stop). L6.2.1: the set the seat
+      // SHOWS (dTalk: a talker the fold lost in a re-shape stays TALK_HOLD), never the fold's raw list
+      for (const e of (typeof s.dTalk === 'function' ? s.dTalk() : d.talk) || []) { const id = P(e.id); if (id == null) continue; const f = who(e.id); talk.push({ id, k: e.k, f: e.f, nm: f ? f.nm : '' }); }
       for (const v of d.votes) {
         const g = tags.get(v.tgt); if (!g) continue; g.seen = t;
         const isAb = g.t.endsWith(AB), tag = isAb ? g.t.slice(0, -AB.length) : g.t;
