@@ -5512,7 +5512,7 @@
         else if (r.muted) flags.push(__G.pure.uiText('muted', 'Muted'));
         if (r.camOff) flags.push(__G.pure.uiText('camOffChip', 'Camera off'));
         if (r.reconnecting) flags.push(__G.pure.uiText('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
-        if (!r.me && !__C.model.door.hasAdminRoom() && __C.act.hostRename(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
+        if (!r.me && r.resetBy) flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', r.resetBy));   // the core's row says who reset the name
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -5541,7 +5541,7 @@
           acts.className = 'acts';
           if (!__C.model.door.hasAdminRoom()) {
             // An open-floor room: a name can only be reset to the neutral default, and nobody is spotlit.
-            if (__C.act.hostRename(r.id) !== __C.model.consts.RENAME_RESET()) {
+            if (!r.resetBy) {
               const reset = document.createElement('button');
               reset.type = 'button';
               reset.className = 'renamebtn';

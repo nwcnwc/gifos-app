@@ -366,7 +366,6 @@
       pwSetRoom: (v, vo) => pwSetRoom(v, vo),
       setWaitingRoom: (on) => setWaitingRoom(on),
       hostSpot: (id) => hostSpot(id),
-      hostRename: (pid) => hostRename(pid),
       moderate: (target, field, on) => setMod(target, field, on),
       setVq: (label) => setVq(label),
       learnFoldedNames: () => learnFoldedNames(),
@@ -6501,7 +6500,9 @@
           try { onStage = stageIds().includes(id); } catch (e2) {}
           try { const m = modOf(id).mute; roomMute = !!(m && m.on); } catch (e3) {}
         }
-        rows.push({ id, name: hostRename(id) || (p && p.name) || rosterNames[id] || (f && f.nm) || 'Guest', me: false, bot: !!st.bot, far: !!(f && f.far && !tiled), fold: !tiled, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, reconnecting: !!st.rcw, stage: tiled && (onStage || hostSpot(id)), roomMute });
+        rows.push({ id, name: hostRename(id) || (p && p.name) || rosterNames[id] || (f && f.nm) || 'Guest', me: false, bot: !!st.bot, far: !!(f && f.far && !tiled), fold: !tiled, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, reconnecting: !!st.rcw, stage: tiled && (onStage || hostSpot(id)), roomMute,
+          // an open room's name reset, attributed like every open-room order: who did it ('' when the name was not reset)
+          resetBy: !hasAdminRoom() && hostRename(id) === RENAME_RESET ? String(((modTable[id] || {}).rename || {}).by || 'someone').slice(0, NAME_MAX) : '' });
       }
       rows.sort((a, b) => {
         if (a.me !== b.me) return a.me ? -1 : 1;
