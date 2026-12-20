@@ -20020,7 +20020,7 @@
       return (ownStd && fresh(ownStd) ? ownStd : null) || best || ownStd || others[0];
     }
     yield 2319; // rk -> { wakeAt, f0, prefSince, lastSwitch, dark, lastBytes, lastAdvanceAt, q, fp, fpDecayAt, flowSince, b0, d0, stdFdec, claimAt } (wake/failback/watchdog state)
-    const mkFb = () => ({ wakeAt: 0, f0: 0, prefSince: 0, lastSwitch: 0, dark: false, lastBytes: -1, lastAdvanceAt: 0, q: 0, fp: 0, fpDecayAt: 0, flowSince: 0, b0: -1, d0: -1, stdFdec: -1, stdB: -1, stdAdvAt: 0, claimAt: 0, hadPref: false, left: null, pvB: -1, pvAt: 0 });
+    const mkFb = () => ({ wakeAt: 0, f0: 0, prefSince: 0, lastSwitch: 0, dark: false, lastBytes: -1, lastAdvanceAt: 0, q: 0, fp: 0, fpDecayAt: 0, flowSince: 0, b0: -1, d0: -1, stdFdec: -1, stdB: -1, stdAdvAt: 0, claimAt: 0, hadPref: false, left: null, prefMakers: null, pvB: -1, pvAt: 0 });
     // The PREFERRED announcer of a redundant slot: the tree-direct path the
     // media plane names as the producer's own leg. Failback aims here; any
     // other live path is a legitimate carrier but only a stand-in.
@@ -20321,6 +20321,28 @@
       const svU = meshSeat(), upU = svU ? svU.l14Up : null;
       return upU ? cand.find((x) => x.live && x.key === 'sdn' && x.from === upU) || null : null;
     }
+    // MOVE.1: the seat that made a copy (a carried copy names its maker as src), and the makers a slot has played as its
+    // preferred path: a return to one of them is what the settle window guards; any other maker is a new holder.
+    const PREF_MAKERS_MAX = 8;   // a cell sees few holders in a slot's life; the oldest is forgotten past this
+    function makerOf(e) { return (e && e.meta && e.meta.src) || (e && e.via) || null; }
+    function prefMade(fb, e) {
+      const m = makerOf(e); if (!m) return;
+      const l = fb.prefMakers || (fb.prefMakers = []); const i = l.indexOf(m); if (i >= 0) l.splice(i, 1);
+      l.push(m); if (l.length > PREF_MAKERS_MAX) l.shift();
+    }
+    // MOVE.1: the seat that holds the cell a slot's preferred path is anchored on (the cell prefCand reads): a row's head for
+    // sdrow, my up seat for sdn, my head for sdx and sdm, my tree hop for sgs and (below Section 1) for a stage copy. null when
+    // no cell anchors the path (a Section-1 stage copy names its producer in its key) or the cell is not known.
+    function pathHolder(rk) {
+      const c = meshCoord(); if (!c) return null;
+      const hop = () => { const co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 }; return co ? occPid(co) : null; };
+      if (rk.indexOf('sdrow:') === 0) return occPid({ pc: 0, r: +rk.slice(6), i: 0 }) || null;
+      if (rk === 'sdn') return upVia() || sdnAnchorPid() || null;
+      if (rk === 'sdx') return occPid({ pc: c.pc, r: c.r, i: 0 }) || null;
+      if (rk === 'sdm') return rowHeadPid(c) || null;
+      if (rk === 'sgs' || (rk.indexOf('stg:') === 0 && c.pc !== 0)) return hop() || null;
+      return null;
+    }
     // L50.4.2: a deep head's anchor for the room's sound from above ('sdn') is its up seat; "answers" is the seat's own
     // test (the anchor sits in its cell and answered within two beats).
     function sdnAnchorPid() { const c = meshCoord(); const src = c ? net.topo.up(c) : null; return src ? occPid(src) : null; }
@@ -20362,6 +20384,7 @@
           if (DEBUG_ON && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'claim', 'first claim ' + (pref && pick === pref ? 'pref' : 'live'));
           fb.claimAt = now; fb.lastBytes = -1; fb.lastAdvanceAt = 0; fb.q = 0; fb.flowSince = 0; fb.suspect = false; fb.stdTried = null; fb.pvB = -1; fb.pvAt = 0; // fresh primary — the watchdog re-baselines
           fb.hadPref = !!(pref && pick === pref); // a stand-in claimed while nothing was preferred is not a failback anchor
+          if (pref && pick === pref) prefMade(fb, pri); // MOVE.1: a maker this slot played as its preferred path
           if (std && std.via === pri.via && std.streamId === pri.streamId) { dropStandby(rk); std = null; }
         }
       }
@@ -20526,7 +20549,15 @@
         // Coming back to the copy just left, or leaving one preference for another,
         // still waits. The timer itself is unchanged.
         const firstPref = !!(stdIsPref && !priIsPref && !fb.hadPref && (!pref || fb.left !== pref.from));
-        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
+        // MOVE.1: a NEW HOLDER of the path's cell. The settle window guards a return: a path that bounced (a link flickering,
+        // a seat read out and back) must stay back MOS_SETTLE before the slot leaves the copy it fell back to. A preferred copy
+        // made by the seat that holds the cell now (a pull home, a take, a re-seat) and that this slot never played as its
+        // preferred path (prefMakers) returns to nothing: the copy I play is the stand-in's, whose maker stops carrying the
+        // mover's sound at the take. It is taken the moment it flows. The flap guard stays: still one swap per MOS_SETTLE (lastSwitch), so a cell
+        // whose holder flips (two claimants) cannot swing the slot faster than the window.
+        const holder = stdIsPref && !priIsPref ? pathHolder(rk) : null;
+        const newHolder = !!(holder && makerOf(std) === holder && !(fb.prefMakers && fb.prefMakers.indexOf(holder) >= 0));
+        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || (newHolder && now - fb.lastSwitch >= __M.MOS_SETTLE) || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
         if (DEBUG_ON && !(flowing && settled) && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'hold', 'flowing=' + (flowing ? 1 : 0) + ' settled=' + (settled ? 1 : 0) + ' f0=' + fb.f0 + ' stdAdv=' + (stdAdvanced ? 1 : 0) + (keepPic ? ' keepPic=1' : ''));
         if (flowing && settled) {
           const old = pri;
@@ -20543,6 +20574,7 @@
           fb.outLeftAt = fb.outDark ? now : 0; fb.outDark = false; // L2.7.1: this row left its head's copy on the seat's word (headBack)
           fb.upLeftAt = (upPid && old.via === upPid && !anchorAnswers()) ? now : 0; // L50.4.2: this head left its silent anchor's copy for a stand-in's (upBack)
           fb.left = old.via; fb.hadPref = !!stdIsPref; // the copy just installed is the anchor; the one left is not a fresh preference
+          if (stdIsPref) prefMade(fb, pri); // MOVE.1
           fb.picDead = false; fb.picStdOk = false; fb.picStd0 = null; fb.picRef = null;
           fb.dark = false; fb.lastBytes = -1; fb.lastAdvanceAt = 0; fb.q = 0; fb.flowSince = 0; fb.fp = 0; fb.fpDecayAt = 0; fb.b0 = -1; fb.d0 = -1; fb.stdFdec = -1; fb.stdAdvAt = 0; fb.claimAt = now; fb.suspect = false; fb.stdTried = null; // fresh primary — the watchdog re-baselines and the penalty clears
           (0, /*()*/__M.repaintRedun)(rk, pri.stream);
