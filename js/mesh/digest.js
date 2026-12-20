@@ -26,7 +26,7 @@
   const C_ = req('./consts.js', 'meshConsts');
   const state = req('./state.js', 'meshState');
   const books = req('./books.js', 'meshBooks');
-  const { ins } = req('./util.js', 'meshUtil');
+  const { ins, eraseFirst } = req('./util.js', 'meshUtil');
   const { Seat, FREE, signedBy } = req('./seat.js', 'meshSeat');
 
   const K = C_.consts, E = C_.enums;
@@ -177,6 +177,17 @@
       // L5.1 HEAL TOWARD SECTION 1.
       let l5home = 0; if (this.coord.pc === 0) { l5home = 1; const ol = ownedLinks(this.coord); for (const o2 of ol) if (o2.pc === 0 && this.firstHandLive(ckey(o2))) l5home++; }
       if (this.l91213Seat(mm)) return;   // L9.12.13 (heal.js): the probe of a loser I judged is re-dealt, whatever the fold
+      if (this.coord.pc === 0 && this.coord.i === 0 && mm.tag === 1 && mm.nc >= 0 && mm.nc !== id && mm.from === mm.nc && mm.coord.pc !== 0 && mm.nat !== E.NAT_TURN) { if (this.l91213Wait.size >= 8 && !this.l91213Wait.has(mm.nc)) eraseFirst(this.l91213Wait); this.l91213Wait.set(mm.nc, TICK | 0); }   /* L9.12.19.1 (heal.js findLeaf): the prober waits here one beat */
+      if (this.coord.pc === 0 && this.coord.i === 0 && mm.tag === 1 && mm.nc >= 0 && mm.nc !== id && mm.coord.pc !== 0 && mm.nat !== E.NAT_TURN) {   /* L9.12.19: A DEEP PROBE MEETS AN OPEN PULL: a deep seat's L5.1 probe that reaches a home row head pulling a free cell of its row (or the headless next row it stands in for) is that pull's leaf: the pull's FINDLEAF (tag 12, ttl 0) goes straight back over the contest pc rule, one order per cell per beat */
+        let named = false; for (let q = 0; q < C * C; q++) { const hk = ckey({ pc: 0, r: Math.floor(q / C), i: q % C }); if (this.occGet(hk) === mm.nc && this.firstHandLive(hk)) named = true; }
+        if (!named) for (let t = 0; t < 2; t++) for (let j = (t === 0 ? 1 : 0); j < C; j++) { const c = { pc: 0, r: (this.coord.r + t) % C, i: j }; const k = ckey(c);
+          const pc9 = this.l9PullCell.get(k); if (pc9 === undefined || TICK - pc9 >= K.L9_PULL + K.CONFIRM_TTL || this.occGet(k) >= 0 || this.sitting.has(k) || this.softSitting(k) || this.occGet(ckey(down(c))) >= 0) continue;
+          const jk = 3 * 2 ** 50 + k; const f = this.l9Fwd.get(jk); if (f !== undefined && TICK - f < K.L9_PULL) continue; this.l9Fwd.set(jk, TICK | 0);   // C++ (3ULL<<50)|k
+          const nb = []; const ol = ownedLinks(c); for (let q = 0; q < ol.length; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
+          if (!this.rmName(c, -1, nb)) continue;
+          const m = newMsg('FINDLEAF'); m.hole = cc(c); m.nbrs = nb; m.ttl = 0; m.tag = 12; m.mass = this.l13Mass(); if (this.l91213Pc.size >= 8) eraseFirst(this.l91213Pc); this.l91213Pc.set(mm.nc, TICK | 0); this.l91213Wait.delete(mm.nc); this.emit(mm.nc, m); this.trace('L9.12.19-ORDER', id, c, 'to=%d', mm.nc); return;
+        }
+      }
       if (this.coord.pc === 0 && sd > 0 && mm.nat === E.NAT_TURN) { this.trace('L5.1.1-TURN', this.id, mm.coord, 'nc=%d', mm.nc); return; }   // L5.1.1: L5.1 never homes a TURN seat (its pairs ride its holder; L41.2's witness word needs a pc it cannot open)
       if (this.coord.pc === 0 && sd > 0 && this.rootDec.at >= 0 && !this.rootDec.part && this.rootDec.n <= C * C && this.rootDec.n >= l5home) {
         if (TICK - this.l5At >= K.COMPACT_PERIOD || this.l9Small() || this.l43Home()) {

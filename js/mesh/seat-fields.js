@@ -869,6 +869,11 @@
     ["l91213Leaf", "bool"],   // bool = false  (line 2012)
     ["l91213Lost", "{i32:i32}"],   // OMap<int,int>  (line 2012)
     ["l91213Pc", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91213Wait", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91219DealAt", "i32"],   // int = -100000  (line 2012)
+    ["l91213MoveJ", "i32"],   // int = -1  (line 2012)
+    ["l91216W", "{u64:Msg}"],   // OMap<uint64_t,Msg>  (line 2012)
+    ["l91216Told", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2012)
     ["mvWhy", "str"],   // const char* = "?"  (line 2012)
     ["l13Asked", "<i32>"],   // OSet<int>  (line 2013)
     ["l13AskedKnock", "i32"],   // int = -1000  (line 2013)
@@ -1543,6 +1548,8 @@
     l91213Last: -100000,
     l91213LeafAt: -100000,
     l91213Leaf: false,
+    l91219DealAt: -100000,
+    l91213MoveJ: -1,
     mvWhy: "?",
     l13AskedKnock: -1000,
     l13HealK: 0,
