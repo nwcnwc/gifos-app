@@ -277,7 +277,7 @@
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells), dlogStoreGet: () => dlogStoreGet() })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
       rc: Object.freeze(watched('rc', { seats: () => rcSeats(), linked: (pid) => rcLinked(pid), isHost: (pid) => rcIsHost(pid), tracks: (pid) => rcTracks(pid), buffered: (pid) => rcBuffered(pid) })),
-      content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
+      content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), mayBring: (key) => ctMayBring(myId, key), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
       bc: Object.freeze(watched('bc', { bcHostStored: () => bcHostStored(), bcWatchingViewer: () => bcWatchingViewer(), bcMayPublishAv: () => bcMayPublishAv(), bcRole: () => bcRole(), bcPreInRoom: () => bcPreInRoom(), bcEndedInRoom: () => bcEndedInRoom(), bcStartAt: () => bcStartAt(), botViewOn: () => botViewOn, botHidden: (pid) => botHidden(pid), bcModOn: (id, field) => bcModOn(id, field) })),
       blur: Object.freeze(watched('blur', { levelFor: (id, asIfCamOn, cameraOnly, where, shareView) => blurLevelFor(id, asIfCamOn, cameraOnly, where, shareView), tileBlurWhy: (id, st, where) => tileBlurWhy(id, st, where), whyWords: (reason, part) => blurWhyWords(reason, part), localBlurPower: () => localBlurPower(), shadeKey: (id) => shadeKey(id), offer: (id) => blurOffer(id), forcedCamOff: (id) => forcedCamOff(id), hold: (id, where, noXv, share, ask, shareView) => blurHold(id, where, noXv, share, ask, shareView), heldNoteSeen: () => heldNoteSeen(), clearNoPwState: () => clearNoPwState(), xvSwitches: () => xvSwitches(), xvHostOff: () => xvHostOff(), xvInOn: () => xvInOn() })),
       share: Object.freeze(watched('share', { shareBlocked: (id) => shareBlocked(id), sharingScreen: (pid) => sharingScreen(pid), screenSharers: () => screenSharers(), shareOnlyStage: (pid) => shareOnlyStage(pid), mayShareScreen: (id) => mayShareScreen(id), viewerShareUrl: () => viewerShareUrl() })),
@@ -4889,8 +4889,7 @@
     window.__meetLeaveStage = (why) => { if (window.__meetView === 'stage') setView(stageBack || 'fit', why || 'stage-empty'); };
     yield 612;
     changed('paintFit');
-    try { syncFocus(); } catch (e) {}
-    window.__meetRelayout = () => { try { changed('layout'); } catch (e) {} };
+    { try { syncFocus(); } catch (e) {} window.__meetRelayout = () => { try { changed('layout'); } catch (e) {} }; }   // one statement: the step below is ctMayBring's
     // ---- the content area: screens, the app and the agenda, one area with tabs (Nathan 2026-11-11) ----
     // Only video takes a Stage seat. A screen share is still a stager (its
     // feed is a stage feed), but the picture is CONTENT: it shows here, in a
@@ -4919,6 +4918,12 @@
       const r = (window.__contentTrace = window.__contentTrace || []);
       r.push(Object.assign({ t: Date.now(), k }, x || {}));
       if (r.length > 300) r.shift();
+    }
+    // WHO MAY BRING THE ROOM TO A TAB: one rule for the button I see and for an order I receive (meetContent.canBring):
+    // the tab's own person (the sharer, whoever runs the app), an agenda editor, and a host in a hosted room.
+    function ctMayBring(who, key) {
+      const it = CT && who ? CT.items.find((i) => i.key === key) : null;
+      return !!(it && __G.meetContent.canBring(who, it, Object.assign(ctAgCtx(who), { agendaEditor: !!__G.meetAgenda.canEdit(CT.ag, who, ctAgCtx(who)) })));
     }
     yield 623;
 
@@ -5039,8 +5044,7 @@
       } catch (e) { return; }
       ctRefresh();
       const it = CT.items.find((i) => i.key === o.key);
-      const ctx = { adminRoom: hasAdminRoom(), isAdmin: Array.isArray(admins) && admins.indexOf(o.by) >= 0, agendaEditor: !!__G.meetAgenda.canEdit(CT.ag, o.by, ctAgCtx(o.by)) };
-      if (!it || !__G.meetContent.canBring(o.by, it, ctx)) { ctNote('bring-refused', { key: o.key, by: String(o.by).slice(0, 8) }); return; }
+      if (!it || !ctMayBring(o.by, o.key)) { ctNote('bring-refused', { key: o.key, by: String(o.by).slice(0, 8) }); return; }
       const moved = __G.meetContent.bring(CT.st, { key: o.key, at: +o.at, by: o.by });
       ctNote('bring-in', { key: o.key, by: String(o.by).slice(0, 8), moved: moved });
       if (moved) {

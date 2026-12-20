@@ -3945,7 +3945,7 @@
       for (const b of have.values()) b.remove();
       // Tools: bring everyone, see everything, faces (phone), presentation view.
       const selIt = (sv && sv.show === FACES) ? null : (__C.model.content.CT().items.find((i) => i.key === st.sel) || null);
-      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: __C.model.door.hasAdminRoom(), isAdmin: !!__C.model.door.amAdmin(), agendaEditor: __C.model.content.ctCanEditAgenda() }));
+      const mayBring = !!(selIt && __C.model.content.mayBring(selIt.key));   // the core's rule (ctMayBring), the same one an order I receive meets
       ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => __C.act.contentBring(st.sel));
       ctTool('all', __C.model.content.CT().items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; __C.act.trace('content', 'all', { on: st.all }); GifOS.meetContent.sync(st, __C.model.content.CT().items); try { layout(); } catch (e) {} });
       ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? __G.pure.ctText('ctShowFaces', 'Show faces') : __G.pure.ctText('ctHideFaces', 'Hide faces'), '', () => {
