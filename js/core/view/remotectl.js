@@ -27,7 +27,7 @@
     // The meeting's Stage strip has no place here either: it paints into a detached element (declared in setup as the strip's
     // area), never the page's #stagefeed (the phone shows the home picture there).
     var H = K.host(L);
-    var C = H.C;
+    var C = H.C, B = H.B;   // B: the link's paint bus
     // The meeting's own tiles have no place on this page: a detached tile keeps the media plane's bindings working.
     H.fn('makeTile', function (id, name, isMe) {
       var tile = document.createElement('div'), video = document.createElement('video');
@@ -53,7 +53,7 @@
     return {
       names: names,
       // this core runs the Remote Control surface: its media rule (only the proven seat gets anything) holds from now on
-      setup: function () { C.act.rcSurface(); var area = document.createElement('div'); C.act.sink(area, { role: 'strip', id: 'area' }); C.onChanged('media.strip', K.stageTile(C, area, names)); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
+      setup: function () { C.act.rcSurface(); var area = document.createElement('div'); C.act.sink(area, { role: 'strip', id: 'area' }); B.on('media.strip', K.stageTile(C, area, names)); if (GifOS.rcEnd && GifOS.rcEnd.attach) GifOS.rcEnd.attach(routes); },
     };
   }
 

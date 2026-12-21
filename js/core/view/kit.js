@@ -60,7 +60,7 @@
       if (d && d.get) { try { d.get(); } catch (e) { vr(n, document.createElement(/Btn$/.test(n) ? 'button' : 'div')); } }
     });
     return {
-      C: L.core, M: L.media, names: names, needs: needs, counts: counts, fn: fn, vr: vr,
+      C: L.core, M: L.media, B: L.bus, names: names, needs: needs, counts: counts, fn: fn, vr: vr,   // B: the link's paint bus (the core's changed topics)
       wants: function (n) { return own.call(needs, n); },
       // paint(n...): each named paint call the core makes is this surface's one repaint
       paintsAll: function (list, paint) { list.forEach(function (n) { fn(n, paint); }); },   // a paint the core says on the bus is no need: every listed name paints
@@ -1147,8 +1147,9 @@
     function follow() {
       if (followed) return;
       followed = true;
-      C.onChanged('cam', function () { if (isOpen()) close(); });
-      C.onChanged('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
+      if (!opts.B) return;   // opts.B: the link's paint bus, where the core says its topics
+      opts.B.on('cam', function () { if (isOpen()) close(); });
+      opts.B.on('media.cam', function () { if (isOpen()) fillCamDevices(C.model.media.cam()); });
     }
     camCtl = { tap: tap, open: open, close: close, dismiss: dismiss, isOpen: isOpen, pick: pick,
       then: function () { return then; }, anchor: function () { return anchorEl; } };
@@ -1205,8 +1206,8 @@
   // THE CARE LINES: the core says changed('care') when the care camera seat's standing line changes (model.care.line) and
   // changed('alarm') when the camera watch asks about an alarm (model.care.alarm); js/core/view/care.js and alarm.js paint
   // them on any surface that loaded them. The person's presses go back as act.careCamera / act.alarmAnswer; the core decides.
-  function careLines(C) {
-    C.onChanged('care', function () {
+  function careLines(C, B) {   // B: the link's paint bus
+    B.on('care', function () {
       var V = GifOS.careView, line = null, who = null;
       // the line that a GifOS Monitor watches this meeting (model.care.watched: the watching seats' names; [] = none)
       try { who = C.model.care.watched ? C.model.care.watched() : null; } catch (e) { who = null; }
@@ -1215,7 +1216,7 @@
       if (!line || !V || typeof V.camera !== 'function') return;
       try { V.camera(line, function (what, min) { return C.act.careCamera(what, min); }); } catch (e) {}   // min: the pause pick ('pause')
     });
-    C.onChanged('alarm', function () {
+    B.on('alarm', function () {
       var V = GifOS.alarmView, al = null;
       try { al = C.model.care.alarm(); } catch (e) { al = null; }
       if (!al || !V || typeof V.show !== 'function') return;

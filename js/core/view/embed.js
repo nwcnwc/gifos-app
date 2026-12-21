@@ -34,7 +34,7 @@
     // the stage feed this page shows: the area the media plane's Stage strip plays in (declared to the core in setup)
     var stagefeedEl = $('stagefeed');
     var H = K.host(L);
-    var C = H.C, M = H.M, names = H.names, fn = H.fn;
+    var C = H.C, M = H.M, B = H.B, names = H.names, fn = H.fn;
     var micCtl = K.micControls(C, null);   // this player's Mic tap (no Mic button of the meeting's: its own controls call click)
 
     // ---- words -------------------------------------------------------------------------------------------------
@@ -483,7 +483,7 @@
     }
     // the meeting's camera choice (viewKit.camControls; this player has no Camera button of the meeting's: its own
     // controls call tap), placed by this player's own camera button
-    var camCtl = K.camControls(C, null, { place: function (el) { return placeNear(el, $('emb-cam')); } });
+    var camCtl = K.camControls(C, null, { B: B, place: function (el) { return placeNear(el, $('emb-cam')); } });
     addEventListener('resize', function () { var c = $('camchooser'); if (c && !c.hidden) placeNear(c, $('emb-cam')); });
 
     // ---- SELF VIEW AND THE ROW'S TILES (joined seat) ----------------------------------------------------------------
@@ -1204,7 +1204,7 @@
     // Input: unmute, mute, the password, the bar and its panels. Runs after the core's top level.
     function setup() {
     C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
-    C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
+    B.on('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
     $('emb-play').onclick = oneTap;
     // UPDATE: a player never stays on an old release (an old page is refused by the room's relay and would sit on
     // CONNECTING). A framed page has no update bar, so the player reads version.json itself, now, then every
@@ -1338,7 +1338,7 @@
     $('emb-tr-shots').checked = shotsOn();
     $('emb-tr-shots').onchange = function () { C.act.shots(this.checked); trSig = ''; renderTrPanel(); };
     K.shotsTap(C, shotWords);   // a tap on a screenshot opens it full size
-    C.onChanged('media.shots', renderTrPanel);   // a screenshot came or went
+    B.on('media.shots', renderTrPanel);   // a screenshot came or went
     $('emb-react').onclick = function () { setPanel(panel === 'react' ? null : 'react'); };
     $('emb-join').onclick = function () { if (expandOffered() && roomHosted()) showJoinCard(true); };
     $('emb-join-later').onclick = function () { showJoinCard(false); };
