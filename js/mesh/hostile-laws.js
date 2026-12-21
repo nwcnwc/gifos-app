@@ -65,6 +65,7 @@
           if (!named) for (const v of this.cousins.values()) if (v === m.from) { named = true; break; }
           if (!named) for (const v of this.childOf.values()) if (v === m.from) { named = true; break; }
           if (!named && this.callBook.inKnown(m.from) && !this.l372Fresh(m)) named = true;
+          if (!named && m.tag === 12 && m.ttl === 0 && m.hole.pc === 0 && this.coord.pc !== 0 && this.gaFindAt >= 0 && this.TICK - this.gaFindAt <= K.CONFIRM_TTL) named = true;   /* L9.12.19.2: the head my own L5.1 probe reached answers it with a home order */
           if (!named) return false;
           // L37.6 (mesh_seat.inc l26Check): being named is not standing; the order's SIGNER (fo, else the sender) must sit, in my view, where an order for this hole comes from
           if (cellOk(ckey(m.hole))) {

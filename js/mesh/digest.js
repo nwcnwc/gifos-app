@@ -182,11 +182,17 @@
         let named = false; for (let q = 0; q < C * C; q++) { const hk = ckey({ pc: 0, r: Math.floor(q / C), i: q % C }); if (this.occGet(hk) === mm.nc && this.firstHandLive(hk)) named = true; }
         if (!named) for (let t = 0; t < 2; t++) for (let j = (t === 0 ? 1 : 0); j < C; j++) { const c = { pc: 0, r: (this.coord.r + t) % C, i: j }; const k = ckey(c);
           const pc9 = this.l9PullCell.get(k); if (pc9 === undefined || TICK - pc9 >= K.L9_PULL + K.CONFIRM_TTL || this.occGet(k) >= 0 || this.sitting.has(k) || this.softSitting(k) || this.occGet(ckey(down(c))) >= 0) continue;
+          { const d9 = this.l9AsgHk.get(k); if (d9 !== undefined && d9[0] !== mm.nc && TICK - d9[1] <= K.CONFIRM_TTL) continue; }   /* L9.12.19.3: a hole I dealt within the claim window is not ordered to a prober too */
           const jk = 3 * 2 ** 50 + k; const f = this.l9Fwd.get(jk); if (f !== undefined && TICK - f < K.L9_PULL) continue; this.l9Fwd.set(jk, TICK | 0);   // C++ (3ULL<<50)|k
           const nb = []; const ol = ownedLinks(c); for (let q = 0; q < ol.length; q++) { const y = (ckey(ol[q]) === ckey(this.coord)) ? id : this.occGet(ckey(ol[q])); if (y >= 0) nb.push({ k: ckey(ol[q]), v: y }); }
           if (!this.rmName(c, -1, nb)) continue;
           const m = newMsg('FINDLEAF'); m.hole = cc(c); m.nbrs = nb; m.ttl = 0; m.tag = 12; m.mass = this.l13Mass(); if (this.l91213Pc.size >= 8) eraseFirst(this.l91213Pc); this.l91213Pc.set(mm.nc, TICK | 0); this.l91213Wait.delete(mm.nc); this.emit(mm.nc, m); this.trace('L9.12.19-ORDER', id, c, 'to=%d', mm.nc); return;
         }
+      }
+      if (this.coord.pc === 0 && this.coord.i === 0 && sd > 0 && mm.tag === 1 && mm.nc >= 0 && mm.nc !== id && mm.nat !== E.NAT_TURN && mm.ttl > 1 && !(this.rootDec.at >= 0 && !this.rootDec.part && this.rootDec.n <= C * C && this.rootDec.n >= l5home)) {   /* L9.12.24 (b): a home row head with a free cell passes a draining leaf's probe on to the next row head (the answer is L9.12.19's order) */
+        let free9 = false; for (let q = 0; q < C * C && !free9; q++) { const k9 = ckey({ pc: 0, r: Math.floor(q / C), i: q % C }); if (this.occGet(k9) < 0 && !this.sitting.has(k9) && !this.softSitting(k9)) free9 = true; }
+        const fk9 = 6 * 2 ** 50 + hash.hmixId(H_INIT, mm.nc); const f9 = this.l9Fwd.get(fk9);   // C++ (6ULL<<50)|hmixId(H_INIT,nc)
+        if (free9 && !(f9 !== undefined && TICK - f9 < K.L5_PERIOD)) { for (let pass = 0; pass < 2; pass++) for (let t = 1; t < C; t++) { const hk = ckey({ pc: 0, r: (this.coord.r + t) % C, i: 0 }); const h = this.occGet(hk); if (h >= 0 && h !== id && (pass === 1 || this.firstHandLive(hk))) { this.l9Fwd.set(fk9, TICK | 0); const m = msg.clone(mm); m.ttl = mm.ttl - 1; this.emit(h, m); this.trace('L9.12.24-ON', id, mm.coord, 'nc=%d to=%d', mm.nc, h); return; } } }
       }
       if (this.coord.pc === 0 && sd > 0 && mm.nat === E.NAT_TURN) { this.trace('L5.1.1-TURN', this.id, mm.coord, 'nc=%d', mm.nc); return; }   // L5.1.1: L5.1 never homes a TURN seat (its pairs ride its holder; L41.2's witness word needs a pc it cannot open)
       if (this.coord.pc === 0 && sd > 0 && this.rootDec.at >= 0 && !this.rootDec.part && this.rootDec.n <= C * C && this.rootDec.n >= l5home) {
@@ -256,7 +262,7 @@
     compactEligible() {
       const TICK = this.TICK;
       if (!this.hasCoord || this.state !== 3 || this.coord.pc === 0 || this.moving || this.l4Busy()) return false;   // S1 is the top; a mover finishes first
-      const l9small = this.l9Small();   // L9.11
+      const l9small = this.l9Small() || this.l9Drain();   /* L9.12.24 */   // L9.11
       if (!l9small && !this.l43Home()) {
         const settle = K.COMPACT_SETTLE;
         if (TICK - this.seatedAt < settle || TICK - this.healAt < settle || TICK - this.churnAt() < settle) return false;
@@ -270,16 +276,17 @@
     tryCompact() {
       const id = this.id, TICK = this.TICK, lv = this.w.lv;
       if (this.l91213To >= 0 && TICK < this.l91213Until && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && !this.moving) { if (TICK - this.l91213Last >= K.L9_PULL) this.l91213Ask(this.l91213To, true); return; }   // L9.12.13: while my loss is fresh my probe goes to my judge, once a beat
-      const l9small = this.l9Small() || this.l43Home();   // L9.11, L43.1
+      const dr9 = this.l9Drain(); const l9small = this.l9Small() || this.l43Home() || dr9;   /* L9.12.24: a draining leaf probes at beat pace */   // L9.11, L43.1
       if (l9small && this.rootDec.n !== this.l9ProbeN) { this.l9ProbeN = this.rootDec.n; this.l9ProbeGap = K.L5_PERIOD; }
-      if (l9small ? (TICK - this.lastProbeTick < this.l9ProbeGap) : (TICK < this.compactAt)) return;   // rate limit / hysteresis
+      if (l9small ? (TICK - this.lastProbeTick < (dr9 ? K.L5_PERIOD : this.l9ProbeGap)) : (TICK < this.compactAt)) return;   // rate limit / hysteresis
       if (!this.compactEligible()) return;
       { const jit = Math.trunc(this.rng() * K.COMPACT_PERIOD); this.compactAt = l9small ? TICK + K.L5_PERIOD : TICK + K.COMPACT_PERIOD + jit; }
       this.lastProbeTick = TICK; if (l9small) this.l9ProbeGap = Math.min(2 * this.l9ProbeGap, K.COMPACT_PERIOD);
       let up1 = (this.coord.i !== 0) ? this.occGet(ckey({ pc: this.coord.pc, r: this.coord.r, i: 0 })) : -1;
       const o = this.ownerCoord(); if (this.coord.i === 0 && o) up1 = this.occGet(ckey(o));
+      if (up1 < 0 && dr9) { const o9 = FREE.ownerCoordOf({ pc: this.coord.pc, r: this.coord.r, i: 0 }); if (o9) up1 = this.occGet(ckey(o9)); }   /* L9.12.24: a headless row's mate asks its row's owner */
       if (up1 < 0 || up1 === id) return;
-      lv.COMPACT_PROBES++;
+      lv.COMPACT_PROBES++; if (dr9) this.trace('L9.12.24-PROBE', id, this.coord, 'to=%d', up1);
       const m = newMsg('FIND'); m.nc = id; m.tag = 1; m.coord = cc(this.coord); m.ttl = K.COMPACT_TTL;
       // L12: depth >= 2, no other row of my section in my occ, and a transport-proven link to someone I sit beside.
       if (pcDepth(this.coord.pc) >= 2 && this.l12SectionLone() && TICK - this.seatedAt >= K.L12_HOLD) {

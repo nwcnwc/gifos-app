@@ -302,6 +302,8 @@
       // FRAME AUTHORITY: a goodbye frees the LEAVER'S OWN cell
       if (m.id < 0 || !cellOk(m.ck) || (m.mvd && !cellOk(m.mvd)) || !this.provenEv(m, m.id)) return;
       if (this.l40Handed(m)) return;   // L40.3: a yield's goodbye names the cell's holder (gaps4.js)
+      if (m.mv && m.mvd && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && unckey(m.mvd).pc === 0) this.l9DrainNote();   /* L9.12.24: a neighbour's MOVED into Section 1 */
+      if (m.mv && m.mvd && this.hasCoord && this.state === 3 /* L9.12.7.2: a deep head too */) { const vd = []; for (const [ek, ev] of this.l9AsgHk) if (ev[0] === m.id && ek !== m.mvd) vd.push(ek); for (const k of vd) { const hc = unckey(k); this.trace('L9.12.7.1-VOID', id, hc, 'dealt=%d', m.id); this.l9AsgHk.delete(k); } }   /* L9.12.7.1: a deal to a seat that then says MOVED elsewhere is void */
       if (m.bye && !m.mvd && !m.rel && this.hasCoord && this.state === 3 && this.coord.pc === 0) { const lc = unck(m.ck); if (lc.pc !== 0 && lc.i === 0) { const row = { pc: lc.pc, r: lc.r, i: 0 }; const oc = roles.ownerOf(row);   // L1.9.1
           if (oc) { const ok = ckey(oc);
             if (!m.rl && roles.onOwnerWalk(row, this.coord)) { let heir = false; for (let v = 0; v < 2; v++) { const u = this.u2Rows.get(ckey(row) * 2 + v); if (u !== undefined && u.heir === m.id && TICK - u.at <= K.LEASE_T) heir = true; }
