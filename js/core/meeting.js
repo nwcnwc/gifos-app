@@ -21467,7 +21467,7 @@
       // product reaches me only as its maker's mix-minus (mm, mosResolve), so my voice never comes back to me or my row.
       if (c.pc !== 0 && c.i === 0) { const via = upVia(); rowAct.upWay = via ? { to: via, r: c.r } : null; rowAct.mv = null; }
       else if (c.pc === 0 && c.i === 0) {
-        if (rowAct.upWay && !rowAct.mv && rowAct.upWay.r !== c.r) rowAct.mv = { to: rowAct.upWay.to, row: rowAct.upWay.r, ck: T.ckey(c), since: Date.now() };
+        if (rowAct.upWay && !rowAct.mv && rowAct.upWay.r !== c.r) { rowAct.mv = { to: rowAct.upWay.to, row: rowAct.upWay.r, ck: T.ckey(c), since: Date.now() }; if (typeof clog === 'function') clog('move-keep arm ' + String(rowAct.mv.to).slice(0, 6) + ' row ' + rowAct.mv.row); }
         rowAct.upWay = null;
         const mv = rowAct.mv;
         if (mv && mv.ck === T.ckey(c)) {
@@ -21476,7 +21476,7 @@
           const carries = tos.length > 0 && tos.every((p) => { const j = mosJobs.get('sdrow:' + c.r + '>' + p); return !!(j && j.prim); });
           const q = peers.get(mv.to);
           if (!carries && q && q.connected && Date.now() - mv.since < __G.timings.MOVE_SUB_KEEP_MS) push('sub', mv.to, { l14: 1, via: myId, mv: 1 }, null, { own: 'mic' });
-          else rowAct.mv = null;
+          else { if (typeof clog === 'function') clog('move-keep end ' + (carries ? 'carries' : !(q && q.connected) ? 'unlinked' : 'bound') + ' ' + (Date.now() - mv.since) + 'ms'); rowAct.mv = null; }
         } else rowAct.mv = null;
       } else { rowAct.upWay = null; rowAct.mv = null; }
       addProd();
