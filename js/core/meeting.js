@@ -8785,7 +8785,7 @@
     // L2.7.1: the out edge darkens a copy of the out head's mix only; a copy the acting head already sends me is the path.
     // A heir that heals into the head cell keeps its stand-in copies (x2) for the same fail-back hold, so the rows that took
     // them stay fed until its direct copies flow.
-    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0 };
+    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0, upWay: null, mv: null };   // upWay, mv: MOVE.2 (mixIn)
     function rowActing(c) {
       const a = actingHead(c);
       if (!c || c.i === 0) { if (c && rowAct.wasOut && rowAct.actMe) rowAct.healUntil = Date.now() + __G.timings.MOS_SETTLE + 2000; rowAct.wasOut = false; rowAct.actMe = false; return a; }
@@ -17456,7 +17456,7 @@
         // down, and a deeper seat would crop them with the old order.
         const stripReorder = m.key === 'sgs' && !!prevAnn && !annNew
           && ((prevAnn.ids || []).join(',') !== (annIds || []).join(',') || prevAnn.n !== m.n || prevAnn.cols !== m.cols);
-        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
+        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), mv: (m.mv === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
         if (annNew || stripReorder) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
       } else if (m.k === 'mx-beat') {
         stgBeatIn(p, m);
@@ -19742,13 +19742,10 @@
       // send to one more child of its own), held as a served branch ('subu:<pipe peer>'), and every stager's own feed.
       if (from && isPipePeer(from, 'play')) { if (key === 'sdn') return 'subu:' + from; if (key.indexOf('stg:') !== 0) return null; }   // (SUB.13.2: the play side)
       const iAmHead = c.i === 0 || iActAsHead(); // L2.7: the heir stands in for a gone head
-      // MOVE.2: while my voice still goes up my old way (a kept 'sub', below), the product of the seat it goes to carries my
-      // voice. Of that product only the copy its maker sends me itself as my mix-minus (mm) is mine; any other copy (a carrier's,
-      // a bridge's, its 'sub' were it now below me) would play my own voice back to me and my row.
-      if (key === 'sub' || key === 'x2' || key.indexOf('sdrow') === 0) {
-        let kept = null; for (const j of mosJobs.values()) if (j.key === 'sub' && j.keepSince) { kept = String(j.to); break; }
-        if (kept && (String(from) === kept || (meta && String(meta.src) === kept)) && !(key !== 'sub' && String(from) === kept && meta && meta.mm === 1)) return null;
-      }
+      // MOVE.2: while my voice still goes up my old way (rowAct.mv, mixIn), it enters Section 1 through my old row, so every copy of
+      // that row's product carries it. Of those only the copy that row's maker sends me itself as my mix-minus (mm) is mine; any
+      // other (a carrier's x2, a bridge's, a head that holds no branch of mine) would play my own voice back to me and my row.
+      if (rowAct.mv && (key === 'x2' || key.indexOf('sdrow') === 0) && meta && meta.row === rowAct.mv.row && !(meta.mm === 1 && String(meta.src) === String(from))) return null;
       // A branch a row-mate serves (an L14 branch, a pipe), relayed to me under its own key: one job per branch, never sharing
       // the mate's 'sub' (its own down-child's product) or another branch's.
       if (key.indexOf('subl:') === 0) return iAmHead && key.slice(5, 69) !== String(myId).slice(0, 64) ? 'subu:' + key.slice(5, 69) : null;   // (never my own mix relayed back to me)
@@ -19859,7 +19856,7 @@
     // the row+column fabric, two link-disjoint paths. Structural relay slots
     // (sub/x1/x2) keep the plain single sticky claim.
     const isRedun = (rk) => rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || rk === 'sgs' || rk.indexOf('stg:') === 0 || rk.indexOf('sdrow:') === 0;
-    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
+    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm, mv: ann.mv }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
     // The strip's CELL ORDER (STAGE-FACES): who sits in cell 0..n-1, as the
     // compositing seat packed it. At most C peer ids, each a short string;
     // anything else is dropped, and a receiver without it falls back to the
@@ -20892,7 +20889,7 @@
           // mm: I hold my head's mix for this branch (its mix-minus), so the branch no longer gets my head's room mix from me
           // (mixIn): my head may fold the branch into the room from here on.
           const mmRel = mosIn.get('sdxu:' + bh), mm = pipes.indexOf(bh) < 0 && mmRel && mmRel.stream ? { mm: 1 } : {};
-          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf), mm), mk, uf.stream, false);
+          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf), mm, uf.meta && uf.meta.mv === 1 ? { mv: 1 } : {}), mk, uf.stream, false);
         }
         // plane 5606: sdn of a held sdxu to that l14 head, only past the row
         if (beyondRow) for (const h of l14Heads) {
@@ -21201,7 +21198,7 @@
         const pipes = pipePeers(), pipesS = pipePeers('send');   // SUB.13.2: the ear plays the play side, the pipe sends the send side
         const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('play'));
         const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
-        const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via));
+        const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1);   // MOVE.2: a moved talker's kept voice
         let roomV = false, roomMeta = null, roomPic = null;
         if (c.pc === 0) {
           const pk = (0, /*()*/__M.packFor)('room');
@@ -21416,17 +21413,16 @@
             let sh = null; try { sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; if (sh && rowMates().indexOf(sh) >= 0) sh = null; } catch (e) { sh = null; }   // (a lifted mix plan has no TURN links)
             if (sh) return;
             const direct = { row: c.r, h: 0, src: myId };
-            // MOVE.2: MIX-MINUS FOR A SEAT WHOSE VOICE IS IN MY PRODUCT. A seat that left my down cell for Section 1 keeps its
-            // voice coming up to me (its kept 'sub') until its own row's product carries. My row's product to that seat carries
-            // all of my row but that voice (mm), so it never hears itself back through me; every other seat gets the product.
+            // MOVE.2: MIX-MINUS BY BRANCH. A seat whose branch I fold into my product (subu:<seat>: a talker that left my row's tree
+            // for another Section-1 row keeps its voice coming up to me until its own row's product carries) gets my product less
+            // that branch (mm), so it never hears itself back through me; every other seat gets the product.
             const minusFor = (pid) => {
-              let js = -1; for (let j = 0; j < Cn; j++) { const f = mosIn.get('sub:' + j); if (f && pid && String(f.via) === String(pid)) { js = j; break; } }
-              if (js < 0) return null;
+              if (!pid || !mosIn.has('subu:' + pid)) return null;
               const parts = [];
               for (let j = 0; j < Cn; j++) {
                 const fp = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
                 if (fp && fp !== pid && stagers.indexOf(fp) < 0) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]); }
-                const sf = mosIn.get('sub:' + j); if (j !== js && sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
+                const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
               }
               for (const [mk, uf] of mosIn) if (mk.indexOf('subu:') === 0 && uf && uf.stream && !uf.deadAt && mk.slice(5) !== String(pid)) parts.push(['u' + mk.slice(5), { in: mk }]);
               return { mix: 'mm' + pid, parts: parts };
@@ -21463,23 +21459,26 @@
         // A non-head's send to a seat it serves (a pipe end, an L14 uplink) is ONE row, listed above: its mix carrying the row's
         // picture (the l14 pack) while its head's copy for that seat does not flow. A picture with no sound is never sent.
       }
-      // MOVE.2: MAKE-BEFORE-BREAK UP. A 'sub' I still ship as a Section-1 head was my product's way up from my last cell: the
-      // seat it reaches mixes my voice into its row's product, which every other row plays while its view of my new cell
-      // catches up. It stays, my voice only (my product is my new row's now, which goes out as sdrow), until every column
-      // mate plays my row's product as its primary copy (its want names it, pr), or MOVE_SUB_KEEP_MS at most; then it ends at
-      // once (reapJobs). The seat it reaches sends me its product less my voice (mm, above), and no other copy of it is mine
-      // (mosResolve), so my voice never comes back to me or my row. It is listed before any product row: a new head's packer
-      // may not have a picture yet, and the old way must not wait for it.
-      if (iAmHead && c.pc === 0) {
-        const mates = T.colMates(c).map((m) => occPid(m)).filter(Boolean);
-        const carries = mates.length > 0 && mates.every((p) => { const j = mosJobs.get('sdrow:' + c.r + '>' + p); return !!(j && j.prim); });
-        for (const j of mosJobs.values()) {
-          if (j.key !== 'sub' || !j.to) continue;
-          if (!j.keepSince) j.keepSince = Date.now();
-          const q = peers.get(j.to);
-          if (!carries && q && q.connected && Date.now() - j.keepSince < __G.timings.MOVE_SUB_KEEP_MS) push('sub', j.to, { src: myId }, null, { own: 'mic' });
-        }
-      }
+      // MOVE.2: MAKE-BEFORE-BREAK UP. A deep head's product goes up one way (ONE WAY UP); I note that way while I hold it. When I
+      // take a Section-1 head cell of another row, my voice keeps going up that way, my voice only and as a branch of its own
+      // (subu at the far end, l14 + mv: never the 'sub' slot a new child of that seat takes), so the rows that hear me through
+      // my old row keep hearing me while their view of my new cell catches up. It ends at once (reapJobs) when every seat I send
+      // my row's product to plays it as its primary copy (their want says pr), or after MOVE_SUB_KEEP_MS. Meanwhile my old row's
+      // product reaches me only as its maker's mix-minus (mm, mosResolve), so my voice never comes back to me or my row.
+      if (c.pc !== 0 && c.i === 0) { const via = upVia(); rowAct.upWay = via ? { to: via, r: c.r } : null; rowAct.mv = null; }
+      else if (c.pc === 0 && c.i === 0) {
+        if (rowAct.upWay && !rowAct.mv && rowAct.upWay.r !== c.r) rowAct.mv = { to: rowAct.upWay.to, row: rowAct.upWay.r, ck: T.ckey(c), since: Date.now() };
+        rowAct.upWay = null;
+        const mv = rowAct.mv;
+        if (mv && mv.ck === T.ckey(c)) {
+          const tos = T.colMates(c).map((m) => occPid(m)).filter(Boolean);
+          const sv = meshSeat(); for (const b of (sv && sv.s1Bridges ? sv.s1Bridges() : [])) if (tos.indexOf(b) < 0) tos.push(b);
+          const carries = tos.length > 0 && tos.every((p) => { const j = mosJobs.get('sdrow:' + c.r + '>' + p); return !!(j && j.prim); });
+          const q = peers.get(mv.to);
+          if (!carries && q && q.connected && Date.now() - mv.since < __G.timings.MOVE_SUB_KEEP_MS) push('sub', mv.to, { l14: 1, via: myId, mv: 1 }, null, { own: 'mic' });
+          else rowAct.mv = null;
+        } else rowAct.mv = null;
+      } else { rowAct.upWay = null; rowAct.mv = null; }
       addProd();
       return out;
     }
@@ -21505,7 +21504,7 @@
       const pipes = beyondRow ? pipePeers() : [];
       const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipes);
       const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
-      const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && (iAmHead || actHead) && rowMatePid(uf.via));
+      const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && (iAmHead || actHead) && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1 && (iAmHead || actHead));   // MOVE.2
       function faceTile(id, ord, pid, mute) {
         if (!pid || !(0, /*()*/__M.faceLive)(pid)) return null;
         const tile = { id: id, ord: ord, ref: { face: pid }, n: 1, cols: 1, ids: [String(pid)], fit: fitFor(pid), lbl: stadLbl(pid), pid: pid, sound: 0 };
@@ -21631,7 +21630,7 @@
       for (const [jk, job] of [...mosJobs]) {
         if (wanted.has(jk)) { job.unwantedAt = 0; job.wantCk = ckU; continue; }
         if (subWanted && job.key === 'sub') { unshipJob(jk, true); continue; }
-        if (job.key === 'sub' && job.keepSince) { unshipJob(jk, true); continue; }   // MOVE.2: a kept sub ends the sweep its hold ends
+        if (job.key === 'sub' && c && c.pc === 0) { unshipJob(jk, true); continue; }   // MOVE.2: a Section-1 seat has no way up: a kept voice ends the sweep its hold ends
         if (!peers.has(job.to) || stgEnded(job.key) || doorBarred(job.to)) { unshipJob(jk, true); if (stgEnded(job.key)) (0, /*()*/__M.dropContainer)(jk); continue; } // a copy of an ended stage has no flicker to wait out: the beat already waited
         if (job.wantCk && job.wantCk !== ckU && job.key.indexOf('stg:') !== 0 && job.key !== 'sgs') { unshipJob(jk, true); continue; }
         if (!job.unwantedAt) job.unwantedAt = nowU;
