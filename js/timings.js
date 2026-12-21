@@ -273,6 +273,7 @@
     MOS_SETTLE: 5000,   // ms
     MOVE_HELLO_RETRY_MS: 400,   // ms
     MOVE_PAGE_LIFE_MS: 120000,   // ms
+    MOVE_SUB_KEEP_MS: 10000,   // ms
     MUTE_TAIL_MS: 1000,   // ms
     MYROOM_CARD_LIFE_MS: 31536000000,   // ms
     MYROOM_GKEY_WAIT_MS: 3000,   // ms
