@@ -131,7 +131,6 @@
       "net": { get: function () { return net; }, enumerable: true, configurable: true },
       "newMeetAudioContext": { get: function () { return newMeetAudioContext; }, enumerable: true, configurable: true },
       "occPid": { get: function () { return occPid; }, enumerable: true, configurable: true },
-      "onChanged": { get: function () { return onChanged; }, enumerable: true, configurable: true },
       "outboundPlan": { get: function () { return outboundPlan; }, enumerable: true, configurable: true },
       "outgoingHeld": { get: function () { return outgoingHeld; }, set: function (v) { outgoingHeld = v; }, enumerable: true, configurable: true },
       "owedStream": { get: function () { return owedStream; }, enumerable: true, configurable: true },
@@ -262,7 +261,7 @@
       // state(id) 'live' | 'late' | 'gone'; count() the head count people read; size() the count decisions read; others() members other
       // than me; hosted() the room's host is present; massLeave() many seats just went (L13); embed(holdLine) the embed's line.
       members: Object.freeze(watched('members', { ids: () => rosterIds, byeHeld: (pid) => byeHeld(pid), far: () => farCount(), state: (pid) => memberState(pid), count: () => headCount(), people: () => peopleNow(), hosted: () => embedHosted(), massLeave: () => massLeaving(), embed: (holdLine) => embedVerdict(holdLine), seedForTest: (id, name, st) => seedTestMember(id, name, st), roomHeadCount: () => roomHeadCount() })),
-      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, hbLastAt: () => hbLastAt, hbLastMono: () => hbLastMono, frozeGap: () => frozeGap, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
+      roster: Object.freeze(watched('roster', { faceLevel: (s) => faceLevel(s), peers: () => peers, statusOf: () => statusOf, rosterNames: () => rosterNames, rosterTiles: () => rosterTiles, rosterIds: () => rosterIds, speakingOf: () => speakingOf, devOf: () => devOf, vcrops: () => vcrops, reactStats: () => reactStats, audienceReactCounts: () => audienceReactCounts, displayName: (pid) => displayName(pid), isRowMate: (pid) => isRowMate(pid), rosterRows: () => rosterRows(), whoRows: () => whoRows(), whoFaceState: (r) => whoFaceState(r), whoAddrLines: (r) => whoAddrLines(r), whoFileText: () => whoFileText(), viewerCropOf: (key) => viewerCropOf(key), cardFor: (pid) => cardFor(pid) })),
       door: Object.freeze(watched('door', { waitQueue: () => waitQueue, meetWait: () => meetWait, waitDeclined: () => waitDeclined, modTable: () => modTable, admins: () => admins, adminsNow: () => adminsNow(), hasRoomPw: () => hasRoomPw(), pwProvisional: () => pwProvisional, pwEpoch: () => pwEpoch, statusHoldUntil: () => statusHoldUntil, dockCalmMs: () => dockCalmMs, amAdmin: () => amAdmin, hasAdminRoom: () => hasAdminRoom(), mayHost: () => mayHost(), modOf: (id) => modOf(id), pwBlocked: () => pwBlocked, iAmWaiting: () => iAmWaiting(), waitingSince: () => waitingSince(), waitingRows: () => waitingRows(), holdDoor: () => holdDoor, admDeadline: () => admDeadline, leftDialogUp: () => leftDialogUp() })),
       // the 10-second Replay on this device (the media plane's replay ear): its last state, or null where no plane offers one
       replay: Object.freeze(watched('replay', { state: () => replayNow })),
@@ -277,7 +276,7 @@
       net: Object.freeze(watched('net', { meterKit: () => dbgMeterKit, net: () => net, meshNode: () => meshNode, meshOn: () => meshOn(), socketed: () => relaySocketed(), relayVia: () => relayVia, relayJobs: () => relayJobs, stageSenders: () => stageSenders, auxSenders: () => auxSenders, subWant: () => subWant, ac: () => ac, DLOG: () => DLOG, dlogRec: () => dlogRec, seated: (cell) => seatedNow(cell), myCell: () => meshCoord(), cellPid: (c) => occPid(c), islandApart: () => islandApart(), stadiumMeta: () => stadiumMeta(), stageFeed: (pre) => stageFeedStream(pre), statusPlane: () => statusPlaneFacts(), turnHeld: (pid, facts) => turnHeld(pid, facts), fsFarCells: () => fsFarCells(), fsFarTalkers: (cells) => fsFarTalkers(cells), dlogStoreGet: () => dlogStoreGet() })),
       // REMOTE CONTROL (js/remotectl): the other seat of a two-seat session, its received tracks, the channel's unsent bytes.
       rc: Object.freeze(watched('rc', { seats: () => rcSeats(), linked: (pid) => rcLinked(pid), isHost: (pid) => rcIsHost(pid), tracks: (pid) => rcTracks(pid), buffered: (pid) => rcBuffered(pid) })),
-      content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
+      content: Object.freeze(watched('content', { CT: () => CT, ctRefresh: () => ctRefresh(), contentHas: () => contentHas(), ctAgHidden: () => ctAgHidden(), ctAgendaClock: () => ctAgendaClock(), ctAgendaShortTime: () => ctAgendaShortTime(), ctAgendaOver: () => ctAgendaOver(), ctCanEditAgenda: () => ctCanEditAgenda(), mayBring: (key) => ctMayBring(myId, key), ctAgCtx: (who) => ctAgCtx(who), ctAgendaWhoText: () => ctAgendaWhoText(), ctFocusSources: () => ctFocusSources() })),
       bc: Object.freeze(watched('bc', { bcHostStored: () => bcHostStored(), bcWatchingViewer: () => bcWatchingViewer(), bcMayPublishAv: () => bcMayPublishAv(), bcRole: () => bcRole(), bcPreInRoom: () => bcPreInRoom(), bcEndedInRoom: () => bcEndedInRoom(), bcStartAt: () => bcStartAt(), botViewOn: () => botViewOn, botHidden: (pid) => botHidden(pid), bcModOn: (id, field) => bcModOn(id, field) })),
       blur: Object.freeze(watched('blur', { levelFor: (id, asIfCamOn, cameraOnly, where, shareView) => blurLevelFor(id, asIfCamOn, cameraOnly, where, shareView), tileBlurWhy: (id, st, where) => tileBlurWhy(id, st, where), whyWords: (reason, part) => blurWhyWords(reason, part), localBlurPower: () => localBlurPower(), shadeKey: (id) => shadeKey(id), offer: (id) => blurOffer(id), forcedCamOff: (id) => forcedCamOff(id), hold: (id, where, noXv, share, ask, shareView) => blurHold(id, where, noXv, share, ask, shareView), heldNoteSeen: () => heldNoteSeen(), clearNoPwState: () => clearNoPwState(), xvSwitches: () => xvSwitches(), xvHostOff: () => xvHostOff(), xvInOn: () => xvInOn() })),
       share: Object.freeze(watched('share', { shareBlocked: (id) => shareBlocked(id), sharingScreen: (pid) => sharingScreen(pid), screenSharers: () => screenSharers(), shareOnlyStage: (pid) => shareOnlyStage(pid), mayShareScreen: (id) => mayShareScreen(id), viewerShareUrl: () => viewerShareUrl() })),
@@ -364,9 +363,9 @@
       joinWithPw: (v) => joinWithPw(v),
       pwBan: (id) => pwBan(id),
       pwSetRoom: (v, vo) => pwSetRoom(v, vo),
+      pwRekeyWait: (then) => pwRekeyWait(then),
       setWaitingRoom: (on) => setWaitingRoom(on),
       hostSpot: (id) => hostSpot(id),
-      hostRename: (pid) => hostRename(pid),
       moderate: (target, field, on) => setMod(target, field, on),
       setVq: (label) => setVq(label),
       learnFoldedNames: () => learnFoldedNames(),
@@ -464,7 +463,6 @@
       flipCamera: () => flipCameraAct(),
       // the Song pill (lead a song, or end mine) and the freeze resume (a frozen tab reloads into the meeting)
       sing: () => toggleSing(),
-      resumeReload: () => resumeReloadAct(),
     });
 
     // THE 10-SECOND REPLAY (local only: nothing is sent, kept or exported). The media plane that can replay what this
@@ -480,11 +478,10 @@
     // language the module that starts this script loads the catalog first, so the
     // first paint is already in that language.
     const L10N = __G.i18n || null,
-      // THE NOTIFY MECHANISM's two calls (THINZERO): the subscriptions live in the link's paint bus (js/core/host.js), so a
-      // view part subscribes before the core has run; declared here, at the core's first values, so a paint said at any
-      // later step is heard. The core's own repaints of the meeting view are topics too, named after the painter.
-      // changed() answers whether any painter heard it: a fact of the link, used only as a yes / no (no painter's answer travels).
-      onChanged = (topic, fn, now) => (__L.bus ? __L.bus.on(topic, fn, now) : []),
+      // THE NOTIFY MECHANISM (THINZERO): the subscriptions live in the link's paint bus (js/core/host.js), where every view
+      // part subscribes itself (bus.on) before the core has run; the core says a topic changed here, at its first values, so
+      // a paint said at any later step is heard. The core's own repaints of the meeting view are topics too, named after the
+      // painter. changed() answers whether any painter heard it: a fact of the link, used only as a yes / no.
       changed = (topic, ...facts) => (__L.bus ? __L.bus.say(topic, ...facts) : false);
     // Answers the meeting keeps for itself that the page's elements used to hold: the "you left" screen is up
     // (#left-modal: a leave, or a full door's screen), and it is a full door's (the subscription library takes that one
@@ -2399,6 +2396,8 @@
         return true;
       },
       holding() { return holdDoor; },
+      // The room's door is held for a newcomer: a host turned the waiting room on (dhold) and a host is here to admit.
+      doorHeld() { const h = (modTable['*'] || {}).dhold; return !!(h && h.on && admins.length); },
       // True while this id must not receive HOME. Fail closed if the
       // waiting room is on and they have not been admitted.
       blocks(id) {
@@ -4889,8 +4888,7 @@
     window.__meetLeaveStage = (why) => { if (window.__meetView === 'stage') setView(stageBack || 'fit', why || 'stage-empty'); };
     yield 612;
     changed('paintFit');
-    try { syncFocus(); } catch (e) {}
-    window.__meetRelayout = () => { try { changed('layout'); } catch (e) {} };
+    { try { syncFocus(); } catch (e) {} window.__meetRelayout = () => { try { changed('layout'); } catch (e) {} }; }   // one statement: the step below is ctMayBring's
     // ---- the content area: screens, the app and the agenda, one area with tabs (Nathan 2026-11-11) ----
     // Only video takes a Stage seat. A screen share is still a stager (its
     // feed is a stage feed), but the picture is CONTENT: it shows here, in a
@@ -4919,6 +4917,12 @@
       const r = (window.__contentTrace = window.__contentTrace || []);
       r.push(Object.assign({ t: Date.now(), k }, x || {}));
       if (r.length > 300) r.shift();
+    }
+    // WHO MAY BRING THE ROOM TO A TAB: one rule for the button I see and for an order I receive (meetContent.canBring):
+    // the tab's own person (the sharer, whoever runs the app), an agenda editor, and a host in a hosted room.
+    function ctMayBring(who, key) {
+      const it = CT && who ? CT.items.find((i) => i.key === key) : null;
+      return !!(it && __G.meetContent.canBring(who, it, Object.assign(ctAgCtx(who), { agendaEditor: !!__G.meetAgenda.canEdit(CT.ag, who, ctAgCtx(who)) })));
     }
     yield 623;
 
@@ -5039,8 +5043,7 @@
       } catch (e) { return; }
       ctRefresh();
       const it = CT.items.find((i) => i.key === o.key);
-      const ctx = { adminRoom: hasAdminRoom(), isAdmin: Array.isArray(admins) && admins.indexOf(o.by) >= 0, agendaEditor: !!__G.meetAgenda.canEdit(CT.ag, o.by, ctAgCtx(o.by)) };
-      if (!it || !__G.meetContent.canBring(o.by, it, ctx)) { ctNote('bring-refused', { key: o.key, by: String(o.by).slice(0, 8) }); return; }
+      if (!it || !ctMayBring(o.by, o.key)) { ctNote('bring-refused', { key: o.key, by: String(o.by).slice(0, 8) }); return; }
       const moved = __G.meetContent.bring(CT.st, { key: o.key, at: +o.at, by: o.by });
       ctNote('bring-in', { key: o.key, by: String(o.by).slice(0, 8), moved: moved });
       if (moved) {
@@ -5233,11 +5236,11 @@
       sinks = new Map(), // role + ':' + id -> { el, facts }: the elements the view declared media plays into (act.sink / act.unsink)
       sinksOf = (role, id) => Array.from(sinks.values()).filter((s) => s.facts.role === role && (id === undefined || s.facts.id === id)).map((s) => s.el),   // model.media.sinks
       faceShownOf = (el) => (0, /*()*/__M.order)('faceShown', el) | 0,   // model.media.faceShown: the level a face the view holds shows now (the plane's FACE block reads it)
-      // THE NOTIFY MECHANISM (LAYERDONE): the core says a topic changed; whoever paints it (the view) subscribed with
-      // onChanged. Synchronous, in subscription order, so paint order is what a direct call gave; a throwing painter
+      // THE NOTIFY MECHANISM (LAYERDONE): the core says a topic changed; whoever paints it (the view) subscribed on the
+      // link's paint bus (bus.on). Synchronous, in subscription order, so paint order is what a direct call gave; a throwing painter
       // never stops the next one. A painter that subscribes paints the present state at once (unless it says false). Topics:
       // 'transcript' (the Transcript window and its button), 'media.<kind>' (a plane report, planMeasured).
-      // onChanged and changed: declared at the core's first values (beside L10N), so a paint said at any step is heard.
+      // changed: declared at the core's first values (beside L10N), so a paint said at any step is heard.
       // UP FROM THE PLANE, kept: the last report of each kind (planMeasured), served to the view as model.media.<kind>()
       // (null before the first). Declared here, before the plane's first report at load (the power facts).
       planMeasures = {},
@@ -6497,7 +6500,9 @@
           try { onStage = stageIds().includes(id); } catch (e2) {}
           try { const m = modOf(id).mute; roomMute = !!(m && m.on); } catch (e3) {}
         }
-        rows.push({ id, name: hostRename(id) || (p && p.name) || rosterNames[id] || (f && f.nm) || 'Guest', me: false, bot: !!st.bot, far: !!(f && f.far && !tiled), fold: !tiled, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, reconnecting: !!st.rcw, stage: tiled && (onStage || hostSpot(id)), roomMute });
+        rows.push({ id, name: hostRename(id) || (p && p.name) || rosterNames[id] || (f && f.nm) || 'Guest', me: false, bot: !!st.bot, far: !!(f && f.far && !tiled), fold: !tiled, muted: !!st.muted, camOff: !!st.camOff, hand: !!st.hand, reconnecting: !!st.rcw, stage: tiled && (onStage || hostSpot(id)), roomMute,
+          // an open room's name reset, attributed like every open-room order: who did it ('' when the name was not reset)
+          resetBy: !hasAdminRoom() && hostRename(id) === RENAME_RESET ? String(((modTable[id] || {}).rename || {}).by || 'someone').slice(0, NAME_MAX) : '' });
       }
       rows.sort((a, b) => {
         if (a.me !== b.me) return a.me ? -1 : 1;
@@ -8780,7 +8785,7 @@
     // L2.7.1: the out edge darkens a copy of the out head's mix only; a copy the acting head already sends me is the path.
     // A heir that heals into the head cell keeps its stand-in copies (x2) for the same fail-back hold, so the rows that took
     // them stay fed until its direct copies flow.
-    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0 };
+    var rowAct = { wasOut: false, holdUntil: 0, actMe: false, healUntil: 0, upWay: null, mv: null };   // upWay, mv: MOVE.2 (mixIn)
     function rowActing(c) {
       const a = actingHead(c);
       if (!c || c.i === 0) { if (c && rowAct.wasOut && rowAct.actMe) rowAct.healUntil = Date.now() + __G.timings.MOS_SETTLE + 2000; rowAct.wasOut = false; rowAct.actMe = false; return a; }
@@ -12238,7 +12243,7 @@
     }
 
     let room = null;
-    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = ''; // provisional: admin-room stored pw awaiting the door's verdict (roster.locked)
+    let roomPw = '', pwBlocked = false, pwProvisional = false, pwBring = '', pwRekeyHeld = false; // provisional: admin-room stored pw awaiting the door's verdict (roster.locked); pwRekeyHeld: a re-key waits for the seat (pwRekeyWait)
     // A REMEMBERED PASSWORD IS A CANDIDATE, NOT A CREDENTIAL (§LOCK, 2026-08-06).
     // sid/tok are password-FREE and the room key is password-BOUND, on purpose
     // (routing identity must not move when a room re-keys) — but that means two
@@ -15557,6 +15562,18 @@
       changed('renderFiles'); // reflect the new password state (files allowed / the lock note)
       reactRoomState(); // the password is the key to clear video — re-derive MY tiles now, not on the next heartbeat
     }
+    // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames under a
+    // key the room lacks, and a seated page holds a door's password frame until it is a member, so neither side ever moves.
+    // The wait is bounded; a room with nobody to admit me seats at once. True when the re-key waits: then() (the Save
+    // again) runs once seated or past PW_REKEY_SEAT_MS, and meets no second wait.
+    function pwRekeyWait(then) {
+      if (pwRekeyHeld || !meshOn() || seatedNow(true)) return false;
+      pwRekeyHeld = true;
+      const t0 = Date.now();
+      const again = () => { if (seatedNow(true) || Date.now() - t0 > __G.timings.PW_REKEY_SEAT_MS) { then(); pwRekeyHeld = false; } else setTimeout(again, __G.timings.PW_REKEY_POLL_MS); };
+      setTimeout(again, __G.timings.PW_REKEY_POLL_MS);
+      return true;
+    }
     yield 1695;
     // HOST KEY AND ROOM PASSWORD, BELOW THE VIEW (the view reaches these through act.*). The view hands over what
     // the person typed and shows what comes back; the host key, and every password this device keeps, stay here.
@@ -17439,7 +17456,7 @@
         // down, and a deeper seat would crop them with the old order.
         const stripReorder = m.key === 'sgs' && !!prevAnn && !annNew
           && ((prevAnn.ids || []).join(',') !== (annIds || []).join(',') || prevAnn.n !== m.n || prevAnn.cols !== m.cols);
-        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
+        mosAnn.set(ak, { streamId: m.streamId, col: m.col, row: m.row, src: (m.src ? String(m.src).slice(0, 64) : undefined), n: m.n, cols: m.cols, mt: m.mt, h: (typeof m.h === 'number' ? m.h : undefined), ao: (m.ao === 1 ? 1 : undefined), sb: (m.sb === 1 ? 1 : undefined), vp: mxPath(m.vp), l14: (m.l14 === 1 ? 1 : undefined), via: (typeof m.via === 'string' ? m.via.slice(0, 64) : undefined), pipe: (m.pipe === 1 ? 1 : undefined), pv: (m.pv === 1 ? 1 : undefined), mm: (m.mm === 1 ? 1 : undefined), mv: (m.mv === 1 ? 1 : undefined), ids: annIds, alag: (typeof m.alag === 'number' && isFinite(m.alag) ? Math.max(0, Math.min(2000, m.alag)) : undefined), at: Date.now() });
         if (annNew || stripReorder) (0, /*()*/__M.schedReconcile)(); else (0, /*()*/__M.schedClaim)();
       } else if (m.k === 'mx-beat') {
         stgBeatIn(p, m);
@@ -19725,6 +19742,10 @@
       // send to one more child of its own), held as a served branch ('subu:<pipe peer>'), and every stager's own feed.
       if (from && isPipePeer(from, 'play')) { if (key === 'sdn') return 'subu:' + from; if (key.indexOf('stg:') !== 0) return null; }   // (SUB.13.2: the play side)
       const iAmHead = c.i === 0 || iActAsHead(); // L2.7: the heir stands in for a gone head
+      // MOVE.2: while my voice still goes up my old way (rowAct.mv, mixIn), it enters Section 1 through my old row, so every copy of
+      // that row's product carries it. Of those only the copy that row's maker sends me itself as my mix-minus (mm) is mine; any
+      // other (a carrier's x2, a bridge's, a head that holds no branch of mine) would play my own voice back to me and my row.
+      if (rowAct.mv && (key === 'x2' || key.indexOf('sdrow') === 0) && meta && meta.row === rowAct.mv.row && !(meta.mm === 1 && String(meta.src) === String(from))) return null;
       // A branch a row-mate serves (an L14 branch, a pipe), relayed to me under its own key: one job per branch, never sharing
       // the mate's 'sub' (its own down-child's product) or another branch's.
       if (key.indexOf('subl:') === 0) return iAmHead && key.slice(5, 69) !== String(myId).slice(0, 64) ? 'subu:' + key.slice(5, 69) : null;   // (never my own mix relayed back to me)
@@ -19835,7 +19856,7 @@
     // the row+column fabric, two link-disjoint paths. Structural relay slots
     // (sub/x1/x2) keep the plain single sticky claim.
     const isRedun = (rk) => rk === 'sdm' || rk === 'sdx' || rk === 'sdn' || rk === 'sgs' || rk.indexOf('stg:') === 0 || rk.indexOf('sdrow:') === 0;
-    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
+    const annMeta = (ann) => { const m = { col: ann.col, row: ann.row, n: ann.n, cols: ann.cols, mt: ann.mt, h: ann.h, ids: ann.ids, ao: ann.ao, sb: ann.sb, vp: ann.vp, alag: ann.alag, l14: ann.l14, via: ann.via, pipe: ann.pipe, pv: ann.pv, mm: ann.mm, mv: ann.mv }; if (ann.src) m.src = String(ann.src).slice(0, 64); return m; };
     // The strip's CELL ORDER (STAGE-FACES): who sits in cell 0..n-1, as the
     // compositing seat packed it. At most C peer ids, each a short string;
     // anything else is dropped, and a receiver without it falls back to the
@@ -20003,7 +20024,7 @@
       return (ownStd && fresh(ownStd) ? ownStd : null) || best || ownStd || others[0];
     }
     yield 2319; // rk -> { wakeAt, f0, prefSince, lastSwitch, dark, lastBytes, lastAdvanceAt, q, fp, fpDecayAt, flowSince, b0, d0, stdFdec, claimAt } (wake/failback/watchdog state)
-    const mkFb = () => ({ wakeAt: 0, f0: 0, prefSince: 0, lastSwitch: 0, dark: false, lastBytes: -1, lastAdvanceAt: 0, q: 0, fp: 0, fpDecayAt: 0, flowSince: 0, b0: -1, d0: -1, stdFdec: -1, stdB: -1, stdAdvAt: 0, claimAt: 0, hadPref: false, left: null, pvB: -1, pvAt: 0 });
+    const mkFb = () => ({ wakeAt: 0, f0: 0, prefSince: 0, lastSwitch: 0, dark: false, lastBytes: -1, lastAdvanceAt: 0, q: 0, fp: 0, fpDecayAt: 0, flowSince: 0, b0: -1, d0: -1, stdFdec: -1, stdB: -1, stdAdvAt: 0, claimAt: 0, hadPref: false, left: null, prefMakers: null, pvB: -1, pvAt: 0 });
     // The PREFERRED announcer of a redundant slot: the tree-direct path the
     // media plane names as the producer's own leg. Failback aims here; any
     // other live path is a legitimate carrier but only a stand-in.
@@ -20310,6 +20331,28 @@
     function anchorAnswers() { const sv = meshSeat(); return !!(sv && sv.anchorAnswers); }
     function claimRedun(rk, arr) {
       const now = Date.now();
+      // MOVE.1: the seat that made a copy (a carried copy names its maker as src), and the makers a slot has played as its
+      // preferred path: a return to one of them is what the settle window guards; any other maker is a new holder.
+      const PREF_MAKERS_MAX = 8;   // a cell sees few holders in a slot's life; the oldest is forgotten past this (a count, not a timing)
+      const makerOf = (e) => (e && e.meta && e.meta.src) || (e && e.via) || null;
+      const prefMade = (fb, e) => {
+        const m = makerOf(e); if (!m) return;
+        const l = fb.prefMakers || (fb.prefMakers = []); const i = l.indexOf(m); if (i >= 0) l.splice(i, 1);
+        l.push(m); if (l.length > PREF_MAKERS_MAX) l.shift();
+      };
+      // MOVE.1: the seat that holds the cell a slot's preferred path is anchored on (the cell prefCand reads): a row's head for
+      // sdrow, my up seat for sdn, my head for sdx and sdm, my tree hop for sgs and (below Section 1) for a stage copy. null when
+      // no cell anchors the path (a Section-1 stage copy names its producer in its key) or the cell is not known.
+      const pathHolder = (rk) => {
+        const c = meshCoord(); if (!c) return null;
+        const hop = () => { const co = c.i === 0 ? net.topo.up(c) : { pc: c.pc, r: c.r, i: 0 }; return co ? occPid(co) : null; };
+        if (rk.indexOf('sdrow:') === 0) return occPid({ pc: 0, r: +rk.slice(6), i: 0 }) || null;
+        if (rk === 'sdn') return upVia() || sdnAnchorPid() || null;
+        if (rk === 'sdx') return occPid({ pc: c.pc, r: c.r, i: 0 }) || null;
+        if (rk === 'sdm') return rowHeadPid(c) || null;
+        if (rk === 'sgs' || (rk.indexOf('stg:') === 0 && c.pc !== 0)) return hop() || null;
+        return null;
+      };
       // Resolve every announcer to its (possibly parked) incoming stream.
       const cand = [];
       for (const a of (stgEnded(rk) ? [] : arr)) { // an ended stage has no copy to claim: the standby goes now, the claim after MOS_GRACE
@@ -20345,6 +20388,7 @@
           if (DEBUG_ON && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'claim', 'first claim ' + (pref && pick === pref ? 'pref' : 'live'));
           fb.claimAt = now; fb.lastBytes = -1; fb.lastAdvanceAt = 0; fb.q = 0; fb.flowSince = 0; fb.suspect = false; fb.stdTried = null; fb.pvB = -1; fb.pvAt = 0; // fresh primary — the watchdog re-baselines
           fb.hadPref = !!(pref && pick === pref); // a stand-in claimed while nothing was preferred is not a failback anchor
+          if (pref && pick === pref) prefMade(fb, pri); // MOVE.1: a maker this slot played as its preferred path
           if (std && std.via === pri.via && std.streamId === pri.streamId) { dropStandby(rk); std = null; }
         }
       }
@@ -20509,7 +20553,15 @@
         // Coming back to the copy just left, or leaving one preference for another,
         // still waits. The timer itself is unchanged.
         const firstPref = !!(stdIsPref && !priIsPref && !fb.hadPref && (!pref || fb.left !== pref.from));
-        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
+        // MOVE.1: a NEW HOLDER of the path's cell. The settle window guards a return: a path that bounced (a link flickering,
+        // a seat read out and back) must stay back MOS_SETTLE before the slot leaves the copy it fell back to. A preferred copy
+        // made by the seat that holds the cell now (a pull home, a take, a re-seat) and that this slot never played as its
+        // preferred path (prefMakers) returns to nothing: the copy I play is the stand-in's, whose maker stops carrying the
+        // mover's sound at the take. It is taken the moment it flows. The flap guard stays: still one swap per MOS_SETTLE
+        // (lastSwitch), so a cell whose holder flips (two claimants) cannot swing the slot faster than the window.
+        const holder = stdIsPref && !priIsPref ? pathHolder(rk) : null;
+        const newHolder = !!(holder && makerOf(std) === holder && !(fb.prefMakers && fb.prefMakers.indexOf(holder) >= 0));
+        const settled = !priLive || fb.dark || mixDeaf || mixBack || upBack || headBack || (sameMix && stdIsPref) || fb.picDead || u2Over || firstPref || (newHolder && now - fb.lastSwitch >= __M.MOS_SETTLE) || ((now - fb.prefSince >= __M.MOS_SETTLE) && (now - fb.lastSwitch >= __M.MOS_SETTLE));
         if (DEBUG_ON && !(flowing && settled) && rk.indexOf('stg:') === 0) (0, /*()*/__M.swapPicNote)(rk, 'hold', 'flowing=' + (flowing ? 1 : 0) + ' settled=' + (settled ? 1 : 0) + ' f0=' + fb.f0 + ' stdAdv=' + (stdAdvanced ? 1 : 0) + (keepPic ? ' keepPic=1' : ''));
         if (flowing && settled) {
           const old = pri;
@@ -20526,6 +20578,7 @@
           fb.outLeftAt = fb.outDark ? now : 0; fb.outDark = false; // L2.7.1: this row left its head's copy on the seat's word (headBack)
           fb.upLeftAt = (upPid && old.via === upPid && !anchorAnswers()) ? now : 0; // L50.4.2: this head left its silent anchor's copy for a stand-in's (upBack)
           fb.left = old.via; fb.hadPref = !!stdIsPref; // the copy just installed is the anchor; the one left is not a fresh preference
+          if (stdIsPref) prefMade(fb, pri); // MOVE.1
           fb.picDead = false; fb.picStdOk = false; fb.picStd0 = null; fb.picRef = null;
           fb.dark = false; fb.lastBytes = -1; fb.lastAdvanceAt = 0; fb.q = 0; fb.flowSince = 0; fb.fp = 0; fb.fpDecayAt = 0; fb.b0 = -1; fb.d0 = -1; fb.stdFdec = -1; fb.stdAdvAt = 0; fb.claimAt = now; fb.suspect = false; fb.stdTried = null; // fresh primary — the watchdog re-baselines and the penalty clears
           (0, /*()*/__M.repaintRedun)(rk, pri.stream);
@@ -20836,7 +20889,7 @@
           // mm: I hold my head's mix for this branch (its mix-minus), so the branch no longer gets my head's room mix from me
           // (mixIn): my head may fold the branch into the room from here on.
           const mmRel = mosIn.get('sdxu:' + bh), mm = pipes.indexOf(bh) < 0 && mmRel && mmRel.stream ? { mm: 1 } : {};
-          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf), mm), mk, uf.stream, false);
+          emitFull('subl:' + bh, headPid, mk, Object.assign({ l14: 1, via: bh }, pm, blockMeta(uf), mm, uf.meta && uf.meta.mv === 1 ? { mv: 1 } : {}), mk, uf.stream, false);
         }
         // plane 5606: sdn of a held sdxu to that l14 head, only past the row
         if (beyondRow) for (const h of l14Heads) {
@@ -21145,7 +21198,7 @@
         const pipes = pipePeers(), pipesS = pipePeers('send');   // SUB.13.2: the ear plays the play side, the pipe sends the send side
         const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipePeers('play'));
         const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
-        const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via));
+        const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1);   // MOVE.2: a moved talker's kept voice
         let roomV = false, roomMeta = null, roomPic = null;
         if (c.pc === 0) {
           const pk = (0, /*()*/__M.packFor)('room');
@@ -21360,7 +21413,21 @@
             let sh = null; try { sh = turnLinks && typeof turnLinks.seatHolder === 'function' ? turnLinks.seatHolder() : null; if (sh && rowMates().indexOf(sh) >= 0) sh = null; } catch (e) { sh = null; }   // (a lifted mix plan has no TURN links)
             if (sh) return;
             const direct = { row: c.r, h: 0, src: myId };
-            for (const hm of T.colMates(hc)) push('sdrow:' + c.r, occPid(hm), Object.assign({}, direct, base), { pack: 'prod' }, null);
+            // MOVE.2: MIX-MINUS BY BRANCH. A seat whose branch I fold into my product (subu:<seat>: a talker that left my row's tree
+            // for another Section-1 row keeps its voice coming up to me until its own row's product carries) gets my product less
+            // that branch (mm), so it never hears itself back through me; every other seat gets the product.
+            const minusFor = (pid) => {
+              if (!pid || !mosIn.has('subu:' + pid)) return null;
+              const parts = [];
+              for (let j = 0; j < Cn; j++) {
+                const fp = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
+                if (fp && fp !== pid && stagers.indexOf(fp) < 0) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) parts.push(['f' + j, ref]); }
+                const sf = mosIn.get('sub:' + j); if (sf && sf.stream && !sf.deadAt) parts.push(['s' + j, { in: 'sub:' + j }]);
+              }
+              for (const [mk, uf] of mosIn) if (mk.indexOf('subu:') === 0 && uf && uf.stream && !uf.deadAt && mk.slice(5) !== String(pid)) parts.push(['u' + mk.slice(5), { in: mk }]);
+              return { mix: 'mm' + pid, parts: parts };
+            };
+            for (const hm of T.colMates(hc)) { const to = occPid(hm), mm = minusFor(to); push('sdrow:' + c.r, to, Object.assign({}, direct, base, mm ? { mm: 1 } : {}), { pack: 'prod' }, mm); }
             const sv = meshSeat();
             const bridges = sv && sv.s1Bridges ? sv.s1Bridges() : [];
             for (let i = 0; i < bridges.length; i++) push('sdrow:' + c.r, bridges[i], Object.assign({ row: c.r, h: 1, src: myId }, base), { pack: 'prod' }, null);
@@ -21392,6 +21459,26 @@
         // A non-head's send to a seat it serves (a pipe end, an L14 uplink) is ONE row, listed above: its mix carrying the row's
         // picture (the l14 pack) while its head's copy for that seat does not flow. A picture with no sound is never sent.
       }
+      // MOVE.2: MAKE-BEFORE-BREAK UP. A deep head's product goes up one way (ONE WAY UP); I note that way while I hold it. When I
+      // take a Section-1 head cell of another row, my voice keeps going up that way, my voice only and as a branch of its own
+      // (subu at the far end, l14 + mv: never the 'sub' slot a new child of that seat takes), so the rows that hear me through
+      // my old row keep hearing me while their view of my new cell catches up. It ends at once (reapJobs) when every seat I send
+      // my row's product to plays it as its primary copy (their want says pr), or after MOVE_SUB_KEEP_MS. Meanwhile my old row's
+      // product reaches me only as its maker's mix-minus (mm, mosResolve), so my voice never comes back to me or my row.
+      if (c.pc !== 0 && c.i === 0) { const via = upVia(); rowAct.upWay = via ? { to: via, r: c.r } : null; rowAct.mv = null; }
+      else if (c.pc === 0 && c.i === 0) {
+        if (rowAct.upWay && !rowAct.mv && rowAct.upWay.r !== c.r) { rowAct.mv = { to: rowAct.upWay.to, row: rowAct.upWay.r, ck: T.ckey(c), since: Date.now() }; if (typeof clog === 'function') clog('move-keep arm ' + String(rowAct.mv.to).slice(0, 6) + ' row ' + rowAct.mv.row); }
+        rowAct.upWay = null;
+        const mv = rowAct.mv;
+        if (mv && mv.ck === T.ckey(c)) {
+          const tos = T.colMates(c).map((m) => occPid(m)).filter(Boolean);
+          const sv = meshSeat(); for (const b of (sv && sv.s1Bridges ? sv.s1Bridges() : [])) if (tos.indexOf(b) < 0) tos.push(b);
+          const carries = tos.length > 0 && tos.every((p) => { const j = mosJobs.get('sdrow:' + c.r + '>' + p); return !!(j && j.prim); });
+          const q = peers.get(mv.to);
+          if (!carries && q && q.connected && Date.now() - mv.since < __G.timings.MOVE_SUB_KEEP_MS) push('sub', mv.to, { l14: 1, via: myId, mv: 1 }, null, { own: 'mic' });
+          else { if (typeof clog === 'function') clog('move-keep end ' + (carries ? 'carries' : !(q && q.connected) ? 'unlinked' : 'bound') + ' ' + (Date.now() - mv.since) + 'ms'); rowAct.mv = null; }
+        } else rowAct.mv = null;
+      } else { rowAct.upWay = null; rowAct.mv = null; }
       addProd();
       return out;
     }
@@ -21417,7 +21504,7 @@
       const pipes = beyondRow ? pipePeers() : [];
       const l14Heads = l14DownHeads(meshSeat(), beyondRow, occPid(T.down(c))).filter((h) => pipes.indexOf(h) < 0).concat(pipes);
       const rowMatePid = (pid) => { if (!pid) return false; for (let j = 0; j < Cn; j++) { if (j === c.i) continue; if (occPid({ pc: c.pc, r: c.r, i: j }) === pid) return true; } return false; };
-      const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && (iAmHead || actHead) && rowMatePid(uf.via));
+      const l14Keep = (h, uf) => l14Heads.indexOf(h) >= 0 || (!!uf && uf.via !== h && (iAmHead || actHead) && rowMatePid(uf.via)) || (!!uf && !!uf.meta && uf.meta.mv === 1 && (iAmHead || actHead));   // MOVE.2
       function faceTile(id, ord, pid, mute) {
         if (!pid || !(0, /*()*/__M.faceLive)(pid)) return null;
         const tile = { id: id, ord: ord, ref: { face: pid }, n: 1, cols: 1, ids: [String(pid)], fit: fitFor(pid), lbl: stadLbl(pid), pid: pid, sound: 0 };
@@ -21543,6 +21630,7 @@
       for (const [jk, job] of [...mosJobs]) {
         if (wanted.has(jk)) { job.unwantedAt = 0; job.wantCk = ckU; continue; }
         if (subWanted && job.key === 'sub') { unshipJob(jk, true); continue; }
+        if (job.key === 'sub' && c && c.pc === 0) { unshipJob(jk, true); continue; }   // MOVE.2: a Section-1 seat has no way up: a kept voice ends the sweep its hold ends
         if (!peers.has(job.to) || stgEnded(job.key) || doorBarred(job.to)) { unshipJob(jk, true); if (stgEnded(job.key)) (0, /*()*/__M.dropContainer)(jk); continue; } // a copy of an ended stage has no flicker to wait out: the beat already waited
         if (job.wantCk && job.wantCk !== ckU && job.key.indexOf('stg:') !== 0 && job.key !== 'sgs') { unshipJob(jk, true); continue; }
         if (!job.unwantedAt) job.unwantedAt = nowU;
@@ -26484,7 +26572,20 @@
       return agentOk({ up: !!myStatus.hand });
     }
     // The tab was hidden or shown: the room reads it as away.
-    function setAway(hidden) { myStatus.away = !!hidden; broadcastStatus(); }
+    // The page went hidden or came back. RESUME-AFTER-FREEZE SELF-HEAL (2026-07-26): Android freezes a backgrounded tab
+    // COMPLETELY after ~5 min, workers included, so a long app-switch comes back with a stale world: every status expired,
+    // our seat healed away, the view says "everyone left" while the room hums along without us. The page can PROVE it was
+    // frozen (the beat clock shows a gap no live page can produce, frozeThisBeat), so on coming back it does what the
+    // person's manual refresh does: a clean re-entry. frozeGap: the beat handler may have measured (and latched) the gap
+    // before this event fired (see the flush-order note at the clock). Returns true when the re-entry began.
+    function setAway(hidden) {
+      myStatus.away = !!hidden; broadcastStatus();
+      if (hidden) return false;
+      const wallGap = Date.now() - hbLastAt;
+      const monoNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : (hbLastMono + wallGap);
+      if ((frozeGap || __G.pure.frozeThisBeat(wallGap, monoNow - hbLastMono, peers.size)) && peers.size) { resumeReloadAct(); return true; }
+      return false;
+    }
     // The app host turned Talk off: my mic goes with it and stays off until the host opens the room again (micBtn refuses meanwhile).
     function roomTalkOff() {
       const tr = localStream && localStream.getAudioTracks()[0];
@@ -29862,7 +29963,7 @@
     }
     return __L.END;
   }
-  var api = { name: "core", run: part, count: 2033, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"onChanged":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
+  var api = { name: "core", run: part, count: 2034, exports: {"BC_INTENT":0,"BC_SEAT":0,"BROADCAST":0,"CC_LANG_KEY":0,"DEBUG_ON":0,"EMBED":0,"IS_ANDROID":0,"IS_MOBILE":0,"LADDER":0,"MP":0,"MPipe":0,"RECOVER_MEDIA_KEY":0,"SCALE":0,"STAGE_FPS":0,"STAGE_MAXW":0,"STG_BEAT_STALE_MS":0,"STG_PIC_WORD":0,"STG_ROOT2":0,"WK_H264_BLIND":0,"ac":0,"act":0,"addAux":0,"addTranscriptLine":1,"amGloballyMuted":1,"auxDrop":1,"auxSenders":0,"avEvent":1,"avWhy":1,"bcMayPublishAv":1,"bcRole":1,"bcSeeding":0,"bcWatchingViewer":1,"blurLevelFor":1,"bootGumPending":0,"botHidden":1,"botParks":1,"broadcastStatus":1,"camOnWords":1,"camPeer":0,"canStage":0,"capClone":1,"capClosed":0,"capCover":1,"capEarsOnly":1,"capPublish":1,"capSend":1,"capSpotQueue":1,"capTraceGate":1,"capTrust":0,"carryG":0,"carryHosts":0,"carryIn":1,"ccDevNotice":1,"ccLang":0,"ccLocalQ":0,"claimMos":1,"clearNoPwMode":1,"clog":0,"compFps":1,"dbgRowHead":0,"dcSend":0,"demand":1,"digLists":0,"displayName":1,"doorLeaf":0,"doorStrip":0,"dropMosIn":1,"dropStandby":1,"dutyJob":1,"enforceBroadcastSeat":1,"ensureAc":1,"faceLevel":1,"fitFor":0,"forcedCamOff":0,"hasPendingTx":0,"iActAsHead":1,"iAmWaiting":1,"idleNow":0,"inboundPlan":1,"isHeld":1,"isRedun":0,"isStageJob":0,"kfNeed":1,"kickStageMic":1,"labelFor":0,"lastActive":0,"lastQ":0,"leaving":0,"localStream":0,"lowSenders":0,"lsGet":0,"lsSet":0,"mainVideoChoice":1,"mayShareScreen":0,"meOnStage":1,"meTile":0,"mediaOk":0,"meshCoord":0,"meshNode":0,"meshSeat":0,"meterFor":1,"meters":0,"micLockWords":1,"micPeer":0,"mixIn":1,"modBlurOn":0,"modOf":1,"model":0,"mosAnn":0,"mosIn":0,"mosJobs":0,"mosStandby":0,"myId":0,"myName":0,"myStatus":0,"myVoiceAt":0,"myVoiceFrom":0,"myVoiceSinceFinal":0,"net":0,"newMeetAudioContext":1,"occPid":0,"outboundPlan":1,"outgoingHeld":0,"owedStream":1,"packIn":1,"paintOnAir":1,"peerWaits":1,"peers":0,"pipeEnabled":0,"pipePeers":1,"pipeStg":0,"pipeVideo":0,"planMeasured":1,"powDials":0,"powNow":0,"preferHwVideo":1,"rbDrop":1,"rbLength":1,"rbNow":0,"rbStop":1,"rcSealed":0,"reactRoomState":1,"reapJobs":1,"recRoomWord":1,"recSrcGen":0,"reconcileMain":1,"refreshAllTiles":1,"relayVia":0,"releaseLeaveAsk":1,"renegotiate":1,"replaySaid":1,"roomBeyondRow":1,"roomPastSection":0,"roomSingOn":0,"roomViewShown":1,"rosterNames":0,"rosterTiles":0,"rowActing":1,"rowFaceDark":0,"rowHeadPid":1,"rowMates":0,"rowMixAsks":1,"rowMixOpen":1,"rowMixRecord":1,"rowMixVia":1,"rowSdSt":0,"rung":0,"sayState":0,"screenCeilingKbps":1,"screenSharers":0,"screenStream":0,"seatSelfLeased":0,"setJobActive":1,"setStage":1,"setStatus":0,"shareBlocked":0,"shareOnlyStage":1,"sharingScreen":0,"shipJob":1,"speakingOf":0,"stageCeilingKbps":1,"stageCell":1,"stageFeedAt":0,"stageFeedVideo":1,"stageFps":1,"stageHeldAt":0,"stageIds":0,"stageSeats":0,"stageSenders":0,"stageVideoChoice":1,"stashRecoverMedia":1,"statusOf":0,"statusWords":0,"stgBeatAt":1,"stgDirectSet":1,"stgEnded":1,"stgFedBy":1,"stgHop":0,"stgPath":0,"stgPicTab":0,"stgServed":0,"stgStale":1,"stopAuxTx":1,"subWant":0,"swapPicHoldAt":0,"swapPicLast":0,"swapPicRing":0,"timing":0,"trEchoHeld":1,"trEnOn":0,"trEnSync":1,"trForget":1,"trLangKnown":1,"trWrites":1,"turnFacts":0,"turnLinks":0,"unshipJob":1,"updateMediaSession":1,"updateRoomKey":0,"updateStatus":1,"updateTile":1,"visParkSent":0,"vpId":0,"vqRung":0,"whisperReady":0,"wspSource":1,"xvAgentEls":1,"xvCantSet":1,"xvLv":1,"xvOutHeld":1,"xvRequired":1,"xvSet":1,"xvTrip":0}, needs: {"media":{"adapt":1,"stopScreenShare":1,"refreshOutbound":1,"ccMix":0,"ccMixSync":1,"stgLost":1,"mosFb":0,"resumeReload":1,"sdView":0,"syncAvatarFeed":1,"wspRebind":1,"applyBuses":1,"tileHolds":1,"releaseAudio":1,"playTileVideo":1,"mainAudioTrack":1,"sentVideoTrack":1,"schedReconcile":1,"retireMixTracks":1,"peerAudioTracks":1,"gridApplied":0,"dropEndedRemoteTracks":1,"headLinkUp":1,"recNoteStruct":1,"WEBKIT_TILE":0,"mediaElCensus":1,"shipContainers":0,"prodPack":0,"roomPack":0,"stripPack":0,"l14Packs":0,"quietAtDoor":1,"recScopeSources":1,"startRec":1,"headSendsStale":1,"wkQuietBind":1,"reconcileMosaic":1,"onMeetDeviceChange":1,"gumWithMicFallback":1,"camVideoConstraints":1,"applyRecoverMedia":1,"noteAudioDevices":1,"syncSpeech":1,"keepMeetingAudio":1,"maybeShowFlip":1,"attachLocalTracks":1,"gumRefused":1,"clockSample":1,"schedClaim":1,"wkRemoteTrack":1,"reactSing":1,"armAudioKeepAlive":1,"ccDefGroup":0,"wspPaused":0,"wspCaps":0,"installWhisper":1,"wspSync":1,"speechRunning":1,"stopSpeech":1,"ccMixStop":1,"startWhisper":1,"wspStop":1,"speech":0,"speechProved":0,"stopWhisper":1,"stopBlurPipe":1,"withScrPipe":1,"keepAwake":1,"wspResume":1,"blurViewFrac":1,"blurDraw":1,"dbgMeterSources":1,"pipeJobs":0,"pipeDeny":0,"wkFwdNeeded":1,"wkFwdCopies":0,"packLoop":0,"downStreams":0,"clk":0,"applyGrid":1,"startScreenShare":1,"stageEar":0,"stageEarLiveTrack":1,"stageEarRawPeak":1,"stageEarFoldPeak":1,"facesOnScreen":1,"compOf":0,"blurPipe":0,"heardStage":1,"camTrackForTest":1,"earState":1,"stageAudible":1,"tuneCfg":1,"poke":1,"wsp":0,"wspQ":0,"wspModel":1,"wspEnqueue":1,"recSources":1,"trackQ":0,"ctScreenTrack":1,"stubDuties":1,"soundHeld":1,"stageFeedShows":1,"paintStageStrip":1,"rowEdge":1,"kfEv":1,"keyUp":1,"producerKey":1,"MOS_GRACE":0,"orphaned":1,"detachTrack":1,"swapTrack":1,"attachTrack":1,"noteReship":1,"kickJob":1,"attachFailed":1,"containerFor":1,"dutyMuteTick":1,"jobPinned":1,"parkSender":1,"jobVideoAt":1,"unbindClaim":1,"stgFoNote":1,"bindClaim":1,"repaintRedun":1,"swapPicNote":1,"STG_ZERO_MS":0,"rowMixHeadArrives":1,"picRead":1,"STG_PIC_LIVE_MS":0,"MOS_SETTLE":0,"adoptClaim":1,"stgCarry":1,"mosHeld":1,"mySelfStream":1,"mixReady":1,"packFor":1,"hopMs":1,"blockOf":1,"slotDark":1,"carriedHot":1,"partStream":1,"overlayTiny":1,"faceLive":1,"blockLive":1,"blockPicture":1,"dropContainer":1,"micHold":1,"carryEarAc":1,"facePaint":1,"rbStart":1,"xvState":1,"xvSync":1,"stgPicBeat":1,"xvElHeld":1,"camLook":1,"camThumb":1,"camPose":1,"playoutHold":1,"order":1,"shareStream":1},"view":{},"lib":{"after":0,"ageGate":1,"appOwner":0,"appUpdate":0,"avatar":0,"bell":0,"bgq":0,"bodycam":0,"camWatch":0,"capTrust":0,"care":0,"careAudit":0,"careMonitor":0,"core":0,"debugDisk":0,"debugLog":0,"debugLogOut":1,"ed":0,"env":0,"explicit":0,"gif":0,"host":0,"hostBot":0,"i18n":0,"link":0,"lock":0,"meetAgenda":0,"meetAgent":0,"meetBgfx":0,"meetCarry":0,"meetContent":0,"meetHost":0,"meetJoin":1,"meetLeave":0,"meetMeters":0,"meetMyRoom":0,"meetPower":0,"meetProgress":0,"meetSession":0,"meetStageData":1,"meetStatus":0,"meetTunnel":0,"meetTurn":0,"meetViewMode":0,"meetWait":1,"meshConsts":0,"meshFhop":0,"meshIdentity":0,"meshMedia":0,"meshPipe":0,"meshTopo":0,"meshTurn":0,"meshWire":0,"monitorRoomNoRecord":1,"net":0,"noAppStore":0,"ondevice":0,"providers":0,"pure":0,"rcEnd":0,"remoteCtl":0,"rights":0,"runtime":0,"samples":0,"sign":0,"speakerRec":0,"std":0,"store":0,"sub":0,"timings":0,"tvAir":0,"update":0,"viewSurface":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["core"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

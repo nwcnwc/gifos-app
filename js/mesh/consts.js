@@ -129,6 +129,7 @@
     FHOP_VIDEO_CELL: 2,   // C++: mesh.cpp:FHOP_VIDEO_CELL  (LAW_FHOP_VIDEO_CELL)
     HELD_BEATS: 24,   // C++: mesh.cpp:HELD_BEATS  (LAW_HELD_BEATS)
     CONFIRM_TTL: 16,   // C++: mesh.cpp:CONFIRM_TTL  (LAW_CONFIRM_TTL)
+    L91213_WIN: 64,   // C++: mesh.cpp:L91213_WIN  (4*CONFIRM_TTL)
     LEASE_TTL: 40,   // C++: mesh.cpp:LEASE_TTL  (LAW_LEASE_TTL)
     TENURE: 40,   // C++: mesh.cpp:TENURE  (LAW_TENURE)
     FRESH: 60,   // C++: mesh.cpp:FRESH  (LAW_FRESH)

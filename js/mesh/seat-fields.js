@@ -862,6 +862,13 @@
     ["l50AskAt", "i32"],   // int = -1000  (line 2011)
     ["l50From", "{i32:i32}"],   // OMap<int,int>  (line 2011)
     ["l1617At", "i32"],   // int = -1000  (line 2011)
+    ["l91213To", "i32"],   // int = -1  (line 2012)
+    ["l91213Until", "i32"],   // int = -1  (line 2012)
+    ["l91213Last", "i32"],   // int = -100000  (line 2012)
+    ["l91213LeafAt", "i32"],   // int = -100000  (line 2012)
+    ["l91213Leaf", "bool"],   // bool = false  (line 2012)
+    ["l91213Lost", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91213Pc", "{i32:i32}"],   // OMap<int,int>  (line 2012)
     ["mvWhy", "str"],   // const char* = "?"  (line 2012)
     ["l13Asked", "<i32>"],   // OSet<int>  (line 2013)
     ["l13AskedKnock", "i32"],   // int = -1000  (line 2013)
@@ -1531,6 +1538,11 @@
     l9SyncAt: -1000,
     l50AskAt: -1000,
     l1617At: -1000,
+    l91213To: -1,
+    l91213Until: -1,
+    l91213Last: -100000,
+    l91213LeafAt: -100000,
+    l91213Leaf: false,
     mvWhy: "?",
     l13AskedKnock: -1000,
     l13HealK: 0,

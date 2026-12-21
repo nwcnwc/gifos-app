@@ -1320,23 +1320,10 @@
     const stillBtn = document.getElementById('still');
     if (stillBtn) stillBtn.onclick = () => { stillBtn.classList.remove('on'); clearTimeout(stillTimer); };
     document.addEventListener('visibilitychange', () => {
-      __C.act.away(document.hidden);
+      // the core decides a frozen page's clean re-entry on its way back (setAway: the beat clock's proof of a freeze)
+      if (__C.act.away(document.hidden)) return;
       if (document.hidden) return;
       showStill();
-      // RESUME-AFTER-FREEZE SELF-HEAL (2026-07-26): Android freezes a
-      // backgrounded tab COMPLETELY after ~5min — workers included — so a
-      // long app-switch comes back with a stale world: every status expired,
-      // our seat healed away, the view says "everyone left" while the room
-      // hums along without us. The page can PROVE it was frozen (the worker
-      // beat clock shows a gap no live page can produce) — so do what the
-      // user's manual refresh does, automatically: a clean re-entry.
-      // 150s ≫ the worst honest beat gap (4s clock, worker-held), ≪ any
-      // freeze that actually stales the room (statuses die at 60s holdover).
-      // frozeGap: the beat handler may have measured (and latched) the gap
-      // before this event fired — see the flush-order note at the clock.
-      const wallGap = Date.now() - __C.model.roster.hbLastAt();
-      const monoNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : (__C.model.roster.hbLastMono() + wallGap);
-      if ((__C.model.roster.frozeGap() || __G.pure.frozeThisBeat(wallGap, monoNow - __C.model.roster.hbLastMono(), __C.model.roster.peers().size)) && __C.model.roster.peers().size) { __C.act.resumeReload(); return; }
       __C.act.stale('room');
       // Android freezes <video> elements consuming canvas-capture streams
       // while the tab is hidden — the TRACK stays live (others keep seeing
@@ -3945,7 +3932,7 @@
       for (const b of have.values()) b.remove();
       // Tools: bring everyone, see everything, faces (phone), presentation view.
       const selIt = (sv && sv.show === FACES) ? null : (__C.model.content.CT().items.find((i) => i.key === st.sel) || null);
-      const mayBring = !!(selIt && __C.model.me.myId() && MC.canBring(__C.model.me.myId(), selIt, { adminRoom: __C.model.door.hasAdminRoom(), isAdmin: !!__C.model.door.amAdmin(), agendaEditor: __C.model.content.ctCanEditAgenda() }));
+      const mayBring = !!(selIt && __C.model.content.mayBring(selIt.key));   // the core's rule (ctMayBring), the same one an order I receive meets
       ctTool('bring', mayBring && !st.all, CT_ICONS.bring, __G.pure.ctText('ctBring', 'Bring everyone here'), __G.pure.ctText('ctBringTip', 'Everyone in the meeting switches to this tab. They can switch back.'), () => __C.act.contentBring(st.sel));
       ctTool('all', __C.model.content.CT().items.length > 1 && !sv, st.all ? CT_ICONS.tabs : CT_ICONS.all, st.all ? __G.pure.ctText('ctTabs', 'One at a time') : __G.pure.ctText('ctSeeAll', 'See everything'), st.all ? __G.pure.ctText('ctTabsTip', 'Show one tab at a time') : __G.pure.ctText('ctSeeAllTip', 'Show every tab side by side'), () => { st.all = !st.all; __C.act.trace('content', 'all', { on: st.all }); GifOS.meetContent.sync(st, __C.model.content.CT().items); try { layout(); } catch (e) {} });
       ctTool('faces', ctv.phone && window.__meetView !== 'drag' && !sv, CT_ICONS.faces, ctv.facesHidden ? __G.pure.ctText('ctShowFaces', 'Show faces') : __G.pure.ctText('ctHideFaces', 'Hide faces'), '', () => {
@@ -5512,7 +5499,7 @@
         else if (r.muted) flags.push(__G.pure.uiText('muted', 'Muted'));
         if (r.camOff) flags.push(__G.pure.uiText('camOffChip', 'Camera off'));
         if (r.reconnecting) flags.push(__G.pure.uiText('rcReconnecting', 'Reconnecting\u2026'));   // only when that person allows remote control awareness
-        if (!r.me && !__C.model.door.hasAdminRoom() && __C.act.hostRename(r.id) === __C.model.consts.RENAME_RESET()) { const rn = (__C.model.door.modTable()[r.id] || {}).rename; flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', String((rn && rn.by) || 'someone').slice(0, GifOS.link.NAME_MAX))); }   // attributed, like every open-room order
+        if (!r.me && r.resetBy) flags.push(__G.pure.uiText('nameResetBy', 'Name reset by {name}').replace('{name}', r.resetBy));   // the core's row says who reset the name
         if (flags.length) {
           const f = document.createElement('span');
           f.className = 'flags';
@@ -5541,7 +5528,7 @@
           acts.className = 'acts';
           if (!__C.model.door.hasAdminRoom()) {
             // An open-floor room: a name can only be reset to the neutral default, and nobody is spotlit.
-            if (__C.act.hostRename(r.id) !== __C.model.consts.RENAME_RESET()) {
+            if (!r.resetBy) {
               const reset = document.createElement('button');
               reset.type = 'button';
               reset.className = 'renamebtn';
@@ -6404,8 +6391,7 @@
         pwModal.style.display = 'none';
       });
     }
-    yield 1683;
-    let pwSaveWaited = false;
+    yield 1684;
     document.getElementById('pw-save').onclick = () => {
       const v = document.getElementById('pw-new').value.trim();
       if (pwModal.dataset.mode === 'join') {
@@ -6413,14 +6399,8 @@
         pwModal.style.display = 'none';
         __C.act.joinWithPw(v);   // the core knocks again with it (embed.html's card calls the same)
       } else {
-        // A page still at the door (a reload a moment ago) re-keys only once seated: a re-key now seals its entry frames
-        // under a key the room lacks, and a seated page holds a door's password frame until it is a member, so neither
-        // side ever moves. The wait is bounded; a room with nobody to admit me seats at once.
-        { if (__C.model.net.meshOn() && !__C.model.net.seated(true) && !pwSaveWaited) {
-          pwSaveWaited = true; pwModal.style.display = 'none'; const t0 = Date.now();
-          const again = () => { if (__C.model.net.seated(true) || Date.now() - t0 > 6000) { document.getElementById('pw-save').onclick(); pwSaveWaited = false; } else setTimeout(again, 200); };
-          setTimeout(again, 200); return;
-        } }
+        // the core holds a re-key until this page is seated (pwRekeyWait), then this Save runs again
+        if (__C.act.pwRekeyWait(() => document.getElementById('pw-save').onclick())) { pwModal.style.display = 'none'; return; }
         // Clearing the password opens the room — warn that it also deletes any
         // shared files, then purge them for everyone.
         // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
@@ -9619,7 +9599,7 @@
           if (sig !== ccStSig) { ccStSig = sig; paintCcState(); }
         }], ['media.beat', paintTxMark], ['media.beat', capCardRefresh], ['media.stadium', paintStadiumTile],
         ['media.strip', GifOS.viewKit.stageTile(__C, stagefeedEl, { paintStagePlate: () => paintStagePlate(), layout: () => layout() })]]) __L.bus.on(topic, fn);
-      GifOS.viewKit.careLines(__C);
+      GifOS.viewKit.careLines(__C, __L.bus);
       // THE AREAS media plays into: the Stage strip and the Stadium are declared to the core once (act.sink), and the media
       // plane finds them there (model.media.sinks), never in the view's own names
       __C.act.sink(stagefeedEl, { role: 'strip', id: 'area' }); __C.act.sink(stadiumEl, { role: 'stadium', id: 'area' });
@@ -11230,7 +11210,7 @@
     const micCtl = GifOS.viewKit.micControls(__C, micBtn, { place: placeDockPopover }),
       // THE CAMERA BUTTON AND ITS CHOOSER (viewKit.camControls): a tap while the camera is off opens the chooser (Max blur,
       // Min blur, No blur, and the cameras), a tap while it is on turns it off (act.cam); a pick is act.camPick / act.camDevice.
-      camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover });
+      camCtl = GifOS.viewKit.camControls(__C, camBtn, { place: placeDockPopover, B: __L.bus });
     yield 3065;
     if (unmuteBtn) unmuteBtn.onclick = () => micBtn.onclick();
     yield 3075;
@@ -11854,14 +11834,7 @@
           || (typeof __C.model.door.amAdmin() !== 'undefined' && !!__C.model.door.amAdmin())
           || (__C.model.bc.bcHostStored());
         let doorHolds = false;
-        if (roomAv) {
-          try {
-            const table = (typeof __C.model.door.modTable() !== 'undefined' && __C.model.door.modTable()) || {};
-            const h = (table['*'] || {}).dhold;
-            const here = (typeof __C.model.door.admins() !== 'undefined' && __C.model.door.admins() && __C.model.door.admins().length) || 0;
-            doorHolds = !!(h && h.on && here);
-          } catch (e) { doorHolds = false; }
-        }
+        if (roomAv) { try { doorHolds = __C.model.door.meetWait().doorHeld(); } catch (e) { doorHolds = false; } }   // the core's door fact
         const line = !roomAv
           ? (__C.model.room.BROADCAST()
             ? __G.pure.uiText('invBcWatch', 'Send this link. People who open it are watching.')
@@ -13587,7 +13560,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 842, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 841, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

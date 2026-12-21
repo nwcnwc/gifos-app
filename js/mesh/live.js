@@ -364,6 +364,7 @@
     goodbyeHeal(k, moved = false) {
       const lv = this.w.lv;
       this.byeAt.set(k, this.TICK);   // the goodbye is first-hand proof the cell emptied
+      if (this.hasCoord && this.state === 3 && this.coord.pc === 0 && this.coord.i === 0) { const g = unck(k); if (g.pc === 0 && (g.r === this.coord.r || (g.r === (this.coord.r + 1) % C && g.i === 0)) && this.l9PullAt > (this.TICK | 0) - K.L9_PULL) this.l9PullAt = (this.TICK | 0) - K.L9_PULL; }   // L9.12.15 (heal.js): a goodbye of a cell I pull: my pull goes this tick
       { const left = unck(k); if (moved && left.pc === 0 && !this.hasDownChild(left)) { this.l1Vacated.set(k, this.TICK); if (left.i === 0) { const par = up(left); if (par) this.childOf.delete(ckey(par)); } return; } }   // L1.1
       if (this.occGet(k) < 0 && FREE.l1HasMover(this, unck(k)) && !(this.hasCoord && (FREE.l1MoverCell(this, unck(k)) === ckey(this.coord) || ckey(down(unck(k))) === ckey(this.coord)))) { this.healTry.set(k, this.TICK); this.healOnly.delete(k); }   // L1.2
       // H-CHAIN vertical: when a DOWN-CHILD vacates, clear childOf on its owner.

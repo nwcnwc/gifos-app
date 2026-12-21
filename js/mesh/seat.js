@@ -914,6 +914,7 @@
     // only under that env switch.)
     emit(to, m) {
       const id = this.id, TICK = this.TICK, lv = this.w.lv;
+      if (m.t === 'YIELD' && m.id === id && m.sr === this.sr && to >= 0 && to !== id && this.hasCoord && this.state === 3 && this.coord.pc === 0 && ckPc(m.ck) === 0 && this.l9PullCell.has(m.ck) && TICK - this.l9PullCell.get(m.ck) < K.L9_PULL + K.CONFIRM_TTL) { if (this.l91213Lost.size >= 16) eraseFirst(this.l91213Lost); this.l91213Lost.set(to, TICK | 0); if (this.l91213Pc.size >= 8) eraseFirst(this.l91213Pc); this.l91213Pc.set(to, TICK | 0); }   // L9.12.13 (heal.js): the puller that judges a home cell it pulled notes the loser (its re-deal) and the contest pc (a merge's contest is not a double pick)
       if (this.hostDenseLeaf >= 0 && m.t === 'YIELD') return;   // `hostile densify`: the page never evicts the seat it placed (harness gaps3-fab.js)
       if (m.sr !== this.sr) { const mm = msg.clone(m); mm.sr = this.sr; this.emit(to, mm); return; }   // every frame carries its sender's door number
       if (m.line < 0 && this.line >= 0 && (((m.t === 'HELLO' || m.t === 'PHONE' || m.t === 'PONG' || m.t === 'CONFIRM' || m.t === 'LEAVE' || m.t === 'HOME') && m.id === id) || (m.t === 'WALK' && m.asker === id) || (m.t === 'PLACE' && m.pp === id))) {

@@ -273,6 +273,7 @@
     MOS_SETTLE: 5000,   // ms
     MOVE_HELLO_RETRY_MS: 400,   // ms
     MOVE_PAGE_LIFE_MS: 120000,   // ms
+    MOVE_SUB_KEEP_MS: 10000,   // ms
     MUTE_TAIL_MS: 1000,   // ms
     MYROOM_CARD_LIFE_MS: 31536000000,   // ms
     MYROOM_GKEY_WAIT_MS: 3000,   // ms
@@ -337,6 +338,8 @@
     PW_BYE_MS: 2000,   // ms
     PW_GRANT_HOLD_MS: 6000,   // ms
     PW_GRANT_WAIT_MS: 12000,   // ms
+    PW_REKEY_POLL_MS: 200,   // ms
+    PW_REKEY_SEAT_MS: 6000,   // ms
     PW_TOUCH_MS: 600000,   // ms
     PW_TTL: 1209600000,   // ms
     RB_END_SLACK_MS: 3000,   // ms

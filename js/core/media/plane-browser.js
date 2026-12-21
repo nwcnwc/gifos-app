@@ -4362,6 +4362,9 @@
       // schedule a fast off-stack sweep so a failover swap repaints in ~60ms
       // instead of waiting out the 2s reconcile beat.
       else if (rk === 'sdn' || rk === 'sdx') schedReconcile();
+      // 'sdrow:*' (another Section-1 row's product) feeds my room pack and the Stadium ear mix, which re-read mosIn on the
+      // sweep: a swap made between beats (a new holder's copy, MOVE.1) is heard in ~60 ms, not on the next 2 s beat.
+      else if (rk.indexOf('sdrow:') === 0) schedReconcile();
     }
     // A one-shot, coalesced, off-stack reconcile — safe to call from inside
     // claimRedun (which itself runs inside reconcileMosaic).
@@ -4455,8 +4458,9 @@
           // never pass and the dark swap wedges (seen live: d0=16, fdec=13).
           if (fb.d0 === -1 || s.d < fb.d0) { fb.d0 = s.d; fb.b0 = s.b; fb.stdAdvAt = 0; }
           if (fb.stdFdec >= 0 && s.d > fb.stdFdec) fb.stdAdvAt = Date.now(); // the last decode-side advance (the failback gate reads it)
-          const pg = __C.mosIn.get(rk); // a gone primary (deadAt) swaps on the first flow as a dark one does
-          if ((fb.dark || (pg && pg.deadAt)) && s.d > fb.d0 && fb.stdFdec <= fb.d0) { stgFoNote(rk, 'first'); schedReconcile(); } // the swap waits for no sweep
+          // The first flow after a wake is the evidence every swap gate waits on (a dark or gone primary swaps on it; a failback,
+          // MOVE.1's new holder among them, once its decode side advanced): the swap waits for no sweep. claimRedun still decides.
+          if (s.d > fb.d0 && fb.stdFdec <= fb.d0) { stgFoNote(rk, 'first'); schedReconcile(); }
           fb.stdFdec = s.d; fb.stdB = s.b;
         }
       } else if (fb.d0 !== -1 || fb.stdFdec !== -1) { fb.d0 = -1; fb.stdFdec = -1; fb.stdB = -1; }

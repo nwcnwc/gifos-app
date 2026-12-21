@@ -176,12 +176,15 @@
       if (lv.GA_DENSE_ASK && this.hostile && this.gaHostServe(mm)) return;   // `hostile densify asked` (gapa.js)
       // L5.1 HEAL TOWARD SECTION 1.
       let l5home = 0; if (this.coord.pc === 0) { l5home = 1; const ol = ownedLinks(this.coord); for (const o2 of ol) if (o2.pc === 0 && this.firstHandLive(ckey(o2))) l5home++; }
+      if (this.l91213Seat(mm)) return;   // L9.12.13 (heal.js): the probe of a loser I judged is re-dealt, whatever the fold
+      if (this.coord.pc === 0 && sd > 0 && mm.nat === E.NAT_TURN) { this.trace('L5.1.1-TURN', this.id, mm.coord, 'nc=%d', mm.nc); return; }   // L5.1.1: L5.1 never homes a TURN seat (its pairs ride its holder; L41.2's witness word needs a pc it cannot open)
       if (this.coord.pc === 0 && sd > 0 && this.rootDec.at >= 0 && !this.rootDec.part && this.rootDec.n <= C * C && this.rootDec.n >= l5home) {
         if (TICK - this.l5At >= K.COMPACT_PERIOD || this.l9Small() || this.l43Home()) {
           for (let j = 1; j < C; j++) {
             const c = { pc: 0, r: this.coord.r, i: j }, k = ckey(c);
             this.l43SelfEcho(k, mm);   // L43.3 (ijoin.js)
-            if (this.occGet(k) >= 0 || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (FREE.l1MoverCell(this, c) !== 0 && !this.l43MoverLate(c))) continue;
+            const l5Echo = this.occGet(k) >= 0 && this.occGet(k) !== this.id && this.ownedLinkCell(k) && FREE.l9Echo(this, k) && !this.l920Deaf(k);   // L5.1.2: a seat on my rook silent two pull beats since I sat is an echo (L9.12.12's test), not a seat
+            if ((this.occGet(k) >= 0 && !l5Echo) || this.sitting.has(k) || this.occGet(ckey(down(c))) >= 0 || (FREE.l1MoverCell(this, c) !== 0 && !this.l43MoverLate(c))) continue;
             { const ht = this.healTry.get(k); if (ht !== undefined && TICK - ht <= 45) continue; }
             if (this.rcHandHeld(k)) continue;   // L3.10.10.1: a cell I handed back to its returner is no home for a leaf either
             if (this.l3109Wait(k)) continue;   // L3.10.9
@@ -255,6 +258,7 @@
     // C++: mesh_seat.inc:Seat::tryCompact
     tryCompact() {
       const id = this.id, TICK = this.TICK, lv = this.w.lv;
+      if (this.l91213To >= 0 && TICK < this.l91213Until && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && !this.moving) { if (TICK - this.l91213Last >= K.L9_PULL) this.l91213Ask(this.l91213To, true); return; }   // L9.12.13: while my loss is fresh my probe goes to my judge, once a beat
       const l9small = this.l9Small() || this.l43Home();   // L9.11, L43.1
       if (l9small && this.rootDec.n !== this.l9ProbeN) { this.l9ProbeN = this.rootDec.n; this.l9ProbeGap = K.L5_PERIOD; }
       if (l9small ? (TICK - this.lastProbeTick < this.l9ProbeGap) : (TICK < this.compactAt)) return;   // rate limit / hysteresis

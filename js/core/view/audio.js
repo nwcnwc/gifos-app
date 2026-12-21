@@ -31,7 +31,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var micBtn = $('mic'), camBtn = $('acam'), stagefeedEl = $('stagefeed'), statusEl = $('status'), appMountEl = $('appmount'), ears = $('ears');
     var H = K.host(L, { elements: { micBtn: micBtn, camBtn: camBtn } });
-    var C = H.C, M = H.M, fn = H.fn;
+    var C = H.C, M = H.M, B = H.B, fn = H.fn;
     var body = document.body;
     var T = function (k, d) { try { return GifOS.pure.uiText(k, d); } catch (e) { return d; } };
     var me = function () { try { return C.model.me.myStatus() || {}; } catch (e) { return {}; } };
@@ -180,7 +180,7 @@
     // the Stage (act.stageCam) or says why not, and the camera stays off.
     // the Mic button and its device chooser: a tap is act.mic (the core's gates, the plane's capture), a press-and-hold the chooser
     K.micControls(C, micBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
-    var camCtl = K.camControls(C, camBtn, { place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
+    var camCtl = K.camControls(C, camBtn, { B: B, place: function (el, anchor) { return H.names.placeDockPopover(el, anchor); } });
     K.camChooser(camCtl, $('camchooser'), {
       keep: '#camchooser, #acam', after: paintStage,
       pick: function () { return !me().camOff || C.act.stageCam(); },
@@ -893,9 +893,9 @@
       setup: function () {
         C.act.sink(stagefeedEl, { role: 'strip', id: 'area' });   // the media plane plays the Stage strip here
         C.act.sink(appMountEl, { role: 'app', id: 'mount', status: statusEl });   // the meeting's app runtime mounts an app here
-        C.onChanged('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
+        B.on('media.strip', K.stageTile(C, stagefeedEl, names));   // in the strip's tile this view makes
         paintBar(); paintWho();
-        K.careLines(C);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
+        K.careLines(C, B);   // the care camera line and the camera watch's alarm (care.js, alarm.js paint them)
         try { names.paintControls(); } catch (e) {}
         try { names.applyRoomHelp(); } catch (e) {}
         setInterval(function () { appWaitTick(); paintStage(); }, GifOS.timings.APP_ROOM_BEAT_MS);   // the app room's beat (and the Stage's picture state)
@@ -903,7 +903,7 @@
         if (watchOn) setInterval(watchPaint, GifOS.timings.CAM_LOOK_MS);   // the Monitor's open camera, at the watch seat's own pace
         // The recorder says what it does through the core (media.rec); the watching seat's REC mark follows at once, so the
         // mark is on screen before the recorder checks for it (it refuses to record without it).
-        if (watchOn) C.onChanged('media.rec', function () { try { names.paintRoomTrust(); } catch (e) {} });
+        if (watchOn) B.on('media.rec', function () { try { names.paintRoomTrust(); } catch (e) {} });
         root.__gifosAudioView = { people: people, fullHref: fullHref, standIns: names.standInsForTest };
       },
     };
