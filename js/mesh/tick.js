@@ -93,7 +93,7 @@
       const id = this.id; void id;
       const pw = this.w, pOwn = pw.PROOF_OWN; pw.PROOF_OWN = this;   // PROOF_IN("tick"): from here a frame my own code replays (an L4 hold) is no input
       try {
-      if (this.dead) return;
+      if (this.dead) return; this.talkSeen();   // L6.2.1: what my stage set showed, before this tick reads anything
       if (this.w.lv.TIERS_ACTIVE) this.natTurn = this.f.fabricSeatHolder(id) >= 0;   // SUB.13.10.4: my word for this tick's own reads (the stamp reads it again when a frame leaves, 13.10.4.1)
       this.earGap();   // L8.48: a tick gap longer than the silence window rebases the clocks before this tick judges anyone
       this.noLinkTick();   // D5.4: a seat that no link carries judges nobody
@@ -306,6 +306,7 @@
       this.tlSweep();   // D5: a confirmed corpse leaves my view early
       this.authTick();
       if (this.coord.i === 0 && ((TICK % 12) === 0 || this.translost.size)) { this.rowSweep(); this.s1Fill(); }
+      this.l91216Tell();   // L9.12.16 (heal.js): a seat newly paired on my rook hears the goodbyes I hold for its rook
       this.homePull();   // L9.12
       if (this.l13('L13.8')) this.ownerPull();   // L13.8
       if ((TICK % 12) === 0) this.childSweep();   // a Section-1 owner sweeps its silent child row too

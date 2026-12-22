@@ -302,6 +302,13 @@
       // FRAME AUTHORITY: a goodbye frees the LEAVER'S OWN cell
       if (m.id < 0 || !cellOk(m.ck) || (m.mvd && !cellOk(m.mvd)) || !this.provenEv(m, m.id)) return;
       if (this.l40Handed(m)) return;   // L40.3: a yield's goodbye names the cell's holder (gaps4.js)
+      if (m.mv && m.mvd && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && unckey(m.mvd).pc === 0) this.l9DrainNote();   /* L9.12.24: a neighbour's MOVED into Section 1 */
+      if (m.mv && m.mvd && this.hasCoord && this.state === 3 /* L9.12.7.2: a deep head too */) { const vd = []; for (const [ek, ev] of this.l9AsgHk) if (ev[0] === m.id && ek !== m.mvd) vd.push(ek); for (const k of vd) { const hc = unckey(k); this.trace('L9.12.7.1-VOID', id, hc, 'dealt=%d', m.id); this.l9AsgHk.delete(k); } }   /* L9.12.7.1: a deal to a seat that then says MOVED elsewhere is void */
+      if (m.bye && !m.mvd && !m.rel && this.hasCoord && this.state === 3 && this.coord.pc === 0) { const lc = unck(m.ck); if (lc.pc !== 0 && lc.i === 0) { const row = { pc: lc.pc, r: lc.r, i: 0 }; const oc = roles.ownerOf(row);   // L1.9.1
+          if (oc) { const ok = ckey(oc);
+            if (!m.rl && roles.onOwnerWalk(row, this.coord)) { let heir = false; for (let v = 0; v < 2; v++) { const u = this.u2Rows.get(ckey(row) * 2 + v); if (u !== undefined && u.heir === m.id && TICK - u.at <= K.LEASE_T) heir = true; }
+              if (heir) { this.l19Read(row); const ph = oc.i !== 0 ? this.occGet(ckey({ pc: 0, r: oc.r, i: 0 })) : this.occGet(ckey({ pc: 0, r: (oc.r + C - 1) % C, i: 0 })); if (ph >= 0 && ph !== id) { const f = msg.clone(m); f.rl = true; f.from = -1; this.emit(ph, f); } this.trace('L1.9.1-READ', id, oc, 'heir=%d to=%d', m.id, ph); } }
+            else if (m.rl && m.sig && this.coord.i === 0) { const hk = this.l1ByeKidId.get(ok); const b = this.byeAt.get(ok); const co = this.childOf.get(ok); if (((hk !== undefined && hk === m.id) || (co !== undefined && co === m.id) || this.occGet(ckey(down(oc))) === m.id) && (b === undefined || TICK - b <= K.LEASE_T)) { if (!this.l19Bye.has(ok) && this.l19Bye.size >= 2 * C) eraseFirst(this.l19Bye); this.l19Bye.set(ok, TICK); if (this.occGet(ckey(down(oc))) === m.id) this.occDrop(ckey(down(oc)), 'm1a'); this.trace('L1.9.1-HEAD', id, oc, 'heir=%d', m.id); } } } } }
       if (this.l13('L13.7') && m.bye && !m.mvd && this.hasCoord && this.state === 3 && this.coord.pc !== 0 && this.coord.i === 0 && m.ck !== ckey(this.coord) && unck(m.ck).pc === this.coord.pc && unck(m.ck).r === this.coord.r) { this.l13ByeKids.set(m.ck, [m.kids ? 1 : 0, TICK]); if (m.child >= 0 && m.child !== id && !this.childOf.has(m.ck)) this.childOf.set(m.ck, m.child); }   // L13.7
       { const lh = this.l20Hold.get(m.ck); if (lh !== undefined && lh.x === m.id && !lh.bye) { lh.bye = true; const hc = unck(m.ck); this.trace('L20-BYE', id, hc, 'mate=%d held=%d', m.id, TICK - lh.at); } }   // L20
       { if (this.l152Bye.size >= 256) this.l152Bye.clear(); this.l152Bye.set(m.id, [m.ck, TICK]); }   // L15.2
@@ -328,9 +335,10 @@
         // L9.6
         if (!okR || this.occGet(m.ck) !== m.id || m.ck === ckey(this.coord)) return;
         this.l1d7Bye(m.id);   // L1.7: the same word, relayed by a mate
+        this.l91216Keep(m);   // L9.12.16 (heal.js): the leaver's signed word, kept for the echo test and for a seat that sits after it
         if (this.relStake(m.ck)) { this.byeRelay(m); return; }
         { const lc = unck(m.ck); const h = this.occGet(ckey({ pc: lc.pc, r: lc.r, i: 0 })); if ((lc.i === 0 || h < 0 || h === m.id) && !this.relTail(m.ck, m.id)) { this.byeRelay(m); return; } }   // D2.1 (relTail)
-        this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck);
+        this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck, m.id);
         { const sit = this.sitting.get(m.ck); if (sit !== undefined && sit.joiner === m.id) { this.sitting.delete(m.ck); } }
         this.lastChurn = TICK; this.l12DepartAt = TICK;
         if (ckPc(m.ck) === 0) this.byeAt.set(m.ck, TICK);   // L1.5
@@ -348,7 +356,8 @@
       // WHERE it went is taken only from a stay a LINK proved
       let mvdFrom = false; if (mine && m.mvd) { const t = this.tenOf.get(m.ck); const l = this.linkedBy.get(m.ck); mvdFrom = t !== undefined && t[0] === m.id && m.tn >= 0 && m.tn === t[1] && l !== undefined && l === m.id && this.mvdOk(m.ck, m.mvd, m.id); }
       if (mvdFrom) this.carryLinked(m.ck, m.mvd, m.id);
-      if (mine) { { this.c7PlainId = m.id; this.c7PlainCk = m.ck; this.c7PlainAt = TICK; } this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck); if (m.bye && !m.mvd) this.l12DepartAt = TICK; }
+      if (mine && m.bye && !m.mvd) this.l91216Keep(m);   // L9.12.16
+      if (mine) { { this.c7PlainId = m.id; this.c7PlainCk = m.ck; this.c7PlainAt = TICK; } this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck); this.occDrop(m.ck, 'leave'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck, m.id); if (m.bye && !m.mvd) this.l12DepartAt = TICK; }
       if (mine && !m.bye && !m.mvd && !m.rel && this.hasCoord && this.state === 3 && this.coord.pc === 0 && ckPc(m.ck) === 0) this.l21Relay(m);   // L21
       if (mine && m.mv && this.l13('L13.7')) this.l13VacAt.set(m.ck, TICK);   // L13.7
       if (mine && this.hasCoord && this.state === 3 && m.ck === ckey(down(this.coord))) { const rc = this.rosterCells(); for (let q = 1; q < C; q++) { const x = this.occGet(ckey(rc[q])); if (x >= 0 && x !== id && x !== m.id) this.emit(x, hello(ckey(this.coord), id)); } }   // L9.7
@@ -507,7 +516,7 @@
       if (mvdFrom) this.carryLinked(m.ck, m.mvd, m.id);
       { const l = this.linkedBy.get(m.ck); if (l !== undefined && l === m.id) this.wasLinked(m.ck, m.id); }
       this.linkedBy.delete(m.ck); this.tenOf.delete(m.ck);
-      this.occDrop(m.ck, 'moved'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck);
+      this.occDrop(m.ck, 'moved'); this.live.delete(m.ck); this.kidful.delete(m.ck); this.s1seen.delete(m.ck); this.tlForget(m.ck); this.healTry.delete(m.ck); this.digForget(m.ck, m.id);
       if (mvdFrom) { this.setOcc(m.mvd, m.id); this.noteS1(m.mvd); }
       this.f.wake(this.id);
     },

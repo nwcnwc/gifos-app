@@ -90,6 +90,10 @@
           return;
         }
         const o = this.occGet(m.ck); if (o >= 0 && o !== m.from && this.heardAt(m.ck) === o) held = o;
+        if (held >= 0 && !this.moving && !(this.live.has(m.ck) && this.live.get(m.ck) >= this.seatedAt)) {   // L41.2.2: a name I never heard at the cell since I sat is no word of mine
+          this.trace('L41.2.2-NOTWIT', this.id, this.coord, 'asker=%d cell=%s name=%d', m.from, coordStr(unck(m.ck)), held);
+          const w = newMsg('WITNESS'); w.ck = m.ck; w.id = this.id; w.nc = K.GA_NOTWIT; w.tag = K.GA_TAG; w.sig = true; w.sigAt = this.TICK; w.born = this.seatedAt; if (LINKMODEL) this.f.fabricCallFrame(this.id, m.from, w); else this.emit(m.from, w); return;
+        }
         if (held < 0 && o === m.from) { const ov = this.gaOver.get(m.ck); if (ov !== undefined && ov[0] !== m.from && this.TICK - ov[1] <= 2 * K.CONFIRM_TTL) held = ov[0]; }   // the claim I answer about displaced a seat I hear
         if (held < 0) { const lb = this.liveBy.get(m.ck); if (lb !== undefined && lb >= 0 && lb !== m.from && lb !== this.id && this.firstHandLive(m.ck) && this.f.fabricLinkState(this.id, lb) === E.LS_OPEN) held = lb; }   // the seat whose beats I still hear there
       }

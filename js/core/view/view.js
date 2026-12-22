@@ -1864,7 +1864,7 @@
       try { if (aim) aim.autoPictureInPicture = true; } catch (e) {}
       pipAimed = aim;
     }
-    yield 376;
+    yield 377;
     // A visible tab never wants a mate's main parked. Re-send the lift to
     // one mate (idempotent on the far side: no park, nothing changes).
     function reassertVisLift(pid) {
@@ -2016,7 +2016,7 @@
       const v = document.pictureInPictureElement;
       if (v && e.target === v) exitPip();
     }, true);
-    yield 462;
+    yield 463;
     const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     function clearAdminClose() {
       const el = document.getElementById('admcount');   // the core stopped its clocks (adminCloseOff)
@@ -2031,7 +2031,7 @@
       el.style.display = '';
       if (left <= 0) __C.act.closeRoomNoHost();
     }
-    yield 472;
+    yield 473;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
     // the address the page comes back at.
     function updateReload(target) {
@@ -2043,7 +2043,7 @@
       try { __C.act.say(upStep + (target.emergency ? 'An important GifOS update is out. ' : '') + 'Updating to GifOS v' + target.latest + ' — you stay in this meeting.', 0, 'note', 'progress'); } catch (e) {}
       if (target.url) { try { history.replaceState(history.state, '', target.url); } catch (e) {} }
     }
-    yield 477;
+    yield 478;
     // HOME IS THE PINNED BUILD. A pinned person can be in a meeting on the live
     // release (the room rule above); the relative index.html would open THIS
     // build's Home Screen and quietly undo the pin. So Home goes to the pin.
@@ -2052,7 +2052,7 @@
     document.querySelectorAll('a.title[href="./"], a.brand[href="./"]').forEach((a) => { a.setAttribute('href', homeHref()); });
     // The "meeting closed" screen (closeRoomNoHost).
     function showClosedDialog() { const cm = document.getElementById('closed-modal'); if (cm) cm.style.display = 'flex'; }
-    yield 482;
+    yield 483;
 
     // ---- FULLSCREEN VIEW with a filmstrip (standard call UX) ------------------
     // One fullscreen surface: the chosen feed big,
@@ -2075,9 +2075,9 @@
     // Cross-row Follow: fsAutoKey is the followed key ('peer:<pid>', or 'sd:<pid>' for a face in my Stadium); fsZoomIds the
     // far talkers the big view zooms to while it shows the Stadium, fsZoomBox their box in Stadium picture pixels.
     let fsAutoKey = null, fsZoomIds = null, fsZoomBox = null;
-    yield 508;
+    yield 509;
     let fsFollow = null, fsFollowT = 0;
-    yield 511;
+    yield 512;
     // What the Focus view shows, for the debug dump and the room tests.
     window.__meetFocusState = () => ({
       view: window.__meetView || 'fit', on: fsview.classList.contains('on'), inline: fsInlineNow,
@@ -2085,7 +2085,7 @@
       strip: fsstrip.dataset.set || '', zoom: fsZoomBox ? (fsZoomIds || []).slice() : [], zbox: fsZoomBox ? fsZoomBox.slice() : null,
       far: __C.model.net.fsFarTalkers(__C.model.net.fsFarCells()),
     });
-    yield 514;
+    yield 515;
     // A FACE IN THE BIG VIEW IS CROPPED A LITTLE, NEVER A LOT (Nathan 2026-11-18). A full crop to fill showed a portrait
     // phone in a landscape pane as the top of a head; a whole fit leaves wide bars when the shapes are close. The big
     // view scales a camera face so that at most FS_CROP_MAX of its picture is cut (on the side that overflows), and the
@@ -2113,7 +2113,7 @@
     }
     fsmain.addEventListener('loadedmetadata', fsFitPaint);
     fsmain.addEventListener('resize', fsFitPaint);
-    yield 520;
+    yield 521;
     if (typeof ResizeObserver === 'function') new ResizeObserver(fsFitPaint).observe(fsview);
     // The big view's zoom onto Stadium cells: a CSS transform on #fsmain, the picture itself unchanged. The box of the
     // cells, padded, fills the view as far as FS_ZOOM_MAX allows, and the picture never slides off its own edge.

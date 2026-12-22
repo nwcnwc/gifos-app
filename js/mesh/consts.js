@@ -130,6 +130,8 @@
     HELD_BEATS: 24,   // C++: mesh.cpp:HELD_BEATS  (LAW_HELD_BEATS)
     CONFIRM_TTL: 16,   // C++: mesh.cpp:CONFIRM_TTL  (LAW_CONFIRM_TTL)
     L91213_WIN: 64,   // C++: mesh.cpp:L91213_WIN  (4*CONFIRM_TTL)
+    BYE_SIG_LIVE: 60,   // C++: mesh.cpp:BYE_SIG_LIVE  (LAW_BYE_SIG_LIVE)
+    L9_DRAIN: 32,   // C++: mesh.cpp:L9_DRAIN  (2*CONFIRM_TTL)
     LEASE_TTL: 40,   // C++: mesh.cpp:LEASE_TTL  (LAW_LEASE_TTL)
     TENURE: 40,   // C++: mesh.cpp:TENURE  (LAW_TENURE)
     FRESH: 60,   // C++: mesh.cpp:FRESH  (LAW_FRESH)

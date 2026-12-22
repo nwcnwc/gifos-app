@@ -225,6 +225,7 @@
     // C++: mesh_seat.inc:Seat::onFindLeaf
     onFindLeaf(m) {
       const TICK = this.TICK;
+      if (m.tag === 12 && m.hole.pc === 0 && this.hasCoord && this.coord.pc !== 0) this.l9DrainNote();   /* L9.12.24: a home pull order reached me */
       if (roomTerm(this, 1) && m.from >= 0 && m.from !== this.id && this.hasCoord && this.state === 3 && this.coord.pc === 0 && TICK - this.c7At >= K.RELAY_TTL) { let c7Seen = false; for (const v of this.l829Bye.values()) if (TICK - v <= K.RELAY_TTL) { c7Seen = true; break; } const r = this.l828RingOf(m.from); if (c7Seen && r >= 0 && r !== this.ringName()) return; }   // L8.37
       if (this.l2514Drop(m)) return;   // L25.14
       if (m.tag === 12 && m.mass && this.l13On() && this.hasCoord && this.state === 3) { let n = 0; for (const b of this.byeAt.values()) if (TICK - b <= K.LEASE_T) n++; let d = 0; for (const t of this.l13DownAt) if (TICK - t <= K.LEASE_T) d++; if (n + d >= 1) this.l13MassHeard(); }   // L13.7.1: a home pull carries its puller's mass word (as MEET does): I take it when I hold a goodbye or a closed link of my own

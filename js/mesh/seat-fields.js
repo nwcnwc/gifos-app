@@ -516,6 +516,7 @@
     ["lastPubAt", "i32"],   // int = -1  (line 1316)
     ["lastPubDepth", "i32"],   // int = 0  (line 1316)
     ["digGap", "i32"],   // int = 0  (line 1317)
+    ["tkSeen", "{i32:(LE,i64)}"],   // OMap<int,pair<LE,long long>>  (line 1318)
     ["l10OwnSig", "u32"],   // uint32_t = 0  (line 1320)
     ["l10UpSig", "u32"],   // uint32_t = 0  (line 1320)
     ["l10RootSig", "u32"],   // uint32_t = 0  (line 1320)
@@ -560,6 +561,8 @@
     ["holdOcc", "{u64:i32}"],   // Occ  (line 1354)
     ["holdSeen", "{u64:i32}"],   // Occ  (line 1354)
     ["holdCous", "{u64:i32}"],   // Occ  (line 1354)
+    ["l1372Carry", "{u64:i32}"],   // Occ  (line 1354)
+    ["l1372At", "i32"],   // int = -100000  (line 1354)
     ["leaseCk", "u64"],   // uint64_t = 0  (line 1355)
     ["leaseUntil", "i64"],   // long long = -1  (line 1355)
     ["dHoldCol", "i32"],   // int = -1  (line 1356)
@@ -853,6 +856,7 @@
     ["l9AsgHk", "{u64:(i32,i32)}"],   // OMap<uint64_t,pair<int,int>>  (line 2006)
     ["l9PullAt", "i32"],   // int = -1000  (line 2007)
     ["l9PullCell", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2007)
+    ["l9PullRun", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2007)
     ["rcHandAt", "{u64:i64}"],   // OMap<uint64_t,long long>  (line 2007)
     ["l9PullN", "{u64:u32}"],   // OMap<uint64_t,unsigned>  (line 2007)
     ["l9GrowN", "i32"],   // int = -1  (line 2008)
@@ -869,6 +873,15 @@
     ["l91213Leaf", "bool"],   // bool = false  (line 2012)
     ["l91213Lost", "{i32:i32}"],   // OMap<int,int>  (line 2012)
     ["l91213Pc", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91213Wait", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91219DealAt", "i32"],   // int = -100000  (line 2012)
+    ["l91322At", "i32"],   // int = -100000  (line 2012)
+    ["l9DrainAt", "i32"],   // int = -100000  (line 2012)
+    ["l9DrainFirst", "i32"],   // int = -100000  (line 2012)
+    ["l9Spent", "{i32:i32}"],   // OMap<int,int>  (line 2012)
+    ["l91213MoveJ", "i32"],   // int = -1  (line 2012)
+    ["l91216W", "{u64:Msg}"],   // OMap<uint64_t,Msg>  (line 2012)
+    ["l91216Told", "{u64:i32}"],   // OMap<uint64_t,int>  (line 2012)
     ["mvWhy", "str"],   // const char* = "?"  (line 2012)
     ["l13Asked", "<i32>"],   // OSet<int>  (line 2013)
     ["l13AskedKnock", "i32"],   // int = -1000  (line 2013)
@@ -1348,6 +1361,7 @@
     leftCk: 0,
     leftAt: -1,
     leftTo: -1,
+    l1372At: -100000,
     leaseCk: 0,
     leaseUntil: -1,
     dHoldCol: -1,
@@ -1543,6 +1557,11 @@
     l91213Last: -100000,
     l91213LeafAt: -100000,
     l91213Leaf: false,
+    l91219DealAt: -100000,
+    l91322At: -100000,
+    l9DrainAt: -100000,
+    l9DrainFirst: -100000,
+    l91213MoveJ: -1,
     mvWhy: "?",
     l13AskedKnock: -1000,
     l13HealK: 0,
