@@ -110,5 +110,5 @@
     if (rec && rec.kind === 'p' && M) rec = M.privFor(rec.room, rec.v);   // a person from people(): their room of two if (!M || !rec || !B || !B.heldFor || !B.heldFor(rec.room, rec.v) || rec.pubs.length !== 1) return false;
     try { const r = await B.press(rec.room, rec.v, rec.name || '', ''); return r === 'sent' || r === true; } catch (e) { return false; }
   }
-  GifOS.roomsModel = { read, people, missed, missedRoom, ring, callRoom, pressFirst, bareName };
+  GifOS.roomsModel = { read, people, missed, ring, callRoom, pressFirst, bareName, missedRoom };
 })(typeof window !== 'undefined' ? window : globalThis);
