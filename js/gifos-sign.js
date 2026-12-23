@@ -258,15 +258,17 @@
         tag = ctb & 0x3f; const o = buf[p++];
         if (o < 192) len = o;
         else if (o < 224) len = ((o - 192) << 8) + buf[p++] + 192;
-        else if (o === 255) { len = (buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]; p += 4; }
+        else if (o === 255) { len = ((buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]) >>> 0; p += 4; }
         else break; // partial-length bodies unsupported
       } else {
         tag = (ctb >> 2) & 0x0f; const lt = ctb & 0x03;
         if (lt === 0) len = buf[p++];
         else if (lt === 1) { len = (buf[p] << 8) | buf[p + 1]; p += 2; }
-        else if (lt === 2) { len = (buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]; p += 4; }
+        else if (lt === 2) { len = ((buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3]) >>> 0; p += 4; }
         else break;
       }
+      // a packet must fit in what is left (a cut header reads NaN): malformed input ends the walk, never loops
+      if (!(len >= 0) || len > buf.length - p) break;
       yield { tag, body: buf.subarray(p, p + len) };
       p += len;
     }
