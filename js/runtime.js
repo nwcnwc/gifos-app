@@ -2518,9 +2518,11 @@
     // one-camera device flipping just re-picks the same camera (never errors).
     let facing = d.facing === 'environment' ? 'environment' : 'user';
     const acquire = (f) => nav.mediaDevices.getUserMedia({ audio: wantAudio, video: wantVideo ? { facingMode: f } : false });
+    // Busy from the ask on: a second call while the device prompt is still up
+    // must not open a second stream and a second overlay.
+    captureBusy = true;
     return acquire(facing)
       .then((stream0) => new Promise((resolve, reject) => {
-        captureBusy = true;
         let done = false, ov = null, autoT = null, rec = null, stream = stream0, chunks = [], startMs = 0, flipping = false;
         const stopTracks = (s) => { try { (s || stream).getTracks().forEach((t) => t.stop()); } catch (e) {} };
         const cleanup = () => { captureBusy = false; if (autoT) clearTimeout(autoT); stopTracks(); if (ov) ov.close(); };
@@ -2592,12 +2594,14 @@
             flipping = false; startRecorder();
           }).catch(() => { flipping = false; if (!done) { done = true; cleanup(); reject(new Error('Could not switch camera.')); } });
         };
-        ov = captureOverlay(label, kind, { onStop: stop, onFlip: kind === 'video' ? flipVideo : null });
+        // Cancel is always there: the clip is dropped and the app gets nothing.
+        const cancel = () => { if (done) return; done = true; if (rec) rec.onstop = null; try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {} chunks = []; cleanup(); reject(new Error('Capture cancelled.')); };
+        ov = captureOverlay(label, kind, { onStop: stop, onFlip: kind === 'video' ? flipVideo : null, onCancel: cancel });
         if (kind === 'video') ov.setStream(stream, facing);
         autoT = setTimeout(stop, maxMs);
         startRecorder();
       }))
-      .catch((err) => { throw new Error(err && err.name === 'NotAllowedError' ? 'Permission to use the ' + cap + ' was denied.' : (err && err.message) || String(err)); });
+      .catch((err) => { captureBusy = false; throw new Error(err && err.name === 'NotAllowedError' ? 'Permission to use the ' + cap + ' was denied.' : (err && err.message) || String(err)); });
   }
 
   const CAMERA_INFO_NO = (reason) => ({
