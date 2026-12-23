@@ -383,7 +383,7 @@
     let torchOn = false, zoomVal = 1, expVal = 0;
     let stream = null, rec = null, recChunks = [], recStart = 0, recRaf = 0, recCanvas = null;
     let flipping = false, busy = false, recording = false, held = null, heldUrl = '';
-    let info = null, closed = false, finishing = false, pinch0 = 0, zoom0 = 1;
+    let info = null, closed = false, finishing = false, pinch0 = 0, zoom0 = 1, recAutoT = 0;
     // Resolved when a stopped recording has finished materializing (onstop has
     // run AND the blob's bytes are held). finish() waits on it so a close right
     // after — or during — a recording can never drop the clip on the floor.
@@ -616,12 +616,20 @@
       }
       if (torchOn) applyTrack({ torch: true });
     }
+    // adopt(s, f, prev): a stream that arrives after Close is stopped at once (else the camera stayed on with the studio
+    // gone); otherwise it replaces prev. The one place a newly acquired stream is taken.
+    function adopt(s, f, prev) {
+      if (closed) { stopStream(s); return false; }
+      if (prev) stopStream(prev);
+      attach(s, f);
+      return true;
+    }
     function flip() {
       if (busy || recording || flipping) return;
       flipping = true;
       const next = facing === 'user' ? 'environment' : 'user';
       const prev = stream;
-      acquire(next).then((s) => { stopStream(prev); attach(s, next); flipping = false; })
+      acquire(next).then((s) => { adopt(s, next, prev); flipping = false; })
         .catch(() => { flipping = false; });
     }
 
@@ -754,6 +762,7 @@
       }
       rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
       rec.onstop = () => {
+        if (recAutoT) { clearTimeout(recAutoT); recAutoT = 0; }
         if (recRaf) { try { root.cancelAnimationFrame(recRaf); } catch (e) {} recRaf = 0; }
         const durationMs = Date.now() - recStart;
         const blob = new Blob(recChunks, { type: (rec && rec.mimeType) || mime || 'video/webm' });
@@ -776,9 +785,10 @@
       recTick();
       const iv = setInterval(() => { if (!recording) { clearInterval(iv); return; } recTick(); }, 250);
       const maxMs = Math.min(Math.max(1, opts.maxSeconds || 60), 120) * 1000;
-      setTimeout(() => { if (recording) stopVideo(); }, maxMs);
+      recAutoT = setTimeout(() => { recAutoT = 0; if (recording) stopVideo(); }, maxMs);   // this clip's own limit: cleared when it stops (else it cut the next clip)
     }
     function stopVideo() {
+      if (recAutoT) { clearTimeout(recAutoT); recAutoT = 0; }
       if (!recording || !rec) return;
       try { rec.stop(); } catch (e) {
         recording = false;
@@ -814,6 +824,7 @@
       if (closed) return false;
       closed = true;
       live = null;
+      if (recAutoT) { clearTimeout(recAutoT); recAutoT = 0; }
       if (recording) { try { rec && rec.stop(); } catch (e) {} recording = false; }
       stopStream();
       if (heldUrl) { try { URL.revokeObjectURL(heldUrl); } catch (e) {} }
@@ -881,7 +892,7 @@
       renderModes();
       if ((mode === 'video') !== wasVideo) {
         const prev = stream;
-        acquire(facing).then((s) => { stopStream(prev); attach(s, facing); }).catch(() => {});
+        acquire(facing).then((s) => { adopt(s, facing, prev); }).catch(() => {});
       }
     }
     modesEl.onclick = (e) => {
@@ -970,8 +981,7 @@
       layoutFrame();
       return acquire(facing);
     }).then((s) => {
-      attach(s, facing);
-      layoutFrame();
+      if (adopt(s, facing, null)) layoutFrame();
     }).catch((err) => {
       const e = err instanceof Error ? err : new Error(String(err && err.message || err));
       if (!teardown()) return;
