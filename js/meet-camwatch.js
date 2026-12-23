@@ -261,7 +261,8 @@
   //   score  how much of the picture changed since the last look (0..1, mean absolute difference of a small grey frame)
   //   lum    how bright the picture is (0..1); null when there is no picture
   //   acc    the device's acceleration magnitude in m/s² (with gravity), or null where there is no sensor
-  //   pose   a pose look that finished since the last feed: { kp, at } (kp: 17 joints, or null when nobody was found);
+  //   pose   a pose look that finished since the last feed: { kp, at } (kp: 17 joints, or null when nobody was found; at: the
+  //          time of the frame it looked at, which is when the person was where it says);
   //          null: the model cannot run on this device; undefined: no look finished this time
   // o: { motion, burst, darkLum, stillMs, fallStillMs, fallWinMs, darkMs, gapMs, P } (thresholds and waits; js/timings.js
   //    holds the waits). stillMs 0 = no inactivity alarm.
@@ -286,7 +287,7 @@
       const gate = poseOn && ref && personSeen(t) ? Math.min(P.gate, P.gateBody * (ref.box[2] - ref.box[0]) * (ref.box[3] - ref.box[1])) : P.gate;
       if (isFinite(ex) && ex >= gate) spikeAt = t;
       if (x.pose === null) poseOn = false;
-      else if (x.pose !== undefined) { poseOn = true; onPose(x.pose, t, out); }
+      else if (x.pose !== undefined) { poseOn = true; onPose(x.pose, x.pose && x.pose.at > 0 && x.pose.at <= t ? x.pose.at : t, out); }   // a look is judged at the time of the frame it saw
       const moving = poseOn ? (isFinite(ex) && ex >= o.motion && !personSeen(t)) : (isFinite(s) && s >= o.motion);
       if (moving) {
         if (t - lastMotion > 2 * o.fallStillMs || stillSaid) out.push({ k: 'motion', at: t });
