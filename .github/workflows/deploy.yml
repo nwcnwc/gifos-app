@@ -1,4 +1,4 @@
-# Push to main only. A pull request from a fork must not receive the token.
+# Dispatched from main only (the first step refuses any other ref). A pull request from a fork must not receive the token.
 # This deploys the repo root. It does not attach gifos.app. DNS stays where
 # it is. The GIF worker routes are whatever worker/wrangler.toml declares.
 name: Deploy
@@ -31,6 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # Production is main only: a dispatch from any other ref (a wip or old release branch) would publish that tree.
+      - name: Deploy from main only
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then echo "::error::deploy runs from refs/heads/main only, not $GITHUB_REF"; exit 1; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -83,6 +87,15 @@ jobs:
             echo "::error::edge build ${BUILD} is below the live number 2560"
             exit 1
           fi
+          # Forward only: the staged latest and edge build never fall below what gifos.app serves now (equal passes: a re-deploy).
+          curl -fsS -H 'Cache-Control: no-cache' "https://gifos.app/version.json?d=${GITHUB_SHA}" -o /tmp/live-version.json
+          node -e "
+            const fs = require('fs'), live = JSON.parse(fs.readFileSync('/tmp/live-version.json', 'utf8')), here = JSON.parse(fs.readFileSync('version.json', 'utf8'));
+            const num = (v) => String(v || '0').split('.').map(Number), cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+            if (cmp(here.latest, live.latest) < 0) { console.log('::error::staged latest ' + here.latest + ' is below the live ' + live.latest); process.exit(1); }
+            if ((Number(live.edgeBuild) || 0) > $BUILD) { console.log('::error::edge build $BUILD is below the live ' + live.edgeBuild); process.exit(1); }
+            console.log('forward: latest ' + live.latest + ' -> ' + here.latest + ', edge build ' + live.edgeBuild + ' -> $BUILD');
+          "
           echo "edge build = $BUILD (anchor $ANCHOR_BUILD + $SINCE)"
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
 
@@ -154,8 +167,10 @@ jobs:
           SHA="${GITHUB_SHA::8}"
           find dist -path dist/versions -prune -o -name '*.html' -print0 \
             | xargs -0 sed -i -E "s/(href|src)=\"([^\":?]+\.(css|js))\"/\1=\"\2?v=${SHA}\"/g"
-          if grep -q "?v=${SHA}" dist/versions/0.9.19/index.html; then
-            echo "::error::versions/0.9.19 was cache-busted"
+          # A snapshot is frozen: the stamp must never reach one (the find prunes dist/versions; this proves it on the served latest).
+          LATEST=$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync('dist/version.json','utf8')).latest))")
+          if grep -q "?v=${SHA}" "dist/versions/${LATEST}/index.html"; then
+            echo "::error::versions/${LATEST} was cache-busted"
             exit 1
           fi
 
