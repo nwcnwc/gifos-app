@@ -94,7 +94,13 @@
               if (s === 'refused') close('pipe refused');
             },
             onMedia: (g2, kind, key, data) => { if (kind === 'audio' && o.onAudio) o.onAudio(data); },
-            onText: (s) => { let m = null; try { m = JSON.parse(s); } catch (e) {} if (m && typeof m === 'object' && m.k === 'mv') { onMv(m); return; } if (m && typeof m === 'object' && o.onText) o.onText(m); },
+            onText: (s) => {
+              let m = null; try { m = JSON.parse(s); } catch (e) {}
+              if (!m || typeof m !== 'object') return;
+              if (m.k === 'mv') { onMv(m); return; }
+              if (m.k === 'x') { close('the far end ended it', true); return; }   // the far end's goodbye on the pipe itself
+              if (o.onText) o.onText(m);
+            },
             onMoved: (ok) => { if (!ok) { log('pipe move not done'); return; } L.host = L.moveTo || L.host; L.moveTo = ''; log('pipe moved ' + L.host); },
           });
         } });
@@ -127,7 +133,12 @@
       if (L.closed) return;
       L.closed = true; L.state = 'closed';
       log('closed ' + why);
-      if (!quiet) { try { o.sendTv({ k: 'tv', q: 'x', l: L.l }); } catch (e) {} }
+      // THE GOODBYE GOES ON THE PIPE: the relay's q 'x' is an async sealed send, and a page that leaves closes that
+      // socket right after (sendMeshLeave, the door's stop), so it is lost; the pipe's close sends what is queued first.
+      if (!quiet) {
+        try { if (L.end) L.end.sendText(JSON.stringify({ k: 'x' })); } catch (e) {}
+        try { o.sendTv({ k: 'tv', q: 'x', l: L.l }); } catch (e) {}
+      }
       try { if (L.cred) L.cred.stop(); } catch (e) {}
       try { if (L.end) L.end.close(why); } catch (e) {}
       try { if (o.onDown) o.onDown('closed'); } catch (e) {}
