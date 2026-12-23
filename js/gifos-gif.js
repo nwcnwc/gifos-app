@@ -234,8 +234,10 @@
   // `source` is a ReadableStream of the COMPRESSED bytes; compressedLen only
   // sizes the bomb ceiling. See payloadStream() for the caller that never
   // materialises the compressed side either.
-  function inflateFrom(source, compressedLen) {
-    const cap = inflateMaxBytes(compressedLen);
+  // maxOut (optional) lowers the ceiling: a caller with one budget for several payloads (a zip archive) passes what is left.
+  function inflateFrom(source, compressedLen, maxOut) {
+    const own = inflateMaxBytes(compressedLen);
+    const cap = typeof maxOut === 'number' && maxOut >= 0 && maxOut < own ? maxOut : own;
     let total = 0;
     // The ceiling has to fire mid-stream: past it there is no answer worth
     // finishing, and the point is to never allocate what a bomb asks for.
@@ -253,8 +255,8 @@
       .then((b) => b.arrayBuffer())
       .then((buf) => new Uint8Array(buf));
   }
-  function inflate(bytes) {
-    return inflateFrom(new Blob([bytes]).stream(), bytes && bytes.length);
+  function inflate(bytes, maxOut) {
+    return inflateFrom(new Blob([bytes]).stream(), bytes && bytes.length, maxOut);
   }
 
   // ---- the remix doc: a packed app carries its own build guide -------------
