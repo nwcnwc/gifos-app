@@ -150,7 +150,7 @@
   function note(kind, fields) {
     if (!readOnce) { if (early.length < 32) early.push([kind, fields, now()]); refresh().catch(() => {}); return; }
     if (!on()) return;
-    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})); } catch (e) {}
+    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})).catch(() => {}); } catch (e) {}   // a refused write shows on the staff line (careAudit.unsaved)
   }
   function noteRoom(kind, tag) { note(kind, { room: tag }); }
 

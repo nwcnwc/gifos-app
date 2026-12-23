@@ -185,6 +185,7 @@
     chip.appendChild(el('span', { 'data-care': 'who' }, st ? '✓ ' + st.staffName + ' · ' + (ROLE_WORD[st.role] || st.role) : ROLE_WORD.visitor));
     if (C.lockable()) { const b = el('button', { type: 'button', 'data-care': 'lock-now' }, 'Lock'); b.onclick = () => { C.lock('tap'); paintLock(); }; chip.appendChild(b); }
     if (GifOS.careAudit && GifOS.careAudit.download && st) { const b = el('button', { type: 'button', 'data-care': 'audit-export' }, 'Audit log'); b.onclick = () => { GifOS.careAudit.download().catch(() => {}); }; chip.appendChild(b); }
+    if (GifOS.careAudit && GifOS.careAudit.unsaved && GifOS.careAudit.unsaved()) chip.appendChild(el('span', { 'data-care': 'audit-unsaved' }, 'Audit log cannot be saved: export it now'));
   }
 
   // ---- what the logic is fed ------------------------------------------------------------------------------------------
