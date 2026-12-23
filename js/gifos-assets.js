@@ -110,13 +110,24 @@
   // arrive when gifos.assets(path) asks for that path, not before.
   // opts.optionalOnly — Abilities "Download all": only the extra files, never
   // the install-time pins (those already ran at boot).
+  // THE rule for a file inside the GIF at .assets/<path>. An unpinned one is the app's own file (the signature covers
+  // it). A PINNED path is served only as bytes this OS checked against the pin: the asset store, or the session copy
+  // ensure() keeps after its hash check. A copy packed into the GIF at a pinned path is ignored: the signature leaves
+  // pinned paths to their pin, so anyone could put other bytes there without breaking it.
+  const verifiedCopies = new WeakSet();
+  function sealed(files, manifest, path) {
+    const k = key(path), u8 = files && files[k];
+    if (!u8) return null;
+    if (!list(manifest).some((a) => key(a) === k)) return u8;
+    return verifiedCopies.has(u8) ? u8 : null;
+  }
   function missing(files, manifest, cache, opts) {
     const requiredOnly = !!(opts && opts.requiredOnly);
     const optionalOnly = !!(opts && opts.optionalOnly);
     const need = list(manifest).filter((a) => {
       if (requiredOnly && a.optional) return false;
       if (optionalOnly && !a.optional) return false;
-      return !(files && files[key(a)]);
+      return !sealed(files, manifest, a.path);
     });
     if (!cache) return Promise.resolve(need);
     return Promise.all(need.map((a) => cache.has(a.path, a))).then((have) => need.filter((_, i) => !have[i]));
@@ -248,7 +259,7 @@
             if (cache) return cache.put(a.path, blob, a.sha256);
             // Session-only fallback (no store to cache into): hold the
             // bytes in the in-memory filesystem for this mount's life.
-            return blob.arrayBuffer().then((buf2) => { files[key(a)] = new Uint8Array(buf2); });
+            return blob.arrayBuffer().then((buf2) => { const v = new Uint8Array(buf2); verifiedCopies.add(v); files[key(a)] = v; });
           });
       })
       .catch((e) => { throw new Error('Asset "' + a.path + '": ' + (e && e.message || e)); });
@@ -374,7 +385,7 @@
   }
 
   GifOS.assets = {
-    DIR, list, missing, ensure, ensurePath, backfill, key, normPath, assetCache, rowMatches,
+    DIR, list, missing, sealed, ensure, ensurePath, backfill, key, normPath, assetCache, rowMatches,
     assetHost, groupByHost, sourceUrl, MIRROR_ORIGIN, fetchPinOnce,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
