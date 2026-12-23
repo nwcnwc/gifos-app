@@ -551,7 +551,15 @@
     if (HW()) HW().ready();
     Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
-      if (!r[1]) { lsSet(KEY, 'classic'); apply(); return; }   // a look this build does not have: the Desktop
+      // The look's file did not load (valid() already knows every look this build has): the Desktop for this paint
+      // only. The person's choice stays, and the next paint asks for the file again.
+      if (!r[1]) {
+        delete lookWait[id];
+        doc.body.classList.remove('hv-on'); delete doc.body.dataset.hv;
+        if (host) { if (HW()) HW().unmount(host); host.remove(); host = null; frameSig = ''; }
+        if (meBtn) meBtn.remove();
+        return;
+      }
       if (meBtn) { meBtn.title = W.meTitle; meBtn.setAttribute('aria-label', W.meTitle); }
       frameSig = ''; paint();
       needRooms().then(queuePaint);

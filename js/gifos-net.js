@@ -498,7 +498,13 @@
     if (!p) { p = { dev: randHex(8), t: relayTicket({ relayBase: base, sid: PROXY_SID }) }; proxyTix.set(base, p); }
     for (let tries = 0; ; tries++) {
       await p.t.prepare(p.dev);
-      const headers = Object.assign({}, init && init.headers, { 'x-gifos-target': String(target) });
+      // The proxy's own headers are set here and only here: a caller's header
+      // that differs only in case would otherwise ride beside them (and fetch
+      // joins same-name headers), moving the target to a host of its choosing.
+      const headers = {};
+      const given = (init && init.headers) || {};
+      for (const k in given) if (Object.prototype.hasOwnProperty.call(given, k) && !/^x-gifos-/i.test(k)) headers[k] = given[k];
+      headers['x-gifos-target'] = String(target);
       const jt = p.t.token(p.dev);
       if (jt) headers['x-gifos-jt'] = jt;
       const r = await f(base + '/', Object.assign({}, init, { headers }));

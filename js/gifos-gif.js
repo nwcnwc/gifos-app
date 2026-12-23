@@ -1206,6 +1206,15 @@
     if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
     return null;
   }
+  // Is this decoded GIF an app? It names an entry or an app id, or carries an
+  // index.html, and is not one of the GifOS containers (a computer image, a
+  // folder bundle, an identity).
+  function isAppArchive(archive, m) {
+    if (!archive || !archive.files) return false;
+    m = (m && typeof m === 'object') ? m : {};
+    if (m.type === 'desktop' || m.type === 'folder' || m.type === 'identity') return false;
+    return !!(m.appId || m.entry || archive.files['index.html']);
+  }
   // The one shape for a file record that arrives from outside this computer
   // (a folder bundle's child, a backup restore, a booted image): kind and mime
   // come from the bytes, an app is only ever a GIF, and nothing else of the
@@ -1229,7 +1238,7 @@
 
   GifOS.gif = {
     encode, decode, repack, stripState, embed, looksLikeGifosGif, readManifest, readManifestFrom, readFilesFrom, systemPage,
-    rasterType, importMeta,
+    rasterType, importMeta, isAppArchive,
     b64encode, b64decode, textToBytes, bytesToText,
     findAppExtSpan, appExtBlock, stripForDisplay,
     setRemixDoc, addRemixDoc, REMIX_DOC, inflateMaxBytes, inflate,
