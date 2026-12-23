@@ -314,7 +314,9 @@ window.GIFOS_VERSION = 'edge';
       var chain = Promise.resolve();
       (dj.fileMeta || []).forEach(function (m) {
         var bytes = archive.files['files/' + m.id];
-        if (bytes) chain = chain.then(function () { return vm.putFile(Object.assign({}, m, { bytes })); });
+        // The image's own claims (kind, mime, built-in) are not trusted: the one
+        // import shape reads them from the bytes, as a restore does.
+        if (bytes && m && typeof m.id === 'string' && m.id) chain = chain.then(function () { return vm.putFile(Object.assign({ id: m.id }, gif.importMeta(m, bytes), { bytes: bytes })); });
       });
       (dj.items || []).forEach(function (it) { chain = chain.then(function () { return vm.putItem(it); }); });
       (dj.states || []).forEach(function (s) { chain = chain.then(function () { return vm.setState(s.fileId, s.state); }); });
