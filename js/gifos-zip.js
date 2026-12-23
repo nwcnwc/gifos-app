@@ -15,10 +15,19 @@
   // The GIF codec's inflate carries the decompression ceiling (a small
   // payload that expands past max(64 MB, 16× its size) is refused); a bare
   // Response.arrayBuffer() would inflate a zip bomb whole.
-  function inflateRaw(bytes) {
-    if (GifOS.gif && typeof GifOS.gif.inflate === 'function') return GifOS.gif.inflate(bytes);
+  // maxOut: what is left of the archive's budget (see unpack).
+  function inflateRaw(bytes, maxOut) {
+    if (GifOS.gif && typeof GifOS.gif.inflate === 'function') return GifOS.gif.inflate(bytes, maxOut);
     const stream = new Blob([bytes]).stream().pipeThrough(new root.DecompressionStream('deflate-raw'));
-    return new root.Response(stream).arrayBuffer().then((b) => new Uint8Array(b));
+    return new root.Response(stream).arrayBuffer().then((b) => {
+      if (b.byteLength > maxOut) throw new Error('decompressed payload too large');
+      return new Uint8Array(b);
+    });
+  }
+  // ONE ceiling for the whole archive: everything it unpacks, stored or deflated, stays under max(64 MB, 16x the zip's size).
+  function archiveBudget(len) {
+    if (GifOS.gif && typeof GifOS.gif.inflateMaxBytes === 'function') return GifOS.gif.inflateMaxBytes(len);
+    return Math.max(64 * 1024 * 1024, 16 * len);
   }
   // An entry name as a path inside the app: forward slashes, no leading
   // slash or "./", no ".." segment, no NUL. Anything else is not a file this
@@ -49,6 +58,7 @@
 
     const jobs = [];
     const seen = new Set();
+    const spans = [];   // [start, end) of each entry's local header + data: no two entries may share bytes
     for (let n = 0; n < count; n++) {
       // A directory that ends early is a truncated or inconsistent archive,
       // not a shorter app.
@@ -73,16 +83,21 @@
       const lExtraLen = dv.getUint16(localOff + 28, true);
       const dataStart = localOff + 30 + lNameLen + lExtraLen;
       if (dataStart + compSize > bytes.length) return Promise.reject(new Error('corrupt zip (truncated entry ' + path + ')'));
+      spans.push([localOff, dataStart + compSize]);
       const raw = bytes.subarray(dataStart, dataStart + compSize);
-      if (method === 0) jobs.push(() => Promise.resolve([path, raw.slice()]));
-      else if (method === 8) jobs.push(() => inflateRaw(raw).then((out) => [path, out]));
+      if (method === 0) jobs.push((left) => { if (raw.length > left) throw new Error('decompressed payload too large'); return Promise.resolve([path, raw.slice()]); });
+      else if (method === 8) jobs.push((left) => inflateRaw(raw, left).then((out) => [path, out]));
       else return Promise.reject(new Error('unsupported zip compression method ' + method + ' for ' + path));
     }
 
-    // One entry inflates at a time, so the ceiling is per archive, not per
-    // entry times the entry count.
-    const files = {};
-    return jobs.reduce((p, job) => p.then(job).then(([path, data]) => { files[path] = data; }), Promise.resolve())
+    // Entries that name the same bytes (one small deflate stream listed a thousand times) are refused: a real archive never does.
+    spans.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < spans.length; i++) if (spans[i][0] < spans[i - 1][1]) return Promise.reject(new Error('corrupt zip (entries overlap)'));
+
+    // One entry inflates at a time, each with what is left of the archive's one budget.
+    let left = archiveBudget(bytes.length);
+    const files = {};   // a top-level "__proto__" is refused above and a wrapped one in stripCommonPrefix: never the map's prototype
+    return jobs.reduce((p, job) => p.then(() => job(left)).then(([path, data]) => { left -= data.length; files[path] = data; }), Promise.resolve())
       .then(() => stripCommonPrefix(files));
   }
 
@@ -94,7 +109,7 @@
     const first = paths[0].split('/')[0] + '/';
     if (!paths.every((p) => p.startsWith(first) && p.length > first.length)) return files;
     const out = {};
-    for (const p in files) out[p.slice(first.length)] = files[p];
+    for (const p in files) { const k = p.slice(first.length); if (k !== '__proto__') out[k] = files[p]; }   // "<folder>/__proto__" is not a path we serve either
     return out;
   }
 

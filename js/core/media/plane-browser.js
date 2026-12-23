@@ -2906,7 +2906,7 @@
     // DEBUG trace: each time a listed stager goes in or out of earshot, with why.
     const earNoted = new Map();
     function earNote(stagers) {
-      if (typeof __C.clog !== 'function') return;
+      if (!__C.DEBUG_ON) return;   // debug work: off the production path (clog itself is always callable)
       try {
         for (const id of stagers) {
           if (id === __C.myId) continue;

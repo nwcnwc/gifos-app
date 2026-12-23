@@ -126,7 +126,7 @@
   }
 
   // ---- cards --------------------------------------------------------------------------------------------------------
-  // mint(K, room, v, label, opts) -> { token, id, exp }. opts.renew = an old card's {id, cpub, lab}: same id and key,
+  // mint(K, room, v, label, opts) -> { token, id, exp }. opts.renew = an old card's {id, cpub, lab, b}: same id, key and binding,
   // a later expiry (the holder keeps its seed). The token is what Contacts and the frames carry: base64url of
   // [sp, sig, pub, seed]; a renewal's token has no seed. A fresh bearer card also has `short`: the same signed card
   // spelled for a link (shortToken below), the one a link carries.
@@ -399,7 +399,8 @@
     const a = revoked(); if (a.indexOf(id) < 0) a.unshift(id); writeJson(KEY.revoked, a.slice(0, 1000)); writeJson(KEY.issued, issued().filter((x) => x.id !== id));
   }
   function missed() { const a = readJson(KEY.missed, []); return Array.isArray(a) ? a : []; }
-  function noteMissed(room, v, label, at) { const a = missed(); a.unshift({ room, v, label: String(label || '').slice(0, 40), at: at || Date.now() }); writeJson(KEY.missed, a.slice(0, 50)); }
+  // who: the private room the ring proved (the caller's room with me), so Call back never guesses by name.
+  function noteMissed(room, v, label, at, who) { const a = missed(); a.unshift(Object.assign({ room, v, label: String(label || '').slice(0, 40), at: at || Date.now() }, RKX.test(String(who || '')) ? { who: String(who) } : {})); writeJson(KEY.missed, a.slice(0, 50)); }
   function clearMissed() { writeJson(KEY.missed, []); }
 
   // ---- the card link: /meet#room=R&v=V&card=TOKEN (card rides the fragment beside the one grammar's keys) --------
@@ -853,7 +854,11 @@
       for (const p of here) {
         if (proved.has(p.id) || !host.reach(p.id)) { unproved.delete(p.id); continue; }
         const t0 = unproved.get(p.id) || now; unproved.set(p.id, t0);
-        if (now - t0 >= (T().MYROOM_PROVE_MS || 0) && !strangerSaid) { strangerSaid = true; emit({ type: 'stranger', pid: p.id, name: p.name }); }
+        if (now - t0 >= (T().MYROOM_PROVE_MS || 0) && !strangerSaid) {
+          // The part leaves (host.leave), with or without a view; the view is told so it can say why.
+          strangerSaid = true; emit({ type: 'stranger', pid: p.id, name: p.name });
+          if (typeof host.leave === 'function') { try { host.leave('priv-stranger'); } catch (e) {} }
+        }
       }
       let want = ''; try { want = root.sessionStorage.getItem(MIC_SS) || ''; } catch (e) {}
       if (!listening() && want === roomKey(room, v) && here.length && here.every((p) => proved.has(p.id))) { try { root.sessionStorage.removeItem(MIC_SS); } catch (e) {} host.mic(true); emit({ type: 'private-open' }); }
@@ -916,7 +921,7 @@
         if (sitting !== !!r.here) { r.here = sitting; emit({ type: 'ask-here', pid, here: sitting }); }
         if (gone || (!sitting && now - r.at >= (T().MYROOM_RING_MS || 0))) {
           endCall(r, 'missed'); rings.delete(pid);
-          if (!r.ask) noteMissed(room, v, r.label, r.at);   // an invite not accepted asks again next time: no missed call
+          if (!r.ask) noteMissed(room, v, r.label, r.at, r.who);   // an invite not accepted asks again next time: no missed call
           if (!gone) sendSigned(pid, 'missed');
           emit({ type: 'missed', pid, label: r.label, at: r.at, ask: !!r.ask });
         }
@@ -949,7 +954,7 @@
       why(pid, 'bring-ok');
       if (rings.size >= 8) return why(pid, 'busy');   // a flood of rings: the first few ring, the rest wait their turn
       for (const [p2, r2] of rings) if (r2.by === m.w.pub && p2 !== pid) return why(pid, 'bring-dup');   // one ring per contact at a time
-      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c });
+      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c, who: via });
       sendSigned(pid, 'ringing');
       bellGive(pid, rec.room, rec.v, m.w.pub, rec.name);   // DOORBELL: a contact who rings here holds my handle from now on (Ringing turned on after we last met)
       emit({ type: 'ring', pid, label, to, pair: to === via });
@@ -977,9 +982,10 @@
       const pair = !!(tr && o.b && tr.pubs.length === 1 && tr.pubs[0] === o.cpub);
       if (ended.has(ck)) { const op = ended.get(ck); if (op) sendSigned(pid, op); return; }   // the answer was lost: say it again
       if (rings.has(pid)) { sendSigned(pid, 'ringing'); return; }
-      // Renew while together: a card issued more than a day ago gets a fresh year (same id, same key).
+      // Renew while together: a card issued more than a day ago gets a fresh year (same id, same key, still bound if it was);
+      // the issued record only takes the new expiry, so its key (what Remove revokes by) and my own label stay.
       if (now - (+o.iat || 0) >= (T().MYROOM_RENEW_AFTER_MS || 0)) {
-        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab } }); host.send(pid, { op: 'card', c: r.c, from: String(host.myName() || '') }); noteIssued(room, v, o.id, label, r.exp); emit({ type: 'renewed', pid, label }); } catch (e) {}
+        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab, b: o.b } }); host.send(pid, { op: 'card', c: r.c, from: String(host.myName() || '') }); updateIssued(o.id, { exp: r.exp }); emit({ type: 'renewed', pid, label }); } catch (e) {}
       }
       // A card from a page that is neither held at my door nor seated yet (its knock is still under way) is not answered:
       // the holder shows it again next tick, by when the door holds it (a ring, or its name in the waiting room) or the
@@ -987,7 +993,7 @@
       if (!host.held(pid) && !host.isHere(pid)) return why(pid, 'early');
       if (host.held(pid)) host.label(pid, label);   // the waiting room lists the caller by the owner's own label for the card
       if (!standby) return why(pid, 'not-tower');
-      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair, c: cc });
+      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair, c: cc, who: pair ? to : '' });
       sendSigned(pid, 'ringing');
       emit({ type: 'ring', pid, label, to, pair });
     }
@@ -1065,15 +1071,6 @@
     }
     // Hand a person in this meeting a card (a new card: the frame carries its seed over the end-to-end channel). The
     // card is for this room when I host it, else for My Room: the card back a caller gives the person they called.
-    // The person's key word for a room (keyask -> key), or null after two ticks. One wait per person and room.
-    function askKey(pid, r) {
-      return new Promise((resolve) => {
-        const wk = pid + '|' + r;
-        keyWaits.set(wk, resolve);
-        host.send(pid, { op: 'keyask', r });
-        setTimeout(() => { if (keyWaits.get(wk) === resolve) { keyWaits.delete(wk); resolve(null); } }, 2 * (T().MYROOM_TICK_MS || 0));
-      });
-    }
     async function give(pid, label) {
       // ONE PATH: handing a person who is here my card is the swap (our private room, and my personal-room card bound to
       // their member key), the same swap an invite link ends in. No room on this device: it is made first. They need none.
@@ -1142,7 +1139,6 @@
     function swapNo(sid) { const p = pendSw.get(sid); if (!p) return; pendSw.delete(sid); host.send(p.pid, { op: 'sno', sid }); }
     const swapNamed = new Map();   // pid -> the name I gave them at a swap that completed (their card back is kept under it)
     const given = new Set();   // people I gave my card back to in this meeting
-    const keyWaits = new Map(); // pid|room -> a wait for that person's key word for that room (askKey)
     // "Private room with <person>": both are here, so no ring is needed. The person proves their My Room key; our pair room
     // is found (or minted, with the card swap first: bound cards both ways); they are asked to it with its key and my
     // key word for it; their Join takes both there.
@@ -1170,7 +1166,7 @@
     async function privateWith(pid, name) {
       // Our private room: found by its member key, never by name. I send a blinded id of each of my one-to-one private rooms;
       // the person's page answers for the one it holds with a word signed by its member key there, which I check against
-      // that room's member. Two contacts with the same name are two rooms with two keys. No answer = an older page (below).
+      // that room's member. Two contacts with the same name are two rooms with two keys. No answer: no private room is asked (noroom).
       const found = await findPrivate(pid);
       const known = found && found.rec ? [found.rec] : [];
       if (known.length === 1) {
@@ -1181,18 +1177,7 @@
         return { to };
       }
       if (found) { const r = await swap(pid, name, { go: true }); return r && r.err ? { err: 'noroom' } : r; }   // they hold none of mine
-      const k = await myKey(); if (!k) return { err: 'nomine' };
-      const w = await askKey(pid, roomKey(k.room, k.v));
-      if (!w || !(await keyWordOk(w, k.room, k.v, pid, host.now()))) return { err: 'noroom' };
-      let rec = pairWith(w.pub);
-      if (!rec || !issuedTo(w.pub)) { await give(pid, name); rec = pairWith(w.pub); }   // the swap first (it mints the pair room)
-      if (!rec) return { err: 'nopair' };
-      const to = roomKey(rec.room, rec.v), PK = hostSecret(rec.room, rec.v);
-      const kw = await keyWord(rec.room, rec.v, host.myId(), host.now()); if (!PK || !kw) return { err: 'nokey' };
-      asking.set(pid, to);
-      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
-      emit({ type: 'asking', pid, name, to });
-      return { to };
+      return { err: 'noroom' };   // no answer: My Room's own key is never asked for (it would name me across meetings)
     }
     async function privateJoin(pid, name) {
       const a = pasks.get(pid); if (!a) return false;
@@ -1295,17 +1280,14 @@
           else if (cardFrom.has(pid)) { const at = RKX.exec(cardFrom.get(pid)) || [0, '', '']; await GifOS.bell.take(m, at[1], at[2]); }
           return;
         }
-        if (m.op === 'keyask' && typeof m.r === 'string') {   // someone here is handing me a card: my room's key word, for that room only
+        if (m.op === 'keyask' && typeof m.r === 'string') {   // a private room's door asks for my member key word there
           const at = RKX.exec(m.r); if (!at) return;
           const pr = privFor(at[1], at[2]);
-          if (pr) { if (m.r === roomKey(room, v)) { const w = await myWord(pr); if (w) host.send(pid, { op: 'key', w }); } return; }   // a private room's word, only inside it
-          const w = await keyWord(at[1], at[2], host.myId(), host.now()); if (w) host.send(pid, { op: 'key', w });
-          return;
+          if (pr && m.r === roomKey(room, v)) { const w = await myWord(pr); if (w) host.send(pid, { op: 'key', w }); }   // a private room's word, only inside it
+          return;   // never My Room's key word: its key is the same in every meeting, so it would link me across them
         }
         if (m.op === 'key' && m.w && typeof m.w.sp === 'string') {
           let r = ''; try { r = String(JSON.parse(m.w.sp).room || ''); } catch (e) {}
-          const wk = pid + '|' + r;
-          if (keyWaits.has(wk)) { const f = keyWaits.get(wk); keyWaits.delete(wk); f(m.w); return; }
           if (r === roomKey(room, v)) await onKeyWord(pid, m.w);   // a private room's door
           return;
         }
