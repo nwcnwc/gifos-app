@@ -268,6 +268,8 @@
   // One inbox per sending seat, holding at most ONE picture in progress: a chunk of another picture replaces it, so a
   // seat cannot pile up partial pictures. A finished picture is the type it says and within MAX_EDGE by its own
   // header before anything here decodes it (the sender's judge() is that sender's word only).
+  // ...and its parts are refused as soon as they pass what 256 KB can be, so a half picture never holds more.
+  const MAX_B64 = Math.ceil(MAX_GIF / 3) * 4;
   function makeInbox() {
     let bag = null;
     return {
@@ -282,9 +284,12 @@
         if (MIMES.indexOf(mime) < 0) return { error: 'bad type' };
         const h = String(msg.h || '');
         if (!/^[0-9a-f]{64}$/.test(h)) return { error: 'bad hash' };
-        if (!bag || bag.h !== h || bag.n !== n || bag.mime !== mime) bag = { h: h, n: n, mime: mime, parts: new Array(n), got: 0 };
+        if (!bag || bag.h !== h || bag.n !== n || bag.mime !== mime) bag = { h: h, n: n, mime: mime, parts: new Array(n), got: 0, chars: 0 };
+        if (bag.over) return { error: 'avatar over 256 KB' };
         if (bag.parts[i] != null) return null;
+        if (bag.chars + msg.b.length > MAX_B64) { bag.over = true; bag.parts = []; return { error: 'avatar over 256 KB' }; }
         bag.parts[i] = msg.b;
+        bag.chars += msg.b.length;
         bag.got++;
         if (bag.got < n) return null;
         let bytes;

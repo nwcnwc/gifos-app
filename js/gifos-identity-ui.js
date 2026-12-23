@@ -324,7 +324,7 @@
   }
   async function startGet(word) {
     const p = part || await waitPart(20000); if (!p) return;
-    if (ID().tidyCode(word).length === ID().CODE_LEN) return askWith(word);
+    if (ID().tidyCode(word).length === ID().CODE_LEN) return askLink(word);
     getSheet = sheet('getcode', '<h3>' + esc(tx('copyFrom', 'Copy from another device')) + '</h3><p>Type the code your other device shows under <i>' + esc(tx('copyOut', 'Copy to another device')) + '</i>.</p>' +
       '<input type="text" id="idn-code-in" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
       '<div class="idn-err" id="idn-get-err" hidden></div>', [['go', tx('copyFrom', 'Copy from another device'), true], ['cancel', 'Cancel']]);
@@ -335,6 +335,18 @@
     go.onclick = run;
     s.q('#idn-code-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     try { s.q('#idn-code-in').focus(); } catch (e) {}
+  }
+  // A CODE IN A LINK IS NOT THIS DEVICE'S YES. Anyone can send the link a code rides in (the QR the other device shows),
+  // as an ordinary meeting invitation. So before anything crosses, this device asks, Cancel first, and says both ways:
+  // it takes the other device's file and sends back everything it holds. A code typed here is that yes already.
+  function askLink(code) {
+    const st = ID().status();
+    const back = st.exists ? tx('getLinkBack', 'and this device sends everything it holds back to that device: your personal room and its key, your private rooms and their keys, your contacts and cards.') : tx('getLinkBackNone', 'and both devices end up with everything.');
+    sheet('getlink', '<h3>' + esc(tx('getLinkTitle', 'Copy from another device?')) + '</h3>' +
+      '<p>' + esc(tx('getLinkWhat', 'This link copies a Me & My Contacts file onto this device from the device that shows the code below,')) + ' ' + esc(back) + '</p>' +
+      '<div class="idn-code">' + esc(ID().showCode(ID().tidyCode(code))) + '</div>' +
+      '<p>' + esc(tx('getLinkOnly', 'Go on only if that device is yours, it is beside you, and it shows this same code. If someone sent you this link, choose Cancel.')) + '</p>',
+      [['cancel', tx('cancel', 'Cancel'), true], ['go', tx('copyFrom', 'Copy from another device')]]).done.then((act) => { if (act === 'go') askWith(code); else sset(COPY, ''); });
   }
   async function askWith(code) {
     getSheet = sheet('getting', '<h3>Copying from your other device</h3><div class="idn-state" id="idn-get-state">Looking for your other device in this room…</div>', [['cancel', 'Cancel']]);

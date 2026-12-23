@@ -282,8 +282,16 @@
     }
     const from = mdText(ctx.from);
     if (from) lines.push('**From:** ' + from);
+    // The page line names the KIND of page only (its origin and first path part). A meeting's or app room's address is
+    // its key (room, verifier, code ride the path, query and fragment), and an issue is public.
     let page = '';
-    try { page = String(ctx.page || (typeof location !== 'undefined' ? location.href : '')); } catch (e) {}
+    try {
+      const raw = String(ctx.page || (typeof location !== 'undefined' ? location.href : ''));
+      if (raw) {
+        const u = new URL(raw, typeof location !== 'undefined' && location.origin ? location.origin : siteEnv().origin);
+        if (/^https?:$/.test(u.protocol)) page = u.origin + '/' + encodeURIComponent(decodeURIComponent(u.pathname.split('/').filter(Boolean)[0] || ''));
+      }
+    } catch (e) { page = ''; }
     if (page) lines.push('**Page:** ' + page);
     let build = mdText(ctx.build);
     if (!build) {
