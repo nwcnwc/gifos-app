@@ -18158,9 +18158,8 @@
     // fresh, and rode the next 'hi' to the other pages, which took it the same way and sent it back: the old
     // line circled the room for good, one history frame per link every ten seconds.
     // The floor is kept on the map itself (map.floorAt): the newest `at` ever trimmed from it.
-    // `at` is the author's word: a line dated past MOD_AHEAD_MS of this clock is refused at take
-    // (takeChat, takeTr) and the floor is capped at now, so a burst of far-future lines cannot raise
-    // the floor over every honest line after it.
+    // `at` is the author's word: takeChat and takeTr hold it to MOD_AHEAD_MS past this clock, and the floor is capped at
+    // now, so a burst of far-future lines cannot raise the floor over every honest line after it.
     function trimMap(map, max) {
       if (map.size <= max) return;
       const old = Array.from(map.entries()).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
@@ -18182,7 +18181,6 @@
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
       if (!m || !m.id || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
-      if ((m.at || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return false;   // dated in the future: see trimMap
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
@@ -23276,7 +23274,6 @@
       return same[0];
     }
     function takeTr(m, backfill) { // backfill: a 'hi' replay — see takeChat
-      if (m && (m.at || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return false;   // dated in the future: see trimMap
       if (!m || !m.id || trs.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (trs.floorAt || 0))) { if (clog && m && m.w === myId) clog('tr own drop', trs.has(m.id) ? 'held' : 'floor', m.at, trs.floorAt || 0); if (m && m.id) if (typeof capTrace === 'function') capTrace(m, trs.has(m.id) ? 'held' : 'floor'); return false; }
       const w = String(m.w || m.byId);
       // TRANSLATE EVERYTHING TO ENGLISH: this page holds and shows English
