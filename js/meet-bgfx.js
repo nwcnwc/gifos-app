@@ -352,10 +352,23 @@
         c.width = Math.max(2, Math.round(im.naturalWidth * k)); c.height = Math.max(2, Math.round(im.naturalHeight * k));
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         const data = c.toDataURL('image/jpeg', 0.85);
-        uploadMem = data;
-        try { root.localStorage.setItem(IMG_KEY, data); } catch (e) {}
-        setChoice({ mode: 'image', img: 'upload' });
-        resolve(true);
+        const keep = () => {
+          uploadMem = data;
+          try { root.localStorage.setItem(IMG_KEY, data); } catch (e) {}
+          setChoice({ mode: 'image', img: 'upload' });
+          resolve(true);
+        };
+        // UPLOADGUARD: a background picture goes into the room behind this person, so the bytes that will be kept go
+        // through the same on-device check as any picture put into a room; a refused one is not kept
+        const G = root.GifOS && root.GifOS.explicit && root.GifOS.explicit.guard;
+        if (!G) { keep(); return; }
+        let bytes;
+        try { const bin = root.atob(data.slice(data.indexOf(',') + 1)); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); }
+        catch (e) { reject(new Error('unreadable picture')); return; }
+        G.check(bytes, 'image/jpeg').then((v) => {
+          if (G.mayLeave(v)) keep();
+          else reject(new Error(G.refusal(v, 'image/jpeg') || 'refused'));
+        }, () => reject(new Error('the picture could not be checked')));
       };
       im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable picture')); };
       im.src = url;
