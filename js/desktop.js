@@ -5562,11 +5562,27 @@
   // ---------- boot ----------
   requestPersistence();
   paintPinHead();
-  desktopWords.then(() => load()).then(seedIfEmpty).then(reseedDefaultsIfNeeded).then(ensureSystemItems).then(drainPendingReceipts).then(ensureIdentity).then(destackForThisScreen).then(render).then(() => { scheduleStoreDefaults(); }).then(noteRetiredBuild).then(notePinEnded).then(handleRunParam).then(handlePlaceParam).then(handleFolderParam).then(handleEdgeLink).then(() => checkForUpdate()).then(reclaimOrphanAssets).then(backfillOrnaments);
+  // Each step stands on its own: one that fails (storage full, a seed that cannot build) is logged and the boot goes on,
+  // so the Home always paints and a hand-off (a store install's #place, a ?run= link, a folder link) always runs.
+  // The order stays: a fresh seed places the system items and the store before the first layout.
+  const bootFailed = [];
+  const step = (name, fn) => () => Promise.resolve().then(fn).then(() => {}, (e) => {
+    bootFailed.push(name);
+    try { console.warn('Home: the ' + name + ' step failed', e); } catch (_) { /* no console */ }
+  });
+  Promise.resolve(desktopWords).catch(() => {})
+    .then(step('load', () => load())).then(step('seed', seedIfEmpty)).then(step('reseed', reseedDefaultsIfNeeded))
+    .then(step('system items', ensureSystemItems)).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
+    .then(step('layout', destackForThisScreen)).then(step('render', render)).then(step('store defaults', () => { scheduleStoreDefaults(); }))
+    .then(step('retired build', noteRetiredBuild)).then(step('pin', notePinEnded))
+    .then(step('run link', handleRunParam)).then(step('place', handlePlaceParam)).then(step('folder link', handleFolderParam)).then(step('edge link', handleEdgeLink))
+    .then(step('update check', () => checkForUpdate())).then(step('orphan assets', reclaimOrphanAssets)).then(step('ornaments', backfillOrnaments));
 
   GifOS.desktop = { render, load, backfillOrnaments, get stats() { return renderStats; },
     // What another view of the Home Screen (js/home-view.js) needs: the same items, pictures and actions, never a copy.
     home: homeHook,
     // The lazy seed, awaitable: the promise the boot armed (resolves once it has run), and what it decided.
-    storeDefaults: () => scheduleStoreDefaults(), get storeDefaultsState() { return storeDefaultsState; } };
+    storeDefaults: () => scheduleStoreDefaults(), get storeDefaultsState() { return storeDefaultsState; },
+    // the boot steps that failed on this open (each was logged; the rest ran)
+    get bootFailed() { return bootFailed.slice(); } };
 })(typeof window !== 'undefined' ? window : globalThis);
