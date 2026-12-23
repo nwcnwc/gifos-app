@@ -1675,6 +1675,9 @@
       })(),
       // the care camera seat's standing line (model.care.line) and its person's buttons (act.careCamera)
       careLine = () => careCam.line(), careCamPress = (what, min) => careCam.act(what, min),
+      // A CAMERA SEAT HAS A STANDING DUTY (camWatch: #camera=1 or the care camera duty): nobody touches it by design, so it
+      // is never parked (the 'power' measure below: wake lock held, send rung not floored). A bodycam wearer is not one.
+      cameraSeat = () => !!(camWatch && camWatch.camera),
       // GIFOS.TV ON AIR (js/meet-tvair.js): a room this device listed stays live on gifos.tv while its host is in it, on
       // every host (a page, or a host with no screen: a camera or TV channel). The Core hands what the notes are signed
       // and asked with; the policy file decides when (on air, keep-alive, off air) and talks to nothing for an unlisted room.
@@ -8675,7 +8678,7 @@
         }
         if (owedArriveA.size > 256 || owedArriveV.size > 256) { owedArriveA.clear(); owedArriveV.clear(); }   // keys of slots no longer owed: a bound, the next sample refills
       } else if (kind === 'power' && m) {
-        battNow = m.battery || null; idleNow = !!m.idle;
+        battNow = m.battery || null; idleNow = !!m.idle && !cameraSeat();   // the plane measured nobody there; a camera seat is meant to be alone
         if (m.touched) lastActive = m.touched;
         powNow = MP.level({ mobile: IS_MOBILE, battery: battNow, losing: !!m.losing, parked: idleNow });
         powDials = MP.dials(powNow.level);
