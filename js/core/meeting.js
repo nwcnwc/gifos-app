@@ -21739,7 +21739,19 @@
     const sgaSubs = new Map();  // sid -> Set(cb)
     // Seeded from the load time: a reload keeps the peer id, and a count that restarted at 1 would
     // be dropped by every seat that already saw <me>:1..N (sid|seq dedup) until it caught up.
-    let sgaSeq = Date.now();
+    let sgaSeq = Date.now(),
+      // ONE ANSWER IN FLIGHT PER ASKER. A pull is answered in full, so a member asking again and again had this page seal
+      // and send the same app bytes (or snap) each time. While an earlier answer for that sid to that channel is still
+      // being sealed or sent (its dcSend), or the channel already holds more than the file pump's limit, the ask is let
+      // go: an honest asker asks again on its own clock (sgaRequest), and an answer that went is not lost on an open channel.
+      sgaAnswer = (p, kind, sid, frame) => {
+        const dc = p && p.dc;
+        if (!dc) { dcSend(p, frame); return; }
+        const book = dc.__sgaAns || (dc.__sgaAns = new Set()), k = kind + '|' + sid;
+        if (book.has(k) || (dc.bufferedAmount || 0) > (1 << 20)) return;
+        book.add(k);
+        Promise.resolve(dcSend(p, frame)).then(() => { book.delete(k); }, () => { book.delete(k); });
+      };
     // The same neighbour set the media fans ride: deep — up (head or parent),
     // down, and a head's row; Section 1 — the full rook row+column.
     // Test hook (e2e-meeting-app.js): a joiner whose STRUCTURAL sga
@@ -22300,7 +22312,7 @@
     // of every joiner dialling the owner.
     function sgaAppServe(p, m) {
       const held = sgaApp.get(m.sid);
-      if (held) { dcSend(p, { k: 'sga-app', m: held }); return; }
+      if (held) { sgaAnswer(p, 'app', m.sid, { k: 'sga-app', m: held }); return; }
       if (!sgaAdvertised(m.sid)) return; // no live ad names it: nothing to chase (the asker retries if an ad arrives)
       let w = sgaAppWant.get(m.sid); if (!w) { w = new Map(); sgaAppWant.set(m.sid, w); }
       w.set(p.id, Date.now());
@@ -22313,7 +22325,7 @@
     }
     function sgaServe(p, m) {
       const held = sgaSnap.get(m.sid);
-      if (held) { if (held.seq !== m.have) dcSend(p, { k: 'sga-snap', m: held }); return; }
+      if (held) { if (held.seq !== m.have) sgaAnswer(p, 'snap', m.sid, { k: 'sga-snap', m: held }); return; }
       if (!sgaAdvertised(m.sid)) return; // no live ad names it: nothing to chase (the asker retries if an ad arrives)
       let w = sgaWant.get(m.sid); if (!w) { w = new Map(); sgaWant.set(m.sid, w); }
       w.set(p.id, Date.now());
@@ -25349,7 +25361,7 @@
         broadcastStatus();
         try { changed('refreshAudioBtn'); } catch (e) {}
         recWarnApp(); // a tiles recording won't capture the app I just shared
-      } catch (e) { changed('clearAppView', 'runApp-error'); myStatus.app = null; broadcastStatus(); setStatus('Could not run the app: ' + (e && e.message || e)); }
+      } catch (e) { appClear('runApp-error'); myStatus.app = null; broadcastStatus(); setStatus('Could not run the app: ' + (e && e.message || e)); }
       appBooting = false;
       reconcileApp(); // now with my ad in play (or, on failure, the room's old one)
     }
@@ -25392,14 +25404,14 @@
         // A mesh:false ad returned above, in watch mode, before this bus.
         // (the relay-star bootClient fallback died with one-runtime step 6)
       }
-      catch (e) { changed('clearAppView', 'client-mount-error'); }
+      catch (e) { appClear('client-mount-error'); }
     }
     function stopApp() { // withdraw MY OWN share
       const wasHost = appMode === 'host' || !!myStatus.app;
       if (myStatus.app && myStatus.app.s) stageData.drop(myStatus.app.s);
       myStatus.app = null;
       appLeadSet = null; appLeadable = false; appLeadOn = false;
-      changed('clearAppView', 'stop-app');
+      appClear('stop-app');
       if (wasHost) broadcastStatus(); // tell the room the shared app is gone
       reconcileApp(); // someone else's share may be waiting underneath
     }
@@ -25407,7 +25419,7 @@
     // reversible (the sharer can just re-share); admin rooms — admins only,
     // verified receiver-side by the admin's SIGNATURE (§9).
     function stopRoomApp(ad) {
-      const at = Date.now();
+      const at = Math.max(Date.now(), (ad && ad.ts) || 0);   // the stop names the ad it saw: a sharer's clock a little ahead of mine still stops
       appStops.set(ad.s, { at, by: myName() });
       // My own ad can still be advertised when this runs. The outbid host
       // withdraws on the coalesced room pass (REACT_COALESCE_MS), and this
@@ -25488,6 +25500,7 @@
       let best = null, bestPid = '';
       const consider = (pid, ad) => {
         if (!ad || !ad.s || !appAllowed(pid)) return;
+        if ((ad.ts || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return;   // dated past the room's skew bound: no stop could ever reach it
         const stop = appStops.get(ad.s);
         if (stop && (ad.ts || 0) <= stop.at) return;
         if (!best || (ad.ts || 0) > (best.ts || 0) || ((ad.ts || 0) === (best.ts || 0) && String(pid) < bestPid)) { best = ad; bestPid = String(pid); }
@@ -25519,7 +25532,7 @@
         const mine = myStatus.app;
         myStatus.app = null;
         appLeadSet = null; appLeadable = false; appLeadOn = false;
-        if (appKey === mine.s) changed('clearAppView', want ? 'my-ad-lost-race' : 'my-ad-stopped');
+        if (appKey === mine.s) appClear(want ? 'my-ad-lost-race' : 'my-ad-stopped');
         broadcastStatus();
         const stop = appStops.get(mine.s);
         setStatus(want ? '🧩 ' + (want.byName || 'Someone') + ' shared a newer app — yours left the stage.'
@@ -25527,13 +25540,13 @@
       }
       if (want && want.s !== appHiddenSid && want.h && appBlockedHas(want.h) && !(myStatus.app && myStatus.app.s === want.s)) appHiddenSid = want.s; // blocked on this device
       if (want && want.s === appHiddenSid) { // personally hidden — stage stays clear for ME only
-        if (appKey === want.s) changed('clearAppView', 'hidden');
+        if (appKey === want.s) appClear('hidden');
         changed('updateAppButtons', want);
         return;
       }
       if (want && want.s !== appKey) {
         if (myStatus.app && myStatus.app.s === want.s) { changed('updateAppButtons', want); return; } // I'm the host; already mounted
-        changed('clearAppView', 'switch-to-' + String(want.s).slice(0, 8));
+        appClear('switch-to-' + String(want.s).slice(0, 8));
         mountClientApp(want);
         recWarnApp(); // someone shared an app — a tiles recording won't capture it
       } else if (!want && appKey && appMode === 'watch') {
@@ -25547,7 +25560,7 @@
         // deterministic SUCCESSION. Meetings keep today's behavior (the app
         // was furniture; it clears).
         if (ROOM.appPinned) ownerAway();
-        else changed('clearAppView', 'ad-gone'); // the sharer stopped or left, or their authority went
+        else appClear('ad-gone'); // the sharer stopped or left, or their authority went
       } else if (want && ROOM.appPinned && appFrozen) {
         // the owner (or a successor) is back — thaw
         appFrozen = false;
@@ -25699,7 +25712,11 @@
       appUnmounted = () => {
         if (appClientStop) { try { appClientStop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
-      };
+      },
+      // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo
+      // clearAppView back, and its old lane stayed mounted under the next one. A view's own act.appUnmounted after this
+      // finds nothing left to stop.
+      appClear = (why) => { try { appUnmounted(); } catch (e) {} changed('clearAppView', why); };
     yield 3322;
     const appStageOn = () => !!appKey && !!myId && !BROADCAST && !appRoomOn;
     function appStageState() {
