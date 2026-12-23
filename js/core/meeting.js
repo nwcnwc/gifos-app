@@ -16827,6 +16827,8 @@
     // The author can take back their own line. The tomb records who.
     // A frame is accepted only from that person, and it does not cover
     // a line someone else wrote under the same id.
+    // A delete may come before its line, so a tomb for a line not held stays; but at most 50 per author, or one member's
+    // invented ids grow every page's tombs and every later history frame (ctombsObj) without bound.
     function applyOwnDelete(id, authorId) {
       if (!id || !authorId || typeof id !== 'string' || id.length >= 80) return false;
       const prev = chatTombs.get(id);
@@ -16834,11 +16836,9 @@
       if (prev && prev.ownBy && prev.ownBy !== authorId) return false;
       const cur = chat.get(id);
       if (cur && cur.byId !== authorId) return false;
-      // A delete may come before its line, so a tomb for a line not held stays; but at most 50 per author, or
-      // one member's invented ids grow every page's tombs and every later history frame (ctombsObj) without bound.
-      if (!cur && !prev) { let n = 0; for (const [tid, t] of chatTombs) if (t && t.ownBy === authorId && !chat.has(tid) && ++n >= 50) return false; }
-      chatTombs.set(id, { ownBy: authorId });
       if (cur) { chat.delete(id); changed('paintChatBadge'); }
+      else if (!prev) { let n = 0; for (const [tid, t] of chatTombs) if (t && t.ownBy === authorId && !chat.has(tid) && ++n >= 50) return false; }
+      chatTombs.set(id, { ownBy: authorId });
       return true;
     }
     // THE PERSON'S CHAT ACTS (THINZERO4 A7): the screen names the act; the meeting composes, signs and sends the frame
