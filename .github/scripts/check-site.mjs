@@ -49,6 +49,9 @@ for (const v of distVersions) if (!servedWant(v)) bad.push('unserved snapshot st
 const served = [...repoVersions].filter(servedWant).sort(cmp);
 const unserved = [...repoVersions].filter((v) => !servedWant(v)).sort(cmp);
 for (const v of served) if (!distVersions.includes(v)) bad.push('served snapshot missing: versions/' + v);
+// The snapshots version.json names are served by definition, even when the repo has no folder for them (a deploy whose latest
+// points at a missing snapshot would send every loader to a 404).
+for (const v of [latest, vj.current, floor]) if (!V.test(v || '') || !distVersions.includes(v)) bad.push('version.json names a snapshot the site copy does not hold: versions/' + v);
 
 // _redirects as Pages reads it (workers-shared parseRedirects).
 const lines = fs.readFileSync(path.join(dist, '_redirects'), 'utf8').split('\n');
