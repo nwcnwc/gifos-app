@@ -429,7 +429,6 @@
       appBlock: () => appBlockThis(),
       appLead: () => appLeadToggle(),
       appConsent: (yes) => appConsent(yes),
-      appUnmounted: () => appUnmounted(),
       botView: (on) => botViewSet(on),
       // HOST KEY AND ROOM PASSWORD: the view hands over what the person typed and shows what comes back. The core
       // derives the host key, checks it, keeps it and the room password on this device (the host password is never stored); no key and no stored password reaches the view.
@@ -10051,6 +10050,13 @@
       releaseMeter(peerId);
       if (!stillHere) { if (typeof dropStatus === 'function') dropStatus(peerId); else statusOf.delete(peerId); }
       forgetConns(peerId);
+      // A departed id's keys go with it: these maps are keyed by peer strings and grew for the meeting's life.
+      if (!stillHere) try {
+        relayRefusal.delete(peerId);
+        for (const [t, ref] of relayRefusal) if (ref && peerId in ref) { delete ref[peerId]; if (!Object.keys(ref).length) relayRefusal.delete(t); }
+        rowMixPullSeen.delete(peerId);
+        const tail = '>' + peerId; for (const k of [...kfLast.keys()]) if (k.endsWith(tail)) kfLast.delete(k);
+      } catch (e) {}   // a lifted dropPeer has none of them
       if (typeof sgaForgetWaiter === 'function') sgaForgetWaiter(peerId); // a departed asker is no reason to keep chasing
       if (typeof reconcileApp === 'function') reconcileApp(); // a departing host ends the shared app
       endRelayRolesFor(peerId);
@@ -10697,11 +10703,12 @@
     }
     function handTotal(q) { const dg = digLists(); return Math.max(q.length, dg ? dg.handN : 0); }
     function learn(from, msg, p, adm) {
-      if (msg.name && p) {
-        const nm = String(msg.name).slice(0, NAME_MAX); p.name = nm; p.label.textContent = nm;
+      const said = msg.name ? __G.pure.cleanName(msg.name, NAME_MAX) : '';
+      if (said && p) {
+        const nm = said; p.name = nm; p.label.textContent = nm;
         if (p.avatar) { const letter = __G.pure.nameInitial(nm); changed('tileLetter', from, letter); }
       }
-      if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
+      if (said) rosterNames[from] = said;
       // An offer or answer proves nothing about who sent it (it may have come
       // over the relay, or through another participant), so it never writes
       // an address onto anyone's record: the Who list shows only addresses
@@ -11020,8 +11027,8 @@
         // that passed its key check. A relay frame or an unauthenticated
         // channel can carry anyone's id, and a status arriving that way
         // updates nothing but the name and last-heard time.
-        if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
-        if (msg.ip && sigProven) ipsOf[from] = String(msg.ip).slice(0, 64);
+        { const nm = __G.pure.cleanName(msg.name, NAME_MAX); if (nm) rosterNames[from] = nm; }   // the one name intake
+        if (msg.ip && sigProven) ipsOf[from] = __G.pure.addrShape(msg.ip);
         // A status gives its sender's own tag (votes, the fold and a ban key on it), never a tag somebody ELSE already holds: one device, one seat.
         if (typeof msg.dv === 'string' && msg.dv) {
           // GHOSTSEAT: the live holder wins. A departed id holds no tag (a late copy of its last status must not keep one), and
@@ -11040,7 +11047,7 @@
         const sp = peers.get(from);
         if (sp) {
           sp.lastHeard = Date.now();
-          const said = hostRename(from) || msg.name;   // a name reset stands on my screen whatever their page says
+          const said = hostRename(from) || (msg.name ? __G.pure.cleanName(msg.name, NAME_MAX) : '');   // a name reset stands on my screen whatever their page says
           if (said && sp.name !== said) {
             const nm = String(said).slice(0, NAME_MAX); sp.name = nm; if (sp.label) sp.label.textContent = nm;
             if (sp.avatar) { const letter = __G.pure.nameInitial(nm); changed('tileLetter', from, letter); }
@@ -13079,10 +13086,10 @@
     function whoHeard(pid, msg, proven) {
       const e = whoEntry(pid); if (!e) return;
       e.last = Date.now();
-      if (msg && msg.name) e.name = String(msg.name).slice(0, NAME_MAX);
+      { const nm = msg ? __G.pure.cleanName(msg.name, NAME_MAX) : ''; if (nm) e.name = nm; }
       if (devOf[pid]) e.dev = devOf[pid];
       if (!proven) return;
-      if (msg && msg.ip) e.ip = String(msg.ip).slice(0, 64);
+      if (msg && msg.ip) e.ip = __G.pure.addrShape(msg.ip);
       // A forgery, once caught, stays on the record: it is the evidence.
       if (msg && msg.ipa) verifyIpAtt(pid, msg.ipa).then((v) => {
         const e2 = v && whoEntry(pid); if (!e2) return;
@@ -25814,8 +25821,7 @@
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
       },
       // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo
-      // clearAppView back, and its old lane stayed mounted under the next one. A view's own act.appUnmounted after this
-      // finds nothing left to stop.
+      // clearAppView back, and its old lane stayed mounted under the next one. The view only paints the clear.
       appClear = (why) => { try { appUnmounted(); } catch (e) {} changed('clearAppView', why); };
     yield 3322;
     const appStageOn = () => !!appKey && !!myId && !BROADCAST && !appRoomOn;
@@ -26222,7 +26228,7 @@
             params.set('bot', '1');
             becomeAssistant(true);
           }
-          if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, NAME_MAX);
+          { const nm = msg ? __G.pure.cleanName(msg.name, NAME_MAX) : ''; if (nm) window.__gifosMeetName = nm; }
           MR_LISTEN = !!(msg && msg.listen);
           NO_RIGHT = MR_LISTEN || !!(msg && msg.control);
           NO_MEDIA = MR_LISTEN || !!(msg && msg.media === false);

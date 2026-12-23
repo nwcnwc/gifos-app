@@ -76,6 +76,16 @@
       const ch = Array.from(String(name || ''))[0];
       return ch ? ch.toUpperCase() : '\u2022';
     }
+    // THE ONE NAME INTAKE: a peer's own name with every control character, line break and run of space made one
+    // space, cut to max ('' when nothing is left). A tab or a newline in a name forged rows of the Who file.
+    function cleanName(name, max) {
+      return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f\u2028\u2029\s]+/g, ' ').trim().slice(0, max);
+    }
+    // A peer's reported address is kept only in an address's shape (IPv4/IPv6 characters), else ''.
+    function addrShape(a) {
+      const s = String(a == null ? '' : a);
+      return /^[0-9a-fA-F:.\[\]]{2,47}$/.test(s) ? s : '';
+    }
     // A host's per-person controls say "for all", the same words on every
     // tile, menu, sheet, chip, tooltip and People row (Nathan, 2026-10-16).
     function hostWords(field, on) {
@@ -154,5 +164,5 @@
     }
     function systemHeader(kind) { return kind === 'meet' ? 'auto-hide' : ''; }
   // PURE-END
-  GifOS.pure = Object.freeze({ fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
+  GifOS.pure = Object.freeze({ fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);
