@@ -182,6 +182,7 @@
       function denyLaunch() { if (launchReq && !launchDone) { launchDone = true; launchReq.deny(); } }
       if (!chipEl) { denyLaunch(); return; }
       hostApi = hostApi || {};
+      var guest = hostApi.guest || null;   // an app someone else shared: { given(), give() }
       var pulling = false;
       // A page may ask for a capability to be asked about elsewhere: a meeting
       // shows its own one-line question about 'stage' to everyone but the
@@ -436,8 +437,11 @@
         // and a dismissal (backdrop, or reopening the sheet later from the
         // chip) is a NO, because "they tapped somewhere else" is not consent to
         // act on a stranger's instruction.
-        function close() {
+        // An app someone else shared (hostApi.guest) reaches nothing on this
+        // device until a BUTTON here is pressed: a dismissal is not a yes.
+        function close(yes) {
           if (hasNet) Promise.resolve(policy.acknowledge()).catch(function () {});
+          if (yes === true && guest) Promise.resolve(guest.give()).then(paintChip, function () {});
           ackCaps(); denyLaunch(); bg.remove();
           // An app with no abilities and no network was only ever shown a chip
           // so the link's ask had somewhere to live. Settled, it has nothing
@@ -465,9 +469,9 @@
         };
         var go = bg.querySelector('#perm-go');
         if (go) {
-          go.onclick = function () { goAfterPaint(); close(); };
-          bg.querySelector('#perm-plain').onclick = close;
-        } else bg.querySelector('.done').onclick = close;
+          go.onclick = function () { goAfterPaint(); close(true); };
+          bg.querySelector('#perm-plain').onclick = function () { close(true); };
+        } else bg.querySelector('.done').onclick = function () { close(true); };
         bg.addEventListener('click', function (ev) { if (ev.target === bg) close(); });
       }
       function proceed() {
@@ -475,7 +479,9 @@
         chipEl.onclick = openModal;
         // A link's ask ALWAYS opens the sheet — an acknowledgement stored for
         // this app's abilities says nothing about what today's link wants.
-        if (asked.length || (hasNet && !policy.acknowledged()) || (caps.some(function (k) { return QUIET_CAPS.indexOf(k) < 0; }) && !capAcked())) openModal();   // a name the person already chose to share is no news to re-ask
+        var askNow = asked.length || (hasNet && !policy.acknowledged()) || (caps.some(function (k) { return QUIET_CAPS.indexOf(k) < 0; }) && !capAcked());   // a name the person already chose to share is no news to re-ask
+        if (askNow) openModal();
+        else if (guest) Promise.resolve(guest.given()).then(function (yes) { if (!yes) openModal(); }, openModal);   // an app someone else shared: asked until this person said yes
       }
 
       // ---- REQUIRED capabilities gate (settings-backed only) ----

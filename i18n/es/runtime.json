@@ -13,6 +13,7 @@
   "runtime.capture.stop": "Detener y usar",
   "runtime.capture.cancel": "Cancelar",
   "runtime.capOff": "Has desactivado {what} para esta app. Vuelve a activarlo en el panel Capacidades (la pestaña de la parte superior de la ficha de la app).",
+  "runtime.guestAsk": "Esta app se compartió contigo. Primero confirma lo que puede hacer en su panel Capacidades (la pestaña de la parte superior de la app).",
   "runtime.capOff.camera": "la cámara",
   "runtime.capOff.microphone": "el micrófono",
   "runtime.capOff.ai": "la IA",

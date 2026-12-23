@@ -522,6 +522,42 @@
       .then((k) => { appKeys.set(manifest, k); return k; });
     appKeyPs.set(manifest, p);
   }
+  // ---- an app someone else shared asks THIS person first ----
+  // A guest mount (bootClientBus: an app shared in a meeting or an app room)
+  // runs the sharer's app under the sharer's manifest. Nothing that reaches
+  // this person's device, accounts, AI, meetings or network runs until this
+  // person said yes on the Abilities sheet: for this app's unfakeable key
+  // (appKeys) and this exact list of abilities, so a copy that claims another
+  // app's appId, or an app that asks for more, asks again. The shared app
+  // itself (its data, the room, the people in it) works at once. These are the
+  // abilities that reach past the app frame; the rest (data, multiplayer,
+  // wasm, gpu, fullscreen, ...) need no yes, the meeting asks about the stage
+  // itself, and a payment, a name, a contact or a calendar answer is asked on
+  // its own sheet at the moment of use.
+  const roomMounts = new WeakSet();     // manifests mounted for a guest
+  const GUEST_GATED = ['meet', 'remote', 'api', 'ai', 'camera', 'microphone', 'agent', 'rooms', 'alarms', 'pool', 'assets', 'network'];
+  const GUEST_YES_PREFIX = 'gifos_guestyes_';
+  const stableJson = (v) => (Array.isArray(v) ? '[' + v.map(stableJson).join(',') + ']'
+    : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}'
+    : JSON.stringify(v === undefined ? null : v));
+  function guestAsks(manifest) {
+    if (!manifest || !roomMounts.has(manifest)) return false;
+    const c = (manifest.capabilities && typeof manifest.capabilities === 'object') ? manifest.capabilities : {};
+    return GUEST_GATED.some((k) => !!c[k]);
+  }
+  const abilitySig = (manifest) => stableJson((manifest && manifest.capabilities) || {});
+  function guestYes(manifest) {
+    if (!guestAsks(manifest)) return true;
+    const k = appKeys.get(manifest);
+    if (!k) return false;                              // not known yet: no
+    try { return root.localStorage.getItem(GUEST_YES_PREFIX + k) === abilitySig(manifest); } catch (e) { return false; }
+  }
+  function giveGuestYes(manifest) {
+    const p = appKeyPs.get(manifest);
+    if (!p) return Promise.resolve(false);
+    return p.then((k) => { try { root.localStorage.setItem(GUEST_YES_PREFIX + k, abilitySig(manifest)); return true; } catch (e) { return false; } });
+  }
+  const GUEST_ASK_MSG = () => T('runtime.guestAsk');
   const appIds = new Map();
   function appUserId(manifest) {
     const base = identity().id || '';
@@ -2350,7 +2386,8 @@
       const v = JSON.parse(root.localStorage.getItem('gifos_capoff_' + id) || '[]'); return Array.isArray(v) ? v : []; }
     catch (e) { return []; }
   }
-  const capDisabled = (manifest, cap) => capOff(manifest).indexOf(cap) >= 0;
+  // Off = the person turned it off here, or (an app someone else shared) has not said yes to it yet.
+  const capDisabled = (manifest, cap) => capOff(manifest).indexOf(cap) >= 0 || (GUEST_GATED.indexOf(cap) >= 0 && !guestYes(manifest));
   const CAP_OFF_MSG = (what) => T('runtime.capOff', { what: T('runtime.capOff.' + what) });
   // The capture indicator the runtime owns (an app can never fake or hide it).
   // For camera kinds it now shows a LIVE preview of exactly what's being
@@ -2629,7 +2666,7 @@
     const bytes = asU8(d && d.bytes);
     if (!bytes || !bytes.length) throw new Error('Nothing to save.');
     if (bytes.length > LIB_MAX) throw new Error('That file is too big (max 25 MB).');
-    const mime = String((d && d.mime) || 'application/octet-stream');
+    const mime = String((d && d.mime) || 'application/octet-stream').slice(0, 120);
     const type = (d && d.mediaType) || libTypeOf(mime);
     if (type !== 'image' && type !== 'video' && type !== 'audio') throw new Error('Only images, audio and video can be added.');
     // Bounded, like every other app string that lands in a trusted store:
@@ -5049,7 +5086,8 @@
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'fetch') {
-        (poolable(manifest, d) ? pooledFetch(policy, d) : bridgeFetch(policy, d))
+        if (!guestYes(manifest)) reply({ ok: false, error: GUEST_ASK_MSG() });
+        else (poolable(manifest, d) ? pooledFetch(policy, d) : bridgeFetch(policy, d))
           .then((r) => reply({ ok: true, result: r }))
           .catch((err) => reply({ ok: false, error: String(err.message || err) }));
       }
@@ -5077,6 +5115,8 @@
         brokerCapture(manifest, d, emitShot).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'cameraInfo') brokerCameraInfo(manifest).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
+      // An app someone else shared writes into this person's My Media only as a capture app they said yes to.
+      else if (d.type === 'libraryPut' && roomMounts.has(manifest) && (!(hasCap(manifest, 'camera') || hasCap(manifest, 'microphone')) || !guestYes(manifest))) reply({ ok: false, error: GUEST_ASK_MSG() });
       else if (d.type === 'libraryPut') brokerLibraryPut(manifest, mountFileId, d, (collection) => {
         const w = iframe && iframe.contentWindow;
         if (w) w.postMessage({ ns: 'gifos', type: 'db-change', collection: collection }, '*');
@@ -5316,6 +5356,8 @@
         try { sig = originalBytes && GifOS.sign && GifOS.sign.readSig ? GifOS.sign.readSig(originalBytes) : null; } catch (e) { sig = null; }
         root.__gifosPermissions(policy, manifest, launchReq, {
           signer: sig && sig.type && sig.id ? { type: String(sig.type), id: String(sig.id) } : null,
+          // an app someone else shared: the sheet must be answered with a button before it reaches anything here
+          guest: guestAsks(manifest) ? { given: () => (appKeyPs.get(manifest) || Promise.resolve()).then(() => guestYes(manifest), () => false), give: () => giveGuestYes(manifest) } : null,
           // remote control awareness: switched per app by its unfakeable key (a copy claiming this appId never shares it)
           remoteAware: {
             get: () => { const k = appKeys.get(manifest); return !!(k && GifOS.remoteCtl && GifOS.remoteCtl.allowed('app:' + k)); },
@@ -6337,6 +6379,7 @@
       const mount = () => {
         if (mounted) return; mounted = true;
         trace('mounted');
+        if (mountEl && manifestRef) roomMounts.add(manifestRef);   // a guest: abilities wait for this person's yes
         // Pool AFTER the manifest lands — capabilities.pool is the app's own
         // declaration, and until the bytes arrive this client does not know
         // what app it is running, let alone what it is allowed to share.
