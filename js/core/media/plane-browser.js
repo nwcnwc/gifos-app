@@ -597,8 +597,11 @@
         } catch (e) {}
         // painted counts a frame that was DRAWN. A throw used to increment
         // first, so blackCamWatch read a dead pipe as frames flowing.
+        // A pipe that cannot draw paints nothing, and its watchdog (blurPipeWatch) acts on that with its own steps and
+        // cap: kick, a new pipe, a new camera, three episodes at most. Never a grab from here (it looped: a grab resets the
+        // run, three more failed draws, another grab of camera and mic).
         const why = noteBlurFrame(pipe, drew);
-        if (why && !pipe.screen) regrabCamera(why);
+        if (why && !pipe.screen) { try { (0, /*()*/__C.clog)('blurpipe ' + why); } catch (e) {} }
         blurPaintDone(gov, now, performance.now());
         pipe.cost = gov.cost; pipe.lastPaintAt = Date.now();
       };
@@ -1461,7 +1464,8 @@
     // the same dead track; a second getUserMedia would mint a new stage id.
     // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
     // says what the finished grab does to the mute, micPickPrev the pick a failed one falls back to.
-    // micAllowWait: a refused Mic tap waits for the browser's permission to turn to allowed (lateMedia).
+    // micAllowWait: a refused Mic tap waits for the browser's permission to turn to allowed (lateMedia): { st, on, timer, end }
+    // for at most MIC_ALLOW_WAIT_MS, false when no tap waits.
     let camGrabbing = false, micGrabbing = false, micWant = null, micModeNow = 'voice',   // the mode the mic is grabbed in (voice, sing, music): reported in 'mic' (micRows)
       micUnmuteAfter = false, micPickPrev = '', micAllowWait = false;
     function reviveCamera() {
@@ -1469,14 +1473,20 @@
       if (!__C.localStream || camGrabbing) return;
       const vt = __C.localStream.getVideoTracks()[0], at = __C.localStream.getAudioTracks()[0];
       if ((!vt || vt.readyState !== 'ended') && (!at || at.readyState !== 'ended')) return;
+      // CAMERA SAFETY: only what died and is wanted comes back. A camera the person turned off stays closed: an ended
+      // mic alone goes to the mic's own path (its mode, its mute, the let-go mic), never through a camera grab.
       const videoDead = !__C.myStatus.camOff && (!vt || vt.readyState === 'ended');
-      if (videoDead) (0, /*()*/__C.planMeasured)('camBack', true);
-      regrabCamera('reviveCamera:ended-track');
+      if (videoDead) { (0, /*()*/__C.planMeasured)('camBack', true); regrabCamera('reviveCamera:ended-track'); return; }
+      if (at && at.readyState === 'ended' && !isQuietMic(at) && !micGrabbing) setMicMode(micModeNow, true);
     }
     function regrabCamera(reason) {
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) return;
+      // ONE GRAB AT A TIME, whoever asks: a watch's ask while one is in flight is already answered by it; a person's own
+      // pick or flip runs once it settles (the grab in flight asked for the camera as it was).
+      if (camGrabbing) { if (reason === 'pickCam' || reason === 'flip') regrabCamera.want = reason; return; }
+      const settled = () => { const w = regrabCamera.want; regrabCamera.want = null; if (w && !camGrabbing) regrabCamera(w); };
       const death = !!(reason && (String(reason).indexOf('reviveCamera') === 0 || String(reason).indexOf('blackCamWatch') === 0));
       if (death) (0, /*()*/__C.planMeasured)('camBack', true);
       // A re-grab replaces BOTH tracks in localStream, which restarts the blur
@@ -1542,6 +1552,7 @@
           refreshOutbound(); // rebuild the (blurred or raw) sender AND the WYSIWYG self-view
           if (death) (0, /*()*/__C.planMeasured)('camBack', false);
           camReport();
+          settled();
         }).catch(() => {
           if (flipFailed()) return;
           camGrabbing = false;
@@ -1549,6 +1560,7 @@
           // A picked camera that would not open: back to the one that worked.
           if (picked) { camDeviceId = camPickPrev; (0, /*()*/__C.setStatus)(__G.pure.uiText('stCamPickFailed', 'That camera could not be opened. Your camera did not change.')); }
           camReport();
+          settled();
         });
     }
 
@@ -1607,6 +1619,11 @@
           return;
         }
         endedTries = 0;
+        // ONLY A CAMERA IS JUDGED. While my picture is a shared screen, a film or my card, the self view shows that, and a
+        // black slide or a minimized window is no dead camera: no pixel or muted judging, no re-grab of camera and mic.
+        let ch = null;
+        try { ch = (0, /*()*/__C.mainVideoChoice)(); } catch (e) { ch = null; }
+        if (!ch || ch.src !== 'own-cam') { darkTicks = 0; return; }
         // JUDGE THE TRACK THAT ACTUALLY LEAVES THIS DEVICE. While the blur pipe
         // runs it feeds on its own CLONE of the camera (startBlurPipe clones so
         // the self-view can keep the original — Safari won't render one track in
@@ -1679,7 +1696,7 @@
         setInterval(() => {
           const pipe = blurPipe;
           if (!pipe || pipe.dead || pipe.screen || pipe.tc || document.hidden || !__C.localStream || __C.myStatus.camOff || camGrabbing) { last = -1; step = 0; return; }
-          if (pipe.lost) { pipe.lost = false; last = -1; rebuild('context lost'); return; }
+          if (pipe.lost) { pipe.lost = false; last = -1; if (episodes >= 3) return; if (step >= 2) episodes++; step = 2; rebuild('context lost'); return; }   // the ladder's step 2; a pipe lost again before it painted is an episode
           const t = Date.now(), n = pipe.painted | 0;
           if (pipe !== lastPipe) { lastPipe = pipe; last = n; lastAt = t; if (!ours) step = 0; ours = false; return; }
           if (n !== last) {
@@ -9492,6 +9509,7 @@
     function lateMedia(kind, pick) {
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (__C.capClosed) return;   // the meeting has ended for this page (left, or turned away at a full door): ask nothing, say nothing
+      if (micAllowWait && micAllowWait.end) micAllowWait.end();   // a later control tap: the refused Mic tap it follows is no longer asked
       if ((0, /*()*/__C.bcWatchingViewer)()) return;
       if (__C.myStatus.bot) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stABotDoesNotUse', 'A bot does not use a camera or speak.')); return; }
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) { (0, /*()*/__C.enforceBroadcastSeat)(); return; }
@@ -9645,19 +9663,29 @@
           lateAsk = false;
           if (typeof __C.avEvent === 'function') (0, /*()*/__C.avEvent)(gumRefused(err) ? 'denied' : 'failed', { kind: kind, name: String((err && err.name) || 'error') });
           if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
-          // A REFUSED MIC TAP STAYS ASKED. The person who then allows the microphone in the browser's site settings is heard
-          // at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), and not after leaving.
+          // A REFUSED MIC TAP STAYS ASKED, FOR A WHILE. The person who then allows the microphone in the browser's site
+          // settings is heard at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), not
+          // after leaving, and only within MIC_ALLOW_WAIT_MS of the refusal and before any later control tap. After that the
+          // tap is stale: a grant only makes the next Mic tap work (safety first: nothing turns a mic on by itself).
           const pm = navigator.permissions;
           if (gumRefused(err) && want.has('mic') && !micAllowWait && pm && typeof pm.query === 'function') {
-            micAllowWait = true;
+            const w = micAllowWait = { st: null, on: null, timer: 0 };
+            w.end = () => {
+              if (micAllowWait === w) micAllowWait = false;
+              clearTimeout(w.timer);
+              if (w.st && w.on) { try { w.st.removeEventListener('change', w.on); } catch (e) {} }
+            };
+            w.timer = setTimeout(w.end, GifOS.timings.MIC_ALLOW_WAIT_MS);
             pm.query({ name: 'microphone' }).then((st) => {
-              const on = () => {
-                if (st.state !== 'granted' || !micAllowWait) return;
-                micAllowWait = false;
+              if (micAllowWait !== w) return;
+              w.st = st;
+              w.on = () => {
+                if (st.state !== 'granted' || micAllowWait !== w) return;
+                w.end();
                 if (!__C.capClosed && !(__C.localStream && __C.localStream.getAudioTracks()[0])) lateMedia('mic', pick);
               };
-              st.addEventListener('change', on);
-            }).catch(() => { micAllowWait = false; });
+              st.addEventListener('change', w.on);
+            }).catch(() => w.end());
           }
           const name = (err && err.name) || 'error';
           const what = ask.audio ? (ask.video ? 'camera or microphone' : 'microphone') : 'camera'; // name only what was asked for
