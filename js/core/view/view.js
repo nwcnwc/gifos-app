@@ -5703,7 +5703,7 @@
         if (url) {
           if (img.getAttribute('data-hash') !== hash) { img.src = url; img.setAttribute('data-hash', hash); }
         } else img.removeAttribute('src');
-        // Another person's picture wears the receiver's blur for them (the tile avatar's rule); my own is mine to see.
+        // Another person: the picture wears the receiver blur for them (the tile avatar rule). My own picture is mine to see.
         img.dataset.face = url && !isMe ? pid : '';
         __C.act.sink(img, { role: 'bc', id: 'ident', face: img.dataset.face ? { id: pid, where: 'row', pic: 'avatar' } : { pic: 'none' }, kind: 'pic' });
       }
