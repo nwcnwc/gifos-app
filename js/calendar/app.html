@@ -1537,6 +1537,7 @@
         { label: T('save'), go: true, fn: function (close, root) {
           var made = I.makeEvent(ev);
           made.cal = root.querySelector('#into').value || defaultCal().id;
+          if (row.from && row.from.cid) made.fromCid = String(row.from.cid);   // the organizer: only their cancel applies to it
           made.id = rowId(made);
           putEvent(made).then(function () {
             if (row.from && row.from.cid && bridge.hasSend()) {
@@ -1558,26 +1559,34 @@
     state.invites.push(row);
     db('invites').put(row).then(function () { bridge.ack(row.id); badge(); });
   }
+  // A cancel applies only to an event accepted from that same organizer (its contact id, a SEQUENCE not older); a reply
+  // only to an event I organized, to the attendee with the sender's contact id. Anything else stays in the inbox.
   function applyIncoming(row) {
     var parsed = null;
     try { parsed = I.readInvite(row.ics); } catch (e) { parsed = null; }
     var ev = parsed && parsed.event; if (!ev || !ev.uid) { row.state = 'done'; return; }
+    var who = row.from || {}, hit = false;
+    if (!who.cid) return;
     if (row.kind === 'cancel') {
-      state.events.forEach(function (e) { if (e && e.uid === ev.uid) { e.status = 'CANCELLED'; putEvent(e); } });
-      row.state = 'done'; return;
+      state.events.forEach(function (e) {
+        if (!e || e.uid !== ev.uid || !e.fromCid || e.fromCid !== who.cid || (ev.sequence || 0) < (e.sequence || 0)) return;
+        e.status = 'CANCELLED'; putEvent(e); hit = true;
+      });
+      if (hit) row.state = 'done';
+      return;
     }
-    var who = row.from || {};
     state.events.forEach(function (e) {
-      if (!e || e.uid !== ev.uid || !e.attendees) return;
+      if (!e || e.uid !== ev.uid || e.fromCid || !e.attendees) return;
+      var got = false;
       e.attendees.forEach(function (a) {
-        if ((who.cid && a.cid === who.cid) || (who.name && a.name === who.name)) {
-          var part = (ev.attendees && ev.attendees[0] && ev.attendees[0].partstat) || 'ACCEPTED';
-          a.partstat = part;
+        if (a && a.cid === who.cid) {
+          a.partstat = (ev.attendees && ev.attendees[0] && ev.attendees[0].partstat) || 'ACCEPTED';
+          got = true;
         }
       });
-      putEvent(e);
+      if (got) { putEvent(e); hit = true; }
     });
-    row.state = 'done';
+    if (hit) row.state = 'done';
   }
 
   function pushAlarms() {

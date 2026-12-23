@@ -76,6 +76,7 @@
   const POLL_MS = TM.SUBS_POLL_MS;
   const POLL_FOR_MS = TM.SUBS_POLL_FOR_MS;
   const RETRY_MS = TM.SUBS_RETRY_MS;                  // a renewal that could not reach the service tries again
+  const FETCH_MS = TM.PAY_FETCH_TIMEOUT_MS;           // a ticket, renewal or license ask past this is unanswered (a checkout is not bounded)
   const REFRESH_BEFORE_S = TM.REFRESH_BEFORE_S;      // fetch a fresh license this long before it runs out
 
   // The address the page was opened with. Once the meeting page joins it
@@ -836,8 +837,12 @@
     return out;
   }
 
+  // post(path, body) -> the service's answer, or throws (e.status: its HTTP status; none: it could not be reached or did
+  // not answer within FETCH_MS). A checkout (a /create) waits on PayPal and is the person's own tap: it is not bounded.
   async function post(path, body) {
-    const r = await fetch(payBase() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const o = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    if (!/\/create$/.test(path) && FETCH_MS > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) o.signal = AbortSignal.timeout(FETCH_MS);
+    const r = await fetch(payBase() + path, o);
     let j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok && !(j && (j.moved || j.ended))) { const e = new Error((j && j.error) || ('The payment service answered ' + r.status + '.')); e.status = r.status; throw e; }
     return j || {};
@@ -1427,6 +1432,9 @@
     try { if (hooks.onTicket) hooks.onTicket(meet.ticket); } catch (e) {}
     viewCall('changed');
   }
+  // A refusal that asking again cannot change: the record is gone (404) or revoked (410). Anything else (no answer, a
+  // 5xx, a rate limit, a request signed at a time the service will not take) is asked again.
+  const refusedForGood = (e) => !!e && (e.status === 404 || e.status === 410);
   // The ticket ran out unrenewed: nothing consumed it. The plan is idle again; the meeting keeps what it received.
   function lapse(m) {
     if (meet !== m || !m.ticket) return;
@@ -1462,8 +1470,9 @@
       if (j.ended || !j.active) return lose('ended');
       take(j, false);
     } catch (e) {
-      // Could not reach the service: keep the ticket while it lasts, ask again.
-      if (meet === m) { if (nowS() >= (m.exp || 0)) lose('unreachable'); else schedule(RETRY_MS); }
+      // The plan is gone or revoked: it ended, asking again changes nothing. Could not reach the service: keep the
+      // ticket while it lasts, ask again.
+      if (meet === m) { if (refusedForGood(e)) lose('ended'); else if (nowS() >= (m.exp || 0)) lose('unreachable'); else schedule(RETRY_MS); }
     }
   }
   // enter(room, hooks): this page is in that meeting. Nothing is asked of any service: a plan is idle until a need
@@ -1545,7 +1554,7 @@
       if (j2.active) { take(j2, once); return { ticket: m.ticket, why: 'held' }; }
       m.moved = j2.capped ? 'capped' : 'full';
       return { ticket: null, why: m.moved };
-    })().catch(() => ({ ticket: null, why: 'unreachable' })).then((r) => { if (meet === m) { m.pending = false; viewCall('changed'); } return r; });
+    })().catch((e) => (refusedForGood(e) ? { ticket: null, why: 'inactive' } : { ticket: null, why: 'unreachable' })).then((r) => { if (meet === m) { m.pending = false; viewCall('changed'); } return r; });
     return m.joining;
   }
   function leaveMeeting(keepPass) { if (meet && !keepPass) careNoteRoom('leave', meet.room); stopTimer(); meet = null; hooks = {}; botLeave(); if (!keepPass) { passStop(); pmeet = null; } }
@@ -1657,7 +1666,10 @@
       }
       passTake(m, j, false);
     } catch (e) {
-      if (pmeet === m) { if (nowS() >= (m.exp || 0)) passLose(m, 'unreachable'); else passSchedule(m, RETRY_MS); }
+      if (pmeet === m) {
+        if (refusedForGood(e)) { if (e.status === 410) careStopped('renew'); passLose(m, e.status === 410 ? 'revoked' : 'ended'); }   // as the answer's own revoked/ended
+        else if (nowS() >= (m.exp || 0)) passLose(m, 'unreachable'); else passSchedule(m, RETRY_MS);
+      }
     }
   }
   // passJoin(room, {once, drop}): one ask for this meeting's pass ticket. It takes a free place (or one whose meeting is

@@ -58,6 +58,24 @@
   if (!API) return;   // no TV directory on this site (GifOS.env.tv empty): no GifOS.tvAir, no Publish button
 
   var core = null, onAirFor = '', keepTimer = 0, keepDue = 0, offNote = null, ticket = null, doorCnt = null;
+  var TM = function () { return GifOS.timings || {}; };
+  // EVERY gifos.tv request but the off-air beacon has a deadline (TV_HTTP_MS): a stalled one fails its step (Publish shows
+  // the error and Back) or falls into the keep-alive's retry, instead of holding the dialog or the cycle for minutes.
+  function tvFetch(url, opts) {
+    var ac = typeof root.AbortController === 'function' ? new root.AbortController() : null;
+    var t = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, TM().TV_HTTP_MS) : null;
+    return root.fetch(url, Object.assign({}, opts || {}, ac ? { signal: ac.signal } : {})).then(function (r) { if (t) clearTimeout(t); return r; }, function (e) { if (t) clearTimeout(t); throw new Error(e && e.name === 'AbortError' ? 'gifos.tv did not answer. Try again.' : String((e && e.message) || e)); });
+  }
+  // ONE retry clock for a failed on-air note (as the keep-alive has): the Core's beat (each roster render) says on air
+  // again only once the wait is over, TV_AIR_RETRY_MS doubling up to TV_AIR_RETRY_MAX_MS; an ok or 404 answer clears it.
+  // A person's own Publish (list) goes at once. The first proof-of-work refusal is retried at once (the ticket was
+  // dropped to mint at the new bits); only a second in a row waits.
+  var airRetryAt = 0, airWait = 0, powDropped = false;
+  function airFailed() {
+    airWait = Math.min(TM().TV_AIR_RETRY_MAX_MS, airWait ? airWait * 2 : TM().TV_AIR_RETRY_MS);
+    airRetryAt = Date.now() + airWait;
+  }
+  function airAnswered() { airRetryAt = 0; airWait = 0; powDropped = false; }
   var dev = GifOS.std.hex(root.crypto.getRandomValues(new Uint8Array(6)));
 
   function listed(rk) {
@@ -98,7 +116,7 @@
   }
   function postAir(w, withToken) {
     return (withToken ? token() : Promise.resolve('')).then(function (jt) {
-      return root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined, dc: doorCnt || undefined }) });
+      return tvFetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined, dc: doorCnt || undefined }) });
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
 
@@ -143,17 +161,18 @@
       return postAir(w, true);
     }).then(function (j) {
       if (onAirFor !== rk) return j;
-      if (j.status === 403 && j.pow && ticket) { ticket.drop(); onAirFor = ''; return j; }
+      if (j.status === 403 && j.pow && ticket) { ticket.drop(); onAirFor = ''; if (powDropped) airFailed(); powDropped = true; return j; }
+      if (j.ok || j.status === 404) airAnswered();
       if (j.status === 404) {   // no longer listed (stopped elsewhere)
         var now = listed(rk);
         if (!now || !sentFor || now.at === sentFor.at) { setListed(rk, null); stopKeep(); }
         return j;
       }
-      if (!j.ok) { onAirFor = ''; return j; }
+      if (!j.ok) { onAirFor = ''; airFailed(); return j; }
       if (j.delisted) { var l = listed(rk); if (l) { l.delisted = true; setListed(rk, l); } }
       schedule(j.next);
       return signOff().then(function () { return j; });
-    }).catch(function (e) { onAirFor = ''; return { ok: false, error: String(e && e.message || e) }; });
+    }).catch(function (e) { onAirFor = ''; airFailed(); return { ok: false, error: String(e && e.message || e) }; });
   }
   function onNow() {
     if (!core) return false;
@@ -170,8 +189,8 @@
       if (!onAirFor) return;   // stopped (unlist, Stop listing) while this keep-alive was in flight: nothing more
       if (j.ok) { schedule(j.next); return signOff(); }
       if (j.status === 404) { onAirFor = ''; return goOnAir(); }   // the listing went off air (an off note, or it lapsed): say on air again
-      schedule(60000);
-    }).catch(function () { schedule(60000); });
+      schedule(TM().TV_AIR_RETRY_MS);
+    }).catch(function () { schedule(TM().TV_AIR_RETRY_MS); });
   }
   function tick() {
     // Start or stop the on-air cycle for a listed room. Nothing at all for an unlisted one.
@@ -179,7 +198,7 @@
     var on = onNow();
     // A listed room blocks explicit video on every viewer's device, even where its host had turned that off.
     if (on && typeof core.keepBlock === 'function') { try { core.keepBlock(); } catch (e) {} }
-    if (on && onAirFor !== rkNow()) goOnAir();
+    if (on && onAirFor !== rkNow()) { if (Date.now() >= airRetryAt) goOnAir(); }
     else if (!on && onAirFor) sendOff(false);
     else if (on && keepDue && Date.now() > keepDue + 5000) keepAlive();   // a timer the host held back (a background tab, a busy box)
   }
@@ -204,7 +223,7 @@
   }
   function postOrder(w, withToken) {
     return (withToken ? token() : Promise.resolve('')).then(function (jt) {
-      return root.fetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined }) });
+      return tvFetch(API + '/api/order', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: w, jt: jt || undefined }) });
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
   // The public fields, checked and in the form gifos.tv stores them, or {error} (a sentence).
@@ -278,7 +297,7 @@
         on();
         if (!up) { if (mode === 'keep') thumb = String(f.thumb.keep); return null; }
         return token().then(function (jt) {
-          return root.fetch(API + '/api/thumb', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'image/jpeg', 'x-gifos-jt': jt, 'x-gifos-order': JSON.stringify(up.w) }, body: up.bytes });
+          return tvFetch(API + '/api/thumb', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'image/jpeg', 'x-gifos-jt': jt, 'x-gifos-order': JSON.stringify(up.w) }, body: up.bytes });
         }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
           // a picture the host picked (the dialog) must go up or nothing does; this host's own still ('auto') is a nicety:
           // refused (a gifos.tv that does not know this check's rule yet), the listing goes up with the standard picture
@@ -298,7 +317,7 @@
         return goOnAir().then(function (a) { answer(a, T('tvAirFail', 'Could not go on air.'), T); });
       }).then(function () {
         on();
-        return root.fetch(API + '/api/l' + url.replace(/^https?:\/\/[^/]+/, ''), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); });
+        return tvFetch(API + '/api/l' + url.replace(/^https?:\/\/[^/]+/, ''), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); });
       }).then(function (j) {
         on();
         if (!j || !j.listing) throw new Error(T('tvCheckFail', 'Published, but gifos.tv does not show it yet.'));

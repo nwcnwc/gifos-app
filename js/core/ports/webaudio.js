@@ -95,8 +95,10 @@
     // (automation is inert, as on every AudioParam here). A per-sample envelope follows the level: attack while
     // it rises, release while it falls. At and below the threshold the gain is 1; above it the overshoot in dB
     // is divided by the ratio. A knee wider than 0 is a straight line from unity up to that curve. reduction is
-    // the curve's gain reduction in dB (0, or negative). The last step is a hard ceiling at the int16 full scale
-    // (32767/32768), so a sample never leaves this node at magnitude 1 or more.
+    // the curve's gain reduction in dB (0, or negative). As the spec (and every browser) does, the whole signal then
+    // takes the makeup gain (1 / curve(1.0)) ^ 0.6, so this engine and a browser's sound the same (the fold trims it
+    // back out). The last step is a hard ceiling at the int16 full scale (32767/32768), so a sample never leaves this
+    // node at magnitude 1 or more.
     function compCoef(sec, sr) { const s = +sec; return s > 0 && isFinite(s) ? Math.exp(-1 / (sr * s)) : 0; }
     function compGain(level, threshDb, kneeDb, ratio) {
       if (!(level > 0)) return 1;
@@ -121,12 +123,13 @@
         const x = this._mix(q, n), sr = this.context.sampleRate, CEIL = 32767 / 32768;
         const thresh = +this.threshold.value, knee = Math.max(0, +this.knee.value), ratio = Math.max(1, +this.ratio.value);
         const cA = compCoef(this.attack.value, sr), cR = compCoef(this.release.value, sr);
+        const makeup = Math.pow(1 / compGain(1, thresh, knee, ratio), 0.6);
         let env = this._env, red = 0;
         for (let k = 0; k < n; k++) {
           const a = Math.abs(x[k]), c = a > env ? cA : cR;
           env = c * env + (1 - c) * a;
           const g = compGain(env, thresh, knee, ratio);
-          let y = x[k] * g;
+          let y = x[k] * g * makeup;
           if (y > CEIL) y = CEIL; else if (y < -CEIL) y = -CEIL;
           x[k] = y; red = g < 1 ? 20 * Math.log10(Math.max(g, 1e-8)) : 0;
         }
