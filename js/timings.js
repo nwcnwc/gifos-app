@@ -305,6 +305,7 @@
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
+    PAY_FETCH_TIMEOUT_MS: 2800,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
     PIPE_HOLD_EVERY_MS: 1000,   // ms
