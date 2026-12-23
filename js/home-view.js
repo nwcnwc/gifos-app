@@ -167,14 +167,14 @@
   // ---- the actions: each ends in the page the Desktop's own icon opens ------------------------------------------------
   const page = (name) => { const H = hook(); return (H && H.systemPage(name)) || (name === 'broadcast' ? 'cast.html' : name + '.html'); };
   const openTab = (url) => root.open(url, '_blank');
-  const slug = (s) => String(s || '').trim().replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   const A = {
-    // A name, or a pasted room link of any form (read by the one link parser). No name: the lobby.
+    // A name, or a pasted room link of any form: the one link parser reads both, and a typed name is the room as
+    // typed (case, spaces and any script kept). No name, or one the room rule refuses ("/", "&", too long): the lobby.
     join(text) {
       const t = String(text || '').trim();
-      let p = null; try { p = /[:\/#?.]/.test(t) ? L().parseInput(t) : null; } catch (e) { p = null; }
+      let p = null; try { p = t ? L().parseInput(t) : null; } catch (e) { p = null; }
       if (p && p.room) { openTab(page(p.cast ? 'broadcast' : 'meet') + '#' + L().hash({ room: p.room, v: p.v || undefined })); return; }
-      const r = slug(t); openTab(page('meet') + (r ? '#' + L().hash({ room: r }) : ''));
+      openTab(page('meet'));
     },
     lobby() { openTab(page('meet')); },
     room(room, v) { openTab(page('meet') + '#' + L().hash({ room, v: v || undefined })); },

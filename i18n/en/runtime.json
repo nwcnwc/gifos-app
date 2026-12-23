@@ -13,6 +13,7 @@
   "runtime.capture.stop": "Stop & use",
   "runtime.capture.cancel": "Cancel",
   "runtime.capOff": "You turned {what} off for this app. Turn it back on in the Abilities panel (the chip at the top of the app’s tab).",
+  "runtime.guestAsk": "This app was shared with you. Confirm what it may do in its Abilities panel first (the chip at the top of the app).",
   "runtime.capOff.camera": "the camera",
   "runtime.capOff.microphone": "the microphone",
   "runtime.capOff.ai": "AI",

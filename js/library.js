@@ -133,7 +133,8 @@
       if (done) return; done = true;
       var v = input.value.trim();
       if (!save || !v || v === f.name) { load(); return; }
-      guard(f, function () { return lib().rename(f.id, v).then(load); })();
+      // rename takes the file itself (its sealed details are re-sealed with the new name); a refusal still puts the row back.
+      guard(f, function () { return lib().rename(f, v).then(load, function (e) { load(); throw e; }); })();
     }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); finish(true); }

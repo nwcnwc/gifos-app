@@ -41,7 +41,9 @@
   function i420ToRgba(f, size) {
     const w = f.w | 0, h = f.h | 0, d = f.data;
     if (!(w > 0 && h > 0) || !d) throw new Error('no picture to check');
-    const cw = (w + 1) >> 1, ch = (h + 1) >> 1, uOff = w * h, vOff = uOff + cw * ch;
+    // the frame's own I420 layout (the video port's one description: chroma half size rounded up); a frame with none is that
+    const L = f.layout, cw = L ? L.cW : (w + 1) >> 1, ch = L ? L.cH : (h + 1) >> 1, uOff = L ? L.uOff : w * h, vOff = L ? L.vOff : uOff + cw * ch;
+    if (d.length < vOff + cw * ch) throw new Error('no picture to check');
     const out = new Uint8ClampedArray(size * size * 4);
     for (let oy = 0; oy < size; oy++) {
       const y0 = Math.floor((oy * h) / size), y1 = Math.max(y0 + 1, Math.floor(((oy + 1) * h) / size));
@@ -89,8 +91,13 @@
       // an H.264 camera (ports/h264.js) keeps its newest IDR; the host decodes it
       if (typeof track.gifosKey === 'function') {
         if (typeof host.decodeH264 !== 'function') return { el: null, why: 'engine' };
+        let askedAt = 0;
         return { el: { width: 1, height: 1, xvStill(size) {
           const k = track.gifosKey();
+          // as the VP8 tap: a keyframe older than STALE_MS (or none) asks the camera for a new one, at most once per STALE_MS
+          // (the source passes it on at its own gap), so the next look judges what the camera shows now
+          const t = Date.now();
+          if ((!k || t - k.at > STALE_MS) && t - askedAt > STALE_MS && typeof track.gifosKeyframe === 'function') { askedAt = t; try { track.gifosKeyframe('xv'); } catch (e) {} }
           if (!k) return Promise.reject(new Error('no picture to check'));
           return Promise.resolve(host.decodeH264(k.bytes, size)).then((rgba) => {
             if (!rgba || rgba.length !== size * size * 4) throw new Error('no picture to check');

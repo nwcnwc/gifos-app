@@ -13,7 +13,7 @@
  * build: the release this participant runs, as a page reads it from its /versions/<x>/ address), followReleases (default
  * true: with no person to read the update bar, the host takes its Update; false: only the meet floor and an emergency
  * move it), onReload(info) (the host takes the core's one reload, GifOS.host.reload; see RELOAD).
- * Returns { context, meeting, agent(), hooks(), standIns(), pageUses(), hostShims(), errors(), reloading(), close(), kill() }
+ * Returns { context, meeting, agent(), hooks(), standIns(), pageUses(), hostShims(), errors(), errorCounts(), reloading(), close(), kill() }
  * (and reloads() when this host does the reloads itself):
  * close() leaves the meeting (its farewell drains first; a promise), kill() vanishes with no goodbye.
  *
@@ -416,8 +416,18 @@ function participant(opts) {
 
   const pageCounts = new Map(), hostCounts = new Map();
   const count = (note, k) => { const key = note + (k != null ? '.' + String(k) : ''); pageCounts.set(key, (pageCounts.get(key) || 0) + 1); };
-  const errors = [];
-  const fail = (where, e) => { errors.push({ where, at: Date.now(), error: String((e && e.stack) || e) }); if (log) log('error', where, e); };
+  // The newest ERRORS_KEPT entries, plus a count per place: a callback that throws on every run cannot grow memory.
+  const ERRORS_KEPT = 200;
+  const errors = [], errorsBy = new Map();
+  let errorsDropped = 0;
+  const fail = (where, e) => {
+    const at = Date.now(), error = String((e && e.stack) || e);
+    errors.push({ where, at, error });
+    if (errors.length > ERRORS_KEPT) { errors.shift(); errorsDropped++; }
+    const c = errorsBy.get(where);
+    if (c) { c.count++; c.last = at; c.sample = error; } else errorsBy.set(where, { count: 1, first: at, last: at, sample: error });
+    if (log) log('error', where, e);
+  };
   const guard = (where, fn) => function () { try { return fn.apply(this, arguments); } catch (e) { fail(where, e); } };
 
   // events on the global (window.addEventListener ...)
@@ -902,6 +912,7 @@ function participant(opts) {
     pageUses: () => Array.from(pageCounts).sort((a, b) => b[1] - a[1]),
     hostShims: () => Array.from(hostCounts).sort((a, b) => b[1] - a[1]),
     errors: () => errors.slice(),
+    errorCounts: () => ({ dropped: errorsDropped, where: Object.fromEntries(errorsBy) }),
     reloading: () => reloading,
     close, kill,
   };
