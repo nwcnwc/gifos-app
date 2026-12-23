@@ -7995,7 +7995,7 @@
       // this channel (roffer, ranswer, an ICE restart's sig) goes packed to a far end that said it reads the packed form, as
       // the difference from the last one of mine it said it holds; a plain one says that I read it (rz: 1).
       if (msg.k === 'roffer' || msg.k === 'ranswer' || msg.k === 'sig') { try { const z = __G.meetTurn.rzSend(dc, msg, !!p.rzOk); if (DEBUG_ON && z !== msg && z.k === 'rz' && typeof clog === 'function') clog('rz-out ' + String(p.id).slice(0, 6) + ' ' + z.t + (z.b ? ' diff' : ' whole') + ' ' + JSON.stringify(z).length + 'B of ' + (z.t === 's' ? msg.msg : msg).sdp.sdp.length); msg = z; } catch (e) {} }
-      if (typeof clog === 'function') dcTally(msg); // DEBUG: what the channel bytes are
+      if (DEBUG_ON) dcTally(msg); // DEBUG: what the channel bytes are
       return txm(() => seatSeal(msg).then((env) => (env ?
         net.sendChunked(env, (piece, str) => { txKindAdd(msg, str.length, p); if (bulk && gossipWaits(dc, str, p)) return; try { dc.send(str); } catch (e) {} if (!bulk) pipeFirstSent(dc, msg); }) : undefined)));
     };
@@ -8501,7 +8501,7 @@
     // and the last plan and the plane's last report stay readable (mediaPlanForTest).
     var planLast = '', planReport = null;   // var: a plan may be made before this line runs (refreshOutbound is hoisted)
     function planNote(plan) {
-      try { if (!clog) return; } catch (e) { return; }   // a plan made before the trace exists (clog is declared further down)
+      try { if (!DEBUG_ON) return; } catch (e) { return; }   // debug off, or a plan made before the verdict exists (DEBUG_ON is declared further down)
       const s = JSON.stringify(plan, (k, v) => (k === 'links' ? v.map((l) => [l[0].slice(0, 6), l[1]]) : v));
       if (s === planLast) return;
       planLast = s;
@@ -12151,12 +12151,9 @@
       try { if (on) sessionStorage.setItem('gifos_debug', '1'); } catch (e) {}
       try { return on || sessionStorage.getItem('gifos_debug') === '1'; } catch (e) { return on; }
     })();
-    // clog: the transport-forensics channel every rebuild/heal site already
-    // writes to under a `typeof clog === 'function'` guard — but it was never
-    // DEFINED, so dc-watchdog/starve/grant-heal lines were dead code and the
-    // re-pair wedge hunt was flying blind. DEBUG pages log them now (drills
-    // tap the console); production stays exactly as silent as before (null →
-    // typeof 'object' → every guard stays false).
+    // clog: the core's debug line (transport forensics, care, sound). ALWAYS CALLABLE: a page with debug off runs the
+    // same code as a debug page and the line does nothing (one concept, no second path where it is missing). Work done
+    // only for a debug line (the channel byte tally, the plan trace) asks DEBUG_ON itself.
     const DEBUGFAIL_AT_LOAD = (() => { const m = /(?:^|[#&?])debugfail=([a-z-]+)/i.exec(location.hash + location.search); return m ? m[1].toLowerCase() : ''; })();
     if (DEBUG_ON) {
       window.__gifosModelMutations = () => Object.fromEntries((modelLive.st && modelLive.st.mut) || []);   // G3c: view writes through model reads, per route
@@ -12188,7 +12185,7 @@
       };
       setInterval(() => { memSample().catch(() => {}); }, 30000);
     }
-    const clog = DEBUG_ON ? ((__G.debugLog && __G.debugLog.clog) || function () { try { console.log.apply(console, ['[clog]'].concat(Array.from(arguments))); } catch (e) {} }) : null;   // the library's line (the screen prints through it too)
+    const clog = DEBUG_ON ? ((__G.debugLog && __G.debugLog.clog) || function () { try { console.log.apply(console, ['[clog]'].concat(Array.from(arguments))); } catch (e) {} }) : function () {};   // the library's line (the screen prints through it too); debug off: a line that does nothing
     function meshSelfReport() { // DEBUG-TREE
       const c = meshCoord(), s = meshSeat();
       // `from` is the FULL peer id — the census doubles as an occ seed for the
