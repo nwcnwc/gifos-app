@@ -193,7 +193,7 @@
     // A room with nobody on stage has no such sound to wait for, and ends as before.
     const sound = !f.offered || !!f.fed;
     const end = !f.pw && !f.wait && !(f.turn === 'ask' || f.turn === 'dial' || f.turn === 'web')
-      && (!back || !!f.relay) && (!was('relay') || done.indexOf('merge') >= 0)
+      && (!back || !!f.relay) && (!was('relay') || done.indexOf('merge') >= 0 || !f.turn)   // the relay wait is over: merged, or nothing is being made and none is up
       && ((isSeat && done.indexOf('people') >= 0 && sound) || (!!f.fed && flow !== 'update'));
     return { done: done.filter((id) => FLOWS[flow].indexOf(id) >= 0), cur, text, hint, end };
   }

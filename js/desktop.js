@@ -2110,6 +2110,8 @@
     // bytes before we know what to do, so reserve the tab now (in-gesture) and
     // point it at the resolved URL once we've read the file.
     const win = root.open('', '_blank');
+    // The tab shows a file, never the Home: it gets no handle back to this page.
+    try { if (win) win.opener = null; } catch (e) { /* not ours to set */ }
     const go = (url) => { if (win && !win.closed) win.location.href = url; else root.open(url, '_blank'); };
     const bail = () => { try { if (win && !win.closed) win.close(); } catch (e) { /* already gone */ } };
     store.getFile(it.fileId).then(async (file) => {
@@ -2137,8 +2139,13 @@
           return;
         }
       }
-      // Any other plain file (a normal GIF, an image, …) just opens in its own tab.
-      const url = URL.createObjectURL(new Blob([bytes], { type: file.mime || 'application/octet-stream' }));
+      // Any other plain file opens in its own tab only as the picture its bytes
+      // are (GIF, PNG, JPEG, WebP), never as the type its record claims: a
+      // blob: URL that renders as a page would run as this site. Anything
+      // else is saved to the device instead.
+      const type = gif.rasterType(bytes);
+      if (!type) { bail(); triggerDownload(bytes, it.name || file.name || 'file', 'application/octet-stream'); return; }
+      const url = URL.createObjectURL(new Blob([bytes], { type }));
       go(url);
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }).catch(bail);
@@ -2204,11 +2211,9 @@
   }
 
   async function addFileIcon(name, buf, archive, m, x, y) {
-    const isGif = /\.gif$/i.test(name) || (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46);
     const fileId = store.uid('file');
-    await store.putFile({ id: fileId, name, bytes: buf, kind: isGif ? 'gif' : 'other',
-      isApp: !!archive, appId: m.appId || null, accent: m.accent || null,
-      mime: isGif ? 'image/gif' : 'application/octet-stream' });
+    await store.putFile(Object.assign({ id: fileId },
+      gif.importMeta({ name, isApp: !!archive, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
     await saveItem({ id: store.uid('item'), kind: 'file', fileId, name,
       parent: currentFolder, iconSize: 64 }, { at: { x, y } });
     await load();
@@ -2519,9 +2524,9 @@
         }
       } else {
         const fid = store.uid('file');
-        await store.putFile({ id: fid, name: entry.name, bytes: data, kind: entry.fileKind || 'gif',
-          isApp: !!entry.isApp, appId: entry.appId || null, accent: entry.accent || null,
-          mime: entry.mime || 'image/gif' });
+        // The bundle's own claims (kind, mime, built-in) are not trusted: the
+        // one import shape reads them from the bytes.
+        await store.putFile(Object.assign({ id: fid }, gif.importMeta({ name: entry.name, isApp: entry.isApp, appId: entry.appId, accent: entry.accent }, data), { bytes: data }));
         // An entry with no saved cell aims at the folder's origin — which is
         // the up-hole's cell, and shared by every other such entry. saveItem
         // spreads them instead of stacking the whole bundle on one square.
@@ -2714,7 +2719,7 @@
     await store.clearAll();
     for (const m of dj.fileMeta || []) {
       const bytes = archive.files['files/' + m.id];
-      if (bytes) await store.putFile(Object.assign({}, m, { bytes }));
+      if (bytes && m && typeof m.id === 'string' && m.id) await store.putFile(Object.assign({ id: m.id }, gif.importMeta(m, bytes), { bytes }));
     }
     // THE one sanctioned raw write: a backup is restored verbatim, layout and
     // all. saveItem cannot help here anyway — clearAll() has just emptied the
