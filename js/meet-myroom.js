@@ -399,7 +399,8 @@
     const a = revoked(); if (a.indexOf(id) < 0) a.unshift(id); writeJson(KEY.revoked, a.slice(0, 1000)); writeJson(KEY.issued, issued().filter((x) => x.id !== id));
   }
   function missed() { const a = readJson(KEY.missed, []); return Array.isArray(a) ? a : []; }
-  function noteMissed(room, v, label, at) { const a = missed(); a.unshift({ room, v, label: String(label || '').slice(0, 40), at: at || Date.now() }); writeJson(KEY.missed, a.slice(0, 50)); }
+  // who: the private room the ring proved (the caller's room with me), so Call back never guesses by name.
+  function noteMissed(room, v, label, at, who) { const a = missed(); a.unshift(Object.assign({ room, v, label: String(label || '').slice(0, 40), at: at || Date.now() }, RKX.test(String(who || '')) ? { who: String(who) } : {})); writeJson(KEY.missed, a.slice(0, 50)); }
   function clearMissed() { writeJson(KEY.missed, []); }
 
   // ---- the card link: /meet#room=R&v=V&card=TOKEN (card rides the fragment beside the one grammar's keys) --------
@@ -920,7 +921,7 @@
         if (sitting !== !!r.here) { r.here = sitting; emit({ type: 'ask-here', pid, here: sitting }); }
         if (gone || (!sitting && now - r.at >= (T().MYROOM_RING_MS || 0))) {
           endCall(r, 'missed'); rings.delete(pid);
-          if (!r.ask) noteMissed(room, v, r.label, r.at);   // an invite not accepted asks again next time: no missed call
+          if (!r.ask) noteMissed(room, v, r.label, r.at, r.who);   // an invite not accepted asks again next time: no missed call
           if (!gone) sendSigned(pid, 'missed');
           emit({ type: 'missed', pid, label: r.label, at: r.at, ask: !!r.ask });
         }
@@ -953,7 +954,7 @@
       why(pid, 'bring-ok');
       if (rings.size >= 8) return why(pid, 'busy');   // a flood of rings: the first few ring, the rest wait their turn
       for (const [p2, r2] of rings) if (r2.by === m.w.pub && p2 !== pid) return why(pid, 'bring-dup');   // one ring per contact at a time
-      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c });
+      rings.set(pid, { label, id: '', at: now, ck, to, pv, pair: to === via, by: m.w.pub, c: o.c, who: via });
       sendSigned(pid, 'ringing');
       bellGive(pid, rec.room, rec.v, m.w.pub, rec.name);   // DOORBELL: a contact who rings here holds my handle from now on (Ringing turned on after we last met)
       emit({ type: 'ring', pid, label, to, pair: to === via });
@@ -992,7 +993,7 @@
       if (!host.held(pid) && !host.isHere(pid)) return why(pid, 'early');
       if (host.held(pid)) host.label(pid, label);   // the waiting room lists the caller by the owner's own label for the card
       if (!standby) return why(pid, 'not-tower');
-      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair, c: cc });
+      rings.set(pid, { label, id: o.id, at: now, ck, to, pv, pair, c: cc, who: pair ? to : '' });
       sendSigned(pid, 'ringing');
       emit({ type: 'ring', pid, label, to, pair });
     }

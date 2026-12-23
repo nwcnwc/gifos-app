@@ -58,12 +58,18 @@
     return list.sort((a, b) => b.last - a.last);
   }
 
-  // Who a missed call was from, to call back: the private room it rang in, else the person by name.
+  // The private room a missed call is from: the one the ring proved (x.who), or the private room it rang in. Never by
+  // name: two contacts may share one, and a rename changes it. A call with neither has no Call back.
+  function missedRoom(x) {
+    const M = MR(); if (!M || !x) return null;
+    const L = GifOS.link, w = x.who && L && L.splitKey ? L.splitKey(String(x.who)) : null;
+    return (w && w.room && w.v && M.privFor(w.room, w.v)) || M.privFor(x.room, x.v) || null;
+  }
   function missed(m, list, noName) {
     const M = MR(); if (!M) return [];
     return m.missed.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map((x) => {
-      const name = bareName(x.label), pr = M.privFor(x.room, x.v), k = pr ? M.roomKey(pr.room, pr.v) : '';
-      const who = (k && list.find((p) => p.kind === 'p' && p.key === k)) || list.find((p) => p.kind === 'p' && p.name === name) || list.find((p) => p.kind === 'c' && p.name === name) || null;
+      const name = bareName(x.label), pr = missedRoom(x), k = pr ? M.roomKey(pr.room, pr.v) : '';
+      const who = (k && list.find((p) => p.kind === 'p' && p.key === k)) || null;
       return { label: x.label || '', name: name || noName || 'Someone', at: x.at, who };
     });
   }
@@ -104,5 +110,5 @@
     if (rec && rec.kind === 'p' && M) rec = M.privFor(rec.room, rec.v);   // a person from people(): their room of two if (!M || !rec || !B || !B.heldFor || !B.heldFor(rec.room, rec.v) || rec.pubs.length !== 1) return false;
     try { const r = await B.press(rec.room, rec.v, rec.name || '', ''); return r === 'sent' || r === true; } catch (e) { return false; }
   }
-  GifOS.roomsModel = { read, people, missed, ring, callRoom, pressFirst, bareName };
+  GifOS.roomsModel = { read, people, missed, missedRoom, ring, callRoom, pressFirst, bareName };
 })(typeof window !== 'undefined' ? window : globalThis);
