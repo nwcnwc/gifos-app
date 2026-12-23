@@ -435,6 +435,7 @@
       hostSignIn: (pass) => hostSignIn(pass),
       roomPwReveal: () => roomPwReveal(),
       mintHostedRoom: (chosen, pass, guestPw) => mintHostedRoom(chosen, pass, guestPw),
+      mintHostPassword: () => mintHostPassword(),
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -2534,6 +2535,7 @@
       // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves. null
       // when no check applies, else a promise of null (it may go) or the words that say why not.
       fileGuard = (f) => {
+        f.mime = __G.pure.fileType(f.bytes, f.mime);   // the bytes say what it is (an unlabelled picture is still checked)
         const G = __G.explicit && __G.explicit.guard;
         if (!(G && G.isMedia(f.mime))) return null;
         return G.check(f.bytes, f.mime).then((v) => (v.ok ? null : G.refusal(v, f.mime)));
@@ -9977,6 +9979,7 @@
       const saidBye = pageOwn && !!p.dc && p.dc.readyState === 'open';
       if (saidBye) { try { dcSend(p, { k: 'pcbye', why: 'call' }); } catch (e) {} }
       clearTimeout(p.hiLate);
+      try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
       if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
@@ -15600,6 +15603,7 @@
     //                   state, never part of the link). Resolves V (public: it is the link).
     //   hostSignIn      the Host popup's sign-in: prove knowledge of THIS room's host password (salt = this room). V commits
     //                   to the public key of the keypair K seeds (§9): local, instant, no relay round-trip. { ok } | { wrong } | { err }.
+    //   mintHostPassword a fresh host password to offer (V is public, so it must hold against offline guessing).
     //   roomPwReveal    the room password, for the Password popup's current-password row (its holder reads it to pass it on).
     const mintHostedRoom = async (chosen, pass, guestPw) => {
         const K = await deriveAdminKey(chosen, pass);
@@ -15618,6 +15622,7 @@
         return { ok: true };
       },
       roomPwReveal = () => roomPw || '',
+      mintHostPassword = () => net.hostPassword(),   // the host password the lobby offers a new hosted room (js/gifos-net.js: 89 bits, typed by hand)
       hasRoomPw = () => !!roomPw;
     // Is this participant forging? Decided in whoHeard, once, and kept: their
     // device presented a relay statement that cannot be genuine (verifyIpAtt),
@@ -17307,6 +17312,7 @@
         stopFileAsks(f, p && p.id);
         // UPLOADGUARD (receiver side): a picture or video file is checked on this device before it can be opened.
         // xg: 'wait' (checking), 'ok', 'blocked' (explicit: never opened, "Blurred for safety"), 'error' (could not be checked: held).
+        f.mime = __G.pure.fileType(f.bytes, f.mime);   // UPLOADGUARD: what the bytes are, whatever the sender labelled them
         const G = __G.explicit && __G.explicit.guard;
         if (G && f.byId !== myId && G.isMedia(f.mime)) {
           f.xg = 'wait';
@@ -17345,14 +17351,19 @@
         const from = p && p.id;
         if (ids.every((id) => { const f = files.get(id); return fdelAllowed(true, false, f && f.byId, from); })) apply();
       } else if (m.k === 'tr') {
-        // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
-        if (p && m.m && m.m.byId === p.id && m.m.w === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
-        if (takeTr(m.m)) {
-          if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
-          if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
-          changed('paintTxMark');
-          // not gossiped onward (see chat): a caption line is one flood
-        } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        // A live caption line comes from the device that wrote it, on this pair link (lines are never forwarded): a
+        // line naming another writer is refused. The writer decides whose ears a line is and how far it is trusted.
+        if (!p || !m.m || String(m.m.w || m.m.byId) !== String(p.id)) { /* not this link's own line */ }
+        else {
+          // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
+          if (m.m.byId === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
+          if (takeTr(m.m)) {
+            if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
+            if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
+            changed('paintTxMark');
+            // not gossiped onward (see chat): a caption line is one flood
+          } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        }
       } else if (m.k === 'vtalk') { rowMixOnVtalk(p, m);
       } else if (m.k === 'pres') { if (typeof pipeResAsk === 'function') pipeResAsk(p, m);   // SUB.7: a row-mate's pipe or standby: keep its send back down reserved
       } else if (m.k === 'sig') {
@@ -18170,7 +18181,7 @@
       if (size < 0 || size > MAX_FILE) return false;
       const byId = (typeof meta.byId === 'string' && meta.byId) ? meta.byId : undefined;
       if (!fileFromAllowed(byId)) return false;
-      const f = { id: meta.id, name: String(meta.name || 'file').slice(0, 120), size: size, mime: meta.mime, by: meta.by, byId: byId, at: meta.at, bytes: null };
+      const f = { id: meta.id, name: String(meta.name || 'file').slice(0, 120), size: size, mime: __G.pure.fileType(null, meta.mime), by: meta.by, byId: byId, at: meta.at, bytes: null };
       files.set(meta.id, f);
       askFile(f, p);
       return true;
@@ -26941,7 +26952,6 @@
       if (EMBED) return; // no agent API in someone else's page
       if (!agentCore && __G.meetAgent && __G.timings) {
         agentCore = __G.meetAgent.make(agentHost());
-        try { changed('bridgeAgentToPage', agentCore); } catch (e) {}
       }
       if (!agentCore) {
         // A bare visit runs the lobby's scripts first and the rest (this module among them) right after: look again.
@@ -26975,6 +26985,7 @@
         signAdm: (act, extra) => admSigned(act, extra), verifyAdm: (w, act) => admVerify(w, act),
         live: () => !myStatus.muted || !myStatus.camOff,
         mic: (on) => agentMic(on),
+        leave: () => leaveMeeting(),   // a private room's stranger rule: this seat leaves (js/meet-myroom.js)
         listen: () => MR_LISTEN,
         relayQuiet: (on) => { try { if (meshNode && meshNode.setQuiet) meshNode.setQuiet(!!on); return true; } catch (e) { return false; } },   // the data room's: let the relay socket go while seated (js/gifos-identity-sync.js)
         reachIds: () => Array.from(peers.keys()).filter((id) => id !== myId && !!openPeer(id)),

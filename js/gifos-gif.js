@@ -234,8 +234,10 @@
   // `source` is a ReadableStream of the COMPRESSED bytes; compressedLen only
   // sizes the bomb ceiling. See payloadStream() for the caller that never
   // materialises the compressed side either.
-  function inflateFrom(source, compressedLen) {
-    const cap = inflateMaxBytes(compressedLen);
+  // maxOut (optional) lowers the ceiling: a caller with one budget for several payloads (a zip archive) passes what is left.
+  function inflateFrom(source, compressedLen, maxOut) {
+    const own = inflateMaxBytes(compressedLen);
+    const cap = typeof maxOut === 'number' && maxOut >= 0 && maxOut < own ? maxOut : own;
     let total = 0;
     // The ceiling has to fire mid-stream: past it there is no answer worth
     // finishing, and the point is to never allocate what a bomb asks for.
@@ -253,8 +255,8 @@
       .then((b) => b.arrayBuffer())
       .then((buf) => new Uint8Array(buf));
   }
-  function inflate(bytes) {
-    return inflateFrom(new Blob([bytes]).stream(), bytes && bytes.length);
+  function inflate(bytes, maxOut) {
+    return inflateFrom(new Blob([bytes]).stream(), bytes && bytes.length, maxOut);
   }
 
   // ---- the remix doc: a packed app carries its own build guide -------------
@@ -723,6 +725,25 @@
     return !!b && b.length >= 8 &&
       b[0] === 71 && b[1] === 70 && b[2] === 65 && b[3] === 50;
   }
+  // A v2 directory is sound when every entry is two non-negative integers inside the payload and no two files share
+  // bytes: then the files together are never larger than the payload. A directory that points many names at one run
+  // of bytes multiplied the memory and the hashing far past the inflate ceiling. Returns the entries sorted by
+  // offset ({path, off, len}, off relative to the payload), or null. Empty files may sit anywhere.
+  function v2Entries(dir, payloadLen) {
+    const out = [];
+    for (const path in dir) {
+      if (path === '__proto__') continue; // a bracket-assign of this name re-prototypes the map (see parseArchive)
+      const e = dir[path];
+      const off = Array.isArray(e) ? e[0] : -1, len = Array.isArray(e) ? e[1] : -1;
+      if (!Number.isInteger(off) || !Number.isInteger(len) || !(off >= 0 && len >= 0 && off + len <= payloadLen)) return null;
+      out.push({ path, off, len });
+    }
+    out.sort((a, b) => a.off - b.off || a.len - b.len);
+    let end = 0;
+    for (const e of out) { if (!e.len) continue; if (e.off < end) return null; end = e.off + e.len; }
+    return out;
+  }
+
   function parseArchiveV2(all, onProgress) {
     const hlen = all[4] | (all[5] << 8) | (all[6] << 16) | (all[7] * 0x1000000);
     if (hlen < 0 || 8 + hlen > all.length) return null;
@@ -731,6 +752,8 @@
     const dir = (header && header.files) || null;
     if (!dir) return null;
     const base = 8 + hlen;
+    // an entry outside the payload, or two files over the same bytes, is a corrupt or hostile file, not one we serve
+    if (!v2Entries(dir, all.length - base)) return null;
     const out = { files: {} };
     let total = 0;
     for (const p in dir) {
@@ -1019,8 +1042,8 @@
   // currently being assembled: the directory is read from the front, the
   // entries are sorted by offset, and as each chunk arrives it is copied into
   // whichever entries it overlaps; an entry that has all its bytes is handed
-  // to `visit(path, bytes)` and dropped. Entries may overlap or interleave —
-  // a general directory is allowed to — at the cost of holding those together.
+  // to `visit(path, bytes)` and dropped. Entries never share bytes (v2Entries
+  // refuses a directory that does), so at most the file being filled is held.
   //
   // Resolves { files, bytes } (a count and the inflated total) or null when
   // the archive is not v2, is corrupt, or exceeds the inflate ceiling; a
@@ -1112,15 +1135,9 @@
             let dir;
             try { dir = JSON.parse(bytesToText(buf.subarray(8, base))); } catch (e) { return stop(null); }
             if (!dir || !dir.files) return stop(null);
-            entries = [];
-            for (const path in dir.files) {
-              if (path === '__proto__') continue;
-              const e = dir.files[path];
-              const off = Array.isArray(e) ? e[0] : -1, len = Array.isArray(e) ? e[1] : -1;
-              if (!Number.isInteger(off) || !Number.isInteger(len) || off < 0 || len < 0) return stop(null);
-              entries.push({ path, off: base + off, len, got: 0, buf: null, done: false });
-            }
-            entries.sort((a, b) => a.off - b.off || a.len - b.len);
+            const sound = v2Entries(dir.files, Infinity);
+            if (!sound) return stop(null);
+            entries = sound.map((e) => ({ path: e.path, off: base + e.off, len: e.len, got: 0, buf: null, done: false }));
             // Empty files complete before any byte arrives.
             for (const e of entries) if (e.len === 0) { e.done = true; count++; await visit(e.path, new Uint8Array(0)); }
             while (next < entries.length && entries[next].done) next++;
@@ -1177,8 +1194,42 @@
     return SYSTEM_PAGES[system] + ns;
   }
 
+  // What a stored file may open as, read from its bytes: GIF, PNG, JPEG or
+  // WebP, else null. Never from a record's own mime: a record can come from
+  // someone else's folder bundle or backup, and a blob: URL of a type that
+  // renders as a page (HTML, SVG, XML) runs as this site.
+  function rasterType(b) {
+    if (!b || !(b.length >= 12)) return null;
+    if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'image/gif';
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a) return 'image/png';
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+    if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+    return null;
+  }
+  // The one shape for a file record that arrives from outside this computer
+  // (a folder bundle's child, a backup restore, a booted image): kind and mime
+  // come from the bytes, an app is only ever a GIF, and nothing else of the
+  // archive's own claims (built-in, system page, storage fields) is copied.
+  function importMeta(meta, bytes) {
+    const m = (meta && typeof meta === 'object') ? meta : {};
+    const type = rasterType(bytes);
+    const isGif = type === 'image/gif';
+    // A wallpaper is only ever painted as a CSS background, never opened.
+    const wall = m.kind === 'wallpaper';
+    const wallMime = (typeof m.mime === 'string' && /^image\/[a-z0-9.+-]{1,40}$/i.test(m.mime)) ? m.mime : 'application/octet-stream';
+    return {
+      name: typeof m.name === 'string' ? m.name.slice(0, 512) : 'file',
+      kind: wall ? 'wallpaper' : isGif ? 'gif' : 'other',
+      mime: type || (wall ? wallMime : 'application/octet-stream'),
+      isApp: !wall && isGif && m.isApp === true,
+      appId: (!wall && isGif && typeof m.appId === 'string') ? m.appId.slice(0, 200) : null,
+      accent: (Array.isArray(m.accent) && m.accent.length <= 4 && m.accent.every((v) => typeof v === 'number')) ? m.accent.slice() : null,
+    };
+  }
+
   GifOS.gif = {
     encode, decode, repack, stripState, embed, looksLikeGifosGif, readManifest, readManifestFrom, readFilesFrom, systemPage,
+    rasterType, importMeta,
     b64encode, b64decode, textToBytes, bytesToText,
     findAppExtSpan, appExtBlock, stripForDisplay,
     setRemixDoc, addRemixDoc, REMIX_DOC, inflateMaxBytes, inflate,

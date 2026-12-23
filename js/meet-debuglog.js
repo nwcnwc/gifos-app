@@ -518,11 +518,29 @@
   }
   // A Blob of the whole log, gzip when the browser can (CompressionStream).
   async function exportBlob(store, meta) {
-    const parts = await store.exportParts(meta);
-    let plain = new Blob(parts, { type: 'application/x-ndjson' });
+    let parts = await store.exportParts(meta);
     // A care device's debug export carries no names, rooms or words: js/care-audit.js sanitize replaces them by hashes.
+    // It fails closed: when care is on and the scrub cannot run or throws, there is no file (the caller says it could not
+    // export). The parts are scrubbed a group at a time (its hashes are the same in every group), so a large log never
+    // has to be one string.
     const G = root.GifOS || {};
-    try { if (G.care && G.care.on && G.care.on() && G.careAudit && G.careAudit.sanitize && plain.text) plain = new Blob([await G.careAudit.sanitize(await plain.text())], { type: 'application/x-ndjson' }); } catch (e) {}
+    let care = false;
+    try { care = !!(G.care && G.care.on && G.care.on()); } catch (e) { care = true; }
+    if (care) {
+      if (!G.careAudit || typeof G.careAudit.sanitize !== 'function') throw new Error('care export: no scrub');
+      const out = [];
+      let group = [], n = 0;
+      const flush = async () => {
+        if (!group.length) return;
+        const t = await G.careAudit.sanitize(group.join(''));
+        group = []; n = 0;
+        if (t) out.push(t.endsWith('\n') ? t : t + '\n');
+      };
+      for (const p of parts) { group.push(p); n += p.length; if (n >= 1048576) await flush(); }
+      await flush();
+      parts = out;
+    }
+    const plain = new Blob(parts, { type: 'application/x-ndjson' });
     if (typeof CompressionStream === 'function' && plain.stream) {
       try {
         const gz = await new Response(plain.stream().pipeThrough(new CompressionStream('gzip'))).blob();

@@ -1600,7 +1600,9 @@
           if (ctx.limit && produced >= ctx.limit) return;
           ctx.produced = produced;
           idx = landed;
-        } else if (!ctx.limit || ctx.limit > (idxW - idx0)) idx = landed;
+        // With COUNT the walk counts what it skips; it may jump only when even 31 a month could not reach COUNT before
+        // the window (the series surely still runs there).
+        } else if (!ctx.limit || ctx.limit > (n / interval + 1) * 31) idx = landed;
       }
     }
     while (!ctx.stop) {
@@ -1640,7 +1642,9 @@
         if (ctx.limit && n >= ctx.limit) return;
         ctx.produced = n;
         y = y2;
-      } else if (!ctx.limit || ctx.limit > steps) y = y2;
+      // With COUNT the walk counts what it skips; it may jump only when even 366 a year could not reach COUNT before the
+      // window (the series surely still runs there).
+      } else if (!ctx.limit || ctx.limit > (steps + 1) * 366) y = y2;
     }
     while (!ctx.stop && y < 10000) {
       if (ctx.bail()) return;

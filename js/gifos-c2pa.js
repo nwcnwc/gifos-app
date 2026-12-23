@@ -359,11 +359,14 @@
     let v = cborDecode(bytes);
     if (v instanceof Tag) { if (v.tag !== COSE_SIGN1_TAG) throw new Error('cose: tag ' + v.tag + ' is not COSE_Sign1'); v = v.value; }
     if (!Array.isArray(v) || v.length !== 4) throw new Error('cose: not a COSE_Sign1 array');
-    const [prot, unprot, payload, sig] = v;
+    const [prot, , payload, sig] = v;
+    // C2PA claim signatures are detached: the signed bytes are the claim box, never a payload carried here
+    if (payload !== null) throw new Error('cose: the payload must be detached (null)');
     const ph = prot.length ? cborDecode(prot) : new Map();
     const get = (h, k) => h instanceof Map ? h.get(k) : (h && h[k]);
     const alg = get(ph, COSE_ALG);
-    let chain = get(ph, COSE_X5CHAIN); if (chain === undefined) chain = get(unprot, COSE_X5CHAIN);
+    // the chain is read from the signed (protected) header only
+    const chain = get(ph, COSE_X5CHAIN);
     const certs = chain instanceof Uint8Array ? [chain] : Array.isArray(chain) ? chain : [];
     return { protectedBytes: prot, alg, certs, payload, sig };
   }
@@ -438,6 +441,7 @@
     const assertions = {}, assertionList = [];
     for (const a of as.kids.slice(1)) {
       if (a.type !== 'jumb') continue;
+      if (Object.prototype.hasOwnProperty.call(assertions, a.desc.label)) throw new Error('two assertions labelled ' + a.desc.label);
       const c = content(a); let data = null;
       if (c.type === 'cbor') data = cborDecode(c.body);
       else if (c.type === 'json') data = JSON.parse(td.decode(c.body));
@@ -456,20 +460,28 @@
     let m;
     try { m = read(sidecar); out.structureOk = true; } catch (e) { why.push('structure: ' + e.message); return out; }
     out.manifest = m;
-    // assertions are the ones the claim names, by hash
+    // assertions are the ones the claim names, by hash: every value reported below is read from `signed`, the
+    // boxes whose bytes matched a claim reference, never from a lookup by label
     const refs = [].concat(m.claim.created_assertions || [], m.claim.gathered_assertions || []);
     let refsOk = refs.length > 0;
+    const signed = Object.create(null), named = new Set();
+    const relPre = 'self#jumbf=' + L.assertions + '/', absPre = 'self#jumbf=/c2pa/' + m.label + '/' + L.assertions + '/';
     for (const r of refs) {
-      const lab = String(r.url || '').replace(/^self#jumbf=/, '').replace(/^.*c2pa\.assertions\//, '');
-      const a = m.assertionList.find((x) => x.label === lab);
-      if (!a) { refsOk = false; why.push('assertion ' + lab + ' is named by the claim but missing'); continue; }
-      if (!eq(await sha256(a.payload), r.hash)) { refsOk = false; why.push('assertion ' + lab + ' does not match its hash in the claim'); }
+      const url = String(r && r.url || '');
+      const lab = url.startsWith(relPre) ? url.slice(relPre.length) : url.startsWith(absPre) ? url.slice(absPre.length) : '';
+      if (!lab || lab.indexOf('/') >= 0) { refsOk = false; why.push('the claim names an assertion by an unreadable link ' + url); continue; }
+      if (named.has(lab)) { refsOk = false; why.push('the claim names assertion ' + lab + ' twice'); continue; }
+      named.add(lab);
+      const hits = m.assertionList.filter((x) => x.label === lab);
+      if (!hits.length) { refsOk = false; why.push('assertion ' + lab + ' is named by the claim but missing'); continue; }
+      if (hits.length > 1 || !(r.hash instanceof Uint8Array) || !eq(await sha256(hits[0].payload), r.hash)) { refsOk = false; why.push('assertion ' + lab + ' does not match its hash in the claim'); continue; }
+      signed[lab] = hits[0].data;
     }
-    for (const a of m.assertionList) if (!refs.some((r) => String(r.url).endsWith('/' + a.label))) { refsOk = false; why.push('assertion ' + a.label + ' is not named by the claim'); }
+    for (const a of m.assertionList) if (!named.has(a.label)) { refsOk = false; why.push('assertion ' + a.label + ' is not named by the claim'); }
     out.refsOk = refsOk;
-    const seg = m.assertions[L.segment] || {};
+    const seg = signed[L.segment] || {};
     out.signer.keyStore = seg.keyStore || '';
-    const act = ((m.assertions[L.actions] || {}).actions || []).find((x) => x.action === 'c2pa.created');
+    const act = ((signed[L.actions] || {}).actions || []).find((x) => x.action === 'c2pa.created');
     out.when = act && act.when ? Date.parse(act.when) : null;
     // the certs
     let certs = [];
@@ -478,14 +490,14 @@
     if (!leaf) why.push('no signing certificate in the signature');
     else {
       out.signer.subject = [leaf.subject.O, leaf.subject.CN].filter(Boolean).join(', ');
-      out.signer.keyId = leaf.ext.ski ? leaf.ext.ski.slice(0, 16).toUpperCase() : hex((await sha256(leaf.point || new Uint8Array(0))).subarray(0, 8)).toUpperCase();
+      // the device id is the key's own (what selfChain writes as the CN): a certificate's SKI or CN is only its word
+      out.signer.keyId = hex((await sha256(leaf.point || new Uint8Array(0))).subarray(0, 8)).toUpperCase();
       out.signer.key = leaf.point ? hex(leaf.point) : '';
     }
     // the claim signature
     if (m.signature.alg !== ES256) why.push('signature algorithm ' + m.signature.alg + ' (only ES256 is used)');
     else if (leaf && leaf.point) {
-      const payload = m.signature.payload instanceof Uint8Array ? m.signature.payload : m.claimBytes;
-      out.sigOk = await verifyRaw(leaf.point, m.signature.sig, sigStructure(m.signature.protectedBytes, payload));
+      out.sigOk = await verifyRaw(leaf.point, m.signature.sig, sigStructure(m.signature.protectedBytes, m.claimBytes));
       if (!out.sigOk) why.push('the claim signature does not verify with the certificate it carries');
     }
     // the chain: each cert issued by the next, the last self-signed or issued by an anchor; the leaf fit to sign
@@ -515,7 +527,7 @@
       }
     }
     // the hard binding
-    const hd = m.assertions[L.hash];
+    const hd = signed[L.hash];
     if (!hd || !(hd.hash instanceof Uint8Array)) why.push('no ' + L.hash + ' hard binding');
     else if (hd.exclusions && hd.exclusions.length) why.push(L.hash + ' has exclusions (the recorder writes none)');
     if (file && hd && hd.hash instanceof Uint8Array) {
@@ -523,8 +535,8 @@
       if (!out.hashOk) why.push('the file bytes do not match the signed hash');
     }
     out.sha256 = hd && hd.hash instanceof Uint8Array ? hex(hd.hash) : '';
-    out.segment = m.assertions[L.segment] || null;
-    out.location = m.assertions[L.location] || null;
+    out.segment = signed[L.segment] || null;
+    out.location = signed[L.location] || null;
     out.ok = out.structureOk && out.refsOk && out.sigOk && out.chainOk && !!(hd && hd.hash) && out.hashOk !== false && why.length === 0;
     return out;
   }

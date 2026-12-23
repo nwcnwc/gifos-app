@@ -52,7 +52,6 @@
         backGuardDrop,
         blurNote,
         bootMeetSession,
-        bridgeAgentToPage,
         capLangAsk,
         capPaint,
         capSourceOpen,
@@ -2925,7 +2924,7 @@
     function layout(gone) {
       if (gone !== undefined && gone === focusId) focusId = null;   // the core said this member left: the pin on them goes too
       __C.act.layoutDone();
-      if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
+      if (typeof buildTile === 'function' && buildTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { buildTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
       const stg = __C.model.stage.ids(); // the Stage floats first, in step-up order
@@ -5667,7 +5666,9 @@
       const stage = __C.model.stage.ids();
       let pid = stage.length ? stage[0] : null;
       if (!pid && typeof __C.model.door.amAdmin() !== 'undefined' && __C.model.door.amAdmin()) pid = __C.model.me.myId();
-      if (!pid) { const it = __C.model.roster.peers().values().next(); pid = it && it.value ? it.value.id : null; }
+      // The card is the Stage's person, or the host off stage: never a fellow watcher (a watcher's name and picture are
+      // seen only once the host puts them on stage).
+      if (!pid) { const hosts = __C.model.door.adminsNow() || []; pid = hosts.find((id) => __C.model.roster.peers().has(id)) || null; }
       if (!pid) { el.classList.remove('on'); return; }
       const isMe = pid === __C.model.me.myId();
       const st = isMe ? __C.model.me.myStatus() : (__C.model.roster.statusOf().get(pid) || {});
@@ -5680,10 +5681,9 @@
         if (a && a.url) { url = a.url; hash = a.hash || ''; }
         name = __C.model.me.myName();
       } else {
-        const prefer = __C.model.roster.peers().get(pid);
-        const pick = (prefer && prefer.avatarUrl) ? prefer : Array.from(__C.model.roster.peers().values()).find((q) => q.avatarUrl);
-        if (pick && pick.avatarUrl) { url = pick.avatarUrl; hash = pick.avatarHash || ''; name = pick.name || __C.model.roster.rosterNames()[pick.id] || ''; }
-        else name = (prefer && prefer.name) || __C.model.roster.rosterNames()[pid] || '';
+        const p = __C.model.roster.peers().get(pid);
+        if (p && p.avatarUrl) { url = p.avatarUrl; hash = p.avatarHash || ''; }
+        name = __C.model.roster.displayName(pid) || (p && p.name) || '';
       }
       const img = document.getElementById('bc-ident-img');
       const nm = document.getElementById('bc-ident-name');
@@ -6931,13 +6931,6 @@
       bg.querySelector('#nm2cancel').onclick = () => bg.remove();
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
     }
-    function mintHostKey() {
-      const words = ['amber', 'birch', 'cedar', 'daisy', 'ember', 'fern', 'grove', 'harbor', 'iris', 'juniper', 'kelp', 'linen', 'maple', 'north', 'olive', 'pebble', 'quartz', 'river', 'spruce', 'tide', 'violet', 'willow', 'yarrow', 'meadow'];
-      const buf = new Uint32Array(4);
-      crypto.getRandomValues(buf);
-      const pick = (i) => words[buf[i] % words.length];
-      return pick(0) + '-' + pick(1) + '-' + pick(2) + '-' + String(10 + (buf[3] % 90));
-    }
     function wireLobby() {
       const lob = document.getElementById('lobby');
       const toggle = (id) => { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; };
@@ -7000,7 +6993,7 @@
         if (which === 'lob-admin-btn') {
           const n = document.getElementById('lob-admin-name');
           const key = document.getElementById('lob-admin-pass');
-          if (key && !key.value) key.value = mintHostKey();
+          if (key && !key.value) key.value = __C.act.mintHostPassword();
           if (n) n.focus();
         } else if (which === 'lob-join-btn') {
           const j = document.getElementById('lob-join-in');
@@ -7042,7 +7035,7 @@
           document.getElementById('lobby').classList.toggle('form-open', open);
           const n = document.getElementById('lob-admin-name');
           const key = document.getElementById('lob-admin-pass');
-          if (open && key && !key.value) key.value = mintHostKey();
+          if (open && key && !key.value) key.value = __C.act.mintHostPassword();
           if (open) {
             document.getElementById('lob-key-block').hidden = true;
             document.getElementById('lob-key-reveal').hidden = false;
@@ -7088,7 +7081,7 @@
       });
       document.getElementById('lob-keygen').onclick = () => {
         const key = document.getElementById('lob-admin-pass');
-        key.value = mintHostKey();
+        key.value = __C.act.mintHostPassword();
         key.focus();
         key.select();
       };
@@ -7297,7 +7290,7 @@
         document.getElementById('lob-admin').style.display = '';
         document.getElementById('lobby').classList.add('form-open', 'service-ready');
         const key = document.getElementById('lob-admin-pass');
-        if (key && !key.value) key.value = mintHostKey();
+        if (key && !key.value) key.value = __C.act.mintHostPassword();
       }
       document.getElementById('lobby').classList.add('show');
       // No camera until a tap asks for it: the preview paints the join (off).
@@ -8034,7 +8027,7 @@
         const careNo = GifOS.care ? GifOS.care.allow('export', 'file') : null;   // CARE: only roles that save
         if (careNo) return __C.act.say(careNo);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
+        a.href = URL.createObjectURL(new Blob([f.bytes], { type: 'application/octet-stream' })   /* a peer's file is saved, never rendered here: the name carries its kind */);
         a.download = f.name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } else if (del) {
@@ -11122,14 +11115,15 @@
           bar.querySelector('#clearnopw-unblur').onclick = (e) => { e.stopPropagation(); __C.act.tapUnblur(); };
         }
         if (bar.parentNode !== host) host.appendChild(bar);
-        if (!paintClearNoPw.onResize) {
-          paintClearNoPw.onResize = () => {
+        // once per page: paintClearNoPw is declared afresh on every paintControls, so the mark lives on paintControls
+        if (!paintControls.cnpResize) {
+          paintControls.cnpResize = () => {
             const b = document.getElementById('clearnopw-bar'), h = b && clearBlurHost();
             if (!h) return;
             if (b.parentNode !== h) h.appendChild(b);
             placeClearBlur(b, h);
           };
-          window.addEventListener('resize', paintClearNoPw.onResize);
+          window.addEventListener('resize', paintControls.cnpResize);
         }
         const rb = bar.querySelector('#clearnopw-reblur');
         const w = T('clearBlurAgain', 'Blur');
@@ -12886,12 +12880,10 @@
     // A canvas for the agent's picture (the page's; a host with no screen has none).
     // The bot's own view (#botview): its state, the transcript and the chat.
     function paintBotView(st) {
-      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ name: l.by || '', text: l.text || '' }));
+      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
     yield 3394;
-    // The agent contract over the page's postMessage (a host page or extension talks to it); a host with no page has none.
-    function bridgeAgentToPage(core) { GifOS.meetAgent.postMessageBridge(core, window); }
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13560,7 +13552,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 841, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 839, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
