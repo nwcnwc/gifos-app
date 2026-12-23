@@ -5095,13 +5095,25 @@
     // single timed retry per beacon covers that (a re-mount whose hello
     // never came is issued once more, then left alone).
     let gen = 1, live = 0, remounts = 0, torn = false, retry = false;
+    let capWatch = null;   // this mount's meet ability watcher (started by its first gifos.meet call)
     const nonce = mountNonce();
-    const teardown = () => {
-      if (torn) return; torn = true; live = 0;
+    // The mount ends (the app was stopped, blocked or replaced): nothing of it outlives it. Its listener (which holds
+    // the app's archive), its frame in the identity list, the calendar doors it opened and the meetings it joined.
+    const release = () => {
+      if (torn) return false; torn = true; live = 0;
       identFrames.delete(iframe);
+      if (capWatch) { clearInterval(capWatch); capWatch = null; }
       try { if (calendarOn && root.GifOS && root.GifOS.calendarBridge) root.GifOS.calendarBridge.setActive(false); } catch (e) {}
       root.removeEventListener('message', handler);
-      try { if (root.GifOS && root.GifOS.meetHost) { root.GifOS.meetHost.clearApp(); root.GifOS.meetHost.leaveAll(); } } catch (e) {}
+      try {
+        const mh = root.GifOS && root.GifOS.meetHost;
+        // only this app's meetings: a later app's frame may already be the meet host's app
+        if (mh && (!mh.isApp || mh.isApp(iframe.contentWindow) || mh.isApp(null))) { mh.clearApp(); mh.leaveAll(); }
+      } catch (e) {}
+      return true;
+    };
+    const teardown = () => {
+      if (!release()) return;
       try { iframe.srcdoc = LEFT_FRAME_HTML; } catch (e) {}
     };
     const remount = () => {
@@ -5345,9 +5357,12 @@
           const remoteNo = !hasCap(manifest, 'remote') || capDisabled(manifest, 'remote');
           host.setRemoteAllowed(!remoteNo);
           host.onApp(iframe.contentWindow);
-          if (!host._capWatch) {
-            host._capWatch = setInterval(() => {
+          // The person can switch Meet or Remote off for THIS app while it runs: its own watcher, gone with the mount,
+          // acting only while this app's frame is the meet host's app.
+          if (!capWatch && !torn) {
+            capWatch = setInterval(() => {
               try {
+                if (host.isApp && !host.isApp(iframe.contentWindow)) return;
                 host.setRemoteAllowed(hasCap(manifest, 'remote') && !capDisabled(manifest, 'remote'));
                 if (!hasCap(manifest, 'meet') || capDisabled(manifest, 'meet')) host.leaveAll();
               } catch (e) {}
@@ -5554,7 +5569,7 @@
     // While the seeded Calendar is open its page keeps listening doors, so messages from contacts arrive.
     if (calendarOn) { try { root.GifOS.calendarBridge.setActive(true); } catch (e) {} }
     iframe.srcdoc = buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn);
-    return () => root.removeEventListener('message', handler);
+    return release;
   }
 
   // A per-mount secret the shim's unload beacon carries (see mountApp).
@@ -6220,7 +6235,7 @@
         // Snapshot the state AT LOAD once, so the corner app-GIF and a
         // "data at connect time" steal share the same (memoized) bytes.
         const stealCtx = { connectState: connectState, cache: { bytes: null } };
-        mountApp(iframe, files, manifest, db, appBytes, netPolicy, fileId, launch, rec);
+        const unmount = mountApp(iframe, files, manifest, db, appBytes, netPolicy, fileId, launch, rec);
         if (root.__gifosOnApp) root.__gifosOnApp(appBytes, manifest);
         announceConn({ mode: 'local' });
         setStatus(T('runtime.status.running'));
@@ -6228,6 +6243,7 @@
           save: () => downloadSnapshot(appBytes, files, manifest, db, fileId),
           steal: (opts) => stealApp(appBytes, files, manifest, db, stealCtx, opts),
           becomeHost, sessionInfo, endSession,
+          stop: () => { try { unmount(); } catch (e) {} },
           // OS Help: markdown from help.md (or manifest.help) inside the GIF.
           help: () => (GifOS.help && GifOS.help.read) ? GifOS.help.read(files, manifest) : '',
           // Credits: credits.json + manifest name/version from the same sealed bytes.
@@ -6262,7 +6278,7 @@
     const subscribe = params && params.subscribe;
     if (!sid || typeof send !== 'function' || typeof subscribe !== 'function') return Promise.reject(new Error('bad stage bus params'));
     const setStatus = (m) => { if (statusEl) statusEl.textContent = m; };
-    let iframe = null, filesRef = null, manifestRef = null, appBytes = null, mounted = false;
+    let iframe = null, filesRef = null, manifestRef = null, appBytes = null, mounted = false, unmountApp = null;
     let mirror = { collections: {} };
     let dataVis = {};
     const localCols = new Map(); // private collections stay per-tab (never proposed)
@@ -6447,7 +6463,7 @@
           roomC = makeRoomClient(manifestRef, AR, me, send, sid, () => itemsOf(ROOM_COL).session || null, !mountEl);
           return roomC;
         }).catch(() => null);
-        if (mountEl) mountApp(iframe, filesRef, manifestRef, db, appBytes, makeNetPolicy(null, manifestRef));
+        if (mountEl) unmountApp = mountApp(iframe, filesRef, manifestRef, db, appBytes, makeNetPolicy(null, manifestRef));
         // with no app frame, this person is in the app's roster from the mount (an app frame's gifos.people() does it)
         else personKey(manifestRef).then((me) => roomRoster(me, manifestRef)).catch(() => {});
         if (root.__gifosOnApp) root.__gifosOnApp(appBytes, manifestRef);
@@ -6540,7 +6556,7 @@
 
       setStatus(T('runtime.status.connected'));
       return {
-        stop: () => { try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
+        stop: () => { try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
         // ONE RUNTIME (docs/one-runtime.md): the client's mirror is the room's
         // survival story. snapshot() packs app bytes + the owner-verified
         // mirror into a snapshot GIF — the successor adopts it (resilient

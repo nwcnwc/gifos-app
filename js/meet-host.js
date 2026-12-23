@@ -349,6 +349,8 @@
     dropWhisperNoise: dropWhisperNoise,
     onApp: function (win) { appWin = win || null; },
     clearApp: function () { appWin = null; },
+    // Is this window the app the meet host serves now? (null: no app.) A mount ending acts only on its own meetings.
+    isApp: function (win) { return appWin === (win || null); },
     leaveAll: function () {
       var ids = Array.from(sessions.keys());
       return Promise.all(ids.map(function (id) {

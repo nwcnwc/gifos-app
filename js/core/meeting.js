@@ -25339,6 +25339,7 @@
         // Taking over from a client mount: unsubscribe its lane before the
         // host boot replaces the DOM (the iframe goes with it either way).
         if (appClientStop) { try { appClientStop(); } catch (e) {} appClientStop = null; }
+        if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} appHostCtl = null; }   // the app hosted before
         const rec = await __G.store.getFile(fileId);
         appInstall = installFactsOf(rec);
         name = name || (rec && rec.name && rec.name.replace(/\.gif$/i, '')) || 'App';
@@ -25745,6 +25746,8 @@
       appConsent = (yes) => { appStageConsent = yes ? 'ok' : 'no'; appStageApply(); },
       appUnmounted = () => {
         if (appClientStop) { try { appClientStop(); } catch (e) {} }
+        // the owner's own mount ends with the share as a guest's does (its listener, meetings and calendar doors)
+        if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
       };
     yield 3322;
