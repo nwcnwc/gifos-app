@@ -330,6 +330,8 @@
 <script src="js/monitor.js"></script>
 <!-- A newer GifOS release: the same bar as every page, the clean resting address, tabs that follow (js/gifos-update.js). -->
 <script src="js/gifos-update.js"></script>
-<script>if (window.GifOS && GifOS.update) GifOS.update.watch();</script>
+<!-- A wall with rooms open is a meeting page: it never follows another tab's update, and an emergency shows the important
+     bar (held) instead of reloading every camera room; only the meet floor moves it. -->
+<script>if (window.GifOS && GifOS.update) { var monRooms = function () { try { return !!(window.__monitor && window.__monitor.frames().length); } catch (e) { return true; } }; GifOS.update.watch({ room: monRooms, hold: monRooms }); }</script>
 </body>
 </html>
