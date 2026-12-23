@@ -102,6 +102,7 @@
     CAM_POSE_GAP_MAX_MS: 15000,   // ms
     CAM_RERING_MS: 300000,   // ms
     CAM_RINGS_MAX: 8,   // count
+    CAM_RING_RETRY_MS: 5000,   // ms
     CAM_STILL_MS: 7200000,   // ms
     CAM_THUMB_MAX_MS: 60000,   // ms
     CAM_THUMB_MS: 5000,   // ms
@@ -267,6 +268,7 @@
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
     MON_JOIN_GAP_MS: 500,   // ms
+    MON_OFFLINE_GRACE_MS: 20000,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms

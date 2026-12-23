@@ -364,10 +364,17 @@
     for (const r of rs) if (r === 'sent') out.sent++; else out.fail++;
     return out;
   }
+  // A press marks its key at once (an overlapping press of the same call is one ring) and unmarks it on any answer but
+  // 'sent', so a ring that failed (no proof of work, the Doorbell not reached) is really tried again by the next press.
   async function ringOne(h, c, body, key, room, v, seeds) {
     if (seeds && !seeds.has(h.k)) seeds.set(h.k, seedFor(h.k, room, v));
     const seed = await (seeds ? seeds.get(h.k) : seedFor(h.k, room, v)); if (!seed) return 'nokey';
     pressed.add(key);
+    let r = 'x';
+    try { r = await ringPost(h, c, body, seed); } finally { if (r !== 'sent') pressed.delete(key); }
+    return r;
+  }
+  async function ringPost(h, c, body, seed) {
     const k = await getKey();
     const ts = now();
     const n = await sealWith(unb64u(h.s), JSON.stringify(Object.assign({ c, ts }, body)), 'gifos-bell-note');

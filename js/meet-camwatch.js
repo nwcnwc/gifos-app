@@ -447,6 +447,21 @@
       const sig = w ? w.id + w.s + (w.by || '') + (w.mv ? 1 : 0) : '';
       if (sig !== shown) { shown = sig; try { if (host.ask) host.ask(w && Object.assign({ say: label(w) }, w)); } catch (e) {} }   // say: the alarm's words (label)
     }
+    // One ring of a round. A ring that reached nobody (every post failed, or no phone's handle is held yet) is tried again
+    // every CAM_RING_RETRY_MS with the same call id (the Doorbell rings a call once), while this alarm is still in that
+    // state and round, for at most one escalation wait: a failed first ring no longer waits 2 minutes for round 2.
+    const sameRound = (w) => { const k = am && am.kept(); return !!k && !!w && k.id === w.id && (k.r | 0) === (w.r | 0) && k.s === (w.k === 'ack' ? 'ack' : 'up'); };   // else answered, a new round or a new alarm: that one rings itself
+    function ringTry(tier, w, n) {
+      if (n > 0 && !sameRound(w)) return;
+      Promise.resolve().then(() => (host.ring ? host.ring(tier, w) : 'no bell')).then((r) => {
+        const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
+        try { if (host.audit) host.audit('alarm-ring', { id: w && w.id, tier, sent }); } catch (e) {}
+        const gap = T.CAM_RING_RETRY_MS || 0;
+        if (sent > 0 || !r || typeof r !== 'object' || !(gap > 0) || (n + 1) * gap > (T.CAM_ESC_MS || 0) || !sameRound(w)) return;
+        trace('camwatch ring retry tier=' + tier + ' id=' + w.id + ' n=' + (n + 1));
+        setTimeout(() => ringTry(tier, w, n + 1), gap);
+      }, () => {});
+    }
     function act(list) {
       if (!list || !list.length) return;
       paintAlarm();
@@ -454,10 +469,7 @@
         if (x.do === 'ring') {
           const w = Object.assign({}, x.al || am.word(), x.al ? {} : { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
           trace('camwatch ring tier=' + x.tier + ' id=' + (w && w.id));
-          Promise.resolve().then(() => (host.ring ? host.ring(x.tier, w) : 'no bell')).then((r) => {
-            const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
-            try { if (host.audit) host.audit('alarm-ring', { id: w && w.id, tier: x.tier, sent }); } catch (e) {}
-          }, () => {});
+          ringTry(x.tier, w, 0);
         } else if (x.do === 'audit') { try { if (host.audit) host.audit(x.kind, x.f); } catch (e) {} trace('camwatch ' + x.kind + ' ' + JSON.stringify(x.f)); }
         else if (x.do === 'beat') { try { host.beat(); } catch (e) {} }
         else if (x.do === 'save') keep(am.kept());
