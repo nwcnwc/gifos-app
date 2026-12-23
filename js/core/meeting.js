@@ -16417,7 +16417,8 @@
         return Promise.resolve(false);
       }
       const j = ROOM.join;
-      return __G.store.allFiles().then((files) => {
+      // ids only: allFileMeta reads every record without its bytes (allFiles pulls every installed archive out of IndexedDB)
+      return (__G.store.allFileMeta ? __G.store.allFileMeta() : __G.store.allFiles()).then((files) => {
         const ids = (files || []).map((f) => f && f.id).filter(Boolean);
         return Promise.all(ids.map((id) => __G.store.getState(id + '::room').then((saved) => ({ id, saved })).catch(() => ({ id, saved: null }))));
       }).then((rows) => {
@@ -21723,7 +21724,9 @@
     const sgaApp = new Map();   // sid -> the owner-signed 'app' frame (peer-servable)
     const sgaAppWant = new Map(); // sid -> Map(pid -> at): neighbours waiting on an app I lack
     const sgaSubs = new Map();  // sid -> Set(cb)
-    let sgaSeq = 0;
+    // Seeded from the load time: a reload keeps the peer id, and a count that restarted at 1 would
+    // be dropped by every seat that already saw <me>:1..N (sid|seq dedup) until it caught up.
+    let sgaSeq = Date.now();
     // The same neighbour set the media fans ride: deep — up (head or parent),
     // down, and a head's row; Section 1 — the full rook row+column.
     // Test hook (e2e-meeting-app.js): a joiner whose STRUCTURAL sga
@@ -22013,7 +22016,9 @@
         let v = sgaAppVer.get(m.sid);
         if (!v || v.pk !== pk) { v = { pk, ver: AO.makeVerifier(m.sid, pk) }; sgaAppVer.set(m.sid, v); }
         return v.ver.verify(m.d);
-      }).then((r) => { sgaAppInFlight.delete(fk); if (r && r.ok) sgaRetainApp(m); }, () => { sgaAppInFlight.delete(fk); });
+      // Only a frame the owner SIGNED as the app is the app: any owner-signed snap or delta passed
+      // off as 'sga-app' would otherwise be kept (first copy wins) and the real bytes refused.
+      }).then((r) => { sgaAppInFlight.delete(fk); if (r && r.ok && r.kind === 'app' && m.kind === 'app' && r.body && typeof r.body.app === 'string') sgaRetainApp(m); }, () => { sgaAppInFlight.delete(fk); });
     }
     // Verified (or my own) app bytes: retain, serve the waiters, wake the subscribers.
     function sgaRetainApp(m) {
