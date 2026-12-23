@@ -17157,13 +17157,16 @@
       // over blank space, the exact demo-killer class. Statuses ride the DCs
       // every <=12s in any healthy pair; a zombie pair receives NOTHING —
       // silence alone was never the evidence, this is.
-      const darkMs = p.dcRxAt ? Date.now() - p.dcRxAt : 0;
-      p.dcRxAt = Date.now();
-      if (p.id) { meshRxByPid.set(p.id, p.dcRxAt); tlFiredPid.delete(p.id); }
-      try { resumeHi(p, dc, darkMs); } catch (e) {}
-      // §HEARD: app frames over the DC are the same end-to-end liveness
-      // evidence as signaling — feed the mesh intake (see onSignal).
-      try { const s = meshSeat(); if (s && s.heardFrom && p.id) s.heardFrom(p.id); } catch (e) {}
+      // An unproven stand-in (a forwarded fhi: its sender is only claimed) is no transport proof of anyone.
+      if (!p.unproven) {
+        const darkMs = p.dcRxAt ? Date.now() - p.dcRxAt : 0;
+        p.dcRxAt = Date.now();
+        if (p.id) { meshRxByPid.set(p.id, p.dcRxAt); tlFiredPid.delete(p.id); }
+        try { resumeHi(p, dc, darkMs); } catch (e) {}
+        // §HEARD: app frames over the DC are the same end-to-end liveness
+        // evidence as signaling — feed the mesh intake (see onSignal).
+        try { const s = meshSeat(); if (s && s.heardFrom && p.id) s.heardFrom(p.id); } catch (e) {}
+      }
       // TROLL GATE: a door pair (a knocker my mesh has not seated and that is no link of mine) carries only the door's
       // own work (mesh, signaling, byes) to a seated page; room content and anything a person would see waits. The
       // last frame of each kind is held (bounded) and replayed once the pair is a member, so a real joiner's first
@@ -17207,18 +17210,20 @@
             if (q && q.id === p.id) continue; // fhi applies on a stand-in; do not hand the frame back to its author
             if (q && q !== p && q.dc && q.dc.readyState === 'open') dcSend(q, { k: 'hi', chats: fwdChats, trs: freshTrs }); }
         }
-        for (const id in m.tombs || {}) takeTomb(id, m.tombs[id]);
+        // The ids an fdel may name (fdelList: a string under 80 characters, at most 500 per frame), so one frame cannot
+        // grow every page's tombs, and every later history frame, without bound.
+        if (m.tombs && typeof m.tombs === 'object') for (const id of fdelList({ ids: Object.keys(m.tombs) })) takeTomb(id, m.tombs[id]);
         // Chat tombstones re-prove themselves: each carries its own signed
         // 'cdel' order, verified here exactly as when it was first issued
         // (age-exempt — deleting twice is deleting).
         for (const id in m.ctombs || {}) {
           if (chatTombs.has(id)) continue;
           const w = m.ctombs[id];
-          if (w && w.ownBy && p && p.id === w.ownBy) { if (applyOwnDelete(id, w.ownBy)) changed('renderChat'); continue; }
+          if (w && w.ownBy) { if (p && !p.unproven && p.id === w.ownBy && applyOwnDelete(id, w.ownBy)) changed('renderChat'); continue; }   // an own delete counts only from its author's own channel
           admVerify(w, 'cdel', Infinity).then((o) => { if (o && o.id === id && applyCdel(id, w)) changed('renderChat'); });
         }
         let reacted = false;
-        if (p && p.id && m.reacts && typeof m.reacts === 'object') {
+        if (p && p.id && !p.unproven && m.reacts && typeof m.reacts === 'object') {
           for (const id in m.reacts) {
             const es = m.reacts[id];
             if (Array.isArray(es)) es.slice(0, REACTS.length).forEach((e) => { if (takeReact(id, e, p.id, true)) reacted = true; });
@@ -17410,7 +17415,10 @@
         // target applies the inner hi. A hop that is not the target passes it on.
         if (!m.m || m.m.k !== 'hi') return;
         noteCrumb(m.from, p && p.id);
-        if (m.to === myId) { onDc({ id: String(m.from || (p && p.id) || ''), dc: null }, null, m.m); return; }
+        // `from` is the envelope's unsigned claim (any member writes it): the stand-in is marked unproven, and the 'hi'
+        // handler takes from it only what proves itself (signed tombs, the signed agenda, lines and metas as any hi),
+        // never a deletion, a reaction or liveness in that name.
+        if (m.to === myId) { onDc({ id: String(m.from || (p && p.id) || ''), dc: null, unproven: true }, null, m.m); return; }
         fwdOnward('fhi', m, p && p.id);
       } else if (m.k === 'ck') {
         // Clock sync (the grid's metronome): answer with our clock.
@@ -18060,12 +18068,15 @@
     // fresh, and rode the next 'hi' to the other pages, which took it the same way and sent it back: the old
     // line circled the room for good, one history frame per link every ten seconds.
     // The floor is kept on the map itself (map.floorAt): the newest `at` ever trimmed from it.
+    // `at` is the author's word: a line dated past MOD_AHEAD_MS of this clock is refused at take
+    // (takeChat, takeTr) and the floor is capped at now, so a burst of far-future lines cannot raise
+    // the floor over every honest line after it.
     function trimMap(map, max) {
       if (map.size <= max) return;
       const old = Array.from(map.entries()).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
       let floor = map.floorAt || 0;
       for (let i = 0; i < old.length - max; i++) { map.delete(old[i][0]); if ((old[i][1].at || 0) > floor) floor = old[i][1].at || 0; }
-      map.floorAt = floor;
+      map.floorAt = Math.min(floor, Date.now());   // the floor never passes this page's own clock
     }
     // Chat lines as a 'hi' frame carries them: each with its age (ag, ms since it was said, from this page's clock),
     // so the receiver can tell a line said while it was here from history (takeChat). My own lines are aged by their
@@ -18081,6 +18092,7 @@
     }
     function takeChat(m, backfill, opts) { // backfill: a 'hi' replay — bounded by its frame, not by the live limiter
       if (!m || !m.id || chat.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (chat.floorAt || 0))) return false;
+      if ((m.at || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return false;   // dated in the future: see trimMap
       const kept = chatTombs.get(m.id);
       if (kept && (!kept.ownBy || m.byId === kept.ownBy)) return false;
       // History off drops the replay. A question still lands: it is the Questions sheet, not the log.
@@ -23149,6 +23161,7 @@
       return same[0];
     }
     function takeTr(m, backfill) { // backfill: a 'hi' replay — see takeChat
+      if (m && (m.at || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return false;   // dated in the future: see trimMap
       if (!m || !m.id || trs.has(m.id) || ((m.at || 0) > 0 && (m.at || 0) <= (trs.floorAt || 0))) { if (clog && m && m.w === myId) clog('tr own drop', trs.has(m.id) ? 'held' : 'floor', m.at, trs.floorAt || 0); if (m && m.id) if (typeof capTrace === 'function') capTrace(m, trs.has(m.id) ? 'held' : 'floor'); return false; }
       const w = String(m.w || m.byId);
       // TRANSLATE EVERYTHING TO ENGLISH: this page holds and shows English
