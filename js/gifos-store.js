@@ -77,17 +77,47 @@
   const unpackJSON = (str) => JSON.parse(str, binReviver);
 
   function makeStore(dbName) {
-    let dbp = null;
+    // ONE way to open a database of this computer (the main one and each sibling): a failed open is forgotten so the
+    // next call tries again (a dismissed quota prompt, a private-mode race), a database another tab is upgrading or
+    // deleting is let go and opened afresh on the next call, and an open another tab holds back is refused with words
+    // instead of waiting for ever.
+    function opener(name, version, upgrade) {
+      let dbp = null;
+      return function openDb() {
+        if (dbp) return dbp;
+        const p = dbp = new Promise((resolve, reject) => {
+          const req = indexedDB.open(name, version);
+          req.onupgradeneeded = (e) => upgrade(e.target.result);
+          req.onsuccess = () => {
+            const db = req.result;
+            db.onversionchange = () => { try { db.close(); } catch (e) {} if (dbp === p) dbp = null; };
+            resolve(db);
+          };
+          req.onerror = () => reject(req.error);
+          req.onblocked = () => reject(new Error('the computer\'s database is held open by another tab — close it and reload'));
+        });
+        p.catch(() => { if (dbp === p) dbp = null; });
+        return p;
+      };
+    }
+    // One transaction on an opener's database: one store (fn gets it) or several (fn gets { name: store }).
+    function txOn(openDb, stores, mode, fn) {
+      return openDb().then((db) => new Promise((resolve, reject) => {
+        const t = db.transaction(stores, mode);
+        let arg;
+        if (Array.isArray(stores)) { arg = {}; for (const n of stores) arg[n] = t.objectStore(n); } else arg = t.objectStore(stores);
+        let result;
+        Promise.resolve(fn(arg)).then((r) => { result = r; }, reject);
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error);
+      }));
+    }
 
-    function open() {
-      if (dbp) return dbp;
-      dbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName, DB_VERSION);
-        req.onupgradeneeded = (e) => {
+    const open = opener(dbName, DB_VERSION, (db) => {
           // Migrations are ADDITIVE ONLY: create stores, never drop/rename them,
           // and read old rows defensively with defaults rather than requiring new
           // fields. Bump DB_VERSION when you add a store or index.
-          const db = e.target.result;
           if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'id' });
           if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
           // appstate: one blob per icon — app skeletons (collection list + seq
@@ -97,35 +127,8 @@
           // instead of rewriting the whole app state. The composite key sorts
           // records by (app, collection, id) for O(range) reads — see appRange().
           if (!db.objectStoreNames.contains('apprecords')) db.createObjectStore('apprecords', { keyPath: ['fileId', 'collection', 'id'] });
-        };
-        req.onsuccess = () => {
-          const db = req.result;
-          // Another tab upgrading (or deleting) this database: let go, and
-          // open afresh on the next call instead of holding a dead handle.
-          db.onversionchange = () => { try { db.close(); } catch (e) {} if (dbp === p) dbp = null; };
-          resolve(db);
-        };
-        req.onerror = () => reject(req.error);
-        req.onblocked = () => reject(new Error('the computer\'s database is held open by another tab — close it and reload'));
-      });
-      const p = dbp;
-      // A failed open is not the page's fate: forget it so the next call can
-      // try again (a dismissed quota prompt, a private-mode race).
-      p.catch(() => { if (dbp === p) dbp = null; });
-      return dbp;
-    }
-
-    function tx(store, mode, fn) {
-      return open().then((db) => new Promise((resolve, reject) => {
-        const t = db.transaction(store, mode);
-        const os = t.objectStore(store);
-        let result;
-        Promise.resolve(fn(os)).then((r) => { result = r; }, reject);
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }));
-    }
+    });
+    const tx = (store, mode, fn) => txOn(open, store, mode, fn);
 
     // The SIBLING ornament database — '<dbName>::art', its own version line,
     // one 'art' store keyed by fileId. Sibling for the same reason as assets:
@@ -159,34 +162,12 @@
     // hundreds of megabytes. allFileMeta() reads this store instead. It is
     // written by putFile/deleteFile and self-heals: a count that disagrees
     // with 'files' rebuilds it from the files once.
-    let rdbp = null;
-    function openArt() {
-      if (rdbp) return rdbp;
-      rdbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName + '::art', 2);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('art')) db.createObjectStore('art', { keyPath: 'fileId' });
-          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return rdbp;
-    }
-    function rtxOn(storeName, mode, fn) {
-      return openArt().then((db) => new Promise((resolve, reject) => {
-        const t = db.transaction(storeName, mode);
-        const os = t.objectStore(storeName);
-        let result;
-        Promise.resolve(fn(os)).then((r) => { result = r; }, reject);
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }));
-    }
-    const rtx = (mode, fn) => rtxOn('art', mode, fn);
-    const mtx = (mode, fn) => rtxOn('meta', mode, fn);
+    const openArt = opener(dbName + '::art', 2, (db) => {
+      if (!db.objectStoreNames.contains('art')) db.createObjectStore('art', { keyPath: 'fileId' });
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+    });
+    const rtx = (mode, fn) => txOn(openArt, 'art', mode, fn);
+    const mtx = (mode, fn) => txOn(openArt, 'meta', mode, fn);
     // The record without its bytes, plus the size the bytes had. Every other
     // field is copied as-is so a caller that only needs metadata sees exactly
     // what getFile() would show it, minus the payload.
@@ -223,31 +204,10 @@
     // an Android phone exactly as it did before, and works everywhere else).
     const BLOB_FROM = 32 * 1024 * 1024;
     const hasBlob = () => typeof root.Blob === 'function';
-    let bdbp = null;
-    function openBlobs() {
-      if (bdbp) return bdbp;
-      bdbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName + '::blobs', 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs', { keyPath: 'fileId' });
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return bdbp;
-    }
-    function btx(mode, fn) {
-      return openBlobs().then((db) => new Promise((resolve, reject) => {
-        const t = db.transaction('blobs', mode);
-        const os = t.objectStore('blobs');
-        let result;
-        Promise.resolve(fn(os)).then((r) => { result = r; }, reject);
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }));
-    }
+    const openBlobs = opener(dbName + '::blobs', 1, (db) => {
+      if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs', { keyPath: 'fileId' });
+    });
+    const btx = (mode, fn) => txOn(openBlobs, 'blobs', mode, fn);
     const isBigRaw = (b) => hasBlob() && b && (b instanceof Uint8Array || b instanceof ArrayBuffer) && (b.byteLength || 0) > BLOB_FROM;
     // Write the record; the payload goes beside it when it is big and the
     // switch is on. A database that will not take the Blob gets the inline
@@ -305,31 +265,10 @@
     // builds pin the MAIN database's version (see DB_VERSION above), so new
     // storage must arrive as a database they never open, not a new store in
     // one they do. Namespaced with the computer, like everything else.
-    let adbp = null;
-    function openAssets() {
-      if (adbp) return adbp;
-      adbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName + '::assets', 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets', { keyPath: ['fileId', 'path'] });
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return adbp;
-    }
-    function atx(mode, fn) {
-      return openAssets().then((db) => new Promise((resolve, reject) => {
-        const t = db.transaction('assets', mode);
-        const os = t.objectStore('assets');
-        let result;
-        Promise.resolve(fn(os)).then((r) => { result = r; }, reject);
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }));
-    }
+    const openAssets = opener(dbName + '::assets', 1, (db) => {
+      if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets', { keyPath: ['fileId', 'path'] });
+    });
+    const atx = (mode, fn) => txOn(openAssets, 'assets', mode, fn);
 
     // Same as tx() but spanning several stores in ONE transaction. fn receives a
     // { storeName: objectStore } map. Multi-store reads/writes here are atomic
@@ -346,18 +285,7 @@
         return rec;
       });
     }
-    function txMulti(stores, mode, fn) {
-      return open().then((db) => new Promise((resolve, reject) => {
-        const t = db.transaction(stores, mode);
-        const map = {};
-        for (const s of stores) map[s] = t.objectStore(s);
-        let result;
-        Promise.resolve(fn(map)).then((r) => { result = r; }, reject);
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }));
-    }
+    const txMulti = (stores, mode, fn) => txOn(open, stores, mode, fn);
 
     // PER-RECORD APP STATE (Expert review #5): a large app's collections used to
     // be one JSON blob in 'appstate', rewritten in full on every put. Now each
