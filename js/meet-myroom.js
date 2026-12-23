@@ -1070,15 +1070,6 @@
     }
     // Hand a person in this meeting a card (a new card: the frame carries its seed over the end-to-end channel). The
     // card is for this room when I host it, else for My Room: the card back a caller gives the person they called.
-    // The person's key word for a room (keyask -> key), or null after two ticks. One wait per person and room.
-    function askKey(pid, r) {
-      return new Promise((resolve) => {
-        const wk = pid + '|' + r;
-        keyWaits.set(wk, resolve);
-        host.send(pid, { op: 'keyask', r });
-        setTimeout(() => { if (keyWaits.get(wk) === resolve) { keyWaits.delete(wk); resolve(null); } }, 2 * (T().MYROOM_TICK_MS || 0));
-      });
-    }
     async function give(pid, label) {
       // ONE PATH: handing a person who is here my card is the swap (our private room, and my personal-room card bound to
       // their member key), the same swap an invite link ends in. No room on this device: it is made first. They need none.
@@ -1147,7 +1138,6 @@
     function swapNo(sid) { const p = pendSw.get(sid); if (!p) return; pendSw.delete(sid); host.send(p.pid, { op: 'sno', sid }); }
     const swapNamed = new Map();   // pid -> the name I gave them at a swap that completed (their card back is kept under it)
     const given = new Set();   // people I gave my card back to in this meeting
-    const keyWaits = new Map(); // pid|room -> a wait for that person's key word for that room (askKey)
     // "Private room with <person>": both are here, so no ring is needed. The person proves their My Room key; our pair room
     // is found (or minted, with the card swap first: bound cards both ways); they are asked to it with its key and my
     // key word for it; their Join takes both there.
@@ -1175,7 +1165,7 @@
     async function privateWith(pid, name) {
       // Our private room: found by its member key, never by name. I send a blinded id of each of my one-to-one private rooms;
       // the person's page answers for the one it holds with a word signed by its member key there, which I check against
-      // that room's member. Two contacts with the same name are two rooms with two keys. No answer = an older page (below).
+      // that room's member. Two contacts with the same name are two rooms with two keys. No answer: no private room is asked (noroom).
       const found = await findPrivate(pid);
       const known = found && found.rec ? [found.rec] : [];
       if (known.length === 1) {
@@ -1186,18 +1176,7 @@
         return { to };
       }
       if (found) { const r = await swap(pid, name, { go: true }); return r && r.err ? { err: 'noroom' } : r; }   // they hold none of mine
-      const k = await myKey(); if (!k) return { err: 'nomine' };
-      const w = await askKey(pid, roomKey(k.room, k.v));
-      if (!w || !(await keyWordOk(w, k.room, k.v, pid, host.now()))) return { err: 'noroom' };
-      let rec = pairWith(w.pub);
-      if (!rec || !issuedTo(w.pub)) { await give(pid, name); rec = pairWith(w.pub); }   // the swap first (it mints the pair room)
-      if (!rec) return { err: 'nopair' };
-      const to = roomKey(rec.room, rec.v), PK = hostSecret(rec.room, rec.v);
-      const kw = await keyWord(rec.room, rec.v, host.myId(), host.now()); if (!PK || !kw) return { err: 'nokey' };
-      asking.set(pid, to);
-      host.send(pid, { op: 'pask', to, pk: PK, pp: [k.pub, w.pub], w: kw, n: String(host.myName() || '').slice(0, NAME_MAX()) });
-      emit({ type: 'asking', pid, name, to });
-      return { to };
+      return { err: 'noroom' };   // no answer: My Room's own key is never asked for (it would name me across meetings)
     }
     async function privateJoin(pid, name) {
       const a = pasks.get(pid); if (!a) return false;
@@ -1300,17 +1279,14 @@
           else if (cardFrom.has(pid)) { const at = RKX.exec(cardFrom.get(pid)) || [0, '', '']; await GifOS.bell.take(m, at[1], at[2]); }
           return;
         }
-        if (m.op === 'keyask' && typeof m.r === 'string') {   // someone here is handing me a card: my room's key word, for that room only
+        if (m.op === 'keyask' && typeof m.r === 'string') {   // a private room's door asks for my member key word there
           const at = RKX.exec(m.r); if (!at) return;
           const pr = privFor(at[1], at[2]);
-          if (pr) { if (m.r === roomKey(room, v)) { const w = await myWord(pr); if (w) host.send(pid, { op: 'key', w }); } return; }   // a private room's word, only inside it
-          const w = await keyWord(at[1], at[2], host.myId(), host.now()); if (w) host.send(pid, { op: 'key', w });
-          return;
+          if (pr && m.r === roomKey(room, v)) { const w = await myWord(pr); if (w) host.send(pid, { op: 'key', w }); }   // a private room's word, only inside it
+          return;   // never My Room's key word: its key is the same in every meeting, so it would link me across them
         }
         if (m.op === 'key' && m.w && typeof m.w.sp === 'string') {
           let r = ''; try { r = String(JSON.parse(m.w.sp).room || ''); } catch (e) {}
-          const wk = pid + '|' + r;
-          if (keyWaits.has(wk)) { const f = keyWaits.get(wk); keyWaits.delete(wk); f(m.w); return; }
           if (r === roomKey(room, v)) await onKeyWord(pid, m.w);   // a private room's door
           return;
         }
