@@ -199,6 +199,9 @@
     const sp = AR.spec(manifest.room);
     let eng = null, frames = new Set(), lastView = '', ros = null, timer = null, sid = null;
     const lastT = new Map();
+    // One sender's frames are judged in the order they arrive: a big move verifies slower than the small request after
+    // it, and the later t would make the big one look copied (dropped). Senders do not wait on each other.
+    const senderChain = new Map(); // pk -> the last frame's judgement
     const view = () => { const r = ros || roomRoster(me, manifest); return AR.view(sp, eng ? eng.session() : AR.fresh(sp), me.id, r.people, r.kind, !!r.admin && r.kind === 'admin'); };
     let api = null;
     const push = () => {
@@ -253,9 +256,20 @@
       // a guest's request frame, from the act lane (attachStageBus sets sid)
       bind(s) { sid = s; },
       remote(f) {
-        if (!sid || !f || !f.p || f.p.kind !== 'room' || !f.p.body) return;
+        if (!sid || !f || !f.p || f.p.kind !== 'room' || !f.p.body || typeof f.pk !== 'string') return;
+        const pk = f.pk;
+        const prev = senderChain.get(pk) || Promise.resolve();
+        const done = prev.then(() => judge(f)).catch(() => {});
+        senderChain.set(pk, done);
+        done.then(() => { if (senderChain.get(pk) === done) senderChain.delete(pk); });
+        return done;
+      },
+      mayWrite: () => false, // a moves collection is written through room.move only
+      stop() { if (timer) clearInterval(timer); timer = null; frames.clear(); roomAskBar(null); },
+    };
+    function judge(f) {
         const b = f.p.body;
-        appOwnerLib().then((AO) => AO.makeVerifier(roomSid(sid), f.pk).verify(f)).then((v) => {
+        return appOwnerLib().then((AO) => AO.makeVerifier(roomSid(sid), f.pk).verify(f)).then((v) => {
           if (!v || !v.ok) return null;
           return sha256hexOfBytes(hexBytes(f.pk)).then((h) => {
             const k = h.slice(0, 16);
@@ -284,11 +298,8 @@
             }
             return ready.then(() => take(k, b.q || {}, b.rec));
           });
-        }).catch(() => {});
-      },
-      mayWrite: () => false, // a moves collection is written through room.move only
-      stop() { if (timer) clearInterval(timer); timer = null; frames.clear(); roomAskBar(null); },
-    };
+        });
+    }
   }
 
   // A move is never lost. A page that was frozen (or slow) can still show the copy of a share that ended, for a few
@@ -391,9 +402,10 @@
     };
     const answer = () => {
       rekey();
-      const s = sessionOf(); const res = s && s.res && s.res[me.id];
+      const s = sessionOf();
       for (const [q, w] of waits) {
-        if (res && res.q === q) { waits.delete(q); if (res.ok) w.res({ ok: true }); else w.rej(new Error(roomWhy(AR, res.why))); continue; }
+        const res = AR.answer(s, me.id, q);   // the owner keeps a few answers per person: each wait is found by its id
+        if (res) { waits.delete(q); if (res.ok) w.res({ ok: true }); else w.rej(new Error(roomWhy(AR, res.why))); continue; }
         if (Date.now() - w.t0 > GifOS.timings.APP_ROOM_GIVEUP_MS) { waits.delete(q); w.rej(new Error(roomWhy(AR, 'pending'))); continue; }
         if (!w.f) { sendOne(q, w); continue; }
         if (Date.now() - w.at >= GifOS.timings.APP_ROOM_RETRY_MS) { w.at = Date.now(); try { send('act', { op: 'room', f: w.f }); } catch (e) {} }
