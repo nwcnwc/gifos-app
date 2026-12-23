@@ -808,6 +808,14 @@
         try { sessionStorage.setItem(KEY, JSON.stringify({ room: roomKey(), tok, c })); } catch (e) {}
         return c;
       }
+      // The host stopped the bot in this room: its withdrawn order, or the mark this tab's stop left (a reload keeps it).
+      const STOP = 'gifos_hbstop';
+      function stopped(key) {
+        const o = (modTable['*'] || {}).hrec;
+        if (o && o.on === false) return true;
+        try { return sessionStorage.getItem(STOP) === key; } catch (e) { return false; }
+      }
+      const markStop = () => { try { sessionStorage.setItem(STOP, roomKey()); } catch (e) {} };
       const hbcOf = (c, pid) => net.sha256hex('gifos-hostbot|' + roomKey() + '|' + c + '|' + pid).then((h) => h.slice(0, 24));
       // The seat in the room that proves the claim, or ''. A seat not checked yet is checked now (the next beat reads it).
       function seat(c) {
@@ -844,9 +852,12 @@
         if (st.asked !== key) {
           st.asked = key;
           if (!hostRecOrder()) {
+            // THE HOST'S STOP STANDS FOR THE ROOM. A withdrawn order (the table's hrec on:false, or this tab's own stop,
+            // which a reload keeps) is the host's answer for this meeting: the device setting never orders the bot in again.
+            if (stopped(key)) return;
             const tok = __G.pure.uid('hr');
             const r = modTable['*'] = modTable['*'] || {};
-            r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: Date.now(), by: myName(), byId: myId };
+            r.hrec = { on: true, bot: rec.name || 'Meeting Bot', tok, at: modAt(r.hrec), by: myName(), byId: myId };
             hostFlood();
             try { changed('paintRoomTrust'); } catch (e) {}
             if (rec.where === 'hosted') hosted(HB, rec, r.hrec, key); else summon(HB, r.hrec, claim(tok, true));
@@ -901,7 +912,7 @@
       // The seat of this page's standing order, or '' (pwBan: banning it withdraws the order).
       const orderSeat = () => { const o = hostRecOrder(), c = o && claim(o.tok, false); return c ? seat(c) : ''; };
       const stopHosted = () => { if (st.hosted) { try { st.hosted.handle.stop(); } catch (e) {} st.hosted = null; } };
-      return { keep, seatTick, orderSeat, stopHosted, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
+      return { keep, seatTick, orderSeat, stopHosted, markStop, mine: (c) => { st.mine = { claim: String(c).slice(0, 64), id: '' }; }, at: () => st.at };
     })();
     function hostBotTick() {
       if (EMBED || BROADCAST || params.get('mb') === '1' || !amAdmin || !hasAdminRoom() || !inMeetingNow()) return;
@@ -920,8 +931,8 @@
       if (!amAdmin || !hasAdminRoom()) return false;
       const o = hostRecOrder();
       if (!o) return false;
-      hostBotKeep.stopHosted();
-      modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: Date.now(), by: myName(), byId: myId };
+      hostBotKeep.stopHosted(); hostBotKeep.markStop();
+      modTable['*'].hrec = { on: false, bot: o.bot, tok: o.tok, at: modAt(o), by: myName(), byId: myId };
       hostFlood();
       try { changed('paintRoomTrust'); } catch (e) {}
       return true;
@@ -2178,10 +2189,22 @@
       try { if (turnLinks && turnLinks.heldPipe()) return true; } catch (e) {}
       return pipeHeldSeen && hasAdminRoom() && !amAdmin && !(modTable['*'] || {}).dhold;
     }
+    // A held page speaks for a few at its door, once a window each (and once more for a name): each word it says is one
+    // room-wide heldask, so the people the waiting room keeps out never get a 1-to-N amplifier inside it.
+    const spokeFor = new Map();   // asker -> { at: the window's start, ids: Map(id -> times told this window) }
+    function spokeOk(from, id) {
+      const now = Date.now(), every = doorToldMs() || 30000;
+      let s = spokeFor.get(from);
+      if (!s || now - s.at >= every) { spokeFor.delete(from); s = { at: now, ids: new Map() }; spokeFor.set(from, s); if (spokeFor.size > 64) spokeFor.delete(spokeFor.keys().next().value); }
+      const n = s.ids.get(id) || 0;
+      if (n >= 2 || (!n && s.ids.size >= 4)) return false;
+      s.ids.set(id, n + 1);
+      return true;
+    }
     function doorWordIn(from, f) {
       if (f.b === 2) {   // a page whose pipe's ask my door holds says who stands at its own door: listed as my door would list it
         const id = String(f.m || '');
-        if (linkAsks.has(from) && id && id !== myId && id !== from && !pwShut(id) && meshCoord()) doorWaits(id, typeof f.n === 'string' ? f.n : '');
+        if (linkAsks.has(from) && id && id !== myId && id !== from && !pwShut(id) && meshCoord() && spokeOk(from, id)) doorWaits(id, typeof f.n === 'string' ? f.n : '');
         return;
       }
       const s = meshSeat(), seated = !!(s && s.hasCoord);
@@ -2316,7 +2339,7 @@
         // switch travels as a signed room order (dhold), and a guest's door obeys it too.
         if (hasAdminRoom() && amAdmin) {
           const room = modTable['*'] = modTable['*'] || {};
-          room.dhold = { on: holdDoor, by: myName(), byId: myId, at: Date.now() };
+          room.dhold = { on: holdDoor, by: myName(), byId: myId, at: modAt(room.dhold) };
           // SWITCHING THE WAITING ROOM ON ADMITS EVERYONE WHO IS IN. The hold is for people who come after it: a seat of
           // this moment gets the host's Admit with the order itself, so a guest who reloads later is still a page a host
           // let in (its door, its seat key: docs/meet-security.md §SEAT), never a seat nobody can admit. Who is in is what the
@@ -2329,7 +2352,7 @@
               const id = typeof v === 'string' ? v : ''; if (!id || id === myId || waitDeclined.has(id) || pwShut(id)) continue;
               waitAdmitted.add(id);
               const e = modTable[id] = modTable[id] || {};
-              e.dadm = { on: true, by: myName(), byId: myId, at: Date.now() };
+              e.dadm = { on: true, by: myName(), byId: myId, at: modAt(e.dadm, room.dhold.at) };
             }
           }
           hostFlood();
@@ -2361,7 +2384,7 @@
         // Every door lets them in now (a signed dadm, doorHeld false for them), and this one answers at once.
         if (hasAdminRoom() && amAdmin && id) {
           const mine = modTable[id] = modTable[id] || {};
-          mine.dadm = { on: true, by: myName(), byId: myId, at: Date.now() };
+          mine.dadm = { on: true, by: myName(), byId: myId, at: modAt(mine.dadm, ((modTable['*'] || {}).dhold || {}).at) };   // an Admit answers the hold
           hostFlood();
           sayLetIn(id);   // a page held with no channel to any door hears it by the relay
           try { linkAskAgain(id); } catch (e) {}   // a pipe's ask it made at my own seat is held no more
@@ -2380,7 +2403,7 @@
         if (!id || id === myId || !hasAdminRoom() || !amAdmin || waitAdmitted.has(id)) return false;
         waitQueue.delete(id); waitDeclined.delete(id); waitAdmitted.add(id);
         const mine = modTable[id] = modTable[id] || {};
-        mine.dadm = { on: true, by: myName(), byId: myId, at: Date.now() };
+        mine.dadm = { on: true, by: myName(), byId: myId, at: modAt(mine.dadm, ((modTable['*'] || {}).dhold || {}).at) };
         hostFlood();
         try { const s = meshSeat(); if (s && s.recheckEntry) s.recheckEntry([id]); } catch (e) {}   // its seat's words, kept back while it was not in, are heard now
         changed('waitPaint');
@@ -2538,7 +2561,7 @@
         f.mime = __G.pure.fileType(f.bytes, f.mime);   // the bytes say what it is (an unlabelled picture is still checked)
         const G = __G.explicit && __G.explicit.guard;
         if (!(G && G.isMedia(f.mime))) return null;
-        return G.check(f.bytes, f.mime).then((v) => (v.ok ? null : G.refusal(v, f.mime)));
+        return G.check(f.bytes, f.mime).then((v) => (G.mayLeave(v) ? null : G.refusal(v, f.mime)));
       },
       fileBlurredWord = () => { const G = __G.explicit && __G.explicit.guard; return G ? G.words('blurred') : 'Blurred for safety'; };   // a blocked file's tile
     const meshOccAt = (c) => { const s = meshSeat(); if (!s) return null; return s.occGet(net.topo.ckey(c)); };
@@ -2568,7 +2591,14 @@
     // packing that returned a variable, coord-meaningless row count. Tiles come
     // from renderFromOcc/reconcileGrid; rows are a fact of the SEAT below.)
     const rowMates = () => myRowIds().filter((id) => id !== myId);
-    const modTable = {}; // coerce (bool-compat)
+    // No prototype: the table's keys are ids off the wire, and '__proto__' is then an id like any other.
+    // AN ORDER IS LATER THAN THE ORDER IT ANSWERS (modAt). Every reader keeps the order with the later `at` (mergeMod,
+    // modOf, the door's blocks), and two hosts' clocks differ: an order from a host whose clock runs behind would be
+    // dropped by every other page as old. So an order is stamped as a status is (myStatus.at): now, or just after the
+    // order it replaces (cur), and after `floor`, an order it must beat (an Admit after the hold it answers).
+    // (modTable: coerce, bool-compat)
+    const modTable = Object.create(null),
+      modAt = (cur, floor) => Math.max(Date.now(), (+(cur && cur.at) || 0) + 1, +floor || 0);
     // (There is NO room-wide guest-blur LEVEL: the admin "Blur guests" button
     // is one room-wide signed order, modTable['*'].blur — see modOf and
     // blurAllBtn — and the ≥Min-blur floor comes from THE BLUR RULE below,
@@ -3707,7 +3737,7 @@
           if (!mine[field] || inc.at > mine[field].at) { mine[field] = inc; took = true; if (field === 'dadm' && inc.on) { try { meshNode.doorForgive(target); } catch (e) {} try { const s5 = meshSeat(); if (s5 && s5.recheckEntry) s5.recheckEntry([target]); } catch (e) {} try { linkAskAgain(target); } catch (e) {} if (Array.from(heldSaidAt.keys()).some((k) => k === target || k.indexOf(target + ' ') === 0)) sayLetIn(target);   /* my door told that page to wait: it tells it the wait is over */ } }
         }
       }
-      if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
+      if (took) { stSayNow(); try { applyHostOrders(); } catch (e) {} enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // re-derive every tile + my broadcast; an admin cam-off stops my camera; a revoked screen share stops too; a fresh grant may be a call-up (don't wait for the beat); a chat/app order repaints its gates
     }
     // A DEPARTURE VERDICT CAN BE WRONG, AND THE ORDERS MUST OUTLIVE IT.
     // confirmGone takes a departed target's orders out of the table so the
@@ -3746,7 +3776,7 @@
         if (!o || typeof o !== 'object') continue;
         if (!mine[f] || (+o.at || 0) > (+mine[f].at || 0)) { mine[f] = o; took = true; }
       }
-      if (took) { enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // the same re-derivation as mergeMod; an admin's next beat re-signs the table with them back in
+      if (took) { enforceForcedCam(); refreshAllTiles(); (0, /*()*/__M.refreshOutbound)(); try { (0, /*()*/__M.schedReconcile)(); } catch (e) {} changed('paintControls'); reactHandCall(); changed('paintChatGate'); changed('paintStage'); if (typeof applyCcAll === 'function') applyCcAll(); } // the same re-derivation as mergeMod; an admin's next beat re-signs the table with them back in
       return took;
     }
     function setMod(target, field, on) {
@@ -3759,17 +3789,18 @@
       if ((field === 'chat' || field === 'cc' || field === 'pray' || field === 'gfile' || field === 'greact' || field === 'qa' || field === 'chist' || field === 'slow' || field === 'clink' || field === 'ain' || field === 'xblk') && (!hasAdminRoom() || !amAdmin)) return;
       if (hasAdminRoom() && !amAdmin) { setStatus(field === 'mute' ? __G.pure.uiText('stOnlyHostsMute', '🛡 Only this room\u2019s hosts can mute someone for all.') : __G.pure.uiText('stOnlyHostsBlur', '🛡 Only this room\u2019s hosts can blur someone for all.')); return; }
       const mine = modTable[target] = modTable[target] || {};
-      mine[field] = { on, by: myName(), byId: myId, at: Date.now() };
+      mine[field] = { on, by: myName(), byId: myId, at: modAt(mine[field]) };
       // STAGE-ONLY AUDIO, ONE RULE FOR EVERY WAY OF PROMOTING. The 'app' right is the Stage grant. While "Mute guests" is on,
       // the same signed order also lifts that guest's mute (a per-person order newer than the room-wide one wins in modOf),
       // so a promoted guest is heard, and a demoted one is muted again. Receivers obey it like any host mute.
-      if (field === 'app' && modAllOn('mute')) mine.mute = { on: !on, by: myName(), byId: myId, at: Date.now() };
+      if (field === 'app' && modAllOn('mute')) mine.mute = { on: !on, by: myName(), byId: myId, at: modAt(mine.mute, (+modTable['*'].mute.at || 0) + 1) };
       // In an admin room the table travels with the admin's signature, and a
       // guest honours only a table its signature covers. Sign the NEW table
       // before sending it, or every guest waits for the next heartbeat.
       const signed = (hasAdminRoom() && amAdmin) ? refreshModSig() : !hasAdminRoom() ? modSignMine() : null;   // an open room: signed by me (modSignMine)
       if (signed && signed.then) signed.then(modFlood, modFlood); else modFlood();
       refreshAllTiles();
+      try { (0, /*()*/__M.schedReconcile)(); } catch (e) {}   // the folds I head follow the order within one sweep
     }
     // EVERY GUEST MEANS EVERY GUEST. The admin's "Blur guests" / "Video off"
     // is ONE room-wide order under the pseudo-target '*' (modTable['*'].blur /
@@ -4291,7 +4322,8 @@
     function startAdminCountdown() {
       admGraceT = null;
       admDeadline = Date.now() + ADMIN_CLOSE_MS;
-      admTickT = setInterval(((...a) => changed('tickAdminClose', ...a)), 1000);
+      // The core closes the room at the deadline (a seat with no view closes too); the view only paints the count.
+      admTickT = setInterval(() => { if (Date.now() >= admDeadline) closeRoomNoHost(); else changed('tickAdminClose'); }, 1000);
       changed('tickAdminClose');
     }
     // A newer GifOS release: the same check and bar as the Home Screen
@@ -5052,6 +5084,7 @@
       let o; try { o = JSON.parse(m.sp); } catch (e) { return; }
       if (!o || o.t !== 'cbring' || o.room !== roomKey() || typeof o.key !== 'string' || typeof o.by !== 'string' || !(+o.at > 0)) return;
       if (o.by === myId) return;
+      if (+o.at > Date.now() + MOD_AHEAD_MS) return;   // the signed-order rule: a bring dated past the ahead bound would win over every later one
       try {
         const pid = await __G.meshIdentity.peerIdOf(m.pub);
         if (pid !== o.by) return;
@@ -5849,7 +5882,11 @@
       clog('lg-leave device-overload');
       try { changed('lgNote', true); } catch (e) {}
       try { meshNode && meshNode.leave(false); } catch (e) {}
+      const gen = meshBootGen;
       setTimeout(() => {
+        // the person left meanwhile (Leave, voted out, a full room, a password door), or another start owns the mesh now:
+        // no knock comes back behind that screen
+        if (gen !== meshBootGen || leaving || bannedOut || pwBlocked || capClosed || subsRefused) { try { changed('lgNote', false); } catch (e) {} return; }
         for (const pid of Array.from(peers.keys())) { try { dropPeer(pid); } catch (e) {} }
         clearRosterTiles();
         clog('lg-rejoin');
@@ -6429,11 +6466,10 @@
     function applyHostOrders() {
       // An admin back from a reload picks its own switch up again from the table the guests carried.
       try { const dh = (modTable['*'] || {}).dhold; if (dh && dh.on && !holdDoor && amAdmin && hasAdminRoom()) { holdDoor = true; changed('waitPaint'); } } catch (e) {}
+      // A rename order is this room's: the name shows here (myName reads the meeting's name first) and never becomes
+      // the device's saved name, which every later meeting, invite and ring uses.
       const nmMe = hostRename(myId);
-      if (nmMe) {
-        try { localStorage.setItem('gifos_name', nmMe); } catch (e) {}
-        try { window.__gifosMeetName = nmMe; } catch (e2) {}
-      }
+      if (nmMe) { try { window.__gifosMeetName = nmMe; } catch (e2) {} }
       if (hostSpot(myId) && !myStatus.stg) { spotPulled = true; try { setStage(true); } catch (e) {} }
       else if (!hostSpot(myId) && spotPulled && myStatus.stg) { spotPulled = false; try { setStage(false); } catch (e) {} }
       for (const id of Object.keys(modTable)) {
@@ -6461,7 +6497,7 @@
     function setWaitingRoom(on) {
       if (!mayHost()) return;
       const mine = modTable['*'] = modTable['*'] || {};
-      mine.wait = { on: !!on, by: myName(), byId: myId, at: Date.now() };
+      mine.wait = { on: !!on, by: myName(), byId: myId, at: modAt(mine.wait) };
       hostFlood();
       applyHostOrders();
       try { changed('layout'); updateStatus(); } catch (e) {}
@@ -6470,7 +6506,7 @@
     function admitGuest(id) {
       if (!mayHost() || !id) return;
       const mine = modTable[id] = modTable[id] || {};
-      mine.admit = { on: true, by: myName(), byId: myId, at: Date.now() };
+      mine.admit = { on: true, by: myName(), byId: myId, at: modAt(mine.admit) };
       hostFlood();
       applyHostOrders();
       try { changed('layout'); updateStatus(); } catch (e) {}
@@ -6481,7 +6517,7 @@
       const nm = hasAdminRoom() ? String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : RENAME_RESET;   // an open room: reset only
       if (!nm) return;
       const mine = modTable[id] = modTable[id] || {};
-      mine.rename = { on: true, name: nm, by: myName(), byId: myId, at: Date.now() };
+      mine.rename = { on: true, name: nm, by: myName(), byId: myId, at: modAt(mine.rename) };
       hostFlood();
       applyHostOrders();
       try { updateTile(id); } catch (e) {}
@@ -6490,7 +6526,7 @@
     function spotlightGuest(id, on) {
       if (!hasAdminRoom() || !mayHost() || !id || id === myId) return;   // a host's tool only (hostSpot)
       const mine = modTable[id] = modTable[id] || {};
-      mine.spot = { on: !!on, by: myName(), byId: myId, at: Date.now() };
+      mine.spot = { on: !!on, by: myName(), byId: myId, at: modAt(mine.spot) };
       hostFlood();
       applyHostOrders();
       try { refreshAllTiles(); } catch (e) {}
@@ -8178,27 +8214,34 @@
         return;
       }
       if (box.error || !box.done) return;
-      const bytes = box.bytes, mime = box.mime, want = box.hash;
-      __G.avatar.hashBytes(bytes).then(async (h) => {
-        if (h !== want || !peers.has(p.id)) return;
-        let url = 'data:' + mime + ';base64,' + __G.avatar.toB64(bytes);
-        // UPLOADGUARD (receiver side, covers a hacked sender): the picture is checked on this device before any surface
-        // draws it. An explicit one is drawn as a blur of itself with "Blurred for safety", no way to unblur. A check
-        // that errors keeps the picture off (the letter shows) and the verdict is not cached, so the next send retries.
-        const G = __G.explicit && __G.explicit.guard;
-        let note = '';
-        if (G) {
-          const v = await G.check(bytes, mime);
-          if (!peers.has(p.id) || p.avatarHash === h) return;
-          if (v.why === 'error') return;
-          if (!v.ok) { url = await G.blurredUrl(bytes, mime); note = G.words('blurred'); if (!url) return; }
-        }
-        p.avatarUrl = url;
-        p.avatarHash = h;
-        p.avatarNote = note;
-        changed('paintAvatarImg', p.avatar, url, h, note);
-        changed('refreshAvatarSurfaces');
-      }).catch(() => {});
+      // ONE CHECK AT A TIME PER SENDER, THE NEWEST PICTURE NEXT: a picture that lands while that sender's last one is
+      // still being checked waits in one slot (a newer one replaces it), so a burst of pictures costs this page two checks.
+      if (p._avBusy) { p._avNext = box; return; }
+      p._avBusy = true;
+      check(box);
+      function check(box) {
+        const bytes = box.bytes, mime = box.mime, want = box.hash;
+        __G.avatar.hashBytes(bytes).then(async (h) => {
+          if (h !== want || !peers.has(p.id) || p.avatarHash === h) return;   // the picture shown already: nothing to check again
+          let url = 'data:' + mime + ';base64,' + __G.avatar.toB64(bytes);
+          // UPLOADGUARD (receiver side, covers a hacked sender): the picture is checked on this device before any surface
+          // draws it. An explicit one is drawn as a blur of itself with "Blurred for safety", no way to unblur. A check
+          // that errors keeps the picture off (the letter shows) and the verdict is not cached, so the next send retries.
+          const G = __G.explicit && __G.explicit.guard;
+          let note = '';
+          if (G) {
+            const v = await G.check(bytes, mime);
+            if (!peers.has(p.id) || p.avatarHash === h) return;
+            if (v.why === 'error' || v.why === 'unsupported') return;   // not judged here: the letter shows
+            if (!v.ok) { url = await G.blurredUrl(bytes, mime); note = G.words('blurred'); if (!url) return; }
+          }
+          p.avatarUrl = url;
+          p.avatarHash = h;
+          p.avatarNote = note;
+          changed('paintAvatarImg', p.avatar, url, h, note);
+          changed('refreshAvatarSurfaces');
+        }).catch(() => {}).then(() => { const nb = p._avNext; p._avNext = null; if (nb && peers.has(p.id)) check(nb); else p._avBusy = false; });
+      }
     }
     // File bodies ride their own chain and one chunk at a time. The shared
     // seal chain used to take every chunk in one synchronous loop, before
@@ -11031,7 +11074,7 @@
           reconcileApp();
         };
         if (!hasAdminRoom()) appStopCheck(msg).then((o) => { if (o) apply(o.at, o.by); });
-        else admVerify(msg.w, 'appstop').then((o) => { if (o && String(o.s || '') === String(msg.s || '')) apply(msg.at, msg.by); });
+        else admVerify(msg.w, 'appstop').then((o) => { if (o && String(o.s || '') === String(msg.s || '')) apply(o.at, nameForPeer(o.by)); });   // the time and the host from the signed order only
       }
     }
 
@@ -13001,11 +13044,26 @@
     function whoEntry(pid) {
       let e = whoLog.get(pid);
       if (!e) {
-        if (!pid || pid === myId || whoLog.size >= WHO_LOG_CAP) return null;
+        if (!pid || pid === myId) return null;
+        if (whoLog.size >= WHO_LOG_CAP && !makeRoom()) return null;
         e = { name: '', ip: '', dev: '', att: null, seen: [], first: Date.now(), last: Date.now() };
         whoLog.set(pid, e);
       }
       return e;
+      // A FULL LOG MAKES ROOM, it never turns a newcomer away: the newest people are the ones a report needs, and a
+      // newcomer's verified address lives on its record. Out goes the longest gone, else the longest unheard who is not
+      // here now; a forger's or an ejected record is the evidence the log is kept for and stays.
+      function makeRoom() {
+        let out = '', quiet = '', quietAt = Infinity;
+        for (const [id, x] of whoLog) {
+          if (x.forged || x.ejected || peers.has(id) || rosterIds.indexOf(id) >= 0) continue;
+          if (x.left) { out = id; break; }
+          if (x.last < quietAt) { quiet = id; quietAt = x.last; }
+        }
+        out = out || quiet;
+        if (out) whoLog.delete(out);
+        return !!out;
+      }
     }
     // A status or offer from `pid` was heard: refresh its name and last-heard
     // time, and — only when the frame PROVABLY comes from `pid` — its
@@ -13719,11 +13777,18 @@
     }
     // One verify per signature: the table rides every beat of every member.
     const modOpenSeen = new Map(); // sig -> the proven order, or false
-    const MOD_OPEN_SEEN_MAX = 512;
+    // modOpenBusy: tgt|field with a check under way (modOpenIn)
+    const MOD_OPEN_SEEN_MAX = 512,
+      modOpenBusy = new Set(),
+      modOpenKnown = (tgt) => tgt === myId || !!modTable[tgt] || peers.has(tgt) || statusOf.has(tgt) || memberRows.has(tgt);
+    // THE CHEAP TESTS FIRST: a signature is checked only for an order about someone this page knows (me, someone it holds
+    // orders for, a pair, a status heard, a member row), and one at a time for each person and field. Honest tables are about the room's people, so
+    // the work is the room's size at most, whatever a frame carries; an order about someone met later is checked when
+    // its next beat comes.
     function modOpenIn(inc) {
       if (!inc || typeof inc !== 'object') return;
       for (const tgt in inc) {
-        if ((tgt in Object.prototype) || tgt === '*' || !inc[tgt] || typeof inc[tgt] !== 'object') continue;
+        if ((tgt in Object.prototype) || tgt === '*' || !inc[tgt] || typeof inc[tgt] !== 'object' || !modOpenKnown(tgt)) continue;
         for (const f of MOD_OPEN_FIELDS) {
           const e = inc[tgt][f], w = e && typeof e === 'object' ? e.w : null;
           if (!w || typeof w.sig !== 'string') continue;   // unsigned: nobody's order
@@ -13731,7 +13796,11 @@
           if (mine && mine.w && mine.w.sig === w.sig) continue;   // the order I hold
           const take = (ord) => { if (!ord) return; const one = {}; one[tgt] = {}; one[tgt][f] = ord; mergeMod(one); };
           if (modOpenSeen.has(w.sig)) { take(modOpenSeen.get(w.sig)); continue; }
+          const busy = tgt + '|' + f;
+          if (modOpenBusy.has(busy)) continue;
+          modOpenBusy.add(busy);
           modOpenCheck(tgt, f, w).then((ord) => {
+            modOpenBusy.delete(busy);
             if (modOpenSeen.size >= MOD_OPEN_SEEN_MAX) modOpenSeen.delete(modOpenSeen.keys().next().value);
             modOpenSeen.set(w.sig, ord || false);
             take(ord);
@@ -21195,6 +21264,8 @@
     // so this list does not stamp the 15 s x2 memory. The sweep stamps once, then reads it.
     function mixIn(c) {
       if (!c) c = meshCoord();
+      // A seat (never me: my own page holds my mic) a host's mute covers, read as modOf gives it: none of its sound in what I head.
+      const modMutedSeat = (pid) => { if (!pid || pid === myId) return false; try { const m = modOf(pid).mute; return !!(m && m.on); } catch (e) { return false; } };
       const out = [];
       if (!c) return out;
       const s0 = meshSeat();
@@ -21266,7 +21337,9 @@
         for (let j = 0; j < Cn; j++) {
           const fp0 = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
           const fp = fp0 && stagers.indexOf(fp0) >= 0 ? null : fp0;
-          if (fp) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) rowA.push(['f' + j, ref]); }
+          // A HOST'S MUTE IS ENFORCED HERE TOO: a mate muted for all is no part of my row's product or any mix-minus, whatever
+          // its page sends (the stage ear and the direct tile already hold it at the receiver; the fold was its second mouth).
+          if (fp && !modMutedSeat(fp)) { const ref = fp === myId ? { own: 'mic' } : { seat: fp }; if ((0, /*()*/__M.partStream)(ref)) rowA.push(['f' + j, ref]); }
           const sub = mosIn.get('sub:' + j); if (sub && sub.stream) subA.push(['s' + j, { in: 'sub:' + j }]);
         }
         for (const [mk, uf] of mosIn) {
@@ -21520,6 +21593,7 @@
     // and pipe at Section 1), never an l14 pack. l14 packs are the non-head branch, relDirect heads left out.
     function packIn(c) {
       if (!c) c = meshCoord();
+      const modMutedSeat = (pid) => { if (!pid || pid === myId) return false; try { const m = modOf(pid).mute; return !!(m && m.on); } catch (e) { return false; } };   // as mixIn's: a host-muted seat's face goes in without sound
       const packs = [];
       if (!c) return packs;
       const s0 = meshSeat();
@@ -21576,7 +21650,7 @@
         for (let j = 0; j < Cn; j++) {
           const fp0 = j === c.i ? myId : (actHead && j === 0 ? null : occPid({ pc: c.pc, r: c.r, i: j }));
           const fp = fp0 && stagers.indexOf(fp0) >= 0 ? null : fp0;
-          const face = fp ? faceTile('f' + j, 'c' + c.r + 'a' + j, fp, 0) : null;
+          const face = fp ? faceTile('f' + j, 'c' + c.r + 'a' + j, fp, modMutedSeat(fp) ? 1 : 0) : null;
           if (face) tiles.push(face);
           const subKey = 'sub:' + j;
           if (!mosIn.get(subKey)) continue;
@@ -21596,7 +21670,7 @@
             if (ss && !(ss.pc === c.pc && ss.r === c.r && ss.i === j)) pid0 = null;
           }
           const pid = pid0 && personOnStage(pid0, stagers) ? null : pid0;
-          const face = pid ? faceTile('r' + j, 'a' + j, pid, pid && stagers.indexOf(pid) >= 0 ? 1 : 0) : null;
+          const face = pid ? faceTile('r' + j, 'a' + j, pid, pid && (stagers.indexOf(pid) >= 0 || modMutedSeat(pid)) ? 1 : 0) : null;
           if (face) prod.push(face);
           const subKey = 'sub:' + j;
           if (mosIn.get(subKey)) { const sub = blockTile('s' + j, 'b' + j, subKey); if (sub) prod.push(sub); }
@@ -25430,7 +25504,7 @@
         if (tries <= 0 || !adCarriers().length) return;
         fan(w); refan(w, tries - 1);
       }, 3000);
-      if (hasAdminRoom()) admSigned('appstop', { s: ad.s }).then((w) => { fan(w); refan(w, 10); });
+      if (hasAdminRoom()) admSigned('appstop', { s: ad.s, at }).then((w) => { fan(w); refan(w, 10); });   // the stop's time is signed: receivers take it from the order
       else appStopSign(ad.s, at).then((w) => { fan(w); refan(w, 10); });   // an open room: signed by me, so the name on it is mine
       setStatus(__G.pure.uiText('stYouStoppedTheSharedApp', '🧩 You stopped the shared app for everyone here.'));
       reconcileApp();
