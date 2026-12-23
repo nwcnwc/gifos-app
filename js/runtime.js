@@ -5805,14 +5805,18 @@
         onProgress: (frac, done, total) => splash.say(T('runtime.splash.unpacking', { name: appName,
           done: mbText(done * 0.75 / 1048576, 1), total: mbText(total * 0.75 / 1048576, 1) })),
       } : undefined;
-      return Promise.all([gif.decode(appBytes, unpackNote), store.getState(fileId)]).then(([archive, st]) => {
-        const locked = !!(lock && (lock.isLockedItem(item) || lock.isSealed(st)));
+      // The state's own row answers "is it sealed?" (a sealed state is one row, kept whole); the records are read
+      // only when a locked app's clear state has to be opened.
+      const rowP = store.appSkeleton ? store.appSkeleton(fileId) : store.getState(fileId);
+      return Promise.all([gif.decode(appBytes, unpackNote), rowP]).then(([archive, row]) => {
+        const locked = !!(lock && (lock.isLockedItem(item) || lock.isSealed(row)));
+        const stP = () => ((row && lock && lock.isSealed(row)) || !(row && row._perRecord) ? Promise.resolve(row) : store.getState(fileId));
         if (locked && !lockKey) {
           return refuse(T('runtime.status.locked'));
         }
         const go = (arch) => {
           if (!lockKey) return bootDecoded(arch, appBytes, rec, null, null);
-          const opened = (st && lock.isSealed(st)) ? lock.openState(st, lockKey) : Promise.resolve(st && st.collections ? st : { collections: {} });
+          const opened = stP().then((st) => ((st && lock.isSealed(st)) ? lock.openState(st, lockKey) : (st && st.collections ? st : { collections: {} })));
           return opened.then((initial) => bootDecoded(arch, appBytes, rec, lockKey, initial || { collections: {} }));
         };
         if (lockKey && archive && lock.isWrappedFiles(archive.files)) {
