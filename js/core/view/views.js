@@ -637,6 +637,8 @@
     const W = cell * g.cols, H = cell * g.rows;
     if (c.canvas.width !== W) c.canvas.width = W;
     if (c.canvas.height !== H) c.canvas.height = H;
+    // the blur size for its cells (css/meet.css: the canvas wears the video's level, which the plane writes)
+    if (c.gcols !== g.cols) { c.gcols = g.cols; try { c.canvas.style.setProperty('--stad-cols', String(g.cols)); } catch (e) {} }
     c.ctx.fillStyle = '#101418';
     c.ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < keep.length; i++) {
@@ -689,6 +691,7 @@
     stadClose.cols = cols;
     stadClose.layCols = spec.layCols | 0;
     stadClose.keep = keep;
+    try { const bw = Math.round(Math.max(stadClose.canvas.offsetWidth || 0, stadClose.canvas.offsetHeight || 0)); if (bw > 0) stadClose.canvas.style.setProperty('--bw', bw + 'px'); } catch (e) {}   // re-measured on each layout pass
     drawStadClose(stadClose);
   }
 
