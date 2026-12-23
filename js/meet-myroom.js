@@ -853,7 +853,11 @@
       for (const p of here) {
         if (proved.has(p.id) || !host.reach(p.id)) { unproved.delete(p.id); continue; }
         const t0 = unproved.get(p.id) || now; unproved.set(p.id, t0);
-        if (now - t0 >= (T().MYROOM_PROVE_MS || 0) && !strangerSaid) { strangerSaid = true; emit({ type: 'stranger', pid: p.id, name: p.name }); }
+        if (now - t0 >= (T().MYROOM_PROVE_MS || 0) && !strangerSaid) {
+          // The part leaves (host.leave), with or without a view; the view is told so it can say why.
+          strangerSaid = true; emit({ type: 'stranger', pid: p.id, name: p.name });
+          if (typeof host.leave === 'function') { try { host.leave('priv-stranger'); } catch (e) {} }
+        }
       }
       let want = ''; try { want = root.sessionStorage.getItem(MIC_SS) || ''; } catch (e) {}
       if (!listening() && want === roomKey(room, v) && here.length && here.every((p) => proved.has(p.id))) { try { root.sessionStorage.removeItem(MIC_SS); } catch (e) {} host.mic(true); emit({ type: 'private-open' }); }
