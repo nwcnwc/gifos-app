@@ -1333,6 +1333,7 @@
       Promise.resolve(io.tdoors ? io.tdoors() : null).then((x) => {
         const d = x && typeof x === 'object' ? x.v : x;
         if (!d) { noList = true; return null; }
+        if (g === rg.gen) { rg.askAt = io.now(); rg.askNg = ng; }
         return io.askSub({ room: String(io.sid()), doors: d, regrant: 1 });
       }).then((a) => {
         if (g !== rg.gen) return;
@@ -1398,6 +1399,7 @@
         };
         Promise.resolve(io.tdoors()).then((x) => {
           const d = x && typeof x === 'object' ? x.v : x;
+          if (d && g === D.gen) D.askAt = io.now();
           return d ? io.askSub({ room: String(io.sid()), doors: d, shut: r }) : null;
         }).then((a) => {
           if (shutDebt.get(r) !== D || g !== D.gen) return;
@@ -1812,6 +1814,7 @@
       Promise.resolve(io.tdoors ? io.tdoors() : null).then((t) => {
         const d = t && typeof t === 'object' ? t.v : t;
         if (!d) return null;
+        if (g === wo.gen) wo.askAt = io.now();
         return io.askSub({ room: String(io.sid()), doors: d, regrant: 1 });
       }).then((a) => {
         if (g !== wo.gen) return;
@@ -1914,6 +1917,23 @@
     // read from the service for it (a read is a call).
     const RETRY_MAX_X = K.TURN_RETRY_MAX_X;
     // The wait is js/mesh/turn.js waitRefused / waitSpan (sub.w: the refusal I hold; sub.sees: a count of the changes I saw).
+    // A SERVICE ASK THAT HANGS IS NO ANSWER (as a credential ask, FETCH_TIMEOUT_MS): a subroom, re-grant, shut or walk-out
+    // ask out longer than that takes its 'no-answer' branch now. Its gen moves on, so an answer that still comes reaches the
+    // stale branch (a new number nobody takes is given back, SUB.2.6).
+    function askBound(now) {
+      const late = (at) => at > 0 && now - at > FETCH_TIMEOUT_MS;
+      if (sub.st === 'ask' && late(sub.askAt)) { sub.askAt = 0; sub.gen++; log('turn-sub ask unanswered in ' + FETCH_TIMEOUT_MS + ' ms'); subRefuse(now, 'no-answer'); ownLapse(sub.askNg, 'no-answer'); }
+      if (rg.st === 'busy' && late(rg.askAt)) {
+        rg.askAt = 0; rg.gen++; rg.st = 'idle'; const back = rg.askNg !== netGen; rg.net = !back;
+        if (!back) T.waitRefused(rg.w, 0, 'no-answer', now); rg.retryAt = back ? 0 : now + T.waitSpan(rg.w, 0, RETRY_MS);
+      }
+      for (const [r, D] of shutDebt) if (D.st === 'busy' && late(D.askAt)) {
+        D.askAt = 0; D.gen++; D.st = 'idle'; D.n++;
+        if (D.n >= WALK_SAY) { shutDebt.delete(r); log('turn-sub shut ' + r + ' dropped (no-answer, ' + D.n + ' asks)'); continue; }
+        T.waitRefused(D.w, 0, 'no-answer', now); D.retryAt = now + T.waitSpan(D.w, 0, RETRY_MS);
+      }
+      if (wo.st === 'busy' && late(wo.askAt)) { wo.askAt = 0; wo.gen++; wo.st = 'idle'; wo.retryAt = now + RESEND_MS; }
+    }
     function subRefuse(now, why) {
       T.waitRefused(sub.w, sub.sees, why, now);
       sub.lastWhy = why;
@@ -2005,6 +2025,7 @@
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.to) b.to = sub.seatIn.to;   // SUB.13.7: my lost seat link, asked again at its holder
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.lg) b.lg = 1;   // SUB.13.14.5: the link I let go, asked anew at its holder (its number was said free: the service grants a new one)
       const t = budgetTicket(io.subs()); if (t) b.ticket = t;   // a plan's meeting ticket raises the meeting's budget to its allowance
+      sub.askAt = io.now(); sub.askNg = ng;
       Promise.resolve(io.askSub ? io.askSub(b) : null).then((a) => {
         const grant = !!(a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string' && a.far && typeof a.far.d === 'string' && Number.isInteger(a.far.r) && LINK_RE.test(a.link || ''));
         // SUB.2.6: a new number nobody here takes (the ask was dropped meanwhile, or my seat got in before the answer came) is given back
@@ -2303,6 +2324,7 @@
       }
       probeStep(now);
       planVideo(now);
+      askBound(now);
       subStep(now);
       regrantStep(now);
       shutStep(now);

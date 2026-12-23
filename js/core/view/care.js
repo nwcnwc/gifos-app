@@ -89,6 +89,8 @@
     // A locked care device shows nothing of the meeting: a floating picture (picture-in-picture) closes with the lock.
     try { if (doc.pictureInPictureElement && doc.exitPictureInPicture) doc.exitPictureInPicture().catch(() => {}); } catch (e) {}
     try { if (root.documentPictureInPicture && root.documentPictureInPicture.window) root.documentPictureInPicture.window.close(); } catch (e) {}
+    // An element full screen (the Focus view) paints above every z-index outside it: it would bury the lock.
+    try { const F = GifOS.viewKit && GifOS.viewKit.fullscreen; if (F && F.release) F.release(); } catch (e) {}
   }
 
   // ---- the lock screen --------------------------------------------------------------------------------------------------
@@ -100,14 +102,19 @@
     }
     return overlay.firstChild;
   }
-  function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }
+  function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }   // a lock opened again always rebuilds
   function say(box, words) { const e = box.querySelector('.care-err'); if (e) e.textContent = words || ''; }
   function paintLock() {
     if (!C.active() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
     css(); exitFloat(); setInert(true);
     const box = lockBox();
-    box.textContent = '';
     const st = C.staff();
+    // The screen is rebuilt only when what it shows changes: the 30 s refresh and another tab's storage word repaint it,
+    // and a rebuild wiped a PIN being typed.
+    const sig = [C.isStopped(), C.hasUnlock(), C.unlockKind(), st ? st.staffName + '|' + st.role : ''].join('|');
+    if (overlay.dataset.sig === sig && box.firstChild) return;
+    overlay.dataset.sig = sig;
+    box.textContent = '';
     if (C.isStopped()) {
       box.appendChild(el('h2', { id: 'care-lock-title' }, 'This device was stopped'));
       box.appendChild(el('p', {}, 'Your organization stopped GifOS care on this device. Tap Continue to remove its care pass from this device. Ask your organization for a new one.'));
@@ -193,7 +200,7 @@
     root.addEventListener('pagehide', () => { C.tick(Date.now(), true); });   // the page leaves: its hide is written down for the next page (carried)
     setInterval(check, GifOS.timings.CARE_LOCK_TICK_MS);
     setInterval(() => { C.refresh().then(() => { paintChip(); paintLock(); }).catch(() => {}); }, GifOS.timings.CARE_REFRESH_MS);
-    root.addEventListener('storage', (e) => { if (e && /^gifos-care-/.test(String(e.key || ''))) { paintLock(); paintChip(); } });   // another tab locked or unlocked
+    root.addEventListener('storage', (e) => { const k = String((e && e.key) || ''); if (/^gifos-care-/.test(k) && k !== 'gifos-care-seen') { paintLock(); paintChip(); } });   // another tab locked or unlocked (not its on-screen word)
   }
   C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.active()) wire(); });
   const start = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});

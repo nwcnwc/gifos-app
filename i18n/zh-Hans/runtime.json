@@ -13,6 +13,7 @@
   "runtime.capture.stop": "停止并使用",
   "runtime.capture.cancel": "取消",
   "runtime.capOff": "你已为此应用关闭了{what}。可在“能力”面板中重新开启（应用标签页顶部的小标签）。",
+  "runtime.guestAsk": "这个应用是别人分享给你的。请先在“能力”面板中确认它可以做什么（应用顶部的小标签）。",
   "runtime.capOff.camera": "摄像头",
   "runtime.capOff.microphone": "麦克风",
   "runtime.capOff.ai": "AI",

@@ -167,14 +167,14 @@
   // ---- the actions: each ends in the page the Desktop's own icon opens ------------------------------------------------
   const page = (name) => { const H = hook(); return (H && H.systemPage(name)) || (name === 'broadcast' ? 'cast.html' : name + '.html'); };
   const openTab = (url) => root.open(url, '_blank');
-  const slug = (s) => String(s || '').trim().replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   const A = {
-    // A name, or a pasted room link of any form (read by the one link parser). No name: the lobby.
+    // A name, or a pasted room link of any form: the one link parser reads both, and a typed name is the room as
+    // typed (case, spaces and any script kept). No name, or one the room rule refuses ("/", "&", too long): the lobby.
     join(text) {
       const t = String(text || '').trim();
-      let p = null; try { p = /[:\/#?.]/.test(t) ? L().parseInput(t) : null; } catch (e) { p = null; }
+      let p = null; try { p = t ? L().parseInput(t) : null; } catch (e) { p = null; }
       if (p && p.room) { openTab(page(p.cast ? 'broadcast' : 'meet') + '#' + L().hash({ room: p.room, v: p.v || undefined })); return; }
-      const r = slug(t); openTab(page('meet') + (r ? '#' + L().hash({ room: r }) : ''));
+      openTab(page('meet'));
     },
     lobby() { openTab(page('meet')); },
     room(room, v) { openTab(page('meet') + '#' + L().hash({ room, v: v || undefined })); },
@@ -551,7 +551,15 @@
     if (HW()) HW().ready();
     Promise.all([needWords(), needLook(id)]).then((r) => {
       if (current() !== id) return;
-      if (!r[1]) { lsSet(KEY, 'classic'); apply(); return; }   // a look this build does not have: the Desktop
+      // The look's file did not load (valid() already knows every look this build has): the Desktop for this paint
+      // only. The person's choice stays, and the next paint asks for the file again.
+      if (!r[1]) {
+        delete lookWait[id];
+        doc.body.classList.remove('hv-on'); delete doc.body.dataset.hv;
+        if (host) { if (HW()) HW().unmount(host); host.remove(); host = null; frameSig = ''; }
+        if (meBtn) meBtn.remove();
+        return;
+      }
       if (meBtn) { meBtn.title = W.meTitle; meBtn.setAttribute('aria-label', W.meTitle); }
       frameSig = ''; paint();
       needRooms().then(queuePaint);

@@ -7,7 +7,7 @@
  *   ask   a full screen "Are you OK?" with one large "I'm OK" button and "Call for help", a tone, and the question spoken
  *         (an inactivity alarm where nobody was seen says "Nobody seen for N hours", the alarm's own words al.say)
  *         (where the device can speak). Nothing rings anyone until the ask's time is up.
- *   up    "Calling for help" stays on screen until someone acknowledges.
+ *   up    "Calling for help" stays on screen until someone acknowledges, with Call for help (rings again at once).
  *   ack   "<name> has seen this" for a while.   ok: "Glad you're OK", briefly.   none: nothing.
  * Always reachable on the device that raised it: the screen and its line paint at the top of the page's stacking order,
  * above a care lock (view/care.js), and outside the body, which a care lock makes inert.
@@ -63,6 +63,7 @@
       return;
     }
     note('', 0);
+    try { const F = GifOS.viewKit && GifOS.viewKit.fullscreen; if (F && F.release) F.release(); } catch (e) {}   // a full screen element (the Focus view) would bury this screen
     if (!box) { box = el('div', { id: 'cw-alarm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'cw-alarm-title' }); doc.documentElement.appendChild(box); }   // outside the body: never inert
     box.textContent = '';
     const b = el('div', { class: 'cw-box' }); box.appendChild(b);
@@ -80,6 +81,8 @@
       tone(false);
       b.appendChild(el('h2', { id: 'cw-alarm-title' }, 'Calling for help'));
       b.appendChild(el('p', {}, al.mv ? 'You are moving again. Someone still needs to check on you.' : 'Your caregivers are being called. Stay where you are if you can.'));
+      // this screen covers the standing line's own button: Call for help stays here (it rings again, from the first round)
+      const help = el('button', { class: 'cw-help', type: 'button', 'data-cw': 'help-again' }, 'Call for help'); help.addEventListener('click', reply('help')); b.appendChild(help);
     }
   }
 

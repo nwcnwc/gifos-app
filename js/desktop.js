@@ -46,6 +46,10 @@
   // Monitor and Bodycam sit in the column of Rooms, under it (the row each takes): Rooms | Meeting, Monitor | Broadcast,
   // Bodycam | the first folder. A Home Screen made before them gets them there too, or in the nearest free cell.
   const SYS_UNDER_ROOMS = { monitor: 1, bodycam: 2 };
+  // A system launcher is what the Home Screen itself seeded as one (built in, with a system page), never a GIF's own
+  // claim of a system appId: the one test the badge, the NEW pill and opening all read.
+  const isSystemLauncher = (art) => !!(art && art.isDefault === true && art.system);
+  const sysTip = (appId) => (Object.prototype.hasOwnProperty.call(SYSTEM_LAUNCHERS, appId) ? SYSTEM_LAUNCHERS[appId] : 'desktop.sys.camMic');
 
   let latestVersion = VERSION;      // version.json.latest (may be four-part) — the LIVE release everyone gets; `current` is only the three-part legacy pointer
   let edgeBuild = BUILD;            // version.json.edgeBuild — the LATEST edge build available
@@ -585,8 +589,7 @@
         } else {
           f = await createFolder(folder.name, null, x, y);
         }
-        itemById[f.id] = f;
-        added++; // count newly created folder separately? we'll include it.
+        added++;   // a new folder counts as an addition
       }
       let inside = 1;
       for (const a of folder.apps || []) await addMissingApp(a, f.id, gridPosition(inside++));
@@ -865,10 +868,12 @@
     try {
       flagged = localStorage.getItem(nsKey('gifos_reseed')) === '1';
       stored = localStorage.getItem(nsKey('gifos_reseed_build'));
-      localStorage.removeItem(nsKey('gifos_reseed'));
-      localStorage.setItem(nsKey('gifos_reseed_build'), stamp);
+      if (!stored) localStorage.setItem(nsKey('gifos_reseed_build'), stamp);   // a first boot seeds fresh: nothing to refresh
     } catch (e) {}
     if (!flagged && !(stored && stored !== stamp)) return;
+    // The stamp and the flag are settled only once the refresh has finished, so
+    // a refresh that fails is tried again on the next boot, not marked done.
+    const settle = () => { try { localStorage.removeItem(nsKey('gifos_reseed')); localStorage.setItem(nsKey('gifos_reseed_build'), stamp); } catch (e) {} };
     try {
       await load(); // another tab may have reseeded while this one waited for the lock
       const seed = await GifOS.samples.build({ retired: true });
@@ -878,7 +883,8 @@
       const rooms = await placeRoomsLeftOfMeeting();
       const redrawn = await refreshSystemFolderArt();
       if (updated || added || purged || moved || cam || rooms || redrawn) await load();
-    } catch (e) { /* never block boot */ }
+      settle();
+    } catch (e) { try { console.warn('[gifos] refreshing the built-in apps failed; it is tried again on the next start', e); } catch (e2) {} }   // never block boot
   }
 
   // System items exist on every desktop, including old ones from before they
@@ -1104,7 +1110,7 @@
         // The NEW tag and the MIRROR band are about SAVED STATE, not bytes, so
         // they are cheap — but they are still not worth withholding a desktop
         // for, and they can change under us, so they are re-read per pass.
-        if (rec.isApp && !SYSTEM_LAUNCHERS[rec.appId] && rec.appId !== RECEIPT_APP_ID) {
+        if (rec.isApp && !isSystemLauncher(rec) && rec.appId !== RECEIPT_APP_ID) {
           // Asked as a COUNT: assembling the state pulls every row into memory
           // — for My Media that is every photo and clip — after every repaint.
           const has = store.appHasData
@@ -1272,7 +1278,7 @@
     it._appId = (file && file.appId) || null;   // a site profile's dock names its apps by appId (home-view.js)
     it._receipt = isReceiptFile(file);
     it._identity = isIdentityFile(file);
-    it._sysPage = (art && art.isDefault === true && art.system) ? gif.systemPage(art.system, store.dbName) : null;
+    it._sysPage = isSystemLauncher(art) ? gif.systemPage(art.system, store.dbName) : null;
   }
   async function render() {
     if (pointerHeld) {
@@ -1544,7 +1550,7 @@
           lb.title = dt('desktop.badge.lockTip');
           thumb.appendChild(lb);
         }
-        if (SYSTEM_LAUNCHERS[file.appId]) {
+        if (it._sysPage) {
           // Honest signage: this launcher opens a trusted GifOS PAGE, with
           // powers the sandbox deliberately withholds from ordinary apps —
           // camera/mic/WebRTC for a meeting, writing to this Home Screen for
@@ -1552,7 +1558,7 @@
           const sys = document.createElement('span');
           sys.className = 'sysbadge';
           sys.textContent = dt('desktop.badge.sys');
-          sys.title = dt(SYSTEM_LAUNCHERS[file.appId]);
+          sys.title = dt(sysTip(file.appId));
           thumb.appendChild(sys);
         } else if (meta && meta.signed && meta.shortName) {
           // A NAME is what the plate is for. A signed app with a version but no
@@ -2213,7 +2219,7 @@
   async function addFileIcon(name, buf, archive, m, x, y) {
     const fileId = store.uid('file');
     await store.putFile(Object.assign({ id: fileId },
-      gif.importMeta({ name, isApp: !!archive, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
+      gif.importMeta({ name, isApp: gif.isAppArchive(archive, m), appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
     await saveItem({ id: store.uid('item'), kind: 'file', fileId, name,
       parent: currentFolder, iconSize: 64 }, { at: { x, y } });
     await load();
@@ -5059,7 +5065,7 @@
       busy.say(dt('desktop.run.unpacking', { name: escapeHtml(dispName(r.name)) }), null);
       archive = await gif.decode(r.bytes).catch(() => null);
       m = archive ? (gif.readManifest(archive) || {}) : {};
-      isApp = !!(archive && (m.appId || m.entry));
+      isApp = gif.isAppArchive(archive, m);
       fileId = store.uid('file');
       await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
       await ensureSystemItems(); // guarantees the 'sys_stolen' folder exists

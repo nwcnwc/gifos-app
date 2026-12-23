@@ -46,6 +46,9 @@
   }
   function ringOnce() {
     const ac = ringCtx(); if (!ac) return;
+    // A held (suspended) context keeps its clock still: tones scheduled on it would pile up and all sound at once when
+    // it resumes. Ask it to run and ring on the next turn instead.
+    if (ac.state && ac.state !== 'running') { try { ac.resume(); } catch (e) {} return; }
     try {
       const g = ac.createGain(); g.gain.value = 0; g.connect(ac.destination);
       const t0 = ac.currentTime;

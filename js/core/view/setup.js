@@ -114,7 +114,18 @@
     const b = frame('Set up this device');
     const ol = el('ol'); b.appendChild(ol);
     const li1 = el('li', {}, 'Allow notifications, so the Doorbell can ring this device. ');
-    button(li1, 'notify', 'Allow notifications', async () => { try { const p = root.Notification ? await root.Notification.requestPermission() : 'denied'; if (p === 'granted') li1.className = 'done'; } catch (e) {} });
+    const said = el('p', { class: 'cs-note', 'data-setup': 'ring-status', role: 'status' });
+    // The one switch (Ring me on this device): the notification ask, the push subscription and the Doorbell record. A
+    // permission alone left the Doorbell off, so a camera's alarm rang nobody here. Done only when it rings with GifOS closed.
+    button(li1, 'notify', 'Allow notifications', async () => {
+      const H = GifOS.ringHere;
+      let w = '';
+      try { if (H) w = await H.set(true); else if (GifOS.bell) await GifOS.bell.enable(); } catch (e) { w = String((e && e.message) || e); }
+      const st = H ? H.status() : { mode: GifOS.bell && GifOS.bell.on() ? 'push' : 'off', text: '', more: '' };
+      li1.className = st.mode === 'push' ? 'done' : '';
+      said.textContent = [w, st.text, st.more].filter(Boolean).join(' ');
+    });
+    li1.appendChild(said);
     ol.appendChild(li1);
     if (staff) ol.appendChild(el('li', {}, 'Set how you unlock this device: it locks itself when you step away.'));
     const li3 = el('li', {}, 'Add a camera: scan its code, or paste its link here.');
@@ -133,7 +144,6 @@
   async function run(code) {
     S.step = 'installing';
     const o = readCode(code);
-    try { root.history.replaceState(null, '', root.location.pathname); } catch (e) {}   // the code leaves the address at once
     if (!o) { S.step = 'bad'; frame('This setup code cannot be read').appendChild(el('p', {}, 'Ask your organization for a new one.')); return; }
     const R = GifOS.rights;
     try { await R.install({ wallet: o.w, via: 'setup' }); } catch (e) { S.step = 'bad'; frame('This setup code cannot be used').appendChild(el('p', {}, 'Ask your organization for a new one.')); return; }
@@ -147,6 +157,7 @@
   function start() {
     const m = RE.exec(root.location.hash || '');
     if (!m) return;
+    try { root.history.replaceState(null, '', root.location.pathname); } catch (e) {}   // the code leaves the address at once, before the libraries arrive
     const go = () => { if (GifOS.rights && GifOS.rights.install && GifOS.link && GifOS.net) run(m[1]); else root.setTimeout(go, GifOS.timings.AGENT_TICK_MS); };   // the meeting's own scripts are still arriving
     go();
   }

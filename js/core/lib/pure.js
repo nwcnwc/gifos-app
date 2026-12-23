@@ -50,7 +50,9 @@
         : plain(I18N() ? I18N().fmt.date(d, { weekday: 'short', month: 'short', day: 'numeric' }) : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
       return day + ' at ' + time;
     }
-    const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    // 12 base36 characters from crypto (about 62 bits): Math.random's output can be solved back to its state, and these ids
+    // reach the room (chat, reactions) while the same generator minted the permanent device id
+    const uid = (p) => p + '_' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (x) => (x % 1679616).toString(36).padStart(4, '0')).join('');
     // IS THIS SEAT DARK? Not the same question as "is its camera off".
     // Sharing a screen with the camera off is the COMMON case — nobody puts
     // their face up to show a deck, and join-quiet means the camera is off by
