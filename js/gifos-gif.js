@@ -1177,8 +1177,42 @@
     return SYSTEM_PAGES[system] + ns;
   }
 
+  // What a stored file may open as, read from its bytes: GIF, PNG, JPEG or
+  // WebP, else null. Never from a record's own mime: a record can come from
+  // someone else's folder bundle or backup, and a blob: URL of a type that
+  // renders as a page (HTML, SVG, XML) runs as this site.
+  function rasterType(b) {
+    if (!b || !(b.length >= 12)) return null;
+    if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'image/gif';
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a) return 'image/png';
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+    if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+    return null;
+  }
+  // The one shape for a file record that arrives from outside this computer
+  // (a folder bundle's child, a backup restore, a booted image): kind and mime
+  // come from the bytes, an app is only ever a GIF, and nothing else of the
+  // archive's own claims (built-in, system page, storage fields) is copied.
+  function importMeta(meta, bytes) {
+    const m = (meta && typeof meta === 'object') ? meta : {};
+    const type = rasterType(bytes);
+    const isGif = type === 'image/gif';
+    // A wallpaper is only ever painted as a CSS background, never opened.
+    const wall = m.kind === 'wallpaper';
+    const wallMime = (typeof m.mime === 'string' && /^image\/[a-z0-9.+-]{1,40}$/i.test(m.mime)) ? m.mime : 'application/octet-stream';
+    return {
+      name: typeof m.name === 'string' ? m.name.slice(0, 512) : 'file',
+      kind: wall ? 'wallpaper' : isGif ? 'gif' : 'other',
+      mime: type || (wall ? wallMime : 'application/octet-stream'),
+      isApp: !wall && isGif && m.isApp === true,
+      appId: (!wall && isGif && typeof m.appId === 'string') ? m.appId.slice(0, 200) : null,
+      accent: (Array.isArray(m.accent) && m.accent.length <= 4 && m.accent.every((v) => typeof v === 'number')) ? m.accent.slice() : null,
+    };
+  }
+
   GifOS.gif = {
     encode, decode, repack, stripState, embed, looksLikeGifosGif, readManifest, readManifestFrom, readFilesFrom, systemPage,
+    rasterType, importMeta,
     b64encode, b64decode, textToBytes, bytesToText,
     findAppExtSpan, appExtBlock, stripForDisplay,
     setRemixDoc, addRemixDoc, REMIX_DOC, inflateMaxBytes, inflate,
