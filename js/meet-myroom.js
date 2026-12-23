@@ -126,7 +126,7 @@
   }
 
   // ---- cards --------------------------------------------------------------------------------------------------------
-  // mint(K, room, v, label, opts) -> { token, id, exp }. opts.renew = an old card's {id, cpub, lab}: same id and key,
+  // mint(K, room, v, label, opts) -> { token, id, exp }. opts.renew = an old card's {id, cpub, lab, b}: same id, key and binding,
   // a later expiry (the holder keeps its seed). The token is what Contacts and the frames carry: base64url of
   // [sp, sig, pub, seed]; a renewal's token has no seed. A fresh bearer card also has `short`: the same signed card
   // spelled for a link (shortToken below), the one a link carries.
@@ -977,9 +977,10 @@
       const pair = !!(tr && o.b && tr.pubs.length === 1 && tr.pubs[0] === o.cpub);
       if (ended.has(ck)) { const op = ended.get(ck); if (op) sendSigned(pid, op); return; }   // the answer was lost: say it again
       if (rings.has(pid)) { sendSigned(pid, 'ringing'); return; }
-      // Renew while together: a card issued more than a day ago gets a fresh year (same id, same key).
+      // Renew while together: a card issued more than a day ago gets a fresh year (same id, same key, still bound if it was);
+      // the issued record only takes the new expiry, so its key (what Remove revokes by) and my own label stay.
       if (now - (+o.iat || 0) >= (T().MYROOM_RENEW_AFTER_MS || 0)) {
-        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab } }); host.send(pid, { op: 'card', c: r.c, from: String(host.myName() || '') }); noteIssued(room, v, o.id, label, r.exp); emit({ type: 'renewed', pid, label }); } catch (e) {}
+        try { const r = await mint(K, room, v, '', { renew: { id: o.id, cpub: o.cpub, lab: o.lab, b: o.b } }); host.send(pid, { op: 'card', c: r.c, from: String(host.myName() || '') }); updateIssued(o.id, { exp: r.exp }); emit({ type: 'renewed', pid, label }); } catch (e) {}
       }
       // A card from a page that is neither held at my door nor seated yet (its knock is still under way) is not answered:
       // the holder shows it again next tick, by when the door holds it (a ring, or its name in the waiting room) or the
