@@ -2925,7 +2925,7 @@
     function layout(gone) {
       if (gone !== undefined && gone === focusId) focusId = null;   // the core said this member left: the pin on them goes too
       __C.act.layoutDone();
-      if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
+      if (typeof buildTile === 'function' && buildTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { buildTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
       const stg = __C.model.stage.ids(); // the Stage floats first, in step-up order
@@ -5667,7 +5667,9 @@
       const stage = __C.model.stage.ids();
       let pid = stage.length ? stage[0] : null;
       if (!pid && typeof __C.model.door.amAdmin() !== 'undefined' && __C.model.door.amAdmin()) pid = __C.model.me.myId();
-      if (!pid) { const it = __C.model.roster.peers().values().next(); pid = it && it.value ? it.value.id : null; }
+      // The card is the Stage's person, or the host off stage: never a fellow watcher (a watcher's name and picture are
+      // seen only once the host puts them on stage).
+      if (!pid) { const hosts = __C.model.door.adminsNow() || []; pid = hosts.find((id) => __C.model.roster.peers().has(id)) || null; }
       if (!pid) { el.classList.remove('on'); return; }
       const isMe = pid === __C.model.me.myId();
       const st = isMe ? __C.model.me.myStatus() : (__C.model.roster.statusOf().get(pid) || {});
@@ -5680,10 +5682,9 @@
         if (a && a.url) { url = a.url; hash = a.hash || ''; }
         name = __C.model.me.myName();
       } else {
-        const prefer = __C.model.roster.peers().get(pid);
-        const pick = (prefer && prefer.avatarUrl) ? prefer : Array.from(__C.model.roster.peers().values()).find((q) => q.avatarUrl);
-        if (pick && pick.avatarUrl) { url = pick.avatarUrl; hash = pick.avatarHash || ''; name = pick.name || __C.model.roster.rosterNames()[pick.id] || ''; }
-        else name = (prefer && prefer.name) || __C.model.roster.rosterNames()[pid] || '';
+        const p = __C.model.roster.peers().get(pid);
+        if (p && p.avatarUrl) { url = p.avatarUrl; hash = p.avatarHash || ''; }
+        name = __C.model.roster.displayName(pid) || (p && p.name) || '';
       }
       const img = document.getElementById('bc-ident-img');
       const nm = document.getElementById('bc-ident-name');
@@ -8027,7 +8028,7 @@
         const careNo = GifOS.care ? GifOS.care.allow('export', 'file') : null;   // CARE: only roles that save
         if (careNo) return __C.act.say(careNo);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
+        a.href = URL.createObjectURL(new Blob([f.bytes], { type: 'application/octet-stream' })   /* a peer's file is saved, never rendered here: the name carries its kind */);
         a.download = f.name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } else if (del) {
@@ -11115,14 +11116,15 @@
           bar.querySelector('#clearnopw-unblur').onclick = (e) => { e.stopPropagation(); __C.act.tapUnblur(); };
         }
         if (bar.parentNode !== host) host.appendChild(bar);
-        if (!paintClearNoPw.onResize) {
-          paintClearNoPw.onResize = () => {
+        // once per page: paintClearNoPw is declared afresh on every paintControls, so the mark lives on paintControls
+        if (!paintControls.cnpResize) {
+          paintControls.cnpResize = () => {
             const b = document.getElementById('clearnopw-bar'), h = b && clearBlurHost();
             if (!h) return;
             if (b.parentNode !== h) h.appendChild(b);
             placeClearBlur(b, h);
           };
-          window.addEventListener('resize', paintClearNoPw.onResize);
+          window.addEventListener('resize', paintControls.cnpResize);
         }
         const rb = bar.querySelector('#clearnopw-reblur');
         const w = T('clearBlurAgain', 'Blur');
