@@ -843,14 +843,34 @@
       })();
       (function(){
         var KILL = { IFRAME:1, FRAME:1, FENCEDFRAME:1, PORTAL:1, OBJECT:1, EMBED:1 };
+        var SEL = 'iframe,frame,fencedframe,portal,object,embed';
+        // The browser's own accessors, taken before any app code runs and called
+        // with .call: a node the app made can shadow remove, tagName, nodeType or
+        // querySelectorAll on itself (or on a prototype, later), and the sweep
+        // must not ask the node how to remove it.
+        var g = function(P, k){ var d = Object.getOwnPropertyDescriptor(P, k); return d && d.get; };
+        var NTYPE = g(Node.prototype, 'nodeType'), TAG = g(Element.prototype, 'tagName');
+        var RM = Element.prototype.remove, QSA = Element.prototype.querySelectorAll, FQSA = DocumentFragment.prototype.querySelectorAll;
+        var NLEN = g(NodeList.prototype, 'length'), NITEM = NodeList.prototype.item;
+        var ADDED = g(MutationRecord.prototype, 'addedNodes');
+        var ATTACH = Element.prototype.attachShadow, MO = MutationObserver, OBS = MutationObserver.prototype.observe;
+        function each(list, fn){ var n = NLEN.call(list); for (var i = 0; i < n; i++) fn(NITEM.call(list, i)); }
+        function kill(x){ try { RM.call(x); } catch(e){} }
         function sweep(n){
-          if (!n || n.nodeType !== 1) return;
-          if (KILL[n.tagName]) { try { n.remove(); } catch(e){} return; }
-          if (n.querySelectorAll) n.querySelectorAll('iframe,frame,fencedframe,portal,object,embed').forEach(function(x){ try { x.remove(); } catch(e){} });
+          var t; try { t = NTYPE.call(n); } catch(e){ return; }
+          if (t === 1) {
+            if (KILL[TAG.call(n)]) { kill(n); return; }
+            each(QSA.call(n, SEL), kill);
+          } else if (t === 11) each(FQSA.call(n, SEL), kill);
         }
+        var mo = null;
+        function watch(root){ try { OBS.call(mo, root, { childList: true, subtree: true }); } catch(e){} }
         try {
-          new MutationObserver(function(rs){ for (var i = 0; i < rs.length; i++) { var a = rs[i].addedNodes; for (var j = 0; j < a.length; j++) sweep(a[j]); } })
-            .observe(document, { childList: true, subtree: true });
+          mo = new MO(function(rs){ for (var i = 0; i < rs.length; i++) each(ADDED.call(rs[i]), sweep); });
+          watch(document);
+          // A shadow root (open or closed) is outside the document's tree: it is
+          // watched the same way the moment it exists.
+          if (ATTACH) Element.prototype.attachShadow = function(){ var r = ATTACH.apply(this, arguments); watch(r); sweep(r); return r; };
         } catch(e){}
       })();
       var pending = {}, subs = {}, backCbs = [];

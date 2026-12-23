@@ -585,8 +585,7 @@
         } else {
           f = await createFolder(folder.name, null, x, y);
         }
-        itemById[f.id] = f;
-        added++; // count newly created folder separately? we'll include it.
+        added++;   // a new folder counts as an addition
       }
       let inside = 1;
       for (const a of folder.apps || []) await addMissingApp(a, f.id, gridPosition(inside++));
@@ -865,10 +864,12 @@
     try {
       flagged = localStorage.getItem(nsKey('gifos_reseed')) === '1';
       stored = localStorage.getItem(nsKey('gifos_reseed_build'));
-      localStorage.removeItem(nsKey('gifos_reseed'));
-      localStorage.setItem(nsKey('gifos_reseed_build'), stamp);
+      if (!stored) localStorage.setItem(nsKey('gifos_reseed_build'), stamp);   // a first boot seeds fresh: nothing to refresh
     } catch (e) {}
     if (!flagged && !(stored && stored !== stamp)) return;
+    // The stamp and the flag are settled only once the refresh has finished, so
+    // a refresh that fails is tried again on the next boot, not marked done.
+    const settle = () => { try { localStorage.removeItem(nsKey('gifos_reseed')); localStorage.setItem(nsKey('gifos_reseed_build'), stamp); } catch (e) {} };
     try {
       await load(); // another tab may have reseeded while this one waited for the lock
       const seed = await GifOS.samples.build({ retired: true });
@@ -878,7 +879,8 @@
       const rooms = await placeRoomsLeftOfMeeting();
       const redrawn = await refreshSystemFolderArt();
       if (updated || added || purged || moved || cam || rooms || redrawn) await load();
-    } catch (e) { /* never block boot */ }
+      settle();
+    } catch (e) { try { console.warn('[gifos] refreshing the built-in apps failed; it is tried again on the next start', e); } catch (e2) {} }   // never block boot
   }
 
   // System items exist on every desktop, including old ones from before they
