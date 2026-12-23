@@ -43,6 +43,7 @@
     BC_QUIET_GRACE_MS: 4000,   // ms
     BC_RECONNECT_MS: 60000,   // ms
     BELL_ALONE_MS: 6000,   // ms
+    BELL_HTTP_MS: 5000,   // ms
     BELL_RENEW_BEFORE_MS: 2628000000,   // ms
     BGQ_ALONE_MS: 30000,   // ms
     BGQ_CONCEAL_PCT: 2,   // pct
