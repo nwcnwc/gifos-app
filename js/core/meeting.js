@@ -2535,6 +2535,7 @@
       // UPLOADGUARD (sender side): a picture or video goes through the on-device explicit check before it leaves. null
       // when no check applies, else a promise of null (it may go) or the words that say why not.
       fileGuard = (f) => {
+        f.mime = __G.pure.fileType(f.bytes, f.mime);   // the bytes say what it is (an unlabelled picture is still checked)
         const G = __G.explicit && __G.explicit.guard;
         if (!(G && G.isMedia(f.mime))) return null;
         return G.check(f.bytes, f.mime).then((v) => (G.mayLeave(v) ? null : G.refusal(v, f.mime)));
@@ -17311,6 +17312,7 @@
         stopFileAsks(f, p && p.id);
         // UPLOADGUARD (receiver side): a picture or video file is checked on this device before it can be opened.
         // xg: 'wait' (checking), 'ok', 'blocked' (explicit: never opened, "Blurred for safety"), 'error' (could not be checked: held).
+        f.mime = __G.pure.fileType(f.bytes, f.mime);   // UPLOADGUARD: what the bytes are, whatever the sender labelled them
         const G = __G.explicit && __G.explicit.guard;
         if (G && f.byId !== myId && G.isMedia(f.mime)) {
           f.xg = 'wait';
@@ -18179,7 +18181,7 @@
       if (size < 0 || size > MAX_FILE) return false;
       const byId = (typeof meta.byId === 'string' && meta.byId) ? meta.byId : undefined;
       if (!fileFromAllowed(byId)) return false;
-      const f = { id: meta.id, name: String(meta.name || 'file').slice(0, 120), size: size, mime: meta.mime, by: meta.by, byId: byId, at: meta.at, bytes: null };
+      const f = { id: meta.id, name: String(meta.name || 'file').slice(0, 120), size: size, mime: __G.pure.fileType(null, meta.mime), by: meta.by, byId: byId, at: meta.at, bytes: null };
       files.set(meta.id, f);
       askFile(f, p);
       return true;
