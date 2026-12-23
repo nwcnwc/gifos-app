@@ -2561,7 +2561,7 @@
         f.mime = __G.pure.fileType(f.bytes, f.mime);   // the bytes say what it is (an unlabelled picture is still checked)
         const G = __G.explicit && __G.explicit.guard;
         if (!(G && G.isMedia(f.mime))) return null;
-        return G.check(f.bytes, f.mime).then((v) => (v.ok ? null : G.refusal(v, f.mime)));
+        return G.check(f.bytes, f.mime).then((v) => (G.mayLeave(v) ? null : G.refusal(v, f.mime)));
       },
       fileBlurredWord = () => { const G = __G.explicit && __G.explicit.guard; return G ? G.words('blurred') : 'Blurred for safety'; };   // a blocked file's tile
     const meshOccAt = (c) => { const s = meshSeat(); if (!s) return null; return s.occGet(net.topo.ckey(c)); };
@@ -8231,7 +8231,7 @@
           if (G) {
             const v = await G.check(bytes, mime);
             if (!peers.has(p.id) || p.avatarHash === h) return;
-            if (v.why === 'error') return;
+            if (v.why === 'error' || v.why === 'unsupported') return;   // not judged here: the letter shows
             if (!v.ok) { url = await G.blurredUrl(bytes, mime); note = G.words('blurred'); if (!url) return; }
           }
           p.avatarUrl = url;

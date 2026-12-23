@@ -32,6 +32,45 @@
     if (sniff(b) !== 'image/gif' || b.length < 10) return null;
     return { w: b[6] | (b[7] << 8), h: b[8] | (b[9] << 8) };
   }
+  // The largest edge a picture's own header declares (GIF: the screen and every frame; PNG IHDR; JPEG SOFn; WebP
+  // VP8/VP8L/VP8X), read before anything decodes it; 0 when the header cannot be read.
+  function headerEdge(bytes, mime) {
+    const b = u8(bytes), le16 = (o) => b[o] | (b[o + 1] << 8), be16 = (o) => (b[o] << 8) | b[o + 1];
+    if (mime === 'image/gif') {
+      if (b.length < 13) return 0;
+      let edge = Math.max(le16(6), le16(8)), p = 13;
+      if (b[10] & 0x80) p += 3 << ((b[10] & 7) + 1);
+      const skipSubs = () => { while (p < b.length && b[p] !== 0) p += b[p] + 1; p++; };
+      while (p < b.length) {
+        const t = b[p];
+        if (t === 0x3b) return edge;
+        if (t === 0x21) { p += 2; skipSubs(); continue; }
+        if (t !== 0x2c || p + 10 > b.length) return 0;
+        edge = Math.max(edge, le16(p + 5), le16(p + 7));
+        const f = b[p + 9]; p += 10;
+        if (f & 0x80) p += 3 << ((f & 7) + 1);
+        p++; skipSubs();
+      }
+      return edge;   // a GIF that ends without its trailer: the frames read so far
+    }
+    if (mime === 'image/png') return b.length >= 24 && b[12] === 0x49 && b[13] === 0x48 ? Math.max(((b[16] << 24) | (b[17] << 16) | be16(18)) >>> 0, ((b[20] << 24) | (b[21] << 16) | be16(22)) >>> 0) : 0;
+    if (mime === 'image/jpeg') {
+      for (let p = 2; p + 9 <= b.length;) {
+        if (b[p] !== 0xff) return 0;
+        const mk = b[p + 1];
+        if (mk >= 0xc0 && mk <= 0xcf && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) return Math.max(be16(p + 5), be16(p + 7));
+        p += 2 + be16(p + 2);
+      }
+      return 0;
+    }
+    if (mime === 'image/webp' && b.length >= 30) {
+      const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+      if (kind === 'VP8 ') return Math.max(le16(26) & 0x3fff, le16(28) & 0x3fff);
+      if (kind === 'VP8L') return Math.max(1 + (((b[22] & 0x3f) << 8) | b[21]), 1 + (((b[24] & 0xf) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)));
+      if (kind === 'VP8X') return Math.max(1 + (b[24] | (b[25] << 8) | (b[26] << 16)), 1 + (b[27] | (b[28] << 8) | (b[29] << 16)));
+    }
+    return 0;
+  }
   function judge(bytes) {
     const b = u8(bytes);
     if (b.length > MAX_INPUT) return { ok: false, error: 'This file is over 2 MB. Choose a smaller picture.' };
@@ -135,7 +174,7 @@
     const G = root.GifOS && root.GifOS.explicit && root.GifOS.explicit.guard;
     if (!res || !res.ok || !G) return res;
     const v = await G.check(res.bytes, res.mime);
-    if (v.ok) return res;
+    if (G.mayLeave ? G.mayLeave(v) : v.ok) return res;
     return { ok: false, error: G.refusal(v, res.mime), guard: true, explicit: v.why === 'explicit' };
   }
   async function finish(bytes, judged) {
@@ -226,12 +265,13 @@
     const sorted = msgs.slice().sort((a, b) => a.i - b.i);
     return fromB64(sorted.map((m) => m.b).join(''));
   }
-  // One sender's inbox holds ONE picture being put together: a new hash replaces the one before (a sender sends one
-  // picture at a time; its next one is newer), and a picture whose parts pass what 256 KB can be is refused as it comes,
-  // so a sender of endless half pictures holds at most one bag of memory here.
+  // One inbox per sending seat, holding at most ONE picture in progress: a chunk of another picture replaces it, so a
+  // seat cannot pile up partial pictures. A finished picture is the type it says and within MAX_EDGE by its own
+  // header before anything here decodes it (the sender's judge() is that sender's word only).
+  // ...and its parts are refused as soon as they pass what 256 KB can be, so a half picture never holds more.
   const MAX_B64 = Math.ceil(MAX_GIF / 3) * 4;
   function makeInbox() {
-    const bags = new Map();
+    let bag = null;
     return {
       push(msg) {
         if (!msg || msg.k !== 'av') return { error: 'not a picture' };
@@ -244,12 +284,7 @@
         if (MIMES.indexOf(mime) < 0) return { error: 'bad type' };
         const h = String(msg.h || '');
         if (!/^[0-9a-f]{64}$/.test(h)) return { error: 'bad hash' };
-        let bag = bags.get(h);
-        if (!bag || bag.n !== n || bag.mime !== mime) {
-          bag = { n: n, mime: mime, parts: new Array(n), got: 0, chars: 0 };
-          bags.clear();
-          bags.set(h, bag);
-        }
+        if (!bag || bag.h !== h || bag.n !== n || bag.mime !== mime) bag = { h: h, n: n, mime: mime, parts: new Array(n), got: 0, chars: 0 };
         if (bag.over) return { error: 'avatar over 256 KB' };
         if (bag.parts[i] != null) return null;
         if (bag.chars + msg.b.length > MAX_B64) { bag.over = true; bag.parts = []; return { error: 'avatar over 256 KB' }; }
@@ -259,9 +294,12 @@
         if (bag.got < n) return null;
         let bytes;
         try { bytes = fromB64(bag.parts.join('')); }
-        catch (e) { bags.delete(h); return { error: 'bad base64' }; }
-        bags.delete(h);
+        catch (e) { bag = null; return { error: 'bad base64' }; }
+        bag = null;
         if (bytes.length > MAX_GIF) return { error: 'avatar over 256 KB' };
+        if (sniff(bytes) !== mime) return { error: 'not the type it says' };
+        const edge = headerEdge(bytes, mime);
+        if (!edge || edge > MAX_EDGE) return { error: 'avatar over ' + MAX_EDGE + ' pixels' };
         return { done: true, bytes: bytes, mime: mime, hash: h };
       },
     };
@@ -273,7 +311,7 @@
   GifOS.avatar = {
     sniff: sniff, gifSize: gifSize, judge: judge, prepareBytes: prepareBytes, prepareFile: prepareFile,
     prepareDataUrl: prepareDataUrl, chunks: chunks, wireStill: wireStill, join: join, hashBytes: hashBytes, toB64: toB64, fromB64: fromB64,
-    shrinkStill: shrinkStill, makeInbox: makeInbox, chunkDelay: chunkDelay,
+    shrinkStill: shrinkStill, makeInbox: makeInbox, chunkDelay: chunkDelay, headerEdge: headerEdge,
     MAX_INPUT: MAX_INPUT, MAX_GIF: MAX_GIF, MAX_EDGE: MAX_EDGE, MAX_STILL: MAX_STILL,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
