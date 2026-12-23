@@ -46,7 +46,7 @@
   const MAX_ENTRIES = 20000;               // a bound on this device's storage; the oldest leave first, as retention
   const subtle = () => root.crypto.subtle;
   const te = (s) => new TextEncoder().encode(s);
-  const { hex, b64, unb64 } = GifOS.std;
+  const { hex, b64, unb64 } = GifOS.std || require('./core/lib/std.js');   // required where there is no page (the verify command)
   const store = () => { try { return root.localStorage; } catch (e) { return null; } };
   // canonical(v): JSON with object keys sorted, so the hash names the content, not its key order
   function canonical(v) {

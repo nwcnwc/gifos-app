@@ -35,7 +35,7 @@
   // money compares through gifos-bignum.js (old Safari has no BigInt); loaded before this file on pages, required in Node
   const big = () => GifOS.big || require('./gifos-bignum.js');
   const subtle = () => (root.crypto && root.crypto.subtle) || require('crypto').webcrypto.subtle;
-  const { unb64: b64ToBytes, b64: bytesToB64, hex } = GifOS.std;
+  const { unb64: b64ToBytes, b64: bytesToB64, hex } = GifOS.std || require('./core/lib/std.js');   // loaded before this file on pages, required in Node
   const pad32 = (a) => '0x' + String(a).slice(2).toLowerCase().padStart(64, '0');
 
   // nsOf(signer, appId, word) -> 'app:<signer>/<appId>:<word>' (signer: the app's signing identity, as GifOS verified it)

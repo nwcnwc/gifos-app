@@ -6931,13 +6931,6 @@
       bg.querySelector('#nm2cancel').onclick = () => bg.remove();
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
     }
-    function mintHostKey() {
-      const words = ['amber', 'birch', 'cedar', 'daisy', 'ember', 'fern', 'grove', 'harbor', 'iris', 'juniper', 'kelp', 'linen', 'maple', 'north', 'olive', 'pebble', 'quartz', 'river', 'spruce', 'tide', 'violet', 'willow', 'yarrow', 'meadow'];
-      const buf = new Uint32Array(4);
-      crypto.getRandomValues(buf);
-      const pick = (i) => words[buf[i] % words.length];
-      return pick(0) + '-' + pick(1) + '-' + pick(2) + '-' + String(10 + (buf[3] % 90));
-    }
     function wireLobby() {
       const lob = document.getElementById('lobby');
       const toggle = (id) => { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; };
@@ -7000,7 +6993,7 @@
         if (which === 'lob-admin-btn') {
           const n = document.getElementById('lob-admin-name');
           const key = document.getElementById('lob-admin-pass');
-          if (key && !key.value) key.value = mintHostKey();
+          if (key && !key.value) key.value = __C.act.mintHostPassword();
           if (n) n.focus();
         } else if (which === 'lob-join-btn') {
           const j = document.getElementById('lob-join-in');
@@ -7042,7 +7035,7 @@
           document.getElementById('lobby').classList.toggle('form-open', open);
           const n = document.getElementById('lob-admin-name');
           const key = document.getElementById('lob-admin-pass');
-          if (open && key && !key.value) key.value = mintHostKey();
+          if (open && key && !key.value) key.value = __C.act.mintHostPassword();
           if (open) {
             document.getElementById('lob-key-block').hidden = true;
             document.getElementById('lob-key-reveal').hidden = false;
@@ -7088,7 +7081,7 @@
       });
       document.getElementById('lob-keygen').onclick = () => {
         const key = document.getElementById('lob-admin-pass');
-        key.value = mintHostKey();
+        key.value = __C.act.mintHostPassword();
         key.focus();
         key.select();
       };
@@ -7297,7 +7290,7 @@
         document.getElementById('lob-admin').style.display = '';
         document.getElementById('lobby').classList.add('form-open', 'service-ready');
         const key = document.getElementById('lob-admin-pass');
-        if (key && !key.value) key.value = mintHostKey();
+        if (key && !key.value) key.value = __C.act.mintHostPassword();
       }
       document.getElementById('lobby').classList.add('show');
       // No camera until a tap asks for it: the preview paints the join (off).
@@ -13560,7 +13553,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 841, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 840, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
