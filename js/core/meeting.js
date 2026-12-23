@@ -16509,8 +16509,8 @@
         return Promise.resolve(false);
       }
       const j = ROOM.join;
-      // ids only: allFileMeta reads every record without its bytes (allFiles pulls every installed archive out of IndexedDB)
-      return (__G.store.allFileMeta ? __G.store.allFileMeta() : __G.store.allFiles()).then((files) => {
+      // the ids only: the bytes-free meta index, never every app's bytes (a 500 MB app on a phone)
+      return __G.store.allFileMeta().then((files) => {
         const ids = (files || []).map((f) => f && f.id).filter(Boolean);
         return Promise.all(ids.map((id) => __G.store.getState(id + '::room').then((saved) => ({ id, saved })).catch(() => ({ id, saved: null }))));
       }).then((rows) => {
@@ -25418,6 +25418,7 @@
         // Taking over from a client mount: unsubscribe its lane before the
         // host boot replaces the DOM (the iframe goes with it either way).
         if (appClientStop) { try { appClientStop(); } catch (e) {} appClientStop = null; }
+        if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} appHostCtl = null; }   // the app hosted before
         const rec = await __G.store.getFile(fileId);
         appInstall = installFactsOf(rec);
         name = name || (rec && rec.name && rec.name.replace(/\.gif$/i, '')) || 'App';
@@ -25825,6 +25826,8 @@
       appConsent = (yes) => { appStageConsent = yes ? 'ok' : 'no'; appStageApply(); },
       appUnmounted = () => {
         if (appClientStop) { try { appClientStop(); } catch (e) {} }
+        // the owner's own mount ends with the share as a guest's does (its listener, meetings and calendar doors)
+        if (appHostCtl && typeof appHostCtl.stop === 'function') { try { appHostCtl.stop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
       },
       // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo

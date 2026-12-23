@@ -17,6 +17,9 @@
 (function (root) {
   'use strict';
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
+  // Does this site offer a feature (GifOS.env.features: tv, library, corsProxy, store)? Only an explicit false is off.
+  // A site without TV shows no GifOS TV row, card, place or strip; one without the store no way to the App Store.
+  const offers = (name) => { const f = siteEnv().features; return !(f && f[name] === false); };
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const KEY = 'gifos_home_view';
@@ -208,11 +211,13 @@
     const m = ppl.missed[0], i = m.who ? ppl.list.indexOf(m.who) : -1;
     return '<div class="hv-missed" role="status"><span class="hv-dot"></span><span class="hv-missed-t"><b>' + esc(T('missed', { name: m.name })) + '</b> ' + esc(relTime(m.at)) +
       (ppl.missed.length > 1 ? ' · ' + esc(T('missedMore', { n: ppl.missed.length - 1 })) : '') + '</span>' +
-      (i >= 0 ? '<button type="button" class="hv-pill hot" data-act="call:' + i + '">' + svg('phone') + esc(W.callBack) + '</button>' : '<button type="button" class="hv-pill" data-act="rooms">' + esc(W.see) + '</button>') +
+      (i >= 0 ? '<button type="button" class="hv-pill hot" data-act="call:' + esc(m.who.key) + '">' + svg('phone') + esc(W.callBack) + '</button>' : '<button type="button" class="hv-pill" data-act="rooms">' + esc(W.see) + '</button>') +
       '<button type="button" class="hv-x" data-act="missed-clear" title="' + esc(W.clearMissed) + '" aria-label="' + esc(W.clearMissed) + '">✕</button></div>';
   }
+  // A person's actions carry the person's own key, never a place in a list that re-sorts (most recent first) under an
+  // open popup: a Call there must ring the person on that row.
   const personBubble = (p, i, missed) =>
-    '<button type="button" class="hv-person' + (missed ? ' missed' : '') + '" data-act="call:' + i + '" title="' + esc(T('callName', { name: p.name })) + '">' +
+    '<button type="button" class="hv-person' + (missed ? ' missed' : '') + '" data-act="call:' + esc(p.key) + '" title="' + esc(T('callName', { name: p.name })) + '">' +
       '<span class="hv-ring">' + face(p.name) + '<span class="hv-callbadge">' + svg('phone') + '</span></span>' +
       '<span class="hv-person-n">' + esc(p.name) + '</span></button>';
   const addBubble = (label) =>
@@ -223,14 +228,14 @@
     : '<button type="button" class="hv-invite" data-act="invite"><span class="hv-av ghost">' + svg('plus') + '</span><span class="hv-row-t"><b>' + esc(W.addPeople) + '</b><span>' + esc(W.addPeopleSub) + '</span></span></button>');
   const peopleRows = (ppl) => (ppl.list.length ? '<div class="hv-rows">' + ppl.list.map((p, i) =>
     '<div class="hv-row person">' + face(p.name) + '<span class="hv-row-t"><b>' + esc(p.name) + (p.ok ? ' <i class="hv-ok" title="' + esc(W.swapped) + '">✓</i>' : '') + '</b><span>' + esc(p.kind === 'p' ? W.privateRoom : W.cardRoom) + (isMissed(ppl, p) ? ' · ' + esc(W.missedCall) : '') + '</span></span>' +
-    '<button type="button" class="hv-pill" data-act="rename:' + i + '">' + esc(W.rename) + '</button>' +
-    '<button type="button" class="hv-pill hot" data-act="call:' + i + '">' + svg('phone') + esc(W.call) + '</button></div>').join('') + '</div>' : '<p class="hv-quiet">' + esc(W.noPeople) + '</p>');
+    '<button type="button" class="hv-pill" data-act="rename:' + esc(p.key) + '">' + esc(W.rename) + '</button>' +
+    '<button type="button" class="hv-pill hot" data-act="call:' + esc(p.key) + '">' + svg('phone') + esc(W.call) + '</button></div>').join('') + '</div>' : '<p class="hv-quiet">' + esc(W.noPeople) + '</p>');
   const roomKind = (r) => (r.v ? W.hosted : W.majority);
   const roomRow = (r, i, kind) =>
     '<button type="button" class="hv-row" data-act="' + kind + ':' + i + '"><span class="hv-row-ic" style="--h:' + hue(r.room) + '">' + svg(kind === 'cast' ? 'tv' : r.v ? 'key' : 'door') + '</span>' +
       '<span class="hv-row-t"><b>' + esc(r.name) + '</b><span>' + esc((kind === 'cast' ? W.broadcast : roomKind(r)) + (r.saved ? ' · ' + W.saved : r.ts ? ' · ' + relTime(r.ts) : '')) + '</span></span>' +
       '<span class="hv-row-go">' + svg('arrow') + '</span></button>';
-  const tvRow = () =>
+  const tvRow = () => !offers('tv') ? '' :
     '<button type="button" class="hv-row tv" data-act="tv"><span class="hv-row-ic live">' + svg('tv') + '</span><span class="hv-row-t"><b>GifOS TV</b><span>' + esc(W.tvSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>';
   // ---- Live on GifOS.tv ----------------------------------------------------------------------------------------------
   // GifOS.tvIndex.read(): gifos.tv's ONE index of live listings (the same file its directory browses and searches on
@@ -241,6 +246,9 @@
   // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
   const TV_API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
+  // How many listing rows this paint drew (api.tvStrip(n)): the index is read, and pictures checked, only for a strip
+  // that is on screen. A look or a widget size with no strip costs no Worker request and no picture.
+  let tvWant = 0, tvPics = 0;   // tvPics: rows whose pictures were asked for since the last read
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
       if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
@@ -257,7 +265,11 @@
   function tvRefresh() {
     if (tvFailed || tvReading || (tvReadAt && Date.now() - tvReadAt < tvEvery)) return;
     tvReadAt = Date.now();
-    GifOS.tvIndex.read().then((ls) => { tvLive = ls; queuePaint(); tvThumbs(ls); }, () => { tvFailed = true; });
+    GifOS.tvIndex.read().then((ls) => { tvLive = ls; tvPics = 0; queuePaint(); tvThumbs(ls); }, () => { tvFailed = true; });
+  }
+  // after a paint: read only when something on screen asked for the strip
+  function tvAsked() {
+    if (tvWant > 0) { tvRefresh(); if (tvWant > tvPics && tvLive.length) tvThumbs(tvLive); }
   }
   // A listing's thumbnail is drawn only after THIS device has checked it (js/thumb-gate.js: explicit check first, once per
   // picture, nothing sent anywhere). Until then, and for a refused one, the row keeps its icon.
@@ -268,12 +280,13 @@
   function tvThumbs(ls) {
     const G = GifOS.thumbGate;
     if (!G) return;
-    ls.slice(0, 8).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
+    tvPics = Math.max(tvPics, tvWant);
+    ls.slice(0, tvWant).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
   }
   const tvKind = (l) => (l.kind === 'pre' ? W.tvKindPre : l.kind === 'bot' ? W.tvKindBot : W.live);
-  const tvStrip = (n) => (tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
+  const tvStrip = (n) => !offers('tv') ? '' : ((tvWant = Math.max(tvWant, n | 0)), tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
     tvLive.slice(0, n).map((l, i) => '<button type="button" class="hv-row tv" data-act="tvl:' + i + '"><span class="hv-row-ic live">' + (GifOS.thumbGate && l.thumb && GifOS.thumbGate.src(l.thumb) ? '<img class="hv-tvthumb" alt="" src="' + GifOS.thumbGate.src(l.thumb) + '">' : svg('tv')) + '</span><span class="hv-row-t"><b>' + esc(l.title) + '</b><span>' + esc(tvKind(l) + (l.n >= 2 ? ' · ' + T('tvWatching', { n: l.n }) : '')) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>').join('') + '</div>' : '');
-  const liveCard = () => '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
+  const liveCard = () => !offers('tv') ? '' : '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
 
   // ---- popups: every one is a card of the shared popup library (js/dialog.js), which keeps Close on screen ---------------
   let popEl = null;
@@ -301,7 +314,7 @@
       if (!list.length) g.innerHTML = '<p class="hv-quiet">' + esc(W.emptyFolder) + '</p>';
       if (!folder) {
         const f = doc.createElement('div'); f.className = 'hv-sheet-foot';
-        f.innerHTML = '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button><button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
+        f.innerHTML = (offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
           '<button type="button" class="hv-pill" data-act="trash">' + esc(trashLabel()) + '</button>' +
           '<button type="button" class="hv-pill" data-act="view:classic">' + esc(W.arrange) + '</button>';
         body.appendChild(f);
@@ -334,12 +347,13 @@
   }
   // Rename a contact: the name this device shows for them (My Room's rename). The Save sits with Close in the popup's
   // actions, always on screen.
-  function renamePopup(i) {
-    const p = people().list[+i]; if (!p) return;
+  const personByKey = (k) => people().list.find((x) => x.key === k) || null;
+  function renamePopup(key) {
+    const p = personByKey(key); if (!p) return;
     popup(W.renameTitle, (body, bg) => {
       body.innerHTML = '<label class="hv-label" for="hv-rename">' + esc(W.renameLabel) + '</label><input id="hv-rename" class="hv-input" maxlength="' + L().NAME_MAX + '" autocomplete="off" value="' + esc(p.name) + '"><p class="hv-quiet">' + esc(T('renameNote', { name: p.name })) + '</p>';
       const acts = bg.querySelector('.hv-pop-actions'), save = doc.createElement('button');
-      save.type = 'button'; save.className = 'hv-pill hot'; save.dataset.act = 'rename-save:' + i; save.textContent = W.save;
+      save.type = 'button'; save.className = 'hv-pill hot'; save.dataset.act = 'rename-save:' + key; save.textContent = W.save;
       const close = acts.querySelector('[data-act="pop-close"]'); if (close) close.className = 'hv-pill';
       acts.appendChild(save);
       const inp = body.querySelector('input');
@@ -347,8 +361,8 @@
       root.requestAnimationFrame(() => { inp.focus(); inp.select(); });
     });
   }
-  function renameSave(i) {
-    const p = people().list[+i], inp = doc.getElementById('hv-rename'), M = MR(); if (!p || !inp || !M) return;
+  function renameSave(key) {
+    const p = personByKey(key), inp = doc.getElementById('hv-rename'), M = MR(); if (!p || !inp || !M) return;
     const n = inp.value.trim(); if (!n) { inp.focus(); return; }
     M.rename(p.room, p.v, n);
     closePopup(); queuePaint();
@@ -417,7 +431,7 @@
   const api = {
     esc, svg, T, words: W, state, hello, hue, face, myFace, relTime, plain,
     slot: (name) => '<div class="hv-slot" data-slot="' + esc(name) + '"></div>',
-    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvRow, liveCard, tvStrip, meetRows,
+    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvRow, liveCard, tvStrip, meetRows, offers,
     apps, appTile, allApps, shortApps, width: (el) => el.clientWidth || root.innerWidth,
   };
 
@@ -430,9 +444,9 @@
   function paint() {
     const id = current(), def = looks.get(id);
     if (id === 'classic' || !host || !def) return;
-    tvRefresh();
+    tvWant = 0;
     const d = state.data = data(), sig = sigOf(id, d), ctx = { data: d };
-    if (sig === frameSig && host.firstChild) { if (HW()) HW().refresh(host, def, ctx); return; }
+    if (sig === frameSig && host.firstChild) { if (HW()) HW().refresh(host, def, ctx); tvAsked(); return; }
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
@@ -441,6 +455,7 @@
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
     frameSig = sig;
+    tvAsked();
     const meBtn = doc.getElementById('hv-me-btn'); if (meBtn) meBtn.innerHTML = myFace();
     const sc2 = host.querySelector('.hv-scroll'); if (sc2) sc2.scrollTop = top;
     if (typed !== null) { const inp = host.querySelector('.hv-join input'); if (inp) { inp.value = typed; inp.focus(); } }
@@ -455,7 +470,7 @@
     const act = b.dataset.act, i = act.indexOf(':'), verb = i < 0 ? act : act.slice(0, i), arg = i < 0 ? '' : act.slice(i + 1), d = state.data || data();
     const H = hook();
     switch (verb) {
-      case 'call': A.call(d.ppl.list[+arg]); break;
+      case 'call': { const p = personByKey(arg); if (p) { A.call(p); closePopup(); } break; }
       case 'rename': renamePopup(arg); break;
       case 'rename-save': renameSave(arg); break;
       case 'room': { const r = d.rooms[+arg]; if (r) A.room(r.room, r.v); break; }

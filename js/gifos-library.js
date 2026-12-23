@@ -401,7 +401,15 @@
     openFile, download, rename, share, shareUrl, openShare, parseShare, stream, streamShare, endStream,
     remove: (id) => request('DELETE', '/v1/files/' + encodeURIComponent(id)),
     unshare: (shareId) => request('DELETE', '/v1/shares/' + encodeURIComponent(shareId)),
-    abort: async (id) => { const r = await request('DELETE', '/v1/uploads/' + encodeURIComponent(id)); await dropLocal(id); return r; },
+    // Cancel an upload: this browser's copy is the device's own and always goes; telling the library is best effort
+    // (an upload it cannot hear about ends there by itself after its idle limit). A refused or failed DELETE (a plan
+    // that ended, another plan's upload, no network) no longer leaves gigabytes on the device that nothing lists.
+    abort: async (id) => {
+      let r = null;
+      try { r = await request('DELETE', '/v1/uploads/' + encodeURIComponent(id)); } catch (e) { r = null; }
+      await dropLocal(id);
+      return r;
+    },
     _request: request,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GifOS.library;
