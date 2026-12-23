@@ -51,21 +51,36 @@
   // ---- pure rules ------------------------------------------------------------------------------------------------
   // A camera on the wall is a person (by name) in a room: a seat that comes back after a reload has a new id, same tile.
   const tileKey = (roomKey, name) => roomKey + '|' + String(name || '').trim().toLowerCase();
-  // prev / cur: Map tileKey -> { name, room, here, camera, rec, cam, ev, dark, thumbAt, label }
+  // OFFLINE IS A VERDICT, NOT ONE MISSED LOOK. offNow(t, was, now, T): a camera tile is offline once its seated room has not
+  // listed it for MON_OFFLINE_GRACE_MS (a reloading camera, and a release reloads them all, is back inside that), counted
+  // from when this wall's seat in that room was seated (a wall that just rejoined first hears who is there); and it stays
+  // offline until it is here again. A tile whose room this wall lost (t.unknown) keeps what it was.
+  // t: { here, goneAt (when this wall first missed it), seatedAt (its room's seat), unknown, off }; was: its last record.
+  function offNow(t, was, now, T) {
+    if (t.here) return false;
+    if (t.unknown || (was && was.off)) return !!(was ? was.off : t.off);
+    const G = (T && T.MON_OFFLINE_GRACE_MS) || 0;
+    return t.goneAt > 0 && now - t.goneAt >= G && now - (t.seatedAt || 0) >= G;
+  }
+  // prev / cur: Map tileKey -> { name, room, here, off, unknown, camera, rec, cam, ev, dark, thumbAt, label }
   // -> alerts [{ key, kind: 'fall'|'still'|'novideo'|'offline'|'rec'|'back', level: 'alarm'|'warn'|'info', at, text? }]
   function alertsFor(prev, cur, now, T) {
     const out = [], stale = 3 * ((T && T.CAM_THUMB_MS) || 5000);
     const say = (key, kind, level) => out.push({ key, kind, level, at: now });
+    // The camera's alarm word: a new alarm (or one that went up again) is an alarm here; an acknowledgement is news.
+    const live = (a) => !!a && (a.s === 'ask' || a.s === 'up');
+    const alarm = (k, c) => { say(k, WORDS[c.alarm.k] ? c.alarm.k : 'fall', 'alarm'); if (c.alarm.say) out[out.length - 1].text = c.alarm.say; };   // text: the camera's own words ("Nobody seen for 2 hours")
     for (const [k, c] of cur) {
       const p = prev.get(k);
-      if (!p) continue;   // first sight: nothing changed yet
       if (c.person) continue;   // an ordinary person's tile only shows video: no alert of any kind
-      if (p.here && !c.here) { say(k, 'offline', 'warn'); continue; }
-      if (!p.here && c.here) say(k, 'back', 'info');
+      // first sight (this wall just opened, reloaded, or the camera just joined): an alarm already live is raised now,
+      // never silent; anything else has not changed yet
+      if (!p) { if (c.here && !c.unknown && live(c.alarm)) alarm(k, c); continue; }
+      if (c.unknown) continue;   // this wall lost that room (its page reloading, its seat not seated): no verdict either way
+      if (c.off && !p.off) { say(k, 'offline', 'warn'); continue; }
+      if (c.here && p.off) say(k, 'back', 'info');   // only an offline that was said comes back; a reload inside the grace is quiet
       if (!c.here) continue;
-      // The camera's alarm word: a new alarm (or one that went up again) is an alarm here; an acknowledgement is news.
-      const live = (a) => !!a && (a.s === 'ask' || a.s === 'up');
-      if (live(c.alarm) && (!live(p.alarm) || p.alarm.id !== c.alarm.id)) { say(k, WORDS[c.alarm.k] ? c.alarm.k : 'fall', 'alarm'); if (c.alarm.say) out[out.length - 1].text = c.alarm.say; }   // text: the camera's own words ("Nobody seen for 2 hours")
+      if (live(c.alarm) && (!live(p.alarm) || p.alarm.id !== c.alarm.id)) alarm(k, c);
       if (c.alarm && c.alarm.s === 'ack' && !(p.alarm && p.alarm.s === 'ack' && p.alarm.id === c.alarm.id)) say(k, 'ack', 'info');
       const noVid = (x) => !!x && x.here && (!x.camera || x.dark || (x.cam && x.parked && x.thumbAt && now - x.thumbAt > stale));
       if (noVid(c) && !noVid(p)) say(k, 'novideo', 'warn');
@@ -100,7 +115,10 @@
     if (p.cam || (was && !was.person)) return 'cam';
     return p.here !== false && p.camera ? 'person' : null;
   }
-  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords, onWall };
+  // A wall's room is LOST while its page has no state yet (opening, reloading) or its seat is not seated, or while this
+  // device is offline: its tiles then keep what they were (unknown), never "offline" from this wall's own trouble.
+  const roomLost = (st, online) => !st || online === false || !!(st.door && st.door.seated === false);
+  GifOS.monitorRules = { alertsFor, tileKey, WORDS, rank, joinDue, roomWords, onWall, offNow, roomLost };
 
   const doc = root.document;
   if (!doc || !doc.getElementById('monitor')) return;   // the rules alone (a test, another page)
@@ -169,29 +187,58 @@
   let last = new Map(), open = null, log = [];
   const offl = new Map();   // tile key -> { id, s, st (the ladder's state), label, room, v }: a camera offline that this wall rings for
   root.__monitorAlerts = log;   // what this page raised (time, tile, kind): read by tests and the debug export
+  // WHAT THE WALL KNOWS OUTLIVES A RELOAD (a release moving the wall, a crash, a power cut): the camera tiles it had (by
+  // tile key) and the offline rings it was running (same id and ladder state, so no round rings twice). Kept on this
+  // device only; a camera that died while the wall was away is then still missed, and its ladder carries on.
+  const CAMS_KEY = 'gifos_monitor_cams';
+  const known = new Map();   // tile key -> { rk (room key), name }
+  let keptJson = '';
+  try {
+    const j = JSON.parse(root.localStorage.getItem(CAMS_KEY) || '{}') || {};
+    for (const [k, c] of Object.entries(j.cams || {})) if (c && typeof c.rk === 'string') known.set(k, { rk: c.rk, name: String(c.name || '') });
+    for (const [k, o] of Object.entries(j.offl || {})) if (o && Number(o.id) > 0 && (o.s === 'up' || o.s === 'ack') && typeof o.room === 'string') offl.set(k, { id: Number(o.id), s: o.s, st: o.st && typeof o.st === 'object' ? o.st : {}, room: o.room, v: String(o.v || ''), label: String(o.label || ''), by: o.by ? String(o.by) : undefined });
+  } catch (e) {}
+  function keepKnown(cur, list) {
+    const ks = new Set((list || rooms()).map(roomKeyOf));
+    for (const [k, t] of cur) if (!t.person && t.wasCam && !t.unknown) known.set(k, { rk: t.f.k, name: t.name });
+    for (const [k, c] of known) if (!ks.has(c.rk)) known.delete(k);   // a room taken off the wall
+    const j = JSON.stringify({ cams: Object.fromEntries(known), offl: Object.fromEntries(Array.from(offl, ([k, o]) => [k, { id: o.id, s: o.s, st: o.st, room: o.room, v: o.v, label: o.label, by: o.by }])) });
+    if (j !== keptJson) { keptJson = j; try { root.localStorage.setItem(CAMS_KEY, j); } catch (e) {} }
+  }
   function readAll() {
-    const cur = new Map();
+    const cur = new Map(), now = Date.now(), online = root.navigator ? root.navigator.onLine : true;
     for (const f of frames.values()) {
       const a = f.api(); const s = a && a.state ? a.state() : null;
       f.st = s;   // the room card reads it (null: the room's page is still opening)
-      if (!s) continue;
+      f.lost = roomLost(s, online);
+      if (f.lost) { f.seatedAt = 0; continue; }   // its tiles keep what they were (below)
+      if (!f.seatedAt) f.seatedAt = now;
       for (const p of s.people) {
         const k = tileKey(f.k, p.name);
         const was = last.get(k), kind = onWall(p, was);
         if (!kind) continue;   // a camera seat stays once it was one (its picture went off, it went offline); a person is a tile while the camera is on
-        cur.set(k, { k, f, id: p.id, name: p.name, here: p.here !== false, camera: p.camera, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
+        const here = p.here !== false;
+        cur.set(k, { k, f, id: p.id, name: p.name, here, goneAt: here ? 0 : (was && !was.here && was.goneAt) || now, seatedAt: f.seatedAt, camera: p.camera, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
       }
       f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere; f.locked = !!s.locked;
+      // a camera this wall had before it reloaded and that its seated room does not list: on the wall, missing (from now)
+      for (const [k, c] of known) if (c.rk === f.k && !cur.has(k) && !last.has(k)) cur.set(k, { k, f, name: c.name, here: false, goneAt: now, seatedAt: f.seatedAt, off: !!(offl.get(k) && offl.get(k).s === 'up'), camera: false, cam: true, person: false, wasCam: true, alarm: null, thumbAt: 0, parked: true });
     }
-    // a camera that was here and is gone stays on the wall, offline (a person's tile just goes)
-    for (const [k, p] of last) if (!cur.has(k) && !p.person) cur.set(k, Object.assign({}, p, { here: false, thumbAt: p.thumbAt }));
-    for (const [k, t] of cur) t.offAlarm = offl.has(k) && offl.get(k).s === 'up';
+    // a camera that was here and is gone stays on the wall, missing (a person's tile just goes); in a room this wall lost
+    // it keeps what it was, unknown
+    for (const [k, p] of last) {
+      if (cur.has(k) || (p.person && !p.f.lost)) continue;
+      if (p.f.lost) cur.set(k, Object.assign({}, p, { unknown: true }));
+      else if (!p.person) cur.set(k, Object.assign({}, p, { here: false, unknown: false, goneAt: p.here || p.unknown ? (p.here ? now : p.goneAt || now) : p.goneAt || now, seatedAt: p.f.seatedAt }));
+    }
+    for (const [k, t] of cur) { t.off = offNow(t, last.get(k), now, T()); t.offAlarm = offl.has(k) && offl.get(k).s === 'up'; }
     return cur;
   }
   function beep(level) {
     try {
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
       const ac = beep.ac || (beep.ac = new AC());
+      if (ac.state !== 'running' && ac.resume) ac.resume().catch(() => {});   // a context made before any tap starts suspended
       const o = ac.createOscillator(), g = ac.createGain();
       o.frequency.value = level === 'alarm' ? 880 : 660; g.gain.value = 0.08;
       o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (level === 'alarm' ? 0.6 : 0.2));
@@ -203,9 +250,20 @@
     const title = (a.text || WORDS[a.kind]) + ': ' + labelOf(t), body = new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const N = native();
     if (N) { N.request('monitor.alert', { tag: 'mon-' + t.k, title, body, level: a.level }).catch(() => {}); return; }
-    try { if (root.Notification && root.Notification.permission === 'granted') new root.Notification(title, { body, tag: 'mon-' + t.k }); } catch (e) {}
+    if (!(root.Notification && root.Notification.permission === 'granted')) return;
+    // through this site's service worker (Android Chrome has no page Notification constructor; an alarm stays until seen),
+    // the page's own notification only where there is none
+    const opts = { body, tag: 'mon-' + t.k, renotify: true, requireInteraction: a.level === 'alarm', data: { kind: 'alarm', url: root.location.pathname } };
+    swReg().then((reg) => {
+      if (reg && reg.showNotification) return reg.showNotification(title, opts);
+      new root.Notification(title, { body, tag: opts.tag });
+    }).catch(() => {});
   }
-  function unnotify(t) { const N = native(); if (N) N.request('monitor.clear', { tag: 'mon-' + t.k }).catch(() => {}); }
+  const swReg = () => { try { const sw = root.navigator && root.navigator.serviceWorker; return sw && sw.getRegistration ? sw.getRegistration().catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } };
+  function unnotify(t) {
+    const N = native(); if (N) { N.request('monitor.clear', { tag: 'mon-' + t.k }).catch(() => {}); return; }
+    swReg().then((reg) => (reg && reg.getNotifications ? reg.getNotifications({ tag: 'mon-' + t.k }) : [])).then((l) => { for (const n of l || []) n.close(); }).catch(() => {});
+  }
   // A tile is named as the camera names itself: a camera's seat name is the label it was set up with ("Bedroom"), what the
   // meeting's own tile shows. A care camera's room name is random (made on the device), so it is never the name on the wall;
   // it is the fallback only for a camera with no name.
@@ -222,7 +280,7 @@
       if (a.level !== 'info') notify(a, t);
       else if (a.kind === 'ack' || a.kind === 'back') unnotify(t);
       if (a.level === 'alarm') { const api = t.f.api(); if (api && t.id) api.open(t.id, true); }   // an alarm shows full video until acknowledged
-      if (a.kind === 'offline' && t.wasCam) offl.set(a.key, { id: a.at, s: 'up', st: {}, room: t.f.r.room, v: t.f.r.v, label: labelOf(t) });
+      if (a.kind === 'offline' && t.wasCam && !(offl.has(a.key) && offl.get(a.key).s === 'up')) offl.set(a.key, { id: a.at, s: 'up', st: {}, room: t.f.r.room, v: t.f.r.v, label: labelOf(t) });
       if (a.kind === 'back' && offl.has(a.key)) offl.get(a.key).s = 'ack', offl.get(a.key).by = WORDS.back;
     }
   }
@@ -242,14 +300,22 @@
     try {
       const now = Date.now();
       for (const [k, o] of offl) {
+        if (o.retryAt && now < o.retryAt) continue;
         const step = B.ladder({ id: o.id, s: o.s }, o.st, now, T());
-        if (!step) { if (o.s !== 'up') offl.delete(k); continue; }
-        o.st = step.st;
+        // ended: delete only once the ladder has nothing left to say (never rung, or the phones were told); an
+        // acknowledgement inside the Doorbell's cool-down waits for its "back" ring instead of vanishing
+        if (!step) { if (o.s !== 'up' && (!((o.st && o.st.round) > 0) || o.st.acked)) offl.delete(k); continue; }
+        let sent = 0;
         for (const tier of step.tiers) {
           const r = await B.pressAll(o.room, o.v, { n: o.label, a: step.ack ? 'ack' : 'offline', id: o.id, by: step.ack ? o.by : undefined }, B.alarmCall(o.id, step.round) + (step.ack ? 'a' : ''), tier).catch(() => null);
+          sent += r ? r.sent | 0 : 0;
           log.push({ at: now, key: k, name: o.label, room: o.room, kind: step.ack ? 'ring-end' : 'ring', level: 'info', tier, round: step.round, sent: r ? r.sent : 0 });
           if (log.length > 500) log.shift();
         }
+        // a round that reached nobody is tried again (same call id) every CAM_RING_RETRY_MS for at most CAM_ESC_MS, as the camera does
+        const gap = T().CAM_RING_RETRY_MS || 0;
+        if (!sent && gap > 0 && ((o.tries | 0) + 1) * gap <= (T().CAM_ESC_MS || 0)) { o.tries = (o.tries | 0) + 1; o.retryAt = now + gap; continue; }
+        o.st = step.st; o.tries = 0; o.retryAt = 0;
         if (step.ack) offl.delete(k);
       }
     } finally { ringing = false; }
@@ -287,15 +353,15 @@
     };
     img.src = 'data:image/' + (th.t === 'bmp' ? 'bmp' : 'jpeg') + ';base64,' + th.d;
   }
-  function paint(cur) {
+  function paint(cur, list) {
     const now = Date.now();
     for (const t of cur.values()) {
       const el = tileEl(t);
       el.querySelector('.nm').textContent = labelOf(t);
       el.querySelector('.rm').textContent = '';
-      const st = !t.here ? 'Offline' : !t.camera ? 'Camera off' : t.dark ? 'No picture' : t.moved ? 'Moved ' + ago(now - t.moved) : 'Online';
+      const st = t.unknown ? 'Reconnecting\u2026' : !t.here ? (t.off ? 'Offline' : 'Reconnecting\u2026') : !t.camera ? 'Camera off' : t.dark ? 'No picture' : t.moved ? 'Moved ' + ago(now - t.moved) : 'Online';
       el.querySelector('.st').textContent = st;
-      el.dataset.state = !t.here ? 'offline' : (!t.camera || t.dark) ? 'novideo' : 'online';
+      el.dataset.state = t.unknown || (!t.here && !t.off) ? 'reconnecting' : !t.here ? 'offline' : (!t.camera || t.dark) ? 'novideo' : 'online';
       el.querySelector('.rec').hidden = !t.rec;
       const al = t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up') ? t.alarm : null, off = offl.get(t.k);
       const acked = t.alarm && t.alarm.s === 'ack' ? t.alarm : null;
@@ -320,15 +386,19 @@
       if (t.here) drawThumb(el.querySelector('canvas'), t);
     }
     for (const [k, el] of tiles) if (!cur.has(k)) { el.remove(); tiles.delete(k); }   // a person's tile goes with their camera
-    const n = cur.size, off = Array.from(cur.values()).filter((t) => !t.here).length;
+    const n = cur.size, off = Array.from(cur.values()).filter((t) => t.off).length;
     const ask = Array.from(frames.values()).filter((f) => f.locked).length;
     const askWords = ask ? (ask === 1 ? '1 room needs its password' : ask + ' rooms need their password') : '';
-    const nr = paintRooms(cur);
-    doc.getElementById('sum').textContent = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (nr ? (nr === 1 ? '1 room' : nr + ' rooms') + ', no cameras yet' : 'No rooms yet: add one below.');
+    const nr = paintRooms(cur, list);
+    const sumText = n ? n + (n === 1 ? ' camera' : ' cameras') + (off ? ', ' + off + ' offline' : '') + (askWords ? ', ' + askWords : '') : askWords || (nr ? (nr === 1 ? '1 room' : nr + ' rooms') + ', no cameras yet' : 'No rooms yet: add one below.');
+    const sum = doc.getElementById('sum'); if (sum.textContent !== sumText) sum.textContent = sumText;   // a live region: written only when it changes
     paintAsks();
     paintLockAlert(cur);
-    const ul = doc.getElementById('alerts');
-    ul.innerHTML = log.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.label || a.name) + ' <span class="quiet">' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
+    // the assertive alert list: rebuilt only when an alert was added (never twice a second, re-read by a screen reader)
+    const ul = doc.getElementById('alerts'), shown = log.filter((a) => !/^ring/.test(a.kind)), ak = shown.length + '|' + (shown.length ? shown[shown.length - 1].at + shown[shown.length - 1].key : '');
+    if (ul.dataset.k === ak) return;
+    ul.dataset.k = ak;
+    ul.innerHTML = shown.slice(-8).reverse().map((a) => '<li data-level="' + esc(a.level) + '"><b>' + esc(a.text || WORDS[a.kind]) + '</b> ' + esc(a.label || a.name) + ' <span class="quiet">' + esc(new Date(a.at).toLocaleTimeString()) + '</span></li>').join('');
   }
   // THE ROOMS ON THE WALL. Every room added shows at once as a card on the wall that says where it stands (roomWords):
   // opening, its password, the meeting's own words at the door, nobody here, people but no camera. Its cameras take its
@@ -348,8 +418,9 @@
     cards.set(k, el);
     return el;
   }
-  function paintRooms(cur) {
-    const list = rooms(), keep = new Set();
+  function paintRooms(cur, list) {
+    list = list || rooms();
+    const keep = new Set();
     for (const r of list) {
       const k = roomKeyOf(r); keep.add(k);
       const f = frames.get(k);
@@ -358,7 +429,7 @@
       const el = cardEl(r, k);
       el.hidden = w.state === 'cams';
       el.dataset.state = w.state;
-      el.querySelector('.st').textContent = w.words;
+      const stEl = el.querySelector('.st'); if (stEl.textContent !== w.words) stEl.textContent = w.words;   // aria-live: only on change
       el.querySelector('[data-act="remove"]').hidden = !r.added;
       el.style.order = '3';
     }
@@ -456,8 +527,10 @@
       lockBox.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;display:grid;gap:6px;padding:10px 12px;background:#a62626;color:#fff;font:600 17px system-ui,sans-serif;text-align:center';
       doc.documentElement.appendChild(lockBox);   // outside the body, which the lock makes inert
     }
-    lockBox.textContent = '';
-    for (const t of hot) {
+    const sig = hot.map((t) => t.k + '|' + labelOf(t)).join('\n');
+    const fresh = lockBox.dataset.sig !== sig;   // the assertive box is rewritten only when its rooms change
+    if (fresh) { lockBox.dataset.sig = sig; lockBox.textContent = ''; }
+    for (const t of fresh ? hot : []) {
       const d = doc.createElement('div'); d.dataset.key = t.k; d.dataset.mon = 'lock-alert';
       d.textContent = 'Room ' + labelOf(t) + ' needs help: unlock to view';
       lockBox.appendChild(d);
@@ -502,20 +575,25 @@
     t.f.el.classList.remove('full'); doc.body.classList.remove('full-on');
     doc.getElementById('full-bar').hidden = true;
   }
-  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, person: !!t.person, blur: t.blur, why: t.why || '', rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })) };
+  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, person: !!t.person, blur: t.blur, why: t.why || '', rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })), tick: () => tick() };
 
   function tick() {
-    for (const r of rooms()) frameFor(r);
+    const list = rooms();   // read once a tick (it parses this device's room list)
+    for (const r of list) frameFor(r);
     // a lock needs an unlock: with the lock on (any minutes) and none set up, the wall asks for the set-up (the lock screen covers the rooms; only alerts show above it)
     try { const C = GifOS.care; if (C && C.wall && C.wallMin() > 0 && !C.hasUnlock() && !C.locked()) C.lock('setup'); } catch (e) {}
     // a room starts quiet: the Monitor listens only to the camera it has open
     for (const f of frames.values()) { const a = f.api(); if (a && !f.quiet) { a.listen(false); f.quiet = true; } }
     const cur = readAll();
     raise(alertsFor(last, cur, Date.now(), T()), cur);
+    // a camera this wall rings for as offline that is here again: its ladder ends with the "back" ring (also one kept
+    // over a reload, whose return this page never saw as a change)
+    for (const [k, o] of offl) { const t = cur.get(k); if (o.s === 'up' && t && t.here && !t.unknown) { o.s = 'ack'; o.by = WORDS.back; } }
+    keepKnown(cur, list);
     settle(last, cur);
     for (const [k, t] of cur) { const o = last.get(k); if (o && t.id === undefined) t.id = o.id; }
     last = cur;
-    paint(cur);
+    paint(cur, list);
     if (offl.size) ringOffline().catch(() => {});
     // The app keeps the wall running with the screen off (a foreground service naming how many rooms it watches).
     const N = native(), n = frames.size;

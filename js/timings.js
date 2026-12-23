@@ -94,6 +94,7 @@
     CAM_ESC_MS: 120000,   // ms
     CAM_FALL_STILL_MS: 4000,   // ms
     CAM_FALL_WIN_MS: 3000,   // ms
+    CAM_GRAB_STALL_MS: 32500,   // ms
     CAM_LOOK_MS: 500,   // ms
     CAM_MOTION_BEAT_MS: 5000,   // ms
     CAM_POSE_BURST_GAP_MS: 20000,   // ms
@@ -101,13 +102,19 @@
     CAM_POSE_DUTY_PHONE_PCT: 5,   // pct
     CAM_POSE_GAP_MAX_MS: 15000,   // ms
     CAM_RERING_MS: 300000,   // ms
+    CAM_REVIVE_BACKOFF_CAP_MS: 60000,   // ms
+    CAM_REVIVE_BACKOFF_MS: 3000,   // ms
     CAM_RINGS_MAX: 8,   // count
+    CAM_RING_RETRY_MS: 5000,   // ms
     CAM_STILL_MS: 7200000,   // ms
     CAM_THUMB_MAX_MS: 60000,   // ms
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
     CARE_NAV_KEEP_MS: 5000,   // ms
+    CARE_PIN_FREE_TRIES: 3,   // count
+    CARE_PIN_WAIT_MAX_MS: 900000,   // ms
+    CARE_PIN_WAIT_MS: 30000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARE_WALL_LOCK_MIN: 15,   // min
     CARRY_ASK_MS: 4000,   // ms
@@ -267,6 +274,7 @@
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
     MON_JOIN_GAP_MS: 500,   // ms
+    MON_OFFLINE_GRACE_MS: 20000,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms

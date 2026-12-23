@@ -52,7 +52,7 @@
     if (!B || typeof B.files !== 'function' || !(root.navigator && root.navigator.storage && root.navigator.storage.getDirectory)) return;
     B.files().then(function (list) {
       var n = 0, bytes = 0;
-      for (var i = 0; i < list.length; i++) if (/\.webm$/.test(list[i].name)) { n++; bytes += list[i].size; }
+      for (var i = 0; i < list.length; i++) if (B.isRecording(list[i].name)) { n++; bytes += list[i].size; }
       var size = (I() && I().fmt && I().fmt.fileSize) ? I().fmt.fileSize(bytes) : Math.round(bytes / 1e6) + ' MB';
       $('bc-kept').textContent = n ? w('keptNow', { n: n, size: size }) : w('keptNone');
     }).catch(function () {});

@@ -138,6 +138,10 @@
     return out('mark', 'mark');
   }
 
+  // isRecording(name) -> true for a recorded media segment this file keeps (the one rule the recorder's own names follow and the
+  // Bodycam page counts by): buf-/event-/audio-/meeting- + any media extension, sealed ('.gifosseal' after it) or not; never
+  // an event note (.json), a chain (.jsonl) or credentials (.c2pa).
+  function isRecording(name) { return /^(?:buf|event|audio|meeting)-.*\.(?:webm|mp4|m4a)$/.test(String(name || '').replace(/\.gifosseal$/i, '')); }
   // The EVENT files older than keepMs (by the event's start time in the name: event-<start>..., meeting-<start>-...).
   function eventsExpired(names, now, keepMs) {
     if (!(keepMs > 0)) return [];
@@ -710,7 +714,7 @@
     };
   }
 
-  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, eventsExpired, overQuota, effective, sanitize, STORE_LINE,
+  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, eventsExpired, isRecording, overQuota, effective, sanitize, STORE_LINE,
     canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue, press, pressRule };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);

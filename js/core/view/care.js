@@ -29,19 +29,22 @@
     const M = () => GifOS.careMonitor || {};
     const mk = (tag, attrs, text) => { const e = doc.createElement(tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
     const hhmm = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
-    // camera(state, act): state {on, paused (until, ms; 0 = live), picks [pause minutes], watching [names], lookIn (text or
-    // null), dark}; act(what, min): 'pause' (one of the picks) | 'resume' | 'help' (the Core decides; this only reports the press).
+    // camera(state, act): state {on, paused (until, ms; 0 = live), picks [pause minutes], watching [names], lookIn (text while
+    // that seat looks in, or null), lookedIn ({text, at} once it left, or null), lookAt, dark}; act(what, min): 'pause' (one of the picks) | 'resume' | 'help' (the Core decides; this only reports the press).
     function camera(state, act) {
       if (!state || !state.on) { if (box) { box.remove(); box = null; } return; }
       if (!doc.getElementById('care-cam-css')) { const st = mk('style', { id: 'care-cam-css' }); st.textContent = CAM_CSS; (doc.head || doc.documentElement).appendChild(st); }
       if (!box) { box = mk('div', { id: 'care-cam', role: 'status', 'aria-live': 'polite' }); doc.documentElement.appendChild(box); }   // outside the body: a lock's inert never reaches it
-      const look = state.lookIn || (box.dataset.look || '');
-      box.dataset.look = look;
+      // the Core holds the look-in (present while that seat receives the picture, then past with its time); only a
+      // new look-in is announced as an alert, never a repaint of the same one
+      const look = state.lookIn || (state.lookedIn && state.lookedIn.text ? state.lookedIn.text + ' at ' + hhmm(state.lookedIn.at) : '');
+      const fresh = !!state.lookIn && String(state.lookAt || '') !== (box.dataset.lookAt || '');
+      if (state.lookIn) box.dataset.lookAt = String(state.lookAt || '');
       box.textContent = '';
       box.appendChild(mk('div', { class: 'care-cam-line', 'data-care-cam': 'line' }, state.paused ? 'Camera paused until ' + hhmm(state.paused) + '. It comes back on by itself.' : (M().MONITORED_TEXT || 'This room is monitored. Camera and microphone on.')));
       const who = M().watchingText ? M().watchingText(state.watching || []) : '';
       if (who) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'who' }, who));
-      if (look) box.appendChild(mk('div', { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' }, look));
+      if (look) box.appendChild(mk('div', fresh ? { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' } : { class: 'care-cam-look', 'data-care-cam': 'look' }, look));
       if (state.dark) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'dark' }, 'Too dark to watch.'));
       const btns = mk('div', { class: 'care-cam-btns' });
       if (state.paused) { const b = mk('button', { type: 'button', 'data-care-cam': 'resume' }, 'Turn the camera back on'); b.onclick = () => { try { act('resume'); } catch (e) {} }; btns.appendChild(b); }
@@ -185,6 +188,7 @@
     chip.appendChild(el('span', { 'data-care': 'who' }, st ? '✓ ' + st.staffName + ' · ' + (ROLE_WORD[st.role] || st.role) : ROLE_WORD.visitor));
     if (C.lockable()) { const b = el('button', { type: 'button', 'data-care': 'lock-now' }, 'Lock'); b.onclick = () => { C.lock('tap'); paintLock(); }; chip.appendChild(b); }
     if (GifOS.careAudit && GifOS.careAudit.download && st) { const b = el('button', { type: 'button', 'data-care': 'audit-export' }, 'Audit log'); b.onclick = () => { GifOS.careAudit.download().catch(() => {}); }; chip.appendChild(b); }
+    if (GifOS.careAudit && GifOS.careAudit.unsaved && GifOS.careAudit.unsaved()) chip.appendChild(el('span', { 'data-care': 'audit-unsaved' }, 'Audit log cannot be saved: export it now'));
   }
 
   // ---- what the logic is fed ------------------------------------------------------------------------------------------

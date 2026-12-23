@@ -108,6 +108,11 @@
     S.link = link; S.step = 'code';
     button(acts, 'go', 'Go live', () => { S.step = 'live'; root.location.assign(link); root.location.reload(); });
   }
+  // keepStorage(): ask the browser not to clear this device's storage (the care pass, the audit log, the Doorbell record);
+  // the answer is kept in S.persisted (true / false / null when the browser has no such call)
+  async function keepStorage() {
+    try { const N = root.navigator; S.persisted = N && N.storage && N.storage.persist ? (await N.storage.persist()) === true : null; } catch (e) { S.persisted = null; }
+  }
   // ---- everyone else: notifications (the Doorbell) and adding cameras ----------------------------------------------------
   function watcherSteps(staff) {
     S.kind = staff ? 'staff' : 'family';
@@ -122,6 +127,7 @@
       let w = '';
       try { if (H) w = await H.set(true); else if (GifOS.bell) await GifOS.bell.enable(); } catch (e) { w = String((e && e.message) || e); }
       const st = H ? H.status() : { mode: GifOS.bell && GifOS.bell.on() ? 'push' : 'off', text: '', more: '' };
+      await keepStorage();   // after the notification answer: browsers weigh it when they grant
       li1.className = st.mode === 'push' ? 'done' : '';
       said.textContent = [w, st.text, st.more].filter(Boolean).join(' ');
     });
@@ -152,6 +158,7 @@
     let staff = null;
     try { staff = R.care && R.care.staff ? await R.care.staff() : null; } catch (e) {}
     S.step = 'installed';
+    if (rights.standingCamera === true) await keepStorage();
     if (rights.standingCamera === true) cameraSteps(); else watcherSteps(!!(staff && staff.role !== 'visitor'));
   }
   function start() {

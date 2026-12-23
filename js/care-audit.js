@@ -68,7 +68,10 @@
     try { const o = JSON.parse(store().getItem(LOG_KEY) || 'null'); if (o && Array.isArray(o.entries) && typeof o.base === 'string') return o; } catch (e) {}
     return { v: 1, base: ZERO, entries: [] };
   }
-  function writeLog(o) { try { store().setItem(LOG_KEY, JSON.stringify(o)); } catch (e) {} }
+  function writeLog(o) { try { store().setItem(LOG_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  let unsaved = false;   // the last entry could not be kept (storage full): the chip says so until one is kept
+  // inLock(fn): one tab or frame at a time reads and writes the log (Web Locks, when the browser has them)
+  const inLock = (fn) => { try { const L = root.navigator && root.navigator.locks; if (L && L.request) return L.request(LOG_KEY, fn); } catch (e) {} return fn(); };
   function deviceId() {
     try {
       let id = store().getItem(DEVICE_KEY);
@@ -98,7 +101,7 @@
   // add(kind, fields) -> Promise of the entry written. Entries are written one at a time, in the order they were handed.
   function add(kind, fields) {
     const at = Date.now();
-    const job = queue.then(async () => {
+    const job = queue.then(() => inLock(async () => {
       const o = trim(readLog(), at);
       const last = o.entries.length ? o.entries[o.entries.length - 1] : null;
       const e = { n: last ? last.n + 1 : 1, at, kind: String(kind).slice(0, KIND_LEN), f: clean(fields), prev: last ? last.h : o.base };
@@ -112,12 +115,21 @@
       if ((tail ? tail.h : now.base) !== e.prev) { e.n = tail ? tail.n + 1 : 1; e.prev = tail ? tail.h : now.base; e.h = await entryHash(e.prev, e); delete e.sig; delete e.key;
         try { const s = GifOS.rights && GifOS.rights.care ? await GifOS.rights.care.sign(e.h) : null; if (s) { e.key = s.key; e.sig = s.sig; } } catch (x) {} }
       now.entries.push(e);
-      writeLog(now);
+      // storage full: the oldest entries leave (as retention, the base moves) until the new one fits
+      let ok = writeLog(now);
+      while (!ok && now.entries.length > 1) {
+        const k = Math.max(1, Math.min(now.entries.length - 1, Math.floor(now.entries.length / 10)));
+        now.base = now.entries[k - 1].h; now.entries = now.entries.slice(k);
+        ok = writeLog(now);
+      }
+      unsaved = !ok;
+      if (!ok) throw new Error('audit log cannot be saved');
       return e;
-    });
+    }));
     queue = job.catch(() => null);
     return job;
   }
+  function isUnsaved() { return unsaved; }
   function entries() { return readLog().entries.slice(); }
 
   // ---- export and verify ------------------------------------------------------------------------------------------------
@@ -221,7 +233,7 @@
     C.note(kind, f);
     return true;
   }
-  GifOS.careAudit = { KIND, KEEP_DAYS, ALARM_KINDS, alarm, add, entries, exportLog, verify, download, sanitize, canonical };
+  GifOS.careAudit = { KIND, KEEP_DAYS, ALARM_KINDS, alarm, add, unsaved: isUnsaved, entries, exportLog, verify, download, sanitize, canonical };
   if (typeof module === 'object' && module && module.exports) module.exports = GifOS.careAudit;
 
   // ---- the organization's check, on its own machine ----------------------------------------------------------------------
