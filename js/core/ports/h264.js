@@ -105,7 +105,8 @@
     if (!W || typeof W.MediaStreamTrack !== 'function' || typeof W.RtpPacket !== 'function' || typeof W.RtpHeader !== 'function') throw new Error('h264 port: opts.werift is required');
     const GAP_MS = opts.timings && +opts.timings.VP8_PLI_GAP_MS;
     if (!(GAP_MS > 0)) throw new Error('h264 port: opts.timings.VP8_PLI_GAP_MS is required');
-    const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+    // the monotonic clock: a time service stepping the wall clock back must not hold every picture's RTP time still
+    const now = typeof opts.now === 'function' ? opts.now : () => performance.now();
 
     function codec(fb) {
       if (typeof W.useH264 !== 'function') throw new Error('h264 port: this webrtc port has no H.264 codec');
@@ -124,7 +125,7 @@
       // as Annex B, for the host to decode when the check looks. One copy per IDR; nothing is decoded here.
       let lastKey = null;
       track.gifosKey = () => lastKey;
-      let sps = null, pps = null, seq = (Math.random() * 0xffff) | 0, t0 = -1, lastTs = -1, started = false, closed = false, askOpen = 0;
+      let sps = null, pps = null, seq = (Math.random() * 0xffff) | 0, t0 = -1, lastTs = -1, lastT = -Infinity, started = false, closed = false, askOpen = 0;
       // The frames this source has sent: a stager's beat carries the count, so its viewers tell a still picture from a dead one.
       track.gifosFrames = () => st.frames;
       // THE SEND LADDER'S STEP (the plane's adapt): { maxBitrate, maxFramerate, scaleDown } for this camera; the host hands it to
@@ -163,6 +164,8 @@
         if (!started) { st.dropped++; return { sent: 0 }; }
         const t = typeof ms === 'number' && isFinite(ms) ? ms : now();
         if (t0 < 0) t0 = t;
+        else if (t < lastT) t0 = t - (lastTs + 3000) / CLOCK;   // the capture time went back (a clock step): re-anchor so the RTP clock keeps its pace (one 30 fps frame on)
+        lastT = t;
         let ts = Math.round((t - t0) * CLOCK);
         if (ts <= lastTs) ts = lastTs + 1;   // the RTP clock never stands still or goes back
         lastTs = ts;
@@ -179,7 +182,7 @@
           let n = 0; for (const u of nals) n += 4 + u.length;
           const kb = new Uint8Array(n); let at = 0;
           for (const u of nals) { kb.set([0, 0, 0, 1], at); kb.set(u, at + 4); at += 4 + u.length; }
-          lastKey = { bytes: kb, at: st.lastKeyAt, codec: 'h264' };
+          lastKey = { bytes: kb, at: Date.now(), codec: 'h264' };   // wall time: readers (xv.js) compare it with Date.now()
           if (askOpen) { st.keyAfterAskMs.push(st.lastKeyAt - askOpen); if (st.keyAfterAskMs.length > 50) st.keyAfterAskMs.shift(); askOpen = 0; }
         }
         return { sent: pk.length, key: idr };
