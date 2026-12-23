@@ -239,7 +239,7 @@
         super(ctx); this.numberOfInputs = 0;
         const s = o && o.mediaStream, t = s && s.getAudioTracks && s.getAudioTracks()[0];
         if (!t) throw new Error('InvalidStateError: the MediaStream has no audio track');
-        this.mediaStream = s; this._fifo = new Fifo(); this._rate = RTP_RATE;
+        this.mediaStream = s; this._track = t; this._fifo = new Fifo(); this._rate = RTP_RATE;
         const tap = made.get(t);
         if (tap) { this._unsub = tap.listen((x) => this._fifo.push(x)); this._rate = RTP_RATE; }
         else if (t.onReceiveRtp && typeof t.onReceiveRtp.subscribe === 'function') this._unsub = decodedTap(t).listen((x) => this._fifo.push(x), ctx);
@@ -247,7 +247,10 @@
         ctx._srcs.add(this);
       }
       disconnect(d) { super.disconnect(d); if (!this.outputs.size && this._unsub) { this._unsub(); this._unsub = null; this.context._srcs.delete(this); } }
-      _render(q, n) { const want = Math.round(n * this._rate / this.context.sampleRate); return resample(this._fifo.take(want), this._rate, this.context.sampleRate).subarray(0, n); }
+      _render(q, n) {
+        const want = Math.round(n * this._rate / this.context.sampleRate), out = resample(this._fifo.take(want), this._rate, this.context.sampleRate).subarray(0, n);
+        return this._track.enabled === false ? new Float32Array(out.length) : out;   // a switched-off track is silence (playoutHold), its queue still drains
+      }
     }
     // a sink to a MediaStream: one werift audio track carrying the mix as Opus RTP (and a tap for local sources)
     class MediaStreamAudioDestinationNode extends AudioNode {
@@ -289,13 +292,14 @@
       constructor(ctx) { super(ctx); this._sink = true; this.numberOfOutputs = 0; this.maxChannelCount = 2; }
     }
 
+    // The audio clock is the monotonic one (performance.now): a time service stepping the wall clock back must not stop the quanta.
     // ---- the context ------------------------------------------------------------------------------------------
     class AudioContext {
       constructor(o) {
         const r = o && +o.sampleRate;
         this.sampleRate = r >= 8000 && r <= 96000 ? r : RTP_RATE;
         this._sinks = new Set(); this._active = new Set(); this._srcs = new Set(); this._codecs = new Set(); this._q = 0; this.state = 'running'; this.onstatechange = null;
-        this._t0 = Date.now(); this.baseLatency = QUANTUM_MS / 1000; this.outputLatency = 0;
+        this._t0 = performance.now(); this.baseLatency = QUANTUM_MS / 1000; this.outputLatency = 0;
         this.destination = new AudioDestinationNode(this);
         this._timer = setInterval(() => this._tick(), QUANTUM_MS); if (this._timer.unref) this._timer.unref();
         AudioContext._live.add(this);
@@ -303,10 +307,10 @@
       get currentTime() { return this._q * QUANTUM_MS / 1000; }
       _fail(e) { if (typeof AudioContext.onerror === 'function') try { AudioContext.onerror(e); } catch (x) {} }
       _tick() {
-        if (this.state !== 'running') { this._t0 = Date.now() - this._q * QUANTUM_MS; return; }
-        const owed = Math.floor((Date.now() - this._t0) / QUANTUM_MS) - this._q;
+        if (this.state !== 'running') { this._t0 = performance.now() - this._q * QUANTUM_MS; return; }
+        const owed = Math.floor((performance.now() - this._t0) / QUANTUM_MS) - this._q;
         if (owed <= 0) return;
-        if (owed > MAX_CATCHUP) this._t0 = Date.now() - (this._q + MAX_CATCHUP) * QUANTUM_MS;   // a long stall: render what fits, drop the rest
+        if (owed > MAX_CATCHUP) this._t0 = performance.now() - (this._q + MAX_CATCHUP) * QUANTUM_MS;   // a long stall: render what fits, drop the rest
         const k = Math.min(MAX_CATCHUP, owed);
         const n = Math.round(this.sampleRate * QUANTUM_MS / 1000);
         for (let i = 0; i < k; i++) {
