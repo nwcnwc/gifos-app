@@ -16746,6 +16746,7 @@
       const wasQa = isQaLine(chat.get(id));
       chat.delete(id);
       if (wasQa) qaChanged();
+      changed('paintChatBadge');   // the preview and a mention leave with the line
       return true;
     }
     // The author can take back their own line. The tomb records who.
@@ -16759,7 +16760,7 @@
       const cur = chat.get(id);
       if (cur && cur.byId !== authorId) return false;
       chatTombs.set(id, { ownBy: authorId });
-      if (cur) chat.delete(id);
+      if (cur) { chat.delete(id); changed('paintChatBadge'); }
       return true;
     }
     // THE PERSON'S CHAT ACTS (THINZERO4 A7): the screen names the act; the meeting composes, signs and sends the frame
@@ -18120,7 +18121,9 @@
       // `link`, when present, renders as a "Join →" button — validate it is an
       // http(s) URL (never javascript:/data:) so a peer can't inject a live link.
       let link = (typeof m.link === 'string' && /^https?:\/\//i.test(m.link)) ? m.link.slice(0, 400) : undefined;
-      if (!linksAllowed(m.byId) && !(m.ackReq && followMoveLink(link))) link = undefined;
+      // The button opens in this tab, so it is only ever a hosted meeting on this site (the follow-me line); any other
+      // address a person shares rides the text, where it shows and opens in a new tab.
+      if (!followMoveLink(link) || (!linksAllowed(m.byId) && !m.ackReq)) link = undefined;
       let reply;
       if (m.reply && typeof m.reply === 'object' && !Array.isArray(m.reply)) {
         const id = String(m.reply.id || '').slice(0, 80);
