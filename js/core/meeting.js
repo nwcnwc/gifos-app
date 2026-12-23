@@ -332,6 +332,7 @@
       away: (hidden) => setAway(hidden),
       visLift: (pid) => liftVisPark(pid),
       roomTalkOff: () => roomTalkOff(),
+      appTalk: (on) => setAppTalk(on),
       joinAv: (o) => setJoinAv(o),
       viewerCrop: (key, c) => setViewerCrop(key, c),
       fileAdd: (f) => fileAdd(f),
@@ -5310,6 +5311,8 @@
         const w = findSharedApp();
         return !!(w && w.audio);
       },
+      // The app host's Talk switch (act.appTalk): only the host sets it, on the host's own app ad; the room hears it in my status.
+      setAppTalk = (on) => { if (appMode !== 'host' || !myStatus.app) return false; myStatus.app.audio = !!on; broadcastStatus(); return true; },
       // THE MIC CONTROLS (LAYERDONE family 5). The view's taps and picks come here (act.mic, act.micPick, act.speakerPick,
       // act.micChooser, act.late; viewKit.micControls); the core says whether this seat may take its microphone now, and
       // the media plane captures through its order door ('mic', 'micPick', 'speaker', 'micRows', 'late').
@@ -18207,8 +18210,10 @@
         const text = String(m.reply.text || '').slice(0, 160);
         if (id && text) reply = { id: id, by: by, text: text };
       }
+      // at is the author's clock, so it is held to MOD_AHEAD_MS past mine (as orders are): a far-future date cannot pin a line
+      // last in the log or make trimMap evict every honest line. A skewed honest clock still chats.
       // hs: when the line was said, on THIS page's clock (now less its age; unknown for an unaged replay). It never crosses the wire (chatWire).
-      chat.set(m.id, { id: m.id, by: String(m.by || '?').slice(0, NAME_MAX), byId: m.byId, at: m.at || 0, text: String(m.text || '').slice(0, 2000), link, reply, prayer: m.prayer ? 1 : 0, hs: Number.isFinite(ageMs) ? Date.now() - ageMs : undefined });
+      chat.set(m.id, { id: m.id, by: String(m.by || '?').slice(0, NAME_MAX), byId: m.byId, at: Math.min(+m.at || 0, Date.now() + MOD_AHEAD_MS), text: String(m.text || '').slice(0, 2000), link, reply, prayer: m.prayer ? 1 : 0, hs: Number.isFinite(ageMs) ? Date.now() - ageMs : undefined });
       trimMap(chat, CHAT_MAX);
       if (typeof carryHostTell === 'function') carryHostTell({ k: 'chat', m: chat.get(m.id) });   // a line I take, to the page I carry (docs/turn-carry.md)
       return true;
@@ -23251,7 +23256,8 @@
       // down a whole row, and a single shared budget dropped real sentences.
       if (!backfill && w !== myId && !chatRateOk('tr:' + w + '>' + String(m.byId))) { if (typeof capTrace === 'function') capTrace(m, 'rate'); return false; }
       const src = m.src === 'mic' || m.src === 'ear' || m.src === 'mix' ? m.src : (w === String(m.byId) ? 'mic' : 'ear');
-      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, NAME_MAX), at: m.at || 0, text: String(m.text || '').slice(0, TR_TEXT_MAX), w, src, lang: __G.pure.trLangOf(m.lang) };
+      // at held to MOD_AHEAD_MS past my clock, as takeChat: a far-future line cannot evict the record (trimMap by at)
+      const line = { id: m.id, byId: m.byId, by: String(m.by || '?').slice(0, NAME_MAX), at: Math.min(+m.at || 0, Date.now() + MOD_AHEAD_MS), text: String(m.text || '').slice(0, TR_TEXT_MAX), w, src, lang: __G.pure.trLangOf(m.lang) };
       if (m.ld) line.ld = 1;
       if (m.tl) line.tl = 1; // a translation (its words are not the speaker's)
       if (m.lo) line.lo = 1; // kept on this page only: a 'hi' replay leaves it out (the room has my own words)

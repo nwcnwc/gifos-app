@@ -2250,10 +2250,10 @@
         } catch (e) { return ''; }
       };
       for (const [pid, p] of __C.model.roster.peers()) {
-        // Every peer the grid shows is listed: a live link, or a tile on the grid while the link is still coming up
-        // (applyComfy's own rule for a tile that takes a slot).
+        // Every peer the grid shows is listed, and only those (applyComfy's own rule for a tile that takes a slot): a
+        // live link the grid hides (a held seat, an uplink or backup pair in another row) is no Focus card.
         const onGrid = !!(p && p.tile && !p.headless && !p.held && p.tile.parentNode && !(p.tile.style && p.tile.style.display === 'none'));
-        if (!p.connected && !onGrid) continue;
+        if (!onGrid) continue;
         // A dark one (camera off, admin video-off, blocked share, or no ready
         // picture) is a name card: v stays null so the raw frames are never
         // painted. Its picture wears the same blur as the tile's avatar. A live
@@ -2309,7 +2309,11 @@
         const img = document.getElementById('bc-ident-img');
         const pic = fsname.querySelector('.fspic');
         const url = ident.classList.contains('pic') && img ? img.getAttribute('src') : '';
-        if (pic) { if (url) { if (pic.getAttribute('src') !== url) pic.setAttribute('src', url); } else pic.removeAttribute('src'); }
+        if (pic) {
+          if (url) { if (pic.getAttribute('src') !== url) pic.setAttribute('src', url); } else pic.removeAttribute('src');
+          const fid = url && img ? img.dataset.face || '' : '';   // the card's subject: its blur comes with it
+          __C.act.sink(pic, { role: 'fs', id: 'pic', face: fid ? { id: fid, where: 'row', pic: 'avatar' } : { pic: 'none' } });
+        }
         fsname.classList.add('ident');
         fsname.classList.toggle('pic', !!url);
       };
@@ -2614,6 +2618,9 @@
     function paintModbar(id) { const t = tileOf(id); if (t && t.modbar) paintModbarButtons(t.modbar, id); }
     function paintAvatarImg(avatar, url, hash, note) {
       if (!avatar || typeof avatar.querySelector !== 'function') return;
+      // the Open window's copy of this picture follows its level (a host's Blur while the window is open); before the
+      // window code has run nothing is open (the catch)
+      try { if (tileWin.el && !tileWin.el.classList.contains('me') && tileWin.el.querySelector('.avatar') === avatar) { const f = document.querySelector('#tilewin .tw-face-av'), id = twIdOf(tileWin.el); if (f && id) __C.act.sink(f, { role: 'tw', id: 'face', face: { id, where: 'row', pic: 'avatar' }, kind: 'pic' }); } } catch (e) {}
       let img = avatar.querySelector('img.avatar-img');
       if (!url) {
         if (img) img.remove();
@@ -4866,7 +4873,11 @@
         // person's picture or initial stands in.
         const face = document.createElement('div'); face.className = 'tw-face';
         const av = el.querySelector('.avatar');
-        if (av) { const c = av.cloneNode(true); c.removeAttribute('style'); c.className = 'tw-face-av'; face.appendChild(c); }
+        if (av) {
+          const c = av.cloneNode(true); c.removeAttribute('style'); c.className = 'tw-face-av'; face.appendChild(c);
+          // the clone left the tile's blur class behind: it is a face sink, painted at the tile avatar's level
+          if (id && !isMe) __C.act.sink(c, { role: 'tw', id: 'face', face: { id, where: 'row', pic: 'avatar' }, kind: 'pic' });
+        }
         else if (id && el.id === 'stadwhole') { const c = document.createElement('div'); c.className = 'tw-face-av'; try { c.textContent = __G.pure.nameInitial(twName(el, id)); } catch (e) {} face.appendChild(c); }
         win.appendChild(face);
       }
@@ -4997,6 +5008,7 @@
       const el = tileWin.el;
       if (!el) return;
       tileWin.el = null; tileWin.faceId = '';
+      { const f = document.querySelector('#tilewin .tw-face-av'); if (f) __C.act.unsink(f); }
       if (tileWin.winT) { clearTimeout(tileWin.winT); tileWin.winT = 0; }
       const win = document.getElementById('tilewin'), veil = document.getElementById('tilewin-veil');
       if (tileWin.modbar && tileWin.home) { try { tileWin.home.appendChild(tileWin.modbar); } catch (e) {} }
@@ -5691,6 +5703,9 @@
         if (url) {
           if (img.getAttribute('data-hash') !== hash) { img.src = url; img.setAttribute('data-hash', hash); }
         } else img.removeAttribute('src');
+        // Another person: the picture wears the receiver blur for them (the tile avatar rule). My own picture is mine to see.
+        img.dataset.face = url && !isMe ? pid : '';
+        __C.act.sink(img, { role: 'bc', id: 'ident', face: img.dataset.face ? { id: pid, where: 'row', pic: 'avatar' } : { pic: 'none' }, kind: 'pic' });
       }
       const init = document.getElementById('bc-ident-init');
       if (init) init.textContent = (name.trim()[0] || '').toUpperCase();
@@ -12462,9 +12477,7 @@
       if (was !== on) { refreshAudioBtn(); if (!on) __C.act.say(__G.pure.uiText('barTalkHostOff', 'The app host turned Talk off.')); }
     }
     document.getElementById('appaudio').onclick = () => {
-      if (__C.model.apps.appMode() !== 'host' || !__C.model.me.myStatus().app) return;
-      __C.model.me.myStatus().app.audio = !__C.model.me.myStatus().app.audio;
-      __C.act.sendStatus();
+      if (!__C.act.appTalk(!roomAudioOn())) return;   // the core flips Talk (host only) and sends my status
       applyRoomAudio(); refreshAudioBtn();
       __C.act.say(__C.model.me.myStatus().app.audio ? __G.pure.uiText('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : __G.pure.uiText('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
     };
@@ -13180,7 +13193,7 @@
           v.fixtureForTest({ appMode: 'host' });
           v.fixtureForTest({ myStatus: { app: Object.assign(__C.model.me.myStatus().app || { s: 'qa-talk' }, { audio: true }) } });
         } else if (__C.model.me.myStatus().app) {
-          __C.model.me.myStatus().app.audio = false;
+          v.fixtureForTest({ myStatus: { app: Object.assign({}, __C.model.me.myStatus().app, { audio: false }) } });
         }
         paintTalkBtn();
         ['appsave', 'appsteal', 'apphide', 'appaudio'].forEach((id) => { document.getElementById(id).style.display = ''; });
