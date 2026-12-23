@@ -15744,13 +15744,17 @@
         indirect: L('whoConnIndirect', 'through others'),
         left: L('whoConnLeft', 'left'),
       };
+      // Names, reported addresses and device tags are the peers' own strings: a tab or a line break in one would
+      // forge a column or a whole row of the file meant for the police. Every row cell is cleaned; the relay's signed
+      // statements below are JSON (no raw tab or line break) and stay exactly as signed.
+      const cell = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ');
       for (const r of rows) {
         const g = whoGroupOf(r);
         const conn = g === 'ejected'
           ? whoFill(L('whoConnEjected', 'EJECTED for forgery at {when}'), { when: utc((ejected.get(r.pid) || {}).at) })
           : connWord[g];
         const name = r.me ? r.name.replace(/ \(you\)$/, ' ' + you) : r.name;
-        const base = (x) => [name, conn, r.forged || '', r.att ? r.att.ip : '', r.att ? utc(r.att.ts) : ''].concat(x, [utc(r.first), utc(r.last), r.ip || '', r.dev || '', r.pid || '']).join('\t');
+        const base = (x) => [name, conn, r.forged || '', r.att ? r.att.ip : '', r.att ? utc(r.att.ts) : ''].concat(x, [utc(r.first), utc(r.last), r.ip || '', r.dev || '', r.pid || '']).map(cell).join('\t');
         if (!r.seen.length) lines.push(base(['', '', '', '', '', '']));
         for (const x of r.seen) lines.push(base([x.addr, x.port || '', x.proto, x.type === 'host' ? L('whoFileLocal', 'local network') : (x.type || ''), utc(x.first), utc(x.last)]));
       }
@@ -15758,7 +15762,7 @@
       if (signed.length) {
         lines.push('', L('whoFileSigned', 'SIGNED RELAY STATEMENTS (Ed25519; the signature covers the statement text exactly as written)'));
         lines.push([L('whoColPeer', 'Peer id'), L('whoColStatement', 'Statement'), L('whoColSig', 'Signature (base64)')].join('\t'));
-        for (const r of signed) lines.push([r.pid, r.att.sp, r.att.sig].join('\t'));
+        for (const r of signed) lines.push([cell(r.pid), r.att.sp, r.att.sig].join('\t'));
         lines.push('', L('whoFileKeys', 'RELAY PUBLIC KEYS (key id = first 16 hex of SHA-256 over the raw 32-byte key)'));
         for (const kid of Object.keys(keys)) lines.push(kid + '\t' + keys[kid]);
       }
@@ -17316,14 +17320,18 @@
         stopFileAsks(f, p && p.id);
         // UPLOADGUARD (receiver side): a picture or video file is checked on this device before it can be opened.
         // xg: 'wait' (checking), 'ok', 'blocked' (explicit: never opened, "Blurred for safety"), 'error' (could not be checked: held).
+        // The declared type is the sender's word: the bytes (a picture's magic number) or the name's extension saying media
+        // is enough to check it, as what it is. A check that throws is 'error' (held), never 'wait' for good.
         const G = __G.explicit && __G.explicit.guard;
-        if (G && f.byId !== myId && G.isMedia(f.mime)) {
+        const gm = G && f.byId !== myId ? fileGuardMime(f) : '';
+        if (gm) {
           f.xg = 'wait';
-          G.check(f.bytes, f.mime).then((v) => {
-            f.xg = v.ok ? 'ok' : (v.why === 'explicit' ? 'blocked' : 'error');
+          if (gm !== f.mime) f.mime = gm;
+          Promise.resolve().then(() => G.check(f.bytes, gm)).then((v) => {
+            f.xg = v && v.ok ? 'ok' : (v && v.why === 'explicit' ? 'blocked' : 'error');
             if (f.xg === 'blocked' && clog) clog('uploadguard file blocked ' + String(f.id).slice(0, 8));
             changed('renderFiles');
-          });
+          }, () => { f.xg = 'error'; changed('renderFiles'); });
         }
         changed('renderFiles');
         for (const w of (f.wanters || []).splice(0)) sendFileOver(w, f.id);
@@ -18154,6 +18162,20 @@
       return o;
     }
     function isQaLine(m) { return !!(m && (m.q || m.qv || m.qs != null)); }
+    // The media type a received file is checked as (UPLOADGUARD, receiver side), or '' for none: a picture's magic number
+    // first (the avatar sniff), then the declared type, then the name's extension. A video by extension only is checked as
+    // that video type; one with a picture's bytes is checked as the picture it is.
+    const FILE_MEDIA_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif', bmp: 'image/bmp',
+      mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', '3gp': 'video/3gpp' };
+    function fileGuardMime(f) {
+      const G = __G.explicit && __G.explicit.guard;
+      if (!G || !f) return '';
+      let sn = ''; try { sn = __G.avatar && __G.avatar.sniff && f.bytes ? __G.avatar.sniff(f.bytes) : ''; } catch (e) {}
+      if (sn) return sn;
+      if (G.isMedia(f.mime)) return String(f.mime);
+      const ext = /\.([a-z0-9]{2,5})$/i.exec(String(f.name || ''));
+      return (ext && FILE_MEDIA_EXT[ext[1].toLowerCase()]) || '';
+    }
     function takeTomb(id, t) {
       if (!id || !t || tombs.has(id)) return false;
       tombs.set(id, t);
@@ -24826,10 +24848,18 @@
         const stored = localStorage.getItem('gifos_vpw_' + LINK.room + '.' + LINK.v);
         if (stored) secrets.push(stored);
       } catch (e) {}
-      secrets.forEach((s) => {
-        if (!s) return;
-        raw = raw.split(encodeURIComponent(s)).join('').split(s).join('');
-      });
+      // A second guard by VALUE, never by substring: a parameter (other than the room and its verifier) whose value is a
+      // password goes. Cutting the password out of the whole link as a substring edited the room name, the verifier
+      // and the path (password '7' turned v=a17f3c... into v=a1f3c...).
+      if (secrets.length) {
+        try {
+          const u = new URL(raw, location.origin);
+          const scrub = (sp) => { for (const k of Array.from(sp.keys())) if (k !== 'room' && k !== 'v' && sp.getAll(k).some((x) => secrets.indexOf(x) >= 0)) sp.delete(k); };
+          scrub(u.searchParams);
+          if (u.hash) { const h = new URLSearchParams(u.hash.replace(/^#/, '')); const before = h.toString(); scrub(h); if (h.toString() !== before) u.hash = h.toString(); }
+          raw = u.toString();
+        } catch (e) {}
+      }
       return raw;
     }
     yield 3204;
