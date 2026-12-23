@@ -624,6 +624,23 @@
     for (let i = 0; i < n; i++) s += CODE_ALPHABET[buf[i] % CODE_ALPHABET.length];
     return s;
   }
+  // A HOST PASSWORD the lobby offers a new hosted room. The room's verifier V is public in every link, so the
+  // password is guessed offline against it (the PBKDF2 in the core only slows each guess): 18 characters of the
+  // lookalike-free alphabet are 89 bits, out of reach. Still typed by hand (never handed out): three groups of six.
+  // Unbiased (a byte of 248 or more is drawn again); no crypto means no password, never a predictable one.
+  const HOST_PW_GROUPS = 3, HOST_PW_GROUP = 6;
+  function hostPassword() {
+    const want = HOST_PW_GROUPS * HOST_PW_GROUP, lim = 256 - (256 % CODE_ALPHABET.length);
+    const out = [];
+    while (out.length < want) {
+      const buf = new Uint8Array(32);
+      root.crypto.getRandomValues(buf);
+      for (let i = 0; i < buf.length && out.length < want; i++) if (buf[i] < lim) out.push(CODE_ALPHABET[buf[i] % CODE_ALPHABET.length]);
+    }
+    const g = [];
+    for (let i = 0; i < want; i += HOST_PW_GROUP) g.push(out.slice(i, i + HOST_PW_GROUP).join(''));
+    return g.join('-');
+  }
   // High-entropy random hex — host secrets (never shown to a human, never in
   // the link; only a SHA-256 prefix, the verifier, travels).
   function randHex(bytes) {
@@ -1205,7 +1222,7 @@
     ICE_SERVERS, hasP2P, holdSessionLock,
     steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
     FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
-    shortCode, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
+    shortCode, hostPassword, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
     deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,
