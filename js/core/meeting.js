@@ -435,6 +435,7 @@
       hostSignIn: (pass) => hostSignIn(pass),
       roomPwReveal: () => roomPwReveal(),
       mintHostedRoom: (chosen, pass, guestPw) => mintHostedRoom(chosen, pass, guestPw),
+      mintHostPassword: () => mintHostPassword(),
       lobbyPw: (kind, r, a, pw) => lobbyPwHandOver(kind, r, a, pw),
       lobbyPwJoin: () => lobbyPwJoin(),
       // REMOTE CONTROL: a frame to the other seat of the session; a voice, a camera or a screen this surface made itself
@@ -9977,6 +9978,7 @@
       const saidBye = pageOwn && !!p.dc && p.dc.readyState === 'open';
       if (saidBye) { try { dcSend(p, { k: 'pcbye', why: 'call' }); } catch (e) {} }
       clearTimeout(p.hiLate);
+      try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
       if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
@@ -15600,6 +15602,7 @@
     //                   state, never part of the link). Resolves V (public: it is the link).
     //   hostSignIn      the Host popup's sign-in: prove knowledge of THIS room's host password (salt = this room). V commits
     //                   to the public key of the keypair K seeds (§9): local, instant, no relay round-trip. { ok } | { wrong } | { err }.
+    //   mintHostPassword a fresh host password to offer (V is public, so it must hold against offline guessing).
     //   roomPwReveal    the room password, for the Password popup's current-password row (its holder reads it to pass it on).
     const mintHostedRoom = async (chosen, pass, guestPw) => {
         const K = await deriveAdminKey(chosen, pass);
@@ -15618,6 +15621,7 @@
         return { ok: true };
       },
       roomPwReveal = () => roomPw || '',
+      mintHostPassword = () => net.hostPassword(),   // the host password the lobby offers a new hosted room (js/gifos-net.js: 89 bits, typed by hand)
       hasRoomPw = () => !!roomPw;
     // Is this participant forging? Decided in whoHeard, once, and kept: their
     // device presented a relay statement that cannot be genuine (verifyIpAtt),

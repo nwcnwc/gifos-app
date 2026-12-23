@@ -554,41 +554,55 @@
   // frag pieces buffer and return null until the last one completes the
   // original message. Non-frag messages pass straight through. The returned
   // function carries stats() -> { bytes, msgs } (what it holds right now).
+  // Partials are bounded PER SENDER (a sender can only starve itself): FRAG_PER_SENDER at once each (a new one past that
+  // releases that sender's own least recently fed), FRAG_PARTIALS in all; over FRAG_BUDGET the heaviest sender's least
+  // recently fed partial goes first. A partial's age is from its LAST piece (an idle limit, not a total one: a 25 MB
+  // video paced over a slow uplink takes a minute), every call sweeps, and forget(sender) frees a departed peer's at once.
+  const FRAG_PER_SENDER = 4, FRAG_PARTIALS = 32, FRAG_IDLE_MS = 30000;
   const makeDefrag = (onProgress) => {
-    const bufs = new Map(); // sender|fid -> { parts, got, n, at, bytes }
+    const bufs = new Map(); // sender|fid -> { sender, parts, got, n, at, bytes }
     let held = 0;           // chars held across every partial
+    const refused = new Map(); // sender -> partials refused or released (the page's evidence)
     const drop = (key, b) => { bufs.delete(key); held -= b.bytes; };
-    const sweep = () => { const now = Date.now(); for (const [k, v] of bufs) if (now - v.at > 30000) drop(k, v); }; // stale partials
+    const shed = (key, b) => { drop(key, b); refused.set(b.sender, (refused.get(b.sender) || 0) + 1); };
+    const sweep = () => { const now = Date.now(); for (const [k, v] of bufs) if (now - v.at > FRAG_IDLE_MS) drop(k, v); }; // stale partials
+    const stalest = (want) => { let bk = null, bb = null; for (const [k, v] of bufs) if (want(v) && (!bb || v.at < bb.at)) { bk = k; bb = v; } return bk ? [bk, bb] : null; };
+    const heaviest = () => { const by = new Map(); for (const v of bufs.values()) by.set(v.sender, (by.get(v.sender) || 0) + v.bytes); let w = null, wb = -1; for (const [s, n] of by) if (n > wb) { w = s; wb = n; } return w; };
     const defrag = (m, sender) => {
       if (!m || m.t !== 'frag') return m;
+      sweep();
       const n = m.n | 0, i = m.i | 0;
       // an honest sender never cuts a piece longer than FRAG_PART: a longer one is refused before it is held
       if (typeof m.p !== 'string' || m.p.length > FRAG_PART || typeof m.fid !== 'string' || n < 2 || n > FRAG_MAX_PARTS || i < 0 || i >= n) return null;
-      const key = sender + '|' + m.fid;
+      const who = String(sender), key = who + '|' + m.fid;
       let b = bufs.get(key);
       if (!b) {
-        sweep();
-        if (bufs.size >= 8) return null; // bounded count even from a hostile sender
-        b = { parts: new Array(n), got: 0, n, at: Date.now(), bytes: 0 };
+        let mine = 0; for (const v of bufs.values()) if (v.sender === who) mine++;
+        if (mine >= FRAG_PER_SENDER) { const o = stalest((v) => v.sender === who); if (o) shed(o[0], o[1]); }
+        if (bufs.size >= FRAG_PARTIALS) { refused.set(who, (refused.get(who) || 0) + 1); return null; } // bounded count in all
+        b = { sender: who, parts: new Array(n), got: 0, n, at: Date.now(), bytes: 0 };
         bufs.set(key, b);
       }
-      if (b.n !== n) { drop(key, b); return null; } // inconsistent sender
+      if (b.n !== n) { shed(key, b); return null; } // inconsistent sender
       if (b.parts[i] !== undefined) {
         if (b.parts[i] === m.p) return null; // the same piece twice (a re-send, a second path): already held, nothing to do
-        drop(key, b); return null;           // a DIFFERENT payload at a held index: inconsistent sender
+        shed(key, b); return null;           // a DIFFERENT payload at a held index: inconsistent sender
       }
-      if (held + m.p.length > FRAG_BUDGET) {
-        sweep();
-        if (held + m.p.length > FRAG_BUDGET) { drop(key, b); return null; } // over budget: this partial can never complete, release it
+      while (held + m.p.length > FRAG_BUDGET) { // over budget: the heaviest sender's stalest partial goes (it may be this one)
+        const w = heaviest(), o = w === null ? null : stalest((v) => v.sender === w);
+        if (!o) break;
+        shed(o[0], o[1]);
+        if (o[0] === key) return null;
       }
-      b.parts[i] = m.p; b.got++; b.bytes += m.p.length; held += m.p.length;
+      b.parts[i] = m.p; b.got++; b.bytes += m.p.length; held += m.p.length; b.at = Date.now();
       if (onProgress) { try { onProgress(m.fid, b.got, b.n); } catch (e) {} }
       if (root.__fragDebug) console.error('[defrag] ' + key + ' ' + b.got + '/' + b.n);
       if (b.got < b.n) return null;
       drop(key, b);
       try { return JSON.parse(b.parts.join('')); } catch (e) { if (root.__fragDebug) console.error('[defrag] PARSE FAIL ' + key); return null; }
     };
-    defrag.stats = () => ({ bytes: held, msgs: bufs.size });
+    defrag.forget = (sender) => { const who = String(sender); for (const [k, v] of bufs) if (v.sender === who) drop(k, v); refused.delete(who); };
+    defrag.stats = () => ({ bytes: held, msgs: bufs.size, refused: Object.fromEntries(refused) });
     return defrag;
   };
 
@@ -609,6 +623,23 @@
     let s = '';
     for (let i = 0; i < n; i++) s += CODE_ALPHABET[buf[i] % CODE_ALPHABET.length];
     return s;
+  }
+  // A HOST PASSWORD the lobby offers a new hosted room. The room's verifier V is public in every link, so the
+  // password is guessed offline against it (the PBKDF2 in the core only slows each guess): 18 characters of the
+  // lookalike-free alphabet are 89 bits, out of reach. Still typed by hand (never handed out): three groups of six.
+  // Unbiased (a byte of 248 or more is drawn again); no crypto means no password, never a predictable one.
+  const HOST_PW_GROUPS = 3, HOST_PW_GROUP = 6;
+  function hostPassword() {
+    const want = HOST_PW_GROUPS * HOST_PW_GROUP, lim = 256 - (256 % CODE_ALPHABET.length);
+    const out = [];
+    while (out.length < want) {
+      const buf = new Uint8Array(32);
+      root.crypto.getRandomValues(buf);
+      for (let i = 0; i < buf.length && out.length < want; i++) if (buf[i] < lim) out.push(CODE_ALPHABET[buf[i] % CODE_ALPHABET.length]);
+    }
+    const g = [];
+    for (let i = 0; i < want; i += HOST_PW_GROUP) g.push(out.slice(i, i + HOST_PW_GROUP).join(''));
+    return g.join('-');
   }
   // High-entropy random hex — host secrets (never shown to a human, never in
   // the link; only a SHA-256 prefix, the verifier, travels).
@@ -1190,8 +1221,8 @@
     bootOf, bootOk, fpOk, sdpOfBoot, iceOf, candOfIce,
     ICE_SERVERS, hasP2P, holdSessionLock,
     steadySocket, relayTicket, warmTicket, solvePow, proxyFetch, BUSY_TEXT, RECONNECT_CAP_MS, RECONNECT_SLOW_CAP_MS, RECONNECT_HIDDEN_CAP_MS, RECONNECT_JITTER_MIN, RECONNECT_JITTER_MAX,
-    FRAG_PART, FRAG_BUDGET, sendChunked, chunk, makeDefrag,
-    shortCode, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
+    FRAG_PART, FRAG_BUDGET, FRAG_PER_SENDER, FRAG_PARTIALS, FRAG_IDLE_MS, sendChunked, chunk, makeDefrag,
+    shortCode, hostPassword, CODE_ALPHABET, randHex, sha256hex, sha256hexOfBytes, keyId, keyVerifier,
     deriveMeet, deriveMeetKey, meetPwProof, mintGenesisKey, mintSeatKey, seatKeyOk, seatKid, deriveSeatKey, seatLinkMac,
     edKeysFromSeedHex, edSign, edVerify, edProven,
     seal, open, isSealed, makeChain,
