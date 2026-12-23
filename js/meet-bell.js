@@ -108,9 +108,16 @@
 
   // ---- talking to the Doorbell ----------------------------------------------------------------------------------------
   let keyInfo = null;   // { vapid, pow, off } from /key: off = the Doorbell's clock minus this device's
+  // Every Doorbell request has a deadline: a stalled one (a flaky link) fails like any other error instead of holding the
+  // ring round, the owner's settings or a wall's offline ring for good.
+  function bellFetch(url, opts) {
+    const ac = typeof root.AbortController === 'function' ? new root.AbortController() : null;
+    const t = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, T().BELL_HTTP_MS) : null;
+    return root.fetch(url, Object.assign({}, opts, ac ? { signal: ac.signal } : {})).then((r) => { if (t) clearTimeout(t); return r; }, (e) => { if (t) clearTimeout(t); throw e; });
+  }
   async function getKey() {
     if (keyInfo) return keyInfo;   // once per page: the key, the work and the clock offset
-    const r = await root.fetch(BASE() + '/key', { cache: 'no-store', credentials: 'omit' });
+    const r = await bellFetch(BASE() + '/key', { cache: 'no-store', credentials: 'omit' });
     const j = await r.json();
     keyInfo = { vapid: j.vapid, pow: +j.pow || 16, off: (+j.now || Date.now()) - Date.now() };
     return keyInfo;
@@ -123,7 +130,7 @@
     const sp = JSON.stringify(Object.assign({ act: 'bell', op: name, o: k.pubB64, ts, n: randHex(8) }, args || {}));
     const sig = await net().edSign(k.priv, sp);
     const pow = await net().solvePow('bell', (await sha256hex('gifos-bell-pow|' + sig)).slice(0, 32), ts, (keyInfo && keyInfo.pow) || 16);
-    const r = await root.fetch(BASE() + '/owner', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sp, sig, pow }) });
+    const r = await bellFetch(BASE() + '/owner', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sp, sig, pow }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || ('doorbell ' + r.status));
     return j;
@@ -345,16 +352,21 @@
     if (nt.id != null) body.id = String(nt.id).slice(0, 24);
     if (nt.by) body.by = String(nt.by).slice(0, NAME_MAX());
     if (body.a === 'still') { if (nt.ns === 1) body.ns = 1; const mn = Number(nt.mn); if (mn > 0 && mn <= 1440 && Math.floor(mn) === mn) body.mn = mn; }   // nobody seen, the limit in force
-    for (const h of hs) {
+    // The owners of a round are rung at once (each ring its own proof of work, as before): the tenth phone rings with the
+    // first, and one stalled request (it fails at its deadline) never holds back the others. My keys are looked up once.
+    await getKey().catch(() => null);
+    const seeds = new Map();
+    const rs = await Promise.all(hs.map((h) => {
       const key = h.r + '|' + h.h + '|' + c;
-      if (pressed.has(key)) { out.sent++; continue; }
-      const r = await ringOne(h, c, body, key, room, v).catch(() => 'x');
-      if (r === 'sent') out.sent++; else out.fail++;
-    }
+      if (pressed.has(key)) return 'sent';
+      return ringOne(h, c, body, key, room, v, seeds).catch(() => 'x');
+    }));
+    for (const r of rs) if (r === 'sent') out.sent++; else out.fail++;
     return out;
   }
-  async function ringOne(h, c, body, key, room, v) {
-    const seed = await seedFor(h.k, room, v); if (!seed) return 'nokey';
+  async function ringOne(h, c, body, key, room, v, seeds) {
+    if (seeds && !seeds.has(h.k)) seeds.set(h.k, seedFor(h.k, room, v));
+    const seed = await (seeds ? seeds.get(h.k) : seedFor(h.k, room, v)); if (!seed) return 'nokey';
     pressed.add(key);
     const k = await getKey();
     const ts = now();
@@ -364,7 +376,7 @@
     const dev = (await sha256hex('gifos-bell-pow|' + r.sig)).slice(0, 32);
     r.pow = await net().solvePow('bell', dev, ts, k.pow);
     if (!r.pow) return 'nopow';
-    const res = await root.fetch(BASE() + '/ring', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+    const res = await bellFetch(BASE() + '/ring', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
     const j = await res.json().catch(() => ({}));
     return j.ok || 'x';
   }

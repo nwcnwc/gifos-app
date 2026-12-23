@@ -17349,14 +17349,19 @@
         const from = p && p.id;
         if (ids.every((id) => { const f = files.get(id); return fdelAllowed(true, false, f && f.byId, from); })) apply();
       } else if (m.k === 'tr') {
-        // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
-        if (p && m.m && m.m.byId === p.id && m.m.w === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
-        if (takeTr(m.m)) {
-          if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
-          if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
-          changed('paintTxMark');
-          // not gossiped onward (see chat): a caption line is one flood
-        } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        // A live caption line comes from the device that wrote it, on this pair link (lines are never forwarded): a
+        // line naming another writer is refused. The writer decides whose ears a line is and how far it is trusted.
+        if (!p || !m.m || String(m.m.w || m.m.byId) !== String(p.id)) { /* not this link's own line */ }
+        else {
+          // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
+          if (m.m.byId === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
+          if (takeTr(m.m)) {
+            if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
+            if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
+            changed('paintTxMark');
+            // not gossiped onward (see chat): a caption line is one flood
+          } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        }
       } else if (m.k === 'vtalk') { rowMixOnVtalk(p, m);
       } else if (m.k === 'pres') { if (typeof pipeResAsk === 'function') pipeResAsk(p, m);   // SUB.7: a row-mate's pipe or standby: keep its send back down reserved
       } else if (m.k === 'sig') {
@@ -26945,7 +26950,6 @@
       if (EMBED) return; // no agent API in someone else's page
       if (!agentCore && __G.meetAgent && __G.timings) {
         agentCore = __G.meetAgent.make(agentHost());
-        try { changed('bridgeAgentToPage', agentCore); } catch (e) {}
       }
       if (!agentCore) {
         // A bare visit runs the lobby's scripts first and the rest (this module among them) right after: look again.
@@ -26979,6 +26983,7 @@
         signAdm: (act, extra) => admSigned(act, extra), verifyAdm: (w, act) => admVerify(w, act),
         live: () => !myStatus.muted || !myStatus.camOff,
         mic: (on) => agentMic(on),
+        leave: () => leaveMeeting(),   // a private room's stranger rule: this seat leaves (js/meet-myroom.js)
         listen: () => MR_LISTEN,
         relayQuiet: (on) => { try { if (meshNode && meshNode.setQuiet) meshNode.setQuiet(!!on); return true; } catch (e) { return false; } },   // the data room's: let the relay socket go while seated (js/gifos-identity-sync.js)
         reachIds: () => Array.from(peers.keys()).filter((id) => id !== myId && !!openPeer(id)),

@@ -74,15 +74,10 @@
   const hue = (n) => { let h = 0; for (const ch of String(n || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
   const avatar = (n) => '<span class="av" aria-hidden="true" style="--h:' + hue(n) + '">' + esc(initials(n)) + '</span>';
   const pk = (x) => x.room + '.' + x.v;
-  // Who a missed call was from, to call back: the private room it rang in, else the person by name.
+  // Who a missed call was from, to call back: the private room the ring proved, never a guess by name.
   function missedWho(m, x) {
-    const M = MR(), k = M.roomKey(x.room, x.v), n = bareName(x.label);
-    const pr = M.privFor(x.room, x.v);   // it rang in one of our private rooms (a door or the Doorbell)
-    if (pr) return 'p:' + pk(pr);
-    const o = m.ours.find((y) => y.p.name === n);
-    if (o) return 'p:' + pk(o.p);
-    const c = m.cards.find((y) => y.c.name === n);
-    return c ? 'c:' + pk(c.c) : '';
+    const pr = GifOS.roomsModel.missedRoom(x);
+    return pr ? 'p:' + pk(pr) : '';
   }
 
   // ---- painting -----------------------------------------------------------------------------------------------------

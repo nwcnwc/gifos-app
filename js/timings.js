@@ -43,6 +43,7 @@
     BC_QUIET_GRACE_MS: 4000,   // ms
     BC_RECONNECT_MS: 60000,   // ms
     BELL_ALONE_MS: 6000,   // ms
+    BELL_HTTP_MS: 5000,   // ms
     BELL_RENEW_BEFORE_MS: 2628000000,   // ms
     BGQ_ALONE_MS: 30000,   // ms
     BGQ_CONCEAL_PCT: 2,   // pct
@@ -486,7 +487,10 @@
     TURN_THROTTLE_LOOK_MS: 2000,   // ms
     TURN_THROTTLE_UP_MS: 10000,   // ms
     TURN_WEB_LOOKUP_MS: 5000,   // ms
+    TV_AIR_RETRY_MAX_MS: 300000,   // ms
+    TV_AIR_RETRY_MS: 60000,   // ms
     TV_COUNT_WAIT_MS: 2000,   // ms
+    TV_HTTP_MS: 16000,   // ms
     UNOWNED_PC_MS: 15000,   // ms
     UPDATE_CHECK_MEETING_MS: 600000,   // ms
     UPDATE_CHECK_MS: 60000,   // ms

@@ -443,7 +443,13 @@
       const id = newPort('audio.in', { close: () => { try { proc.disconnect(); mixIn.disconnect(); srcs.forEach((s) => s.disconnect()); srcs.clear(); ctx.close(); } catch (e) {} } });
       proc.onaudioprocess = (e) => {
         if (!ports.has(id)) return;   // a buffer already queued when the port closed: no source is made again, no frame is sent
-        if (Date.now() - followedAt >= T.AGENT_TICK_MS) { followedAt = Date.now(); try { follow(host.audioTracks(who)); } catch (err) {} }
+        if (Date.now() - followedAt >= T.AGENT_TICK_MS) {
+          followedAt = Date.now();
+          // ONE rule for words and sound: once AI notes are off (or ask, not allowed), no more of the room's sound is handed
+          // over either; the agent may open again once allowed. Read here, where the frames leave, so an inactive agent stops too.
+          if (!notesOk().ok) { closePort(id, 'notes-off'); return; }
+          try { follow(host.audioTracks(who)); } catch (err) {}
+        }
         const f = e.inputBuffer.getChannelData(0);
         const out = new Int16Array(held.length + f.length);
         out.set(held);
@@ -693,35 +699,9 @@
     };
   }
 
-  // postMessage: a parent (an embedder) or an opener drives the same contract. Requests come as
-  // { gifosAgent: 1, id, call, args }; answers go back to that window and origin only. A window
-  // that sent { gifosAgent: 1, call: 'subscribe' } gets every event as { gifosAgent: 1, event }.
-  function postMessageBridge(agent, win) {
-    const subs = [];
-    win.addEventListener('message', (e) => {
-      const d = e.data;
-      if (!d || d.gifosAgent !== 1 || !e.source || (e.source !== win.parent && e.source !== win.opener) || e.source === win) return;
-      const reply = (msg) => { try { e.source.postMessage(Object.assign({ gifosAgent: 1 }, msg), e.origin === 'null' ? '*' : e.origin); } catch (x) {} };
-      if (d.call === 'subscribe') {
-        if (!subs.some((s) => s.src === e.source)) subs.push({ src: e.source, origin: e.origin });
-        reply({ id: d.id, result: { ok: true, version: VERSION } });
-        return;
-      }
-      // gifos.tv listing orders publish to a public directory in the host's name: never from another window (a page that
-      // frames or opened this one); a seat lists through its own transport (the SDK, a camera's core)
-      if (/^tv\.(list|unlist)$/.test(String(d.call || ''))) { reply({ id: d.id, result: { ok: false, error: 'gifos.tv listing is not offered to other windows.' } }); return; }
-      agent.api.call(String(d.call || ''), d.args || {}).then((result) => {
-        if (result && result.track) delete result.track;   // a live track cannot cross windows
-        reply({ id: d.id, result: result });
-      });
-    });
-    agent.api.on('*', (ev) => {
-      for (const s of subs) {
-        const data = ev.data && ev.data.samples ? Object.assign({}, ev.data, { samples: undefined }) : ev.data;
-        try { s.src.postMessage({ gifosAgent: 1, event: { type: ev.type, data: data } }, s.origin === 'null' ? '*' : s.origin); } catch (x) {}
-      }
-    });
-  }
+  // No window drives this contract from outside: the SDKs and extensions drive window.gifosAgent inside their own page.
+  // (A postMessage bridge here answered any opener, any origin: a site that opened gifos.app with agent=1 could open the
+  // microphone, chat, or use the device's host key in the person's own room. It had no consumer and is gone.)
 
   // ---- the bot-mode view: text first, for machines -----------------------------------
   // Rebuilds only what changed. words(key, en) is the page's uiText.
@@ -748,16 +728,25 @@
         }
       }
     }
+    // Each <li> is keyed by its line's id: the stores are capped and lines fold, drop or change, so the list follows the
+    // rows as they are now (a line that left goes, a new one is placed, a changed text is rewritten), never by count.
     const list = (sel, rows) => {
       const ol = rootEl.querySelector(sel);
       if (!ol) return;
-      const have = ol.children.length;
-      if (have > rows.length) { ol.textContent = ''; }
-      for (let i = ol.children.length; i < rows.length; i++) {
-        const li = doc.createElement('li');
-        li.textContent = rows[i].name + ': ' + rows[i].text;
-        ol.appendChild(li);
+      const have = new Map();
+      for (const li of Array.from(ol.children)) have.set(li.dataset.id, li);
+      const keep = new Set();
+      let at = ol.firstChild;
+      for (const r of rows) {
+        const id = String(r.id);
+        keep.add(id);
+        let li = have.get(id);
+        if (!li) { li = doc.createElement('li'); li.dataset.id = id; }
+        const t = r.name + ': ' + r.text;
+        if (li.textContent !== t) li.textContent = t;
+        if (li !== at) ol.insertBefore(li, at); else at = at.nextSibling;
       }
+      for (const [id, li] of have) if (!keep.has(id)) li.remove();
     };
     list('[data-agent="bot-transcript"]', st.transcript || []);
     list('[data-agent="bot-chat"]', st.chat || []);
@@ -770,5 +759,5 @@
     if (hand) { const up = !!(st.me && st.me.hand); const t = up ? words('botLowerHand', 'Lower hand') : words('botRaiseHand', 'Raise hand'); if (hand.textContent !== t) hand.textContent = t; hand.setAttribute('aria-pressed', up ? 'true' : 'false'); }
   }
 
-  GifOS.meetAgent = { VERSION: VERSION, make: make, wordsIn: wordsIn, lineTrust: lineTrust, toMe: toMe, normLine: normLine, wantsPark: wantsPark, notesRule: notesRule, postMessageBridge: postMessageBridge, renderBotView: renderBotView, shortName: shortName };
+  GifOS.meetAgent = { VERSION: VERSION, make: make, wordsIn: wordsIn, lineTrust: lineTrust, toMe: toMe, normLine: normLine, wantsPark: wantsPark, notesRule: notesRule, renderBotView: renderBotView, shortName: shortName };
 })(typeof window !== 'undefined' ? window : globalThis);
