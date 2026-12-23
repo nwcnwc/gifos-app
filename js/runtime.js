@@ -3462,9 +3462,26 @@
   }
 
   // ---- the sheets: the person decides ----------------------------------------------------------------------------
+  // An ask is never replaced: a sheet whose id is on screen waits until that one is answered, then shows (in order).
+  // Replacing one dropped its answer for good: the replaced promise never settled, and an app's later calls of the
+  // same kind waited on it until a reload.
+  const sheetQueue = [];
+  let sheetWatch = null;
+  function showSheet(doc, bg) {
+    if (!doc.getElementById(bg.id)) { doc.body.appendChild(bg); return; }
+    sheetQueue.push(bg);
+    if (sheetWatch || typeof MutationObserver !== 'function') return;
+    sheetWatch = new MutationObserver(() => {
+      for (let i = 0; i < sheetQueue.length; i++) {
+        const next = sheetQueue[i];
+        if (!doc.getElementById(next.id)) { sheetQueue.splice(i--, 1); doc.body.appendChild(next); }
+      }
+      if (!sheetQueue.length) { sheetWatch.disconnect(); sheetWatch = null; }
+    });
+    sheetWatch.observe(doc.body, { childList: true });
+  }
   function sheetShell(id, titleHtml, bodyHtml, buttons) {
     const doc = root.document;
-    const old = doc.getElementById(id); if (old) old.remove();
     const bg = doc.createElement('div'); bg.id = id; bg.className = 'perm-modal modal-bg';
     bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
     const box = doc.createElement('div'); box.className = 'perm-box modal';
@@ -3474,7 +3491,7 @@
     box.innerHTML = '<div class="dlg-head" style="padding:1rem 1.2rem .4rem"><h3 style="margin:0;font-size:1.08rem">' + titleHtml + '</h3></div>' +
       '<div class="dlg-body" style="padding:0 1.2rem;overflow:auto;flex:1 1 auto">' + bodyHtml + '</div>' +
       '<div class="dlg-actions" style="display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;padding:.8rem 1.2rem 1rem;position:sticky;bottom:0">' + buttons.map(btn).join('') + '</div>';
-    bg.appendChild(box); doc.body.appendChild(bg);
+    bg.appendChild(box); showSheet(doc, bg);
     return { bg, box };
   }
   const KIND_WORDS = { name: 'runtime.data.kind.name', avatar: 'runtime.data.kind.avatar', pick: 'runtime.data.kind.pick', send: 'runtime.data.kind.send',
@@ -4363,7 +4380,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-idshare-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const idn = identity();
         const bg = doc.createElement('div'); bg.id = 'gifos-idshare-modal'; bg.className = 'perm-modal';
@@ -4376,7 +4392,7 @@
           '<p style="color:#b6b6cf;font-size:.9rem;margin:0 0 .9rem">' + escHtml(T('runtime.share.body', { app: appRaw })) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-idshare-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.share.no')) + '</button>' +
           '<button id="gifos-idshare-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(T('runtime.share.yes')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-idshare-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-idshare-no').onclick = function () { done(false); };
@@ -4388,7 +4404,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-name-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-name-modal'; bg.className = 'perm-modal';
         bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
@@ -4400,7 +4415,7 @@
             : escHtml(T('runtime.name.clear'))) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-name-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.name.keep')) + '</button>' +
           '<button id="gifos-name-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(want ? T('runtime.name.use', { name: want }) : T('runtime.name.clearIt')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-name-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-name-no').onclick = function () { done(false); };
@@ -4414,7 +4429,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-hostbot-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-hostbot-modal'; bg.className = 'perm-modal';
         bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
@@ -4425,7 +4439,7 @@
           '<p style="color:#b6b6cf;font-size:.9rem;margin:0 0 .9rem">' + escHtml(T('runtime.hostbot.consent')) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-hostbot-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.hostbot.no')) + '</button>' +
           '<button id="gifos-hostbot-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(T('runtime.hostbot.yes')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-hostbot-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-hostbot-no').onclick = function () { done(false); };
@@ -4480,7 +4494,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-avatar-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const safe = /^data:image\/(gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(url || ''));
         const bg = doc.createElement('div'); bg.id = 'gifos-avatar-modal'; bg.className = 'perm-modal';
@@ -4492,7 +4505,7 @@
           (safe ? '<img id="gifos-avatar-preview" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:.6rem;display:block;margin:0 0 .9rem">' : '') +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-avatar-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.avatar.keep')) + '</button>' +
           '<button id="gifos-avatar-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(url ? T('runtime.avatar.use') : T('runtime.avatar.remove')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         if (safe) { const img = box.querySelector('#gifos-avatar-preview'); if (img) img.src = url; }
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-avatar-yes').onclick = function () { done(true); };
@@ -4511,9 +4524,20 @@
     Object.keys(html).forEach((n) => { out = out.split('\u0000' + n + '\u0000').join(html[n]); });
     return out;
   }
+  // A setup sheet is OS chrome with an app's words in it. Every way an app raises one (gifos.apiSetup / aiSetup, or a
+  // call to an API or AI role that is not set up) comes here: not more than once every few seconds, the hint cut to
+  // 200 characters, and an API name this OS does not know cut to 40 inside the OS's own words. false: not shown.
+  const API_WORDS_MAX = 40;
+  let setupShownAt = 0; // the last time a setup sheet (or an identity ask) was raised for an app
   function showSystemSetup(opts) {
+    const nowMs = Date.now();
+    if (nowMs - setupShownAt < 5000) return false;
+    setupShownAt = nowMs;
+    opts = Object.assign({}, opts, { hint: opts.hint == null ? '' : String(opts.hint).slice(0, 200) });
+    // an API name this OS does not know is the app's own words: at most API_WORDS_MAX characters of them
+    if (opts.kind === 'api' && !KNOWN_APIS[String(opts.name || '').toLowerCase()]) opts.name = String(opts.name == null ? '' : opts.name).substring(0, API_WORDS_MAX);
     try {
-      const doc = root.document; if (!doc || !doc.body) return;
+      const doc = root.document; if (!doc || !doc.body) return true;
       const old = doc.getElementById('gifos-setup-modal'); if (old) old.remove();
       let title, body;
       if (opts.kind === 'ai') {
@@ -4557,6 +4581,7 @@
       box.querySelector('#gifos-setup-ok').onclick = function () { bg.remove(); };
       bg.addEventListener('click', function (e) { if (e.target === bg) bg.remove(); });
     } catch (e) { /* no DOM host — the coded rejection still reaches the app */ }
+    return true;
   }
 
   // ---- app -> app handoff: a typed document on a shelf the OS owns ---------
@@ -4644,7 +4669,6 @@
     return new Promise((resolve) => {
       const doc_ = root.document;
       if (!doc_ || !doc_.body) { resolve(false); return; }   // no surface = no consent
-      const old = doc_.getElementById('gifos-handoff-modal'); if (old) old.remove();
       const rows = spec.fields.filter((f) => doc[f[0]] !== undefined).map((f) =>
         '<tr><td style="padding:.18rem .8rem .18rem 0;color:#b6b6cf">' + escHtml(hT(f[1])) + '</td>' +
         '<td style="padding:.18rem 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">' + handoffRow(f, doc[f[0]]) + '</td></tr>').join('');
@@ -4663,7 +4687,7 @@
         '<div style="display:flex;gap:.5rem;justify-content:flex-end">' +
         '<button id="gifos-handoff-no" style="padding:.5rem 1rem;border-radius:.5rem;border:1px solid #3a3a52;background:transparent;color:#e8e8f4;cursor:pointer;font:inherit">' + escHtml(hT('runtime.handoff.no')) + '</button>' +
         '<button id="gifos-handoff-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(hT('runtime.handoff.yes')) + '</button></div>';
-      bg.appendChild(box); doc_.body.appendChild(bg);
+      bg.appendChild(box); showSheet(doc_, bg);
       let done = false;
       const finish = (v) => { if (done) return; done = true; bg.remove(); resolve(v); };
       box.querySelector('#gifos-handoff-yes').onclick = () => finish(true);
@@ -5046,7 +5070,6 @@
     return out;
   }
 
-  let setupShownAt = 0; // the last time an app raised an apiSetup/aiSetup modal
   function mountApp(iframe, files, manifest, db, originalBytes, policy, mountFileId, launch, calendarFile) {
     noteAppKey(manifest, files, originalBytes);   // who is asking, for what the person told this app (gifos.me)
     // The GifOS Meet apps run the in-meeting apps they ship and any app GIF a
@@ -5226,15 +5249,9 @@
       // with a short hint, and not more than once every few seconds.
       else if (d.type === 'apiSetup' || d.type === 'aiSetup') {
         const okName = d.type === 'apiSetup' ? apiAllowed(manifest, d.name) : aiAllowed(manifest, d.role);
-        const nowMs = Date.now();
         if (!okName) reply({ ok: false, error: d.type === 'apiSetup' ? 'This app did not declare that API.' : 'This app did not declare that AI role.' });
-        else if (nowMs - setupShownAt < 5000) reply({ ok: false, error: 'A setup panel was just shown.' });
-        else {
-          setupShownAt = nowMs;
-          const hint = String(d.hint == null ? '' : d.hint).slice(0, 200);
-          showSystemSetup(d.type === 'apiSetup' ? { kind: 'api', name: d.name, hint } : { kind: 'ai', role: d.role, hint });
-          reply({ ok: true, result: true });
-        }
+        else if (!showSystemSetup(d.type === 'apiSetup' ? { kind: 'api', name: d.name, hint: d.hint } : { kind: 'ai', role: d.role, hint: d.hint })) reply({ ok: false, error: 'A setup panel was just shown.' });
+        else reply({ ok: true, result: true });
       }
       else if (d.type === 'agentChat') brokerAgentChat(manifest, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       // owner = this app runs on its OWNER's computer (host / local), so it may
