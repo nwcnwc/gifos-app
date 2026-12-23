@@ -83,7 +83,8 @@
   function expired(row) { return !row || root.Date.now() - (row.at || 0) >= (T().CAL_OUT_LIFE_MS || 0); }
 
   function loadOut() { return readList(OUT).filter((r) => r && r.id && r.cid); }
-  function saveOut(rows) { writeList(OUT, rows.slice(0, BOX_MAX)); }
+  // The outbox is first in, first out: an invitation, its change and its cancel reach the contact in the order made.
+  function saveOut(rows) { writeList(OUT, rows.slice(-BOX_MAX)); }
 
   function dropGone() {
     const live = new Set(contacts().map((c) => c.cid));
@@ -119,7 +120,7 @@
     doors.set(cid, d);
     const path = GifOS.link.pageFor(root.location.pathname, 'meet');
     const link = root.location.origin + path + '#' + GifOS.link.hash({ room: rec.room, v: rec.v });
-    GifOS.meetHost.join({ link, name: '', bot: false, listen: true }).then((r) => { d.id = r && r.meetingId || ''; }, () => { if (doors.get(cid) === d && !d.el) doors.delete(cid); });
+    GifOS.meetHost.join({ link, name: '', bot: false, listen: true }).then((r) => { d.id = r && r.meetingId || ''; }, () => { if (doors.get(cid) === d) doors.delete(cid); });   // the session's frame is gone: the next pump opens the door again
     d.el = root.document.querySelector('iframe[data-mr-listen]:not([data-mr-room])');
     if (d.el) { d.el.setAttribute('data-mr-room', cid); d.el.setAttribute('data-cal-room', cid); }
   }
@@ -137,13 +138,15 @@
     for (const cid of Array.from(doors.keys())) if (!ids.has(cid)) closeDoor(cid);
     for (const rec of want) openDoor(rec);
   }
+  // Every tick reads the frame's part: a session page that reloaded itself (a password change, an update) has a new one.
   function poll() {
     for (const [cid, d] of doors) {
-      if (d.part || !d.el) continue;
+      if (!d.el) continue;
       let p = null;
       try { p = d.el.contentWindow && d.el.contentWindow.GifOS && d.el.contentWindow.GifOS.meetMyRoom && d.el.contentWindow.GifOS.meetMyRoom.live; } catch (e) { p = null; }
-      if (!p || typeof p.calSend !== 'function') continue;
-      d.part = p;
+      if (!p || typeof p.calSend !== 'function' || p === d.part) continue;
+      if (d.off) { try { d.off(); } catch (e) {} d.off = null; }
+      d.part = p; d.busy = false;
       if (typeof p.on === 'function') d.off = p.on((ev) => { if (ev && ev.type === 'cal') ingest(cid, ev); });
       sendQueued(cid);
     }
@@ -201,17 +204,21 @@
   function post(kind, cid, ics) {
     const body = String(ics == null ? '' : ics);
     if (body.length > ICS_MAX) return Promise.reject(new Error('That invitation is too long.'));
-    if (!recOf(cid)) return Promise.resolve({ state: 'queued' });
+    if (!recOf(cid)) return Promise.reject(new Error('NOT_FOUND: That contact is not on this device.'));
     const row = { id: randHex(8), cid: String(cid), kind, ics: body, at: root.Date.now(), tries: 0 };
     const rows = loadOut();
-    rows.unshift(row);
+    rows.push(row);
     saveOut(rows);
+    if (!loadOut().some((r) => r.id === row.id)) return Promise.reject(new Error('This device could not keep the message: its storage is full.'));
     arm();
     if (!GifOS.meetHost) return Promise.resolve({ state: 'queued' });
     reconcile();
     poll();
     const d = doors.get(row.cid);
     if (!d || !d.part) return Promise.resolve({ state: 'queued' });
+    // Older notes to this contact go first: this one waits its turn in the outbox.
+    const first = loadOut().find((r) => r.cid === row.cid && !expired(r));
+    if (d.busy || !first || first.id !== row.id) { sendQueued(row.cid); return Promise.resolve({ state: 'queued' }); }
     d.busy = true;
     d.lastTry = root.Date.now();
     row.tries = 1;
