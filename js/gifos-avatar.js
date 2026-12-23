@@ -226,6 +226,10 @@
     const sorted = msgs.slice().sort((a, b) => a.i - b.i);
     return fromB64(sorted.map((m) => m.b).join(''));
   }
+  // One sender's inbox holds ONE picture being put together: a new hash replaces the one before (a sender sends one
+  // picture at a time; its next one is newer), and a picture whose parts pass what 256 KB can be is refused as it comes,
+  // so a sender of endless half pictures holds at most one bag of memory here.
+  const MAX_B64 = Math.ceil(MAX_GIF / 3) * 4;
   function makeInbox() {
     const bags = new Map();
     return {
@@ -242,11 +246,15 @@
         if (!/^[0-9a-f]{64}$/.test(h)) return { error: 'bad hash' };
         let bag = bags.get(h);
         if (!bag || bag.n !== n || bag.mime !== mime) {
-          bag = { n: n, mime: mime, parts: new Array(n), got: 0 };
+          bag = { n: n, mime: mime, parts: new Array(n), got: 0, chars: 0 };
+          bags.clear();
           bags.set(h, bag);
         }
+        if (bag.over) return { error: 'avatar over 256 KB' };
         if (bag.parts[i] != null) return null;
+        if (bag.chars + msg.b.length > MAX_B64) { bag.over = true; bag.parts = []; return { error: 'avatar over 256 KB' }; }
         bag.parts[i] = msg.b;
+        bag.chars += msg.b.length;
         bag.got++;
         if (bag.got < n) return null;
         let bytes;

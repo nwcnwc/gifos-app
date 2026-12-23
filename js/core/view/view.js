@@ -2028,8 +2028,7 @@
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
-      el.style.display = '';
-      if (left <= 0) __C.act.closeRoomNoHost();
+      el.style.display = '';   // the core closes the room at the deadline (startAdminCountdown)
     }
     yield 473;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
