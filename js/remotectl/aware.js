@@ -53,6 +53,20 @@
     try { var t = at(root.top); if (t) { walkBlocked = false; return t; } } catch (e) { walkBlocked = true; }
     return null;
   }
+  // After a blocked walk: could a Remote Control shell still be above? The shell is always a same-origin GifOS window, so
+  // only when one of this page's ancestors has this page's origin (location.ancestorOrigins, Chromium and WebKit). Without
+  // that list (Firefox), only the embed page is known to have no shell above it (a meeting on someone's own site, whose
+  // frame guard lets any parent in); every other page still fails closed, and so does an opaque ('null') origin.
+  function shellMayBeAbove() {
+    var loc = root.location, me = loc && loc.origin;
+    if (!me || me === 'null') return true;
+    var ao = null; try { ao = loc.ancestorOrigins; } catch (e) { ao = null; }
+    if (ao && typeof ao.length === 'number') {
+      for (var i = 0; i < ao.length; i++) if (ao[i] === me) return true;
+      return false;
+    }
+    return root.__gifosEmbed !== true;
+  }
   function session() {
     var s = shell();
     if (!s) return null;
@@ -104,7 +118,7 @@
   // and adding a device ('device') are refused, whoever asks. The phone is told why. Callers stop when it answers true.
   function refuse(what) {
     var s = shell();
-    if (!s && walkBlocked && root.top !== root) return true;   // cannot tell whether a shell is above: refuse
+    if (!s && walkBlocked && root.top !== root && shellMayBeAbove()) return true;   // cannot tell whether a shell is above: refuse
     var live = false; try { live = !!(s && s.session().live); } catch (e) { live = false; }
     if (!live) return false;
     try { if (typeof s.refused === 'function') s.refused(String(what || '')); } catch (e) {}
