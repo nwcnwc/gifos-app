@@ -243,6 +243,9 @@
   // A failure is quiet and not retried on this page (the strip is just not there). Looks show it through api.tvStrip(n).
   const TV_API = String(root.GIFOS_TV_API || siteEnv().tv).replace(/\/+$/, '');
   let tvLive = [], tvReadAt = 0, tvEvery = 0, tvReading = null, tvFailed = false, tvThumbBase = '';
+  // How many listing rows this paint drew (api.tvStrip(n)): the index is read, and pictures checked, only for a strip
+  // that is on screen. A look or a widget size with no strip costs no Worker request and no picture.
+  let tvWant = 0, tvPics = 0;   // tvPics: rows whose pictures were asked for since the last read
   GifOS.tvIndex = GifOS.tvIndex || {
     read() {
       if (!TV_API) return Promise.resolve([]);   // no TV directory on this site (GifOS.env.tv empty): no strip, no read
@@ -259,7 +262,11 @@
   function tvRefresh() {
     if (tvFailed || tvReading || (tvReadAt && Date.now() - tvReadAt < tvEvery)) return;
     tvReadAt = Date.now();
-    GifOS.tvIndex.read().then((ls) => { tvLive = ls; queuePaint(); tvThumbs(ls); }, () => { tvFailed = true; });
+    GifOS.tvIndex.read().then((ls) => { tvLive = ls; tvPics = 0; queuePaint(); tvThumbs(ls); }, () => { tvFailed = true; });
+  }
+  // after a paint: read only when something on screen asked for the strip
+  function tvAsked() {
+    if (tvWant > 0) { tvRefresh(); if (tvWant > tvPics && tvLive.length) tvThumbs(tvLive); }
   }
   // A listing's thumbnail is drawn only after THIS device has checked it (js/thumb-gate.js: explicit check first, once per
   // picture, nothing sent anywhere). Until then, and for a refused one, the row keeps its icon.
@@ -270,10 +277,11 @@
   function tvThumbs(ls) {
     const G = GifOS.thumbGate;
     if (!G) return;
-    ls.slice(0, 8).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
+    tvPics = Math.max(tvPics, tvWant);
+    ls.slice(0, tvWant).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
   }
   const tvKind = (l) => (l.kind === 'pre' ? W.tvKindPre : l.kind === 'bot' ? W.tvKindBot : W.live);
-  const tvStrip = (n) => (tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
+  const tvStrip = (n) => ((tvWant = Math.max(tvWant, n | 0)), tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
     tvLive.slice(0, n).map((l, i) => '<button type="button" class="hv-row tv" data-act="tvl:' + i + '"><span class="hv-row-ic live">' + (GifOS.thumbGate && l.thumb && GifOS.thumbGate.src(l.thumb) ? '<img class="hv-tvthumb" alt="" src="' + GifOS.thumbGate.src(l.thumb) + '">' : svg('tv')) + '</span><span class="hv-row-t"><b>' + esc(l.title) + '</b><span>' + esc(tvKind(l) + (l.n >= 2 ? ' · ' + T('tvWatching', { n: l.n }) : '')) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>').join('') + '</div>' : '');
   const liveCard = () => '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
 
@@ -433,9 +441,9 @@
   function paint() {
     const id = current(), def = looks.get(id);
     if (id === 'classic' || !host || !def) return;
-    tvRefresh();
+    tvWant = 0;
     const d = state.data = data(), sig = sigOf(id, d), ctx = { data: d };
-    if (sig === frameSig && host.firstChild) { if (HW()) HW().refresh(host, def, ctx); return; }
+    if (sig === frameSig && host.firstChild) { if (HW()) HW().refresh(host, def, ctx); tvAsked(); return; }
     const keep = host.querySelector('.hv-join input'), typed = keep && doc.activeElement === keep ? keep.value : null;
     const sc = host.querySelector('.hv-scroll'), top = sc ? sc.scrollTop : 0;
     if (HW()) HW().unmount(host);
@@ -444,6 +452,7 @@
     if (HW()) HW().mount(host, def, ctx);
     if (def.after) def.after(host, api);
     frameSig = sig;
+    tvAsked();
     const meBtn = doc.getElementById('hv-me-btn'); if (meBtn) meBtn.innerHTML = myFace();
     const sc2 = host.querySelector('.hv-scroll'); if (sc2) sc2.scrollTop = top;
     if (typed !== null) { const inp = host.querySelector('.hv-join input'); if (inp) { inp.value = typed; inp.focus(); } }
