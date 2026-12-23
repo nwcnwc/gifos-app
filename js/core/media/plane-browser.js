@@ -4991,6 +4991,7 @@
       // that shows it (PiP, embeds, copies): one whose stream is already listed is that picture; any other shown clear is a
       // source of its own (id 'el:N', blurred in place). Mosaic copies (the Stadium's other boxes) follow the Stadium's call.
       const X = xvSources.X || (xvSources.X = { els: new WeakMap(), byId: new Map(), n: 0 });
+      for (const [id, el] of X.byId) if (!el.isConnected) X.byId.delete(id);   // a picture gone from the page lets go of its element and stream (its id stays its own: els)
       const seen = new Set();
       for (const o of out) { try { const st = o.el ? o.el.srcObject : null; const ts = st && st.getVideoTracks ? st.getVideoTracks() : [o.track]; for (const t of ts) if (t) seen.add(t.id); } catch (e) {} }
       if (!inOn) return out;
@@ -5000,7 +5001,9 @@
         const tr = st.getVideoTracks()[0];
         if (!tr || tr.readyState !== 'live' || seen.has(tr.id) || !(v.offsetWidth > 8 && v.offsetHeight > 8)) continue;
         let id = X.els.get(v);
-        if (!id) { id = 'el:' + (++X.n); X.els.set(v, id); X.byId.set(id, v); }
+        if (!id) { id = 'el:' + (++X.n); X.els.set(v, id); }
+        X.byId.set(id, v);
+        if (v.dataset.xvb) xvElBlur(v, true);   // a held picture's blur follows its size, each beat
         let f = ''; try { f = getComputedStyle(v).filter || ''; } catch (e) {}
         if (held(id) || v.dataset.xvb || f.indexOf('blur') < 0) { out.push({ id, el: v }); seen.add(tr.id); }   // a picture this loop blurred stays a source so it can lift (its own filter must not hide it)
       }
@@ -5016,9 +5019,15 @@
       return cols > 0 && !xvMosaicOk(sd);
     }
     // A picture found only by its stream ('el:N', xvSources) is blurred in place: while tripped, or while this device cannot
-    // check and my incoming check is on (fail closed); dataset.xvb marks the blur as this loop's.
+    // check and my incoming check is on (fail closed); dataset.xvb marks the blur as this loop's. The blur is a tile's Max
+    // (it scales with the PICTURE: a fraction of its width, never fixed px); a picture of no known size takes the window's.
     function xvElBlur(xe, held) {
-      try { xe.style.filter = held ? 'blur(40px)' : ''; if (held) xe.dataset.xvb = '1'; else delete xe.dataset.xvb; } catch (e) {}
+      try {
+        const w = xe.offsetWidth > 8 ? xe.offsetWidth : (window.innerWidth || 1920);
+        const f = held ? 'blur(' + Math.max(1, blurPx(blurViewFrac(2), w)) + 'px)' : '';
+        if (xe.style.filter !== f) xe.style.filter = f;
+        if (held) xe.dataset.xvb = '1'; else delete xe.dataset.xvb;
+      } catch (e) {}
     }
     // THE CHECK ITSELF is the shared media module (js/core/media/xvcheck.js, GifOS.xvCheck): it runs the loop while a check is
     // required, says whether this device can check (FAIL CLOSED), and reports every edge to the core. This plane is its adapter:
@@ -5032,7 +5041,7 @@
       engine: (V) => ((typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
       watchOpts: () => ({}),
       sources: xvSources,
-      streamBlur: (id, held) => { if (String(id).indexOf('me+') === 0) return true;   /* the next film, looked at ahead: nothing shows or sends it */ const xe = xvSources.X && xvSources.X.byId.get(id); if (!xe) return false; xvElBlur(xe, held); return true; },
+      streamBlur: (id, held) => { if (String(id).indexOf('me+') === 0) return true;   /* the next film, looked at ahead: nothing shows or sends it */ if (String(id).indexOf('el:') === 0) { const xe = xvSources.X && xvSources.X.byId.get(id); if (xe) xvElBlur(xe, held); return true; }   /* a picture found only by its stream: the core never hears of it, even once it left the page */ return false; },
       streamHold: (hold, tripped) => {
         const X = xvSources.X;
         if (hold) { for (const o of xvSources()) if (String(o.id).indexOf('el:') === 0 && o.el && !o.el.dataset.xvb) xvElBlur(o.el, true); }
@@ -8951,9 +8960,15 @@
       reloadNow();
     }
     yield 2963;
+    // THE ONE WRITER of a recorded source's picture, blur, mute and camOff, every frame (a rebuild only lays out the
+    // list): the recording wears what the screen shows (the core's faceLevel), so a level change or a check's trip
+    // reaches the file at once (ONEFACE: the recording is one more surface that draws a face). A fold is no consent-baked picture: the Stadium is packed by other seats from what each
+    // person sent, and the strip is the Stage strip's own decision; an unknown fold is Max.
     function recTouchSource(src) {
+      const lv = (subj) => facePaint(null, subj, 'drawn');   // the one face rule, through the FACE block
       if (src.fold) {
         const c = compOf.get(src.foldKey);
+        src.blur = lv(src.foldKey === 'sd' ? { pic: 'stadium' } : src.foldKey === 'sgs' ? { pic: 'strip' } : null);
         if (!c) return;
         src.video = c.el || null;
         src.stream = c.stream || null;
@@ -8961,6 +8976,7 @@
         return;
       }
       if (src.me) {
+        src.blur = 0;   // my tile shows my pre-blurred outbound
         src.camOff = __G.pure.seatDark(__C.myStatus);
         src.label = (0, /*()*/__C.myName)() + ' (you)';
         src.video = __C.meTile && __C.meTile.video;
@@ -8970,18 +8986,22 @@
       const pid = src.key;
       const p = __C.peers.get(pid);
       const st = __C.statusOf.get(pid) || {};
-      src.blur = (0, /*()*/__C.blurLevelFor)(pid);
       src.mute = !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on);
       src.camOff = __G.pure.seatDark(st) || !!((0, /*()*/__C.modOf)(pid).cam && (0, /*()*/__C.modOf)(pid).cam.on) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)); // an admin's video-off, and an unpermitted screen claim, hold in the recording too, whatever the sender claims
       if (p) {
         src.label = p.name || '…';
         src.video = p.video;
-        src.stream = p.video ? p.video.srcObject : null;
+        src.stream = p.stream || (p.video ? p.video.srcObject : null);
       }
       if (src.bus === 'stage') {
+        src.blur = lv({ id: pid, where: 'stage', pic: 'cam' });
         const f = __C.mosIn.get('stg:' + pid);
-        if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
-      }
+        if (f && f.stream) {
+          src.video = recStageVideo(f); src.stream = f.stream;
+          const strip = compOf.get('sgs');
+          if (strip && strip.el && src.video === strip.el && strip.el !== f.el) src.blur = Math.max(src.blur, lv({ pic: 'strip' }));   // the strip stands in for the face: it wears the strip's level too
+        }
+      } else src.blur = lv({ id: pid, where: 'row', pic: 'cam' });
     }
     // Below Section 1 a stg:X feed arrives audio-only (stgDownShip): the face
     // rides in the received stage strip. Its audio still feeds the mix; the
@@ -9003,28 +9023,24 @@
       }
       const stg = new Set((0, /*()*/__C.stageIds)()), mates = new Set((0, /*()*/__C.rowMates)());
       const g = { stage: [], row: [], stadium: [] };
-      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', video: __C.meTile.video, label: (0, /*()*/__C.myName)() + ' (you)', bus: 'row', blur: 0, stream: __C.localStream, me: true, camOff: __G.pure.seatDark(__C.myStatus) });
-      for (const [pid, p] of __C.peers) {
-        const st = __C.statusOf.get(pid) || {};
-        const src = { key: pid, video: p.video, label: p.name || '…', blur: (0, /*()*/__C.blurLevelFor)(pid), stream: p.stream || p.video.srcObject,
-          mute: !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on), camOff: __G.pure.seatDark(st) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)) };
-        if (stg.has(pid)) {
-          const f = __C.mosIn.get('stg:' + pid);
-          if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
-          src.bus = 'stage'; g.stage.push(src);
-        } else if (mates.has(pid)) { src.bus = 'row'; g.row.push(src); }
+      // The rebuild lays out the list only (key, bus, me/fold); recTouchSource below is the one writer of the rest.
+      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', bus: 'row', me: true });
+      for (const [pid] of __C.peers) {
+        const src = { key: pid };
+        if (stg.has(pid)) { src.bus = 'stage'; g.stage.push(src); }
+        else if (mates.has(pid)) { src.bus = 'row'; g.row.push(src); }
         else { src.bus = 'stadium'; g.stadium.push(src); }
       }
       for (const [key, c] of compOf) {
         if (!c.stream) continue;
         const bus = recFoldBus(key, c);
-        const src = { key: 'f:' + key, foldKey: key, video: c.el || null, stream: c.stream, blur: 0, fold: true,
-          label: recFoldLabel(key, c), bus: bus };
+        const src = { key: 'f:' + key, foldKey: key, fold: true, bus: bus };
         if (bus === 'stage') g.stage.push(src);
         else g.stadium.push(src);
       }
       recSrcCache = { g: g, all: g.stage.concat(g.row, g.stadium) };
       recSrcStale = false; recSrcSeen = __C.recSrcGen;
+      for (let i = 0; i < recSrcCache.all.length; i++) recTouchSource(recSrcCache.all[i]);
       return g;
     }
     // Called from the mesh tick, not from the 15 fps draw. A changed roster,
@@ -9106,7 +9122,7 @@
         const s = Math.min(w / v.videoWidth, h / v.videoHeight);
         const dw = v.videoWidth * s, dh = v.videoHeight * s;
         const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
-        const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; folds are consent-baked
+        const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; every other level is the face rule's (recTouchSource)
         // On iOS ctx.filter is a no-op, so a blurred guest would record clear
         // without blurDraw, which handles both paths.
         // THE RECORDER BLURS SMALL. A full-size filter blur of every guest on the 1080p composite, 15 times a second,
@@ -10639,11 +10655,13 @@
     // FACE-BEGIN (page-guards one-face: the only block of the page that writes a face's blur, and reads one back)
     // ONEFACE: the one writer of a face's blur. lv = { bl, text } (the core's faceLevel). kind: 'tile' (a tile's video:
     // --bw comes from makeTile's observer, the float rule from the PiP sweep), 'pic' (a picture layer: the class only),
-    // 'box' (a co-presenter's box on a shared screen, the lobby preview: the class, sized on its own resize), or none (any other face: --bw
-    // now and on resize, no raw browser float). A blurred picture is at full strength from its first frame; a share keeps
+    // 'box' (a co-presenter's box on a shared screen, the lobby preview: the class, sized on its own resize), 'drawn' (no
+    // element: a face this page draws into its own pixels, the recording's composite, which blurs at the level returned),
+    // or none (any other face: --bw now and on resize, no raw browser float). A blurred picture is at full strength from its first frame; a share keeps
     // its text clear through the viewer's own filter (textclear.js) when lv.text. A face already at its level is left
     // alone (no class churn, no layout read on a repaint).
     function faceApply(el, lv, kind) {
+      if (kind === 'drawn') return (lv && lv.bl) | 0;
       if (!el || !el.classList) return 0;
       const bl = (lv && lv.bl) | 0, tc = kind !== 'pic' && kind !== 'box' && !!(bl && lv.text);
       const had = faceShown(el);
