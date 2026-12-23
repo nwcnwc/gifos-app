@@ -812,6 +812,7 @@
     }
     function ensurePack(pack) {
       let held = packers.get(pack.key);
+      if (held && held.surf && held.surf.dead) { stopPack(pack.key); held = null; }   // its encoder thread kept dying: build the pack again
       if (held) return held;
       const MM = GifOS.meshMedia;
       const ceil = tnum('PACK_FPS_CEIL'), cell = tnum('PACK_CELL_PX');
@@ -1872,6 +1873,19 @@
       refreshOutbound();
       return true;
     });
+    // A host's order that ends this seat's share (a host turned sharing off, a video switch-off, a step down), as the
+    // browser plane's stopScreenShare: stop the share's tracks, report it off, put the camera back as the source.
+    def('stopScreenShare', (why) => {
+      if (!C.screenStream && !C.myStatus.scr) return;
+      const s = C.screenStream;
+      const steppedDown = !!C.model.me.screenSteppedUp();   // only a share that raised this seat steps it down again
+      if (s && s.getTracks) for (const t of s.getTracks()) { try { t.onended = null; t.stop(); } catch (e) {} }
+      C.planMeasured('share', { can: false, on: false, ask: false, asked: 0, stream: null });
+      refreshOutbound();
+      if (!steppedDown) C.broadcastStatus();   // setStage already told the room
+    });
+    // The occupancy render asks the nested mosaic to follow at once: one debounced sweep, as the browser plane.
+    def('reconcileMosaic', () => schedReconcile());
     def('mainAudioTrack', mainAudioTrack);
     def('sentVideoTrack', sentVideoTrack);
     def('stageVideoTrack', stageVideoTrack);
