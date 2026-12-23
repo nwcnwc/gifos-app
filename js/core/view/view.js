@@ -12667,7 +12667,6 @@
     yield 3299;
     function clearAppView(why) {
       __C.act.trace('app', 'clear', { why: why || 'unstated' });
-      __C.act.appUnmounted();   // the core stops the mount and drops its handles, mode and key
       try { delete window.__appClientCtl; } catch (e) {}
       refreshStealBtn();
       appMountEl.innerHTML = '';

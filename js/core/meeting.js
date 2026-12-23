@@ -429,7 +429,6 @@
       appBlock: () => appBlockThis(),
       appLead: () => appLeadToggle(),
       appConsent: (yes) => appConsent(yes),
-      appUnmounted: () => appUnmounted(),
       botView: (on) => botViewSet(on),
       // HOST KEY AND ROOM PASSWORD: the view hands over what the person typed and shows what comes back. The core
       // derives the host key, checks it, keeps it and the room password on this device (the host password is never stored); no key and no stored password reaches the view.
@@ -10058,6 +10057,13 @@
       releaseMeter(peerId);
       if (!stillHere) { if (typeof dropStatus === 'function') dropStatus(peerId); else statusOf.delete(peerId); }
       forgetConns(peerId);
+      // A departed id's keys go with it: these maps are keyed by peer strings and grew for the meeting's life.
+      if (!stillHere) try {
+        relayRefusal.delete(peerId);
+        for (const [t, ref] of relayRefusal) if (ref && peerId in ref) { delete ref[peerId]; if (!Object.keys(ref).length) relayRefusal.delete(t); }
+        rowMixPullSeen.delete(peerId);
+        const tail = '>' + peerId; for (const k of [...kfLast.keys()]) if (k.endsWith(tail)) kfLast.delete(k);
+      } catch (e) {}   // a lifted dropPeer has none of them
       if (typeof sgaForgetWaiter === 'function') sgaForgetWaiter(peerId); // a departed asker is no reason to keep chasing
       if (typeof reconcileApp === 'function') reconcileApp(); // a departing host ends the shared app
       endRelayRolesFor(peerId);
@@ -10704,11 +10710,12 @@
     }
     function handTotal(q) { const dg = digLists(); return Math.max(q.length, dg ? dg.handN : 0); }
     function learn(from, msg, p, adm) {
-      if (msg.name && p) {
-        const nm = String(msg.name).slice(0, NAME_MAX); p.name = nm; p.label.textContent = nm;
+      const said = msg.name ? __G.pure.cleanName(msg.name, NAME_MAX) : '';
+      if (said && p) {
+        const nm = said; p.name = nm; p.label.textContent = nm;
         if (p.avatar) { const letter = __G.pure.nameInitial(nm); changed('tileLetter', from, letter); }
       }
-      if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
+      if (said) rosterNames[from] = said;
       // An offer or answer proves nothing about who sent it (it may have come
       // over the relay, or through another participant), so it never writes
       // an address onto anyone's record: the Who list shows only addresses
@@ -11027,8 +11034,8 @@
         // that passed its key check. A relay frame or an unauthenticated
         // channel can carry anyone's id, and a status arriving that way
         // updates nothing but the name and last-heard time.
-        if (msg.name) rosterNames[from] = String(msg.name).slice(0, NAME_MAX);
-        if (msg.ip && sigProven) ipsOf[from] = String(msg.ip).slice(0, 64);
+        { const nm = __G.pure.cleanName(msg.name, NAME_MAX); if (nm) rosterNames[from] = nm; }   // the one name intake
+        if (msg.ip && sigProven) ipsOf[from] = __G.pure.addrShape(msg.ip);
         // A status gives its sender's own tag (votes, the fold and a ban key on it), never a tag somebody ELSE already holds: one device, one seat.
         if (typeof msg.dv === 'string' && msg.dv) {
           // GHOSTSEAT: the live holder wins. A departed id holds no tag (a late copy of its last status must not keep one), and
@@ -11047,7 +11054,7 @@
         const sp = peers.get(from);
         if (sp) {
           sp.lastHeard = Date.now();
-          const said = hostRename(from) || msg.name;   // a name reset stands on my screen whatever their page says
+          const said = hostRename(from) || (msg.name ? __G.pure.cleanName(msg.name, NAME_MAX) : '');   // a name reset stands on my screen whatever their page says
           if (said && sp.name !== said) {
             const nm = String(said).slice(0, NAME_MAX); sp.name = nm; if (sp.label) sp.label.textContent = nm;
             if (sp.avatar) { const letter = __G.pure.nameInitial(nm); changed('tileLetter', from, letter); }
@@ -13086,10 +13093,10 @@
     function whoHeard(pid, msg, proven) {
       const e = whoEntry(pid); if (!e) return;
       e.last = Date.now();
-      if (msg && msg.name) e.name = String(msg.name).slice(0, NAME_MAX);
+      { const nm = msg ? __G.pure.cleanName(msg.name, NAME_MAX) : ''; if (nm) e.name = nm; }
       if (devOf[pid]) e.dev = devOf[pid];
       if (!proven) return;
-      if (msg && msg.ip) e.ip = String(msg.ip).slice(0, 64);
+      if (msg && msg.ip) e.ip = __G.pure.addrShape(msg.ip);
       // A forgery, once caught, stays on the record: it is the evidence.
       if (msg && msg.ipa) verifyIpAtt(pid, msg.ipa).then((v) => {
         const e2 = v && whoEntry(pid); if (!e2) return;
@@ -15825,13 +15832,17 @@
         indirect: L('whoConnIndirect', 'through others'),
         left: L('whoConnLeft', 'left'),
       };
+      // Names, reported addresses and device tags are the peers' own strings: a tab or a line break in one would
+      // forge a column or a whole row of the file meant for the police. Every row cell is cleaned; the relay's signed
+      // statements below are JSON (no raw tab or line break) and stay exactly as signed.
+      const cell = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ');
       for (const r of rows) {
         const g = whoGroupOf(r);
         const conn = g === 'ejected'
           ? whoFill(L('whoConnEjected', 'EJECTED for forgery at {when}'), { when: utc((ejected.get(r.pid) || {}).at) })
           : connWord[g];
         const name = r.me ? r.name.replace(/ \(you\)$/, ' ' + you) : r.name;
-        const base = (x) => [name, conn, r.forged || '', r.att ? r.att.ip : '', r.att ? utc(r.att.ts) : ''].concat(x, [utc(r.first), utc(r.last), r.ip || '', r.dev || '', r.pid || '']).join('\t');
+        const base = (x) => [name, conn, r.forged || '', r.att ? r.att.ip : '', r.att ? utc(r.att.ts) : ''].concat(x, [utc(r.first), utc(r.last), r.ip || '', r.dev || '', r.pid || '']).map(cell).join('\t');
         if (!r.seen.length) lines.push(base(['', '', '', '', '', '']));
         for (const x of r.seen) lines.push(base([x.addr, x.port || '', x.proto, x.type === 'host' ? L('whoFileLocal', 'local network') : (x.type || ''), utc(x.first), utc(x.last)]));
       }
@@ -15839,7 +15850,7 @@
       if (signed.length) {
         lines.push('', L('whoFileSigned', 'SIGNED RELAY STATEMENTS (Ed25519; the signature covers the statement text exactly as written)'));
         lines.push([L('whoColPeer', 'Peer id'), L('whoColStatement', 'Statement'), L('whoColSig', 'Signature (base64)')].join('\t'));
-        for (const r of signed) lines.push([r.pid, r.att.sp, r.att.sig].join('\t'));
+        for (const r of signed) lines.push([cell(r.pid), r.att.sp, r.att.sig].join('\t'));
         lines.push('', L('whoFileKeys', 'RELAY PUBLIC KEYS (key id = first 16 hex of SHA-256 over the raw 32-byte key)'));
         for (const kid of Object.keys(keys)) lines.push(kid + '\t' + keys[kid]);
       }
@@ -16498,7 +16509,8 @@
         return Promise.resolve(false);
       }
       const j = ROOM.join;
-      return __G.store.allFiles().then((files) => {
+      // ids only: allFileMeta reads every record without its bytes (allFiles pulls every installed archive out of IndexedDB)
+      return (__G.store.allFileMeta ? __G.store.allFileMeta() : __G.store.allFiles()).then((files) => {
         const ids = (files || []).map((f) => f && f.id).filter(Boolean);
         return Promise.all(ids.map((id) => __G.store.getState(id + '::room').then((saved) => ({ id, saved })).catch(() => ({ id, saved: null }))));
       }).then((rows) => {
@@ -16817,6 +16829,7 @@
       const due = chatSlowSeen.get(m.byId) || 0;
       if (due - now > CHAT_SLOW_LAG_MS) { changed('chatTrace', 'slow-drop', m); return true; }
       chatSlowSeen.set(m.byId, Math.max(due, now) + CHAT_SLOW_MS);
+      if (chatSlowSeen.size > 512) for (const [k, d] of chatSlowSeen) if (d < now) chatSlowSeen.delete(k);   // a passed slot books nothing
       return false;
     }
     function applyCdel(id, w) {
@@ -16831,15 +16844,18 @@
     // The author can take back their own line. The tomb records who.
     // A frame is accepted only from that person, and it does not cover
     // a line someone else wrote under the same id.
+    // A delete may come before its line, so a tomb for a line not held stays; but at most 50 per author, or one member's
+    // invented ids grow every page's tombs and every later history frame (ctombsObj) without bound.
     function applyOwnDelete(id, authorId) {
-      if (!id || !authorId) return false;
+      if (!id || !authorId || typeof id !== 'string' || id.length >= 80) return false;
       const prev = chatTombs.get(id);
       if (prev && !prev.ownBy) return false;
       if (prev && prev.ownBy && prev.ownBy !== authorId) return false;
       const cur = chat.get(id);
       if (cur && cur.byId !== authorId) return false;
-      chatTombs.set(id, { ownBy: authorId });
       if (cur) { chat.delete(id); changed('paintChatBadge'); }
+      else if (!prev) { let n = 0; for (const [tid, t] of chatTombs) if (t && t.ownBy === authorId && !chat.has(tid) && ++n >= 50) return false; }
+      chatTombs.set(id, { ownBy: authorId });
       return true;
     }
     // THE PERSON'S CHAT ACTS (THINZERO4 A7): the screen names the act; the meeting composes, signs and sends the frame
@@ -17239,13 +17255,16 @@
       // over blank space, the exact demo-killer class. Statuses ride the DCs
       // every <=12s in any healthy pair; a zombie pair receives NOTHING —
       // silence alone was never the evidence, this is.
-      const darkMs = p.dcRxAt ? Date.now() - p.dcRxAt : 0;
-      p.dcRxAt = Date.now();
-      if (p.id) { meshRxByPid.set(p.id, p.dcRxAt); tlFiredPid.delete(p.id); }
-      try { resumeHi(p, dc, darkMs); } catch (e) {}
-      // §HEARD: app frames over the DC are the same end-to-end liveness
-      // evidence as signaling — feed the mesh intake (see onSignal).
-      try { const s = meshSeat(); if (s && s.heardFrom && p.id) s.heardFrom(p.id); } catch (e) {}
+      // An unproven stand-in (a forwarded fhi: its sender is only claimed) is no transport proof of anyone.
+      if (!p.unproven) {
+        const darkMs = p.dcRxAt ? Date.now() - p.dcRxAt : 0;
+        p.dcRxAt = Date.now();
+        if (p.id) { meshRxByPid.set(p.id, p.dcRxAt); tlFiredPid.delete(p.id); }
+        try { resumeHi(p, dc, darkMs); } catch (e) {}
+        // §HEARD: app frames over the DC are the same end-to-end liveness
+        // evidence as signaling — feed the mesh intake (see onSignal).
+        try { const s = meshSeat(); if (s && s.heardFrom && p.id) s.heardFrom(p.id); } catch (e) {}
+      }
       // TROLL GATE: a door pair (a knocker my mesh has not seated and that is no link of mine) carries only the door's
       // own work (mesh, signaling, byes) to a seated page; room content and anything a person would see waits. The
       // last frame of each kind is held (bounded) and replayed once the pair is a member, so a real joiner's first
@@ -17289,18 +17308,20 @@
             if (q && q.id === p.id) continue; // fhi applies on a stand-in; do not hand the frame back to its author
             if (q && q !== p && q.dc && q.dc.readyState === 'open') dcSend(q, { k: 'hi', chats: fwdChats, trs: freshTrs }); }
         }
-        for (const id in m.tombs || {}) takeTomb(id, m.tombs[id]);
+        // The ids an fdel may name (fdelList: a string under 80 characters, at most 500 per frame), so one frame cannot
+        // grow every page's tombs, and every later history frame, without bound.
+        if (m.tombs && typeof m.tombs === 'object') for (const id of fdelList({ ids: Object.keys(m.tombs) })) takeTomb(id, m.tombs[id]);
         // Chat tombstones re-prove themselves: each carries its own signed
         // 'cdel' order, verified here exactly as when it was first issued
         // (age-exempt — deleting twice is deleting).
         for (const id in m.ctombs || {}) {
           if (chatTombs.has(id)) continue;
           const w = m.ctombs[id];
-          if (w && w.ownBy && p && p.id === w.ownBy) { if (applyOwnDelete(id, w.ownBy)) changed('renderChat'); continue; }
+          if (w && w.ownBy) { if (p && !p.unproven && p.id === w.ownBy && applyOwnDelete(id, w.ownBy)) changed('renderChat'); continue; }   // an own delete counts only from its author's own channel
           admVerify(w, 'cdel', Infinity).then((o) => { if (o && o.id === id && applyCdel(id, w)) changed('renderChat'); });
         }
         let reacted = false;
-        if (p && p.id && m.reacts && typeof m.reacts === 'object') {
+        if (p && p.id && !p.unproven && m.reacts && typeof m.reacts === 'object') {
           for (const id in m.reacts) {
             const es = m.reacts[id];
             if (Array.isArray(es)) es.slice(0, REACTS.length).forEach((e) => { if (takeReact(id, e, p.id, true)) reacted = true; });
@@ -17396,11 +17417,11 @@
         const G = __G.explicit && __G.explicit.guard;
         if (G && f.byId !== myId && G.isMedia(f.mime)) {
           f.xg = 'wait';
-          G.check(f.bytes, f.mime).then((v) => {
-            f.xg = v.ok ? 'ok' : (v.why === 'explicit' ? 'blocked' : 'error');
+          Promise.resolve().then(() => G.check(f.bytes, f.mime)).then((v) => {
+            f.xg = v && v.ok ? 'ok' : (v && v.why === 'explicit' ? 'blocked' : 'error');
             if (f.xg === 'blocked' && clog) clog('uploadguard file blocked ' + String(f.id).slice(0, 8));
             changed('renderFiles');
-          });
+          }, () => { f.xg = 'error'; changed('renderFiles'); });   // a check that throws is 'error' (held), never 'wait' for good
         }
         changed('renderFiles');
         for (const w of (f.wanters || []).splice(0)) sendFileOver(w, f.id);
@@ -17498,7 +17519,10 @@
         // target applies the inner hi. A hop that is not the target passes it on.
         if (!m.m || m.m.k !== 'hi') return;
         noteCrumb(m.from, p && p.id);
-        if (m.to === myId) { onDc({ id: String(m.from || (p && p.id) || ''), dc: null }, null, m.m); return; }
+        // `from` is the envelope's unsigned claim (any member writes it): the stand-in is marked unproven, and the 'hi'
+        // handler takes from it only what proves itself (signed tombs, the signed agenda, lines and metas as any hi),
+        // never a deletion, a reaction or liveness in that name.
+        if (m.to === myId) { onDc({ id: String(m.from || (p && p.id) || ''), dc: null, unproven: true }, null, m.m); return; }
         fwdOnward('fhi', m, p && p.id);
       } else if (m.k === 'ck') {
         // Clock sync (the grid's metronome): answer with our clock.
@@ -18148,12 +18172,14 @@
     // fresh, and rode the next 'hi' to the other pages, which took it the same way and sent it back: the old
     // line circled the room for good, one history frame per link every ten seconds.
     // The floor is kept on the map itself (map.floorAt): the newest `at` ever trimmed from it.
+    // `at` is the author's word: takeChat and takeTr hold it to MOD_AHEAD_MS past this clock, and the floor is capped at
+    // now, so a burst of far-future lines cannot raise the floor over every honest line after it.
     function trimMap(map, max) {
       if (map.size <= max) return;
       const old = Array.from(map.entries()).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
       let floor = map.floorAt || 0;
       for (let i = 0; i < old.length - max; i++) { map.delete(old[i][0]); if ((old[i][1].at || 0) > floor) floor = old[i][1].at || 0; }
-      map.floorAt = floor;
+      map.floorAt = Math.min(floor, Date.now());   // the floor never passes this page's own clock
     }
     // Chat lines as a 'hi' frame carries them: each with its age (ag, ms since it was said, from this page's clock),
     // so the receiver can tell a line said while it was here from history (takeChat). My own lines are aged by their
@@ -18618,7 +18644,7 @@
     }
     // Senders that carry OTHER people's media (relay jobs, composites, forwarded
     // folds) — refreshOutbound must never replaceTrack these with my camera.
-    const auxSenders = new Set();
+    const auxSenders = new WeakSet();   // only add/has/delete: a stopped pipe slot's sender is not held for the page's life
     // The STAGE budget lane (see stageCeilingKbps). Every aux sender is carried
     // media, but the Stage is the carried media the room is actually WATCHING,
     // so it is capped by the room's stage ceiling instead of the flat 900k fold
@@ -21808,7 +21834,21 @@
     const sgaApp = new Map();   // sid -> the owner-signed 'app' frame (peer-servable)
     const sgaAppWant = new Map(); // sid -> Map(pid -> at): neighbours waiting on an app I lack
     const sgaSubs = new Map();  // sid -> Set(cb)
-    let sgaSeq = 0;
+    // Seeded from the load time: a reload keeps the peer id, and a count that restarted at 1 would
+    // be dropped by every seat that already saw <me>:1..N (sid|seq dedup) until it caught up.
+    let sgaSeq = Date.now(),
+      // ONE ANSWER IN FLIGHT PER ASKER. A pull is answered in full, so a member asking again and again had this page seal
+      // and send the same app bytes (or snap) each time. While an earlier answer for that sid to that channel is still
+      // being sealed or sent (its dcSend), or the channel already holds more than the file pump's limit, the ask is let
+      // go: an honest asker asks again on its own clock (sgaRequest), and an answer that went is not lost on an open channel.
+      sgaAnswer = (p, kind, sid, frame) => {
+        const dc = p && p.dc;
+        if (!dc) { dcSend(p, frame); return; }
+        const book = dc.__sgaAns || (dc.__sgaAns = new Set()), k = kind + '|' + sid;
+        if (book.has(k) || (dc.bufferedAmount || 0) > (1 << 20)) return;
+        book.add(k);
+        Promise.resolve(dcSend(p, frame)).then(() => { book.delete(k); }, () => { book.delete(k); });
+      };
     // The same neighbour set the media fans ride: deep — up (head or parent),
     // down, and a head's row; Section 1 — the full rook row+column.
     // Test hook (e2e-meeting-app.js): a joiner whose STRUCTURAL sga
@@ -22098,7 +22138,9 @@
         let v = sgaAppVer.get(m.sid);
         if (!v || v.pk !== pk) { v = { pk, ver: AO.makeVerifier(m.sid, pk) }; sgaAppVer.set(m.sid, v); }
         return v.ver.verify(m.d);
-      }).then((r) => { sgaAppInFlight.delete(fk); if (r && r.ok) sgaRetainApp(m); }, () => { sgaAppInFlight.delete(fk); });
+      // Only a frame the owner SIGNED as the app is the app: any owner-signed snap or delta passed
+      // off as 'sga-app' would otherwise be kept (first copy wins) and the real bytes refused.
+      }).then((r) => { sgaAppInFlight.delete(fk); if (r && r.ok && r.kind === 'app' && m.kind === 'app' && r.body && typeof r.body.app === 'string') sgaRetainApp(m); }, () => { sgaAppInFlight.delete(fk); });
     }
     // Verified (or my own) app bytes: retain, serve the waiters, wake the subscribers.
     function sgaRetainApp(m) {
@@ -22367,7 +22409,7 @@
     // of every joiner dialling the owner.
     function sgaAppServe(p, m) {
       const held = sgaApp.get(m.sid);
-      if (held) { dcSend(p, { k: 'sga-app', m: held }); return; }
+      if (held) { sgaAnswer(p, 'app', m.sid, { k: 'sga-app', m: held }); return; }
       if (!sgaAdvertised(m.sid)) return; // no live ad names it: nothing to chase (the asker retries if an ad arrives)
       let w = sgaAppWant.get(m.sid); if (!w) { w = new Map(); sgaAppWant.set(m.sid, w); }
       w.set(p.id, Date.now());
@@ -22380,7 +22422,7 @@
     }
     function sgaServe(p, m) {
       const held = sgaSnap.get(m.sid);
-      if (held) { if (held.seq !== m.have) dcSend(p, { k: 'sga-snap', m: held }); return; }
+      if (held) { if (held.seq !== m.have) sgaAnswer(p, 'snap', m.sid, { k: 'sga-snap', m: held }); return; }
       if (!sgaAdvertised(m.sid)) return; // no live ad names it: nothing to chase (the asker retries if an ad arrives)
       let w = sgaWant.get(m.sid); if (!w) { w = new Map(); sgaWant.set(m.sid, w); }
       w.set(p.id, Date.now());
@@ -24906,10 +24948,18 @@
         const stored = localStorage.getItem('gifos_vpw_' + LINK.room + '.' + LINK.v);
         if (stored) secrets.push(stored);
       } catch (e) {}
-      secrets.forEach((s) => {
-        if (!s) return;
-        raw = raw.split(encodeURIComponent(s)).join('').split(s).join('');
-      });
+      // A second guard by VALUE, never by substring: a parameter (other than the room and its verifier) whose value is a
+      // password goes. Cutting the password out of the whole link as a substring edited the room name, the verifier
+      // and the path (password '7' turned v=a17f3c... into v=a1f3c...).
+      if (secrets.length) {
+        try {
+          const u = new URL(raw, location.origin);
+          const scrub = (sp) => { for (const k of Array.from(sp.keys())) if (k !== 'room' && k !== 'v' && sp.getAll(k).some((x) => secrets.indexOf(x) >= 0)) sp.delete(k); };
+          scrub(u.searchParams);
+          if (u.hash) { const h = new URLSearchParams(u.hash.replace(/^#/, '')); const before = h.toString(); scrub(h); if (h.toString() !== before) u.hash = h.toString(); }
+          raw = u.toString();
+        } catch (e) {}
+      }
       return raw;
     }
     yield 3204;
@@ -25128,6 +25178,23 @@
       try { if (__G.rights && __G.rights.leave) __G.rights.leave(); } catch (e) {}   // this meeting stops renewing its meeting right
       try { if (__G.bodycam && __G.bodycam.__core === bodycamCore) { __G.bodycam.__core = null; __G.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
       try { if (__G.tvAir && __G.tvAir.__core === tvAirCore) { __G.tvAir.__core = null; __G.tvAir.detach(); } } catch (e) {}   // a listed room goes off air with the meeting
+      // LEAVING ENDS A CARRY AT BOTH ENDS. The carried page says goodbye on its link (q:'x', so its carrier ends the carry at
+      // once), closes its door and stops looking; marked left, it asks no other seat. A carrier ends each page it carries
+      // (link.close says goodbye there too, and carryHostEnd runs), so that page asks another seat at once.
+      function carryLeave() {
+        const G = carryG;
+        if (G && !G.left) {
+          G.left = true;
+          clearTimeout(G.askT); clearInterval(G.look);
+          const L = G.link;
+          if (L) { try { L.close('left'); } catch (e) {} }
+          if (G.voice) { try { G.voice.stop(); } catch (e) {} G.voice = null; }
+          if (G.door) { try { G.door.stop(); } catch (e) {} }
+          G.link = null; G.in = false;
+        }
+        for (const c of Array.from(carryHosts.values())) { try { c.link.close('left'); } catch (e) {} carryHostEnd(c); }
+      }
+      try { carryLeave(); } catch (e) {}   // a carry ends at both ends with the meeting
       const flushing = stopLocalCapture();
       sendMeshLeave();
       try { if (typeof stopRoomClocks === 'function') stopRoomClocks(); } catch (e) {}
@@ -25408,7 +25475,7 @@
         broadcastStatus();
         try { changed('refreshAudioBtn'); } catch (e) {}
         recWarnApp(); // a tiles recording won't capture the app I just shared
-      } catch (e) { changed('clearAppView', 'runApp-error'); myStatus.app = null; broadcastStatus(); setStatus('Could not run the app: ' + (e && e.message || e)); }
+      } catch (e) { appClear('runApp-error'); myStatus.app = null; broadcastStatus(); setStatus('Could not run the app: ' + (e && e.message || e)); }
       appBooting = false;
       reconcileApp(); // now with my ad in play (or, on failure, the room's old one)
     }
@@ -25451,14 +25518,14 @@
         // A mesh:false ad returned above, in watch mode, before this bus.
         // (the relay-star bootClient fallback died with one-runtime step 6)
       }
-      catch (e) { changed('clearAppView', 'client-mount-error'); }
+      catch (e) { appClear('client-mount-error'); }
     }
     function stopApp() { // withdraw MY OWN share
       const wasHost = appMode === 'host' || !!myStatus.app;
       if (myStatus.app && myStatus.app.s) stageData.drop(myStatus.app.s);
       myStatus.app = null;
       appLeadSet = null; appLeadable = false; appLeadOn = false;
-      changed('clearAppView', 'stop-app');
+      appClear('stop-app');
       if (wasHost) broadcastStatus(); // tell the room the shared app is gone
       reconcileApp(); // someone else's share may be waiting underneath
     }
@@ -25466,7 +25533,7 @@
     // reversible (the sharer can just re-share); admin rooms — admins only,
     // verified receiver-side by the admin's SIGNATURE (§9).
     function stopRoomApp(ad) {
-      const at = Date.now();
+      const at = Math.max(Date.now(), (ad && ad.ts) || 0);   // the stop names the ad it saw: a sharer's clock a little ahead of mine still stops
       appStops.set(ad.s, { at, by: myName() });
       // My own ad can still be advertised when this runs. The outbid host
       // withdraws on the coalesced room pass (REACT_COALESCE_MS), and this
@@ -25547,6 +25614,7 @@
       let best = null, bestPid = '';
       const consider = (pid, ad) => {
         if (!ad || !ad.s || !appAllowed(pid)) return;
+        if ((ad.ts || 0) > Date.now() + __G.timings.MOD_AHEAD_MS) return;   // dated past the room's skew bound: no stop could ever reach it
         const stop = appStops.get(ad.s);
         if (stop && (ad.ts || 0) <= stop.at) return;
         if (!best || (ad.ts || 0) > (best.ts || 0) || ((ad.ts || 0) === (best.ts || 0) && String(pid) < bestPid)) { best = ad; bestPid = String(pid); }
@@ -25578,7 +25646,7 @@
         const mine = myStatus.app;
         myStatus.app = null;
         appLeadSet = null; appLeadable = false; appLeadOn = false;
-        if (appKey === mine.s) changed('clearAppView', want ? 'my-ad-lost-race' : 'my-ad-stopped');
+        if (appKey === mine.s) appClear(want ? 'my-ad-lost-race' : 'my-ad-stopped');
         broadcastStatus();
         const stop = appStops.get(mine.s);
         setStatus(want ? '🧩 ' + (want.byName || 'Someone') + ' shared a newer app — yours left the stage.'
@@ -25586,13 +25654,13 @@
       }
       if (want && want.s !== appHiddenSid && want.h && appBlockedHas(want.h) && !(myStatus.app && myStatus.app.s === want.s)) appHiddenSid = want.s; // blocked on this device
       if (want && want.s === appHiddenSid) { // personally hidden — stage stays clear for ME only
-        if (appKey === want.s) changed('clearAppView', 'hidden');
+        if (appKey === want.s) appClear('hidden');
         changed('updateAppButtons', want);
         return;
       }
       if (want && want.s !== appKey) {
         if (myStatus.app && myStatus.app.s === want.s) { changed('updateAppButtons', want); return; } // I'm the host; already mounted
-        changed('clearAppView', 'switch-to-' + String(want.s).slice(0, 8));
+        appClear('switch-to-' + String(want.s).slice(0, 8));
         mountClientApp(want);
         recWarnApp(); // someone shared an app — a tiles recording won't capture it
       } else if (!want && appKey && appMode === 'watch') {
@@ -25606,7 +25674,7 @@
         // deterministic SUCCESSION. Meetings keep today's behavior (the app
         // was furniture; it clears).
         if (ROOM.appPinned) ownerAway();
-        else changed('clearAppView', 'ad-gone'); // the sharer stopped or left, or their authority went
+        else appClear('ad-gone'); // the sharer stopped or left, or their authority went
       } else if (want && ROOM.appPinned && appFrozen) {
         // the owner (or a successor) is back — thaw
         appFrozen = false;
@@ -25758,7 +25826,10 @@
       appUnmounted = () => {
         if (appClientStop) { try { appClientStop(); } catch (e) {} }
         appClientStop = null; appClientCtl = null; appHostCtl = null; appMode = null; appKey = null;
-      };
+      },
+      // THE CORE CLEARS ITS OWN APP STATE, then says so: a host with no view (core mode, cast, embed) has no painter to echo
+      // clearAppView back, and its old lane stayed mounted under the next one. The view only paints the clear.
+      appClear = (why) => { try { appUnmounted(); } catch (e) {} changed('clearAppView', why); };
     yield 3322;
     const appStageOn = () => !!appKey && !!myId && !BROADCAST && !appRoomOn;
     function appStageState() {
@@ -26164,7 +26235,7 @@
             params.set('bot', '1');
             becomeAssistant(true);
           }
-          if (msg && msg.name) window.__gifosMeetName = String(msg.name).slice(0, NAME_MAX);
+          { const nm = msg ? __G.pure.cleanName(msg.name, NAME_MAX) : ''; if (nm) window.__gifosMeetName = nm; }
           MR_LISTEN = !!(msg && msg.listen);
           NO_RIGHT = MR_LISTEN || !!(msg && msg.control);
           NO_MEDIA = MR_LISTEN || !!(msg && msg.media === false);
@@ -26229,6 +26300,8 @@
             return r.stop().then(() => ({ on: false, held: r.held() }));
           }
           if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
+          const no = recRefusal();   // WHO MAY RECORD (recStartGated): a monitoring room with recording off, Remote Control, a care role that does not record
+          if (no) { if (spkRec) { const r = spkRec; spkRec = null; spkDone = r; try { r.stop(); } catch (e) {} } window.__gifosRecBot = false; return { on: false, error: no }; }
           window.__gifosRecBot = true;
           if (!spkRec) {
             // every voice in the room gets its own clips: a declared bot is a person on the Stage (bots are people)
@@ -27312,13 +27385,13 @@
             net.open(roomE2E, m.msg).then((f) => { if (f && C.tvOk(f) && G.link) G.link.onTv(f); }).catch(() => {});
           }
         } });
-      setInterval(carryGuestTick, __G.timings.CARRY_LOOK_MS);
+      G.look = setInterval(carryGuestTick, __G.timings.CARRY_LOOK_MS);
     }
     function carryGuestNext() {
       const G = carryG, C = __G.meetCarry;
-      if (!G || G.link) return;
+      if (!G || G.link || G.left) return;
       const id = G.list.find((x) => !G.tried.has(x));
-      if (!id) { G.tried.clear(); setTimeout(() => { if (carryG && !carryG.link && carryG.door) carryG.door.knock(); }, __G.timings.CARRY_ASK_MS); return; }   // asked them all: knock again for a fresh list
+      if (!id) { G.tried.clear(); setTimeout(() => { if (carryG && !carryG.link && !carryG.left && carryG.door) carryG.door.knock(); }, __G.timings.CARRY_ASK_MS); return; }   // asked them all: knock again for a fresh list
       G.tried.add(id); G.far = id;
       const sendTv = (f) => net.sealFixed(roomE2E, f).then((env) => { if (env) G.door.send({ t: 'peer', to: id, ty: 'tv', msg: env }); });
       G.link = C.createLink(Object.assign(carryIo(id, C.linkName(myId), sendTv, (dev, l) => G.door.send({ t: 'tvouch', to: dev, l }), true), {
@@ -27351,7 +27424,7 @@
       setStatus(G.said, 0, 'note');
     }
     function carryGuestDown(why) {
-      const G = carryG; if (!G) return;
+      const G = carryG; if (!G || G.left) return;
       if (why !== 'closed') return;   // the pipe re-pairs by itself; a closed link asks the next seat
       clearTimeout(G.askT);
       if (G.voice) { try { G.voice.stop(); } catch (e) {} G.voice = null; }
@@ -27361,7 +27434,7 @@
       queueMicrotask(carryGuestNext);
     }
     function carryGuestTick() {   // the key first; then my microphone into my voice's encoder, whichever track it is now
-      const G = carryG; if (!G) return;
+      const G = carryG; if (!G || G.left) return;
       if (!G.in && G.q && G.link && G.link.state === 'up') { if (seatHas()) carryGuestIn(); else carrySay(G.q, { k: 'skq' }); }
       if (!G.in || !G.voice || !G.voice.input) return;
       const t = (0, /*()*/__M.mainAudioTrack)();
@@ -29873,7 +29946,7 @@
         if (bell) return;
         if (!(__G.bell && typeof __G.bell.part === 'function')) { if (__G.after) __G.after(startBell); return; }   // the Doorbell's script still on its way (GifOS.after): enrol when it has run
         try {
-          bell = __G.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: () => displayName(myId) || '',
+          bell = __G.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: (pid) => (pid && displayName(pid)) || '',
             send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
             seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: __G.care && __G.care.peerStaff ? __G.care.peerStaff(r.id) : null })); } });
         } catch (e) { bell = null; }

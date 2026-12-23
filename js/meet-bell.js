@@ -454,7 +454,7 @@
   // ---- in a room: who gives whom a handle (the camera and the wall are ringers) -----------------------------------------
   // part(host) -> { onFrame(pid, m), tick(), held() }. host: { room, v, ringer (this seat rings: a camera or a wall),
   // seats() [{ id, host (proved the room's host key), staff (verified care staff { role, staffId, ringTier, key? } or
-  // null) }], send(pid, msg), label() (the room's label: never a person's name) }.
+  // null) }], send(pid, msg), label(pid) (the asking seat's label as this page shows it, the title of its alarms: never this device's own name) }.
   //   ringer   asks each seat once per meeting: { k:'cwbell', op:'ask', ck: my caller key }; takes a 'give' from a seat
   //            that proved the host key or a care credential, with that seat's ring tier (line item ringTier, else 1).
   //   giver    a seat with the Doorbell on answers an ask from a seat it trusts the same way (a camera proves the host
@@ -474,7 +474,7 @@
       given.add(pid);
       // signed with the room's host key when this device holds it, else with this device's own Doorbell key (the ringer
       // takes that only from a seat it verified on that seat's link)
-      const f = await offer(host.room, host.v, ck, host.label ? host.label() : host.room, undefined, true).catch(() => null);
+      const f = await offer(host.room, host.v, ck, host.label ? host.label(pid) : host.room, undefined, true).catch(() => null);   // the handle is named for the seat that asked (its alarm's title), never this device's own name
       if (f) { host.send(pid, { k: 'cwbell', op: 'give', f }); note('give ' + pid); } else { given.delete(pid); failAt.set(pid, Date.now()); note('nogive ' + pid); }
     }
     async function onFrame(pid, m) {

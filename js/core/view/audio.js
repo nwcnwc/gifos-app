@@ -379,7 +379,6 @@
     });
     fn('clearAppView', function (why) {
       try { C.act.trace('app', 'clear', { why: why || 'unstated' }); } catch (e) {}
-      C.act.appUnmounted();   // the core stops the mount and drops its handles, mode and key (same intent as view.js)
       try { delete root.__appClientCtl; } catch (e) {}
       refreshStealBtn();
       appMountEl.innerHTML = '';
