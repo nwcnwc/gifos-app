@@ -207,13 +207,18 @@ class CarryPlay extends AudioWorkletProcessor {
     const out = outputs[0][0];
     if (!this.started) { if (this.q.length >= this.target) this.started = true; else { out.fill(0); return true; } }
     for (let i = 0; i < out.length; i++) {
-      if (!this.cur || this.pos >= this.cur.pcm.length) {
-        this.cur = this.q.shift() || null; this.pos = 0;
+      while (!this.cur || this.pos >= this.cur.pcm.length) {   // the read position carries across frames (its phase is kept)
+        const left = this.cur ? this.pos - this.cur.pcm.length : 0;
+        this.cur = this.q.shift() || null; this.pos = left;
         if (this.cur) this.st.played++;
-        else { this.st.under++; this.started = false; out.fill(0, i); return true; }
+        else { this.st.under++; this.started = false; this.pos = 0; out.fill(0, i); return true; }   // a gap: start afresh
       }
-      out[i] = this.cur.pcm[Math.floor(this.pos)];
-      this.pos += this.cur.rate / sampleRate;   // a frame made at another rate is stepped through at its own pace
+      // a frame made at another rate is stepped through at its own pace, between its samples (linear), the last one
+      // leaning on the next frame's first
+      const pcm = this.cur.pcm, k = Math.floor(this.pos), fr = this.pos - k, a = pcm[k];
+      const b = k + 1 < pcm.length ? pcm[k + 1] : this.q.length ? this.q[0].pcm[0] : a;
+      out[i] = a + (b - a) * fr;
+      this.pos += this.cur.rate / sampleRate;
     }
     return true;
   }
@@ -329,7 +334,7 @@ registerProcessor('carry-play', CarryPlay);
     };
   }
 
-  const api = { CARRY_MAX, LINKS, OPUS_FRAME, BITRATE, JB_START, JB_MAX, linkName, supported, tvOk, createLink, createVoice, createDoor };
+  const api = { CARRY_MAX, LINKS, OPUS_FRAME, BITRATE, JB_START, JB_MAX, WORKLET_SRC, linkName, supported, tvOk, createLink, createVoice, createDoor };
   GifOS.meetCarry = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -540,7 +540,9 @@
         if (!d) { const b = doc && doc.getElementById('update-bar'); if (b) b.style.display = 'none'; return; }
         // Another tab already moved to the live release: follow it, no second Update.
         const home = homeRelease();
-        if (!d.pinned && !d.emergency && home && cmpVer(home, d.latest) >= 0 && follows() && !(minute === true && inUse())) { move(d); return; }
+        // Once per release per 10 min, as the emergency move: a page that comes back still behind (a stale shell) shows the
+        // bar instead of reloading one second after every load.
+        if (!d.pinned && !d.emergency && home && cmpVer(home, d.latest) >= 0 && follows() && !(minute === true && inUse()) && !triedRecently(d.latest)) { noteTried(d.latest); move(d); return; }
         let held = false;
         if (d.emergency && !d.cannotMeet && opts.hold) { try { held = !!opts.hold(); } catch (e) { held = false; } }
         if (held) d.text += ' ' + tr('update.bar.held', 'Your meeting keeps going. Update when it suits you.');

@@ -265,16 +265,38 @@ function quiet() {
     })();
   });
 }
+// SOUND FIRST (FIX1223): a meeting makes no same-origin fetches, so a lull alone let a whole release (~5 MB) download behind
+// a call. While any window of this site is a meeting surface (meet, cast, embed, join, remotectl, run.html with a room;
+// the same pages gifos-update.js keeps from asking), no background download starts its next file: the run stops and
+// the next trigger from a page that is not a call continues it, skipping what is held. A hidden data door (srcdoc
+// session frame) is no call. One gate for both background downloads (prefetchRelease, installRelease).
+var MEETING_PAGE_RE = /\/(meet|cast|embed|join|remotectl)(\.html)?(\/|$)/;
+function meetingSurface(u) {
+  var x; try { x = new URL(String(u || '')); } catch (e) { return false; }
+  if (x.origin !== self.location.origin) return false;
+  if (MEETING_PAGE_RE.test(x.pathname)) return true;
+  return /\/run(\.html)?$/.test(x.pathname) && /[#?&]room=/.test(x.search + x.hash);
+}
+async function inCall() {
+  var wins = []; try { wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); } catch (e) { wins = []; }
+  return wins.some(function (c) { return meetingSurface(c && c.url); });
+}
+// A lull, then the gate: true when the next background file may go, false when a call is open (the run stops).
+async function lull() {
+  await quiet();
+  return !(await inCall());
+}
 async function prefetchRelease(v) {
   if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(v) || prefetching[v]) return;
   prefetching[v] = 1;
   try {
     var cache = await caches.open(CACHE), base = '/versions/' + v + '/';
     // One file: skip what is held, wait for a lull, fetch at low priority, keep (pages under their clean address too).
+    var paused = false;
     var one = async function (u) {
       var hit = await cache.match(u);
       if (hit) return hit;
-      await quiet();
+      if (paused || !(await lull())) { paused = true; return null; }
       var res = await fetch(new Request(u, { priority: 'low' })).catch(function () { return null; });
       if (!res || !res.ok) return null;
       var clean = new URL(u, self.location.href).pathname;
@@ -294,9 +316,10 @@ async function prefetchRelease(v) {
       } catch (e) {}
     }
     list = list.concat(PREFETCH_EXTRA, ['js/core/core.sig.json']).filter(function (f, k, a) { return a.indexOf(f) === k; });
-    var next = 0, lane = async function () { while (next < list.length) { var f = list[next++]; await one(base + f).catch(function () {}); } };
+    var next = 0, lane = async function () { while (next < list.length && !paused) { var f = list[next++]; await one(base + f).catch(function () {}); } };
     await Promise.all([lane(), lane(), lane()]);   // three at a time: a slow link is round-trip bound, not byte bound
     await one(base + 'run.html');
+    if (paused) delete prefetching[v];   // stopped for a call: a later ask continues
   } catch (err) { delete prefetching[v]; }
   // finished (or failed and cleared): a tab asking again continues, skipping what is held
 }
@@ -364,7 +387,7 @@ async function installRelease(v) {
   installing[v] = (async function () {
     var cache = await caches.open(CACHE);
     if (await isInstalled(cache, v)) return true;
-    var base = '/versions/' + v + '/', seen = {}, queue = [], broken = 0, lost = [];
+    var base = '/versions/' + v + '/', seen = {}, queue = [], broken = 0, lost = [], paused = false;
     var add = function (rel) { if (!seen[rel] && queue.length < INSTALL_MAX) { seen[rel] = 1; queue.push(rel); } };
     INSTALL_PAGES.forEach(add);
     ['themes/theme.js', 'themes/icons.js', 'themes/eggs.js'].forEach(add);
@@ -376,7 +399,7 @@ async function installRelease(v) {
       var hit = await cache.match(key);
       if (!hit && rel && /\.html$/.test(rel)) hit = await cache.match(cleanOf(key));
       if (hit) return fromCache(cache, key, hit);
-      await quiet();
+      if (!(await lull())) { paused = true; return null; }
       var res = await fetch(new Request(u, { priority: 'low' })).catch(function () { return null; });
       if (!res) { broken++; return null; }
       if (res.status === 404) { lost.push(rel); return null; }   // the release does not have it: nothing to hold
@@ -387,13 +410,13 @@ async function installRelease(v) {
       if (rel === '') await keep(cache, base + 'index.html', res.clone());
       return res;
     };
-    for (var i = 0; i < queue.length; i++) {
+    for (var i = 0; i < queue.length && !paused; i++) {
       var rel = queue[i], res = await one(rel).catch(function () { broken++; return null; });
       if (!res || !/(^|\.html|\.js)$/.test(rel)) continue;
       var text = ''; try { text = await res.clone().text(); } catch (e) { text = ''; }
       namedFiles(text, rel).forEach(add);
     }
-    if (broken) return false;   // the network went away: the next visit continues, skipping what is held
+    if (broken || paused) return false;   // the network went away, or a call opened: the next visit continues, skipping what is held
     await cache.put(installedKey(v), new Response(JSON.stringify({ v: v, at: Date.now(), files: queue.length, absent: lost.length }), { headers: { 'Content-Type': 'application/json' } }));
     await pruneReleases(cache, v);
     return true;
@@ -431,16 +454,19 @@ function surelyOffline() { try { return self.navigator.onLine === false; } catch
 // up and resolve null (a stalled airplane-mode socket must not block a parser-
 // blocking <script> request forever). Successful responses are cached; failures
 // and timeouts resolve null so the caller can fall back.
-function raceNetwork(req, cache, ms, key) {
+// hold.net (optional): the request itself, for a caller that may still take a late answer (a slow link is not offline).
+function raceNetwork(req, cache, ms, key, hold) {
   return new Promise(function (resolve) {
     var settled = false;
     var t = setTimeout(function () { if (!settled) { settled = true; resolve(null); } }, ms);
-    fetch(req).then(function (res) {
+    var net = fetch(req).then(function (res) {
       if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
         keep(cache, key || req, res.clone()).catch(function () {});
       }
       if (!settled) { settled = true; clearTimeout(t); resolve(res); }
-    }, function () { if (!settled) { settled = true; clearTimeout(t); resolve(null); } });
+      return res;
+    }, function () { if (!settled) { settled = true; clearTimeout(t); resolve(null); } return null; });
+    if (hold) hold.net = net;
   });
 }
 
@@ -811,14 +837,19 @@ self.addEventListener('fetch', function (e) {
   // installed behind it; offline it moves to the same page of the release this device can run.
   if (url.pathname.lastIndexOf('/versions/', 0) === 0) {
     var rv = /^\/versions\/([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\//.exec(url.pathname);
-    if (rv && req.mode === 'navigate') e.waitUntil(installRelease(rv[1]));
+    if (rv && req.mode === 'navigate' && !meetingSurface(url.href)) e.waitUntil(installRelease(rv[1]));   // a call being opened starts no download
     e.respondWith((async function () {
       var cache = await caches.open(CACHE);
       if (rv && req.mode === 'navigate' && !(await isInstalled(cache, rv[1]))) {
-        var live = surelyOffline() ? null : await raceNetwork(req, cache, 4000, keyOf(url));
+        // A meeting page never moves to an older release: everyone in the room runs this one, and a slow link is not
+        // offline. It takes its own late answer (no second race); only a failed request gets needsNetwork (degrade).
+        var call = meetingSurface(url.href), hold = {};
+        var live = surelyOffline() ? null : await raceNetwork(req, cache, 4000, keyOf(url), hold);
+        if (!live && call && hold.net) live = await hold.net;
         if (live && (live.ok || live.type === 'opaqueredirect' || live.status === 404)) return live;
-        var run = await offlineRelease(cache, '');
+        var run = call ? '' : await offlineRelease(cache, '');
         if (run && run !== rv[1]) return Response.redirect(url.origin + '/versions/' + run + url.pathname.slice(rv[0].length - 1) + url.search, 302);
+        if (call) { var got = await fromCache(cache, keyOf(url), await cache.match(keyOf(url))); return got || live || degrade(req, url, cache); }
       }
       var cached = await fromCache(cache, keyOf(url), await cache.match(keyOf(url)));
       if (cached) return cached;                   // immutable snapshot wins; no silent refresh
@@ -880,10 +911,12 @@ self.addEventListener('fetch', function (e) {
     if (clean && await cache.match(clean)) return Response.redirect(url.origin + clean + url.search, 308);
     var cached = await fromCache(cache, keyOf(url), await cache.match(keyOf(url)));
     if (cached) return cached;                      // offline / stalled → the newest copy this device ran
-    // Nothing kept here yet: a script or stylesheet that is still arriving on a slow link is late, not missing. It waits
+    // Nothing kept here yet: a page, script or stylesheet that is still arriving on a slow link is late, not missing. It waits
     // for the request already on its way (a 1 MB bundle takes far longer than the race on a weak phone link; answering
     // it with an error left a return visit with no page). Only a request the network failed gets the stand-in.
-    if (req.mode !== 'navigate' && hold.net) { var late = await hold.net; if (late) return late; }
+    // The same for a page: a navigation with no kept copy of its own path waits for its own answer rather than getting the
+    // Home loader at another address (a first visit to /subscription or /go/<slug>/ on a link slower than the race).
+    if (hold.net) { var late = await hold.net; if (late) return late; }
     return degrade(req, url, cache);
   })());
 });
