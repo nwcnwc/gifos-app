@@ -1036,6 +1036,9 @@
     for (let i = 0; i < list.length; i++) { const t = list[i]; if (t && typeof t === 'object') retiredAudio.add(t); }
   }
   function trackDead(t) { return !t || t.readyState === 'ended' || retiredAudio.has(t); }
+  // limiterTrim(thresholdDb, ratio) -> the gain that cancels a hard-knee (knee 0) DynamicsCompressorNode's makeup gain:
+  // curve(1.0) ^ 0.6, where curve(1.0) is the compressed level of a full-scale input (Web Audio spec, makeup gain).
+  function limiterTrim(thresholdDb, ratio) { const t = +thresholdDb, r = Math.max(1, +ratio); return Math.pow(Math.pow(10, t * (1 - 1 / r) / 20), 0.6); }
   function createAudioFold(ac) {
     const dest = ac.createMediaStreamDestination();
     // One tap on everything the fold sends to its destination, made once. A level read takes samples from it and
@@ -1068,11 +1071,17 @@
         limiter.attack.value = 0.002; limiter.release.value = TM.FOLD_LIMITER_RELEASE_MS / 1000;
       } catch (e) { limiter = null; }
     }
+    // UNITY BELOW THE THRESHOLD. A DynamicsCompressorNode always applies a makeup gain, (1 / curve(1.0)) ^ 0.6 by the
+    // Web Audio spec (+1.71 dB for these settings, measured in Chromium, WebKit and Firefox); folds nest down the tree, so
+    // uncorrected a voice three folds away would arrive 5 dB hot. The trim takes it back out, so the limiter is unity
+    // below its threshold as meant.
+    let trim = null;
+    if (limiter) { trim = ac.createGain(); trim.gain.value = limiterTrim(limiter.threshold.value, limiter.ratio.value); }
     // THE MASTER: one gain after the limiter, 1 unless this page's own Replay ducks what it hears (js/core/media
     // plane-browser.js replay ear). `out` is the sum before it, what the person hears at full level: the Replay ring
     // records there, so a ducked stretch is still kept whole.
     const master = ac.createGain();
-    if (limiter) { bus.connect(limiter); limiter.connect(master); } else bus.connect(master);
+    if (limiter) { bus.connect(limiter); limiter.connect(trim); trim.connect(master); } else bus.connect(master);
     master.connect(dest);
     bus.connect(tap);
     const srcs = new Map(); // key -> { src, gain }
@@ -1126,7 +1135,7 @@
     }
     const api = {
       dest, track: () => dest.stream.getAudioTracks()[0] || null,
-      out: limiter || bus,
+      out: trim || bus,
       // The level after the limiter (the Replay's duck), ramped over rampMs so the change makes no click.
       master(v, rampMs) { try { const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(v, t, Math.max(0.001, (rampMs || 0) / 1000 / 3)); } catch (e) { master.gain.value = v; } },
       has: (key) => srcs.has(key),
@@ -1327,5 +1336,5 @@
     return pl;
   }
 
-  GifOS.meshMedia = { workerClock, createBgClock, coverBox, fitBox, createAudioFold, packGrid, stadiumGrid, stadiumTiny, cellSize, faceSrcRect, cellCrop, createPacker, setTalkSource, retireAudioTracks, foldOfTrack, createFoldPlayer };
+  GifOS.meshMedia = { workerClock, createBgClock, coverBox, fitBox, createAudioFold, limiterTrim, packGrid, stadiumGrid, stadiumTiny, cellSize, faceSrcRect, cellCrop, createPacker, setTalkSource, retireAudioTracks, foldOfTrack, createFoldPlayer };
 })(typeof window !== 'undefined' ? window : globalThis);
