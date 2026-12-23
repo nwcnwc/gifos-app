@@ -1581,10 +1581,11 @@
     }
   }
   // check(bytes, mime) -> { ok, why, hash, cached, ms }. ok false = refused (why 'explicit'); a check that could not
-  // run says why: 'unsupported' (ok true: this device cannot judge; receivers will) or 'error' (ok false, retry).
+  // run says why: 'unsupported' (this device cannot judge at all) or 'error' (retry); both are ok false. Each side
+  // decides with mayLeave: a sender lets an unjudged picture go (the receivers judge it); a receiver never shows one.
   function guardCheck(bytes, mime) {
     if (!isPictureMime(mime) && !isVideoMime(mime)) return Promise.resolve({ ok: true, why: 'not-media' });
-    if (unsupported()) return Promise.resolve({ ok: true, why: 'unsupported' });
+    if (unsupported()) return Promise.resolve({ ok: false, why: 'unsupported' });
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     return sha256hex(u8).then((h) => {
       if (verdicts.has(h)) return { ok: verdicts.get(h), why: verdicts.get(h) ? 'clean' : 'explicit', hash: h, cached: true, ms: 0 };
@@ -1611,14 +1612,16 @@
   }
   // The sender's words for a refused result, '' when it passed.
   function refusal(res, mime) {
-    if (!res || res.ok) return '';
+    if (!res || res.ok || res.why === 'unsupported') return '';
     if (res.why === 'error') return say('retry');
     return say(isVideoMime(mime) ? 'refuseVideo' : 'refuse');
   }
   // PLACEHOLDER HOOK for the upload warning line (wording is Nathan's decision, pending). A page that shows a warning
   // beside an upload asks this; it is '' until the wording lands. Nothing here ever carries an address or a report.
   const uploadWarning = () => '';
-  const guard = { opts: undefined /* tools only: { base } for a local model host */, check: guardCheck, refusal, blurredUrl, words: say, uploadWarning, FRAMES: GUARD_FRAMES, HITS: GUARD_HITS,
+  // the sender's rule: a picture this device passed, or one it cannot judge at all, may leave
+  const mayLeave = (res) => !!res && (res.ok || res.why === 'unsupported');
+  const guard = { opts: undefined /* tools only: { base } for a local model host */, check: guardCheck, refusal, mayLeave, blurredUrl, words: say, uploadWarning, FRAMES: GUARD_FRAMES, HITS: GUARD_HITS,
     seen: (h) => verdicts.get(h), _verdicts: verdicts, isMedia: (m) => isPictureMime(m) || isVideoMime(m) };
 
   // The one download-and-verify path for on-device models: other on-device checks (the camera watch's pose model,
