@@ -503,6 +503,11 @@ body.names-off #stagefeed .stgnames { display: none; }
      columns the page laid out, --stad-cols), the same look as a tile of that size. */
   #stadium .rowtile > video.blur1, #stadwhole video.blur1 { filter: blur(calc(var(--bw, 100vmin) / var(--stad-cols, 1) * var(--blur-view-min, .009))) saturate(.9); }
   #stadium .rowtile > video.blur2, #stadwhole video.blur2 { filter: blur(calc(var(--bw, 100vmin) / var(--stad-cols, 1) * var(--blur-view-max, .0225))) saturate(.75); }
+  /* The cut canvas (views.js armStadClose) redraws the kept cells of that video: it wears the video's level (the plane's
+     class on the video, its next sibling here), sized by its own kept columns. drawImage copies raw frames, so without
+     this a cut showed the faces clear. */
+  #stadwhole video.blur1 ~ canvas.stad-close { filter: blur(calc(var(--bw, 100vmin) / var(--stad-cols, 1) * var(--blur-view-min, .009))) saturate(.9); }
+  #stadwhole video.blur2 ~ canvas.stad-close { filter: blur(calc(var(--bw, 100vmin) / var(--stad-cols, 1) * var(--blur-view-max, .0225))) saturate(.75); }
   /* The face boxes on a shared screen (STAGE-FACES). No transform here: a
      strip-cell face is positioned by left/top, and a scale would move it. */
   .stagefacebox video.blur1 { filter: blur(calc(var(--bw, 320px) * var(--blur-view-min, .009))) saturate(.9); }
@@ -743,6 +748,9 @@ body.names-off #stagefeed .stgnames { display: none; }
   body.broadcast #bc-ident img, #bc-ident-init { width: 256px; width: min(256px, 70vw, 40vh); height: 256px; height: min(256px, 70vw, 40vh); object-fit: cover; border-radius: 1rem; background: #14141f; }
   body.broadcast #bc-ident:not(.pic) img, body.broadcast #bc-ident.pic #bc-ident-init { display: none; }
   #bc-ident-init { display: flex; align-items: center; justify-content: center; color: #b9bdd6; font: 700 96px/1 system-ui, sans-serif; font-size: min(96px, 16vh); }
+  /* Another person's card picture wears their receiver blur (the plane paints the class: act.sink role bc) */
+  #bc-ident img.blur1 { filter: blur(calc(var(--bw, 320px) * var(--blur-view-min, .009))) saturate(.9); }
+  #bc-ident img.blur2 { filter: blur(calc(var(--bw, 320px) * var(--blur-view-max, .0225))) saturate(.75); }
   #bc-ident-name { background: rgba(10,10,15,.72); color: #eceef8; padding: .2rem .7rem; border-radius: .4rem; font-size: 1.25rem; font-weight: 600; }
   #bc-ident-note { color: #b9bdd6; font-size: .95rem; }
   #bc-ident.me #bc-ident-note { display: none; } /* the host's own line already says Camera off */
