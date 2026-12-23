@@ -16488,7 +16488,8 @@
         return Promise.resolve(false);
       }
       const j = ROOM.join;
-      return __G.store.allFiles().then((files) => {
+      // the ids only: the bytes-free meta index, never every app's bytes (a 500 MB app on a phone)
+      return __G.store.allFileMeta().then((files) => {
         const ids = (files || []).map((f) => f && f.id).filter(Boolean);
         return Promise.all(ids.map((id) => __G.store.getState(id + '::room').then((saved) => ({ id, saved })).catch(() => ({ id, saved: null }))));
       }).then((rows) => {

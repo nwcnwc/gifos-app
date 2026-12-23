@@ -361,7 +361,7 @@
   async function refreshInstalled() {
     installedByAppId = {};
     try {
-      const metas = store.allFileMeta ? await store.allFileMeta() : await store.allFiles();
+      const metas = await store.allFileMeta();
       for (const f of metas) {
         if (!f.isApp || !f.appId) continue;
         const size = f.size != null ? f.size : (f.bytes ? (f.bytes.byteLength || f.bytes.length || 0) : null);

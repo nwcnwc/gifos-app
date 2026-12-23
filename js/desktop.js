@@ -3439,11 +3439,9 @@
   async function scanProviders(list) {
     const out = [];
     try {
-      const files = await store.allFiles();
-      const fileById = {}; for (const f of files) fileById[f.id] = f;
       for (const it of (list || items)) {
         if ((it.parent || null) !== 'sys_providers' || it.kind !== 'file' || !it.fileId) continue;
-        const f = fileById[it.fileId];
+        const f = await store.getFile(it.fileId).catch(() => null);   // only the providers' bytes are read
         if (!f || !f.isApp || f.kind !== 'gif' || !f.bytes || isReceiptFile(f)) continue;
         const bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
         const m = await getAppMeta(it.fileId, bytes).catch(() => null);
