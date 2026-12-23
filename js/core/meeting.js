@@ -25081,6 +25081,23 @@
       try { if (__G.rights && __G.rights.leave) __G.rights.leave(); } catch (e) {}   // this meeting stops renewing its meeting right
       try { if (__G.bodycam && __G.bodycam.__core === bodycamCore) { __G.bodycam.__core = null; __G.bodycam.detach(); } } catch (e) {}   // bodycam recordings close with the meeting
       try { if (__G.tvAir && __G.tvAir.__core === tvAirCore) { __G.tvAir.__core = null; __G.tvAir.detach(); } } catch (e) {}   // a listed room goes off air with the meeting
+      // LEAVING ENDS A CARRY AT BOTH ENDS. The carried page says goodbye on its link (q:'x', so its carrier ends the carry at
+      // once), closes its door and stops looking; marked left, it asks no other seat. A carrier ends each page it carries
+      // (link.close says goodbye there too, and carryHostEnd runs), so that page asks another seat at once.
+      function carryLeave() {
+        const G = carryG;
+        if (G && !G.left) {
+          G.left = true;
+          clearTimeout(G.askT); clearInterval(G.look);
+          const L = G.link;
+          if (L) { try { L.close('left'); } catch (e) {} }
+          if (G.voice) { try { G.voice.stop(); } catch (e) {} G.voice = null; }
+          if (G.door) { try { G.door.stop(); } catch (e) {} }
+          G.link = null; G.in = false;
+        }
+        for (const c of Array.from(carryHosts.values())) { try { c.link.close('left'); } catch (e) {} carryHostEnd(c); }
+      }
+      try { carryLeave(); } catch (e) {}   // a carry ends at both ends with the meeting
       const flushing = stopLocalCapture();
       sendMeshLeave();
       try { if (typeof stopRoomClocks === 'function') stopRoomClocks(); } catch (e) {}
@@ -26187,6 +26204,8 @@
             return r.stop().then(() => ({ on: false, held: r.held() }));
           }
           if (!(__G.speakerRec)) return { on: false, error: 'This page cannot record speakers.' };   // fail closed without meet-host.js
+          const no = recRefusal();   // WHO MAY RECORD (recStartGated): a monitoring room with recording off, Remote Control, a care role that does not record
+          if (no) { if (spkRec) { const r = spkRec; spkRec = null; spkDone = r; try { r.stop(); } catch (e) {} } window.__gifosRecBot = false; return { on: false, error: no }; }
           window.__gifosRecBot = true;
           if (!spkRec) {
             // every voice in the room gets its own clips: a declared bot is a person on the Stage (bots are people)
@@ -27270,13 +27289,13 @@
             net.open(roomE2E, m.msg).then((f) => { if (f && C.tvOk(f) && G.link) G.link.onTv(f); }).catch(() => {});
           }
         } });
-      setInterval(carryGuestTick, __G.timings.CARRY_LOOK_MS);
+      G.look = setInterval(carryGuestTick, __G.timings.CARRY_LOOK_MS);
     }
     function carryGuestNext() {
       const G = carryG, C = __G.meetCarry;
-      if (!G || G.link) return;
+      if (!G || G.link || G.left) return;
       const id = G.list.find((x) => !G.tried.has(x));
-      if (!id) { G.tried.clear(); setTimeout(() => { if (carryG && !carryG.link && carryG.door) carryG.door.knock(); }, __G.timings.CARRY_ASK_MS); return; }   // asked them all: knock again for a fresh list
+      if (!id) { G.tried.clear(); setTimeout(() => { if (carryG && !carryG.link && !carryG.left && carryG.door) carryG.door.knock(); }, __G.timings.CARRY_ASK_MS); return; }   // asked them all: knock again for a fresh list
       G.tried.add(id); G.far = id;
       const sendTv = (f) => net.sealFixed(roomE2E, f).then((env) => { if (env) G.door.send({ t: 'peer', to: id, ty: 'tv', msg: env }); });
       G.link = C.createLink(Object.assign(carryIo(id, C.linkName(myId), sendTv, (dev, l) => G.door.send({ t: 'tvouch', to: dev, l }), true), {
@@ -27309,7 +27328,7 @@
       setStatus(G.said, 0, 'note');
     }
     function carryGuestDown(why) {
-      const G = carryG; if (!G) return;
+      const G = carryG; if (!G || G.left) return;
       if (why !== 'closed') return;   // the pipe re-pairs by itself; a closed link asks the next seat
       clearTimeout(G.askT);
       if (G.voice) { try { G.voice.stop(); } catch (e) {} G.voice = null; }
@@ -27319,7 +27338,7 @@
       queueMicrotask(carryGuestNext);
     }
     function carryGuestTick() {   // the key first; then my microphone into my voice's encoder, whichever track it is now
-      const G = carryG; if (!G) return;
+      const G = carryG; if (!G || G.left) return;
       if (!G.in && G.q && G.link && G.link.state === 'up') { if (seatHas()) carryGuestIn(); else carrySay(G.q, { k: 'skq' }); }
       if (!G.in || !G.voice || !G.voice.input) return;
       const t = (0, /*()*/__M.mainAudioTrack)();
@@ -29831,7 +29850,7 @@
         if (bell) return;
         if (!(__G.bell && typeof __G.bell.part === 'function')) { if (__G.after) __G.after(startBell); return; }   // the Doorbell's script still on its way (GifOS.after): enrol when it has run
         try {
-          bell = __G.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: () => displayName(myId) || '',
+          bell = __G.bell.part({ room, v: av, get ringer() { return isCamera() || watch; }, label: (pid) => (pid && displayName(pid)) || '',
             send: (pid, msg) => { const p = peers.get(pid); if (p) dcSend(p, msg); },
             seats: () => { const hosts = adminsNow(); return roomPeople().filter((r) => !r.me).map((r) => ({ id: r.id, host: hosts.includes(r.id), staff: __G.care && __G.care.peerStaff ? __G.care.peerStaff(r.id) : null })); } });
         } catch (e) { bell = null; }
