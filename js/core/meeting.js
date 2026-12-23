@@ -9977,6 +9977,7 @@
       const saidBye = pageOwn && !!p.dc && p.dc.readyState === 'open';
       if (saidBye) { try { dcSend(p, { k: 'pcbye', why: 'call' }); } catch (e) {} }
       clearTimeout(p.hiLate);
+      try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
       if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
