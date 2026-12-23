@@ -3620,6 +3620,7 @@
   // our private room: to is the receiving app's key (the same app on the other device has the same key: its signer +
   // appId, or its code). The app reads it as { id, from: { id: <its handle>, name }, msg } and acknowledges it.
   const INBOX_KEY = 'gifos_contact_inbox';
+  const INBOX_MAX_BYTES = 1048576;   // the whole inbox, every app's queue (64 messages at the 16 KB a message may be)
   const readInbox = () => { try { const o = JSON.parse(root.localStorage.getItem(INBOX_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   const writeInbox = (o) => { try { root.localStorage.setItem(INBOX_KEY, JSON.stringify(o)); } catch (e) {} };
   function deliver(fromCid, payload) {
@@ -3631,6 +3632,15 @@
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     q.push({ id, from: String(fromCid), msg: payload.msg, at: Date.now() });
     while (q.length > 200) q.shift();
+    // The whole inbox stays small beside everything else this site keeps in the same storage (settings, answers,
+    // switched-off abilities): over INBOX_MAX_BYTES the oldest messages go first, whoever they were for.
+    let total = 0; try { total = JSON.stringify(all).length; } catch (e) { total = 0; }
+    if (total > INBOX_MAX_BYTES) {
+      const flat = [];
+      for (const k of Object.keys(all)) for (const m of (Array.isArray(all[k]) ? all[k] : [])) flat.push({ k, m, n: (JSON.stringify(m) || '').length + 1 });
+      flat.sort((x, y) => (x.m.at || 0) - (y.m.at || 0));
+      for (const f of flat) { if (total <= INBOX_MAX_BYTES) break; all[f.k] = all[f.k].filter((m) => m !== f.m); total -= f.n; if (!all[f.k].length) delete all[f.k]; }
+    }
     writeInbox(all);
     identFrames.forEach((ifr) => {
       const m = identManifests.get(ifr);
