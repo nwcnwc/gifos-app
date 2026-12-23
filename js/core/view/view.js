@@ -52,7 +52,6 @@
         backGuardDrop,
         blurNote,
         bootMeetSession,
-        bridgeAgentToPage,
         capLangAsk,
         capPaint,
         capSourceOpen,
@@ -12879,12 +12878,10 @@
     // A canvas for the agent's picture (the page's; a host with no screen has none).
     // The bot's own view (#botview): its state, the transcript and the chat.
     function paintBotView(st) {
-      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ name: l.by || '', text: l.text || '' }));
+      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
     yield 3394;
-    // The agent contract over the page's postMessage (a host page or extension talks to it); a host with no page has none.
-    function bridgeAgentToPage(core) { GifOS.meetAgent.postMessageBridge(core, window); }
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13553,7 +13550,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 840, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 839, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
