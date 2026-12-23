@@ -9978,6 +9978,7 @@
       const saidBye = pageOwn && !!p.dc && p.dc.readyState === 'open';
       if (saidBye) { try { dcSend(p, { k: 'pcbye', why: 'call' }); } catch (e) {} }
       clearTimeout(p.hiLate);
+      try { meshDefrag.forget('dc|' + peerId); } catch (e) {}   // its channel is gone: its half-sent messages can never finish
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
       if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
@@ -17348,14 +17349,19 @@
         const from = p && p.id;
         if (ids.every((id) => { const f = files.get(id); return fdelAllowed(true, false, f && f.byId, from); })) apply();
       } else if (m.k === 'tr') {
-        // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
-        if (p && m.m && m.m.byId === p.id && m.m.w === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
-        if (takeTr(m.m)) {
-          if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
-          if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
-          changed('paintTxMark');
-          // not gossiped onward (see chat): a caption line is one flood
-        } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        // A live caption line comes from the device that wrote it, on this pair link (lines are never forwarded): a
+        // line naming another writer is refused. The writer decides whose ears a line is and how far it is trusted.
+        if (!p || !m.m || String(m.m.w || m.m.byId) !== String(p.id)) { /* not this link's own line */ }
+        else {
+          // A line of a voice written by that voice's own device, on its own link: the voice is covered (capOwnLine).
+          if (m.m.byId === p.id && m.m.nt !== 'gap') capOwnLine(p.id);
+          if (takeTr(m.m)) {
+            if (trKeeps()) changed('renderTranscript'); // a page that keeps no transcript shows the line (CC) and lets it go (trForget)
+            if (capShows(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));
+            changed('paintTxMark');
+            // not gossiped onward (see chat): a caption line is one flood
+          } else if (capChosen(m.m)) changed('showCaption', m.m.byId, trNote(m.m) + m.m.text, capLabel(m.m));   // folded into a held line, but it is the source this page shows for that voice
+        }
       } else if (m.k === 'vtalk') { rowMixOnVtalk(p, m);
       } else if (m.k === 'pres') { if (typeof pipeResAsk === 'function') pipeResAsk(p, m);   // SUB.7: a row-mate's pipe or standby: keep its send back down reserved
       } else if (m.k === 'sig') {
