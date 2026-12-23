@@ -1256,7 +1256,7 @@
       parts() { const o = []; for (const [k, r] of srcs) if (r.track && !trackDead(r.track)) o.push({ k, track: r.track, gain: +r.gain.gain.value }); return o; },
     };
     // A pitch-safe way to HEAR this fold (createFoldPlayer): its parts in elements, never its WebAudio output.
-    api.player = (onBlocked) => createFoldPlayer(api, { onBlocked });
+    api.player = (onBlocked, onGone) => createFoldPlayer(api, { onBlocked, onGone });
     const outT = api.track();
     if (outT) foldByTrack.set(outT, api);
     return api;
@@ -1292,18 +1292,22 @@
       return out;
     }
     function level(k) { const v = Math.max(0, Math.min(1, vol * k.gain)); try { k.el.volume = v; } catch (e) {} k.el.muted = muted || !(v > 0); }
-    function playKid(k) { if (paused || stopped) return null; let pr = null; try { pr = k.el.play(); } catch (e) { if (o.onBlocked) o.onBlocked(k.el, e); } if (pr && pr.catch) pr.catch((e) => { if (o.onBlocked) o.onBlocked(k.el, e); }); return pr; }
+    // k.ok: the part has played. A part the platform later pauses (a call, another app's sound) is played again at the next
+    // sync; a part the browser refused waits for the owner's tap path (onBlocked), never a retry on this timer.
+    function playKid(k) { if (paused || stopped) return null; let pr = null; try { pr = k.el.play(); } catch (e) { k.ok = false; if (o.onBlocked) o.onBlocked(k.el, e); } if (pr && pr.then) pr.then(() => { k.ok = true; }, (e) => { k.ok = false; if (o.onBlocked) o.onBlocked(k.el, e); }); return pr; }
+    // A part let go tells the owner (onGone): an element it holds as refused has no source now and can never play.
+    function dropKid(k) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} if (o.onGone) { try { o.onGone(k.el); } catch (e) {} } }
     function sync() {
       if (stopped) return;
       let want; try { want = flat(fold, 1, new Map(), 0); } catch (e) { return; }
-      for (const [t, k] of [...kids]) if (!want.has(t)) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} kids.delete(t); }
+      for (const [t, k] of [...kids]) if (!want.has(t)) { dropKid(k); kids.delete(t); }
       for (const [t, g] of want) {
         let k = kids.get(t);
         if (!k) { k = { el: mkEl(), gain: g }; k.el.srcObject = new MediaStream([t]); kids.set(t, k); level(k); playKid(k); }
-        else if (k.gain !== g) { k.gain = g; level(k); }
+        else { if (k.gain !== g) { k.gain = g; level(k); } if (!k.el.paused) k.ok = true; else if (k.ok) playKid(k); }
       }
     }
-    function stop() { stopped = true; if (timer) { clearInterval(timer); timer = null; } for (const k of kids.values()) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} } kids.clear(); }
+    function stop() { stopped = true; if (timer) { clearInterval(timer); timer = null; } for (const k of kids.values()) dropKid(k); kids.clear(); }
     const pl = {
       direct: true,
       get srcObject() { return stopped ? null : bound; },
@@ -1312,7 +1316,7 @@
       get muted() { return muted; }, set muted(v) { muted = !!v; for (const k of kids.values()) level(k); },
       get paused() { return paused || stopped; },
       get readyState() { return stopped ? 0 : 4; },
-      play() { if (stopped) return Promise.resolve(); paused = false; sync(); return Promise.all([...kids.values()].map((k) => k.el.play())).then(() => undefined); },
+      play() { if (stopped) return Promise.resolve(); paused = false; sync(); return Promise.all([...kids.values()].map((k) => k.el.play().then(() => { k.ok = true; }))).then(() => undefined); },
       pause() { paused = true; for (const k of kids.values()) { try { k.el.pause(); } catch (e) {} } },
       sync, stop, fold,
       kids: () => [...kids].map(([t, k]) => ({ tid: String(t.id).slice(0, 12), g: +k.gain.toFixed(2), p: !!k.el.paused, m: !!k.el.muted, v: +(+k.el.volume || 0).toFixed(2) })),

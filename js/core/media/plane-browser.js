@@ -2690,7 +2690,7 @@
       // Heard through its parts (createFoldPlayer), not as the fold's WebAudio track in an element: Chromium
       // resamples that track to catch up after a hiccup and the stage voices go up in pitch.
       let el = null;
-      if (typeof MM.createFoldPlayer === 'function') { try { el = MM.createFoldPlayer(fold, { onBlocked: audioBlocked }); } catch (e) { el = null; } }
+      if (typeof MM.createFoldPlayer === 'function') { try { el = MM.createFoldPlayer(fold, { onBlocked: audioBlocked, onGone: audioGone }); } catch (e) { el = null; } }
       if (!el) { el = new Audio(); el.autoplay = true; el.srcObject = fold.dest.stream; }
       stageEar = { fold, el, sids: new Map() };
       const pr = el.play(); if (pr && pr.catch) pr.catch((e) => audioBlocked(el, e)); // the stage ear is the one element a sharer's voice rides
@@ -6364,6 +6364,10 @@
       blockedAudio.delete(el);
       soundHeldCheck();
     }
+    // A fold player let a part go (its voice left the fold): a refused element with no source can never play, so it holds nothing.
+    function audioGone(el) { if (blockedAudio.delete(el)) soundHeldCheck(); }
+    // Any held element whose source was taken (a fold part let go, a companion re-pointed in place) is forgotten: play() on it never settles.
+    function pruneHeldAudio() { for (const el of Array.from(blockedAudio)) if (!el.srcObject) blockedAudio.delete(el); }
     // SOUND THE DEVICE HOLDS BACK. A page can be deaf with every voice arriving in two ways: an element the
     // browser refused to start (blockedAudio), or a stopped context the voices are folded in (on WebKit every
     // voice plays through the one ear on the meeting context, and the stage ear's fold lives there too). A
@@ -6387,8 +6391,9 @@
       c._gifosHeldWatch = true;
       c.addEventListener('statechange', () => { if (!ctxStopped(c)) { ctxHeldSweeps = 0; soundHeldCheck(); } });
     }
-    function soundHeld() { return blockedAudio.size > 0 || (ctxHeldSweeps >= 2 && earCtxStopped()); }
+    function soundHeld() { return Array.from(blockedAudio).some((el) => !!el.srcObject) || (ctxHeldSweeps >= 2 && earCtxStopped()); }
     function soundHeldCheck() {
+      pruneHeldAudio();
       watchCtx(__C.ac);
       if (soundHeld() && !__C.leaving) {
         armAudioKick();
@@ -6436,6 +6441,7 @@
         if (!ctxStopped(c) || (playHeld && c === __C.ac)) continue;   // the playout hold keeps the meeting context stopped
         try { const pr = c.resume(); if (pr && pr.then) pr.then(() => soundHeldCheck(), () => {}); } catch (e) {}
       }
+      pruneHeldAudio();
       for (const el of Array.from(blockedAudio)) audioRetry(el);
       kickPausedAudio();
     }
@@ -6468,10 +6474,8 @@
         let pr = null; try { pr = a.play(); } catch (e) {}
         if (pr && pr.then) pr.then(() => { if (typeof audioUnblocked === 'function') audioUnblocked(a); }).catch((e) => audioBlocked(a, e));
       }
-      // A stage ear that plays the fold's parts (createFoldPlayer) is "playing" by its own flag while the platform may have paused
-      // the part elements under it (an audio interruption, another app taking the sound): any paused part counts as paused.
-      const partPaused = (e) => !!(e && e.direct && typeof e.kids === 'function' && e.kids().some((k) => k.p));
-      if (stageEar && stageEar.el && stageEar.el.srcObject && (stageEar.el.paused || partPaused(stageEar.el)) && !blockedAudio.has(stageEar.el)) {
+      // A fold player (createFoldPlayer: the stage ear, a Stadium or row companion) restarts its own parts the platform paused.
+      if (stageEar && stageEar.el && stageEar.el.srcObject && stageEar.el.paused && !blockedAudio.has(stageEar.el)) {
         let pr = null; try { pr = stageEar.el.play(); } catch (e) {}
         if (pr && pr.then) pr.then(() => { if (typeof audioUnblocked === 'function') audioUnblocked(stageEar.el); }).catch((e) => audioBlocked(stageEar.el, e));
       }
@@ -6694,7 +6698,7 @@
       if (playHeld) { releaseAudio(el); return; }
       const fd = foldOfStream(src);
       if (el._aud && (fd ? el._aud.fold !== fd : !!el._aud.direct)) releaseAudio(el);
-      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked); else { el._aud = new Audio(); el._aud.autoplay = true; } }
+      if (!el._aud) { if (fd) el._aud = fd.player(audioBlocked, audioGone); else { el._aud = new Audio(); el._aud.autoplay = true; } }
       if (el._aud.srcObject !== src) {
         el._aud.srcObject = src;
         let pr = null; try { pr = el._aud.play(); } catch (e) { audioBlocked(el._aud, e); }
