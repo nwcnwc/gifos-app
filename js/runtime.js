@@ -2239,6 +2239,9 @@
     return {
       owner: true, // this is the app's authoritative local store — its owner
       load: full,
+      // Has this app's store ever held a collection? Its skeleton row answers, so a launch never assembles every record
+      // (a My Media of hundreds of MB) to learn it is not empty.
+      isEmpty: () => (store.appSkeleton ? store.appSkeleton(fileId) : full()).then(isEmptyState),
       import: (s) => store.setState(fileId, s),
       getFullState: full,
       op(op, collection, key, value) {
@@ -6169,12 +6172,12 @@
         });
       }
 
-      return db.load().then((state) => {
-        // First run of a snapshot GIF: hydrate the icon's DB from embedded state.
-        // A locked launch already unwrapped private data into makeDb; do not
-        // import leftover clear .state (there should not be any).
-        if (lockKey) return;
-        if (isEmptyState(state) && files['.state/db.json']) {
+      // First run of a snapshot GIF: hydrate the icon's DB from embedded state.
+      // A locked launch already unwrapped private data into makeDb; do not
+      // import leftover clear .state (there should not be any), nor read anything.
+      const firstRun = (lockKey || !files['.state/db.json']) ? Promise.resolve(false) : (db.isEmpty ? db.isEmpty() : db.load().then(isEmptyState));
+      return firstRun.then((empty) => {
+        if (empty) {
           try {
             const embedded = store.unpackJSON(gif.bytesToText(files['.state/db.json']));
             if (embedded && embedded.collections) return db.import(embedded);

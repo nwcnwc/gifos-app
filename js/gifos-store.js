@@ -506,6 +506,9 @@
         if (st.collections) { for (const c in st.collections) { const coll = st.collections[c]; if (coll && Object.keys(coll).length) return true; } return false; }
         return Object.keys(st).length > 0;
       })),
+      // An app's saved state WITHOUT its records: the collection names (and seqs) a per-record app keeps, or a
+      // non-collection blob as it is. "Has this app ever had state?" is answered here, never by assembling it.
+      appSkeleton: (fileId) => tx('appstate', 'readonly', (os) => reqP(os.get(fileId))).then((r) => (r ? r.state : null)),
       getState: (fileId) => txMulti(['appstate', 'apprecords'], 'readonly', (s) => reqP(s.appstate.get(fileId)).then((r) => {
         if (!r) return null;
         if (r.state && r.state._perRecord) return assemble(s.apprecords, fileId, r.state);
