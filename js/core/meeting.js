@@ -1530,6 +1530,8 @@
         // room lets anyone record (a monitor room without monitorRecord: no).
         duty: () => careCam.duty(),
         recordAllowed: () => !__G.monitorRoomNoRecord,
+        // the resident's Pause (the camera seat's own) holds every bodycam recorder too (meet-bodycam recordable())
+        paused: () => careCam.state().paused > 0,
       },
       bodycamAttach = () => {
         const B = __G.bodycam;
@@ -1548,7 +1550,7 @@
         const NONE = Object.freeze({ camera: false, recorder: null, monitorRoom: false, recordAllowed: true, explicitOff: false });
         const PAUSE_KEY = 'gifos_care_pause';   // this device only: the person's pause outlives a reload, never the pause time
         let d = NONE, rights = null, asking = null, timer = null, opening = false, toneAc = null, shown = '', line = null;
-        let open = new Set(), firstLook = true;
+        let open = new Set(), firstLook = true, look = null;   // look: the last look-in {id, name, at}; the line says it in the present while that seat still receives my picture, then in the past with its time
         const pausedUntil = () => { try { const v = +localStorage.getItem(PAUSE_KEY) || 0; return v > Date.now() ? v : 0; } catch (e) { return 0; } };
         const askRights = () => {
           const R = __G.rights;
@@ -1606,12 +1608,15 @@
           try { if (!toneAc) toneAc = newMeetAudioContext(true); if (toneAc && toneAc.state === 'suspended') toneAc.resume().catch(() => {}); __G.careMonitor.playTone(toneAc); } catch (e) {}
         }
         // The standing line as last drawn: the view paints it on changed('care') (js/core/view/care.js through the view kit).
-        function paint(lookIn) {
+        function paint() {
           const until = pausedUntil();
           const names = rosterIds.filter((id) => id !== myId).map((id) => nameForPeer(id) || 'Someone');
-          const state = d.camera && mediaJoined ? { on: true, paused: until, picks: pausePicks(), watching: names, lookIn: lookIn || null, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
+          const M = __G.careMonitor, here = !!(look && open.has(look.id));
+          const lookIn = look && here ? M.lookInText(look.name) : null;
+          const lookedIn = look && !here ? { text: M.lookedInText ? M.lookedInText(look.name) : M.lookInText(look.name), at: look.at } : null;
+          const state = d.camera && mediaJoined ? { on: true, paused: until, picks: pausePicks(), watching: names, lookIn, lookedIn, lookAt: look ? look.at : 0, dark: !!(myStatus.cw && myStatus.cw.dark === 1) } : { on: false };
           const key = JSON.stringify(state);
-          if (key === shown && !lookIn) return;
+          if (key === shown) return;
           shown = key;
           line = state;
           changed('care');
@@ -1649,7 +1654,7 @@
           decide();
           if (d.camera && !was) { clog('care camera seat'); try { camWatch.start(); } catch (e) {} }
           if (d.recorder && mediaJoined) { try { bodycamAttach(); } catch (e) {} }
-          if (!d.camera || !mediaJoined) { open = new Set(); firstLook = true; paint(); return; }
+          if (!d.camera || !mediaJoined) { open = new Set(); firstLook = true; look = null; paint(); return; }
           const until = pausedUntil();
           if (!until && myStatus.cwp) { myStatus.cwp = 0; delete myStatus.cwp; try { broadcastStatus(); } catch (e) {} clog('care camera back from pause'); }
           if (!until) standOn();
@@ -1657,14 +1662,13 @@
           const now = lookers();
           const fresh = firstLook ? [] : __G.careMonitor.lookIns(Array.from(open), now, myId);
           open = new Set(now); firstLook = false;
-          let said = null;
           for (const id of fresh) {
-            said = __G.careMonitor.lookInText(nameForPeer(id));
+            look = { id, name: nameForPeer(id) || '', at: Date.now() };
             if (!(myStatus.cw && myStatus.cw.dark === 1) && !until) tone();   // silent while dark or paused; the notice always shows
             try { (window.__careLookIns = window.__careLookIns || []).push({ at: Date.now(), id: String(id).slice(0, 8), name: nameForPeer(id) || '', tone: !(myStatus.cw && myStatus.cw.dark === 1) && !until }); } catch (e) {}
             clog('care look-in ' + String(id).slice(0, 8));
           }
-          paint(said);
+          paint();
         }
         return {
           duty: () => d,

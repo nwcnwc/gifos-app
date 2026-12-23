@@ -79,6 +79,8 @@
   }
   // the name as the meeting shows it (already held to the one screen-name cap)
   const lookInText = (name) => (name ? String(name) : 'Someone') + ' is looking in';
+  // the same look-in once that seat no longer receives the picture (the view adds its time: "Ana looked in at 10:40")
+  const lookedInText = (name) => (name ? String(name) : 'Someone') + ' looked in';
   const watchingText = (names) => (names && names.length ? 'Watching: ' + names.join(', ') : '');
   const MONITORED_TEXT = 'This room is monitored. Camera and microphone on.';
 
@@ -117,7 +119,7 @@
     return { room, v, pw };
   }
 
-  const API = { duties, profile: duties, paused, pauseMs, pauseLabel, foundRoom, lookIns, lookInText, watchingText, MONITORED_TEXT, playTone, TONE };
+  const API = { duties, profile: duties, paused, pauseMs, pauseLabel, foundRoom, lookIns, lookInText, lookedInText, watchingText, MONITORED_TEXT, playTone, TONE };
   G.careMonitor = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
