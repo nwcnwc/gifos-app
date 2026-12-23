@@ -575,7 +575,7 @@
     t.f.el.classList.remove('full'); doc.body.classList.remove('full-on');
     doc.getElementById('full-bar').hidden = true;
   }
-  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, person: !!t.person, blur: t.blur, why: t.why || '', rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })) };
+  root.__monitor = { open: (key) => { const t = last.get(key); if (t) showFull(t); }, close: closeFull, act, tiles: () => Array.from(last.values()).map((t) => ({ key: t.k, name: t.name, room: t.f.r.room, here: t.here, camera: t.camera, person: !!t.person, blur: t.blur, why: t.why || '', rec: t.rec, thumbAt: t.thumbAt, opened: t.opened, alarm: !!(t.alarm && (t.alarm.s === 'ask' || t.alarm.s === 'up')) || t.offAlarm, alarmWord: t.alarm || null, offline: offl.has(t.k) ? offl.get(t.k).s : null, label: labelOf(t), order: rank(t) })), log: () => log.slice(), frames: () => Array.from(frames.values()).map((f) => ({ room: f.r.room, at: f.at, joined: !!f.joined, locked: !!f.locked, pwTry: f.pwTry || '' })), tick: () => tick() };
 
   function tick() {
     const list = rooms();   // read once a tick (it parses this device's room list)
