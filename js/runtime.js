@@ -1911,6 +1911,15 @@
       }).catch(() => {}) : Promise.resolve()),
     };
   }
+  // The headers an app may set on a request the OS sends for it: never the OS's
+  // own (x-gifos-*: the proxy target and join token), and never the ones a
+  // browser owns (host, origin, cookie). Matched in any case.
+  const APP_HEADER_NO = /^(x-gifos-|host$|origin$|cookie$|cookie2$)/i;
+  function appHeaders(h) {
+    const out = {};
+    if (h && typeof h === 'object') for (const k in h) if (Object.prototype.hasOwnProperty.call(h, k) && !APP_HEADER_NO.test(k)) out[k] = h[k];
+    return out;
+  }
   function bridgeFetch(policy, d) {
     let u; try { u = new URL(d.url); } catch (e) { return Promise.reject(new Error('bad url')); }
     const localhost = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
@@ -1928,7 +1937,7 @@
     // override the base once via window.GIFOS_CORS_PROXY on a self-hosted copy.
     // The host allow-list above still gates WHICH sites the app may reach.
     const viaProxy = !!d.proxy && !!(root.GIFOS_CORS_PROXY || API_PROXY_DEFAULT);   // no shared proxy on this site (GifOS.env.corsProxy empty): fetch directly
-    const headers = Object.assign({}, d.headers);
+    const headers = appHeaders(d.headers);
     // Proxied requests all share ONE URL (the proxy origin) with the real target
     // in the x-gifos-target header, so the browser's HTTP cache — which keys on
     // URL — would replay the first target's response for every later one (e.g.
@@ -4791,10 +4800,12 @@
     // The credential leaves this origin ONLY for the API's own host. Nothing the
     // app supplies can move it elsewhere.
     if (u.origin !== baseOrigin) return Promise.reject(new Error('api request must stay on the configured host (' + baseOrigin + ').'));
-    const headers = {};
-    for (const k in (d.headers || {})) headers[k] = d.headers[k]; // app headers first; auth overwrites below
+    const headers = appHeaders(d.headers);   // app headers first; auth overwrites below
     const auth = resolveAuth(name, c), at = auth.at, an = auth.an, key = c.key || '';
     if (key) {
+      // The key's header is the OS's: an app's own copy of it, in any case, goes.
+      const authName = String(at === 'header' && an ? an : 'Authorization').toLowerCase();
+      for (const k of Object.keys(headers)) if (k.toLowerCase() === authName) delete headers[k];
       if (at === 'bearer') headers.Authorization = 'Bearer ' + key;
       else if (at === 'token') headers.Authorization = 'Token ' + key;      // Deepgram-style
       // HTTP Basic. The user pastes "user:password" as the key — and for

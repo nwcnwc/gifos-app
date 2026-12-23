@@ -61,6 +61,7 @@
   const LOCKED_KEY = 'gifos-care-locked';   // '1' while locked: a reload keeps the lock
   const PID_KEY = 'gifos-care-pid';         // the care pass id this device held last (a license change is a change of it)
   const STOPPED_KEY = 'gifos-care-stopped'; // {at, why, pid}: the organization revoked this device's pass
+  const TRIES_KEY = 'gifos-care-tries';     // {n, at}: wrong PINs in a row and when the last was (the wait between tries grows with n; it never wipes)
   const KEEP_KEY = 'gifos-care-keep';       // {at}: an unlocked staff page of this device hid at `at` (its own navigation, or a hide not yet long)
   const SEEN_KEY = 'gifos-care-seen';       // {vis, touch}: the newest time ANY unlocked page of this device was on screen / touched
   const PIN_MIN = 6;
@@ -150,7 +151,7 @@
   function note(kind, fields) {
     if (!readOnce) { if (early.length < 32) early.push([kind, fields, now()]); refresh().catch(() => {}); return; }
     if (!on()) return;
-    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})); } catch (e) {}
+    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})).catch(() => {}); } catch (e) {}   // a refused write shows on the staff line (careAudit.unsaved)
   }
   function noteRoom(kind, tag) { note(kind, { room: tag }); }
 
@@ -238,6 +239,7 @@
     return null;
   }
   function done(how) {
+    writeJson(TRIES_KEY, null);
     try { store().removeItem(LOCKED_KEY); } catch (e) {}
     lastTouch = now(); hiddenSince = 0;
     myVis = saw(lastTouch, lastTouch);   // the unlock is a touch on a page on screen, for every tab of this device
@@ -273,18 +275,32 @@
       return done('passkey');   // the passkey just verified the person: this is the unlock
     } catch (e) { return { error: (e && e.message) || 'The passkey did not work here.' }; }
   }
+  // pinWait(at?) -> ms left before the next PIN try is taken (0: now). After CARE_PIN_FREE_TRIES wrong PINs in a row each further
+  // one doubles the wait (CARE_PIN_WAIT_MS up to CARE_PIN_WAIT_MAX_MS). Kept on the device; a passkey or a right PIN clears it.
+  function pinWait(at) {
+    const t = readJson(TRIES_KEY), T = GifOS.timings;
+    const over = t && Number(t.n) - T.CARE_PIN_FREE_TRIES;
+    if (!(over > 0)) return 0;
+    const wait = Math.min(T.CARE_PIN_WAIT_MAX_MS, T.CARE_PIN_WAIT_MS * Math.pow(2, Math.min(over, 30) - 1));
+    return Math.max(0, Math.min(wait, Number(t.at) + wait - (at == null ? now() : at)));
+  }
+  function waitWords(ms) { const s = Math.ceil(ms / 1000); return s < 60 ? s + (s === 1 ? ' second' : ' seconds') : Math.ceil(s / 60) + (s <= 60 ? ' minute' : ' minutes'); }
   // unlock({pin} | {passkey: true}) -> {ok} | {error} | {stopped: true}. A stopped device wipes instead.
   async function unlock(o) {
     o = o || {};
     if (isStopped()) { wipe(); return { stopped: true }; }
     const u = readJson(UNLOCK_KEY);
     if (!u) return { error: 'Set up how you unlock this device first.' };
+    if (u.kind === 'pin') { const w = pinWait(); if (w > 0) return { error: 'Too many wrong PINs. Wait ' + waitWords(w) + ', then try again.', wait: w }; }
     let ok = false;
     try {
       if (u.kind === 'pin') ok = typeof o.pin === 'string' && PIN_RE.test(o.pin) && (await pinCheck(o.pin, b64d(u.salt), u.iter)) === u.check;
       else if (u.kind === 'passkey' && GifOS.lock) ok = !!(await GifOS.lock.assertLock(u.meta));
     } catch (e) { ok = false; }
-    if (!ok) { note('unlock-failed', { how: u.kind }); return { error: u.kind === 'pin' ? 'Wrong PIN.' : 'The passkey did not unlock this device.' }; }
+    if (!ok) {
+      note('unlock-failed', { how: u.kind });
+      if (u.kind === 'pin') { const t = readJson(TRIES_KEY); writeJson(TRIES_KEY, { n: (t && Number(t.n) || 0) + 1, at: now() }); const w = pinWait(); if (w > 0) return { error: 'Wrong PIN. Wait ' + waitWords(w) + ', then try again.', wait: w }; }
+      return { error: u.kind === 'pin' ? 'Wrong PIN.' : 'The passkey did not unlock this device.' }; }
     return done(u.kind);
   }
 
@@ -305,7 +321,7 @@
   function wipe() {
     let n = 0, gone = false;
     try { if (subs() && subs().careWipe) { n = subs().careWipe(); gone = true; } } catch (e) { gone = false; }
-    writeJson(UNLOCK_KEY, null);
+    writeJson(UNLOCK_KEY, null); writeJson(TRIES_KEY, null);
     note('wiped', { wallets: n });
     staffNow = null; peers.clear();
     if (gone) { writeJson(STOPPED_KEY, null); writeJson(KEEP_KEY, null); try { store().removeItem(LOCKED_KEY); } catch (e) {} }
@@ -334,7 +350,7 @@
 
   GifOS.care = {
     PIN_MIN, on, active, wall, wallMin, setWallMin, WALL_PICKS, envCare, role, may, refusal, allow, staff, myName, idleMs, refresh,
-    lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock,
+    lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock, pinWait,
     stopped: stop, wipe,
     note, noteRoom, proofFor, checkPeer, peerStaff, peerLabel, peers: peerList,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },

@@ -46,6 +46,10 @@
   // Monitor and Bodycam sit in the column of Rooms, under it (the row each takes): Rooms | Meeting, Monitor | Broadcast,
   // Bodycam | the first folder. A Home Screen made before them gets them there too, or in the nearest free cell.
   const SYS_UNDER_ROOMS = { monitor: 1, bodycam: 2 };
+  // A system launcher is what the Home Screen itself seeded as one (built in, with a system page), never a GIF's own
+  // claim of a system appId: the one test the badge, the NEW pill and opening all read.
+  const isSystemLauncher = (art) => !!(art && art.isDefault === true && art.system);
+  const sysTip = (appId) => (Object.prototype.hasOwnProperty.call(SYSTEM_LAUNCHERS, appId) ? SYSTEM_LAUNCHERS[appId] : 'desktop.sys.camMic');
 
   let latestVersion = VERSION;      // version.json.latest (may be four-part) — the LIVE release everyone gets; `current` is only the three-part legacy pointer
   let edgeBuild = BUILD;            // version.json.edgeBuild — the LATEST edge build available
@@ -1106,7 +1110,7 @@
         // The NEW tag and the MIRROR band are about SAVED STATE, not bytes, so
         // they are cheap — but they are still not worth withholding a desktop
         // for, and they can change under us, so they are re-read per pass.
-        if (rec.isApp && !SYSTEM_LAUNCHERS[rec.appId] && rec.appId !== RECEIPT_APP_ID) {
+        if (rec.isApp && !isSystemLauncher(rec) && rec.appId !== RECEIPT_APP_ID) {
           // Asked as a COUNT: assembling the state pulls every row into memory
           // — for My Media that is every photo and clip — after every repaint.
           const has = store.appHasData
@@ -1274,7 +1278,7 @@
     it._appId = (file && file.appId) || null;   // a site profile's dock names its apps by appId (home-view.js)
     it._receipt = isReceiptFile(file);
     it._identity = isIdentityFile(file);
-    it._sysPage = (art && art.isDefault === true && art.system) ? gif.systemPage(art.system, store.dbName) : null;
+    it._sysPage = isSystemLauncher(art) ? gif.systemPage(art.system, store.dbName) : null;
   }
   async function render() {
     if (pointerHeld) {
@@ -1546,7 +1550,7 @@
           lb.title = dt('desktop.badge.lockTip');
           thumb.appendChild(lb);
         }
-        if (SYSTEM_LAUNCHERS[file.appId]) {
+        if (it._sysPage) {
           // Honest signage: this launcher opens a trusted GifOS PAGE, with
           // powers the sandbox deliberately withholds from ordinary apps —
           // camera/mic/WebRTC for a meeting, writing to this Home Screen for
@@ -1554,7 +1558,7 @@
           const sys = document.createElement('span');
           sys.className = 'sysbadge';
           sys.textContent = dt('desktop.badge.sys');
-          sys.title = dt(SYSTEM_LAUNCHERS[file.appId]);
+          sys.title = dt(sysTip(file.appId));
           thumb.appendChild(sys);
         } else if (meta && meta.signed && meta.shortName) {
           // A NAME is what the plate is for. A signed app with a version but no
