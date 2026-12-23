@@ -17,6 +17,9 @@
 (function (root) {
   'use strict';
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
+  // Does this site offer a feature (GifOS.env.features: tv, library, corsProxy, store)? Only an explicit false is off.
+  // A site without TV shows no GifOS TV row, card, place or strip; one without the store no way to the App Store.
+  const offers = (name) => { const f = siteEnv().features; return !(f && f[name] === false); };
   const GifOS = root.GifOS; if (!GifOS || !root.document) return;
   const doc = root.document;
   const KEY = 'gifos_home_view';
@@ -232,7 +235,7 @@
     '<button type="button" class="hv-row" data-act="' + kind + ':' + i + '"><span class="hv-row-ic" style="--h:' + hue(r.room) + '">' + svg(kind === 'cast' ? 'tv' : r.v ? 'key' : 'door') + '</span>' +
       '<span class="hv-row-t"><b>' + esc(r.name) + '</b><span>' + esc((kind === 'cast' ? W.broadcast : roomKind(r)) + (r.saved ? ' · ' + W.saved : r.ts ? ' · ' + relTime(r.ts) : '')) + '</span></span>' +
       '<span class="hv-row-go">' + svg('arrow') + '</span></button>';
-  const tvRow = () =>
+  const tvRow = () => !offers('tv') ? '' :
     '<button type="button" class="hv-row tv" data-act="tv"><span class="hv-row-ic live">' + svg('tv') + '</span><span class="hv-row-t"><b>GifOS TV</b><span>' + esc(W.tvSub) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>';
   // ---- Live on GifOS.tv ----------------------------------------------------------------------------------------------
   // GifOS.tvIndex.read(): gifos.tv's ONE index of live listings (the same file its directory browses and searches on
@@ -281,9 +284,9 @@
     ls.slice(0, tvWant).forEach((l) => { if (l.id && l.thumb && !G.src(l.thumb)) G.load(tvThumbUrl(l), l.thumb).then((st) => { if (st === 'ok') queuePaint(); }); });
   }
   const tvKind = (l) => (l.kind === 'pre' ? W.tvKindPre : l.kind === 'bot' ? W.tvKindBot : W.live);
-  const tvStrip = (n) => ((tvWant = Math.max(tvWant, n | 0)), tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
+  const tvStrip = (n) => !offers('tv') ? '' : ((tvWant = Math.max(tvWant, n | 0)), tvLive.length ? '<div class="hv-sec-h hv-tvlive"><h2>' + esc(W.tvLive) + '</h2><a class="hv-link" href="' + esc(TV_API) + '/" target="_blank" rel="noopener">' + esc(W.all) + '</a></div><div class="hv-rows hv-tvlive">' +
     tvLive.slice(0, n).map((l, i) => '<button type="button" class="hv-row tv" data-act="tvl:' + i + '"><span class="hv-row-ic live">' + (GifOS.thumbGate && l.thumb && GifOS.thumbGate.src(l.thumb) ? '<img class="hv-tvthumb" alt="" src="' + GifOS.thumbGate.src(l.thumb) + '">' : svg('tv')) + '</span><span class="hv-row-t"><b>' + esc(l.title) + '</b><span>' + esc(tvKind(l) + (l.n >= 2 ? ' · ' + T('tvWatching', { n: l.n }) : '')) + '</span></span><span class="hv-row-go">' + svg('arrow') + '</span></button>').join('') + '</div>' : '');
-  const liveCard = () => '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
+  const liveCard = () => !offers('tv') ? '' : '<button type="button" class="p-live" data-act="tv"><span class="p-live-tag"><span class="hv-dot"></span>GifOS TV</span><b>' + esc(W.tvWatch) + '</b><span>' + esc(W.tvTune) + '</span></button>';
 
   // ---- popups: every one is a card of the shared popup library (js/dialog.js), which keeps Close on screen ---------------
   let popEl = null;
@@ -311,7 +314,7 @@
       if (!list.length) g.innerHTML = '<p class="hv-quiet">' + esc(W.emptyFolder) + '</p>';
       if (!folder) {
         const f = doc.createElement('div'); f.className = 'hv-sheet-foot';
-        f.innerHTML = '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button><button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
+        f.innerHTML = (offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button>' +
           '<button type="button" class="hv-pill" data-act="trash">' + esc(trashLabel()) + '</button>' +
           '<button type="button" class="hv-pill" data-act="view:classic">' + esc(W.arrange) + '</button>';
         body.appendChild(f);
@@ -428,7 +431,7 @@
   const api = {
     esc, svg, T, words: W, state, hello, hue, face, myFace, relTime, plain,
     slot: (name) => '<div class="hv-slot" data-slot="' + esc(name) + '"></div>',
-    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvRow, liveCard, tvStrip, meetRows,
+    joinForm, missedChip, personBubble, addBubble, isMissed, peopleStrip, peopleRows, roomRow, roomKind, tvRow, liveCard, tvStrip, meetRows, offers,
     apps, appTile, allApps, shortApps, width: (el) => el.clientWidth || root.innerWidth,
   };
 

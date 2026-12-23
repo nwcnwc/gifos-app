@@ -26,7 +26,7 @@
       const r1 = d.ppl.list.slice(0, 8).map((p, i) => api.personBubble(p, i, api.isMissed(d.ppl, p)));
       r1.push(api.addBubble());
       const place = (act, ic, name, cls) => '<button type="button" class="o-place ' + (cls || '') + '" data-act="' + act + '"><span class="o-place-ic">' + api.svg(ic) + '</span><span class="o-place-n">' + api.esc(name) + '</span></button>';
-      const r2 = [place('myroom', 'home', api.words.myRoom), place('tv', 'tv', 'GifOS TV', 'live')]
+      const r2 = [place('myroom', 'home', api.words.myRoom)].concat(!api.offers || api.offers('tv') ? [place('tv', 'tv', 'GifOS TV', 'live')] : [])
         .concat(d.rooms.slice(0, 4).map((r, i) => place('room:' + i, r.v ? 'key' : 'door', r.name)));
       if (r2.length < 5) r2.push(place('lobby', 'key', api.words.host), place('golive', 'tv', api.words.goLive));
       el.innerHTML = '<div class="o-sky" aria-hidden="true"><i></i><i></i><i></i></div>' +

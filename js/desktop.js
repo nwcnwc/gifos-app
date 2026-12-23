@@ -13,6 +13,8 @@
 (function (root) {
   const GifOS = root.GifOS;
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
+  // Does this site offer a feature (GifOS.env.features: tv, library, corsProxy, store)? Only an explicit false is off.
+  const offers = (name) => { const f = siteEnv().features; return !(f && f[name] === false); };
   const store = GifOS.store, gif = GifOS.gif;
   // People never see ".gif": it stays in the stored name (the OS needs it on download) but is hidden in every label.
   const dispName = (n) => String(n == null ? '' : n).replace(/\.gif$/i, '');
@@ -3060,8 +3062,7 @@
     // Where more apps come from. Also on the Home Screen as a launcher icon,
     // but an icon can be moved into a folder or trashed — the menu is the one
     // route to the store that a user can't misplace.
-    { label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } },
-    'sep',
+    ...(offers('store') ? [{ label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } }, 'sep'] : []),
     { label: dt('desktop.menu.arrange'), fn: () => setArrangeMode(true) },
     'sep',
     ...(GifOS.homeView && GifOS.homeView.available() ? [{ label: GifOS.homeView.menuLabel, fn: () => GifOS.homeView.pick() }, 'sep'] : []),
@@ -5240,6 +5241,7 @@
     const shut = () => dlg.close();
 
     box.querySelector('#ad-store').onclick = () => { location.href = storeHref(); };
+    if (!offers('store')) box.querySelector('#ad-store').hidden = true;   // a site without the App Store offers no way there
     box.querySelector('#ad-file').onclick = () => { shut(); fileInput.click(); };
     box.querySelector('#ad-folder').onclick = () => { shut(); newFolder(60, 60); };
     const urlInput = box.querySelector('#ad-url'), urlBtn = box.querySelector('#ad-url-go'), urlMsg = box.querySelector('#ad-url-msg');
