@@ -181,9 +181,11 @@
   //            taller than `tall` of it (a person walking closer grows); or the body is at most `shrink` as tall with the
   //            hips `shrinkDrop` lower. Sitting down hard drops the hips about 0.3, bending 0.2: under the line.
   //   move     the person moved: their joints shifted this share of their height between two looks
-  //   gate     a change in the picture this much over the room's usual (excess) asks for a look at once
+  //   gate     a change in the picture this much over the room's usual (excess) asks for a look at once; with a person seen,
+  //   gateBody the change needs only this share of the person's own size (the joint box when last seen upright): a person
+  //            far from the camera fills a few percent of the picture, so their fall never changes `gate` of it
   //   edge     a person last seen this close to the picture's edge may simply have walked out
-  const POSE = { kpMin: 0.3, kpWeak: 0.15, upDeg: 35, drop: 0.35, tall: 0.8, shrink: 0.5, shrinkDrop: 0.2, move: 0.06, gate: 0.04, edge: 0.04, run: 6 };
+  const POSE = { kpMin: 0.3, kpWeak: 0.15, upDeg: 35, drop: 0.35, tall: 0.8, shrink: 0.5, shrinkDrop: 0.2, move: 0.06, gate: 0.04, gateBody: 0.5, edge: 0.04, run: 6 };
   const TORSO = [5, 6, 11, 12];
   // One look -> { p: 'up' | 'down' | 'low' | 'none', sc, hip: [x,y], h, box: [x0,y0,x1,y1] }. 'low' = a person, not upright,
   // not clearly down. ref = the last upright look ({ hip, h }) or null.
@@ -281,7 +283,8 @@
       const s = Number(x.score);
       base.add(s);
       const ex = isFinite(s) ? s - base.get() : NaN;
-      if (isFinite(ex) && ex >= P.gate) spikeAt = t;
+      const gate = poseOn && ref && personSeen(t) ? Math.min(P.gate, P.gateBody * (ref.box[2] - ref.box[0]) * (ref.box[3] - ref.box[1])) : P.gate;
+      if (isFinite(ex) && ex >= gate) spikeAt = t;
       if (x.pose === null) poseOn = false;
       else if (x.pose !== undefined) { poseOn = true; onPose(x.pose, t, out); }
       const moving = poseOn ? (isFinite(ex) && ex >= o.motion && !personSeen(t)) : (isFinite(s) && s >= o.motion);
