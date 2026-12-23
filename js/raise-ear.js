@@ -236,12 +236,14 @@
   function watch(on) {   // the app's proximity watch
     if (on === st.watch) return;
     st.watch = on;
+    if (!on) pendingProx = null;   // a reading parked under a finger never outlives the watch it came from
     try { var n = N(); if (n && n.earWatch) n.earWatch(on, { nearMs: T.EAR_PROX_NEAR_MS, farMs: T.EAR_PROX_FAR_MS }); } catch (e) {}
     note({ e: on ? 'watch' : 'unwatch', why: st.gate });
   }
   root.addEventListener('gifosnative', function (ev) {
     var d = ev && ev.detail; if (!d || d.type !== 'prox' || !st.watch) return;
     if (fingers.size) { note({ e: 'wait', why: 'prox ' + (d.near ? 'near' : 'far') + ' under a touch' }); pendingProx = d.near; return; }
+    pendingProx = null;   // the latest reading wins: a parked older one is never played after it
     act(d.near ? 'ear' : 'down', { near: !!d.near }, 'prox');
   });
   var pendingProx = null;
@@ -349,7 +351,8 @@
   }
 
   root.setInterval(tick, T.EAR_POLL_MS);
-  doc.addEventListener('visibilitychange', tick);
+  // a hidden page gets no pointerup for a finger that was down: forget the fingers, or every later reading waits for good
+  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && fingers.size) { fingers.clear(); det.touches(0, perfNow()); } tick(); });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', paintSetting); else paintSetting();
 
   root.__raiseEar = {

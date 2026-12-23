@@ -3664,9 +3664,16 @@
   // download.
   // Gigabyte-friendly: the ArrayBuffer crosses as a TRANSFER.
   const assetInflight = new Map();
+  // a file packed in the GIF at .assets/<p>, by GifOS.assets.sealed's rule (a pinned path never from the GIF's own copy)
+  const sealedAsset = (files, manifest, p) => {
+    const A = GifOS.assets;
+    if (A && A.sealed) return A.sealed(files, manifest, p);
+    const pinned = !!(manifest && Array.isArray(manifest.assets) && manifest.assets.some((a) => a && String(a.path || '').replace(/^\.?\/+/, '') === p));
+    return pinned ? null : files['.assets/' + p];
+  };
   function replyAsset(files, fileId, manifest, d, post) {
     const p = String(d.path || '').replace(/^\.?\/+/, '');
-    const u8 = files['.assets/' + p];
+    const u8 = sealedAsset(files, manifest, p);
     if (u8 && u8.buffer) { post({ ok: true, result: { bytes: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) } }); return; }
     const miss = (why) => post({ ok: false, error: 'Asset not available: ' + (d.path || '?') + ' — ' +
       (why || 'its download hasn’t completed on this computer') +
@@ -3724,7 +3731,7 @@
   // drawing a list, not asking for bytes.
   function replyAssetHas(files, fileId, manifest, d, post) {
     const p = String(d.path || '').replace(/^\.?\/+/, '');
-    if (files['.assets/' + p]) { post({ ok: true, result: { present: true, sealed: true } }); return; }
+    if (sealedAsset(files, manifest, p)) { post({ ok: true, result: { present: true, sealed: true } }); return; }
     const A = GifOS.assets;
     const pin = (A && manifest) ? A.list(manifest).find((a) => a.path === p) : null;
     if (!pin || !fileId) { post({ ok: true, result: { present: false, pinned: !!pin } }); return; }

@@ -1333,6 +1333,7 @@
       Promise.resolve(io.tdoors ? io.tdoors() : null).then((x) => {
         const d = x && typeof x === 'object' ? x.v : x;
         if (!d) { noList = true; return null; }
+        if (g === rg.gen) { rg.askAt = io.now(); rg.askNg = ng; }
         return io.askSub({ room: String(io.sid()), doors: d, regrant: 1 });
       }).then((a) => {
         if (g !== rg.gen) return;
@@ -1398,6 +1399,7 @@
         };
         Promise.resolve(io.tdoors()).then((x) => {
           const d = x && typeof x === 'object' ? x.v : x;
+          if (d && g === D.gen) D.askAt = io.now();
           return d ? io.askSub({ room: String(io.sid()), doors: d, shut: r }) : null;
         }).then((a) => {
           if (shutDebt.get(r) !== D || g !== D.gen) return;
@@ -1812,6 +1814,7 @@
       Promise.resolve(io.tdoors ? io.tdoors() : null).then((t) => {
         const d = t && typeof t === 'object' ? t.v : t;
         if (!d) return null;
+        if (g === wo.gen) wo.askAt = io.now();
         return io.askSub({ room: String(io.sid()), doors: d, regrant: 1 });
       }).then((a) => {
         if (g !== wo.gen) return;
@@ -1914,6 +1917,23 @@
     // read from the service for it (a read is a call).
     const RETRY_MAX_X = K.TURN_RETRY_MAX_X;
     // The wait is js/mesh/turn.js waitRefused / waitSpan (sub.w: the refusal I hold; sub.sees: a count of the changes I saw).
+    // A SERVICE ASK THAT HANGS IS NO ANSWER (as a credential ask, FETCH_TIMEOUT_MS): a subroom, re-grant, shut or walk-out
+    // ask out longer than that takes its 'no-answer' branch now. Its gen moves on, so an answer that still comes reaches the
+    // stale branch (a new number nobody takes is given back, SUB.2.6).
+    function askBound(now) {
+      const late = (at) => at > 0 && now - at > FETCH_TIMEOUT_MS;
+      if (sub.st === 'ask' && late(sub.askAt)) { sub.askAt = 0; sub.gen++; log('turn-sub ask unanswered in ' + FETCH_TIMEOUT_MS + ' ms'); subRefuse(now, 'no-answer'); ownLapse(sub.askNg, 'no-answer'); }
+      if (rg.st === 'busy' && late(rg.askAt)) {
+        rg.askAt = 0; rg.gen++; rg.st = 'idle'; const back = rg.askNg !== netGen; rg.net = !back;
+        if (!back) T.waitRefused(rg.w, 0, 'no-answer', now); rg.retryAt = back ? 0 : now + T.waitSpan(rg.w, 0, RETRY_MS);
+      }
+      for (const [r, D] of shutDebt) if (D.st === 'busy' && late(D.askAt)) {
+        D.askAt = 0; D.gen++; D.st = 'idle'; D.n++;
+        if (D.n >= WALK_SAY) { shutDebt.delete(r); log('turn-sub shut ' + r + ' dropped (no-answer, ' + D.n + ' asks)'); continue; }
+        T.waitRefused(D.w, 0, 'no-answer', now); D.retryAt = now + T.waitSpan(D.w, 0, RETRY_MS);
+      }
+      if (wo.st === 'busy' && late(wo.askAt)) { wo.askAt = 0; wo.gen++; wo.st = 'idle'; wo.retryAt = now + RESEND_MS; }
+    }
     function subRefuse(now, why) {
       T.waitRefused(sub.w, sub.sees, why, now);
       sub.lastWhy = why;
@@ -2005,6 +2025,7 @@
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.to) b.to = sub.seatIn.to;   // SUB.13.7: my lost seat link, asked again at its holder
       if (sub.asker === 'repipe' && sub.seatIn && sub.seatIn.lg) b.lg = 1;   // SUB.13.14.5: the link I let go, asked anew at its holder (its number was said free: the service grants a new one)
       const t = budgetTicket(io.subs()); if (t) b.ticket = t;   // a plan's meeting ticket raises the meeting's budget to its allowance
+      sub.askAt = io.now(); sub.askNg = ng;
       Promise.resolve(io.askSub ? io.askSub(b) : null).then((a) => {
         const grant = !!(a && Number.isInteger(a.r) && a.r > 0 && typeof a.sg === 'string' && a.far && typeof a.far.d === 'string' && Number.isInteger(a.far.r) && LINK_RE.test(a.link || ''));
         // SUB.2.6: a new number nobody here takes (the ask was dropped meanwhile, or my seat got in before the answer came) is given back
@@ -2303,6 +2324,7 @@
       }
       probeStep(now);
       planVideo(now);
+      askBound(now);
       subStep(now);
       regrantStep(now);
       shutStep(now);
@@ -2597,10 +2619,14 @@
   // ranswer, or null when msg is neither or its description is no text. rzOpen(frame) -> the roffer/ranswer, or null.
   // Exact: rzOpen(rzPack(m)).sdp.sdp === m.sdp.sdp, byte for byte (line ends and a missing last line end included).
   const RZ_MAX_LINES = 20000;
+  // The most text a packed frame may open to (a real description is 10-40 KB): the bound is on what it OPENS to, not on the
+  // lines, since one 20 KB line named 20000 times is a 60 KB frame that would open to 400 MB. A description over it goes plain.
+  const RZ_MAX_CHARS = 256 * 1024;
   function rzPack(msg) {
     if (!msg || (msg.k !== 'roffer' && msg.k !== 'ranswer') || !msg.sdp || typeof msg.sdp.sdp !== 'string' || typeof msg.sdp.type !== 'string') return null;
     for (const k of Object.keys(msg)) if (k !== 'k' && k !== 'sdp' && k !== 'oid' && k !== 'rz') return null;   // a field this form does not carry: the plain frame goes
     const text = msg.sdp.sdp, crlf = text.indexOf('\r\n') >= 0;
+    if (text.length > RZ_MAX_CHARS) return null;   // the far end would refuse to open it: the plain frame goes
     if (crlf && /(^|[^\r])\n/.test(text)) return null;   // mixed line ends: not worth a form of their own
     const lines = text.split(crlf ? '\r\n' : '\n');
     if (lines.length > RZ_MAX_LINES) return null;
@@ -2614,7 +2640,7 @@
   // a description this end received by that name, own(name) -> one it sent (rzRecv's): a frame made as a difference opens
   // only against them (`b` theirs, as I hold it; `r` mine, as they hold it).
   function rzOpen(m, held, own) {
-    if (!m || m.k !== 'rz' || (m.t !== 'o' && m.t !== 'a' && m.t !== 's') || typeof m.y !== 'string' || !Array.isArray(m.d) || !Array.isArray(m.s) || m.s.length > RZ_MAX_LINES) return null;
+    if (!m || m.k !== 'rz' || (m.t !== 'o' && m.t !== 'a' && m.t !== 's') || typeof m.y !== 'string' || !Array.isArray(m.d) || !Array.isArray(m.s) || m.s.length > RZ_MAX_LINES || m.d.length > RZ_MAX_LINES) return null;
     if (m.t === 's' && !(m.g && typeof m.g === 'object' && !Array.isArray(m.g) && (m.g.kind === 'offer' || m.g.kind === 'answer') && !('sdp' in m.g))) return null;
     let B = [];
     for (const [nm, get] of [[m.b, held], [m.r, own]]) {
@@ -2623,11 +2649,13 @@
       B = B.concat(rzLines(bt));
     }
     const lines = [], nb = B.length;
+    let size = 0;   // the text made so far (each line and its line end): over RZ_MAX_CHARS the frame opens to nothing
+    const put = (l) => { size += l.length + 2; if (size > RZ_MAX_CHARS + 2) return false; lines.push(l); return true; };
     const at = (j) => (j < nb ? B[j] : j - nb < lines.length ? lines[j - nb] : undefined);   // the base, then what is made so far
     for (const i of m.s) {
-      if (Number.isInteger(i) && i >= 0) { if (i >= m.d.length || typeof m.d[i] !== 'string') return null; lines.push(m.d[i]); }
-      else if (Number.isInteger(i) && i < 0) { const l = at(-i - 1); if (l === undefined) return null; lines.push(l); }
-      else if (Array.isArray(i) && i.length === 2 && Number.isInteger(i[0]) && Number.isInteger(i[1]) && i[0] >= 0 && i[1] > 0 && i[1] <= RZ_MAX_LINES) { for (let j = i[0]; j < i[0] + i[1]; j++) { const l = at(j); if (l === undefined) return null; lines.push(l); } }
+      if (Number.isInteger(i) && i >= 0) { if (i >= m.d.length || typeof m.d[i] !== 'string' || !put(m.d[i])) return null; }
+      else if (Number.isInteger(i) && i < 0) { const l = at(-i - 1); if (l === undefined || !put(l)) return null; }
+      else if (Array.isArray(i) && i.length === 2 && Number.isInteger(i[0]) && Number.isInteger(i[1]) && i[0] >= 0 && i[1] > 0 && i[1] <= RZ_MAX_LINES) { for (let j = i[0]; j < i[0] + i[1]; j++) { const l = at(j); if (l === undefined || !put(l)) return null; } }
       else return null;
       if (lines.length > RZ_MAX_LINES) return null;
     }
@@ -2700,7 +2728,7 @@
       if (msg.oid != null) z.oid = msg.oid;
     }
     const lines = text.split(crlf ? '\r\n' : '\n');
-    if (lines.length > RZ_MAX_LINES) return msg;
+    if (lines.length > RZ_MAX_LINES || text.length > RZ_MAX_CHARS) return msg;   // the far end would refuse to open it
     const base = !st.bare && st.held != null ? st.out.get(st.held) : null, rn = st.bare ? null : rzLast(st.inn);
     st.bare = false;   // (once after a miss: a frame that leans on nothing)
     const df = rzDiff(lines, (base ? rzLines(base.text) : []).concat(rn ? rzLines(st.inn.get(rn)) : []));
@@ -2739,7 +2767,7 @@
   function linkBudget(capBps) { const c = +capBps > 0 ? +capBps : 0; return { cap: c, rest: Math.floor(c / 3), talk: Math.floor(c * 5 / 6), silentPps: OPUS_FRAMES_PS / 4 }; }
 
   const api = {
-    dtxSdp, rzPack, rzOpen, rzHash, rzDiff, rzSend, rzRecv, linkBudget,
+    dtxSdp, rzPack, rzOpen, RZ_MAX_CHARS, rzHash, rzDiff, rzSend, rzRecv, linkBudget,
     DEFAULT_WORKER, WORKER_KEY, FETCH_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, SIDE_MAX, STANDBY_SWITCH_MS, THROTTLE_LOOK_MS, THROTTLE_UP_MS,
     THROTTLE_STEPS, SCREEN_STEPS, THROTTLE_LOSS, throttlePlan, throttleNext, stepOf, voiceLow,
     retryDelayMs, renewInMs, linkPhase, parseIce, hasTurnServer, webHostOk, workerBase, askIce, askSub, createCredentials,
