@@ -2027,8 +2027,7 @@
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
-      el.style.display = '';
-      if (left <= 0) __C.act.closeRoomNoHost();
+      el.style.display = '';   // the core closes the room at the deadline (startAdminCountdown)
     }
     yield 473;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
@@ -6399,26 +6398,30 @@
         pwModal.style.display = 'none';
         __C.act.joinWithPw(v);   // the core knocks again with it (embed.html's card calls the same)
       } else {
-        // the core holds a re-key until this page is seated (pwRekeyWait), then this Save runs again
-        if (__C.act.pwRekeyWait(() => document.getElementById('pw-save').onclick())) { pwModal.style.display = 'none'; return; }
-        // Clearing the password opens the room — warn that it also deletes any
-        // shared files, then purge them for everyone.
-        // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
-        if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) {
-          __C.act.say(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
+        // The password is the one in the box at the tap. The core holds a re-key until this page is seated (pwRekeyWait),
+        // then sets THAT password: never what the box holds by then (it is cleared, or the door's prompt took it over).
+        const setRoom = (v) => {
+          // Clearing the password opens the room — warn that it also deletes any
+          // shared files, then purge them for everyone.
+          // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
+          if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) {
+            __C.act.say(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
+            pwModal.style.display = 'none';
+            return;
+          }
+          // Clearing the password opens the room. The purge stays BELOW the
+          // admin refusal: a guest's rejected setpw used to tombstone every pin
+          // for the room and then learn the relay would not take the order.
+          if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
+            const n = __C.model.room.files().size;
+            if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
+            __C.act.purgeFiles(true);
+          }
+          __C.act.pwSetRoom(v);
           pwModal.style.display = 'none';
-          return;
-        }
-        // Clearing the password opens the room. The purge stays BELOW the
-        // admin refusal: a guest's rejected setpw used to tombstone every pin
-        // for the room and then learn the relay would not take the order.
-        if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
-          const n = __C.model.room.files().size;
-          if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
-          __C.act.purgeFiles(true);
-        }
-        __C.act.pwSetRoom(v);
-        pwModal.style.display = 'none';
+        };
+        if (__C.act.pwRekeyWait(() => setRoom(v))) { pwModal.style.display = 'none'; return; }
+        setRoom(v);
       }
     };
     document.getElementById('pw-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('pw-save').click(); });
@@ -7579,6 +7582,14 @@
       const txt = document.getElementById('chatpreview-txt');
       const preview = document.getElementById('chatpreview');
       if (!b || !note) return;
+      // The preview and the mention are a held line, by id: a line taken back or removed by the host leaves them too.
+      const held = __C.model.chat.lines();
+      if (mentionAlert && !held.has(mentionAlert.id)) mentionAlert = null;
+      if (lastChatLine && !held.has(lastChatLine.id)) {
+        let nw = null;
+        for (const l of held.values()) if (!nw || (l.at || 0) >= (nw.at || 0)) nw = l;
+        lastChatLine = nw ? { id: nw.id, by: String(nw.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(nw.text || '').slice(0, 160) } : null;
+      }
       const lob = document.getElementById('lobby');
       const inCall = !(lob && lob.classList.contains('show'));
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
@@ -7610,12 +7621,12 @@
       }
     }
     function countClosedChat(m) {
-      if (m) { lastChatLine = { by: String(m.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(m.text || '').slice(0, 160) }; }
+      if (m) lastChatLine = { id: m.id, by: String(m.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(m.text || '').slice(0, 160) };
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
       // A mention of this person stays on the call until they open chat.
       // A later line must not hide it. Naming someone else is an ordinary preview.
       if (m && !open && m.byId !== __C.model.me.myId() && messageMentionsMe(m.text)) {
-        mentionAlert = { by: lastChatLine.by, text: lastChatLine.text };
+        mentionAlert = { id: lastChatLine.id, by: lastChatLine.by, text: lastChatLine.text };
       }
       if (open) return;
       paintChatBadge();   // the core counted it (chatUnseen)

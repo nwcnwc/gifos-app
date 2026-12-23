@@ -73,7 +73,7 @@ window.GIFOS_TURNSTILE_SITEKEY = window.GIFOS_TURNSTILE_SITEKEY || '';
     let dev = '';
     try {
       dev = window.localStorage.getItem('gifos_vdev') || '';
-      if (!dev) { dev = ('d_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)).slice(0, 16); window.localStorage.setItem('gifos_vdev', dev); }
+      if (!dev) { dev = window.GifOS.pure.uid('d').slice(0, 16); window.localStorage.setItem('gifos_vdev', dev); }
     } catch (e) { return; }
     const av = link.v || null;
     Promise.all([net.deriveMeet(link.room, av, ''), net.sha256hex('gifos-dev|' + link.room + '|' + (av || '') + '|' + dev)])
