@@ -2417,11 +2417,19 @@
     if (file.isApp && gif.addRemixDoc && !locked) bytes = await gif.addRemixDoc(bytes);
     return { bytes, file };
   }
-  function triggerDownload(bytes, name, mime) {
-    const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/gif' }));
+  // One file handed to the browser to save at a time. Its address stays good until the next download starts or the
+  // page goes: a browser that asks first ("Do you want to download...?") reads the bytes only after the tap, which a
+  // two-second revoke used to beat, failing the download.
+  let handedUrl = null;
+  function handOut(blob, name) {
+    if (handedUrl) { try { URL.revokeObjectURL(handedUrl); } catch (e) { /* gone */ } }
+    const url = handedUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = /\.[a-z0-9]+$/i.test(name) ? name : name + '.gif'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    a.href = url; a.download = name; a.click();
+  }
+  window.addEventListener('pagehide', () => { if (handedUrl) { try { URL.revokeObjectURL(handedUrl); } catch (e) { /* gone */ } handedUrl = null; } });
+  function triggerDownload(bytes, name, mime) {
+    handOut(new Blob([bytes], { type: mime || 'image/gif' }), /\.[a-z0-9]+$/i.test(name) ? name : name + '.gif');
   }
   // Download a file's GIF straight from storage — no need to open the app first.
   // Downloading a FOLDER packs a self-contained bundle: the folder's own GIF
@@ -2720,10 +2728,7 @@
       archive['files/' + f.id] = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
     }
     const bytes = await gif.encode(archive, { accent: [123, 92, 255] });
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = 'gifos-desktop.gif'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    handOut(new Blob([bytes], { type: 'image/gif' }), 'gifos-desktop.gif');
   }
 
   function sanitizeItems(list) {
