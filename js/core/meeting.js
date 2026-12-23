@@ -16743,6 +16743,7 @@
       const due = chatSlowSeen.get(m.byId) || 0;
       if (due - now > CHAT_SLOW_LAG_MS) { changed('chatTrace', 'slow-drop', m); return true; }
       chatSlowSeen.set(m.byId, Math.max(due, now) + CHAT_SLOW_MS);
+      if (chatSlowSeen.size > 512) for (const [k, d] of chatSlowSeen) if (d < now) chatSlowSeen.delete(k);   // a passed slot books nothing
       return false;
     }
     function applyCdel(id, w) {
@@ -16757,12 +16758,15 @@
     // A frame is accepted only from that person, and it does not cover
     // a line someone else wrote under the same id.
     function applyOwnDelete(id, authorId) {
-      if (!id || !authorId) return false;
+      if (!id || !authorId || typeof id !== 'string' || id.length >= 80) return false;
       const prev = chatTombs.get(id);
       if (prev && !prev.ownBy) return false;
       if (prev && prev.ownBy && prev.ownBy !== authorId) return false;
       const cur = chat.get(id);
       if (cur && cur.byId !== authorId) return false;
+      // A delete may come before its line, so a tomb for a line not held stays; but at most 50 per author, or
+      // one member's invented ids grow every page's tombs and every later history frame (ctombsObj) without bound.
+      if (!cur && !prev) { let n = 0; for (const [tid, t] of chatTombs) if (t && t.ownBy === authorId && !chat.has(tid) && ++n >= 50) return false; }
       chatTombs.set(id, { ownBy: authorId });
       if (cur) chat.delete(id);
       return true;
@@ -17323,7 +17327,6 @@
         // UPLOADGUARD (receiver side): a picture or video file is checked on this device before it can be opened.
         // xg: 'wait' (checking), 'ok', 'blocked' (explicit: never opened, "Blurred for safety"), 'error' (could not be checked: held).
         f.mime = __G.pure.fileType(f.bytes, f.mime);   // UPLOADGUARD: what the bytes are, whatever the sender labelled them
-        // A check that throws is 'error' (held), never 'wait' for good.
         const G = __G.explicit && __G.explicit.guard;
         if (G && f.byId !== myId && G.isMedia(f.mime)) {
           f.xg = 'wait';
@@ -17331,7 +17334,7 @@
             f.xg = v && v.ok ? 'ok' : (v && v.why === 'explicit' ? 'blocked' : 'error');
             if (f.xg === 'blocked' && clog) clog('uploadguard file blocked ' + String(f.id).slice(0, 8));
             changed('renderFiles');
-          }, () => { f.xg = 'error'; changed('renderFiles'); });
+          }, () => { f.xg = 'error'; changed('renderFiles'); });   // a check that throws is 'error' (held), never 'wait' for good
         }
         changed('renderFiles');
         for (const w of (f.wanters || []).splice(0)) sendFileOver(w, f.id);
@@ -18552,7 +18555,7 @@
     }
     // Senders that carry OTHER people's media (relay jobs, composites, forwarded
     // folds) — refreshOutbound must never replaceTrack these with my camera.
-    const auxSenders = new Set();
+    const auxSenders = new WeakSet();   // only add/has/delete: a stopped pipe slot's sender is not held for the page's life
     // The STAGE budget lane (see stageCeilingKbps). Every aux sender is carried
     // media, but the Stage is the carried media the room is actually WATCHING,
     // so it is capped by the room's stage ceiling instead of the flat 900k fold
