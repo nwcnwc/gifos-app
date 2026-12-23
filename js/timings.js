@@ -94,6 +94,7 @@
     CAM_ESC_MS: 120000,   // ms
     CAM_FALL_STILL_MS: 4000,   // ms
     CAM_FALL_WIN_MS: 3000,   // ms
+    CAM_GRAB_STALL_MS: 32500,   // ms
     CAM_LOOK_MS: 500,   // ms
     CAM_MOTION_BEAT_MS: 5000,   // ms
     CAM_POSE_BURST_GAP_MS: 20000,   // ms
@@ -101,6 +102,8 @@
     CAM_POSE_DUTY_PHONE_PCT: 5,   // pct
     CAM_POSE_GAP_MAX_MS: 15000,   // ms
     CAM_RERING_MS: 300000,   // ms
+    CAM_REVIVE_BACKOFF_CAP_MS: 60000,   // ms
+    CAM_REVIVE_BACKOFF_MS: 3000,   // ms
     CAM_RINGS_MAX: 8,   // count
     CAM_RING_RETRY_MS: 5000,   // ms
     CAM_STILL_MS: 7200000,   // ms

@@ -2219,7 +2219,7 @@
   async function addFileIcon(name, buf, archive, m, x, y) {
     const fileId = store.uid('file');
     await store.putFile(Object.assign({ id: fileId },
-      gif.importMeta({ name, isApp: !!archive, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
+      gif.importMeta({ name, isApp: gif.isAppArchive(archive, m), appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
     await saveItem({ id: store.uid('item'), kind: 'file', fileId, name,
       parent: currentFolder, iconSize: 64 }, { at: { x, y } });
     await load();
@@ -5065,7 +5065,7 @@
       busy.say(dt('desktop.run.unpacking', { name: escapeHtml(dispName(r.name)) }), null);
       archive = await gif.decode(r.bytes).catch(() => null);
       m = archive ? (gif.readManifest(archive) || {}) : {};
-      isApp = !!(archive && (m.appId || m.entry));
+      isApp = gif.isAppArchive(archive, m);
       fileId = store.uid('file');
       await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
       await ensureSystemItems(); // guarantees the 'sys_stolen' folder exists

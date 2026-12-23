@@ -153,10 +153,20 @@
     let pinned = (typeof ownerPk === 'string' && /^[0-9a-f]{16,}$/.test(ownerPk)) ? ownerPk : null;
     let pinChecked = false;
     let lastN = 0;
-    return {
+    // Frames are judged in the order they ARRIVE. A signature check is async and
+    // takes longer for a bigger frame, so judged side by side a small delta
+    // would finish first, advance n, and the bigger snap before it would be
+    // dropped as stale. One chain per verifier; a bad frame never stalls it.
+    let chain = Promise.resolve();
+    const self = {
       get pinnedPk() { return pinned; },
+      verify(frame) {
+        const r = chain.then(() => self.check(frame)).catch(() => ({ ok: false, reason: 'error' }));
+        chain = r;
+        return r;
+      },
       // Returns { ok, kind, body, n } on accept, or { ok:false, reason } on reject.
-      async verify(frame) {
+      async check(frame) {
         if (!frame || !frame.p || !frame.pk || !frame.sig) return { ok: false, reason: 'malformed' };
         const p = frame.p;
         if (p.sid !== sid) return { ok: false, reason: 'wrong-sid' };
@@ -202,6 +212,7 @@
         return { ok: true, kind: p.kind, body: p.body, n: p.n };
       },
     };
+    return self;
   }
 
   // ---- pure state reducer --------------------------------------------------

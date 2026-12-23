@@ -1111,10 +1111,13 @@
       // A playing stage, stadium, or remote tile means someone is watching.
       // Do not park under that. A cam-off tile does not count: audio-only
       // is the default, and a live audio track would never release the lock.
+      // idle is what this plane measured (nobody touching, nobody watching); whether that PARKS this seat is the Core's
+      // call (idleNow): a camera seat (a care or #camera=1 camera) is unattended by design and never parked, so its
+      // screen stays awake and its camera keeps running.
       const idle = __C.IS_MOBILE && !viewerWatching() && Date.now() - __C.lastActive > IDLE_MS;
-      if (idle === __C.idleNow) return;
+      if (idle === powerFacts.idle) return;
       setParked(idle);
-      if (idle) {
+      if (__C.idleNow) {
         try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
         (0, /*()*/__C.setStatus)(__G.pure.uiText('stPhoneLooksParkedLettingThe', '😴 Phone looks parked — letting the screen rest. Tap for full quality.'));
       } else keepAwake();
@@ -1500,6 +1503,10 @@
         if (window.__regrabLog.length > 20) window.__regrabLog.shift();
       } catch (e) {}
       camGrabbing = true;
+      // A GRAB THAT NEVER SETTLES does not hold the latch forever (a getUserMedia some engines leave pending): after
+      // CAM_GRAB_STALL_MS the next grab may start, and this one, if it settles after that newer one began, is let go.
+      const gen = regrabCamera.gen = (regrabCamera.gen || 0) + 1;
+      setTimeout(() => { if (camGrabbing && regrabCamera.gen === gen) { camGrabbing = false; settled(); } }, GifOS.timings.CAM_GRAB_STALL_MS);
       const picked = reason === 'pickCam';
       // FLIP: many phones open one camera at a time (both Motos refuse the back
       // camera with NotReadableError while the front one is open, and the grab
@@ -1523,6 +1530,7 @@
       // must not cost the camera).
       gumWithMicFallback(navigator.mediaDevices, { video: camVideoConstraints(), audio: micDeviceId ? { deviceId: { ideal: micDeviceId } } : true })
         .then(({ stream: s }) => {
+          if (regrabCamera.gen !== gen) { for (const t of s.getTracks()) { try { t.stop(); } catch (e) {} } return; }   // overtaken past its deadline
           if (flip && !s.getVideoTracks()[0] && reason === 'flip') { for (const t of s.getTracks()) { try { t.stop(); } catch (e) {} } flipFailed(); return; }
           camGrabbing = false;
           const nv = s.getVideoTracks()[0], na = s.getAudioTracks()[0];
@@ -1554,6 +1562,7 @@
           camReport();
           settled();
         }).catch(() => {
+          if (regrabCamera.gen !== gen) return;   // overtaken past its deadline: the newer grab owns the latch
           if (flipFailed()) return;
           camGrabbing = false;
           if (death) (0, /*()*/__C.planMeasured)('camBack', 'fail');
@@ -1575,7 +1584,8 @@
       const probe = document.createElement('canvas');
       probe.width = 32; probe.height = 18;
       const pctx = probe.getContext('2d', { willReadFrequently: true });
-      let darkTicks = 0, revives = 0, lastPainted = 0, endedTries = 0, tick = 0, viewKickAt = -99, micEndedTries = 0, micTick = 0;
+      let darkTicks = 0, revives = 0, lastPainted = 0, endedTries = 0, endedAt = 0, tick = 0, viewKickAt = -99, micEndedTries = 0, micTick = 0;
+      const REVIVE_BACKOFF_MS = GifOS.timings.CAM_REVIVE_BACKOFF_MS, REVIVE_BACKOFF_CAP_MS = GifOS.timings.CAM_REVIVE_BACKOFF_CAP_MS;
       // 0 = picture, 1 = dark, 2 = pure black, 3 = no frames. A dark room
       // still has sensor noise above 2; a camera that lost its frames paints
       // exact zeros.
@@ -1609,11 +1619,14 @@
         // A phone can end the camera while this page stays in front: a call,
         // or another app that takes the lens. visibilitychange never fires,
         // so the return-to-the-tab path never runs. Say so on the next sample
-        // and grab again. Three tries, then the fail line stays. A grab
-        // already in flight is left alone.
+        // and grab again. Three quick tries (one per 3 s beat), then on a
+        // backoff (CAM_REVIVE_BACKOFF_MS doubling to its cap) for as long as
+        // the camera is wanted: an unattended camera whose lens another app
+        // held comes back once it is free. A grab already in flight is left alone.
         if (!vt || vt.readyState === 'ended') {
-          if (vt && vt.readyState === 'ended' && !camGrabbing && endedTries < 3 && tick % 3 === 1) {
+          if (vt && vt.readyState === 'ended' && !camGrabbing && (endedTries < 3 ? tick % 3 === 1 : Date.now() >= endedAt)) {
             endedTries++;
+            if (endedTries >= 3) endedAt = Date.now() + Math.min(REVIVE_BACKOFF_CAP_MS, REVIVE_BACKOFF_MS * Math.pow(2, Math.min(endedTries - 3, 20)));
             reviveCamera();
           }
           return;
