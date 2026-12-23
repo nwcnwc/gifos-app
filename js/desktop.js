@@ -1139,10 +1139,31 @@
   // tile). Reading it means decoding the GIF's manifest, so we do it once per
   // fileId and cache the promise; bytes changing calls forgetFile, which clears it.
   const appMetaCache = new Map(); // fileId -> Promise<{ shortName, version }>
+  // An app's manifest WITHOUT inflating the app: readManifestFrom reads the front of the payload (about 24 KB of a
+  // half-gigabyte app, the allocation a phone cannot make); the whole decode only when that cannot answer.
+  // null: not a GifOS archive.
+  async function manifestOf(bytes) {
+    let m = null;
+    try { m = await gif.readManifestFrom(bytes); } catch (e) { m = null; }
+    if (m) return m;
+    const arc = await gif.decode(bytes).catch(() => null);
+    return arc ? (gif.readManifest(arc) || {}) : null;
+  }
+  // A dropped or linked GIF: its manifest, and the whole archive only when the file is more than an app (an identity,
+  // a folder bundle or a desktop backup, which are unpacked) or the front of the payload could not say it is an app.
+  async function readIncoming(bytes) {
+    let m = null;
+    try { m = await gif.readManifestFrom(bytes); } catch (e) { m = null; }
+    const whole = !m || !(m.appId || m.entry) || m.type === 'identity' || m.type === 'folder' || m.type === 'desktop';
+    if (!whole) return { archive: null, m, isApp: true };
+    const archive = await gif.decode(bytes).catch(() => null);
+    const mm = archive ? (gif.readManifest(archive) || {}) : {};
+    return { archive, m: mm, isApp: gif.isAppArchive(archive, mm) };
+  }
   function getAppMeta(fileId, bytes) {
     if (appMetaCache.has(fileId)) return appMetaCache.get(fileId);
-    const p = gif.decode(bytes).then((arc) => {
-      const m = arc ? (gif.readManifest(arc) || {}) : {};
+    const p = manifestOf(bytes).then((m0) => {
+      const m = m0 || {};
       // AI roles as they are; a meeting role (the GifOS subscription file) as
       // 'meet:<role>', so it follows the same place rule (Providers folder,
       // red ✕ elsewhere) and is never offered as an AI model.
@@ -1686,8 +1707,7 @@
       const file = await store.getFile(it.fileId);
       if (!file || !file.isApp) return;
       const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
-      const archive = await gif.decode(bytes);
-      const m = archive ? gif.readManifest(archive) : null;
+      const m = await manifestOf(bytes);
       if (m && m.system) { showModal(dt('desktop.lock.cantTitle'), dt('desktop.lock.builtIn')); return; }
       // Passkey where one gives PRF, else (or by choice) a passphrase.
       const created = await GifOS.lock.chooseAndCreate(name, it.fileId);
@@ -2177,8 +2197,7 @@
       }
 
       const isGif = f.type.includes('gif') || /\.gif$/i.test(f.name);
-      const archive = isGif ? await gif.decode(buf) : null;
-      const m = archive ? (gif.readManifest(archive) || {}) : {};
+      const { archive, m, isApp } = isGif ? await readIncoming(buf) : { archive: null, m: {}, isApp: false };
 
       // An identity GIF is opened (its passphrase or passkey) and merged into
       // this device's identity; the one in the Identity folder is then current.
@@ -2203,23 +2222,23 @@
             dt('desktop.backupFound.body', { name: escapeHtml(dispName(f.name)) }),
             [
               { label: dt('desktop.backupFound.restore'), danger: true, fn: async () => { await restoreDesktop(archive); done(); } },
-              { label: dt('desktop.backupFound.addFile'), fn: async () => { await addFileIcon(f.name, buf, archive, m, baseX + i * 20, baseY + i * 20); done(); } },
+              { label: dt('desktop.backupFound.addFile'), fn: async () => { await addFileIcon(f.name, buf, isApp, m, baseX + i * 20, baseY + i * 20); done(); } },
             ], done);
         });
         i++;
         continue;
       }
 
-      await addFileIcon(f.name, buf, archive, m, baseX + i * 20, baseY + i * 20);
+      await addFileIcon(f.name, buf, isApp, m, baseX + i * 20, baseY + i * 20);
       i++;
     }
     render();
   }
 
-  async function addFileIcon(name, buf, archive, m, x, y) {
+  async function addFileIcon(name, buf, isApp, m, x, y) {
     const fileId = store.uid('file');
     await store.putFile(Object.assign({ id: fileId },
-      gif.importMeta({ name, isApp: gif.isAppArchive(archive, m), appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
+      gif.importMeta({ name, isApp: !!isApp, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
     await saveItem({ id: store.uid('item'), kind: 'file', fileId, name,
       parent: currentFolder, iconSize: 64 }, { at: { x, y } });
     await load();
@@ -5061,9 +5080,7 @@
     let archive, m, isApp, fileId;
     try {
       busy.say(dt('desktop.run.unpacking', { name: escapeHtml(dispName(r.name)) }), null);
-      archive = await gif.decode(r.bytes).catch(() => null);
-      m = archive ? (gif.readManifest(archive) || {}) : {};
-      isApp = gif.isAppArchive(archive, m);
+      ({ archive, m, isApp } = await readIncoming(r.bytes));
       fileId = store.uid('file');
       await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
       await ensureSystemItems(); // guarantees the 'sys_stolen' folder exists
