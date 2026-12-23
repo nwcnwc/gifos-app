@@ -2213,6 +2213,15 @@
     }
     return out;
   }
+  // A record id a guest's write proposal may name: a string of at most 128 characters that is no name on
+  // Object.prototype, or a finite number. The store keys rows by the raw id but the state is assembled by its string,
+  // so an array ['r1'] would miss the owner's read-only 'r1' in the visibility lookup and still land on key 'r1', and
+  // '__proto__' would make a row that never shows. null/undefined: the store allocates one.
+  function guestRecordIdOk(id) {
+    if (id == null) return true;
+    if (typeof id === 'number') return Number.isFinite(id);
+    return typeof id === 'string' && id.length <= 128 && !(id in Object.prototype);
+  }
   function makeLocalDb(fileId, onChange) {
     const chan = ('BroadcastChannel' in root) ? new BroadcastChannel(store.appChannel(fileId)) : null;
     // Another tab of the SAME app committed a change — the record already landed
@@ -6119,6 +6128,7 @@
               // op.value already carries real Uint8Array bytes — the transport
               // revived them; no {$bin} decode needed.
               const targetId = op.op === 'put' ? (op.value && op.value.id) : op.key;
+              if (!guestRecordIdOk(targetId) || (op.op === 'delete' && targetId == null)) return;   // refused at the trust boundary
               if (meshLead.on && targetId != null && meshLead.keys.has(op.collection + '::' + targetId)) return;
               const storedP = (targetId != null) ? db.op('get', op.collection, targetId) : Promise.resolve(null);
               storedP.then((stored) => {
