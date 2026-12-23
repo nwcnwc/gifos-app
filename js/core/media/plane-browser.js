@@ -597,8 +597,11 @@
         } catch (e) {}
         // painted counts a frame that was DRAWN. A throw used to increment
         // first, so blackCamWatch read a dead pipe as frames flowing.
+        // A pipe that cannot draw paints nothing, and its watchdog (blurPipeWatch) acts on that with its own steps and
+        // cap: kick, a new pipe, a new camera, three episodes at most. Never a grab from here (it looped: a grab resets the
+        // run, three more failed draws, another grab of camera and mic).
         const why = noteBlurFrame(pipe, drew);
-        if (why && !pipe.screen) regrabCamera(why);
+        if (why && !pipe.screen) { try { (0, /*()*/__C.clog)('blurpipe ' + why); } catch (e) {} }
         blurPaintDone(gov, now, performance.now());
         pipe.cost = gov.cost; pipe.lastPaintAt = Date.now();
       };
@@ -1461,7 +1464,8 @@
     // the same dead track; a second getUserMedia would mint a new stage id.
     // The microphone's grab (setMicMode) holds the same rule: a mode asked mid-grab waits in micWant; micUnmuteAfter
     // says what the finished grab does to the mute, micPickPrev the pick a failed one falls back to.
-    // micAllowWait: a refused Mic tap waits for the browser's permission to turn to allowed (lateMedia).
+    // micAllowWait: a refused Mic tap waits for the browser's permission to turn to allowed (lateMedia): { st, on, timer, end }
+    // for at most MIC_ALLOW_WAIT_MS, false when no tap waits.
     let camGrabbing = false, micGrabbing = false, micWant = null, micModeNow = 'voice',   // the mode the mic is grabbed in (voice, sing, music): reported in 'mic' (micRows)
       micUnmuteAfter = false, micPickPrev = '', micAllowWait = false;
     function reviveCamera() {
@@ -1469,14 +1473,20 @@
       if (!__C.localStream || camGrabbing) return;
       const vt = __C.localStream.getVideoTracks()[0], at = __C.localStream.getAudioTracks()[0];
       if ((!vt || vt.readyState !== 'ended') && (!at || at.readyState !== 'ended')) return;
+      // CAMERA SAFETY: only what died and is wanted comes back. A camera the person turned off stays closed: an ended
+      // mic alone goes to the mic's own path (its mode, its mute, the let-go mic), never through a camera grab.
       const videoDead = !__C.myStatus.camOff && (!vt || vt.readyState === 'ended');
-      if (videoDead) (0, /*()*/__C.planMeasured)('camBack', true);
-      regrabCamera('reviveCamera:ended-track');
+      if (videoDead) { (0, /*()*/__C.planMeasured)('camBack', true); regrabCamera('reviveCamera:ended-track'); return; }
+      if (at && at.readyState === 'ended' && !isQuietMic(at) && !micGrabbing) setMicMode(micModeNow, true);
     }
     function regrabCamera(reason) {
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (typeof __C.outgoingHeld !== 'undefined' && __C.outgoingHeld) return;
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) return;
+      // ONE GRAB AT A TIME, whoever asks: a watch's ask while one is in flight is already answered by it; a person's own
+      // pick or flip runs once it settles (the grab in flight asked for the camera as it was).
+      if (camGrabbing) { if (reason === 'pickCam' || reason === 'flip') regrabCamera.want = reason; return; }
+      const settled = () => { const w = regrabCamera.want; regrabCamera.want = null; if (w && !camGrabbing) regrabCamera(w); };
       const death = !!(reason && (String(reason).indexOf('reviveCamera') === 0 || String(reason).indexOf('blackCamWatch') === 0));
       if (death) (0, /*()*/__C.planMeasured)('camBack', true);
       // A re-grab replaces BOTH tracks in localStream, which restarts the blur
@@ -1542,6 +1552,7 @@
           refreshOutbound(); // rebuild the (blurred or raw) sender AND the WYSIWYG self-view
           if (death) (0, /*()*/__C.planMeasured)('camBack', false);
           camReport();
+          settled();
         }).catch(() => {
           if (flipFailed()) return;
           camGrabbing = false;
@@ -1549,6 +1560,7 @@
           // A picked camera that would not open: back to the one that worked.
           if (picked) { camDeviceId = camPickPrev; (0, /*()*/__C.setStatus)(__G.pure.uiText('stCamPickFailed', 'That camera could not be opened. Your camera did not change.')); }
           camReport();
+          settled();
         });
     }
 
@@ -1607,6 +1619,11 @@
           return;
         }
         endedTries = 0;
+        // ONLY A CAMERA IS JUDGED. While my picture is a shared screen, a film or my card, the self view shows that, and a
+        // black slide or a minimized window is no dead camera: no pixel or muted judging, no re-grab of camera and mic.
+        let ch = null;
+        try { ch = (0, /*()*/__C.mainVideoChoice)(); } catch (e) { ch = null; }
+        if (!ch || ch.src !== 'own-cam') { darkTicks = 0; return; }
         // JUDGE THE TRACK THAT ACTUALLY LEAVES THIS DEVICE. While the blur pipe
         // runs it feeds on its own CLONE of the camera (startBlurPipe clones so
         // the self-view can keep the original — Safari won't render one track in
@@ -1679,7 +1696,7 @@
         setInterval(() => {
           const pipe = blurPipe;
           if (!pipe || pipe.dead || pipe.screen || pipe.tc || document.hidden || !__C.localStream || __C.myStatus.camOff || camGrabbing) { last = -1; step = 0; return; }
-          if (pipe.lost) { pipe.lost = false; last = -1; rebuild('context lost'); return; }
+          if (pipe.lost) { pipe.lost = false; last = -1; if (episodes >= 3) return; if (step >= 2) episodes++; step = 2; rebuild('context lost'); return; }   // the ladder's step 2; a pipe lost again before it painted is an episode
           const t = Date.now(), n = pipe.painted | 0;
           if (pipe !== lastPipe) { lastPipe = pipe; last = n; lastAt = t; if (!ours) step = 0; ours = false; return; }
           if (n !== last) {
@@ -4991,6 +5008,7 @@
       // that shows it (PiP, embeds, copies): one whose stream is already listed is that picture; any other shown clear is a
       // source of its own (id 'el:N', blurred in place). Mosaic copies (the Stadium's other boxes) follow the Stadium's call.
       const X = xvSources.X || (xvSources.X = { els: new WeakMap(), byId: new Map(), n: 0 });
+      for (const [id, el] of X.byId) if (!el.isConnected) X.byId.delete(id);   // a picture gone from the page lets go of its element and stream (its id stays its own: els)
       const seen = new Set();
       for (const o of out) { try { const st = o.el ? o.el.srcObject : null; const ts = st && st.getVideoTracks ? st.getVideoTracks() : [o.track]; for (const t of ts) if (t) seen.add(t.id); } catch (e) {} }
       if (!inOn) return out;
@@ -5000,7 +5018,9 @@
         const tr = st.getVideoTracks()[0];
         if (!tr || tr.readyState !== 'live' || seen.has(tr.id) || !(v.offsetWidth > 8 && v.offsetHeight > 8)) continue;
         let id = X.els.get(v);
-        if (!id) { id = 'el:' + (++X.n); X.els.set(v, id); X.byId.set(id, v); }
+        if (!id) { id = 'el:' + (++X.n); X.els.set(v, id); }
+        X.byId.set(id, v);
+        if (v.dataset.xvb) xvElBlur(v, true);   // a held picture's blur follows its size, each beat
         let f = ''; try { f = getComputedStyle(v).filter || ''; } catch (e) {}
         if (held(id) || v.dataset.xvb || f.indexOf('blur') < 0) { out.push({ id, el: v }); seen.add(tr.id); }   // a picture this loop blurred stays a source so it can lift (its own filter must not hide it)
       }
@@ -5016,9 +5036,15 @@
       return cols > 0 && !xvMosaicOk(sd);
     }
     // A picture found only by its stream ('el:N', xvSources) is blurred in place: while tripped, or while this device cannot
-    // check and my incoming check is on (fail closed); dataset.xvb marks the blur as this loop's.
+    // check and my incoming check is on (fail closed); dataset.xvb marks the blur as this loop's. The blur is a tile's Max
+    // (it scales with the PICTURE: a fraction of its width, never fixed px); a picture of no known size takes the window's.
     function xvElBlur(xe, held) {
-      try { xe.style.filter = held ? 'blur(40px)' : ''; if (held) xe.dataset.xvb = '1'; else delete xe.dataset.xvb; } catch (e) {}
+      try {
+        const w = xe.offsetWidth > 8 ? xe.offsetWidth : (window.innerWidth || 1920);
+        const f = held ? 'blur(' + Math.max(1, blurPx(blurViewFrac(2), w)) + 'px)' : '';
+        if (xe.style.filter !== f) xe.style.filter = f;
+        if (held) xe.dataset.xvb = '1'; else delete xe.dataset.xvb;
+      } catch (e) {}
     }
     // THE CHECK ITSELF is the shared media module (js/core/media/xvcheck.js, GifOS.xvCheck): it runs the loop while a check is
     // required, says whether this device can check (FAIL CLOSED), and reports every edge to the core. This plane is its adapter:
@@ -5032,7 +5058,7 @@
       engine: (V) => ((typeof V.unsupported === 'function' ? V.unsupported() : GifOS.explicit.unsupported()) ? 'engine' : ''),
       watchOpts: () => ({}),
       sources: xvSources,
-      streamBlur: (id, held) => { if (String(id).indexOf('me+') === 0) return true;   /* the next film, looked at ahead: nothing shows or sends it */ const xe = xvSources.X && xvSources.X.byId.get(id); if (!xe) return false; xvElBlur(xe, held); return true; },
+      streamBlur: (id, held) => { if (String(id).indexOf('me+') === 0) return true;   /* the next film, looked at ahead: nothing shows or sends it */ if (String(id).indexOf('el:') === 0) { const xe = xvSources.X && xvSources.X.byId.get(id); if (xe) xvElBlur(xe, held); return true; }   /* a picture found only by its stream: the core never hears of it, even once it left the page */ return false; },
       streamHold: (hold, tripped) => {
         const X = xvSources.X;
         if (hold) { for (const o of xvSources()) if (String(o.id).indexOf('el:') === 0 && o.el && !o.el.dataset.xvb) xvElBlur(o.el, true); }
@@ -8964,9 +8990,15 @@
       reloadNow();
     }
     yield 2963;
+    // THE ONE WRITER of a recorded source's picture, blur, mute and camOff, every frame (a rebuild only lays out the
+    // list): the recording wears what the screen shows (the core's faceLevel), so a level change or a check's trip
+    // reaches the file at once (ONEFACE: the recording is one more surface that draws a face). A fold is no consent-baked picture: the Stadium is packed by other seats from what each
+    // person sent, and the strip is the Stage strip's own decision; an unknown fold is Max.
     function recTouchSource(src) {
+      const lv = (subj) => facePaint(null, subj, 'drawn');   // the one face rule, through the FACE block
       if (src.fold) {
         const c = compOf.get(src.foldKey);
+        src.blur = lv(src.foldKey === 'sd' ? { pic: 'stadium' } : src.foldKey === 'sgs' ? { pic: 'strip' } : null);
         if (!c) return;
         src.video = c.el || null;
         src.stream = c.stream || null;
@@ -8974,6 +9006,7 @@
         return;
       }
       if (src.me) {
+        src.blur = 0;   // my tile shows my pre-blurred outbound
         src.camOff = __G.pure.seatDark(__C.myStatus);
         src.label = (0, /*()*/__C.myName)() + ' (you)';
         src.video = __C.meTile && __C.meTile.video;
@@ -8983,18 +9016,22 @@
       const pid = src.key;
       const p = __C.peers.get(pid);
       const st = __C.statusOf.get(pid) || {};
-      src.blur = (0, /*()*/__C.blurLevelFor)(pid);
       src.mute = !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on);
       src.camOff = __G.pure.seatDark(st) || !!((0, /*()*/__C.modOf)(pid).cam && (0, /*()*/__C.modOf)(pid).cam.on) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)); // an admin's video-off, and an unpermitted screen claim, hold in the recording too, whatever the sender claims
       if (p) {
         src.label = p.name || '…';
         src.video = p.video;
-        src.stream = p.video ? p.video.srcObject : null;
+        src.stream = p.stream || (p.video ? p.video.srcObject : null);
       }
       if (src.bus === 'stage') {
+        src.blur = lv({ id: pid, where: 'stage', pic: 'cam' });
         const f = __C.mosIn.get('stg:' + pid);
-        if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
-      }
+        if (f && f.stream) {
+          src.video = recStageVideo(f); src.stream = f.stream;
+          const strip = compOf.get('sgs');
+          if (strip && strip.el && src.video === strip.el && strip.el !== f.el) src.blur = Math.max(src.blur, lv({ pic: 'strip' }));   // the strip stands in for the face: it wears the strip's level too
+        }
+      } else src.blur = lv({ id: pid, where: 'row', pic: 'cam' });
     }
     // Below Section 1 a stg:X feed arrives audio-only (stgDownShip): the face
     // rides in the received stage strip. Its audio still feeds the mix; the
@@ -9016,28 +9053,24 @@
       }
       const stg = new Set((0, /*()*/__C.stageIds)()), mates = new Set((0, /*()*/__C.rowMates)());
       const g = { stage: [], row: [], stadium: [] };
-      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', video: __C.meTile.video, label: (0, /*()*/__C.myName)() + ' (you)', bus: 'row', blur: 0, stream: __C.localStream, me: true, camOff: __G.pure.seatDark(__C.myStatus) });
-      for (const [pid, p] of __C.peers) {
-        const st = __C.statusOf.get(pid) || {};
-        const src = { key: pid, video: p.video, label: p.name || '…', blur: (0, /*()*/__C.blurLevelFor)(pid), stream: p.stream || p.video.srcObject,
-          mute: !!((0, /*()*/__C.modOf)(pid).mute && (0, /*()*/__C.modOf)(pid).mute.on), camOff: __G.pure.seatDark(st) || (typeof __C.shareBlocked === 'function' && !!(0, /*()*/__C.shareBlocked)(pid)) };
-        if (stg.has(pid)) {
-          const f = __C.mosIn.get('stg:' + pid);
-          if (f && f.stream) { src.video = recStageVideo(f); src.stream = f.stream; }
-          src.bus = 'stage'; g.stage.push(src);
-        } else if (mates.has(pid)) { src.bus = 'row'; g.row.push(src); }
+      // The rebuild lays out the list only (key, bus, me/fold); recTouchSource below is the one writer of the rest.
+      if (__C.meTile && __C.meTile.video) g.row.push({ key: 'me', bus: 'row', me: true });
+      for (const [pid] of __C.peers) {
+        const src = { key: pid };
+        if (stg.has(pid)) { src.bus = 'stage'; g.stage.push(src); }
+        else if (mates.has(pid)) { src.bus = 'row'; g.row.push(src); }
         else { src.bus = 'stadium'; g.stadium.push(src); }
       }
       for (const [key, c] of compOf) {
         if (!c.stream) continue;
         const bus = recFoldBus(key, c);
-        const src = { key: 'f:' + key, foldKey: key, video: c.el || null, stream: c.stream, blur: 0, fold: true,
-          label: recFoldLabel(key, c), bus: bus };
+        const src = { key: 'f:' + key, foldKey: key, fold: true, bus: bus };
         if (bus === 'stage') g.stage.push(src);
         else g.stadium.push(src);
       }
       recSrcCache = { g: g, all: g.stage.concat(g.row, g.stadium) };
       recSrcStale = false; recSrcSeen = __C.recSrcGen;
+      for (let i = 0; i < recSrcCache.all.length; i++) recTouchSource(recSrcCache.all[i]);
       return g;
     }
     // Called from the mesh tick, not from the 15 fps draw. A changed roster,
@@ -9119,7 +9152,7 @@
         const s = Math.min(w / v.videoWidth, h / v.videoHeight);
         const dw = v.videoWidth * s, dh = v.videoHeight * s;
         const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
-        const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; folds are consent-baked
+        const bl = src.me ? 0 : src.blur; // ME is already the pre-blurred outbound; every other level is the face rule's (recTouchSource)
         // On iOS ctx.filter is a no-op, so a blurred guest would record clear
         // without blurDraw, which handles both paths.
         // THE RECORDER BLURS SMALL. A full-size filter blur of every guest on the 1080p composite, 15 times a second,
@@ -9489,6 +9522,7 @@
     function lateMedia(kind, pick) {
       if ((0, /*()*/__C.rcSealed)()) return;   // the Remote Control surface never opens a device of its own: its tracks are handed in (act.voiceIn/cameraIn)
       if (__C.capClosed) return;   // the meeting has ended for this page (left, or turned away at a full door): ask nothing, say nothing
+      if (micAllowWait && micAllowWait.end) micAllowWait.end();   // a later control tap: the refused Mic tap it follows is no longer asked
       if ((0, /*()*/__C.bcWatchingViewer)()) return;
       if (__C.myStatus.bot) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stABotDoesNotUse', 'A bot does not use a camera or speak.')); return; }
       if (__C.BC_SEAT && !(0, /*()*/__C.bcMayPublishAv)()) { (0, /*()*/__C.enforceBroadcastSeat)(); return; }
@@ -9642,19 +9676,29 @@
           lateAsk = false;
           if (typeof __C.avEvent === 'function') (0, /*()*/__C.avEvent)(gumRefused(err) ? 'denied' : 'failed', { kind: kind, name: String((err && err.name) || 'error') });
           if (pick && !gumRefused(err)) { (0, /*()*/__C.setStatus)(__G.pure.uiText('stMicPickFailed', 'That microphone could not be opened. Your mic did not change.')); return; }
-          // A REFUSED MIC TAP STAYS ASKED. The person who then allows the microphone in the browser's site settings is heard
-          // at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), and not after leaving.
+          // A REFUSED MIC TAP STAYS ASKED, FOR A WHILE. The person who then allows the microphone in the browser's site
+          // settings is heard at once, as the tap asked, with no second tap: once, only for a Mic tap (never a camera), not
+          // after leaving, and only within MIC_ALLOW_WAIT_MS of the refusal and before any later control tap. After that the
+          // tap is stale: a grant only makes the next Mic tap work (safety first: nothing turns a mic on by itself).
           const pm = navigator.permissions;
           if (gumRefused(err) && want.has('mic') && !micAllowWait && pm && typeof pm.query === 'function') {
-            micAllowWait = true;
+            const w = micAllowWait = { st: null, on: null, timer: 0 };
+            w.end = () => {
+              if (micAllowWait === w) micAllowWait = false;
+              clearTimeout(w.timer);
+              if (w.st && w.on) { try { w.st.removeEventListener('change', w.on); } catch (e) {} }
+            };
+            w.timer = setTimeout(w.end, GifOS.timings.MIC_ALLOW_WAIT_MS);
             pm.query({ name: 'microphone' }).then((st) => {
-              const on = () => {
-                if (st.state !== 'granted' || !micAllowWait) return;
-                micAllowWait = false;
+              if (micAllowWait !== w) return;
+              w.st = st;
+              w.on = () => {
+                if (st.state !== 'granted' || micAllowWait !== w) return;
+                w.end();
                 if (!__C.capClosed && !(__C.localStream && __C.localStream.getAudioTracks()[0])) lateMedia('mic', pick);
               };
-              st.addEventListener('change', on);
-            }).catch(() => { micAllowWait = false; });
+              st.addEventListener('change', w.on);
+            }).catch(() => w.end());
           }
           const name = (err && err.name) || 'error';
           const what = ask.audio ? (ask.video ? 'camera or microphone' : 'microphone') : 'camera'; // name only what was asked for
@@ -10652,11 +10696,13 @@
     // FACE-BEGIN (page-guards one-face: the only block of the page that writes a face's blur, and reads one back)
     // ONEFACE: the one writer of a face's blur. lv = { bl, text } (the core's faceLevel). kind: 'tile' (a tile's video:
     // --bw comes from makeTile's observer, the float rule from the PiP sweep), 'pic' (a picture layer: the class only),
-    // 'box' (a co-presenter's box on a shared screen, the lobby preview: the class, sized on its own resize), or none (any other face: --bw
-    // now and on resize, no raw browser float). A blurred picture is at full strength from its first frame; a share keeps
+    // 'box' (a co-presenter's box on a shared screen, the lobby preview: the class, sized on its own resize), 'drawn' (no
+    // element: a face this page draws into its own pixels, the recording's composite, which blurs at the level returned),
+    // or none (any other face: --bw now and on resize, no raw browser float). A blurred picture is at full strength from its first frame; a share keeps
     // its text clear through the viewer's own filter (textclear.js) when lv.text. A face already at its level is left
     // alone (no class churn, no layout read on a repaint).
     function faceApply(el, lv, kind) {
+      if (kind === 'drawn') return (lv && lv.bl) | 0;
       if (!el || !el.classList) return 0;
       const bl = (lv && lv.bl) | 0, tc = kind !== 'pic' && kind !== 'box' && !!(bl && lv.text);
       const had = faceShown(el);
