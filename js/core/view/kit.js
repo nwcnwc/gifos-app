@@ -181,6 +181,20 @@
       } catch (e) {}
       return '';
     },
+    // release(): no ELEMENT holds the screen (a full screen element or a video's own player paints above every z-index
+    // outside it, so a care lock or an alarm screen under it would be buried). The document itself full screen stays: the
+    // overlays paint inside it. Needs no gesture.
+    release: function () {
+      try {
+        var d = document, fe = d.fullscreenElement || d.webkitFullscreenElement;
+        if (fe && fe !== d.documentElement) {
+          var p = d.exitFullscreen ? d.exitFullscreen() : (d.webkitExitFullscreen ? d.webkitExitFullscreen() : null);
+          if (p && p.catch) p.catch(function () {});
+        }
+        var vs = d.getElementsByTagName('video');
+        for (var i = 0; i < vs.length; i++) if (vs[i].webkitDisplayingFullscreen && typeof vs[i].webkitExitFullscreen === 'function') vs[i].webkitExitFullscreen();
+      } catch (e) {}
+    },
     // Leave the full screen the Stage view took (the page's, or the video's own player).
     leaveStage: function (video) {
       try {
