@@ -4645,7 +4645,7 @@ i18nStart(async()=>{
 
   // ---- Clock: a small system app whose WIDGET is the point (js/home-widgets.js, llms.txt "Widgets").
   // An ordinary sandboxed app; its widget is a file in its own GIF, drawn in the sizes and for the look it
-  // is told. Nothing here keeps a timer per second: the widget is told each new minute. Calendar is assembled later from js/calendar.
+  // is told. Nothing here keeps a timer per second: the widget is told each new minute.
   const WIDGET_BASE_CSS = `*{box-sizing:border-box}html,body{margin:0}body{font:15px ui-rounded,'SF Pro Rounded',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;color:var(--w-ink,#16182b);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .dim{color:var(--w-dim,#667)}`;
   const CLOCK_PARTS_JS = `
@@ -4723,58 +4723,8 @@ i18nStart(async()=>{
     }, extra || {}));
   }
 
-  // ---- theme the seeded apps ------------------------------------------------
-  // Seeding runs on the specific computer, so its theme (gifos-themes.js) is
-  // known. The recurring "chrome" hexes below map to CSS variables (their old
-  // value kept as the fallback, so Aurora is byte-for-byte unchanged), and the
-  // computer's palette is injected as a :root block. Because that block is
-  // baked into the GIF, a stolen app keeps its birthplace's colours wherever it
-  // travels — the same rule the icon art already follows.
-  //
-  // Two intensities: FULL repaints a chrome app end to end; ACCENT only swaps
-  // the highlight colours, so a game keeps the exact board/piece palette it was
-  // drawn for (a near-white themed surface would erase a chess board) while
-  // still wearing the computer's accent. Rewrites touch ONLY <style> blocks —
-  // never <script>, where a canvas fillStyle can't take a var().
-  const FULL_MAP = [
-    ['#0a0a0f', 'var(--bg,#0a0a0f)'], ['#faf9ff', 'var(--bg,#faf9ff)'],
-    ['#14141f', 'var(--surface,#14141f)'], ['#1c1c2b', 'var(--surface,#1c1c2b)'],
-    ['#2a2a3f', 'var(--border,#2a2a3f)'], ['#e0e0f0', 'var(--text,#e0e0f0)'],
-    ['#8888aa', 'var(--muted,#8888aa)'],
-    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
-    ['color:#fff', 'color:var(--onaccent,#fff)'], ['background:#fff', 'background:var(--surface,#fff)'],
-    // IRL party-game shell (irl-apps.js STYLE): cream paper + ink outline. These
-    // hexes are used only there, so mapping them recolours every IRL game's
-    // shared chrome and per-game extras in one place.
-    ['#faf7ef', 'var(--bg,#faf7ef)'], ['#2b2440', 'var(--text,#2b2440)'], ['#7a7391', 'var(--muted,#7a7391)'],
-  ];
-  const ACCENT_MAP = [
-    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
-    ['color:#fff', 'color:var(--onaccent,#fff)'],
-  ];
-  function themeVars(ui) {
-    const v = (k, d) => ui[k] || d;
-    return '<style>:root{' +
-      '--bg:' + v('bg', '#0a0a0f') + ';--surface:' + v('surface', '#14141f') +
-      ';--border:' + v('border', '#2a2a3f') + ';--text:' + v('text', '#e0e0f0') +
-      ';--muted:' + v('muted', '#8888aa') + ';--accent:' + v('accent', '#7b5cff') +
-      ';--accent2:' + v('accent2', '#ff5caa') + ';--onaccent:' + v('onaccent', '#fff') + '}</style>';
-  }
-  function themeHtml(html, mode) {
-    const ui = GifOS.theme && GifOS.theme.ui;
-    if (!ui) return html; // Aurora / home: ship the hand-tuned originals untouched
-    // 'vars'  — the app already references CSS variables by hand (the games);
-    //           just inject the palette, no blind hex swap.
-    // 'accent'— only recolour highlights.
-    // 'full'  — remap the shared chrome hexes (chrome apps).
-    const map = mode === 'vars' ? [] : mode === 'accent' ? ACCENT_MAP : FULL_MAP;
-    const out = map.length ? html.replace(/<style>[\s\S]*?<\/style>/g, (block) => {
-      let b = block; for (const p of map) b = b.split(p[0]).join(p[1]); return b;
-    }) : html;
-    return out.includes('<meta charset="utf-8">')
-      ? out.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + themeVars(ui))
-      : themeVars(ui) + out;
-  }
+  // ---- theme the seeded apps: the OS look (GifOS.theme.appHtml, js/gifos-themes.js), baked in at seed time.
+  const themeHtml = (html, mode) => (GifOS.theme && GifOS.theme.appHtml ? GifOS.theme.appHtml(html, mode) : html);
 
   // My Media — a personal library for images, audio and video with built-in
   // players. Metadata (name, type, category, a small thumbnail) lives in the
@@ -6843,23 +6793,6 @@ The time, the day and the date, in your language and your 12 or 24 hour style (S
 
 Clock also gives the Home Screen its clock widget: big digits in the look you chose. Open Edit widgets on the Home Screen to move it, resize it or swap it for another widget.
 `,
-      calendar: `# Calendar
-
-Your own calendar, kept on this device. Nothing is sent anywhere.
-
-## Use it
-
-- Switch Month, Week, Day, or Agenda. Today jumps back to the current day. Swipe, or the arrows, move the period.
-- Tap + or an empty time to add something. Tap an event to see it, change it, or remove it.
-- A repeating event can change just this time, this and the ones after, or the whole series.
-- Add a meeting when you want a room link in the event. Guests come from the people you can invite.
-- Import a calendar file, or export one event or a whole calendar.
-- Hide a calendar, rename it, or give it a colour from Calendars.
-
-## On the Home Screen
-
-Calendar offers two widgets: Today (the date and what comes next) and Month. Open Edit widgets on the Home Screen to add or move them.
-`,
       tictactoe: `# Tic-Tac-Toe
 
 Get three of your mark in a row — across, down, or diagonal. Whose turn it is is the glowing seat, not just a sentence.
@@ -7770,25 +7703,9 @@ The Store itself does not keep a shopping cart in this icon.
       files: withHelp('bodycam', { 'manifest.json': manifest('bodycam', 'Bodycam', [224, 80, 60], { system: 'bodycam' }),
                'index.html': themeHtml(BODYCAM_FALLBACK_HTML, 'full') }),
     });
-    // Clock and Calendar: system apps whose widgets fill the looks of the Home Screen (js/home-view.js). They ride with
-    // Calendar is assembled from js/calendar (the page inlines the library). A failed read skips Calendar and still seeds the rest.
-    var calendarReady = Promise.resolve(null);
-    if (root.GifOS && GifOS.calendarApp && typeof GifOS.calendarApp.files === 'function') {
-      calendarReady = Promise.resolve().then(function () { return GifOS.calendarApp.files(); }).then(function (docs) {
-        if (!docs || !docs['index.html'] || !docs['widget/index.html']) return null;
-        return {
-          name: 'Calendar.gif', appId: 'calendar', accent: [255, 92, 120],
-          files: withHelp('calendar', { 'manifest.json': manifest('calendar', 'Calendar', [255, 92, 120], { capabilities: { db: true, multiplayer: false, contacts: ['pick', 'send'], rooms: true, alarms: true },
-                   provides: { data: ['calendar'], entry: 'serve/index.html' },
-                   data: { events: PRIV, calendars: PRIV, invites: PRIV, calendar_settings: PRIV },
-                   widgets: [{ id: 'today', name: 'Today', entry: 'widget/index.html', sizes: ['medium', 'small', 'wide'] },
-                             { id: 'month', name: 'Month', entry: 'widget/index.html', sizes: ['medium', 'large'] }] }),
-                   'index.html': themeHtml(docs['index.html'], 'full'), 'widget/index.html': docs['widget/index.html'], 'serve/index.html': docs['serve/index.html'] }),
-        };
-      }).catch(function () { return null; });
-    }
-    // the looks: Clock and Calendar. They go in the Tools folder,
-    // so the Home Screen's own default layout (and everything that counts or places root icons) is exactly a release's.
+    // Clock fills the looks of the Home Screen (js/home-view.js) with its widget. It goes in the Tools folder, so the
+    // Home Screen's own default layout (and everything that counts or places root icons) is exactly a release's.
+    // Calendar, its neighbour there, is a default STORE app (gifos-install.js `defaults`): the Home installs it.
     groups.find((g) => g.name === 'Tools').apps.push({
 
       name: 'Clock.gif', appId: 'clock', accent: [91, 91, 240],
@@ -7815,14 +7732,7 @@ The Store itself does not keep a shopping cart in this icon.
     // phone (desktop.js uses them to move a saved launcher over). Not part of the catalog.
     const retired = opts && opts.retired ? (GifOS.irl ? GifOS.irl.retired : []) : [];
     return Promise.all([
-      Promise.all(groups.map(encGroup)).then(keepFolders).then(function (folders) {
-        // Calendar sits in the Tools folder beside Clock.
-        return calendarReady.then(function (cal) {
-          var tools = folders.find(function (f) { return f.name === 'Tools'; });
-          if (!cal || !tools || !want(cal)) return folders;
-          return enc(cal).then(function (e) { tools.apps.push(e); return folders; });
-        });
-      }),
+      Promise.all(groups.map(encGroup)).then(keepFolders),
       Promise.all(loose.filter(want).map(enc)),
       Promise.all(retired.map((g) => enc(app(g.name, g.appId, g.accent, g.html, irlExtra(g))).then((e) => Object.assign(e, { oldId: g.oldId })))),
     ]).then((r) => ({ folders: r[0], loose: r[1], retired: r[2] }));

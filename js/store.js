@@ -1063,10 +1063,15 @@
       if (into) {
         // Same fileId, same NAME (the player may have renamed their copy) —
         // new bytes. No placement hand-off: the icon already lives somewhere.
+        // A default app the Home installed (isDefault: the Calendar's rooms, alarms and contacts answer to it) stays
+        // one only when the new bytes are signed by this site's own signer, as the Home's own install requires.
+        const was = (await store.allFileMeta().catch(() => [])).find((f) => f && f.id === into.id);
+        const I = GifOS.install;
+        const asDefault = !!(was && was.isDefault === true && I && I.firstPartyOk && await I.firstPartyOk(bytes).then(() => true, () => false));
         await chooseBigWrite();
-        await store.putFile({ id: into.id, name: into.name || (app.name + '.gif'), bytes, kind: 'gif',
+        await store.putFile(Object.assign({ id: into.id, name: into.name || (app.name + '.gif'), bytes, kind: 'gif',
           isApp: true, appId: m.appId, accent: m.accent || app.accent || null, mime: 'image/gif',
-          storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) });
+          storeSha: app.sha256 || null, storeMeta: storeSnapshot(app) }, asDefault ? { isDefault: true, system: typeof m.system === 'string' ? m.system : null } : null));
         await rememberInstall(into.id);
         await fetchAssets(into.id);
         await refreshInstalled();

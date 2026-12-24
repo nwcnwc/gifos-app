@@ -75,6 +75,51 @@
     }
   };
 
+  // THE OS LOOK ON AN APP: GifOS.theme.appHtml(html, mode) gives an app's document this computer's palette. The
+  // recurring "chrome" hexes map to CSS variables (their old value kept as the fallback, so an app reads the same
+  // without a palette), and the palette is written in as a :root block. The Home Screen bakes it into the apps it
+  // builds from source at seed time (sample-apps.js); the runtime applies it when it opens an app whose manifest asks
+  // for it ("theme": "full" | "accent" | "vars"), so a store app, the default ones included, wears the look of the
+  // computer it runs on.
+  //   'full'   remap the shared chrome hexes (chrome apps);
+  //   'accent' only recolour the highlights, so a game keeps the board/piece palette it was drawn for;
+  //   'vars'   the app references the variables by hand: only the palette is written in.
+  // Rewrites touch ONLY <style> blocks, never <script>, where a canvas fillStyle can't take a var().
+  const FULL_MAP = [
+    ['#0a0a0f', 'var(--bg,#0a0a0f)'], ['#faf9ff', 'var(--bg,#faf9ff)'],
+    ['#14141f', 'var(--surface,#14141f)'], ['#1c1c2b', 'var(--surface,#1c1c2b)'],
+    ['#2a2a3f', 'var(--border,#2a2a3f)'], ['#e0e0f0', 'var(--text,#e0e0f0)'],
+    ['#8888aa', 'var(--muted,#8888aa)'],
+    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
+    ['color:#fff', 'color:var(--onaccent,#fff)'], ['background:#fff', 'background:var(--surface,#fff)'],
+    // IRL party-game shell (irl-apps.js STYLE): cream paper + ink outline. These hexes are used only there, so mapping
+    // them recolours every IRL game's shared chrome and per-game extras in one place.
+    ['#faf7ef', 'var(--bg,#faf7ef)'], ['#2b2440', 'var(--text,#2b2440)'], ['#7a7391', 'var(--muted,#7a7391)'],
+  ];
+  const ACCENT_MAP = [
+    ['#7b5cff', 'var(--accent,#7b5cff)'], ['#ff5caa', 'var(--accent2,#ff5caa)'],
+    ['color:#fff', 'color:var(--onaccent,#fff)'],
+  ];
+  function themeVars(ui) {
+    const v = (k, d) => ui[k] || d;
+    return '<style>:root{' +
+      '--bg:' + v('bg', '#0a0a0f') + ';--surface:' + v('surface', '#14141f') +
+      ';--border:' + v('border', '#2a2a3f') + ';--text:' + v('text', '#e0e0f0') +
+      ';--muted:' + v('muted', '#8888aa') + ';--accent:' + v('accent', '#7b5cff') +
+      ';--accent2:' + v('accent2', '#ff5caa') + ';--onaccent:' + v('onaccent', '#fff') + '}</style>';
+  }
+  GifOS.theme.appHtml = function (html, mode) {
+    const ui = GifOS.theme && GifOS.theme.ui;
+    if (!ui || typeof html !== 'string' || (mode !== 'full' && mode !== 'accent' && mode !== 'vars')) return html;
+    const map = mode === 'vars' ? [] : mode === 'accent' ? ACCENT_MAP : FULL_MAP;
+    const out = map.length ? html.replace(/<style>[\s\S]*?<\/style>/g, (block) => {
+      let b = block; for (const p of map) b = b.split(p[0]).join(p[1]); return b;
+    }) : html;
+    return out.includes('<meta charset="utf-8">')
+      ? out.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + themeVars(ui))
+      : themeVars(ui) + out;
+  };
+
   // eggs.js files call this to add bonus seed apps for their computer. It
   // ACCUMULATES (base eggs + the override's), so a subdomain's extras stack on
   // any shared ones. Each egg: { name, appId, accent:[r,g,b], html, folder }.

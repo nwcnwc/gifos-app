@@ -1760,7 +1760,11 @@
   function buildAppHtml(files, manifest, gen, nonce, entry, withCalendar) {
     const withAgent = hasCap(manifest, 'agent');
     const CSP = appCsp(manifest);
-    let html = gif.bytesToText(files[entry && files[entry] ? entry : 'index.html']);
+    const main = !(entry && files[entry]);
+    let html = gif.bytesToText(files[main ? 'index.html' : entry]);
+    // The OS look: an app that asks for it ("theme" in its manifest) wears this computer's palette (js/gifos-themes.js),
+    // on its own document as written, the way the Home Screen bakes it into the apps it builds.
+    if (main && manifest && typeof manifest.theme === 'string' && GifOS.theme && GifOS.theme.appHtml) html = GifOS.theme.appHtml(html, manifest.theme);
     html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*><\/script>/gi, (m, src) => {
       const key = norm(src); return files[key] ? '<script>' + gif.bytesToText(files[key]) + '</script>' : m;
     });
