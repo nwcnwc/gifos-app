@@ -5565,6 +5565,8 @@
   // Stamped and gone: the person deleted it, and it stays deleted. The listing is asked at most once a day.
   const HOME_CHECKED = 'gifos_home_defaults_checked';
   async function syncHomeDefault(d, key, stamp) {
+    // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
+    if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
     // The shared rows, read under the lock (another tab may have just filed it; see seedStoreDefaults).
     const [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]);
     const have = metas.find((f) => f && f.isApp && f.isDefault === true && f.appId === d.slug && rows.some((it) => it.fileId === f.id));
