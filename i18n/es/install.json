@@ -16,5 +16,6 @@
   "install.progress.checking": "Comprobando {name}…",
   "install.error.notOffered": "Este sitio no ofrece {slug}.",
   "install.error.notPinned": "Este sitio fija {slug} en otra versión distinta de la que ofrece la tienda. No se instaló nada.",
-  "install.error.unsignedHere": "Este sitio solo instala apps firmadas por {signers}."
+  "install.error.unsignedHere": "Este sitio solo instala apps firmadas por {signers}.",
+  "install.error.notFirstParty": "Esta app no está firmada por {signer}. No se instaló nada."
 }

@@ -297,6 +297,34 @@
       parent: parent || null, x: pos.x, y: pos.y, iconSize: 64 }, { at: pos });
   }
 
+  // A HOME DEFAULT (gifos-install.js `defaults`, seed: true) is a signed first-party store app that is part of the Home
+  // Screen's own layout. It comes through the store's checks (the catalog record, the byte-exact sha256, this site's own
+  // signature, the manifest's appId) and is filed as the site's own app: isDefault, its manifest's system page, and the
+  // catalog hash it came from (storeSha), so the store sees it installed and a newer listing replaces it in place.
+  const homeDefaults = () => ((GifOS.install && GifOS.install.defaults) || []).filter((d) => d && d.seed);
+  async function fetchHomeDefault(d) {
+    const app = await GifOS.install.listing(d.slug);
+    const got = await GifOS.install.fetchApp(app, null, { firstParty: true });
+    return { app, bytes: got.bytes, manifest: got.manifest };
+  }
+  function homeDefaultFile(base, got) {
+    const m = got.manifest;
+    base = Object.assign({}, base); delete base.size;   // a meta record's measured size is not the new bytes'
+    return Object.assign(base, { bytes: got.bytes, kind: 'gif', isApp: true, appId: m.appId, accent: m.accent || got.app.accent || null,
+      mime: 'image/gif', isDefault: true, system: typeof m.system === 'string' ? m.system : null, storeSha: got.app.sha256 || null });
+  }
+  // The setup's own install: in the folder cell the layout gives it. A failure is left for the pass after the paint
+  // (seedStoreDefaults), which files it into the same folder.
+  async function seedHomeDefault(d, parent, pos) {
+    try {
+      const got = await fetchHomeDefault(d);
+      const fileId = store.uid('file'), name = (got.manifest.name || got.app.name || d.slug) + '.gif';
+      await store.putFile(homeDefaultFile({ id: fileId, name }, got));
+      await saveItem({ id: store.uid('item'), kind: 'file', fileId, name, parent: parent || null, x: pos.x, y: pos.y, iconSize: 64 }, { at: pos });
+      try { localStorage.setItem(nsKey(GifOS.install.stampKey(d.slug)), 'done'); } catch (e) {}
+    } catch (e) { try { console.warn('[gifos] ' + d.slug + ' is installed after the Home Screen paints', e); } catch (e2) {} }
+  }
+
   // The App Store's DEFAULT spot is right below the Stolen Apps chest (user
   // decision 2026-08-02): the store and the loot live together. The chest is
   // ensureSystemItems' to create, so seedIfEmpty holds the store back, calls
@@ -367,6 +395,7 @@
       const f = await createFolder(folder.name, parent, x, y);
       let inside = 1; // cell 0 belongs to the up-hole
       for (const a of folder.apps) await putDefaultApp(a, f.id, gridPosition(inside++));
+      if (!parent) for (const d of homeDefaults()) if (d.folder === folder.name) await seedHomeDefault(d, f.id, gridPosition(inside++));
       for (const sub of folder.sub || []) { const p = gridPosition(inside++); await putFolder(sub, f.id, p.x, p.y); }
       return f;
     };
@@ -5482,6 +5511,7 @@
       // first one wrote, and skip. Without Web Locks it runs as before.
       await withTabLock('gifos-default:' + key, async () => {
         let stamp = ''; try { stamp = localStorage.getItem(key) || ''; } catch (e) {}
+        if (d.seed) { storeDefaultsState.results[d.slug] = await syncHomeDefault(d, key, stamp); return; }
         const triedAt = /^tried:(\d+)$/.test(stamp) ? Number(stamp.slice(6)) : 0;
         if (stamp === 'done' || (triedAt && Date.now() - triedAt < 86400000)) { storeDefaultsState.results[d.slug] = stamp; return; }
         try {
@@ -5527,6 +5557,46 @@
       });
     }
     return storeDefaultsState;
+  }
+  // A HOME DEFAULT after the paint, under its tab lock. Upgrades and updates are one rule: the default file (isDefault,
+  // the same appId) whose bytes are not the listing's (another catalog hash, or none: a copy an older page built from
+  // source) takes the listing's bytes IN PLACE, so its fileId and every saved record stay. Not stamped yet: installed
+  // into its folder (the setup could not, or the desktop predates the default), retried on every boot until it is.
+  // Stamped and gone: the person deleted it, and it stays deleted. The listing is asked at most once a day.
+  const HOME_CHECKED = 'gifos_home_defaults_checked';
+  async function syncHomeDefault(d, key, stamp) {
+    // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
+    if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
+    // The shared rows, read under the lock (another tab may have just filed it; see seedStoreDefaults).
+    const [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]);
+    const have = metas.find((f) => f && f.isApp && f.isDefault === true && f.appId === d.slug && rows.some((it) => it.fileId === f.id));
+    if (stamp === 'done' && !have) return 'deleted';
+    let checked = 0; try { checked = Number(localStorage.getItem(nsKey(HOME_CHECKED + ':' + d.slug))) || 0; } catch (e) {}
+    if (stamp === 'done' && Date.now() - checked < GifOS.timings.HOME_DEFAULT_CHECK_MS) return 'current';
+    if (!navigator.onLine) return 'offline';
+    try {
+      const app = await GifOS.install.listing(d.slug);
+      const size = have ? (have.size != null ? have.size : null) : null;
+      const outdated = !have || have.storeSha !== app.sha256 || (size != null && app.bytes && size !== app.bytes);
+      let result = 'current';
+      if (outdated) {
+        const got = await GifOS.install.fetchApp(app, null, { firstParty: true }).then((g) => ({ app, bytes: g.bytes, manifest: g.manifest }));
+        if (have) {
+          await store.putFile(homeDefaultFile(have, got));
+          result = 'updated';
+        } else {
+          const fileId = store.uid('file'), name = (got.manifest.name || app.name || d.slug) + '.gif';
+          await store.putFile(homeDefaultFile({ id: fileId, name }, got));
+          await quietMoment();
+          const folder = rows.find((it) => it.kind === 'folder' && !it.parent && it.name === d.folder);
+          await saveItem({ id: store.uid('item'), kind: 'file', fileId, name, parent: folder ? folder.id : null, iconSize: 64 }, { into: folder ? folder.id : null });
+          result = 'installed';
+        }
+        whenPointerFree(render);
+      }
+      try { localStorage.setItem(key, 'done'); localStorage.setItem(nsKey(HOME_CHECKED + ':' + d.slug), String(Date.now())); } catch (e) {}
+      return result;
+    } catch (e) { return 'failed: ' + ((e && e.message) || e); }
   }
   // Armed from the boot chain and NOT awaited there: the chain goes on to the
   // run/place hand-offs and the orphan sweep at once, while the seed waits
