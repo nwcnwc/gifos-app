@@ -2,6 +2,24 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.128",
+      "date": "2026-12-23",
+      "headline": "Care cameras watch again, and stronger host passwords",
+      "critical": true,
+      "features": [],
+      "fixes": [
+        "Care cameras start watching every time again, so falls raise their alarms and look-ins and pause show as they should.",
+        "A fall is noticed for a person far from the camera too, and a slow device judges each look at the moment it saw.",
+        "When someone's sound stops reaching you in a meeting, it is put back at once.",
+        "The host password the lobby offers is much longer and far harder to guess.",
+        "A file on the Home Screen only ever opens as the picture it really is.",
+        "Content credentials report only what the signature really covers.",
+        "Raise to ear follows the latest reading, and a care debug export never leaves without its private details removed.",
+        "Voice passed on through another person sounds smoother, and oversized connection messages are refused.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.127",
       "date": "2026-12-21",
       "headline": "Big rooms heal faster, and a Monitor wall watches more rooms",
