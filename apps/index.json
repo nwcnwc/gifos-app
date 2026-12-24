@@ -1208,6 +1208,53 @@
       "sha256": "57ff9c1b02d425507e48424e61424ccc7b4e5f9a28591ada79e17e59247e394c"
     },
     {
+      "slug": "calendar",
+      "appId": "calendar",
+      "name": "Calendar",
+      "shortName": "Calendar",
+      "version": "1.0",
+      "tagline": "Your own calendar, kept on this device. Today and Month widgets on the Home Screen.",
+      "author": {
+        "name": "GifOS",
+        "url": "https://gifos.app"
+      },
+      "minBuild": 9066,
+      "offline": true,
+      "releaseDate": "2026-12-23",
+      "updated": "2026-12-23",
+      "categories": [
+        "Productivity"
+      ],
+      "tags": [
+        "calendar",
+        "events",
+        "agenda",
+        "invitations",
+        "widgets",
+        "offline"
+      ],
+      "accent": [
+        255,
+        92,
+        120
+      ],
+      "cover": "/apps/calendar/cover.jpg",
+      "bytes": 448925,
+      "download": 0,
+      "provides": {
+        "data": [
+          "calendar"
+        ],
+        "entry": "serve/index.html"
+      },
+      "signature": {
+        "type": "domain",
+        "id": "gifos.app",
+        "ts": "2026-12-24"
+      },
+      "sha256": "1fae19cb8ea61e80138aa601ef0b898e89ff8aeeb962a9890f12c397695c0ee5"
+    },
+    {
       "slug": "carbon",
       "appId": "carbon",
       "name": "Carbon",
