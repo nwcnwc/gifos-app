@@ -2,6 +2,25 @@
   "note": "Release notes shown in Settings \u2192 Advanced \u2192 Version. Newest first. SHORT, PLAIN bullets under \"features\" and \"fixes\" \u2014 a line or two each, no jargon, no filler; anyone who wants the long story can read the repo. Every release needs at least one bullet. Set \"critical\": true on a release that fixes data loss, a security issue, or a breaking sync change so the desktop calls it out.",
   "entries": [
     {
+      "version": "0.9.28.129",
+      "date": "2026-12-23",
+      "headline": "Safer shared apps and links, steadier care alarms",
+      "critical": true,
+      "features": [],
+      "fixes": [
+        "An app someone shares with you asks before it reaches anything on your device.",
+        "A link that would copy your identity asks you first.",
+        "Content credentials, app signatures and the safety check refuse forged or broken input, and a device that cannot run the safety check never shows what it could not judge.",
+        "A care alarm that reached nobody rings again, a stuck or ended care camera is tried again, and Pause holds Bodycam.",
+        "Leaving a meeting ends a connection passed on through you at both ends.",
+        "A host's mute holds in every mix, and the sound limiter stays out of the way below its threshold.",
+        "Recordings blur every face as the screen shows it, and nothing opens a camera or microphone the person did not turn on.",
+        "Home, the App Store and your library paint and open more reliably.",
+        "Many smaller fixes for chat, files, calendars, My Room and the waiting room.",
+        "Everyone must be on this release to meet, so older tabs update at once."
+      ]
+    },
+    {
       "version": "0.9.28.128",
       "date": "2026-12-23",
       "headline": "Care cameras watch again, and stronger host passwords",
