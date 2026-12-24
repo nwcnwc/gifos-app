@@ -210,6 +210,9 @@
     for (const f of frames.values()) {
       const a = f.api(); const s = a && a.state ? a.state() : null;
       f.st = s;   // the room card reads it (null: the room's page is still opening)
+      // the room's own facts come from any state it has: a LOCKED room's seat is not seated (the door waits for its
+      // password), so it is lost for tiles, yet its lock is exactly what the wall must ask about
+      if (s) { f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere; f.locked = !!s.locked; }
       f.lost = roomLost(s, online);
       if (f.lost) { f.seatedAt = 0; continue; }   // its tiles keep what they were (below)
       if (!f.seatedAt) f.seatedAt = now;
@@ -220,7 +223,6 @@
         const here = p.here !== false;
         cur.set(k, { k, f, id: p.id, name: p.name, here, goneAt: here ? 0 : (was && !was.here && was.goneAt) || now, seatedAt: f.seatedAt, camera: p.camera, rec: p.rec, cam: p.cam, person: kind === 'person', wasCam: !!(p.cam || (was && was.wasCam)), ev: p.ev, alarm: kind === 'person' ? null : (p.alarm || null), dark: p.dark, moved: p.moved, thumb: p.thumb, thumbAt: p.thumb ? p.thumb.at : 0, blur: p.blur, why: p.why || '', opened: p.opened, parked: !p.opened });
       }
-      f.joined = s.joined; f.listening = s.listening; f.mic = s.mic; f.rec = s.recordingHere; f.locked = !!s.locked;
       // a camera this wall had before it reloaded and that its seated room does not list: on the wall, missing (from now)
       for (const [k, c] of known) if (c.rk === f.k && !cur.has(k) && !last.has(k)) cur.set(k, { k, f, name: c.name, here: false, goneAt: now, seatedAt: f.seatedAt, off: !!(offl.get(k) && offl.get(k).s === 'up'), camera: false, cam: true, person: false, wasCam: true, alarm: null, thumbAt: 0, parked: true });
     }
