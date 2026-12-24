@@ -5570,7 +5570,7 @@
     const have = metas.find((f) => f && f.isApp && f.isDefault === true && f.appId === d.slug && rows.some((it) => it.fileId === f.id));
     if (stamp === 'done' && !have) return 'deleted';
     let checked = 0; try { checked = Number(localStorage.getItem(nsKey(HOME_CHECKED + ':' + d.slug))) || 0; } catch (e) {}
-    if (stamp === 'done' && Date.now() - checked < 86400000) return 'current';
+    if (stamp === 'done' && Date.now() - checked < GifOS.timings.HOME_DEFAULT_CHECK_MS) return 'current';
     if (!navigator.onLine) return 'offline';
     try {
       const app = await GifOS.install.listing(d.slug);
