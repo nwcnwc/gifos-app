@@ -3978,6 +3978,7 @@
   const poolServing = new Map();        // url -> timer for our damped answer
   let poolSend = null;                  // set when a room bus exists
   let poolSelf = '';                    // this node's id, for the claim ordering
+  let poolLater = null;                 // a guest's room bus, held until this person's yes lets the app pool
   // The pool's account of itself. `self` and `rx` are here because the two ways
   // this quietly degrades into "everybody fetches anyway" are indistinguishable
   // from the outside: nobody's frames are crossing (rx stays 0), or every node
@@ -4120,6 +4121,9 @@
   }
 
   function pooledFetch(policy, d) {
+    // A guest mounts before the Abilities sheet is answered; the yes that let
+    // this fetch through is the yes that lets it pool with the room.
+    if (!poolSend && poolLater && poolLater.ready()) { const l = poolLater; poolLater = null; poolAttach(l.bus, l.self); }
     const url = d.url;
     const local = poolLocal(url);
     if (local) { poolStats.hits++; return Promise.resolve(poolHit(local)); }
@@ -4162,7 +4166,9 @@
   // the pool is wired on attach and unwired on teardown. Everything a departing
   // bus owns goes with it — a stale claim or a scheduled answer outliving the
   // room is a frame sent into the dark.
-  function poolAttach(bus, self) {
+  function poolAttach(bus, self, ready) {
+    if (ready && !ready()) { poolLater = { bus: bus, self: self, ready: ready }; return; }
+    poolLater = null;
     poolSend = (d) => { try { bus.send('pool', d); } catch (e) {} };
     // A node with no id cannot lose a claim to a node with the same no-id, so
     // a missing self is not "use a default" — it is a bug that must be loud
@@ -4172,7 +4178,7 @@
     poolStats.self = poolSelf;
   }
   function poolDetach() {
-    poolSend = null; poolSelf = ''; poolStats.self = '';
+    poolSend = null; poolSelf = ''; poolStats.self = ''; poolLater = null;
     poolClaim.clear();
     for (const t of poolServing.values()) clearTimeout(t);
     poolServing.clear();
@@ -6497,7 +6503,7 @@
         // Pool AFTER the manifest lands — capabilities.pool is the app's own
         // declaration, and until the bytes arrive this client does not know
         // what app it is running, let alone what it is allowed to share.
-        if (mountEl && poolHosts(manifestRef).length && !capDisabled(manifestRef, 'pool')) poolAttach({ send: send }, params.self);
+        if (mountEl && poolHosts(manifestRef).length) poolAttach({ send: send }, params.self, () => !capDisabled(manifestRef, 'pool'));
         if (mountEl) { iframe = makeIframe(); mountEl.innerHTML = ''; mountEl.appendChild(iframe); }
         if (manifestRef && manifestRef.room) db.roomP = Promise.all([roomLib(), personKey(manifestRef)]).then(([AR, me]) => {
           if (!AR.spec(manifestRef.room)) return null;
