@@ -18,6 +18,14 @@
 /_goal.gif
   Cache-Control: public, max-age=60
   CDN-Cache-Control: public, max-age=60
+# THE CALENDAR'S SOURCES ARE DATA. The page reads js/calendar/* as text and packs them into
+# the Calendar app (js/calendar-app.js); nothing opens them as a page. Served as plain text,
+# so no host or CDN rewrite of HTML responses can write into an app. The host 308s
+# x.html to x, so :file covers both addresses.
+/js/calendar/:file
+  Content-Type: text/plain; charset=utf-8
+/versions/:version/js/calendar/:file
+  Content-Type: text/plain; charset=utf-8
 # Android App Links (Digital Asset Links): must be application/json, no redirect.
 /.well-known/assetlinks.json
   Content-Type: application/json
