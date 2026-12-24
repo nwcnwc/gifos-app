@@ -199,6 +199,9 @@
     const sp = AR.spec(manifest.room);
     let eng = null, frames = new Set(), lastView = '', ros = null, timer = null, sid = null;
     const lastT = new Map();
+    // One sender's frames are judged in the order they arrive: a big move verifies slower than the small request after
+    // it, and the later t would make the big one look copied (dropped). Senders do not wait on each other.
+    const senderChain = new Map(); // pk -> the last frame's judgement
     const view = () => { const r = ros || roomRoster(me, manifest); return AR.view(sp, eng ? eng.session() : AR.fresh(sp), me.id, r.people, r.kind, !!r.admin && r.kind === 'admin'); };
     let api = null;
     const push = () => {
@@ -253,9 +256,20 @@
       // a guest's request frame, from the act lane (attachStageBus sets sid)
       bind(s) { sid = s; },
       remote(f) {
-        if (!sid || !f || !f.p || f.p.kind !== 'room' || !f.p.body) return;
+        if (!sid || !f || !f.p || f.p.kind !== 'room' || !f.p.body || typeof f.pk !== 'string') return;
+        const pk = f.pk;
+        const prev = senderChain.get(pk) || Promise.resolve();
+        const done = prev.then(() => judge(f)).catch(() => {});
+        senderChain.set(pk, done);
+        done.then(() => { if (senderChain.get(pk) === done) senderChain.delete(pk); });
+        return done;
+      },
+      mayWrite: () => false, // a moves collection is written through room.move only
+      stop() { if (timer) clearInterval(timer); timer = null; frames.clear(); roomAskBar(null); },
+    };
+    function judge(f) {
         const b = f.p.body;
-        appOwnerLib().then((AO) => AO.makeVerifier(roomSid(sid), f.pk).verify(f)).then((v) => {
+        return appOwnerLib().then((AO) => AO.makeVerifier(roomSid(sid), f.pk).verify(f)).then((v) => {
           if (!v || !v.ok) return null;
           return sha256hexOfBytes(hexBytes(f.pk)).then((h) => {
             const k = h.slice(0, 16);
@@ -284,11 +298,8 @@
             }
             return ready.then(() => take(k, b.q || {}, b.rec));
           });
-        }).catch(() => {});
-      },
-      mayWrite: () => false, // a moves collection is written through room.move only
-      stop() { if (timer) clearInterval(timer); timer = null; frames.clear(); roomAskBar(null); },
-    };
+        });
+    }
   }
 
   // A move is never lost. A page that was frozen (or slow) can still show the copy of a share that ended, for a few
@@ -391,9 +402,10 @@
     };
     const answer = () => {
       rekey();
-      const s = sessionOf(); const res = s && s.res && s.res[me.id];
+      const s = sessionOf();
       for (const [q, w] of waits) {
-        if (res && res.q === q) { waits.delete(q); if (res.ok) w.res({ ok: true }); else w.rej(new Error(roomWhy(AR, res.why))); continue; }
+        const res = AR.answer(s, me.id, q);   // the owner keeps a few answers per person: each wait is found by its id
+        if (res) { waits.delete(q); if (res.ok) w.res({ ok: true }); else w.rej(new Error(roomWhy(AR, res.why))); continue; }
         if (Date.now() - w.t0 > GifOS.timings.APP_ROOM_GIVEUP_MS) { waits.delete(q); w.rej(new Error(roomWhy(AR, 'pending'))); continue; }
         if (!w.f) { sendOne(q, w); continue; }
         if (Date.now() - w.at >= GifOS.timings.APP_ROOM_RETRY_MS) { w.at = Date.now(); try { send('act', { op: 'room', f: w.f }); } catch (e) {} }
@@ -522,6 +534,42 @@
       .then((k) => { appKeys.set(manifest, k); return k; });
     appKeyPs.set(manifest, p);
   }
+  // ---- an app someone else shared asks THIS person first ----
+  // A guest mount (bootClientBus: an app shared in a meeting or an app room)
+  // runs the sharer's app under the sharer's manifest. Nothing that reaches
+  // this person's device, accounts, AI, meetings or network runs until this
+  // person said yes on the Abilities sheet: for this app's unfakeable key
+  // (appKeys) and this exact list of abilities, so a copy that claims another
+  // app's appId, or an app that asks for more, asks again. The shared app
+  // itself (its data, the room, the people in it) works at once. These are the
+  // abilities that reach past the app frame; the rest (data, multiplayer,
+  // wasm, gpu, fullscreen, ...) need no yes, the meeting asks about the stage
+  // itself, and a payment, a name, a contact or a calendar answer is asked on
+  // its own sheet at the moment of use.
+  const roomMounts = new WeakSet();     // manifests mounted for a guest
+  const GUEST_GATED = ['meet', 'remote', 'api', 'ai', 'camera', 'microphone', 'agent', 'rooms', 'alarms', 'pool', 'assets', 'network'];
+  const GUEST_YES_PREFIX = 'gifos_guestyes_';
+  const stableJson = (v) => (Array.isArray(v) ? '[' + v.map(stableJson).join(',') + ']'
+    : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}'
+    : JSON.stringify(v === undefined ? null : v));
+  function guestAsks(manifest) {
+    if (!manifest || !roomMounts.has(manifest)) return false;
+    const c = (manifest.capabilities && typeof manifest.capabilities === 'object') ? manifest.capabilities : {};
+    return GUEST_GATED.some((k) => !!c[k]);
+  }
+  const abilitySig = (manifest) => stableJson((manifest && manifest.capabilities) || {});
+  function guestYes(manifest) {
+    if (!guestAsks(manifest)) return true;
+    const k = appKeys.get(manifest);
+    if (!k) return false;                              // not known yet: no
+    try { return root.localStorage.getItem(GUEST_YES_PREFIX + k) === abilitySig(manifest); } catch (e) { return false; }
+  }
+  function giveGuestYes(manifest) {
+    const p = appKeyPs.get(manifest);
+    if (!p) return Promise.resolve(false);
+    return p.then((k) => { try { root.localStorage.setItem(GUEST_YES_PREFIX + k, abilitySig(manifest)); return true; } catch (e) { return false; } });
+  }
+  const GUEST_ASK_MSG = () => T('runtime.guestAsk');
   const appIds = new Map();
   function appUserId(manifest) {
     const base = identity().id || '';
@@ -807,14 +855,34 @@
       })();
       (function(){
         var KILL = { IFRAME:1, FRAME:1, FENCEDFRAME:1, PORTAL:1, OBJECT:1, EMBED:1 };
+        var SEL = 'iframe,frame,fencedframe,portal,object,embed';
+        // The browser's own accessors, taken before any app code runs and called
+        // with .call: a node the app made can shadow remove, tagName, nodeType or
+        // querySelectorAll on itself (or on a prototype, later), and the sweep
+        // must not ask the node how to remove it.
+        var g = function(P, k){ var d = Object.getOwnPropertyDescriptor(P, k); return d && d.get; };
+        var NTYPE = g(Node.prototype, 'nodeType'), TAG = g(Element.prototype, 'tagName');
+        var RM = Element.prototype.remove, QSA = Element.prototype.querySelectorAll, FQSA = DocumentFragment.prototype.querySelectorAll;
+        var NLEN = g(NodeList.prototype, 'length'), NITEM = NodeList.prototype.item;
+        var ADDED = g(MutationRecord.prototype, 'addedNodes');
+        var ATTACH = Element.prototype.attachShadow, MO = MutationObserver, OBS = MutationObserver.prototype.observe;
+        function each(list, fn){ var n = NLEN.call(list); for (var i = 0; i < n; i++) fn(NITEM.call(list, i)); }
+        function kill(x){ try { RM.call(x); } catch(e){} }
         function sweep(n){
-          if (!n || n.nodeType !== 1) return;
-          if (KILL[n.tagName]) { try { n.remove(); } catch(e){} return; }
-          if (n.querySelectorAll) n.querySelectorAll('iframe,frame,fencedframe,portal,object,embed').forEach(function(x){ try { x.remove(); } catch(e){} });
+          var t; try { t = NTYPE.call(n); } catch(e){ return; }
+          if (t === 1) {
+            if (KILL[TAG.call(n)]) { kill(n); return; }
+            each(QSA.call(n, SEL), kill);
+          } else if (t === 11) each(FQSA.call(n, SEL), kill);
         }
+        var mo = null;
+        function watch(root){ try { OBS.call(mo, root, { childList: true, subtree: true }); } catch(e){} }
         try {
-          new MutationObserver(function(rs){ for (var i = 0; i < rs.length; i++) { var a = rs[i].addedNodes; for (var j = 0; j < a.length; j++) sweep(a[j]); } })
-            .observe(document, { childList: true, subtree: true });
+          mo = new MO(function(rs){ for (var i = 0; i < rs.length; i++) each(ADDED.call(rs[i]), sweep); });
+          watch(document);
+          // A shadow root (open or closed) is outside the document's tree: it is
+          // watched the same way the moment it exists.
+          if (ATTACH) Element.prototype.attachShadow = function(){ var r = ATTACH.apply(this, arguments); watch(r); sweep(r); return r; };
         } catch(e){}
       })();
       var pending = {}, subs = {}, backCbs = [];
@@ -1855,6 +1923,15 @@
       }).catch(() => {}) : Promise.resolve()),
     };
   }
+  // The headers an app may set on a request the OS sends for it: never the OS's
+  // own (x-gifos-*: the proxy target and join token), and never the ones a
+  // browser owns (host, origin, cookie). Matched in any case.
+  const APP_HEADER_NO = /^(x-gifos-|host$|origin$|cookie$|cookie2$)/i;
+  function appHeaders(h) {
+    const out = {};
+    if (h && typeof h === 'object') for (const k in h) if (Object.prototype.hasOwnProperty.call(h, k) && !APP_HEADER_NO.test(k)) out[k] = h[k];
+    return out;
+  }
   function bridgeFetch(policy, d) {
     let u; try { u = new URL(d.url); } catch (e) { return Promise.reject(new Error('bad url')); }
     const localhost = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
@@ -1872,7 +1949,7 @@
     // override the base once via window.GIFOS_CORS_PROXY on a self-hosted copy.
     // The host allow-list above still gates WHICH sites the app may reach.
     const viaProxy = !!d.proxy && !!(root.GIFOS_CORS_PROXY || API_PROXY_DEFAULT);   // no shared proxy on this site (GifOS.env.corsProxy empty): fetch directly
-    const headers = Object.assign({}, d.headers);
+    const headers = appHeaders(d.headers);
     // Proxied requests all share ONE URL (the proxy origin) with the real target
     // in the x-gifos-target header, so the browser's HTTP cache — which keys on
     // URL — would replay the first target's response for every later one (e.g.
@@ -2136,6 +2213,15 @@
     }
     return out;
   }
+  // A record id a guest's write proposal may name: a string of at most 128 characters that is no name on
+  // Object.prototype, or a finite number. The store keys rows by the raw id but the state is assembled by its string,
+  // so an array ['r1'] would miss the owner's read-only 'r1' in the visibility lookup and still land on key 'r1', and
+  // '__proto__' would make a row that never shows. null/undefined: the store allocates one.
+  function guestRecordIdOk(id) {
+    if (id == null) return true;
+    if (typeof id === 'number') return Number.isFinite(id);
+    return typeof id === 'string' && id.length <= 128 && !(id in Object.prototype);
+  }
   function makeLocalDb(fileId, onChange) {
     const chan = ('BroadcastChannel' in root) ? new BroadcastChannel(store.appChannel(fileId)) : null;
     // Another tab of the SAME app committed a change — the record already landed
@@ -2162,6 +2248,9 @@
     return {
       owner: true, // this is the app's authoritative local store — its owner
       load: full,
+      // Has this app's store ever held a collection? Its skeleton row answers, so a launch never assembles every record
+      // (a My Media of hundreds of MB) to learn it is not empty.
+      isEmpty: () => (store.appSkeleton ? store.appSkeleton(fileId) : full()).then(isEmptyState),
       import: (s) => store.setState(fileId, s),
       getFullState: full,
       op(op, collection, key, value) {
@@ -2350,7 +2439,8 @@
       const v = JSON.parse(root.localStorage.getItem('gifos_capoff_' + id) || '[]'); return Array.isArray(v) ? v : []; }
     catch (e) { return []; }
   }
-  const capDisabled = (manifest, cap) => capOff(manifest).indexOf(cap) >= 0;
+  // Off = the person turned it off here, or (an app someone else shared) has not said yes to it yet.
+  const capDisabled = (manifest, cap) => capOff(manifest).indexOf(cap) >= 0 || (GUEST_GATED.indexOf(cap) >= 0 && !guestYes(manifest));
   const CAP_OFF_MSG = (what) => T('runtime.capOff', { what: T('runtime.capOff.' + what) });
   // The capture indicator the runtime owns (an app can never fake or hide it).
   // For camera kinds it now shows a LIVE preview of exactly what's being
@@ -2461,9 +2551,11 @@
     // one-camera device flipping just re-picks the same camera (never errors).
     let facing = d.facing === 'environment' ? 'environment' : 'user';
     const acquire = (f) => nav.mediaDevices.getUserMedia({ audio: wantAudio, video: wantVideo ? { facingMode: f } : false });
+    // Busy from the ask on: a second call while the device prompt is still up
+    // must not open a second stream and a second overlay.
+    captureBusy = true;
     return acquire(facing)
       .then((stream0) => new Promise((resolve, reject) => {
-        captureBusy = true;
         let done = false, ov = null, autoT = null, rec = null, stream = stream0, chunks = [], startMs = 0, flipping = false;
         const stopTracks = (s) => { try { (s || stream).getTracks().forEach((t) => t.stop()); } catch (e) {} };
         const cleanup = () => { captureBusy = false; if (autoT) clearTimeout(autoT); stopTracks(); if (ov) ov.close(); };
@@ -2535,12 +2627,14 @@
             flipping = false; startRecorder();
           }).catch(() => { flipping = false; if (!done) { done = true; cleanup(); reject(new Error('Could not switch camera.')); } });
         };
-        ov = captureOverlay(label, kind, { onStop: stop, onFlip: kind === 'video' ? flipVideo : null });
+        // Cancel is always there: the clip is dropped and the app gets nothing.
+        const cancel = () => { if (done) return; done = true; if (rec) rec.onstop = null; try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {} chunks = []; cleanup(); reject(new Error('Capture cancelled.')); };
+        ov = captureOverlay(label, kind, { onStop: stop, onFlip: kind === 'video' ? flipVideo : null, onCancel: cancel });
         if (kind === 'video') ov.setStream(stream, facing);
         autoT = setTimeout(stop, maxMs);
         startRecorder();
       }))
-      .catch((err) => { throw new Error(err && err.name === 'NotAllowedError' ? 'Permission to use the ' + cap + ' was denied.' : (err && err.message) || String(err)); });
+      .catch((err) => { captureBusy = false; throw new Error(err && err.name === 'NotAllowedError' ? 'Permission to use the ' + cap + ' was denied.' : (err && err.message) || String(err)); });
   }
 
   const CAMERA_INFO_NO = (reason) => ({
@@ -2629,7 +2723,7 @@
     const bytes = asU8(d && d.bytes);
     if (!bytes || !bytes.length) throw new Error('Nothing to save.');
     if (bytes.length > LIB_MAX) throw new Error('That file is too big (max 25 MB).');
-    const mime = String((d && d.mime) || 'application/octet-stream');
+    const mime = String((d && d.mime) || 'application/octet-stream').slice(0, 120);
     const type = (d && d.mediaType) || libTypeOf(mime);
     if (type !== 'image' && type !== 'video' && type !== 'audio') throw new Error('Only images, audio and video can be added.');
     // Bounded, like every other app string that lands in a trusted store:
@@ -3368,9 +3462,26 @@
   }
 
   // ---- the sheets: the person decides ----------------------------------------------------------------------------
+  // An ask is never replaced: a sheet whose id is on screen waits until that one is answered, then shows (in order).
+  // Replacing one dropped its answer for good: the replaced promise never settled, and an app's later calls of the
+  // same kind waited on it until a reload.
+  const sheetQueue = [];
+  let sheetWatch = null;
+  function showSheet(doc, bg) {
+    if (!doc.getElementById(bg.id)) { doc.body.appendChild(bg); return; }
+    sheetQueue.push(bg);
+    if (sheetWatch || typeof MutationObserver !== 'function') return;
+    sheetWatch = new MutationObserver(() => {
+      for (let i = 0; i < sheetQueue.length; i++) {
+        const next = sheetQueue[i];
+        if (!doc.getElementById(next.id)) { sheetQueue.splice(i--, 1); doc.body.appendChild(next); }
+      }
+      if (!sheetQueue.length) { sheetWatch.disconnect(); sheetWatch = null; }
+    });
+    sheetWatch.observe(doc.body, { childList: true });
+  }
   function sheetShell(id, titleHtml, bodyHtml, buttons) {
     const doc = root.document;
-    const old = doc.getElementById(id); if (old) old.remove();
     const bg = doc.createElement('div'); bg.id = id; bg.className = 'perm-modal modal-bg';
     bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
     const box = doc.createElement('div'); box.className = 'perm-box modal';
@@ -3380,7 +3491,7 @@
     box.innerHTML = '<div class="dlg-head" style="padding:1rem 1.2rem .4rem"><h3 style="margin:0;font-size:1.08rem">' + titleHtml + '</h3></div>' +
       '<div class="dlg-body" style="padding:0 1.2rem;overflow:auto;flex:1 1 auto">' + bodyHtml + '</div>' +
       '<div class="dlg-actions" style="display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;padding:.8rem 1.2rem 1rem;position:sticky;bottom:0">' + buttons.map(btn).join('') + '</div>';
-    bg.appendChild(box); doc.body.appendChild(bg);
+    bg.appendChild(box); showSheet(doc, bg);
     return { bg, box };
   }
   const KIND_WORDS = { name: 'runtime.data.kind.name', avatar: 'runtime.data.kind.avatar', pick: 'runtime.data.kind.pick', send: 'runtime.data.kind.send',
@@ -3509,6 +3620,7 @@
   // our private room: to is the receiving app's key (the same app on the other device has the same key: its signer +
   // appId, or its code). The app reads it as { id, from: { id: <its handle>, name }, msg } and acknowledges it.
   const INBOX_KEY = 'gifos_contact_inbox';
+  const INBOX_MAX_BYTES = 1048576;   // the whole inbox, every app's queue (64 messages at the 16 KB a message may be)
   const readInbox = () => { try { const o = JSON.parse(root.localStorage.getItem(INBOX_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   const writeInbox = (o) => { try { root.localStorage.setItem(INBOX_KEY, JSON.stringify(o)); } catch (e) {} };
   function deliver(fromCid, payload) {
@@ -3520,6 +3632,15 @@
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     q.push({ id, from: String(fromCid), msg: payload.msg, at: Date.now() });
     while (q.length > 200) q.shift();
+    // The whole inbox stays small beside everything else this site keeps in the same storage (settings, answers,
+    // switched-off abilities): over INBOX_MAX_BYTES the oldest messages go first, whoever they were for.
+    let total = 0; try { total = JSON.stringify(all).length; } catch (e) { total = 0; }
+    if (total > INBOX_MAX_BYTES) {
+      const flat = [];
+      for (const k of Object.keys(all)) for (const m of (Array.isArray(all[k]) ? all[k] : [])) flat.push({ k, m, n: (JSON.stringify(m) || '').length + 1 });
+      flat.sort((x, y) => (x.m.at || 0) - (y.m.at || 0));
+      for (const f of flat) { if (total <= INBOX_MAX_BYTES) break; all[f.k] = all[f.k].filter((m) => m !== f.m); total -= f.n; if (!all[f.k].length) delete all[f.k]; }
+    }
     writeInbox(all);
     identFrames.forEach((ifr) => {
       const m = identManifests.get(ifr);
@@ -3627,9 +3748,16 @@
   // download.
   // Gigabyte-friendly: the ArrayBuffer crosses as a TRANSFER.
   const assetInflight = new Map();
+  // a file packed in the GIF at .assets/<p>, by GifOS.assets.sealed's rule (a pinned path never from the GIF's own copy)
+  const sealedAsset = (files, manifest, p) => {
+    const A = GifOS.assets;
+    if (A && A.sealed) return A.sealed(files, manifest, p);
+    const pinned = !!(manifest && Array.isArray(manifest.assets) && manifest.assets.some((a) => a && String(a.path || '').replace(/^\.?\/+/, '') === p));
+    return pinned ? null : files['.assets/' + p];
+  };
   function replyAsset(files, fileId, manifest, d, post) {
     const p = String(d.path || '').replace(/^\.?\/+/, '');
-    const u8 = files['.assets/' + p];
+    const u8 = sealedAsset(files, manifest, p);
     if (u8 && u8.buffer) { post({ ok: true, result: { bytes: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) } }); return; }
     const miss = (why) => post({ ok: false, error: 'Asset not available: ' + (d.path || '?') + ' — ' +
       (why || 'its download hasn’t completed on this computer') +
@@ -3687,7 +3815,7 @@
   // drawing a list, not asking for bytes.
   function replyAssetHas(files, fileId, manifest, d, post) {
     const p = String(d.path || '').replace(/^\.?\/+/, '');
-    if (files['.assets/' + p]) { post({ ok: true, result: { present: true, sealed: true } }); return; }
+    if (sealedAsset(files, manifest, p)) { post({ ok: true, result: { present: true, sealed: true } }); return; }
     const A = GifOS.assets;
     const pin = (A && manifest) ? A.list(manifest).find((a) => a.path === p) : null;
     if (!pin || !fileId) { post({ ok: true, result: { present: false, pinned: !!pin } }); return; }
@@ -3850,6 +3978,7 @@
   const poolServing = new Map();        // url -> timer for our damped answer
   let poolSend = null;                  // set when a room bus exists
   let poolSelf = '';                    // this node's id, for the claim ordering
+  let poolLater = null;                 // a guest's room bus, held until this person's yes lets the app pool
   // The pool's account of itself. `self` and `rx` are here because the two ways
   // this quietly degrades into "everybody fetches anyway" are indistinguishable
   // from the outside: nobody's frames are crossing (rx stays 0), or every node
@@ -3992,6 +4121,9 @@
   }
 
   function pooledFetch(policy, d) {
+    // A guest mounts before the Abilities sheet is answered; the yes that let
+    // this fetch through is the yes that lets it pool with the room.
+    if (!poolSend && poolLater && poolLater.ready()) { const l = poolLater; poolLater = null; poolAttach(l.bus, l.self); }
     const url = d.url;
     const local = poolLocal(url);
     if (local) { poolStats.hits++; return Promise.resolve(poolHit(local)); }
@@ -4034,7 +4166,9 @@
   // the pool is wired on attach and unwired on teardown. Everything a departing
   // bus owns goes with it — a stale claim or a scheduled answer outliving the
   // room is a frame sent into the dark.
-  function poolAttach(bus, self) {
+  function poolAttach(bus, self, ready) {
+    if (ready && !ready()) { poolLater = { bus: bus, self: self, ready: ready }; return; }
+    poolLater = null;
     poolSend = (d) => { try { bus.send('pool', d); } catch (e) {} };
     // A node with no id cannot lose a claim to a node with the same no-id, so
     // a missing self is not "use a default" — it is a bug that must be loud
@@ -4044,7 +4178,7 @@
     poolStats.self = poolSelf;
   }
   function poolDetach() {
-    poolSend = null; poolSelf = ''; poolStats.self = '';
+    poolSend = null; poolSelf = ''; poolStats.self = ''; poolLater = null;
     poolClaim.clear();
     for (const t of poolServing.values()) clearTimeout(t);
     poolServing.clear();
@@ -4262,7 +4396,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-idshare-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const idn = identity();
         const bg = doc.createElement('div'); bg.id = 'gifos-idshare-modal'; bg.className = 'perm-modal';
@@ -4275,7 +4408,7 @@
           '<p style="color:#b6b6cf;font-size:.9rem;margin:0 0 .9rem">' + escHtml(T('runtime.share.body', { app: appRaw })) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-idshare-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.share.no')) + '</button>' +
           '<button id="gifos-idshare-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(T('runtime.share.yes')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-idshare-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-idshare-no').onclick = function () { done(false); };
@@ -4287,7 +4420,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-name-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-name-modal'; bg.className = 'perm-modal';
         bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
@@ -4299,7 +4431,7 @@
             : escHtml(T('runtime.name.clear'))) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-name-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.name.keep')) + '</button>' +
           '<button id="gifos-name-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(want ? T('runtime.name.use', { name: want }) : T('runtime.name.clearIt')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-name-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-name-no').onclick = function () { done(false); };
@@ -4313,7 +4445,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-hostbot-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const bg = doc.createElement('div'); bg.id = 'gifos-hostbot-modal'; bg.className = 'perm-modal';
         bg.setAttribute('style', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;');
@@ -4324,7 +4455,7 @@
           '<p style="color:#b6b6cf;font-size:.9rem;margin:0 0 .9rem">' + escHtml(T('runtime.hostbot.consent')) + '</p>' +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-hostbot-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.hostbot.no')) + '</button>' +
           '<button id="gifos-hostbot-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(T('runtime.hostbot.yes')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-hostbot-yes').onclick = function () { done(true); };
         box.querySelector('#gifos-hostbot-no').onclick = function () { done(false); };
@@ -4379,7 +4510,6 @@
     return new Promise(function (resolve) {
       try {
         const doc = root.document; if (!doc || !doc.body) return resolve(false);
-        const old = doc.getElementById('gifos-avatar-modal'); if (old) old.remove();
         const appRaw = (manifest && (manifest.shortName || manifest.name || manifest.appId)) || T('runtime.thisApp');
         const safe = /^data:image\/(gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(url || ''));
         const bg = doc.createElement('div'); bg.id = 'gifos-avatar-modal'; bg.className = 'perm-modal';
@@ -4391,7 +4521,7 @@
           (safe ? '<img id="gifos-avatar-preview" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:.6rem;display:block;margin:0 0 .9rem">' : '') +
           '<div style="display:flex;gap:.6rem;justify-content:flex-end"><button id="gifos-avatar-no" style="padding:.5rem 1.1rem;border-radius:.5rem;border:1px solid #2a2a3f;background:transparent;color:#b6b6cf;cursor:pointer;font:inherit">' + escHtml(T('runtime.avatar.keep')) + '</button>' +
           '<button id="gifos-avatar-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(url ? T('runtime.avatar.use') : T('runtime.avatar.remove')) + '</button></div>';
-        bg.appendChild(box); doc.body.appendChild(bg);
+        bg.appendChild(box); showSheet(doc, bg);
         if (safe) { const img = box.querySelector('#gifos-avatar-preview'); if (img) img.src = url; }
         const done = function (yes) { bg.remove(); resolve(yes); };
         box.querySelector('#gifos-avatar-yes').onclick = function () { done(true); };
@@ -4410,9 +4540,20 @@
     Object.keys(html).forEach((n) => { out = out.split('\u0000' + n + '\u0000').join(html[n]); });
     return out;
   }
+  // A setup sheet is OS chrome with an app's words in it. Every way an app raises one (gifos.apiSetup / aiSetup, or a
+  // call to an API or AI role that is not set up) comes here: not more than once every few seconds, the hint cut to
+  // 200 characters, and an API name this OS does not know cut to 40 inside the OS's own words. false: not shown.
+  const API_WORDS_MAX = 40;
+  let setupShownAt = 0; // the last time a setup sheet (or an identity ask) was raised for an app
   function showSystemSetup(opts) {
+    const nowMs = Date.now();
+    if (nowMs - setupShownAt < 5000) return false;
+    setupShownAt = nowMs;
+    opts = Object.assign({}, opts, { hint: opts.hint == null ? '' : String(opts.hint).slice(0, 200) });
+    // an API name this OS does not know is the app's own words: at most API_WORDS_MAX characters of them
+    if (opts.kind === 'api' && !KNOWN_APIS[String(opts.name || '').toLowerCase()]) opts.name = String(opts.name == null ? '' : opts.name).substring(0, API_WORDS_MAX);
     try {
-      const doc = root.document; if (!doc || !doc.body) return;
+      const doc = root.document; if (!doc || !doc.body) return true;
       const old = doc.getElementById('gifos-setup-modal'); if (old) old.remove();
       let title, body;
       if (opts.kind === 'ai') {
@@ -4456,6 +4597,7 @@
       box.querySelector('#gifos-setup-ok').onclick = function () { bg.remove(); };
       bg.addEventListener('click', function (e) { if (e.target === bg) bg.remove(); });
     } catch (e) { /* no DOM host — the coded rejection still reaches the app */ }
+    return true;
   }
 
   // ---- app -> app handoff: a typed document on a shelf the OS owns ---------
@@ -4543,7 +4685,6 @@
     return new Promise((resolve) => {
       const doc_ = root.document;
       if (!doc_ || !doc_.body) { resolve(false); return; }   // no surface = no consent
-      const old = doc_.getElementById('gifos-handoff-modal'); if (old) old.remove();
       const rows = spec.fields.filter((f) => doc[f[0]] !== undefined).map((f) =>
         '<tr><td style="padding:.18rem .8rem .18rem 0;color:#b6b6cf">' + escHtml(hT(f[1])) + '</td>' +
         '<td style="padding:.18rem 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">' + handoffRow(f, doc[f[0]]) + '</td></tr>').join('');
@@ -4562,7 +4703,7 @@
         '<div style="display:flex;gap:.5rem;justify-content:flex-end">' +
         '<button id="gifos-handoff-no" style="padding:.5rem 1rem;border-radius:.5rem;border:1px solid #3a3a52;background:transparent;color:#e8e8f4;cursor:pointer;font:inherit">' + escHtml(hT('runtime.handoff.no')) + '</button>' +
         '<button id="gifos-handoff-yes" style="padding:.5rem 1.3rem;border-radius:.5rem;border:none;background:#7b5cff;color:#fff;cursor:pointer;font:inherit">' + escHtml(hT('runtime.handoff.yes')) + '</button></div>';
-      bg.appendChild(box); doc_.body.appendChild(bg);
+      bg.appendChild(box); showSheet(doc_, bg);
       let done = false;
       const finish = (v) => { if (done) return; done = true; bg.remove(); resolve(v); };
       box.querySelector('#gifos-handoff-yes').onclick = () => finish(true);
@@ -4723,10 +4864,12 @@
     // The credential leaves this origin ONLY for the API's own host. Nothing the
     // app supplies can move it elsewhere.
     if (u.origin !== baseOrigin) return Promise.reject(new Error('api request must stay on the configured host (' + baseOrigin + ').'));
-    const headers = {};
-    for (const k in (d.headers || {})) headers[k] = d.headers[k]; // app headers first; auth overwrites below
+    const headers = appHeaders(d.headers);   // app headers first; auth overwrites below
     const auth = resolveAuth(name, c), at = auth.at, an = auth.an, key = c.key || '';
     if (key) {
+      // The key's header is the OS's: an app's own copy of it, in any case, goes.
+      const authName = String(at === 'header' && an ? an : 'Authorization').toLowerCase();
+      for (const k of Object.keys(headers)) if (k.toLowerCase() === authName) delete headers[k];
       if (at === 'bearer') headers.Authorization = 'Bearer ' + key;
       else if (at === 'token') headers.Authorization = 'Token ' + key;      // Deepgram-style
       // HTTP Basic. The user pastes "user:password" as the key — and for
@@ -4943,7 +5086,6 @@
     return out;
   }
 
-  let setupShownAt = 0; // the last time an app raised an apiSetup/aiSetup modal
   function mountApp(iframe, files, manifest, db, originalBytes, policy, mountFileId, launch, calendarFile) {
     noteAppKey(manifest, files, originalBytes);   // who is asking, for what the person told this app (gifos.me)
     // The GifOS Meet apps run the in-meeting apps they ship and any app GIF a
@@ -5001,13 +5143,25 @@
     // single timed retry per beacon covers that (a re-mount whose hello
     // never came is issued once more, then left alone).
     let gen = 1, live = 0, remounts = 0, torn = false, retry = false;
+    let capWatch = null;   // this mount's meet ability watcher (started by its first gifos.meet call)
     const nonce = mountNonce();
-    const teardown = () => {
-      if (torn) return; torn = true; live = 0;
+    // The mount ends (the app was stopped, blocked or replaced): nothing of it outlives it. Its listener (which holds
+    // the app's archive), its frame in the identity list, the calendar doors it opened and the meetings it joined.
+    const release = () => {
+      if (torn) return false; torn = true; live = 0;
       identFrames.delete(iframe);
+      if (capWatch) { clearInterval(capWatch); capWatch = null; }
       try { if (calendarOn && root.GifOS && root.GifOS.calendarBridge) root.GifOS.calendarBridge.setActive(false); } catch (e) {}
       root.removeEventListener('message', handler);
-      try { if (root.GifOS && root.GifOS.meetHost) { root.GifOS.meetHost.clearApp(); root.GifOS.meetHost.leaveAll(); } } catch (e) {}
+      try {
+        const mh = root.GifOS && root.GifOS.meetHost;
+        // only this app's meetings: a later app's frame may already be the meet host's app
+        if (mh && (!mh.isApp || mh.isApp(iframe.contentWindow) || mh.isApp(null))) { mh.clearApp(); mh.leaveAll(); }
+      } catch (e) {}
+      return true;
+    };
+    const teardown = () => {
+      if (!release()) return;
       try { iframe.srcdoc = LEFT_FRAME_HTML; } catch (e) {}
     };
     const remount = () => {
@@ -5049,7 +5203,8 @@
           .then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'fetch') {
-        (poolable(manifest, d) ? pooledFetch(policy, d) : bridgeFetch(policy, d))
+        if (!guestYes(manifest)) reply({ ok: false, error: GUEST_ASK_MSG() });
+        else (poolable(manifest, d) ? pooledFetch(policy, d) : bridgeFetch(policy, d))
           .then((r) => reply({ ok: true, result: r }))
           .catch((err) => reply({ ok: false, error: String(err.message || err) }));
       }
@@ -5077,6 +5232,8 @@
         brokerCapture(manifest, d, emitShot).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       }
       else if (d.type === 'cameraInfo') brokerCameraInfo(manifest).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
+      // An app someone else shared writes into this person's My Media only as a capture app they said yes to.
+      else if (d.type === 'libraryPut' && roomMounts.has(manifest) && (!(hasCap(manifest, 'camera') || hasCap(manifest, 'microphone')) || !guestYes(manifest))) reply({ ok: false, error: GUEST_ASK_MSG() });
       else if (d.type === 'libraryPut') brokerLibraryPut(manifest, mountFileId, d, (collection) => {
         const w = iframe && iframe.contentWindow;
         if (w) w.postMessage({ ns: 'gifos', type: 'db-change', collection: collection }, '*');
@@ -5108,15 +5265,9 @@
       // with a short hint, and not more than once every few seconds.
       else if (d.type === 'apiSetup' || d.type === 'aiSetup') {
         const okName = d.type === 'apiSetup' ? apiAllowed(manifest, d.name) : aiAllowed(manifest, d.role);
-        const nowMs = Date.now();
         if (!okName) reply({ ok: false, error: d.type === 'apiSetup' ? 'This app did not declare that API.' : 'This app did not declare that AI role.' });
-        else if (nowMs - setupShownAt < 5000) reply({ ok: false, error: 'A setup panel was just shown.' });
-        else {
-          setupShownAt = nowMs;
-          const hint = String(d.hint == null ? '' : d.hint).slice(0, 200);
-          showSystemSetup(d.type === 'apiSetup' ? { kind: 'api', name: d.name, hint } : { kind: 'ai', role: d.role, hint });
-          reply({ ok: true, result: true });
-        }
+        else if (!showSystemSetup(d.type === 'apiSetup' ? { kind: 'api', name: d.name, hint: d.hint } : { kind: 'ai', role: d.role, hint: d.hint })) reply({ ok: false, error: 'A setup panel was just shown.' });
+        else reply({ ok: true, result: true });
       }
       else if (d.type === 'agentChat') brokerAgentChat(manifest, d).then((result) => reply({ ok: true, result })).catch((err) => reply({ ok: false, error: String(err && err.message || err) }));
       // owner = this app runs on its OWNER's computer (host / local), so it may
@@ -5248,9 +5399,12 @@
           const remoteNo = !hasCap(manifest, 'remote') || capDisabled(manifest, 'remote');
           host.setRemoteAllowed(!remoteNo);
           host.onApp(iframe.contentWindow);
-          if (!host._capWatch) {
-            host._capWatch = setInterval(() => {
+          // The person can switch Meet or Remote off for THIS app while it runs: its own watcher, gone with the mount,
+          // acting only while this app's frame is the meet host's app.
+          if (!capWatch && !torn) {
+            capWatch = setInterval(() => {
               try {
+                if (host.isApp && !host.isApp(iframe.contentWindow)) return;
                 host.setRemoteAllowed(hasCap(manifest, 'remote') && !capDisabled(manifest, 'remote'));
                 if (!hasCap(manifest, 'meet') || capDisabled(manifest, 'meet')) host.leaveAll();
               } catch (e) {}
@@ -5316,6 +5470,8 @@
         try { sig = originalBytes && GifOS.sign && GifOS.sign.readSig ? GifOS.sign.readSig(originalBytes) : null; } catch (e) { sig = null; }
         root.__gifosPermissions(policy, manifest, launchReq, {
           signer: sig && sig.type && sig.id ? { type: String(sig.type), id: String(sig.id) } : null,
+          // an app someone else shared: the sheet must be answered with a button before it reaches anything here
+          guest: guestAsks(manifest) ? { given: () => (appKeyPs.get(manifest) || Promise.resolve()).then(() => guestYes(manifest), () => false), give: () => giveGuestYes(manifest) } : null,
           // remote control awareness: switched per app by its unfakeable key (a copy claiming this appId never shares it)
           remoteAware: {
             get: () => { const k = appKeys.get(manifest); return !!(k && GifOS.remoteCtl && GifOS.remoteCtl.allowed('app:' + k)); },
@@ -5455,7 +5611,7 @@
     // While the seeded Calendar is open its page keeps listening doors, so messages from contacts arrive.
     if (calendarOn) { try { root.GifOS.calendarBridge.setActive(true); } catch (e) {} }
     iframe.srcdoc = buildAppHtml(files, manifest, gen, nonce, undefined, calendarOn);
-    return () => root.removeEventListener('message', handler);
+    return release;
   }
 
   // A per-mount secret the shim's unload beacon carries (see mountApp).
@@ -5665,14 +5821,18 @@
         onProgress: (frac, done, total) => splash.say(T('runtime.splash.unpacking', { name: appName,
           done: mbText(done * 0.75 / 1048576, 1), total: mbText(total * 0.75 / 1048576, 1) })),
       } : undefined;
-      return Promise.all([gif.decode(appBytes, unpackNote), store.getState(fileId)]).then(([archive, st]) => {
-        const locked = !!(lock && (lock.isLockedItem(item) || lock.isSealed(st)));
+      // The state's own row answers "is it sealed?" (a sealed state is one row, kept whole); the records are read
+      // only when a locked app's clear state has to be opened.
+      const rowP = store.appSkeleton ? store.appSkeleton(fileId) : store.getState(fileId);
+      return Promise.all([gif.decode(appBytes, unpackNote), rowP]).then(([archive, row]) => {
+        const locked = !!(lock && (lock.isLockedItem(item) || lock.isSealed(row)));
+        const stP = () => ((row && lock && lock.isSealed(row)) || !(row && row._perRecord) ? Promise.resolve(row) : store.getState(fileId));
         if (locked && !lockKey) {
           return refuse(T('runtime.status.locked'));
         }
         const go = (arch) => {
           if (!lockKey) return bootDecoded(arch, appBytes, rec, null, null);
-          const opened = (st && lock.isSealed(st)) ? lock.openState(st, lockKey) : Promise.resolve(st && st.collections ? st : { collections: {} });
+          const opened = stP().then((st) => ((st && lock.isSealed(st)) ? lock.openState(st, lockKey) : (st && st.collections ? st : { collections: {} })));
           return opened.then((initial) => bootDecoded(arch, appBytes, rec, lockKey, initial || { collections: {} }));
         };
         if (lockKey && archive && lock.isWrappedFiles(archive.files)) {
@@ -6005,6 +6165,7 @@
               // op.value already carries real Uint8Array bytes — the transport
               // revived them; no {$bin} decode needed.
               const targetId = op.op === 'put' ? (op.value && op.value.id) : op.key;
+              if (!guestRecordIdOk(targetId) || (op.op === 'delete' && targetId == null)) return;   // refused at the trust boundary
               if (meshLead.on && targetId != null && meshLead.keys.has(op.collection + '::' + targetId)) return;
               const storedP = (targetId != null) ? db.op('get', op.collection, targetId) : Promise.resolve(null);
               storedP.then((stored) => {
@@ -6073,12 +6234,12 @@
         });
       }
 
-      return db.load().then((state) => {
-        // First run of a snapshot GIF: hydrate the icon's DB from embedded state.
-        // A locked launch already unwrapped private data into makeDb; do not
-        // import leftover clear .state (there should not be any).
-        if (lockKey) return;
-        if (isEmptyState(state) && files['.state/db.json']) {
+      // First run of a snapshot GIF: hydrate the icon's DB from embedded state.
+      // A locked launch already unwrapped private data into makeDb; do not
+      // import leftover clear .state (there should not be any), nor read anything.
+      const firstRun = (lockKey || !files['.state/db.json']) ? Promise.resolve(false) : (db.isEmpty ? db.isEmpty() : db.load().then(isEmptyState));
+      return firstRun.then((empty) => {
+        if (empty) {
           try {
             const embedded = store.unpackJSON(gif.bytesToText(files['.state/db.json']));
             if (embedded && embedded.collections) return db.import(embedded);
@@ -6121,7 +6282,7 @@
         // Snapshot the state AT LOAD once, so the corner app-GIF and a
         // "data at connect time" steal share the same (memoized) bytes.
         const stealCtx = { connectState: connectState, cache: { bytes: null } };
-        mountApp(iframe, files, manifest, db, appBytes, netPolicy, fileId, launch, rec);
+        const unmount = mountApp(iframe, files, manifest, db, appBytes, netPolicy, fileId, launch, rec);
         if (root.__gifosOnApp) root.__gifosOnApp(appBytes, manifest);
         announceConn({ mode: 'local' });
         setStatus(T('runtime.status.running'));
@@ -6129,6 +6290,7 @@
           save: () => downloadSnapshot(appBytes, files, manifest, db, fileId),
           steal: (opts) => stealApp(appBytes, files, manifest, db, stealCtx, opts),
           becomeHost, sessionInfo, endSession,
+          stop: () => { try { unmount(); } catch (e) {} },
           // OS Help: markdown from help.md (or manifest.help) inside the GIF.
           help: () => (GifOS.help && GifOS.help.read) ? GifOS.help.read(files, manifest) : '',
           // Credits: credits.json + manifest name/version from the same sealed bytes.
@@ -6163,7 +6325,7 @@
     const subscribe = params && params.subscribe;
     if (!sid || typeof send !== 'function' || typeof subscribe !== 'function') return Promise.reject(new Error('bad stage bus params'));
     const setStatus = (m) => { if (statusEl) statusEl.textContent = m; };
-    let iframe = null, filesRef = null, manifestRef = null, appBytes = null, mounted = false;
+    let iframe = null, filesRef = null, manifestRef = null, appBytes = null, mounted = false, unmountApp = null;
     let mirror = { collections: {} };
     let dataVis = {};
     const localCols = new Map(); // private collections stay per-tab (never proposed)
@@ -6337,17 +6499,18 @@
       const mount = () => {
         if (mounted) return; mounted = true;
         trace('mounted');
+        if (mountEl && manifestRef) roomMounts.add(manifestRef);   // a guest: abilities wait for this person's yes
         // Pool AFTER the manifest lands — capabilities.pool is the app's own
         // declaration, and until the bytes arrive this client does not know
         // what app it is running, let alone what it is allowed to share.
-        if (mountEl && poolHosts(manifestRef).length && !capDisabled(manifestRef, 'pool')) poolAttach({ send: send }, params.self);
+        if (mountEl && poolHosts(manifestRef).length) poolAttach({ send: send }, params.self, () => !capDisabled(manifestRef, 'pool'));
         if (mountEl) { iframe = makeIframe(); mountEl.innerHTML = ''; mountEl.appendChild(iframe); }
         if (manifestRef && manifestRef.room) db.roomP = Promise.all([roomLib(), personKey(manifestRef)]).then(([AR, me]) => {
           if (!AR.spec(manifestRef.room)) return null;
           roomC = makeRoomClient(manifestRef, AR, me, send, sid, () => itemsOf(ROOM_COL).session || null, !mountEl);
           return roomC;
         }).catch(() => null);
-        if (mountEl) mountApp(iframe, filesRef, manifestRef, db, appBytes, makeNetPolicy(null, manifestRef));
+        if (mountEl) unmountApp = mountApp(iframe, filesRef, manifestRef, db, appBytes, makeNetPolicy(null, manifestRef));
         // with no app frame, this person is in the app's roster from the mount (an app frame's gifos.people() does it)
         else personKey(manifestRef).then((me) => roomRoster(me, manifestRef)).catch(() => {});
         if (root.__gifosOnApp) root.__gifosOnApp(appBytes, manifestRef);
@@ -6440,7 +6603,7 @@
 
       setStatus(T('runtime.status.connected'));
       return {
-        stop: () => { try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
+        stop: () => { try { unsub && unsub(); } catch (e) {} clearInterval(actSweep); if (unmountApp) { try { unmountApp(); } catch (e) {} unmountApp = null; } if (roomC) { roomC.stop(); roomC = null; } for (const k of [...pendingActs.keys()]) settle(k, false); pendingActs.clear(); poolDetach(); },
         // ONE RUNTIME (docs/one-runtime.md): the client's mirror is the room's
         // survival story. snapshot() packs app bytes + the owner-verified
         // mirror into a snapshot GIF — the successor adopts it (resilient

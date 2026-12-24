@@ -61,7 +61,9 @@
   const LOCKED_KEY = 'gifos-care-locked';   // '1' while locked: a reload keeps the lock
   const PID_KEY = 'gifos-care-pid';         // the care pass id this device held last (a license change is a change of it)
   const STOPPED_KEY = 'gifos-care-stopped'; // {at, why, pid}: the organization revoked this device's pass
+  const TRIES_KEY = 'gifos-care-tries';     // {n, at}: wrong PINs in a row and when the last was (the wait between tries grows with n; it never wipes)
   const KEEP_KEY = 'gifos-care-keep';       // {at}: an unlocked staff page of this device hid at `at` (its own navigation, or a hide not yet long)
+  const SEEN_KEY = 'gifos-care-seen';       // {vis, touch}: the newest time ANY unlocked page of this device was on screen / touched
   const PIN_MIN = 6;
   const PIN_RE = /^[0-9]{6,12}$/;
   const PIN_ITER = 600000;                  // as GifOS.lock's passphrase: ~0.3-1 s once per unlock
@@ -129,6 +131,19 @@
   // active(): a lock may show on this page (care on, or the wall).
   function active() { return on() || wallNow; }
   function keepMs() { return GifOS.timings.CARE_NAV_KEEP_MS; }
+  // ---- one idle and hidden clock per device (the lock is one word for every tab) ------------------------------------------
+  // Each lockable page writes when it was last on screen and touched; a hidden page locks only when no page of this device
+  // was on screen for CARE_NAV_KEEP_MS plus one lock tick (another tab's own write may be a tick old), and idle time counts
+  // from the newest touch in any tab. Else a second, hidden tab locked the device under a person busy in the first.
+  const TOUCH_WRITE_MS = () => GifOS.timings.CARE_LOCK_TICK_MS;   // a touch is written at most once a lock tick (idle time is minutes; pointer moves come every few ms)
+  let touchWrote = 0, myVis = 0;   // myVis: this page's own last 'on screen' write (never proof of ANOTHER page on screen)
+  function seen() { const s = readJson(SEEN_KEY); return s && typeof s === 'object' ? s : {}; }
+  function saw(vis, touched) {
+    const s = seen(), o = { vis: Math.max(Number(s.vis) || 0, vis || 0), touch: Math.max(Number(s.touch) || 0, touched || 0) };
+    if (o.vis !== s.vis || o.touch !== s.touch) writeJson(SEEN_KEY, o);
+    return o.vis;
+  }
+  function seenElsewhere(at) { const v = Number(seen().vis) || 0; return v > 0 && v !== myVis && at - v < keepMs() + GifOS.timings.CARE_LOCK_TICK_MS; }
   function idleMs() { if (wallNow) return wallMin() * 60000; return on() ? ((staffNow && staffNow.idleLockMin) || (SUB() ? SUB().CARE_IDLE_MIN : 5)) * 60000 : 0; }
 
   // ---- the audit log (js/care-audit.js), when loaded -----------------------------------------------------------------
@@ -136,7 +151,7 @@
   function note(kind, fields) {
     if (!readOnce) { if (early.length < 32) early.push([kind, fields, now()]); refresh().catch(() => {}); return; }
     if (!on()) return;
-    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})); } catch (e) {}
+    try { if (GifOS.careAudit && GifOS.careAudit.add) GifOS.careAudit.add(kind, Object.assign({ staffId: staffNow ? staffNow.staffId : null, role: role() }, fields || {})).catch(() => {}); } catch (e) {}   // a refused write shows on the staff line (careAudit.unsaved)
   }
   function noteRoom(kind, tag) { note(kind, { room: tag }); }
 
@@ -197,6 +212,7 @@
   }
   function touch() {
     lastTouch = now();
+    if (lockable() && lastTouch - touchWrote >= TOUCH_WRITE_MS()) { touchWrote = lastTouch; saw(0, lastTouch); }
     if (follower()) { try { if (root.parent.GifOS.care) root.parent.GifOS.care.touch(); } catch (e) {} }   // a frame's touch is the outer page's
   }
   function recording(onNow) { recordingNow = !!onNow; }
@@ -210,20 +226,23 @@
     if (wallNow) hidden = false;   // a wall runs on with its screen away (the app's foreground service): only idle time locks it
     if (hidden && !recordingNow) {
       if (!hiddenSince) { hiddenSince = at; writeJson(KEEP_KEY, { at }); }
-      if (at - hiddenSince >= keepMs()) { lock('hidden'); return 'hidden'; }
+      if (at - hiddenSince >= keepMs() && !seenElsewhere(at)) { lock('hidden'); return 'hidden'; }
       return null;
     }
     if (hiddenSince) {   // back on screen: a hide that lasted is a hidden screen (a frozen page's clock did not run)
       const was = hiddenSince; hiddenSince = 0; writeJson(KEEP_KEY, null);
-      if (!recordingNow && at - was >= keepMs()) { lock('hidden'); return 'hidden'; }
+      if (!recordingNow && at - was >= keepMs() && !seenElsewhere(at)) { lock('hidden'); return 'hidden'; }
     }
+    if (!hidden) myVis = saw(at, 0);   // while on screen the newest word is this page's
     const ms = idleMs();
-    if (ms > 0 && at - lastTouch >= ms) { lock('idle'); return 'idle'; }
+    if (ms > 0 && at - Math.max(lastTouch, Number(seen().touch) || 0) >= ms) { lock('idle'); return 'idle'; }
     return null;
   }
   function done(how) {
+    writeJson(TRIES_KEY, null);
     try { store().removeItem(LOCKED_KEY); } catch (e) {}
     lastTouch = now(); hiddenSince = 0;
+    myVis = saw(lastTouch, lastTouch);   // the unlock is a touch on a page on screen, for every tab of this device
     note('unlock', { how });
     tell('unlock');
     return { ok: true };
@@ -256,18 +275,32 @@
       return done('passkey');   // the passkey just verified the person: this is the unlock
     } catch (e) { return { error: (e && e.message) || 'The passkey did not work here.' }; }
   }
+  // pinWait(at?) -> ms left before the next PIN try is taken (0: now). After CARE_PIN_FREE_TRIES wrong PINs in a row each further
+  // one doubles the wait (CARE_PIN_WAIT_MS up to CARE_PIN_WAIT_MAX_MS). Kept on the device; a passkey or a right PIN clears it.
+  function pinWait(at) {
+    const t = readJson(TRIES_KEY), T = GifOS.timings;
+    const over = t && Number(t.n) - T.CARE_PIN_FREE_TRIES;
+    if (!(over > 0)) return 0;
+    const wait = Math.min(T.CARE_PIN_WAIT_MAX_MS, T.CARE_PIN_WAIT_MS * Math.pow(2, Math.min(over, 30) - 1));
+    return Math.max(0, Math.min(wait, Number(t.at) + wait - (at == null ? now() : at)));
+  }
+  function waitWords(ms) { const s = Math.ceil(ms / 1000); return s < 60 ? s + (s === 1 ? ' second' : ' seconds') : Math.ceil(s / 60) + (s <= 60 ? ' minute' : ' minutes'); }
   // unlock({pin} | {passkey: true}) -> {ok} | {error} | {stopped: true}. A stopped device wipes instead.
   async function unlock(o) {
     o = o || {};
     if (isStopped()) { wipe(); return { stopped: true }; }
     const u = readJson(UNLOCK_KEY);
     if (!u) return { error: 'Set up how you unlock this device first.' };
+    if (u.kind === 'pin') { const w = pinWait(); if (w > 0) return { error: 'Too many wrong PINs. Wait ' + waitWords(w) + ', then try again.', wait: w }; }
     let ok = false;
     try {
       if (u.kind === 'pin') ok = typeof o.pin === 'string' && PIN_RE.test(o.pin) && (await pinCheck(o.pin, b64d(u.salt), u.iter)) === u.check;
       else if (u.kind === 'passkey' && GifOS.lock) ok = !!(await GifOS.lock.assertLock(u.meta));
     } catch (e) { ok = false; }
-    if (!ok) { note('unlock-failed', { how: u.kind }); return { error: u.kind === 'pin' ? 'Wrong PIN.' : 'The passkey did not unlock this device.' }; }
+    if (!ok) {
+      note('unlock-failed', { how: u.kind });
+      if (u.kind === 'pin') { const t = readJson(TRIES_KEY); writeJson(TRIES_KEY, { n: (t && Number(t.n) || 0) + 1, at: now() }); const w = pinWait(); if (w > 0) return { error: 'Wrong PIN. Wait ' + waitWords(w) + ', then try again.', wait: w }; }
+      return { error: u.kind === 'pin' ? 'Wrong PIN.' : 'The passkey did not unlock this device.' }; }
     return done(u.kind);
   }
 
@@ -282,13 +315,16 @@
     tell('stopped');
   }
   // wipe(): the care pass, its key and this device's unlock leave the device. The audit log stays (it is the
-  // organization's record, signed while the key was here). The device then reads as a visitor, or as nothing.
+  // organization's record, signed while the key was here). The device then reads as a visitor, or as nothing: once the
+  // pass is really gone the stopped and locked words go too (else the lock came back at every refresh, for ever). A wipe
+  // that could not run keeps them, so a device still holding its pass never slips back to an unlocked staff device.
   function wipe() {
-    let n = 0;
-    try { n = subs() && subs().careWipe ? subs().careWipe() : 0; } catch (e) {}
-    writeJson(UNLOCK_KEY, null);
+    let n = 0, gone = false;
+    try { if (subs() && subs().careWipe) { n = subs().careWipe(); gone = true; } } catch (e) { gone = false; }
+    writeJson(UNLOCK_KEY, null); writeJson(TRIES_KEY, null);
     note('wiped', { wallets: n });
     staffNow = null; peers.clear();
+    if (gone) { writeJson(STOPPED_KEY, null); writeJson(KEEP_KEY, null); try { store().removeItem(LOCKED_KEY); } catch (e) {} }
     tell('wiped');
     return n;
   }
@@ -314,7 +350,7 @@
 
   GifOS.care = {
     PIN_MIN, on, active, wall, wallMin, setWallMin, WALL_PICKS, envCare, role, may, refusal, allow, staff, myName, idleMs, refresh,
-    lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock,
+    lockable, follower, locked, isStopped, hasUnlock, unlockKind, lock, touch, tick, recording, setPin, setPasskey, unlock, pinWait,
     stopped: stop, wipe,
     note, noteRoom, proofFor, checkPeer, peerStaff, peerLabel, peers: peerList,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },

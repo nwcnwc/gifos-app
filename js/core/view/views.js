@@ -493,31 +493,20 @@
     return s;
   }
 
+  // A peer's picture comes only from the core's checked avatar (peer.avatarUrl: the bytes matched their hash and passed
+  // the explicit-image check). A status is the peer's own free text: a picture named there would be drawn unchecked and
+  // unblurred, and fetched from a server the peer picks. Only a picture held on this device (data:image/, blob:) is drawn.
   function avatarUrl(st, peer) {
-    const cands = [];
-    st = st || {};
-    if (typeof st.avatar === 'string') cands.push(st.avatar);
-    if (typeof st.av === 'string') cands.push(st.av);
-    if (typeof st.avatarUrl === 'string') cands.push(st.avatarUrl);
-    if (peer) {
-      if (typeof peer.avatarUrl === 'string') cands.push(peer.avatarUrl);
-      if (typeof peer.avatarSrc === 'string') cands.push(peer.avatarSrc);
-    }
-    try {
-      const A = GifOS.avatar;
-      if (A && typeof A.urlFor === 'function') {
-        const u = A.urlFor(peer && (peer.id || peer.peerId));
-        if (typeof u === 'string') cands.push(u);
-      }
-    } catch (e) {}
-    for (let i = 0; i < cands.length; i++) if (cands[i]) return cands[i];
-    return '';
+    const u = peer && typeof peer.avatarUrl === 'string' ? peer.avatarUrl : '';
+    return localPic(u) ? u : '';
   }
+  function localPic(u) { return typeof u === 'string' && /^(data:image\/|blob:)/i.test(u); }
 
   function paintAvatar(el, url, initials) {
     if (!el) return;
     const grad = 'linear-gradient(160deg, var(--tile-shade, #3b4d78), var(--tile-shade-2, #243252))';
     if (initials) el.dataset.initials = initials;
+    if (url && !localPic(url)) url = '';   // never a remote fetch from a tile
     if (url) {
       const safe = String(url).replace(/["\\\n\r]/g, '');
       // The photo sits in the middle. The shade stays visible around it.
@@ -648,6 +637,8 @@
     const W = cell * g.cols, H = cell * g.rows;
     if (c.canvas.width !== W) c.canvas.width = W;
     if (c.canvas.height !== H) c.canvas.height = H;
+    // the blur size for its cells (css/meet.css: the canvas wears the video's level, which the plane writes)
+    if (c.gcols !== g.cols) { c.gcols = g.cols; try { c.canvas.style.setProperty('--stad-cols', String(g.cols)); } catch (e) {} }
     c.ctx.fillStyle = '#101418';
     c.ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < keep.length; i++) {
@@ -700,6 +691,7 @@
     stadClose.cols = cols;
     stadClose.layCols = spec.layCols | 0;
     stadClose.keep = keep;
+    try { const bw = Math.round(Math.max(stadClose.canvas.offsetWidth || 0, stadClose.canvas.offsetHeight || 0)); if (bw > 0) stadClose.canvas.style.setProperty('--bw', bw + 'px'); } catch (e) {}   // re-measured on each layout pass
     drawStadClose(stadClose);
   }
 
@@ -1546,14 +1538,20 @@
       const prev = ML.loadFloat(store, kind, orient());
       if (prev && prev.s > 0) spot.s = prev.s; // a move keeps a resized tile's size
       ML.saveFloat(store, kind, orient(), spot);
-      const stop = function (ev) {
+      // The click a drag ends with is not a tap. A touch drag past the slop (or a cancelled one) ends with no click at
+      // all, so the stopper is also dropped by the next pointerdown: it can never eat the next real tap.
+      unswallow();
+      swallow = function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        doc.removeEventListener('click', stop, true);
+        unswallow();
       };
-      doc.addEventListener('click', stop, true);
+      doc.addEventListener('click', swallow, true);
       relayout();
     }
+    let swallow = null;
+    function unswallow() { if (swallow) { doc.removeEventListener('click', swallow, true); swallow = null; } }
+    doc.addEventListener('pointerdown', unswallow, true);
     doc.addEventListener('pointerup', endDrag);
     doc.addEventListener('pointercancel', endDrag);
     doc.addEventListener('dblclick', function (e) {

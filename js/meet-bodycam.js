@@ -138,6 +138,10 @@
     return out('mark', 'mark');
   }
 
+  // isRecording(name) -> true for a recorded media segment this file keeps (the one rule the recorder's own names follow and the
+  // Bodycam page counts by): buf-/event-/audio-/meeting- + any media extension, sealed ('.gifosseal' after it) or not; never
+  // an event note (.json), a chain (.jsonl) or credentials (.c2pa).
+  function isRecording(name) { return /^(?:buf|event|audio|meeting)-.*\.(?:webm|mp4|m4a)$/.test(String(name || '').replace(/\.gifosseal$/i, '')); }
   // The EVENT files older than keepMs (by the event's start time in the name: event-<start>..., meeting-<start>-...).
   function eventsExpired(names, now, keepMs) {
     if (!(keepMs > 0)) return [];
@@ -346,6 +350,12 @@
   const duty = () => { try { return core && typeof core.duty === 'function' ? core.duty() : null; } catch (e) { return null; } };
   const eff = () => effective(settings(), duty());
   const allowed = () => { try { return !core || typeof core.recordAllowed !== 'function' || core.recordAllowed() !== false; } catch (e) { return true; } };
+  // The resident's Pause (the care camera seat's own privacy control, held in the Core: core.paused()): nothing records
+  // while it is on, not the ring, not shift audio, not an event. Clones of the meeting's tracks keep their own on/off, so
+  // the meeting's tracks going off does not stop them: they are dropped here.
+  const paused = () => { try { return !!(core && typeof core.paused === 'function' && core.paused()); } catch (e) { return false; } };
+  const recordable = () => allowed() && !paused();
+  const offWhy = () => (!allowed() ? 'no-record' : 'paused');
   let event = null;      // {why, from, since, i, segs, bytes, pre[] | van: true}
   let stoppedAt = 0;     // when this seat's own stop (the wearer, the app) last ended an event: a peer's edge waits
   let shift = null;      // segRecorder of the shift audio
@@ -544,14 +554,14 @@
     chainAdd('shift-on', { kind: s.kind, audioDays: s.audioDays, location: s.location });
     recover(signerReady).catch((e) => note('recover-fail', { err: String(e && e.message || e) }));
     if (s.kind !== 'wearer' || typeof root.MediaRecorder !== 'function') return;
-    if (allowed()) startRing();
+    if (recordable()) startRing();
     startShiftAudio();
   }
 
   // The shift's audio (audio-<at>, kept audioDays): while this seat's setting or duty asks for it.
   async function startShiftAudio() {
     const s = eff();
-    if (!shiftAt || shift || s.kind !== 'wearer' || !(s.audioDays > 0) || !allowed() || typeof root.MediaRecorder !== 'function') return;
+    if (!shiftAt || shift || s.kind !== 'wearer' || !(s.audioDays > 0) || !recordable() || typeof root.MediaRecorder !== 'function') return;
     const a = await audioTrack();
     if (!a || shift) return;
     const m = mime('audio');
@@ -575,7 +585,7 @@
   async function trigger(why, from) {
     const s = eff();
     if (!s.on || !core) { note('trigger-ignored', { why, from: from || '', on: s.on, attached: !!core }); return false; }
-    if (!allowed()) { note('trigger-refused', { why, from: from || '', room: 'no-record' }); return false; }
+    if (!recordable()) { note('trigger-refused', { why, from: from || '', room: offWhy() }); return false; }   // refused, never deferred: a pause ending must not start a recording by itself
     if (event) { note('trigger-while-on', { why, from: from || '' }); return false; }
     const since = Date.now();
     event = { why: why || 'manual', from: from || '', since, i: 0, segs: 0, bytes: 0, pre: [] };
@@ -638,13 +648,14 @@
     try { joined = !!core.joined(); } catch (e) {}
     if (!joined) return;
     if (!shiftAt) startShift();
-    else if (s.kind === 'wearer' && allowed() && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
+    else if (s.kind === 'wearer' && recordable() && (!ring || ring.dead)) startRing();   // the camera came on (or back): the ring starts
     // Shift audio is recording too: it runs only where the room allows recording, like the ring.
-    if (shiftAt && !shift && s.audioDays > 0 && allowed()) startShiftAudio();
+    if (shiftAt && !shift && s.audioDays > 0 && recordable()) startShiftAudio();
     else if (shift && !(s.audioDays > 0)) { shift.stop(); shift = null; note('shift-audio-off', {}); chainAdd('shift-audio-off', {}); }
-    else if (shift && !allowed()) { shift.stop(); shift = null; note('shift-audio-off', { why: 'no-record' }); chainAdd('shift-audio-off', { why: 'no-record' }); }
-    if (event && !allowed()) stop('no-record');   // the room forbids recording now (a monitor room without monitorRecord)
-    if (ring && !ring.dead && !allowed()) { ring.stop(); ring = null; note('ring-off', { why: 'no-record' }); chainAdd('ring-off', { why: 'no-record' }); }   // nor does the shift's ring
+    else if (shift && !recordable()) { const w = offWhy(); shift.stop(); shift = null; note('shift-audio-off', { why: w }); chainAdd('shift-audio-off', { why: w }); }
+    if (event && !recordable()) stop(offWhy());   // the room forbids recording now (a monitor room without monitorRecord), or the person paused
+    if (ring && !ring.dead && !recordable()) { const w = offWhy(); ring.stop(); ring = null; note('ring-off', { why: w }); chainAdd('ring-off', { why: w }); }   // nor does the shift's ring
+    if (paused() && (videoClone || audioClone)) { for (const t of [videoClone, audioClone]) { try { if (t) t.stop(); } catch (e) {} } videoClone = audioClone = null; }   // no live copy of a paused camera or microphone
     // The ⏺ shows while this seat records: another stop (the meeting recorder's) must not take it down.
     if (event && event.rec) { try { if (!core.recOn()) core.setRec(true); } catch (e) {} }
     const now = Date.now();
@@ -703,7 +714,7 @@
     };
   }
 
-  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, eventsExpired, overQuota, effective, sanitize, STORE_LINE,
+  GifOS.bodycam = { settings, save, attach, detach, peerStatus, trigger, stop, state, files, purge, log: () => trace.slice(), risingEdge, expired, eventsExpired, isRecording, overQuota, effective, sanitize, STORE_LINE,
     canon, chainNext, chainCheck, sha256hex, CHAIN_ZERO: ZERO, bufDue, press, pressRule };
   if (typeof module === 'object' && module.exports) module.exports = GifOS.bodycam;
 })(typeof window !== 'undefined' ? window : globalThis);

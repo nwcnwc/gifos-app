@@ -43,6 +43,7 @@
     BC_QUIET_GRACE_MS: 4000,   // ms
     BC_RECONNECT_MS: 60000,   // ms
     BELL_ALONE_MS: 6000,   // ms
+    BELL_HTTP_MS: 5000,   // ms
     BELL_RENEW_BEFORE_MS: 2628000000,   // ms
     BGQ_ALONE_MS: 30000,   // ms
     BGQ_CONCEAL_PCT: 2,   // pct
@@ -93,6 +94,7 @@
     CAM_ESC_MS: 120000,   // ms
     CAM_FALL_STILL_MS: 4000,   // ms
     CAM_FALL_WIN_MS: 3000,   // ms
+    CAM_GRAB_STALL_MS: 32500,   // ms
     CAM_LOOK_MS: 500,   // ms
     CAM_MOTION_BEAT_MS: 5000,   // ms
     CAM_POSE_BURST_GAP_MS: 20000,   // ms
@@ -100,13 +102,19 @@
     CAM_POSE_DUTY_PHONE_PCT: 5,   // pct
     CAM_POSE_GAP_MAX_MS: 15000,   // ms
     CAM_RERING_MS: 300000,   // ms
+    CAM_REVIVE_BACKOFF_CAP_MS: 60000,   // ms
+    CAM_REVIVE_BACKOFF_MS: 3000,   // ms
     CAM_RINGS_MAX: 8,   // count
+    CAM_RING_RETRY_MS: 5000,   // ms
     CAM_STILL_MS: 7200000,   // ms
     CAM_THUMB_MAX_MS: 60000,   // ms
     CAM_THUMB_MS: 5000,   // ms
     CARE_CAM_TICK_MS: 2000,   // ms
     CARE_LOCK_TICK_MS: 5000,   // ms
     CARE_NAV_KEEP_MS: 5000,   // ms
+    CARE_PIN_FREE_TRIES: 3,   // count
+    CARE_PIN_WAIT_MAX_MS: 900000,   // ms
+    CARE_PIN_WAIT_MS: 30000,   // ms
     CARE_REFRESH_MS: 30000,   // ms
     CARE_WALL_LOCK_MIN: 15,   // min
     CARRY_ASK_MS: 4000,   // ms
@@ -254,6 +262,7 @@
     MASS_MANY: 3,   // count
     MAX_OUT_SEC: 8,   // s
     MESH_BOOT_WATCH_MS: 10000,   // ms
+    MIC_ALLOW_WAIT_MS: 32500,   // ms
     MIC_GRANT_AWAY: 600000,   // ms
     MIC_HOLD_MS: 500,   // ms
     MIC_LETGO_GRACE: 15000,   // ms
@@ -265,6 +274,7 @@
     MOD_PARK_MS: 600000,   // ms
     MOD_SIGN_MS: 120000,   // ms
     MON_JOIN_GAP_MS: 500,   // ms
+    MON_OFFLINE_GRACE_MS: 20000,   // ms
     MOS_DARK_MS: 700,   // ms
     MOS_FLOWED_RECENT: 10000,   // ms
     MOS_GRACE: 5000,   // ms
@@ -304,6 +314,7 @@
     PAYPAL_KEEP_MS: 21600000,   // ms
     PAYPAL_POLL_MS: 2000,   // ms
     PAY_CONFIRM_ARM_MS: 500,   // ms
+    PAY_FETCH_TIMEOUT_MS: 2800,   // ms
     PINCH_DOUBLE_TAP_MS: 300,   // ms
     PINCH_QUIET_MS: 300,   // ms
     PIPE_HOLD_EVERY_MS: 1000,   // ms
@@ -485,7 +496,10 @@
     TURN_THROTTLE_LOOK_MS: 2000,   // ms
     TURN_THROTTLE_UP_MS: 10000,   // ms
     TURN_WEB_LOOKUP_MS: 5000,   // ms
+    TV_AIR_RETRY_MAX_MS: 300000,   // ms
+    TV_AIR_RETRY_MS: 60000,   // ms
     TV_COUNT_WAIT_MS: 2000,   // ms
+    TV_HTTP_MS: 16000,   // ms
     UNOWNED_PC_MS: 15000,   // ms
     UPDATE_CHECK_MEETING_MS: 600000,   // ms
     UPDATE_CHECK_MS: 60000,   // ms

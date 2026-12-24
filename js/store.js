@@ -361,7 +361,7 @@
   async function refreshInstalled() {
     installedByAppId = {};
     try {
-      const metas = store.allFileMeta ? await store.allFileMeta() : await store.allFiles();
+      const metas = await store.allFileMeta();
       for (const f of metas) {
         if (!f.isApp || !f.appId) continue;
         const size = f.size != null ? f.size : (f.bytes ? (f.bytes.byteLength || f.bytes.length || 0) : null);
@@ -390,10 +390,18 @@
     return hay.includes(q);
   }
 
+  // Every outbound link a listing supplies goes through here: https only and
+  // no user:password part, else no link. The page never takes a URL scheme
+  // from the catalog on trust (a javascript: link would run as this site).
+  function safeHref(u) {
+    try { const x = new URL(String(u || '')); return (x.protocol === 'https:' && !x.username && !x.password) ? x.href : ''; }
+    catch (e) { return ''; }
+  }
   function personLink(p) {
     if (!p || !p.name) return '';
-    return p.url
-      ? '<a href="' + esc(p.url) + '" rel="noopener">' + esc(p.name) + '</a>'
+    const href = safeHref(p.url);
+    return href
+      ? '<a href="' + esc(href) + '" rel="noopener">' + esc(p.name) + '</a>'
       : esc(p.name);
   }
 
@@ -659,7 +667,8 @@
     // the same dead end as a silent "Install — free".
     const why = (normal) => esc(tooOld(app) ? T('store.card.needsNewer') : normal);
     const feature = GifOS.cash ? GifOS.cash.featureHref(app.slug) : '';
-    const donate = app.basedOn && app.basedOn.donate;
+    const donate = safeHref(app.basedOn && app.basedOn.donate);
+    const homepage = safeHref(app.homepage);
     detailEl.innerHTML =
       '<button class="back" id="back">' + esc(T('store.detail.back')) + '</button>' +
       '<div class="head"><div>' +
@@ -767,8 +776,8 @@
         fact(T('store.fact.signature'), app.signature && app.signature.id
           ? esc(T('store.fact.signedBy', { id: app.signature.id })) : esc(T('store.fact.notSigned'))) +
         (caps.length ? fact(T('store.fact.abilities'), '<span class="caps">' + caps.map((c) => '<span class="pill">' + esc(c) + '</span>').join(' ') + '</span>') : '') +
-        (app.homepage ? fact(app.basedOn ? T('store.fact.thisPort') : T('store.fact.source'),
-          '<a href="' + esc(app.homepage) + '" rel="noopener">' + esc(T('store.fact.sourceLink')) + '</a>') : '') +
+        (homepage ? fact(app.basedOn ? T('store.fact.thisPort') : T('store.fact.source'),
+          '<a href="' + esc(homepage) + '" rel="noopener">' + esc(T('store.fact.sourceLink')) + '</a>') : '') +
         // Donate is THEIRS (basedOn.donate), a fact among the other outbound
         // links — not an Install-row button next to Feature this listing.
         (donate

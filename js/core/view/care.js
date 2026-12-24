@@ -29,19 +29,22 @@
     const M = () => GifOS.careMonitor || {};
     const mk = (tag, attrs, text) => { const e = doc.createElement(tag); for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
     const hhmm = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
-    // camera(state, act): state {on, paused (until, ms; 0 = live), picks [pause minutes], watching [names], lookIn (text or
-    // null), dark}; act(what, min): 'pause' (one of the picks) | 'resume' | 'help' (the Core decides; this only reports the press).
+    // camera(state, act): state {on, paused (until, ms; 0 = live), picks [pause minutes], watching [names], lookIn (text while
+    // that seat looks in, or null), lookedIn ({text, at} once it left, or null), lookAt, dark}; act(what, min): 'pause' (one of the picks) | 'resume' | 'help' (the Core decides; this only reports the press).
     function camera(state, act) {
       if (!state || !state.on) { if (box) { box.remove(); box = null; } return; }
       if (!doc.getElementById('care-cam-css')) { const st = mk('style', { id: 'care-cam-css' }); st.textContent = CAM_CSS; (doc.head || doc.documentElement).appendChild(st); }
       if (!box) { box = mk('div', { id: 'care-cam', role: 'status', 'aria-live': 'polite' }); doc.documentElement.appendChild(box); }   // outside the body: a lock's inert never reaches it
-      const look = state.lookIn || (box.dataset.look || '');
-      box.dataset.look = look;
+      // the Core holds the look-in (present while that seat receives the picture, then past with its time); only a
+      // new look-in is announced as an alert, never a repaint of the same one
+      const look = state.lookIn || (state.lookedIn && state.lookedIn.text ? state.lookedIn.text + ' at ' + hhmm(state.lookedIn.at) : '');
+      const fresh = !!state.lookIn && String(state.lookAt || '') !== (box.dataset.lookAt || '');
+      if (state.lookIn) box.dataset.lookAt = String(state.lookAt || '');
       box.textContent = '';
       box.appendChild(mk('div', { class: 'care-cam-line', 'data-care-cam': 'line' }, state.paused ? 'Camera paused until ' + hhmm(state.paused) + '. It comes back on by itself.' : (M().MONITORED_TEXT || 'This room is monitored. Camera and microphone on.')));
       const who = M().watchingText ? M().watchingText(state.watching || []) : '';
       if (who) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'who' }, who));
-      if (look) box.appendChild(mk('div', { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' }, look));
+      if (look) box.appendChild(mk('div', fresh ? { class: 'care-cam-look', 'data-care-cam': 'look', role: 'alert' } : { class: 'care-cam-look', 'data-care-cam': 'look' }, look));
       if (state.dark) box.appendChild(mk('div', { class: 'care-cam-who', 'data-care-cam': 'dark' }, 'Too dark to watch.'));
       const btns = mk('div', { class: 'care-cam-btns' });
       if (state.paused) { const b = mk('button', { type: 'button', 'data-care-cam': 'resume' }, 'Turn the camera back on'); b.onclick = () => { try { act('resume'); } catch (e) {} }; btns.appendChild(b); }
@@ -89,6 +92,8 @@
     // A locked care device shows nothing of the meeting: a floating picture (picture-in-picture) closes with the lock.
     try { if (doc.pictureInPictureElement && doc.exitPictureInPicture) doc.exitPictureInPicture().catch(() => {}); } catch (e) {}
     try { if (root.documentPictureInPicture && root.documentPictureInPicture.window) root.documentPictureInPicture.window.close(); } catch (e) {}
+    // An element full screen (the Focus view) paints above every z-index outside it: it would bury the lock.
+    try { const F = GifOS.viewKit && GifOS.viewKit.fullscreen; if (F && F.release) F.release(); } catch (e) {}
   }
 
   // ---- the lock screen --------------------------------------------------------------------------------------------------
@@ -100,14 +105,19 @@
     }
     return overlay.firstChild;
   }
-  function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }
+  function closeLock() { if (overlay) { overlay.remove(); overlay = null; } setInert(false); }   // a lock opened again always rebuilds
   function say(box, words) { const e = box.querySelector('.care-err'); if (e) e.textContent = words || ''; }
   function paintLock() {
     if (!C.active() || !C.locked() || C.follower()) { closeLock(); return; }   // a frame never paints a lock: the outer page's covers it
     css(); exitFloat(); setInert(true);
     const box = lockBox();
-    box.textContent = '';
     const st = C.staff();
+    // The screen is rebuilt only when what it shows changes: the 30 s refresh and another tab's storage word repaint it,
+    // and a rebuild wiped a PIN being typed.
+    const sig = [C.isStopped(), C.hasUnlock(), C.unlockKind(), st ? st.staffName + '|' + st.role : ''].join('|');
+    if (overlay.dataset.sig === sig && box.firstChild) return;
+    overlay.dataset.sig = sig;
+    box.textContent = '';
     if (C.isStopped()) {
       box.appendChild(el('h2', { id: 'care-lock-title' }, 'This device was stopped'));
       box.appendChild(el('p', {}, 'Your organization stopped GifOS care on this device. Tap Continue to remove its care pass from this device. Ask your organization for a new one.'));
@@ -178,6 +188,7 @@
     chip.appendChild(el('span', { 'data-care': 'who' }, st ? '✓ ' + st.staffName + ' · ' + (ROLE_WORD[st.role] || st.role) : ROLE_WORD.visitor));
     if (C.lockable()) { const b = el('button', { type: 'button', 'data-care': 'lock-now' }, 'Lock'); b.onclick = () => { C.lock('tap'); paintLock(); }; chip.appendChild(b); }
     if (GifOS.careAudit && GifOS.careAudit.download && st) { const b = el('button', { type: 'button', 'data-care': 'audit-export' }, 'Audit log'); b.onclick = () => { GifOS.careAudit.download().catch(() => {}); }; chip.appendChild(b); }
+    if (GifOS.careAudit && GifOS.careAudit.unsaved && GifOS.careAudit.unsaved()) chip.appendChild(el('span', { 'data-care': 'audit-unsaved' }, 'Audit log cannot be saved: export it now'));
   }
 
   // ---- what the logic is fed ------------------------------------------------------------------------------------------
@@ -193,7 +204,7 @@
     root.addEventListener('pagehide', () => { C.tick(Date.now(), true); });   // the page leaves: its hide is written down for the next page (carried)
     setInterval(check, GifOS.timings.CARE_LOCK_TICK_MS);
     setInterval(() => { C.refresh().then(() => { paintChip(); paintLock(); }).catch(() => {}); }, GifOS.timings.CARE_REFRESH_MS);
-    root.addEventListener('storage', (e) => { if (e && /^gifos-care-/.test(String(e.key || ''))) { paintLock(); paintChip(); } });   // another tab locked or unlocked
+    root.addEventListener('storage', (e) => { const k = String((e && e.key) || ''); if (/^gifos-care-/.test(k) && k !== 'gifos-care-seen') { paintLock(); paintChip(); } });   // another tab locked or unlocked (not its on-screen word)
   }
   C.onChange((what) => { if (what === 'lock' || what === 'stopped' || what === 'wiped') paintLock(); paintChip(); if (C.active()) wire(); });
   const start = () => C.refresh().then(() => { if (C.active()) { wire(); paintChip(); paintLock(); } }).catch(() => {});

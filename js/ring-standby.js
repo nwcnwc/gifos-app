@@ -136,6 +136,13 @@
   function onDoor(d, ev) {
     // A call I turned down from its push (below) is turned down here too when its knock arrives.
     if (ev.type === 'ring' && ev.to && turnedDown.has(ev.to) && Date.now() - turnedDown.get(ev.to) < T().MYROOM_RING_MS) { try { d.part.decline(ev.pid); } catch (e) {} return; }
+    // The knock that follows a push's ring IS that call: the ring is the knock's from now on, so the caller giving up
+    // (missed, stopped), a decline and Answer all go through the door's part like any knock's ring.
+    if (ev.type === 'ring' && ringing && ringing.push && !ringing.door && ev.to && ev.to === ringing.to) {
+      ringing.door = d; ringing.pid = ev.pid; ringing.push = null;
+      if (ringing.timer) { root.clearTimeout(ringing.timer); ringing.timer = 0; }
+      return;
+    }
     if (ev.type === 'ring') { if (!ringing) startRing({ door: d, pid: ev.pid, label: ev.label, to: ev.to, pair: !!ev.pair, ask: !!ev.ask, for: ev.for || '', others: ev.others || 0 }); return; }
     // Invites: a contact made (no tab moves: the person who opened it was not looking, or I accepted from here), and the
     // warning that someone else opened an invite already used.
@@ -235,6 +242,8 @@
     const k = GifOS.link && GifOS.link.splitKey(d.r), M = MR();
     if (!k || !k.room || !k.v || !M || !M.privFor(k.room, k.v)) return;   // only our own private rooms ring this way
     startRing({ push: { room: k.room, v: k.v }, label: String(d.label || 'Someone').slice(0, 44), to: d.r, pair: true });
+    // A push ring whose knock never comes here ends when the call's own ring time is up (the push's time, not mine).
+    if (ringing && ringing.push) ringing.timer = root.setTimeout(endRing, Math.max(0, (+d.at || 0) + T().MYROOM_RING_MS - Date.now()));
   }
   function answer() {
     const r = ringing; if (!r) return;

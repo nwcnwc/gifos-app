@@ -114,13 +114,25 @@
     return null;
   }
 
+  // A FRAME IN ASSEMBLY IS BOUNDED. A sender that never sets the end marker must not grow a head's memory: past
+  // MAX_FRAME_BYTES or MAX_FRAME_PARTS the frame is dropped (false), and the reader asks for a new key as for any broken frame.
+  const MAX_FRAME_BYTES = 2 * 1024 * 1024, MAX_FRAME_PARTS = 2000;
+  function framePart(st, payload, first) {
+    if (first) { st.parts = []; st.bytes = 0; }
+    if (st.bytes + payload.length > MAX_FRAME_BYTES || st.parts.length >= MAX_FRAME_PARTS) { st.parts = []; st.bytes = 0; st.started = false; return false; }
+    st.parts.push(Uint8Array.from(payload)); st.bytes += payload.length;
+    return true;
+  }
+
   function mix8(dst, src, a) { return clamp8(Math.round(dst + (src - dst) * a)); }
 
-  function packedSize(w, h) { return (w * h * 3) >> 1; }
+  // THE I420 LAYOUT, one description for every reader: chroma planes are half size rounded UP (an odd side keeps its last
+  // column or row of chroma, as the decoder has it). Frames from packedFrom carry it as `layout`.
   function planeOffsets(w, h) {
-    const ySize = w * h, cSize = (w * h) >> 2;
-    return { ySize: ySize, cSize: cSize, uOff: ySize, vOff: ySize + cSize, cW: w >> 1, cH: h >> 1 };
+    const ySize = w * h, cW = (w + 1) >> 1, cH = (h + 1) >> 1, cSize = cW * cH;
+    return { ySize: ySize, cSize: cSize, uOff: ySize, vOff: ySize + cSize, cW: cW, cH: cH };
   }
+  function packedSize(w, h) { return w * h + 2 * planeOffsets(w, h).cSize; }
   function allocI420(w, h) {
     const data = new Uint8Array(packedSize(w, h));
     const ySize = w * h;
@@ -560,7 +572,7 @@
       let slot = decoders.get(track);
       if (!slot) {
         slot = {
-          readers: 0, latest: null, needKey: true, parts: [], key: false, dead: false,
+          readers: 0, latest: null, needKey: true, parts: [], bytes: 0, key: false, dead: false,
           dec: null, unsub: null, chain: Promise.resolve(), track: track,
           seen: 0, assembled: 0, decoded: 0, dropped: 0, err: '',
           started: false, pic: null,
@@ -578,22 +590,22 @@
           try { parsed = parseVp8(rtp.payload, Vp8); } catch (e) { slot.err = String((e && e.message) || e).slice(0, 180); parsed = null; }
           if (!parsed) { if (!slot.err) slot.err = 'unparsed'; return; }
           if (parsed.start) {
-            slot.parts = [Uint8Array.from(parsed.payload)];
             slot.key = parsed.key;
             slot.pic = parsed.pictureId;
             slot.started = true;
+            if (!framePart(slot, parsed.payload, true)) { slot.needKey = true; slot.dropped++; askSoon(); return; }
           } else {
             // A continuation with no start, or of another picture, is not a frame.
             if (!slot.started) return;
             if (slot.pic != null && parsed.pictureId != null && parsed.pictureId !== slot.pic) {
               slot.started = false;
-              slot.parts = [];
+              slot.parts = []; slot.bytes = 0;
               return;
             }
-            slot.parts.push(Uint8Array.from(parsed.payload));
+            if (!framePart(slot, parsed.payload, false)) { slot.needKey = true; slot.dropped++; askSoon(); return; }
           }
           if (!(rtp.header && rtp.header.marker)) return;
-          const parts = slot.parts; slot.parts = [];
+          const parts = slot.parts; slot.parts = []; slot.bytes = 0;
           const isKey = slot.key;
           const started = slot.started;
           slot.started = false;
@@ -679,7 +691,7 @@
         const data = new Uint8Array(packedSize(w, h));
         const src = frame.data || new Uint8Array(0);
         data.set(src.subarray(0, Math.min(data.length, src.length)));
-        return { w: w, h: h, data: data, ts: ts };
+        return { w: w, h: h, data: data, ts: ts, layout: planeOffsets(w, h) };
       }
       const out = new Uint8Array(packedSize(w, h));
       const o = planeOffsets(w, h);
@@ -690,7 +702,7 @@
         out.set(src.subarray(uL.offset + row * uL.stride, uL.offset + row * uL.stride + o.cW), o.uOff + row * o.cW);
         out.set(src.subarray(vL.offset + row * vL.stride, vL.offset + row * vL.stride + o.cW), o.vOff + row * o.cW);
       }
-      return { w: w, h: h, data: out, ts: ts };
+      return { w: w, h: h, data: out, ts: ts, layout: o };
     }
 
     function source(track) {
@@ -715,7 +727,7 @@
       let busy = false, pending = null, up = false, lastPresent = 0;
       const keys = [], costs = [], captures = new Map();
       function pushCap(arr, v) { arr.push(v); if (arr.length > 200) arr.splice(0, arr.length - 200); }
-      let worker = null, readyResolve, readyReject;
+      let worker = null, readyResolve, readyReject, everUp = false, deaths = 0;
       const ready = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
 
       function ensure(w, h) {
@@ -867,7 +879,7 @@
       }
       function onWorker(msg) {
         if (!msg) return;
-        if (msg.type === 'up') { up = true; if (readyResolve) readyResolve(); return; }
+        if (msg.type === 'up') { up = true; everUp = true; if (readyResolve) readyResolve(); pump(); return; }
         if (msg.type === 'err') {
           forceKey = true;
           busy = false;
@@ -879,7 +891,7 @@
           return;
         }
         if (msg.type !== 'pkt') return;
-        busy = false;
+        busy = false; deaths = 0;
         if (typeof msg.dt === 'number') pushCap(costs, msg.dt);
         if (!closed && track && !track.stopped) writeFrame(msg);
         pump();
@@ -923,9 +935,26 @@
         if (key) pushCap(keys, { at: Date.now(), w: msg.w, h: msg.h });
       }
 
-      worker = new Worker('(' + workerMain.toString() + ')()', { eval: true, workerData: { libav: libavPath } });
-      worker.on('message', onWorker);
-      worker.on('error', function (e) { if (readyReject) { readyReject(e); readyReject = null; } });
+      // THE ENCODER THREAD CAN DIE (the wasm aborts: out of memory, a codec assert). A thread that was up and ends is replaced
+      // here, so the track and its SSRC stay: the newest waiting picture goes to the new thread, as a key. A few deaths in a
+      // row (none sent a packet between) end the surface: it is `dead`, its track ends, and the plane builds a new pack.
+      const MAX_DEATHS = 3;
+      function spawn() {
+        const w = new Worker('(' + workerMain.toString() + ')()', { eval: true, workerData: { libav: libavPath } });
+        worker = w;
+        w.on('message', function (m) { if (w === worker) onWorker(m); });
+        w.on('error', function (e) { if (readyReject) { readyReject(e); readyReject = null; } died(w); });
+        w.on('exit', function () { died(w); });
+      }
+      function died(w) {
+        if (closed || w !== worker || !everUp) return;   // a thread that never came up is the start-up failure `ready` reports
+        try { w.terminate(); } catch (e) {}
+        if (++deaths > MAX_DEATHS) { api.dead = true; close(); return; }
+        busy = false; up = false; forceKey = true;
+        spawn();
+        pump();
+      }
+      spawn();
 
       function close() {
         if (closed) return;
@@ -956,6 +985,7 @@
         present: present,
         track: makeTrack,
         stream: null,
+        dead: false,
         ready: ready,
         keys: keys,
         costs: costs,
@@ -972,20 +1002,20 @@
       if (!track) throw new Error('vp8 port: keyTap needs a video track');
       let t = keyTaps.get(track);
       if (!t) {
-        t = { readers: 0, last: null, parts: [], key: false, started: false, pic: null, unsub: null, askedAt: 0, track: track };
+        t = { readers: 0, last: null, parts: [], bytes: 0, key: false, started: false, pic: null, unsub: null, askedAt: 0, track: track };
         keyTaps.set(track, t);
         const onPkt = function (rtp) {
           if (!rtp || !rtp.payload) return;
           let parsed = null;
           try { parsed = parseVp8(rtp.payload, Vp8); } catch (e) { parsed = null; }
           if (!parsed) return;
-          if (parsed.start) { t.started = parsed.key; t.key = parsed.key; t.pic = parsed.pictureId; t.parts = parsed.key ? [Uint8Array.from(parsed.payload)] : []; }
+          if (parsed.start) { t.started = parsed.key; t.key = parsed.key; t.pic = parsed.pictureId; t.parts = []; t.bytes = 0; if (parsed.key) framePart(t, parsed.payload, true); }
           else if (t.started) {
-            if (t.pic != null && parsed.pictureId != null && parsed.pictureId !== t.pic) { t.started = false; t.parts = []; return; }
-            t.parts.push(Uint8Array.from(parsed.payload));
+            if (t.pic != null && parsed.pictureId != null && parsed.pictureId !== t.pic) { t.started = false; t.parts = []; t.bytes = 0; return; }
+            framePart(t, parsed.payload, false);
           }
           if (!(rtp.header && rtp.header.marker) || !t.started) return;
-          const parts = t.parts; t.parts = []; t.started = false;
+          const parts = t.parts; t.parts = []; t.bytes = 0; t.started = false;
           if (!vp8Complete(parts, true)) return;
           let n = 0;
           for (let i = 0; i < parts.length; i++) n += parts[i].length;
@@ -1030,10 +1060,10 @@
       decChain = job.catch(function () {});   // the shared decode queue never holds a failure
       return job;
     }
-    return { decodeTap: decodeTap, source: source, surface: surface, keyTap: keyTap, decodeKey: decodeKey };
+    return { decodeTap: decodeTap, source: source, surface: surface, keyTap: keyTap, decodeKey: decodeKey, packedFrom: packedFrom, planeOffsets: planeOffsets };
   }
 
-  const api = { port: port };
+  const api = { port: port, MAX_FRAME_BYTES: MAX_FRAME_BYTES, MAX_FRAME_PARTS: MAX_FRAME_PARTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { const GifOS = root.GifOS = root.GifOS || {}; GifOS.vp8Port = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

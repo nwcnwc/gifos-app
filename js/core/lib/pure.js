@@ -11,6 +11,27 @@
   const GifOS = root.GifOS = root.GifOS || {};
   function I18N() { return GifOS.i18n || null; }
   // PURE-BEGIN
+    // THE TYPE OF A SHARED FILE: what its bytes are, never only what its sender says. A picture or a video is known by
+    // its first bytes (so the explicit-content check runs on it however it is labelled); anything else keeps a declared
+    // type only when it is a plain type/subtype token, and never one a browser would run script from.
+    function fileType(bytes, declared) {
+      const b = bytes && bytes.length !== undefined ? bytes : [];
+      const at = (i, str) => { for (let k = 0; k < str.length; k++) if (b[i + k] !== str.charCodeAt(k)) return false; return true; };
+      if (b.length >= 6 && at(0, 'GIF8') && (b[4] === 0x39 || b[4] === 0x37) && b[5] === 0x61) return 'image/gif';
+      if (b.length >= 8 && b[0] === 0x89 && at(1, 'PNG')) return 'image/png';
+      if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+      if (b.length >= 12 && at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
+      if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'video/webm';
+      if (b.length >= 12 && at(4, 'ftyp')) {
+        const brand = String.fromCharCode(b[8], b[9], b[10], b[11]);
+        if (/^(heic|heix|hevc|heim|heis|mif1|msf1|avif)$/.test(brand)) return brand === 'avif' ? 'image/avif' : 'image/heic';
+        return brand === 'qt  ' ? 'video/quicktime' : 'video/mp4';
+      }
+      const d = String(declared || '').trim().toLowerCase();
+      if (d.length > 80 || !/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/.test(d)) return '';
+      if (/^(text\/html|text\/xml|application\/xml|application\/xhtml\+xml|image\/svg\+xml|text\/javascript|application\/javascript|application\/ecmascript|text\/ecmascript)$/.test(d) || /\+xml$/.test(d)) return '';
+      return d;
+    }
     function uiLang() { return (I18N() && I18N().ui()) || 'en'; }
     function uiText(key, en) {
       if (I18N() && I18N().ui() !== 'en' && I18N().has('meet.' + key)) return I18N().t('meet.' + key);
@@ -29,7 +50,9 @@
         : plain(I18N() ? I18N().fmt.date(d, { weekday: 'short', month: 'short', day: 'numeric' }) : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
       return day + ' at ' + time;
     }
-    const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    // 12 base36 characters from crypto (about 62 bits): Math.random's output can be solved back to its state, and these ids
+    // reach the room (chat, reactions) while the same generator minted the permanent device id
+    const uid = (p) => p + '_' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (x) => (x % 1679616).toString(36).padStart(4, '0')).join('');
     // IS THIS SEAT DARK? Not the same question as "is its camera off".
     // Sharing a screen with the camera off is the COMMON case — nobody puts
     // their face up to show a deck, and join-quiet means the camera is off by
@@ -52,6 +75,16 @@
     function nameInitial(name) {
       const ch = Array.from(String(name || ''))[0];
       return ch ? ch.toUpperCase() : '\u2022';
+    }
+    // THE ONE NAME INTAKE: a peer's own name with every control character, line break and run of space made one
+    // space, cut to max ('' when nothing is left). A tab or a newline in a name forged rows of the Who file.
+    function cleanName(name, max) {
+      return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f\u2028\u2029\s]+/g, ' ').trim().slice(0, max);
+    }
+    // A peer's reported address is kept only in an address's shape (IPv4/IPv6 characters), else ''.
+    function addrShape(a) {
+      const s = String(a == null ? '' : a);
+      return /^[0-9a-fA-F:.\[\]]{2,47}$/.test(s) ? s : '';
     }
     // A host's per-person controls say "for all", the same words on every
     // tile, menu, sheet, chip, tooltip and People row (Nathan, 2026-10-16).
@@ -131,5 +164,5 @@
     }
     function systemHeader(kind) { return kind === 'meet' ? 'auto-hide' : ''; }
   // PURE-END
-  GifOS.pure = Object.freeze({ uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
+  GifOS.pure = Object.freeze({ fileType, uiLang, uiText, bcWhenWords, uid, seatDark, blurLevel, frozeThisBeat, nameInitial, cleanName, addrShape, hostWords, ctText, ctLabel, newNeg, rbNoun, trLangOf, ccMB, recDefaultQuality, appStagePlan, headerChoice, systemHeader });
 })(typeof window !== 'undefined' ? window : globalThis);

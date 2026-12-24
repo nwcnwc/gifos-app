@@ -13,6 +13,8 @@
 (function (root) {
   const GifOS = root.GifOS;
   const siteEnv = function () { return (root.GifOS && root.GifOS.env) || (typeof require === 'function' ? require('./site-env.js') : {}); };   // js/site-env.js (GifOS.env): this site's addresses; required where there is no page
+  // Does this site offer a feature (GifOS.env.features: tv, library, corsProxy, store)? Only an explicit false is off.
+  const offers = (name) => { const f = siteEnv().features; return !(f && f[name] === false); };
   const store = GifOS.store, gif = GifOS.gif;
   // People never see ".gif": it stays in the stored name (the OS needs it on download) but is hidden in every label.
   const dispName = (n) => String(n == null ? '' : n).replace(/\.gif$/i, '');
@@ -46,6 +48,10 @@
   // Monitor and Bodycam sit in the column of Rooms, under it (the row each takes): Rooms | Meeting, Monitor | Broadcast,
   // Bodycam | the first folder. A Home Screen made before them gets them there too, or in the nearest free cell.
   const SYS_UNDER_ROOMS = { monitor: 1, bodycam: 2 };
+  // A system launcher is what the Home Screen itself seeded as one (built in, with a system page), never a GIF's own
+  // claim of a system appId: the one test the badge, the NEW pill and opening all read.
+  const isSystemLauncher = (art) => !!(art && art.isDefault === true && art.system);
+  const sysTip = (appId) => (Object.prototype.hasOwnProperty.call(SYSTEM_LAUNCHERS, appId) ? SYSTEM_LAUNCHERS[appId] : 'desktop.sys.camMic');
 
   let latestVersion = VERSION;      // version.json.latest (may be four-part) — the LIVE release everyone gets; `current` is only the three-part legacy pointer
   let edgeBuild = BUILD;            // version.json.edgeBuild — the LATEST edge build available
@@ -585,8 +591,7 @@
         } else {
           f = await createFolder(folder.name, null, x, y);
         }
-        itemById[f.id] = f;
-        added++; // count newly created folder separately? we'll include it.
+        added++;   // a new folder counts as an addition
       }
       let inside = 1;
       for (const a of folder.apps || []) await addMissingApp(a, f.id, gridPosition(inside++));
@@ -865,10 +870,12 @@
     try {
       flagged = localStorage.getItem(nsKey('gifos_reseed')) === '1';
       stored = localStorage.getItem(nsKey('gifos_reseed_build'));
-      localStorage.removeItem(nsKey('gifos_reseed'));
-      localStorage.setItem(nsKey('gifos_reseed_build'), stamp);
+      if (!stored) localStorage.setItem(nsKey('gifos_reseed_build'), stamp);   // a first boot seeds fresh: nothing to refresh
     } catch (e) {}
     if (!flagged && !(stored && stored !== stamp)) return;
+    // The stamp and the flag are settled only once the refresh has finished, so
+    // a refresh that fails is tried again on the next boot, not marked done.
+    const settle = () => { try { localStorage.removeItem(nsKey('gifos_reseed')); localStorage.setItem(nsKey('gifos_reseed_build'), stamp); } catch (e) {} };
     try {
       await load(); // another tab may have reseeded while this one waited for the lock
       const seed = await GifOS.samples.build({ retired: true });
@@ -878,7 +885,8 @@
       const rooms = await placeRoomsLeftOfMeeting();
       const redrawn = await refreshSystemFolderArt();
       if (updated || added || purged || moved || cam || rooms || redrawn) await load();
-    } catch (e) { /* never block boot */ }
+      settle();
+    } catch (e) { try { console.warn('[gifos] refreshing the built-in apps failed; it is tried again on the next start', e); } catch (e2) {} }   // never block boot
   }
 
   // System items exist on every desktop, including old ones from before they
@@ -1104,7 +1112,7 @@
         // The NEW tag and the MIRROR band are about SAVED STATE, not bytes, so
         // they are cheap — but they are still not worth withholding a desktop
         // for, and they can change under us, so they are re-read per pass.
-        if (rec.isApp && !SYSTEM_LAUNCHERS[rec.appId] && rec.appId !== RECEIPT_APP_ID) {
+        if (rec.isApp && !isSystemLauncher(rec) && rec.appId !== RECEIPT_APP_ID) {
           // Asked as a COUNT: assembling the state pulls every row into memory
           // — for My Media that is every photo and clip — after every repaint.
           const has = store.appHasData
@@ -1133,10 +1141,31 @@
   // tile). Reading it means decoding the GIF's manifest, so we do it once per
   // fileId and cache the promise; bytes changing calls forgetFile, which clears it.
   const appMetaCache = new Map(); // fileId -> Promise<{ shortName, version }>
+  // An app's manifest WITHOUT inflating the app: readManifestFrom reads the front of the payload (about 24 KB of a
+  // half-gigabyte app, the allocation a phone cannot make); the whole decode only when that cannot answer.
+  // null: not a GifOS archive.
+  async function manifestOf(bytes) {
+    let m = null;
+    try { m = await gif.readManifestFrom(bytes); } catch (e) { m = null; }
+    if (m) return m;
+    const arc = await gif.decode(bytes).catch(() => null);
+    return arc ? (gif.readManifest(arc) || {}) : null;
+  }
+  // A dropped or linked GIF: its manifest, and the whole archive only when the file is more than an app (an identity,
+  // a folder bundle or a desktop backup, which are unpacked) or the front of the payload could not say it is an app.
+  async function readIncoming(bytes) {
+    let m = null;
+    try { m = await gif.readManifestFrom(bytes); } catch (e) { m = null; }
+    const whole = !m || !(m.appId || m.entry) || m.type === 'identity' || m.type === 'folder' || m.type === 'desktop';
+    if (!whole) return { archive: null, m, isApp: true };
+    const archive = await gif.decode(bytes).catch(() => null);
+    const mm = archive ? (gif.readManifest(archive) || {}) : {};
+    return { archive, m: mm, isApp: gif.isAppArchive(archive, mm) };
+  }
   function getAppMeta(fileId, bytes) {
     if (appMetaCache.has(fileId)) return appMetaCache.get(fileId);
-    const p = gif.decode(bytes).then((arc) => {
-      const m = arc ? (gif.readManifest(arc) || {}) : {};
+    const p = manifestOf(bytes).then((m0) => {
+      const m = m0 || {};
       // AI roles as they are; a meeting role (the GifOS subscription file) as
       // 'meet:<role>', so it follows the same place rule (Providers folder,
       // red ✕ elsewhere) and is never offered as an AI model.
@@ -1272,7 +1301,7 @@
     it._appId = (file && file.appId) || null;   // a site profile's dock names its apps by appId (home-view.js)
     it._receipt = isReceiptFile(file);
     it._identity = isIdentityFile(file);
-    it._sysPage = (art && art.isDefault === true && art.system) ? gif.systemPage(art.system, store.dbName) : null;
+    it._sysPage = isSystemLauncher(art) ? gif.systemPage(art.system, store.dbName) : null;
   }
   async function render() {
     if (pointerHeld) {
@@ -1544,7 +1573,7 @@
           lb.title = dt('desktop.badge.lockTip');
           thumb.appendChild(lb);
         }
-        if (SYSTEM_LAUNCHERS[file.appId]) {
+        if (it._sysPage) {
           // Honest signage: this launcher opens a trusted GifOS PAGE, with
           // powers the sandbox deliberately withholds from ordinary apps —
           // camera/mic/WebRTC for a meeting, writing to this Home Screen for
@@ -1552,7 +1581,7 @@
           const sys = document.createElement('span');
           sys.className = 'sysbadge';
           sys.textContent = dt('desktop.badge.sys');
-          sys.title = dt(SYSTEM_LAUNCHERS[file.appId]);
+          sys.title = dt(sysTip(file.appId));
           thumb.appendChild(sys);
         } else if (meta && meta.signed && meta.shortName) {
           // A NAME is what the plate is for. A signed app with a version but no
@@ -1680,8 +1709,7 @@
       const file = await store.getFile(it.fileId);
       if (!file || !file.isApp) return;
       const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
-      const archive = await gif.decode(bytes);
-      const m = archive ? gif.readManifest(archive) : null;
+      const m = await manifestOf(bytes);
       if (m && m.system) { showModal(dt('desktop.lock.cantTitle'), dt('desktop.lock.builtIn')); return; }
       // Passkey where one gives PRF, else (or by choice) a passphrase.
       const created = await GifOS.lock.chooseAndCreate(name, it.fileId);
@@ -2171,8 +2199,7 @@
       }
 
       const isGif = f.type.includes('gif') || /\.gif$/i.test(f.name);
-      const archive = isGif ? await gif.decode(buf) : null;
-      const m = archive ? (gif.readManifest(archive) || {}) : {};
+      const { archive, m, isApp } = isGif ? await readIncoming(buf) : { archive: null, m: {}, isApp: false };
 
       // An identity GIF is opened (its passphrase or passkey) and merged into
       // this device's identity; the one in the Identity folder is then current.
@@ -2197,23 +2224,23 @@
             dt('desktop.backupFound.body', { name: escapeHtml(dispName(f.name)) }),
             [
               { label: dt('desktop.backupFound.restore'), danger: true, fn: async () => { await restoreDesktop(archive); done(); } },
-              { label: dt('desktop.backupFound.addFile'), fn: async () => { await addFileIcon(f.name, buf, archive, m, baseX + i * 20, baseY + i * 20); done(); } },
+              { label: dt('desktop.backupFound.addFile'), fn: async () => { await addFileIcon(f.name, buf, isApp, m, baseX + i * 20, baseY + i * 20); done(); } },
             ], done);
         });
         i++;
         continue;
       }
 
-      await addFileIcon(f.name, buf, archive, m, baseX + i * 20, baseY + i * 20);
+      await addFileIcon(f.name, buf, isApp, m, baseX + i * 20, baseY + i * 20);
       i++;
     }
     render();
   }
 
-  async function addFileIcon(name, buf, archive, m, x, y) {
+  async function addFileIcon(name, buf, isApp, m, x, y) {
     const fileId = store.uid('file');
     await store.putFile(Object.assign({ id: fileId },
-      gif.importMeta({ name, isApp: !!archive, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
+      gif.importMeta({ name, isApp: !!isApp, appId: m.appId || null, accent: m.accent || null }, buf), { bytes: buf }));
     await saveItem({ id: store.uid('item'), kind: 'file', fileId, name,
       parent: currentFolder, iconSize: 64 }, { at: { x, y } });
     await load();
@@ -2392,11 +2419,19 @@
     if (file.isApp && gif.addRemixDoc && !locked) bytes = await gif.addRemixDoc(bytes);
     return { bytes, file };
   }
-  function triggerDownload(bytes, name, mime) {
-    const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/gif' }));
+  // One file handed to the browser to save at a time. Its address stays good until the next download starts or the
+  // page goes: a browser that asks first ("Do you want to download...?") reads the bytes only after the tap, which a
+  // two-second revoke used to beat, failing the download.
+  let handedUrl = null;
+  function handOut(blob, name) {
+    if (handedUrl) { try { URL.revokeObjectURL(handedUrl); } catch (e) { /* gone */ } }
+    const url = handedUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = /\.[a-z0-9]+$/i.test(name) ? name : name + '.gif'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    a.href = url; a.download = name; a.click();
+  }
+  window.addEventListener('pagehide', () => { if (handedUrl) { try { URL.revokeObjectURL(handedUrl); } catch (e) { /* gone */ } handedUrl = null; } });
+  function triggerDownload(bytes, name, mime) {
+    handOut(new Blob([bytes], { type: mime || 'image/gif' }), /\.[a-z0-9]+$/i.test(name) ? name : name + '.gif');
   }
   // Download a file's GIF straight from storage — no need to open the app first.
   // Downloading a FOLDER packs a self-contained bundle: the folder's own GIF
@@ -2695,10 +2730,7 @@
       archive['files/' + f.id] = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
     }
     const bytes = await gif.encode(archive, { accent: [123, 92, 255] });
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = 'gifos-desktop.gif'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    handOut(new Blob([bytes], { type: 'image/gif' }), 'gifos-desktop.gif');
   }
 
   function sanitizeItems(list) {
@@ -3030,8 +3062,7 @@
     // Where more apps come from. Also on the Home Screen as a launcher icon,
     // but an icon can be moved into a folder or trashed — the menu is the one
     // route to the store that a user can't misplace.
-    { label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } },
-    'sep',
+    ...(offers('store') ? [{ label: dt('desktop.menu.appStore'), fn: () => { location.href = storeHref(); } }, 'sep'] : []),
     { label: dt('desktop.menu.arrange'), fn: () => setArrangeMode(true) },
     'sep',
     ...(GifOS.homeView && GifOS.homeView.available() ? [{ label: GifOS.homeView.menuLabel, fn: () => GifOS.homeView.pick() }, 'sep'] : []),
@@ -3433,11 +3464,9 @@
   async function scanProviders(list) {
     const out = [];
     try {
-      const files = await store.allFiles();
-      const fileById = {}; for (const f of files) fileById[f.id] = f;
       for (const it of (list || items)) {
         if ((it.parent || null) !== 'sys_providers' || it.kind !== 'file' || !it.fileId) continue;
-        const f = fileById[it.fileId];
+        const f = await store.getFile(it.fileId).catch(() => null);   // only the providers' bytes are read
         if (!f || !f.isApp || f.kind !== 'gif' || !f.bytes || isReceiptFile(f)) continue;
         const bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
         const m = await getAppMeta(it.fileId, bytes).catch(() => null);
@@ -5057,9 +5086,7 @@
     let archive, m, isApp, fileId;
     try {
       busy.say(dt('desktop.run.unpacking', { name: escapeHtml(dispName(r.name)) }), null);
-      archive = await gif.decode(r.bytes).catch(() => null);
-      m = archive ? (gif.readManifest(archive) || {}) : {};
-      isApp = !!(archive && (m.appId || m.entry));
+      ({ archive, m, isApp } = await readIncoming(r.bytes));
       fileId = store.uid('file');
       await store.putFile({ id: fileId, name: r.name, bytes: r.bytes, kind: 'gif', isApp, appId: m.appId || null, accent: m.accent || null, mime: 'image/gif' });
       await ensureSystemItems(); // guarantees the 'sys_stolen' folder exists
@@ -5214,6 +5241,7 @@
     const shut = () => dlg.close();
 
     box.querySelector('#ad-store').onclick = () => { location.href = storeHref(); };
+    if (!offers('store')) box.querySelector('#ad-store').hidden = true;   // a site without the App Store offers no way there
     box.querySelector('#ad-file').onclick = () => { shut(); fileInput.click(); };
     box.querySelector('#ad-folder').onclick = () => { shut(); newFolder(60, 60); };
     const urlInput = box.querySelector('#ad-url'), urlBtn = box.querySelector('#ad-url-go'), urlMsg = box.querySelector('#ad-url-msg');
@@ -5541,11 +5569,27 @@
   // ---------- boot ----------
   requestPersistence();
   paintPinHead();
-  desktopWords.then(() => load()).then(seedIfEmpty).then(reseedDefaultsIfNeeded).then(ensureSystemItems).then(drainPendingReceipts).then(ensureIdentity).then(destackForThisScreen).then(render).then(() => { scheduleStoreDefaults(); }).then(noteRetiredBuild).then(notePinEnded).then(handleRunParam).then(handlePlaceParam).then(handleFolderParam).then(handleEdgeLink).then(() => checkForUpdate()).then(reclaimOrphanAssets).then(backfillOrnaments);
+  // Each step stands on its own: one that fails (storage full, a seed that cannot build) is logged and the boot goes on,
+  // so the Home always paints and a hand-off (a store install's #place, a ?run= link, a folder link) always runs.
+  // The order stays: a fresh seed places the system items and the store before the first layout.
+  const bootFailed = [];
+  const step = (name, fn) => () => Promise.resolve().then(fn).then(() => {}, (e) => {
+    bootFailed.push(name);
+    try { console.warn('Home: the ' + name + ' step failed', e); } catch (_) { /* no console */ }
+  });
+  Promise.resolve(desktopWords).catch(() => {})
+    .then(step('load', () => load())).then(step('seed', seedIfEmpty)).then(step('reseed', reseedDefaultsIfNeeded))
+    .then(step('system items', ensureSystemItems)).then(step('receipts', drainPendingReceipts)).then(step('identity', ensureIdentity))
+    .then(step('layout', destackForThisScreen)).then(step('render', render)).then(step('store defaults', () => { scheduleStoreDefaults(); }))
+    .then(step('retired build', noteRetiredBuild)).then(step('pin', notePinEnded))
+    .then(step('run link', handleRunParam)).then(step('place', handlePlaceParam)).then(step('folder link', handleFolderParam)).then(step('edge link', handleEdgeLink))
+    .then(step('update check', () => checkForUpdate())).then(step('orphan assets', reclaimOrphanAssets)).then(step('ornaments', backfillOrnaments));
 
   GifOS.desktop = { render, load, backfillOrnaments, get stats() { return renderStats; },
     // What another view of the Home Screen (js/home-view.js) needs: the same items, pictures and actions, never a copy.
     home: homeHook,
     // The lazy seed, awaitable: the promise the boot armed (resolves once it has run), and what it decided.
-    storeDefaults: () => scheduleStoreDefaults(), get storeDefaultsState() { return storeDefaultsState; } };
+    storeDefaults: () => scheduleStoreDefaults(), get storeDefaultsState() { return storeDefaultsState; },
+    // the boot steps that failed on this open (each was logged; the rest ran)
+    get bootFailed() { return bootFailed.slice(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

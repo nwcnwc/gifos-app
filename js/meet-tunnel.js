@@ -401,7 +401,11 @@ function sockIn(e, ws, data) {
   if (!c) return;
   if (mv && (c.t === 'paired' || c.t === 'alone')) { const said = mv.said; mvAbort(e, 'the old pairing ended'); if (said) return; }
   if (c.t === 'paired') { e.round++; unkey(e, true); }   // a pairing: its frames are held until this end has its keys
-  else if (c.t === 'alone') unkey(e, false);
+  else if (c.t === 'alone') {   // the far end left: what it said before it left is opened first (its last word), then the session goes
+    const r = e.round;
+    e.rxq = e.rxq.then(() => { if (e.round !== r) return; unkey(e, false); postMessage({ op: 'sock', end: e.id, ev: 'server', m: c, round: r }); });
+    return;
+  }
   postMessage({ op: 'sock', end: e.id, ev: 'server', m: c, round: e.round });
 }
 onmessage = (ev) => {

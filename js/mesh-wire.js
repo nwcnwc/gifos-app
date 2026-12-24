@@ -73,7 +73,7 @@
     FINDLEAF: { by: 'fo', flag: 'fo', only: ['fo', 'foAt', 'hole'] },   // the decider's order (L25.7); ttl, nbrs, tag change down the cascade
     RECLAIM: { by: 'id', flag: 't' },   // L3.10: always claimed: the signature under m.id is the proof of identity (the seat's tok is the sim's stand-in, anyone can compute it)
   };
-  const WIRE_VERSION = '0.9.28.128';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
+  const WIRE_VERSION = '0.9.28.129';   // the ONE page wire version, sent as ?pv= on every relay socket (makeUrl here, the door socket in run.html reads GifOS.meshWire.WIRE_VERSION): the relay's flag-day floor. Moves with each release.
   const FILL_WINDOW_MS = TM.FILL_WINDOW_MS;   // mesh-identity.js: a signature's time must lie this close to mine
   const REPLAY_MS = TM.REPLAY_MS;   // the seat's own goodbye window: 60 ticks (recv-seated.js)
   const BY_ID = { by: 'id' };   // a type no seat signs today: a claim on it still has to verify as m.id's whole frame
@@ -621,11 +621,17 @@
     }
     // WAITING ROOM. The page says whether this knocker is still held; a thrown hold fails
     // closed. Only a knocker's ask is withheld: a seat already in my view is no knocker.
+    // The knocker is who the seat will answer, never a name the frame gives itself: an ask on its own way in (via < 0) is
+    // the far end of the path it came by (the seat's `from`); one a seat handed on (via >= 0) names its asker, believed
+    // only from a seat in my view (from anyone else it is judged as that page's own knock). The frame's directory names
+    // nobody here.
     const heldAsks = new Map();   // peer -> its last withheld WHOHOME
     function doorBlocks(f, via, dir, direct) {
       if (typeof opts.doorHeld !== 'function' || !raw) return false;
-      if (Array.from(raw.occ.values()).includes(f.from)) return false;
-      const who = layer.ids.pid(f.from) || (dir && dir[f.from]) || (f.via < 0 ? via : '');
+      const occ = Array.from(raw.occ.values()), vid = layer.ids.nid(String(via));
+      const k = f.via >= 0 && f.asker >= 0 && occ.includes(vid) ? f.asker : vid;
+      if (occ.includes(k)) return false;
+      const who = k === vid ? String(via) : layer.ids.pid(k) || '';
       let held = true; try { held = !!opts.doorHeld(String(who || '')); } catch (e) {}
       if (held && who) { heldAsks.set(String(who), [f, via, dir, direct]); if (heldAsks.size > 64) heldAsks.delete(heldAsks.keys().next().value); }
       return held;

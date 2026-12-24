@@ -125,9 +125,24 @@
       else { out.push({ do: 'ring', tier: 0 }); a.nextAt = now + T.CAM_RERING_MS; }
     }
     function up(now, out) { a.s = 'up'; out.push({ do: 'audit', kind: 'alarm-up', f: { id: a.id, k: a.k } }); ringRound(now, out); out.push({ do: 'beat' }, { do: 'save' }); }
-    // A rule fired (or the person asked for help). One alarm at a time: a live one is not replaced.
+    // New evidence while an alarm is 'up' and unacknowledged (a fall, or Call for help) is never swallowed: the same one
+    // alarm re-arms under a new id (a watcher's acknowledgement of the old one cannot silence it), takes the more severe
+    // kind, and rings from the first round again. Else after its rounds (or once the person moved) nothing rang again.
+    const SEV = { dark: 0, still: 1, fall: 2, help: 3 };
+    function rearm(now, k, out) {
+      const was = a.id, kk = (SEV[k] | 0) >= (SEV[a.k] | 0) ? k : a.k;
+      const n = { id: Math.max(now, (Number(a.id) || 0) + 1), k: kk, at: now, s: 'ask', r: 0 };
+      if (kk === 'still' && a.mn > 0) n.mn = a.mn;
+      if (kk === 'still' && a.ns === 1) n.ns = 1;
+      a = n;
+      out.push({ do: 'audit', kind: 'alarm', f: { id: a.id, k: kk, was } });
+      up(now, out);
+      return out;
+    }
+    // A rule fired (or the person asked for help). One alarm at a time: a live one is not replaced (an 'up' one re-arms).
     function open(now, k, x) {
       const out = [];
+      if (ALARM_KINDS[k] && a && a.s === 'up' && (k === 'fall' || k === 'help')) return rearm(now, k, out);
       if (!ALARM_KINDS[k] || live()) return out;
       a = { id: now, k, at: now, s: 'ask', askEnd: now + T.CAM_ASK_MS, r: 0 };
       if (k === 'still' && x) { if (x.mn > 0) a.mn = Math.round(x.mn); if (x.ns === 1) a.ns = 1; }
@@ -138,7 +153,7 @@
     // The person on the camera's screen: "I'm OK" (only while it asks) or "Call for help" (now).
     function answer(now, v) {
       const out = [];
-      if (v === 'help') { if (a && a.s === 'ask') up(now, out); else if (!live()) return open(now, 'help'); return out; }
+      if (v === 'help') { if (a && a.s === 'ask') up(now, out); else if (a && a.s === 'up') rearm(now, 'help', out); else if (!live()) return open(now, 'help'); return out; }
       if (v === 'ok' && a && a.s === 'ask') { a.s = 'ok'; a.endAt = now + T.CAM_AL_KEEP_MS; out.push({ do: 'audit', kind: 'alarm-ok', f: { id: a.id } }, { do: 'beat' }, { do: 'save' }); }
       return out;
     }
@@ -185,7 +200,10 @@
   //   gateBody the change needs only this share of the person's own size (the joint box when last seen upright): a person
   //            far from the camera fills a few percent of the picture, so their fall never changes `gate` of it
   //   edge     a person last seen this close to the picture's edge may simply have walked out
-  const POSE = { kpMin: 0.3, kpWeak: 0.15, upDeg: 35, drop: 0.35, tall: 0.8, shrink: 0.5, shrinkDrop: 0.2, move: 0.06, gate: 0.04, gateBody: 0.5, edge: 0.04, run: 6 };
+  //   miss     a person seen down and then not found by this many check looks in a row has not got up (a body lying on the
+  //            floor is often lost for a look): the check looks again, and after that many it is a fall when they lay inside
+  //            the picture
+  const POSE = { kpMin: 0.3, kpWeak: 0.15, upDeg: 35, drop: 0.35, tall: 0.8, shrink: 0.5, shrinkDrop: 0.2, move: 0.06, gate: 0.04, gateBody: 0.5, edge: 0.04, run: 6, miss: 2 };
   const TORSO = [5, 6, 11, 12];
   // One look -> { p: 'up' | 'down' | 'low' | 'none', sc, hip: [x,y], h, box: [x0,y0,x1,y1] }. 'low' = a person, not upright,
   // not clearly down. ref = the last upright look ({ hip, h }) or null.
@@ -270,7 +288,7 @@
     o = Object.assign({ motion: 0.02, burst: 0.3, darkLum: 0.04, stillMs: 600000, fallStillMs: 4000, fallWinMs: 3000, darkMs: 5000, gapMs: 15000, P: POSE }, o || {});
     const P = o.P;
     let lastMotion = 0, stillSaid = false, burstAt = 0, burstEnd = 0, freeAt = 0, impactAt = 0, darkSince = 0, darkSaid = false, started = 0, fallSaid = 0;
-    let poseOn = false, ref = null, prevKp = null, personAt = 0, cand = null, spikeAt = 0, lastT = 0, upMovingAt = 0;
+    let poseOn = false, ref = null, prevKp = null, personAt = 0, cand = null, spikeAt = 0, lastT = 0, upMovingAt = 0, looks = 0;
     const base = usual(60);
     function feed(x) {
       const t = +x.t || 0, out = [];
@@ -318,7 +336,13 @@
     // and then they are down: hips well below where they stood (or the person is gone from the middle of the room, where
     // nobody walks out of the picture), and they stay there, not moving, for the fall's stillness wait. Sitting down hard
     // ends upright or above the line, and lying down on purpose passes through sitting, which is upright at the bed.
+    // The upright reference: no older than the gap between looks may be, or the look just before this one. The lane's
+    // longest gap is CAM_POSE_GAP_MAX_MS plus that look's own time (and a tick), so a reference aged exactly by the gap
+    // expired on every look at the lane's slowest pace; a look slower than a whole gap is past the lane's duty, hence 2x.
+    const refOk = (t) => !!ref && (t - ref.t <= o.gapMs || (ref.n === looks - 1 && t - ref.t <= 2 * o.gapMs));
+    const inPicture = (b) => !!b && b[0] > P.edge && b[2] < 1 - P.edge && b[3] < 1 - P.edge;
     function onPose(r, t, out) {
+      looks++;
       const kp = r && r.kp;
       const ps = kp ? posture(kp, ref, P) : { p: 'none', sc: 0 };
       if (ps.p !== 'none') {
@@ -326,20 +350,32 @@
         else upMovingAt = 0;
         personAt = t; prevKp = kp;
       } else { prevKp = null; upMovingAt = 0; }
-      if (ps.p === 'up') { ref = { t, hip: ps.hip, h: ps.h, box: ps.box }; cand = null; return; }
+      if (ps.p === 'up') { ref = { t, hip: ps.hip, h: ps.h, box: ps.box, n: looks }; cand = null; return; }
       if (!cand) {
-        if (!ref || t - ref.t > o.gapMs) return;
+        if (!refOk(t)) return;
         // Down is the person's own joints: no change in the picture is needed (a small person far away barely changes it).
         // Gone from the middle of the room needs the picture to have changed too: nobody vanishes without moving.
-        const inside = ref.box[0] > P.edge && ref.box[2] < 1 - P.edge && ref.box[3] < 1 - P.edge;
-        if (ps.p === 'down' || (ps.p === 'none' && inside && spikeAt >= ref.t)) cand = { t, kp: kp || null };
+        if (ps.p === 'down' || (ps.p === 'none' && inPicture(ref.box) && spikeAt >= ref.t)) cand = { t, kp: kp || null, box: kp ? ps.box : null };
         return;
       }
       // the check look, a stillness wait later: still down (or still gone) and not moving -> a fall
-      if (t - cand.t < o.fallStillMs) { if (ps.p === 'down' && cand.kp && shift(cand.kp, kp, P) >= P.move) cand = { t, kp }; return; }
+      if (t - cand.t < o.fallStillMs) { if (ps.p === 'down' && cand.kp && shift(cand.kp, kp, P) >= P.move) cand = { t, kp, box: ps.box }; return; }
+      const fall = () => { fallSaid = t; out.push({ k: 'fall', at: t }); ref = null; cand = null; };
+      // Seen down, now not found: they have not got up (only an upright look says that). Look again a stillness wait later;
+      // still not found after POSE.miss check looks, it is a fall when they lay inside the picture. A picture that changed
+      // since they were seen down is judged by the gone-from-the-middle rule instead (a body still dropping, or a person
+      // who got up and left: the next look decides, as before).
+      if (ps.p === 'none' && cand.kp) {
+        const miss = (cand.miss | 0) + 1, t0 = cand.t0 || cand.t;
+        if (spikeAt >= t0) cand = refOk(t) && inPicture(ref.box) ? { t, kp: null } : null;
+        else if (miss <= P.miss) cand = { t, t0, kp: cand.kp, box: cand.box, miss };
+        else if (inPicture(cand.box)) fall();
+        else cand = null;
+        return;
+      }
       const still = ps.p === 'none' ? !cand.kp : (ps.p !== 'up' && (!cand.kp || shift(cand.kp, kp, P) < P.move));
-      if (still && (ps.p === 'down' || ps.p === 'none' || ps.p === 'low')) { fallSaid = t; out.push({ k: 'fall', at: t }); ref = null; cand = null; }
-      else if (ps.p === 'down') cand = { t, kp };
+      if (still && (ps.p === 'down' || ps.p === 'none' || ps.p === 'low')) fall();
+      else if (ps.p === 'down') cand = { t, kp, box: ps.box };
       else cand = null;
     }
     return { feed, lastMotion: () => lastMotion, dark: () => darkSaid, pose: () => poseOn,
@@ -411,6 +447,21 @@
       const sig = w ? w.id + w.s + (w.by || '') + (w.mv ? 1 : 0) : '';
       if (sig !== shown) { shown = sig; try { if (host.ask) host.ask(w && Object.assign({ say: label(w) }, w)); } catch (e) {} }   // say: the alarm's words (label)
     }
+    // One ring of a round. A ring that reached nobody (every post failed, or no phone's handle is held yet) is tried again
+    // every CAM_RING_RETRY_MS with the same call id (the Doorbell rings a call once), while this alarm is still in that
+    // state and round, for at most one escalation wait: a failed first ring no longer waits 2 minutes for round 2.
+    const sameRound = (w) => { const k = am && am.kept(); return !!k && !!w && k.id === w.id && (k.r | 0) === (w.r | 0) && k.s === (w.k === 'ack' ? 'ack' : 'up'); };   // else answered, a new round or a new alarm: that one rings itself
+    function ringTry(tier, w, n) {
+      if (n > 0 && !sameRound(w)) return;
+      Promise.resolve().then(() => (host.ring ? host.ring(tier, w) : 'no bell')).then((r) => {
+        const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
+        try { if (host.audit) host.audit('alarm-ring', { id: w && w.id, tier, sent }); } catch (e) {}
+        const gap = T.CAM_RING_RETRY_MS || 0;
+        if (sent > 0 || !r || typeof r !== 'object' || !(gap > 0) || (n + 1) * gap > (T.CAM_ESC_MS || 0) || !sameRound(w)) return;
+        trace('camwatch ring retry tier=' + tier + ' id=' + w.id + ' n=' + (n + 1));
+        setTimeout(() => ringTry(tier, w, n + 1), gap);
+      }, () => {});
+    }
     function act(list) {
       if (!list || !list.length) return;
       paintAlarm();
@@ -418,10 +469,7 @@
         if (x.do === 'ring') {
           const w = Object.assign({}, x.al || am.word(), x.al ? {} : { r: (am.kept() || {}).r | 0 }, x.ack ? { k: 'ack' } : {}); stats.rings++;
           trace('camwatch ring tier=' + x.tier + ' id=' + (w && w.id));
-          Promise.resolve().then(() => (host.ring ? host.ring(x.tier, w) : 'no bell')).then((r) => {
-            const sent = r && typeof r === 'object' ? (r.sent | 0) : 0;
-            try { if (host.audit) host.audit('alarm-ring', { id: w && w.id, tier: x.tier, sent }); } catch (e) {}
-          }, () => {});
+          ringTry(x.tier, w, 0);
         } else if (x.do === 'audit') { try { if (host.audit) host.audit(x.kind, x.f); } catch (e) {} trace('camwatch ' + x.kind + ' ' + JSON.stringify(x.f)); }
         else if (x.do === 'beat') { try { host.beat(); } catch (e) {} }
         else if (x.do === 'save') keep(am.kept());

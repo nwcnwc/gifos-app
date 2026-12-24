@@ -29,6 +29,7 @@
   'use strict';
   const MAX_SEATS = 16;
   const MAX_LINE = 64;
+  const MAX_ANSWERS = 8;   // answers kept per person: two quick requests (or held ones sent back to back) are each answered
   const str = (v, n) => String(v == null ? '' : v).slice(0, n || 64);
 
   // The manifest's "room" block, normalised. null when the app declares no room.
@@ -51,6 +52,23 @@
     };
   }
 
+  // The answers to one person: the newest spelled out ({ q, ok, why }, the shape every page reads), the ones before it
+  // in `prev` (newest first). One answer per request id.
+  const cleanAns = (r) => ({ q: str(r.q, 24), ok: !!r.ok, why: str(r.why, 24) });
+  function answerIn(e, q) {
+    if (!e || typeof e !== 'object' || q == null) return null;
+    q = str(q, 24);
+    if (e.q === q) return e;
+    return Array.isArray(e.prev) ? e.prev.find((x) => x && x.q === q) || null : null;
+  }
+  function addAnswer(e, a) {
+    const old = e && typeof e === 'object' ? [e].concat(Array.isArray(e.prev) ? e.prev : []).filter((x) => x && typeof x === 'object').map(cleanAns) : [];
+    const prev = old.filter((x) => x.q && x.q !== a.q).slice(0, MAX_ANSWERS - 1);
+    return prev.length ? Object.assign({}, a, { prev }) : a;
+  }
+  // The owner's answer to person k's request q in a session, or null (not answered yet).
+  const answer = (sess, k, q) => { const e = sess && sess.res && sess.res[k]; const a = answerIn(e, q); return a ? cleanAns(a) : null; };
+
   function fresh(sp) {
     return { id: 'session', v: 1, mt: '', seats: sp.seats.map((s) => ({ seat: s, k: null, nm: '', h: 'open' })), turn: 0, first: 0, round: 1, moved: false, line: [], asks: [], res: {} };
   }
@@ -70,7 +88,7 @@
     if (Number.isInteger(saved.round) && saved.round > 0) s.round = saved.round;
     s.moved = !!saved.moved;
     // The last answer to each seat holder: a request the last share took is never taken twice (by its id).
-    if (saved.res && typeof saved.res === 'object') for (const k of Object.keys(saved.res)) { const r = saved.res[k]; if (r && typeof r === 'object' && s.seats.some((y) => y.k === k)) s.res[k] = { q: str(r.q, 24), ok: !!r.ok, why: str(r.why, 24) }; }
+    if (saved.res && typeof saved.res === 'object') for (const k of Object.keys(saved.res)) { const r = saved.res[k]; if (r && typeof r === 'object' && s.seats.some((y) => y.k === k)) s.res[k] = addAnswer(Array.isArray(r.prev) ? { q: '', prev: r.prev.slice(0, MAX_ANSWERS) } : null, cleanAns(r)); }
     // The line and the asks name people who were here then; a re-share asks them again.
     return s;
   }
@@ -104,7 +122,10 @@
       if (heard.has(seat.k)) return false;                 // the room let them go
       return now - startedAt < resumeMs;                    // saved, not yet heard: the room's hold
     };
+    // A freed seat goes to the line, except mid-round in an app that lets nobody join late: then the line is seated
+    // when the next round starts (newRound clears moved, and the request's sync runs this).
     function handOff() {
+      if (!(sp.joinLate || !s.moved)) return;
       for (const seat of s.seats) {
         if (seat.k) continue;
         while (s.line.length && !roster.has(s.line[0].k)) s.line.shift();
@@ -178,7 +199,7 @@
         return { ok: true, seat: s.seats[freeIdx].seat };
       }
       if (!sp.watchers && freeIdx < 0) return { ok: false, why: 'full' };
-      if (inLine(k) < 0 && s.line.length < MAX_LINE) s.line.push({ k, nm: nameOf(k) });
+      if (inLine(k) < 0) { if (s.line.length >= MAX_LINE) return { ok: false, why: 'full' }; s.line.push({ k, nm: nameOf(k) }); }
       return { ok: true, line: true };
     }
 
@@ -188,12 +209,12 @@
     function request(k, q, now) {
       if (!roster.has(k)) return { ok: false, why: 'notHere' };
       // one request, one effect: a request already answered (sent again, or carried to a new share) gets that answer
-      const done = q && q.q != null && s.res[k] && s.res[k].q === str(q.q, 24) ? s.res[k] : null;
+      const done = q && q.q != null ? answerIn(s.res[k], q.q) : null;
       if (done) return { ok: done.ok, why: done.why || undefined, again: true, changed: false };
       const before = copy(s);
       const r = apply(k, q || {});
       sync(now);
-      if (q && q.q != null) s.res[k] = { q: str(q.q, 24), ok: !!r.ok, why: r.why || '' };
+      if (q && q.q != null) s.res[k] = addAnswer(s.res[k], { q: str(q.q, 24), ok: !!r.ok, why: r.why || '' });
       r.changed = !same(before, s);
       return r;
     }
@@ -204,7 +225,7 @@
           if (mine >= 0) return { ok: true, seat: s.seats[mine].seat };
           if (kind === 'admin' && !isAdmin(k)) {
             if (inLine(k) >= 0) return { ok: true, line: true };
-            if (asked(k) < 0 && s.asks.length < MAX_LINE) s.asks.push({ k, nm: nameOf(k), seat: q.seat != null ? str(q.seat, 32) : null });
+            if (asked(k) < 0) { if (s.asks.length >= MAX_LINE) return { ok: false, why: 'full' }; s.asks.push({ k, nm: nameOf(k), seat: q.seat != null ? str(q.seat, 32) : null }); }
             return { ok: true, asked: true };
           }
           return place(k, q.seat);
@@ -297,5 +318,5 @@
     stale: 'The game moved on before it arrived.',
   };
 
-  return { spec, fresh, adopt, create, view, WHY, MAX_SEATS };
+  return { spec, fresh, adopt, create, view, answer, WHY, MAX_SEATS };
 });

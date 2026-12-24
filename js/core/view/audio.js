@@ -111,7 +111,13 @@
       if (n.textContent !== word) n.textContent = word;
     }
     // every repaint the core asks of a people list or a control is this view's one people repaint
-    H.paintsAll(['paintRoster', 'paintPeopleIfOpen', 'showWhoIfOpen', 'paintRaisedHands', 'paintAwayMark', 'paintTileChrome', 'renderHandq'], function () { paintWho(); });
+    // ...once a frame: the core asks paintTileChrome once per tile, so a roster pass would rebuild the whole list N times
+    var whoQueued = false;
+    H.paintsAll(['paintRoster', 'paintPeopleIfOpen', 'showWhoIfOpen', 'paintRaisedHands', 'paintAwayMark', 'paintTileChrome', 'renderHandq'], function () {
+      if (whoQueued) return;
+      whoQueued = true;
+      (root.requestAnimationFrame || setTimeout)(function () { whoQueued = false; paintWho(); });
+    });
 
     // the mic: viewKit.micControls wires micBtn (a tap is act.mic, a press-and-hold the chooser); the view paints what the core says
     fn('paintControls', function () {
@@ -373,7 +379,6 @@
     });
     fn('clearAppView', function (why) {
       try { C.act.trace('app', 'clear', { why: why || 'unstated' }); } catch (e) {}
-      C.act.appUnmounted();   // the core stops the mount and drops its handles, mode and key (same intent as view.js)
       try { delete root.__appClientCtl; } catch (e) {}
       refreshStealBtn();
       appMountEl.innerHTML = '';

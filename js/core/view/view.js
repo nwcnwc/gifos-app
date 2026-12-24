@@ -52,7 +52,6 @@
         backGuardDrop,
         blurNote,
         bootMeetSession,
-        bridgeAgentToPage,
         capLangAsk,
         capPaint,
         capSourceOpen,
@@ -2028,8 +2027,7 @@
       // A caller waiting in someone's room (My Room, js/meet-myroom.js) reads who it waits for, not an alarm.
       let call = null; try { const st = GifOS.meetMyRoom && GifOS.meetMyRoom.live && GifOS.meetMyRoom.live.state(); call = st && st.call && st.call.state !== 'answered' ? st.call : null; } catch (e) { call = null; }
       el.textContent = call ? 'Waiting for ' + call.label + ' — this room closes in ' + fmtLeft(left) + ' unless ' + call.label + ' comes' : '🛡 No host present — this room closes in ' + fmtLeft(left);
-      el.style.display = '';
-      if (left <= 0) __C.act.closeRoomNoHost();
+      el.style.display = '';   // the core closes the room at the deadline (startAdminCountdown)
     }
     yield 473;
     // An update move (the core runs it: the resume note first, then this, then the media plane's reload): the words and
@@ -2252,10 +2250,10 @@
         } catch (e) { return ''; }
       };
       for (const [pid, p] of __C.model.roster.peers()) {
-        // Every peer the grid shows is listed: a live link, or a tile on the grid while the link is still coming up
-        // (applyComfy's own rule for a tile that takes a slot).
+        // Every peer the grid shows is listed, and only those (applyComfy's own rule for a tile that takes a slot): a
+        // live link the grid hides (a held seat, an uplink or backup pair in another row) is no Focus card.
         const onGrid = !!(p && p.tile && !p.headless && !p.held && p.tile.parentNode && !(p.tile.style && p.tile.style.display === 'none'));
-        if (!p.connected && !onGrid) continue;
+        if (!onGrid) continue;
         // A dark one (camera off, admin video-off, blocked share, or no ready
         // picture) is a name card: v stays null so the raw frames are never
         // painted. Its picture wears the same blur as the tile's avatar. A live
@@ -2311,7 +2309,11 @@
         const img = document.getElementById('bc-ident-img');
         const pic = fsname.querySelector('.fspic');
         const url = ident.classList.contains('pic') && img ? img.getAttribute('src') : '';
-        if (pic) { if (url) { if (pic.getAttribute('src') !== url) pic.setAttribute('src', url); } else pic.removeAttribute('src'); }
+        if (pic) {
+          if (url) { if (pic.getAttribute('src') !== url) pic.setAttribute('src', url); } else pic.removeAttribute('src');
+          const fid = url && img ? img.dataset.face || '' : '';   // the card's subject: its blur comes with it
+          __C.act.sink(pic, { role: 'fs', id: 'pic', face: fid ? { id: fid, where: 'row', pic: 'avatar' } : { pic: 'none' } });
+        }
         fsname.classList.add('ident');
         fsname.classList.toggle('pic', !!url);
       };
@@ -2616,6 +2618,9 @@
     function paintModbar(id) { const t = tileOf(id); if (t && t.modbar) paintModbarButtons(t.modbar, id); }
     function paintAvatarImg(avatar, url, hash, note) {
       if (!avatar || typeof avatar.querySelector !== 'function') return;
+      // the Open window's copy of this picture follows its level (a host's Blur while the window is open); before the
+      // window code has run nothing is open (the catch)
+      try { if (tileWin.el && !tileWin.el.classList.contains('me') && tileWin.el.querySelector('.avatar') === avatar) { const f = document.querySelector('#tilewin .tw-face-av'), id = twIdOf(tileWin.el); if (f && id) __C.act.sink(f, { role: 'tw', id: 'face', face: { id, where: 'row', pic: 'avatar' }, kind: 'pic' }); } } catch (e) {}
       let img = avatar.querySelector('img.avatar-img');
       if (!url) {
         if (img) img.remove();
@@ -2925,7 +2930,7 @@
     function layout(gone) {
       if (gone !== undefined && gone === focusId) focusId = null;   // the core said this member left: the pin on them goes too
       __C.act.layoutDone();
-      if (typeof makeTile === 'function' && makeTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { makeTile.slimObs.observe(t); } catch (e) {} }
+      if (typeof buildTile === 'function' && buildTile.slimObs) for (const t of document.querySelectorAll('.tile')) if (t.__szLost) { t.__szLost = false; try { buildTile.slimObs.observe(t); } catch (e) {} }
       // One order: the banner's queue (handQueue), so a tile and the banner never disagree.
       const rank = new Map(__C.model.hands.queue().map((e, i) => [e.i === __C.model.me.myId() ? 'me' : e.i, i]));
       const stg = __C.model.stage.ids(); // the Stage floats first, in step-up order
@@ -4868,7 +4873,11 @@
         // person's picture or initial stands in.
         const face = document.createElement('div'); face.className = 'tw-face';
         const av = el.querySelector('.avatar');
-        if (av) { const c = av.cloneNode(true); c.removeAttribute('style'); c.className = 'tw-face-av'; face.appendChild(c); }
+        if (av) {
+          const c = av.cloneNode(true); c.removeAttribute('style'); c.className = 'tw-face-av'; face.appendChild(c);
+          // the clone left the tile's blur class behind: it is a face sink, painted at the tile avatar's level
+          if (id && !isMe) __C.act.sink(c, { role: 'tw', id: 'face', face: { id, where: 'row', pic: 'avatar' }, kind: 'pic' });
+        }
         else if (id && el.id === 'stadwhole') { const c = document.createElement('div'); c.className = 'tw-face-av'; try { c.textContent = __G.pure.nameInitial(twName(el, id)); } catch (e) {} face.appendChild(c); }
         win.appendChild(face);
       }
@@ -4999,6 +5008,7 @@
       const el = tileWin.el;
       if (!el) return;
       tileWin.el = null; tileWin.faceId = '';
+      { const f = document.querySelector('#tilewin .tw-face-av'); if (f) __C.act.unsink(f); }
       if (tileWin.winT) { clearTimeout(tileWin.winT); tileWin.winT = 0; }
       const win = document.getElementById('tilewin'), veil = document.getElementById('tilewin-veil');
       if (tileWin.modbar && tileWin.home) { try { tileWin.home.appendChild(tileWin.modbar); } catch (e) {} }
@@ -5667,7 +5677,9 @@
       const stage = __C.model.stage.ids();
       let pid = stage.length ? stage[0] : null;
       if (!pid && typeof __C.model.door.amAdmin() !== 'undefined' && __C.model.door.amAdmin()) pid = __C.model.me.myId();
-      if (!pid) { const it = __C.model.roster.peers().values().next(); pid = it && it.value ? it.value.id : null; }
+      // The card is the Stage's person, or the host off stage: never a fellow watcher (a watcher's name and picture are
+      // seen only once the host puts them on stage).
+      if (!pid) { const hosts = __C.model.door.adminsNow() || []; pid = hosts.find((id) => __C.model.roster.peers().has(id)) || null; }
       if (!pid) { el.classList.remove('on'); return; }
       const isMe = pid === __C.model.me.myId();
       const st = isMe ? __C.model.me.myStatus() : (__C.model.roster.statusOf().get(pid) || {});
@@ -5680,10 +5692,9 @@
         if (a && a.url) { url = a.url; hash = a.hash || ''; }
         name = __C.model.me.myName();
       } else {
-        const prefer = __C.model.roster.peers().get(pid);
-        const pick = (prefer && prefer.avatarUrl) ? prefer : Array.from(__C.model.roster.peers().values()).find((q) => q.avatarUrl);
-        if (pick && pick.avatarUrl) { url = pick.avatarUrl; hash = pick.avatarHash || ''; name = pick.name || __C.model.roster.rosterNames()[pick.id] || ''; }
-        else name = (prefer && prefer.name) || __C.model.roster.rosterNames()[pid] || '';
+        const p = __C.model.roster.peers().get(pid);
+        if (p && p.avatarUrl) { url = p.avatarUrl; hash = p.avatarHash || ''; }
+        name = __C.model.roster.displayName(pid) || (p && p.name) || '';
       }
       const img = document.getElementById('bc-ident-img');
       const nm = document.getElementById('bc-ident-name');
@@ -5692,6 +5703,9 @@
         if (url) {
           if (img.getAttribute('data-hash') !== hash) { img.src = url; img.setAttribute('data-hash', hash); }
         } else img.removeAttribute('src');
+        // Another person: the picture wears the receiver blur for them (the tile avatar rule). My own picture is mine to see.
+        img.dataset.face = url && !isMe ? pid : '';
+        __C.act.sink(img, { role: 'bc', id: 'ident', face: img.dataset.face ? { id: pid, where: 'row', pic: 'avatar' } : { pic: 'none' }, kind: 'pic' });
       }
       const init = document.getElementById('bc-ident-init');
       if (init) init.textContent = (name.trim()[0] || '').toUpperCase();
@@ -6399,26 +6413,30 @@
         pwModal.style.display = 'none';
         __C.act.joinWithPw(v);   // the core knocks again with it (embed.html's card calls the same)
       } else {
-        // the core holds a re-key until this page is seated (pwRekeyWait), then this Save runs again
-        if (__C.act.pwRekeyWait(() => document.getElementById('pw-save').onclick())) { pwModal.style.display = 'none'; return; }
-        // Clearing the password opens the room — warn that it also deletes any
-        // shared files, then purge them for everyone.
-        // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
-        if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) {
-          __C.act.say(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
+        // The password is the one in the box at the tap. The core holds a re-key until this page is seated (pwRekeyWait),
+        // then sets THAT password: never what the box holds by then (it is cleared, or the door's prompt took it over).
+        const setRoom = (v) => {
+          // Clearing the password opens the room — warn that it also deletes any
+          // shared files, then purge them for everyone.
+          // The core's pwSetRoom holds the host-only rule; this return only keeps the file purge below it from running.
+          if (__C.model.door.hasAdminRoom() && !__C.model.door.amAdmin()) {
+            __C.act.say(__C.model.consts.PW_ADMIN_ONLY()); // the same sentence the door's refusal shows — one message for one rule
+            pwModal.style.display = 'none';
+            return;
+          }
+          // Clearing the password opens the room. The purge stays BELOW the
+          // admin refusal: a guest's rejected setpw used to tombstone every pin
+          // for the room and then learn the relay would not take the order.
+          if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
+            const n = __C.model.room.files().size;
+            if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
+            __C.act.purgeFiles(true);
+          }
+          __C.act.pwSetRoom(v);
           pwModal.style.display = 'none';
-          return;
-        }
-        // Clearing the password opens the room. The purge stays BELOW the
-        // admin refusal: a guest's rejected setpw used to tombstone every pin
-        // for the room and then learn the relay would not take the order.
-        if (!v && __C.model.door.hasRoomPw() && __C.model.room.files().size > 0) {
-          const n = __C.model.room.files().size;
-          if (!confirm('Clearing the password opens this room to anyone — and DELETES the ' + n + ' file' + (n > 1 ? 's' : '') + ' shared here, for everyone. Continue?')) return;
-          __C.act.purgeFiles(true);
-        }
-        __C.act.pwSetRoom(v);
-        pwModal.style.display = 'none';
+        };
+        if (__C.act.pwRekeyWait(() => setRoom(v))) { pwModal.style.display = 'none'; return; }
+        setRoom(v);
       }
     };
     document.getElementById('pw-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('pw-save').click(); });
@@ -7579,6 +7597,14 @@
       const txt = document.getElementById('chatpreview-txt');
       const preview = document.getElementById('chatpreview');
       if (!b || !note) return;
+      // The preview and the mention are a held line, by id: a line taken back or removed by the host leaves them too.
+      const held = __C.model.chat.lines();
+      if (mentionAlert && !held.has(mentionAlert.id)) mentionAlert = null;
+      if (lastChatLine && !held.has(lastChatLine.id)) {
+        let nw = null;
+        for (const l of held.values()) if (!nw || (l.at || 0) >= (nw.at || 0)) nw = l;
+        lastChatLine = nw ? { id: nw.id, by: String(nw.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(nw.text || '').slice(0, 160) } : null;
+      }
       const lob = document.getElementById('lobby');
       const inCall = !(lob && lob.classList.contains('show'));
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
@@ -7610,12 +7636,12 @@
       }
     }
     function countClosedChat(m) {
-      if (m) { lastChatLine = { by: String(m.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(m.text || '').slice(0, 160) }; }
+      if (m) lastChatLine = { id: m.id, by: String(m.by || 'Someone').slice(0, GifOS.link.NAME_MAX), text: String(m.text || '').slice(0, 160) };
       const open = !!(chatPanel && chatPanel.classList.contains('open'));
       // A mention of this person stays on the call until they open chat.
       // A later line must not hide it. Naming someone else is an ordinary preview.
       if (m && !open && m.byId !== __C.model.me.myId() && messageMentionsMe(m.text)) {
-        mentionAlert = { by: lastChatLine.by, text: lastChatLine.text };
+        mentionAlert = { id: lastChatLine.id, by: lastChatLine.by, text: lastChatLine.text };
       }
       if (open) return;
       paintChatBadge();   // the core counted it (chatUnseen)
@@ -8027,7 +8053,7 @@
         const careNo = GifOS.care ? GifOS.care.allow('export', 'file') : null;   // CARE: only roles that save
         if (careNo) return __C.act.say(careNo);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
+        a.href = URL.createObjectURL(new Blob([f.bytes], { type: 'application/octet-stream' })   /* a peer's file is saved, never rendered here: the name carries its kind */);
         a.download = f.name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } else if (del) {
@@ -11115,14 +11141,15 @@
           bar.querySelector('#clearnopw-unblur').onclick = (e) => { e.stopPropagation(); __C.act.tapUnblur(); };
         }
         if (bar.parentNode !== host) host.appendChild(bar);
-        if (!paintClearNoPw.onResize) {
-          paintClearNoPw.onResize = () => {
+        // once per page: paintClearNoPw is declared afresh on every paintControls, so the mark lives on paintControls
+        if (!paintControls.cnpResize) {
+          paintControls.cnpResize = () => {
             const b = document.getElementById('clearnopw-bar'), h = b && clearBlurHost();
             if (!h) return;
             if (b.parentNode !== h) h.appendChild(b);
             placeClearBlur(b, h);
           };
-          window.addEventListener('resize', paintClearNoPw.onResize);
+          window.addEventListener('resize', paintControls.cnpResize);
         }
         const rb = bar.querySelector('#clearnopw-reblur');
         const w = T('clearBlurAgain', 'Blur');
@@ -12450,9 +12477,7 @@
       if (was !== on) { refreshAudioBtn(); if (!on) __C.act.say(__G.pure.uiText('barTalkHostOff', 'The app host turned Talk off.')); }
     }
     document.getElementById('appaudio').onclick = () => {
-      if (__C.model.apps.appMode() !== 'host' || !__C.model.me.myStatus().app) return;
-      __C.model.me.myStatus().app.audio = !__C.model.me.myStatus().app.audio;
-      __C.act.sendStatus();
+      if (!__C.act.appTalk(!roomAudioOn())) return;   // the core flips Talk (host only) and sends my status
       applyRoomAudio(); refreshAudioBtn();
       __C.act.say(__C.model.me.myStatus().app.audio ? __G.pure.uiText('barTalkOnStatus', 'Talk is on — everyone here can turn on their mic.') : __G.pure.uiText('barTalkOffStatus', 'Talk is off — every mic is quiet.'));
     };
@@ -12642,7 +12667,6 @@
     yield 3299;
     function clearAppView(why) {
       __C.act.trace('app', 'clear', { why: why || 'unstated' });
-      __C.act.appUnmounted();   // the core stops the mount and drops its handles, mode and key
       try { delete window.__appClientCtl; } catch (e) {}
       refreshStealBtn();
       appMountEl.innerHTML = '';
@@ -12879,12 +12903,10 @@
     // A canvas for the agent's picture (the page's; a host with no screen has none).
     // The bot's own view (#botview): its state, the transcript and the chat.
     function paintBotView(st) {
-      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ name: l.by || '', text: l.text || '' }));
+      const rows = (m) => Array.from(m.values()).filter((l) => l && !/^gb1 /.test(String(l.text || ''))).sort((x, y) => (x.at || 0) - (y.at || 0)).map((l) => ({ id: l.id, name: l.by || '', text: l.text || '' }));
       GifOS.meetAgent.renderBotView(document.getElementById('botview'), Object.assign({}, st, { transcript: rows(__C.model.chat.trs()), chat: rows(__C.model.chat.lines()) }), __G.pure.uiText);
     }
     yield 3394;
-    // The agent contract over the page's postMessage (a host page or extension talks to it); a host with no page has none.
-    function bridgeAgentToPage(core) { GifOS.meetAgent.postMessageBridge(core, window); }
     function setBotView(on) {
       on = !!on;
       if (__C.act.botView(on) !== true) return;   // the core decides (lobby: kept for the boot; unchanged: nothing to paint)
@@ -13170,7 +13192,7 @@
           v.fixtureForTest({ appMode: 'host' });
           v.fixtureForTest({ myStatus: { app: Object.assign(__C.model.me.myStatus().app || { s: 'qa-talk' }, { audio: true }) } });
         } else if (__C.model.me.myStatus().app) {
-          __C.model.me.myStatus().app.audio = false;
+          v.fixtureForTest({ myStatus: { app: Object.assign({}, __C.model.me.myStatus().app, { audio: false }) } });
         }
         paintTalkBtn();
         ['appsave', 'appsteal', 'apphide', 'appaudio'].forEach((id) => { document.getElementById(id).style.display = ''; });
@@ -13553,7 +13575,7 @@
     function pipSource() { const R = pipPick(); return R ? (R.v || null) : null; }
     return __L.END;
   }
-  var api = { name: "view", run: part, count: 840, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
+  var api = { name: "view", run: part, count: 839, exports: {}, needs: {"core":{"model":0,"act":0},"media":{},"lib":{"debugLog":0,"debugLogOut":0,"env":0,"link":0,"meetStatus":0,"meetViewMode":0,"meetZones":0,"providers":0,"pure":0,"rights":0,"std":0,"store":0,"sub":0,"timings":0,"update":0}}, stamp: "d49d42da" };
   (GifOS.coreParts = GifOS.coreParts || {})["view"] = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

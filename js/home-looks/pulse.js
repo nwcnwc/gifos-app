@@ -25,7 +25,7 @@
         live: () => '<h1 class="p-title">' + esc(W.live) + '</h1>' + api.liveCard() + api.tvStrip(12) +
           (d.casts.length ? '<div class="hv-sec-h"><h2>' + esc(W.watchedBefore) + '</h2></div><div class="hv-rows">' + d.casts.map((r, i) => api.roomRow(r, i, 'cast')).join('') + '</div>' : '') +
           '<div class="hv-rows">' + row('golive', 'tv', W.goLive, W.goLiveSub, 'live') + '</div>',
-        apps: () => '<h1 class="p-title">' + esc(W.apps) + '</h1><div class="hv-appgrid p-allapps"></div><div class="hv-sheet-foot"><button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button><button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button></div>',
+        apps: () => '<h1 class="p-title">' + esc(W.apps) + '</h1><div class="hv-appgrid p-allapps"></div><div class="hv-sheet-foot">' + (!api.offers || api.offers('store') ? '<button type="button" class="hv-pill hot" data-act="store">' + svg('bag') + esc(W.appStore) + '</button>' : '') + '<button type="button" class="hv-pill" data-act="add">' + svg('plus') + esc(W.add) + '</button></div>',
       };
       const tabBtn = (id, ic, name) => '<button type="button" class="p-tab' + (tab === id ? ' on' : '') + '" data-act="tab:' + id + '" aria-current="' + (tab === id ? 'page' : 'false') + '">' + svg(ic) + '<span>' + esc(name) + '</span></button>';
       el.innerHTML = '<div class="hv-scroll"><div class="p-col p-' + tab + '">' + (panels[tab] || panels.home)() + '</div></div>' +

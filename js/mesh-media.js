@@ -1036,6 +1036,9 @@
     for (let i = 0; i < list.length; i++) { const t = list[i]; if (t && typeof t === 'object') retiredAudio.add(t); }
   }
   function trackDead(t) { return !t || t.readyState === 'ended' || retiredAudio.has(t); }
+  // limiterTrim(thresholdDb, ratio) -> the gain that cancels a hard-knee (knee 0) DynamicsCompressorNode's makeup gain:
+  // curve(1.0) ^ 0.6, where curve(1.0) is the compressed level of a full-scale input (Web Audio spec, makeup gain).
+  function limiterTrim(thresholdDb, ratio) { const t = +thresholdDb, r = Math.max(1, +ratio); return Math.pow(Math.pow(10, t * (1 - 1 / r) / 20), 0.6); }
   function createAudioFold(ac) {
     const dest = ac.createMediaStreamDestination();
     // One tap on everything the fold sends to its destination, made once. A level read takes samples from it and
@@ -1068,11 +1071,17 @@
         limiter.attack.value = 0.002; limiter.release.value = TM.FOLD_LIMITER_RELEASE_MS / 1000;
       } catch (e) { limiter = null; }
     }
+    // UNITY BELOW THE THRESHOLD. A DynamicsCompressorNode always applies a makeup gain, (1 / curve(1.0)) ^ 0.6 by the
+    // Web Audio spec (+1.71 dB for these settings, measured in Chromium, WebKit and Firefox); folds nest down the tree, so
+    // uncorrected a voice three folds away would arrive 5 dB hot. The trim takes it back out, so the limiter is unity
+    // below its threshold as meant.
+    let trim = null;
+    if (limiter) { trim = ac.createGain(); trim.gain.value = limiterTrim(limiter.threshold.value, limiter.ratio.value); }
     // THE MASTER: one gain after the limiter, 1 unless this page's own Replay ducks what it hears (js/core/media
     // plane-browser.js replay ear). `out` is the sum before it, what the person hears at full level: the Replay ring
     // records there, so a ducked stretch is still kept whole.
     const master = ac.createGain();
-    if (limiter) { bus.connect(limiter); limiter.connect(master); } else bus.connect(master);
+    if (limiter) { bus.connect(limiter); limiter.connect(trim); trim.connect(master); } else bus.connect(master);
     master.connect(dest);
     bus.connect(tap);
     const srcs = new Map(); // key -> { src, gain }
@@ -1126,7 +1135,7 @@
     }
     const api = {
       dest, track: () => dest.stream.getAudioTracks()[0] || null,
-      out: limiter || bus,
+      out: trim || bus,
       // The level after the limiter (the Replay's duck), ramped over rampMs so the change makes no click.
       master(v, rampMs) { try { const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(v, t, Math.max(0.001, (rampMs || 0) / 1000 / 3)); } catch (e) { master.gain.value = v; } },
       has: (key) => srcs.has(key),
@@ -1256,7 +1265,7 @@
       parts() { const o = []; for (const [k, r] of srcs) if (r.track && !trackDead(r.track)) o.push({ k, track: r.track, gain: +r.gain.gain.value }); return o; },
     };
     // A pitch-safe way to HEAR this fold (createFoldPlayer): its parts in elements, never its WebAudio output.
-    api.player = (onBlocked) => createFoldPlayer(api, { onBlocked });
+    api.player = (onBlocked, onGone) => createFoldPlayer(api, { onBlocked, onGone });
     const outT = api.track();
     if (outT) foldByTrack.set(outT, api);
     return api;
@@ -1292,18 +1301,22 @@
       return out;
     }
     function level(k) { const v = Math.max(0, Math.min(1, vol * k.gain)); try { k.el.volume = v; } catch (e) {} k.el.muted = muted || !(v > 0); }
-    function playKid(k) { if (paused || stopped) return null; let pr = null; try { pr = k.el.play(); } catch (e) { if (o.onBlocked) o.onBlocked(k.el, e); } if (pr && pr.catch) pr.catch((e) => { if (o.onBlocked) o.onBlocked(k.el, e); }); return pr; }
+    // k.ok: the part has played. A part the platform later pauses (a call, another app's sound) is played again at the next
+    // sync; a part the browser refused waits for the owner's tap path (onBlocked), never a retry on this timer.
+    function playKid(k) { if (paused || stopped) return null; let pr = null; try { pr = k.el.play(); } catch (e) { k.ok = false; if (o.onBlocked) o.onBlocked(k.el, e); } if (pr && pr.then) pr.then(() => { k.ok = true; }, (e) => { k.ok = false; if (o.onBlocked) o.onBlocked(k.el, e); }); return pr; }
+    // A part let go tells the owner (onGone): an element it holds as refused has no source now and can never play.
+    function dropKid(k) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} if (o.onGone) { try { o.onGone(k.el); } catch (e) {} } }
     function sync() {
       if (stopped) return;
       let want; try { want = flat(fold, 1, new Map(), 0); } catch (e) { return; }
-      for (const [t, k] of [...kids]) if (!want.has(t)) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} kids.delete(t); }
+      for (const [t, k] of [...kids]) if (!want.has(t)) { dropKid(k); kids.delete(t); }
       for (const [t, g] of want) {
         let k = kids.get(t);
         if (!k) { k = { el: mkEl(), gain: g }; k.el.srcObject = new MediaStream([t]); kids.set(t, k); level(k); playKid(k); }
-        else if (k.gain !== g) { k.gain = g; level(k); }
+        else { if (k.gain !== g) { k.gain = g; level(k); } if (!k.el.paused) k.ok = true; else if (k.ok) playKid(k); }
       }
     }
-    function stop() { stopped = true; if (timer) { clearInterval(timer); timer = null; } for (const k of kids.values()) { try { k.el.pause(); k.el.srcObject = null; } catch (e) {} } kids.clear(); }
+    function stop() { stopped = true; if (timer) { clearInterval(timer); timer = null; } for (const k of kids.values()) dropKid(k); kids.clear(); }
     const pl = {
       direct: true,
       get srcObject() { return stopped ? null : bound; },
@@ -1312,7 +1325,7 @@
       get muted() { return muted; }, set muted(v) { muted = !!v; for (const k of kids.values()) level(k); },
       get paused() { return paused || stopped; },
       get readyState() { return stopped ? 0 : 4; },
-      play() { if (stopped) return Promise.resolve(); paused = false; sync(); return Promise.all([...kids.values()].map((k) => k.el.play())).then(() => undefined); },
+      play() { if (stopped) return Promise.resolve(); paused = false; sync(); return Promise.all([...kids.values()].map((k) => k.el.play().then(() => { k.ok = true; }))).then(() => undefined); },
       pause() { paused = true; for (const k of kids.values()) { try { k.el.pause(); } catch (e) {} } },
       sync, stop, fold,
       kids: () => [...kids].map(([t, k]) => ({ tid: String(t.id).slice(0, 12), g: +k.gain.toFixed(2), p: !!k.el.paused, m: !!k.el.muted, v: +(+k.el.volume || 0).toFixed(2) })),
@@ -1323,5 +1336,5 @@
     return pl;
   }
 
-  GifOS.meshMedia = { workerClock, createBgClock, coverBox, fitBox, createAudioFold, packGrid, stadiumGrid, stadiumTiny, cellSize, faceSrcRect, cellCrop, createPacker, setTalkSource, retireAudioTracks, foldOfTrack, createFoldPlayer };
+  GifOS.meshMedia = { workerClock, createBgClock, coverBox, fitBox, createAudioFold, limiterTrim, packGrid, stadiumGrid, stadiumTiny, cellSize, faceSrcRect, cellCrop, createPacker, setTalkSource, retireAudioTracks, foldOfTrack, createFoldPlayer };
 })(typeof window !== 'undefined' ? window : globalThis);
