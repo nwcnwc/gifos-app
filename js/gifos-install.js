@@ -153,9 +153,9 @@
     });
   }
   function firstPartyOk(bytes) {
-    const own = (GifOS.env && GifOS.env.signer) || 'gifos.app';
-    const no = () => new Error(tr('install.error.notFirstParty', 'This app is not signed by {signer}. Nothing was installed.', { signer: own }));
-    if (!(GifOS.sign && GifOS.sign.verify)) return Promise.reject(no());
+    const own = (GifOS.env && GifOS.env.signer) || '';
+    const no = () => new Error(tr('install.error.notFirstParty', 'This app is not signed by {signer}. Nothing was installed.', { signer: own || '?' }));
+    if (!own || !(GifOS.sign && GifOS.sign.verify)) return Promise.reject(no());
     return GifOS.sign.verify(bytes).then((v) => { if (!v || v.status !== 'valid' || v.type !== 'domain' || v.id !== own) throw no(); }, () => { throw no(); });
   }
   GifOS.install = { defaults, stampKey, listing, fetchApp, storeAllows, signers, firstPartyOk };
