@@ -4,7 +4,7 @@
   "appId": "excalidraw",
   "name": "Excalidraw",
   "shortName": "Draw",
-  "version": "0.18.1",
+  "version": "0.18.1.1",
   "minBuild": 947,
   "tagline": "The hand-drawn whiteboard. Drawings save into the app's own file.",
   "description": "Sketch boxes, arrows, handwriting and diagrams the way Excalidraw always has — the rough ink, the infinite canvas, undo, export to PNG or SVG or the open .excalidraw file. This copy is the editor alone — no live collaboration room. What you draw is saved on this device and is still there when you open it again.\n\nDrop a .excalidraw file on the canvas to open it. Export when you want a picture or a file you can email. Images you paste stay in the drawing, on this device. There is no share-link, because there is no server to put it on.\n\nAn unofficial port of Excalidraw (MIT). This copy drops the collaboration cloud and keeps the editor.",
@@ -40,14 +40,14 @@
   "cover": "/apps/excalidraw/cover.jpg",
   "screenshots": [],
   "gif": "/apps/excalidraw/excalidraw.gif",
-  "bytes": 4597433,
+  "bytes": 4640111,
   "download": 0,
   "provides": null,
-  "sha256": "b82f7b64a83c42f46d915957eb1e07161caadf67b0633fac157e43001d66878c",
+  "sha256": "cfe5828bd6e18a9a714257b2ddfdd7aac0f3d995089a468a74509833f3717c31",
   "signature": {
     "type": "domain",
     "id": "gifos.app",
-    "ts": "2026-10-08"
+    "ts": "2026-12-25"
   },
   "porter": {
     "name": "GifOS",
