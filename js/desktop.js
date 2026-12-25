@@ -466,13 +466,14 @@
       if (!moved) break;   // a merge can double a SUBfolder in the kept copy: go round again
     }
     // 2. Seeded APPS doubled in one container.
-    const files = await store.allFileMeta();  // fresh: the retired twins just changed their appId
+    const files = await store.allFileMeta();
     const meta = {}; for (const f of files) meta[f.id] = f;
     const apps = new Map();
     for (const it of items) {
       const f = it.kind === 'file' && it.fileId ? meta[it.fileId] : null;
       if (!f || !f.isApp || !f.appId || f.isDefault !== true) continue;
-      const k = f.appId + '|' + (it.parent || '');
+      const d = GifOS.install && GifOS.install.homeDefault(f.appId);   // a copy still under a retired id is the same app
+      const k = (d ? d.appId : f.appId) + '|' + (it.parent || '');
       if (!apps.has(k)) apps.set(k, []);
       apps.get(k).push(it);
     }
