@@ -5396,6 +5396,7 @@
   async function seedStoreDefaults() {
     storeDefaultsState.ran = true;
     const inst = GifOS.install; if (!inst || !inst.defaults) return storeDefaultsState;
+    if (/^gifos_vm_/.test(store.dbName || '')) return storeDefaultsState;   // a booted image is a snapshot: nothing is added to it
     await checkHomeDefaults().catch(() => {});
     for (const d of inst.defaults) {
       if (d.seed) continue;
@@ -5474,8 +5475,6 @@
   // The files this Home holds of a default: the site's own copies, under its id or one it had before.
   const homeCopies = (d, metas) => metas.filter((f) => f && f.isApp && f.isDefault === true && (f.appId === d.appId || d.was.indexOf(f.appId) >= 0));
   async function bringHomeLocked(d, key) {
-    // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
-    if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
     // The shared rows, read under the lock: another tab may have just brought it (see seedStoreDefaults).
     const [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]);
     const file = (it) => metas.find((f) => f.id === it.fileId);
@@ -5484,6 +5483,8 @@
     let stamp = ''; try { stamp = localStorage.getItem(key) || ''; } catch (e) {}
     if (!have.length && !waiting.length) {
       if (stamp === 'done') return 'deleted';
+      // A BOOTED IMAGE (boot.html) is a snapshot of a Home that was set up (see desktopWasSetUp): nothing is added to it.
+      if (/^gifos_vm_/.test(store.dbName || '')) return 'image';
       await quietMoment();   // a new icon takes a cell: not under a finger
       waiting = [await layIcon(d, await homeFolder(d), d.folder ? null : homeSpot(d))];
       repaint();
@@ -5524,7 +5525,6 @@
   // only those are fetched. A default not here yet, or a copy an older page built, is brought whatever the day.
   const HOME_CHECKED = 'gifos_home_defaults_checked';
   async function checkHomeDefaults() {
-    if (/^gifos_vm_/.test(store.dbName || '')) return;
     const defs = homeDefaults(), [metas, rows] = await Promise.all([store.allFileMeta(), store.allItems()]), icon = new Set(rows.map((i) => i.fileId));
     const due = [], settled = [];
     for (const d of defs) {
