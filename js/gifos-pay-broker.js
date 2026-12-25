@@ -1561,6 +1561,23 @@
     return receipt;
   }
 
+  // What a start shows for the puzzle while payments are very busy (gifos-net.js heldNow): the signed receipt of a payment
+  // to GifOS itself of a dollar or more, out of this computer's Purchases folder.
+  async function heldReceipt() {
+    const st = GifOS.store;
+    if (!st || !st.allItems || !st.getFile || !GifOS.gif) return null;
+    for (const it of await st.allItems()) {
+      if (!it || it.parent !== 'sys_purchases' || it.kind !== 'file' || !it.fileId) continue;
+      try {
+        const f = await st.getFile(it.fileId), arc = f && f.kind === 'gif' && f.bytes && await GifOS.gif.decode(f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes)), raw = arc && arc.files['receipt.json'];
+        const w = raw && JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)), r = w && JSON.parse(w.receiptJson);
+        if (r && gifosMade(r.payeeId) && B.cmp(B.of(r.amount), B.of(1000000)) >= 0) return { receiptJson: w.receiptJson, sig: w.sig };
+      } catch (e) {}
+    }
+    return null;
+  }
+  (GifOS.payHeld = GifOS.payHeld || []).push(heldReceipt);
+
   // The app-facing LICENSE id: the receipt's transaction, stable and unique
   // per purchase, app-scoped by construction (the receipt names one appId).
   // The seller anchors whatever they like to it — a server account, a save
