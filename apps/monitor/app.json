@@ -1,0 +1,53 @@
+{
+  "catalog": "1.0",
+  "slug": "monitor",
+  "appId": "monitor",
+  "name": "Monitor",
+  "shortName": "Monitor",
+  "version": "1.0",
+  "minBuild": 9072,
+  "tagline": "One screen for many cameras, with alerts.",
+  "description": "Each camera is an ordinary GifOS meeting. Monitor joins the rooms this device may watch and shows a small picture of every camera, whether it is online, whether it is recording, and when it last saw movement.\n\nAlerts (a possible fall, no movement for a long time, a camera gone offline) sound and show a notice. Open a camera for its full video, and tap Talk to speak in that room.\n\nMonitor is not a medical or emergency service. Your list of rooms stays on this device.\n\nEvery Home Screen has Monitor. If you removed it, install it again here.",
+  "author": {
+    "name": "GifOS",
+    "url": "https://gifos.app"
+  },
+  "releaseDate": "2026-12-24",
+  "updated": "2026-12-24",
+  "categories": [
+    "Utilities",
+    "Health"
+  ],
+  "tags": [
+    "monitor",
+    "cameras",
+    "care",
+    "alerts",
+    "watch"
+  ],
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2026 Crowd Concepts, Inc. All rights reserved.",
+  "homepage": "https://github.com/nwcnwc/gifos-apps-source/tree/main/monitor",
+  "accent": [
+    60,
+    160,
+    200
+  ],
+  "capabilities": {
+    "db": true,
+    "multiplayer": true,
+    "network": []
+  },
+  "cover": "/apps/monitor/cover.jpg",
+  "screenshots": [],
+  "gif": "/apps/monitor/monitor.gif",
+  "bytes": 91102,
+  "download": 0,
+  "provides": null,
+  "sha256": "ef2b8bb193d73dfd569d7a0891cb847ecea516856dd07a7b1381a0be5e331089",
+  "signature": {
+    "type": "domain",
+    "id": "gifos.app",
+    "ts": "2026-12-25"
+  }
+}
