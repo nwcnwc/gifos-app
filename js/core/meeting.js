@@ -1911,9 +1911,14 @@
     // In: door = it came under the door key, which a page that holds a seat key says and takes no more.
     lineIn = function (p, dc, m, door) {
       if (!p || !dc || p.dc !== dc || dc.__authBy !== p.id) return false;
-      if (m.k === 'mx' || m.k === 'mx-end') return lineDoor(p.id) && !(door && seatHas());
+      if (m.k === 'mx' && lineLong(p.id)) return false;
+      if (m.k === 'mx' || m.k === 'mx-end') { const ok = lineDoor(p.id) && !(door && seatHas()); if (ok && m.k === 'mx' && !lineTold.has(p.id)) { lineTold.set(p.id, Date.now()); while (lineTold.size > 512) lineTold.delete(lineTold.keys().next().value); } return ok; }
       return lineEar(p.id) && !(door && seatProvedCh(p.id));
     },
+    // A door that never proved a seat (before I sit none can) is heard L16_GW_IDLE from its first word, the time a door that led to no seat
+    // may stand (L16.3): a page with only the link cannot keep my ear. Then its voice goes, the page shows that it still waits, and another door may speak.
+    lineTold = new Map(),
+    lineLong = function (pid) { return !!meshNode && lineTold.has(pid) && !seatProvedCh(pid) && Date.now() - lineTold.get(pid) > __G.meshConsts.consts.L16_GW_IDLE * meshNode.tickMs(); },
     // Its proof that it holds the seat key came: what I said under the door key it may have had to refuse (it held the key by then). Once more.
     lineAgain = function (pid) { const p = peers.get(pid), j = mosJobs.get('ldm>' + pid); if (p && j) dcSend(p, { k: 'mx', key: 'ldm', streamId: j.streamId, ids: (j.meta || {}).ids }); },
     // My own cell fed me before the door's word came: I take no voice now, and say so, or the door would hold a place for me.
@@ -1936,7 +1941,7 @@
     },
     // My own cell feeds me now: the lines I still hold end.
     // The slot goes with it, so the voice cannot come back over my cell's own feeds.
-    lineFed = function () { const l = mosIn.get('ldm'), g = l && peers.get(l.via); if (l && meshCoord()) { if (g) dcSend(g, { k: 'mx-idle', key: 'ldm', r: 1 }); mosAnn.delete(l.via + '|ldm'); dropMosIn('ldm'); } for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
+    lineFed = function () { const l = mosIn.get('ldm'), g = l && peers.get(l.via); if (l && (meshCoord() || lineLong(l.via))) { if (g) dcSend(g, { k: 'mx-idle', key: 'ldm', r: 1 }); mosAnn.delete(l.via + '|ldm'); dropMosIn('ldm'); } for (const [pid, p] of peers) if (p.lineHeld === 'in') { p.lineHeld = ''; pcBye(pid, 'fed'); } },
     // When I first spoke to this page or its device (devOf), and the end of that once it holds a seat.
     lineSince = new Map(),
     lineAt = function (pid, now) {
@@ -1962,12 +1967,14 @@
       const open = sv.doorServed();   // a knocker is one until it says it SITS: a greeter that already names it for a cell of its own row (seatLinks) speaks to it too, as in the sim
       let n = 0; for (const [t, l] of doorLines) { const j = mosJobs.get('ldm>' + t); if (!l.done && (!j || j.active)) n++; }   // a voice its hearer keeps parked beside another door's takes no place
       // L53.4: at most so many listeners a page, by class, and only one who may hear takes a place. Its time runs from the first time I spoke
-      // to that page or device: who knocks again and never sits gets no second one (lineSince).
-      for (const t of open) if (!doorLines.has(t) && n < cap && lineMay(t, peers.get(t))) { const at = lineAt(t, now); if (now - at <= K.L16_GW_LIFE * meshNode.tickMs()) { doorLines.set(t, { at }); n++; } }
+      // to that page or device: who knocks again and never sits gets no second one (lineSince). With no seat it is L16_GW_IDLE, the time a
+      // door that led nowhere may stand; seated, L16_GW_LIFE bounds what its own cell normally ends in seconds.
+      const life = (t) => (meshKnows(t) ? K.L16_GW_LIFE : K.L16_GW_IDLE) * meshNode.tickMs();
+      for (const t of open) if (!doorLines.has(t) && n < cap && lineMay(t, peers.get(t))) { const at = lineAt(t, now); if (now - at <= life(t)) { doorLines.set(t, { at }); n++; } }
       for (const [t, l] of Array.from(doorLines)) {
         const p = peers.get(t), j = mosJobs.get('ldm>' + t), at = open.indexOf(t) >= 0;
         if (meshKnows(t)) lineSeated(t);
-        if (!p || !p.connected || now - l.at > K.L16_GW_LIFE * meshNode.tickMs()) { lineCut(t); continue; }
+        if (!p || !p.connected || now - l.at > life(t)) { lineCut(t); continue; }
         if (p.lineHeld === 'out' && !lineMay(t, p)) { lineCut(t); continue; }   // barred since: a line held for sound alone has no other reason to stand
         if (l.done || (!at && !j && seatLinks(t))) { if (!at) doorLines.delete(t); continue; }
         if (lineMay(t, p)) out.push(t);
@@ -1981,21 +1988,21 @@
     // The one voice a door sends me, while it is what I hear: with no cell; and seated, until the feed of every person it carries is here
     // over a link of my own cell with its sound flowing and playing here, silent (lineWarm). The ear plays this or those (syncStageEar), never both, and swaps in one step.
     lineVoice = function () {
-      const l = mosIn.get('ldm'); if (!l || !l.stream || l.deadAt || ((l.meta && l.meta.ids) || []).indexOf(myId) >= 0) return null;   // one that carries me too (a talker between two seats in a swap) is never played: no page hears itself
+      const l = mosIn.get('ldm'); if (!l || !l.stream || l.deadAt || lineLong(l.via) || ((l.meta && l.meta.ids) || []).indexOf(myId) >= 0) return null;   // one that carries me too (a talker between two seats in a swap) is never played: no page hears itself
       if (!meshCoord()) return l;
       const a = l.stream.getAudioTracks()[0], fb = __M.mosFb.get('ldm');
       if (!a || a.readyState !== 'live' || a.muted || (fb && fb.dark)) return null;   // seated, and no sound comes: what my cell brings is heard
       l.flowed = true;
-      const on = stageIds(), seated = seatProvedCh(l.via);
+      const on = stageIds();
       for (const id of (l.meta && l.meta.ids) || []) {   // whom it carries is the greeter's word, kept fresh (mixIn): a page that has just sat holds no Stage word of its own yet
-        if (on.indexOf(id) < 0) { if (seated) return l; continue; }   // and until it holds it, this person's feed is dropped as off the Stage (stgOffStage): a hole, were the voice gone. Only a door that holds the seat key is believed here: another could name somebody nobody knows and keep my ear for good
+        if (on.indexOf(id) < 0) return l;   // and until it holds it, this person's feed is dropped as off the Stage (stgOffStage): a hole, were the voice gone. A door that names somebody nobody knows keeps my ear no longer than lineLong
         const f = mosIn.get('stg:' + id), t = f && f.stream && !f.deadAt && !doorFrom(f.via) ? f.stream.getAudioTracks()[0] : null;
         if (!t || t.readyState !== 'live' || t.muted || !(0, /*()*/__M.lineWarm)(id)) return l;
       }
       return null;
     },
-    // Its work is done: I sit, and it is not what I hear any more: it flowed and gave way or stopped, or my cell fed me before it came.
-    lineOver = function () { const l = mosIn.get('ldm'); return !!(l && l.stream && meshCoord() && !lineVoice() && (l.flowed || !(meshSeat() || {}).doorNew)); },
+    // Its work is done: its time is up (lineLong); or I sit, and it is not what I hear any more: it flowed and gave way or stopped, or my cell fed me before it came.
+    lineOver = function () { const l = mosIn.get('ldm'); return !!l && lineLong(l.via) || !!(l && l.stream && meshCoord() && !lineVoice() && (l.flowed || !(meshSeat() || {}).doorNew)); },
     // Is this peer a door I stand at and not a link of my cell? What it ships me is a door's copy: played, never handed on.
     doorFrom = function (pid) {
       const sv = meshSeat();
