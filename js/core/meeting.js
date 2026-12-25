@@ -10042,7 +10042,7 @@
       try { if (p.doorRetry) clearTimeout(p.doorRetry); } catch (e) {}
       p.doorRetry = 0;
       if (p.bootOut) doorsShut.set(peerId, Date.now()); // a door I knocked through, closed by me
-      if (p.bootOut && p.neverUp === true) doorUnreachAt = Date.now(); // the knocker alone is told it could not reach the meeting
+      if (p.bootOut && p.neverUp === true && p.pc && p.pc.remoteDescription) doorUnreachAt = Date.now(); // the knocker alone is told it could not reach the meeting: a door that answered and never connected (one that never answered says nothing about my network)
       if (p.boot && typeof clog === 'function') clog('door-drop ' + String(peerId).slice(0, 6) + ' out=' + !!p.bootOut);
       // A seatless door stays off the grid; a neighbour can still be relayed.
       // So does a pair I dialled myself to a person who has no seat here and
@@ -11934,6 +11934,7 @@
       let why = w ? w.hint : '';
       if (now - o.busyAt < o.busyShowMs) why = __G.pure.uiText('pgHintBusy', 'GifOS is very busy right now. We keep trying, and you will be in the moment it lets new people in.');
       else if (o.unreachAt && now - o.unreachAt < 60000 && waited > 8000) why = __G.pure.uiText('pgHintUnreach', 'Your device could not connect to the people in the meeting. A firewall, VPN or strict network may be blocking calls. We keep trying.');
+      else if (waited > 210000 && o.relayUp) why = __G.pure.uiText('pgHintLongUp', 'This is taking longer than it should. You are connected to GifOS, but we could not reach anyone in the meeting yet. We keep trying.');
       else if (waited > 210000) why = __G.pure.uiText('pgHintLong', 'This is taking longer than it should. Check your connection, or reopen the link.');
       else if (!why && waited > 20000 && !o.relayUp) why = __G.pure.uiText('pgHintNoServer', 'Your internet connection may be down. We keep trying.');
       else if (!why && waited > 20000 && w && w.step === 'knock') why = __G.pure.uiText('pgHintNoAnswer', 'Nobody in the meeting has answered yet. We keep asking.');

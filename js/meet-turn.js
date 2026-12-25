@@ -704,7 +704,7 @@
     // end leaves (its goodbye) or its connection dies (the pc's own verdict), the standby pair takes the pipe over at once
     // and a new standby is warmed. A seat ends at most SB_PER_SEAT standbys.
     const noFar = [];   // SUB.3.4: devices my pipes were given to and never came up to, newest last (the last 8)
-    const noteNoFar = (L) => { if (L.farDev && noFar.indexOf(L.farDev) < 0) { noFar.push(L.farDev); if (noFar.length > 8) noFar.shift(); } };
+    const noteNoFar = (L) => { if (!L.farDev || noFar.indexOf(L.farDev) >= 0) return false; noFar.push(L.farDev); if (noFar.length <= 8) return true; noFar.shift(); return false; };   // true: one of the first 8
     const SB_PER_SEAT = 2;
     const sbExpect = new Map();   // 's<r>' → the live end of my subroom whose standby I am to end (its far side's standby seat)
     const pipeNo = (l) => Number(String(l).slice(1));
@@ -2019,7 +2019,12 @@
         sub.gen++; sub.st = 'probe';
       }, () => { if (g === sub.gen) { sub.gen++; sub.st = 'probe'; } });
     }
+    // SUB.3.4: the door list I last asked with names another end that has not failed me (not at my own door, not me)
+    function otherEnd() {
+      try { const o = GifOS.std.jwtPayload(sub.doorsIn) || {}, mine = io.sub ? io.sub() : 0; return (o.doors || []).some((x) => (x.r === 0 || x.r !== mine) && (x.g || []).some((h) => h && h.d !== io.dev() && noFar.indexOf(h.d) < 0)); } catch (e) { return false; }
+    }
     function subAsk(doors, token) {
+      sub.doorsIn = doors;
       const g = ++sub.gen, ng = netGen, who = sub.asker; sub.st = 'ask';
       const b = { room: String(io.sid()), doors };
       if (token) b.token = token;
@@ -2156,9 +2161,10 @@
       const across = back > 0 && L.askAt < back;
       if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0) && across) { sub.repipe = true; }
       else if (L.opener && !L.sb && L.l[0] === 'l' && !(L.upAt > 0)) {
-        if (why === 'dialfail') noteNoFar(L);
+        // SUB.3.4: an end that had not failed me before did not answer: nobody refused me, so while my last door list names another end it is asked for at once (the first 8)
+        if (why === 'dialfail' && noteNoFar(L) && otherEnd()) { sub.w = T.waitNew(); sub.lastWhy = ''; sub.retryAt = io.now(); } else {
         T.waitRefused(sub.w, sub.sees, why, io.now());   // a dial nobody answered is a refusal (TURN.10)
-        sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS));
+        sub.lastWhy = why; sub.retryAt = Math.max(sub.retryAt, io.now() + T.waitSpan(sub.w, sub.sees, RETRY_MS)); }
         sub.repipe = true;
       } else if (L.opener && why === 'dialfail' && !across) sub.pipeRetryAt = io.now() + RETRY_MS;   // (a seated end's wait, see pipeRetryAt)
       close(L, why, quiet);
