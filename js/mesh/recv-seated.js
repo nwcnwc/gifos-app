@@ -272,7 +272,10 @@
       if (roomTerm(this, 1) && m.nc >= 0 && m.nc !== id) { const cb = this.l829Bye.get(m.nc); if (cb !== undefined && TICK - cb <= K.RELAY_TTL) { this.trace('L8.29-ANSWER', id, this.coord, 'by=%d named=%d', by, m.nc); this.emit(by, hello(ckey(this.coord), id)); return; } }   // L8.29
       if (this.f.fabricDoors() && !this.moving && this.coord.pc === 0 && m.pp >= 0 && m.ppL >= 0 && this.pp >= 0 && this.ppL >= 0 && this.ppCk === ckey(this.coord) && m.nc >= 0 && m.nc !== id && l165Earlier(this.ppL, this.pp, id, m.ppL, m.pp, m.nc) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.5-STAND', id, this.coord, 'by=%d rival=%d', by, m.nc); return; }
       if (this.l167Stand(m.nc, m.born) && !this.l2526Ruled(by, m.nc)) { this.l2526Stand(by, m.nc); this.emit(by, hello(ckey(this.coord), id)); this.trace('L16.7-STAND', id, this.coord, 'by=%d rival=%d rivalBorn=%lld born=%lld', by, m.nc, m.born, this.rmBornAt); return; }
-      if (!this.moving && this.l25Yield(m, by)) return;   // L25
+      // SUB.13.10.12 A TURN SEAT TAKES ITS HOLDER'S RULING: L25's quorum asks the seats that hear me at my cell, and a TURN seat is heard by one, its holder: no majority can ever form.
+      const holderRules = !this.moving && m.nc >= 0 && m.nc !== id && by === this.f.fabricSeatHolder(id);
+      if (holderRules) this.trace('SUB.13.10.12-RULED', id, this.coord, 'by=%d rival=%d', by, m.nc);
+      if (!this.moving && !holderRules && this.l25Yield(m, by)) return;   // L25
       if (!this.moving && this.placer >= 0 && this.placer !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.placer);
       if (!this.moving && this.l25OrderBy >= 0 && TICK - this.l25OrderAt <= 2 * K.L11_ARRIVE && this.l25OrderBy !== by && TICK - this.seatedAt < K.L11_ARRIVE) this.l25Mark(this.l25OrderBy);
       this.trace('YIELD-TAKEN', id, this.coord, 'by=%d site=%d nc=%d ypp=%d yppAt=%d mypp=%d myppAt=%d born=%lld moving=%d', by, m.tag, m.nc, m.pp, m.ppAt, this.pp, this.ppAt, this.rmBornAt, this.moving ? 1 : 0);

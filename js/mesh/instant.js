@@ -120,7 +120,7 @@
       }
       {
         this.l31Notify(p.k, p.nc, true, p.forge); if (this.l31Done.length >= 4 * C) this.l31Done.shift();
-        this.l31Done.push({ nc: p.nc, k: p.k, at: p.at, wait: p.needAck && !p.ack, home: !!p.home });
+        this.l31Done.push({ nc: p.nc, k: p.k, at: p.at, wait: p.needAck && !p.ack, home: !!p.home, no: false });
       }
     },
 
@@ -226,16 +226,17 @@
           if (p.tries < 3 && this.l31On() && this.l31Propose(p)) { p.tries++; this.l31Pend.push(p); continue; }
           this.l31Fallback(p); continue;
         }
+        if (p.no && !lost) { this.clearSoft(p.k, 'l31-refused'); this.trace('L31-REFUSED', this.id, this.coord, 'cell=%s seeker=%d open=1', coordStr(unckey(p.k)), p.nc); p.parent = false; this.l31Fallback(p); continue; }   // L31.4.2: healTry keeps the cell closed to my own next pick
         if (this.TICK - p.at < K.L31_COMMIT) { this.l31Pend.push(p); continue; }
         this.l31Commit(p);
       }
       for (let i = 0; i < this.l31Done.length;) {
         const d = this.l31Done[i];
         if (!d.wait) { if (this.TICK - d.at > K.L31_REC_HOLD) this.l31Done.splice(i, 1); else ++i; continue; }
-        if (this.TICK - d.at <= K.L31_ACK_WAIT) { ++i; continue; }
-        this.trace('L31-NOASSENT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(d.k)), d.nc); lv.L31_NOACK++;
+        if (!d.no && this.TICK - d.at <= K.L31_ACK_WAIT) { ++i; continue; }
+        this.trace(d.no ? 'L31-REFUSED' : 'L31-NOASSENT', this.id, this.coord, 'cell=%s seeker=%d', coordStr(unckey(d.k)), d.nc); lv.L31_NOACK++;
         this.clearSoft(d.k, 'l31-no-assent'); this.healTry.delete(d.k);
-        const u = newMsg('PLACE'); u.l31 = 7; u.nc = d.nc; u.owner = this.id; u.coord = unckey(d.k); this.emit(d.nc, u);
+        const u = newMsg('PLACE'); u.l31 = d.no ? 9 : 7; u.nc = d.nc; u.owner = this.id; u.coord = unckey(d.k); this.emit(d.nc, u);
         this.l31Done.splice(i, 1);
       }
       let watch = false; for (const d of this.l31Done) if (d.wait) watch = true;
@@ -269,6 +270,14 @@
       const lv = this.w.lv;
       if (!this.hasCoord || this.state !== 3 || this.coord.pc !== 0) return;
       const k = m.ck; const q = m.id, g = m.l31By; const commit = (m.l31 === 4);
+      if (m.l31 === 8) {   // L31.4.2: the designated admitter hears a seat at the cell I proposed
+        if (g !== this.id || (m.pp >= 0 && m.pp !== m.from) || m.from < 0) return;
+        const ac = admCell(unckey(k)); if (this.occGet(ckey(ac)) !== m.from) return;
+        for (const p of this.l31Pend) if (p.k === k && p.nc === q && p.at === m.l31At) p.no = true;
+        for (const d of this.l31Done) if (d.k === k && d.nc === q && d.at === m.l31At && d.wait) d.no = true;
+        if (this.l31Pend.length || this.l31Done.length) this.f.wake(this.id);
+        return;
+      }
       if (m.l31 === 6) {
         if (g !== this.id) return;
         if (m.pp >= 0 && m.pp !== m.from) return;
@@ -288,7 +297,14 @@
       if (ok && this.softSitting(k) && this.sitting.get(k).joiner !== q && this.sitting.get(k).assigner !== this.id) ok = false;
       if (ok) this.l31Beaten(k, q, l31Loc, g);
       if (ok && !commit && m.tag !== 31) { const ac = admCell(unckey(k)); if (ckey(ac) === ckey(this.coord)) { const a = newMsg('PLACED'); a.ck = k; a.id = q; a.l31By = g; a.l31At = m.l31At; a.l31 = 6; this.emit(g, a); } }
+      // L31.4.2 THE REFUSAL IS SAID: the designated admitter that hears another seat at the cell first-hand answers no, and the proposal ends as a beaten one does
+      if (!ok && !commit && m.tag !== 31 && x >= 0 && x !== q && x !== this.id && this.firstHandLive(k)) { const ac = admCell(unckey(k)); if (ckey(ac) === ckey(this.coord)) { const a = newMsg('PLACED'); a.ck = k; a.id = q; a.l31By = g; a.l31At = m.l31At; a.l31 = 8; this.emit(g, a); } }
       if (!ok) { if (rook && commit) lv.L31_REFUSED++; if (m.tag === 31) lv.L31_FORGE_NO++; this.trace('L31-REFUSE', this.id, this.coord, 'cell=%s seeker=%d by=%d commit=%d', coordStr(unckey(k)), q, g, commit); return; }
+      // L31.4.3 A PLACEMENT ENDS THE ONE BEFORE IT: a committed record is the newest word on where its seeker sits, so an older hint of it at another home cell I do not hear first-hand goes
+      if (commit) {
+        const gone = []; for (const [k2, v] of this.occ) { if (k2 === k || v !== q || ckPc(k2) !== 0 || this.firstHandLive(k2) || this.translost.has(k2)) continue; gone.push(k2); }
+        for (const k2 of gone) { this.trace('L31.4.3-MOVED', this.id, this.coord, 'seeker=%d was=%s now=%s', q, coordStr(unckey(k2)), coordStr(unckey(k))); this.occDrop(k2, 'moved-by-record'); this.s1seen.delete(k2); this.kidful.delete(k2); this.tlForget(k2); const a = this.l31Acc.get(k2); if (a !== undefined && a.q === q) a.left = true; }
+      }
       if (!rook || !commit) return;
       if (m.tag === 31) lv.L31_FORGE_OK++;
       this.setOcc(k, q); if (this.occGet(k) !== q) return;
@@ -318,7 +334,7 @@
 
     // C++: mesh_instant.inc:Seat::l31Replace
     l31Replace(m) {
-      if (m.l31 === 7) { if (!this.hasCoord || this.state !== 3 || m.nc !== this.id || m.owner < 0 || m.owner !== this.myPlacer || ckey(m.coord) !== ckey(this.coord)) return false; if (this.l44Stay()) return true; this.trace('L31-WITHDRAWN', this.id, this.coord, 'by=%d', m.owner); this.requeue('l31-withdrawn'); return true; }
+      if (m.l31 === 7 || m.l31 === 9) { if (!this.hasCoord || this.state !== 3 || m.nc !== this.id || m.owner < 0 || m.owner !== this.myPlacer || ckey(m.coord) !== ckey(this.coord)) return false; if (m.l31 === 7 && this.l44Stay()) return true; this.trace('L31-WITHDRAWN', this.id, this.coord, 'by=%d', m.owner); this.requeue('l31-withdrawn'); return true; }
       if (!this.hasCoord || this.state !== 3 || m.nc !== this.id || m.owner < 0 || m.owner !== this.myPlacer || this.TICK - this.seatedAt > K.L31_REC_HOLD || ckey(m.coord) === ckey(this.coord) || m.coord.pc !== 0) return false;
       this.trace('L31-REPLACE', this.id, this.coord, 'to=%s by=%d', coordStr(m.coord), m.owner);
       this.requeue('l31-replace');

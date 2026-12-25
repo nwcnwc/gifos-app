@@ -128,9 +128,13 @@
       const id = this.id;
       if (!this.hasCoord) return -1;
       const ideal = this.nextHopCoord(rdst); if (!ideal) return -1;   // already at rdst / no direction
-      const ik = ckey(ideal);
+      const ik = ckey(ideal), ck0 = ckey(rdst);
       const ol = ownedLinks(this.coord);
-      for (let k = 0; k < ol.length; k++) if (ckey(ol[k]) === ik) { const x = this.occGet(ik); return (x >= 0 && x !== id) ? x : -1; }
+      for (let k = 0; k < ol.length; k++) if (ckey(ol[k]) === ik) {
+        const x = this.occGet(ik);
+        if (x >= 0 && x !== id && ck0 !== ik && this.l4NatOf(x) === E.NAT_TURN && this.f.fabricLinkState(id, x) !== LS_OPEN) { const y = this.nextHopToward(rdst, x); if (y >= 0) return y; }   // SUB.13.10.8.1: a TURN seat's cell is no way through: only its holder reaches it. The frame takes another mate
+        return (x >= 0 && x !== id) ? x : -1;
+      }
       return -1;                                               // ideal isn't a direct link: drop
     },
 

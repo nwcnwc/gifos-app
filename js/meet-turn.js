@@ -698,7 +698,7 @@
     //   { found: r, sg, far, link }        a new subroom (or a re-pipe, r unchanged): found it with sg; the pipe is opened here
     //   { wait: 1 }                        a door list, an answer or a door probe is on its way, or a subroom is opening
     //   { refused: why, retryAt }          budget, rate, no far end, the meeting full, no service: no pipe, ask again at retryAt
-    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, w: T.waitNew(), sees: 0, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, probedSig: null, probeAt: 0, looking: false, lookAt: 0, heldOut: null };   // looking/lookAt/heldOut: SUB.2.5.1 (look below)
+    const sub = { st: 'idle', gen: 0, out: null, retryAt: 0, pipeRetryAt: 0, token: null, list: [], probe: [], found: null, why: '', heads: null, tried: null, w: T.waitNew(), sees: 0, lastWhy: '', doorsSig: '', repipe: false, ans: false, ends: [], wantProbe: false, openAt: 0, probedSig: null, probeAt: 0, looking: false, lookAt: 0, heldOut: null };   // looking/lookAt/heldOut: SUB.2.5.1 (look below)
     // THE WARM STANDBY (TURN.9 for pipes). Every live pipe l<r> keeps a standby s<r>: a second relayed connection between
     // OTHER seats of the same two subrooms, connected and idle (keep-alives only: no media, no mesh traffic). When a live
     // end leaves (its goodbye) or its connection dies (the pc's own verdict), the standby pair takes the pipe over at once
@@ -1426,6 +1426,8 @@
       // end I hold closes first (restand). Warmed again beside it, the pipe held two standbys for good, one of them on the
       // pipe's own seat (two offices of 3: the opener's first colleague sat while the opener's own standby was dialling).
       if (L.sbSelf && !L.sbWant && io.standbySeat && io.standbySeat()) restand(L, true);
+      // SUB.7.3: the seat I named filled up since (it ends two pipes: at a takeover it would hold a third): the standby moves once a seat with room can end it
+      if (L.sbSeat && L.sbSeat !== io.me() && !L.sbWant && io.standbyFull && io.standbyFull(L.sbSeat)) { const c = io.standbySeat ? io.standbySeat() : null; if (c && c.pid !== L.sbSeat && !io.standbyFull(c.pid)) restand(L, true); }
       if (L.sbUp) { L.sbFail = 0; L.sbNext = 0; return; }
       if (L.sbAt && now - L.sbAt < DIAL_BUDGET_MS) return;
       if (L.sbWant && L.sbWant !== io.me() && sideGone(L.sbWant)) { L.sbWant = null; L.sbFar = null; }
@@ -1994,11 +1996,16 @@
         if (d) { sub.devPid = (x && typeof x === 'object' && x.p) || {}; sub.heads = doorHeads(d, sub.devPid, x && typeof x === 'object' ? x.h : null); const sg = doorsSig(d); if (sub.doorsSig && sg !== sub.doorsSig) subChanged('the subrooms'); sub.doorsSig = sg; }
         // JOIN.2 THE PROBE AT THE FIRST STALL: the relay's door list is all it reads. The heads of every other door it names
         // are dialled side by side; a miss asks for nothing (no Worker call, never a new number: TURN stays last).
-        if (sub.asker === 'probe') {
+        // SUB.2.8 (4) THE FREE LIST BEFORE THE WORKER: a newcomer's founding attempt tries those doors too before it asks for a number (the sim's
+        // subFree); the same heads are not tried twice. A look while a subroom was opening (sub.openAt) that finds nothing leaves the ask's own pace.
+        const free = !withToken && sub.asker === 'joiner' && !(io.sat && io.sat());
+        if (sub.asker === 'probe' || (free && d)) {
           sub.wantProbe = false;
           const mine = io.sub ? io.sub() : 0, rs = d ? Array.from(sub.heads.keys()).filter((r) => r > 0 && r !== mine && (sub.heads.get(r) || []).length) : [];
           const sig = rs.map((r) => r + ':' + sub.heads.get(r).join('+')).join(',');
-          if (!rs.length || sig === sub.probedSig) { subIdle(io.now(), null, sub.retryAt); return; }   // no other door, or the same heads as my last probe
+          const none = !rs.length || sig === sub.probedSig;   // no other door, or the same heads as my last probe
+          if (none && (!free || sub.retryAt > io.now())) { subIdle(io.now(), free ? busyOut : null, sub.retryAt); return; }
+          if (none) { subAsk(d, null); return; }
           sub.probedSig = sig; sub.list = rs; sub.probe = rs; sub.tried = new Set(); sub.token = null;
           log('turn-sub probe ' + rs.join(',') + ': trying the doors');
           sub.gen++; sub.st = 'probe'; sub.out = busyOut; return;
@@ -2041,7 +2048,7 @@
         const now = io.now();
         if (grant && who === 'joiner' && gotIn()) { giveBack(a.r, 'my seat got in'); subIdle(now, null, 0); return; }
         if (grant) { subFound(a, who); return; }
-        if (a && a.pending === 'opening') { log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); return; }
+        if (a && a.pending === 'opening') { log('turn-sub opening: knock its door again'); subIdle(now, busyOut, now + RESEND_MS); sub.openAt = now + K.SUB_OPEN_WAIT * tick; return; }   // SUB.2.8 (4): the door that is opening is looked for on the free list first
         if (a && (a.root === 1 || a.closed === 1) && sub.asker === 'repipe') {   // SUB.3: nothing to pipe (my room is the tree's root now, or the other side's ask made the pipe): the ask is closed
           sub.repipe = false; if (sub.seatIn && sub.seatIn.lg) sub.seatIn = null; log('turn-sub re-pipe closed: ' + (a.root ? 'root' : 'nothing cut off')); subIdle(now, null, 0); return;
         }
@@ -2135,7 +2142,7 @@
       // on its way (regrantStep), the re-pipe ask waits for it: asked now it is refused no-room and waits TURN_RETRY.
       // The same while it has no open relay socket (no door list could be had: the ask would only start a wait).
       if (sub.st === 'idle' && asker === 'repipe' && (rg.want || rg.out || (io.doorLost && io.doorLost()))) return;
-      if (sub.st === 'idle') { if (asker === 'probe') { if (now - sub.probeAt >= PROBE_GAP_MS) { sub.probeAt = now; subDoors(false); } else sub.wantProbe = false; return; } if (now >= Math.max(sub.retryAt, asker === 'joiner' ? 0 : sub.pipeRetryAt)) subDoors(false); return; }   // a probe reads the door list at most once a direct verdict; it is not an ask of the Worker's, so no refusal wait holds it
+      if (sub.st === 'idle') { if (asker === 'probe') { if (now - sub.probeAt >= PROBE_GAP_MS) { sub.probeAt = now; subDoors(false); } else sub.wantProbe = false; return; } const look = asker === 'joiner' && sub.openAt > 0 && now >= sub.openAt; if (look) sub.openAt = 0; if (look || now >= Math.max(sub.retryAt, asker === 'joiner' ? 0 : sub.pipeRetryAt)) subDoors(false); return; }   // a probe reads the door list at most once a direct verdict; it is not an ask of the Worker's, so no refusal wait holds it
       if (sub.st === 'probe') {
         let pending = false;
         for (const r of sub.probe) {
@@ -2150,6 +2157,7 @@
           // left open, each was re-offered off the relay through the pipe for a minute, again every door round
           for (const r of sub.probe) for (const p of (sub.heads && sub.heads.get(r)) || []) { try { if (io.probeEnd) io.probeEnd(p); } catch (e) {} }
           if (asker === 'probe') { log('turn-sub probe: no listed door reached'); subIdle(now, null, sub.retryAt); return; }   // JOIN.2: a miss asks for nothing
+          if (asker === 'joiner' && !sub.token && sub.retryAt > now) { log('turn-sub no listed door reached: the ask waits its turn'); subIdle(now, busyOut, sub.retryAt); return; }   // SUB.2.8 (4): the look while a door was opening
           log('turn-sub no listed door reached'); subDoors(true);
         }
       }
